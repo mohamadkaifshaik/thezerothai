@@ -26,6 +26,39 @@ func TestLoad_KeysRateLimitDefaults(t *testing.T) {
 	if rl.KeysClaimsPerTargetPerDay != 20 {
 		t.Errorf("KeysClaimsPerTargetPerDay = %d, want 20", rl.KeysClaimsPerTargetPerDay)
 	}
+	if rl.KeysSessionRevokesPerDay != 10 {
+		t.Errorf("KeysSessionRevokesPerDay = %d, want 10", rl.KeysSessionRevokesPerDay)
+	}
+}
+
+// TestLoad_KeysSessionRevokesPerDay: KEYS_SESSION_REVOKES_PER_DAY is overridable, 0 is valid (off, uncapped: over the cap
+// the removal still succeeds, so 0 locks nobody out), and a negative or unparseable value fails startup naming the key.
+func TestLoad_KeysSessionRevokesPerDay(t *testing.T) {
+	for _, tc := range []struct {
+		val  string
+		want int64
+	}{{"3", 3}, {"0", 0}} {
+		t.Run("ok="+tc.val, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("KEYS_SESSION_REVOKES_PER_DAY", tc.val)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if got := cfg.RateLimit.KeysSessionRevokesPerDay; got != tc.want {
+				t.Errorf("KeysSessionRevokesPerDay = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	for _, val := range []string{"-1", "many"} {
+		t.Run("bad="+val, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("KEYS_SESSION_REVOKES_PER_DAY", val)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "KEYS_SESSION_REVOKES_PER_DAY") {
+				t.Errorf("Load() error = %v, want one naming KEYS_SESSION_REVOKES_PER_DAY", err)
+			}
+		})
+	}
 }
 
 // TestLoad_KeysRateLimitOverridesAndValidation: every key is overridable, and a zero, negative or unparseable value fails

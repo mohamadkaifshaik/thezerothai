@@ -900,7 +900,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err != nil {
 		return nil, nil, err
 	}
-	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, notifRepo, log, keys.WithClientFloor(floors))
+	// The revoke is capped per uid per IST day by the keys service (KEYS_SESSION_REVOKES_PER_DAY, default 10, 0 = off; H1
+	// review L6): over the cap the removal and its cut still go through, only the Admin call is skipped.
+	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, log, keys.WithClientFloor(floors))
 	if err != nil {
 		return nil, nil, err
 	}

@@ -248,6 +248,13 @@ type RateLimitConfig struct {
 	KeysClaimsPerTargetPerDay int64
 	// GetKeyDevices charges one unit per requested target to the caller's per-instance IST-day counter.
 	KeysDeviceLookupsPerDay, KeysNewAccountDeviceLookupsPerDay int64
+	// KeysSessionRevokesPerDay is the in-memory daily cap on the Firebase Admin refresh-token revoke a REMOTE
+	// RemoveKeyDevice makes after its session cut (security audit H1; H1 review L6), per uid (ratelimit.DailyCap), env
+	// KEYS_SESSION_REVOKES_PER_DAY, default 10, 0 = off (uncapped). The keys service draws on it, not the interceptor:
+	// over the cap the removal still succeeds and the cut is still written, only the Admin call is skipped (WARN
+	// keys_session_revoke_capped). It bounds Admin API cost and abuse from repeated removals. Per instance, so the effective
+	// limit is x max-instances.
+	KeysSessionRevokesPerDay int64
 
 	// FollowRequestsRespondPerUserPerMinute is RespondToFollowRequest, env
 	// RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN, default 60, per instance (180 with 3). ListFollowRequests shares the graph

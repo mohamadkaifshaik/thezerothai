@@ -73,7 +73,7 @@ func TestKeysPermission_SharesEncryptedConversation(t *testing.T) {
 // TestNewKeysModule_RequiresConversationID: a nil conversation id function fails the wiring (keys never imports messaging,
 // so the composition root injects messaging.ConversationID).
 func TestNewKeysModule_RequiresConversationID(t *testing.T) {
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, ratelimit.NewDailyCap(2), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, ratelimit.NewDailyCap(2), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil conversation id function was accepted")
 	}
 }
@@ -84,7 +84,7 @@ const testKeysReauth = 5 * time.Minute
 // TestNewKeysModule_RequiresReauthMaxAge: a zero reauth window fails the wiring (it would refuse every REMOTE removal).
 func TestNewKeysModule_RequiresReauthMaxAge(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, 0, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, 0, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a zero reauth max age was accepted")
 	}
 }
@@ -143,8 +143,34 @@ func TestSessionRevokeCutAgeCoversMarkTTL(t *testing.T) {
 // could not cut, keys never imports identity).
 func TestNewKeysModule_RequiresSessionCutter(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, nil, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, nil, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil session cutter was accepted")
+	}
+}
+
+// TestKeysRevokeCap (H1 review L6): KEYS_SESSION_REVOKES_PER_DAY=0 (or below) is off, a nil cap, never NewDailyCap's
+// clamp to 1; a positive value allows exactly that many revokes per uid per day.
+func TestKeysRevokeCap(t *testing.T) {
+	for _, off := range []int64{0, -1} {
+		if c := keysRevokeCap(off); c != nil {
+			t.Errorf("keysRevokeCap(%d) = %v, want nil (off)", off, c)
+		}
+	}
+	c := keysRevokeCap(2)
+	if c == nil {
+		t.Fatal("keysRevokeCap(2) = nil")
+	}
+	var allowed int
+	for range 3 {
+		if c.Allow("u") {
+			allowed++
+		}
+	}
+	if allowed != 2 {
+		t.Errorf("keysRevokeCap(2) allowed %d of 3 for one uid, want 2", allowed)
+	}
+	if !c.Allow("other") {
+		t.Error("another uid shares the counter")
 	}
 }
 
@@ -181,7 +207,7 @@ func (stubPush) DropPushRegistrations(context.Context, string) (int, error) { re
 // drop the lost phone's push registrations; keys never imports notifications).
 func TestNewKeysModule_RequiresPushRegistrations(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, nil, nil); err == nil {
 		t.Fatal("a nil push registrations seam was accepted")
 	}
 }
@@ -228,7 +254,7 @@ type unusedKeysRepo struct{ keys.Repo }
 func TestKeysLookupDailyCap(t *testing.T) {
 	isNew := true
 	cap := keysLookupCap(4, 3, func(string) bool { return isNew })
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), cap, testKeysReauth, stubCutter{}, stubPush{}, nil)
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), cap, testKeysReauth, stubCutter{}, nil, stubPush{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,10 +299,10 @@ func TestKeysLookupDailyCap(t *testing.T) {
 func TestNewKeysModule_PerTargetClaimCapIsWired(t *testing.T) {
 	perm := stubMessagingPermission{err: messaging.ErrCannotMessage}
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, nil, lookup, testKeysReauth, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, nil, lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil per-target claim cap was accepted")
 	}
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, stubPush{}, nil)
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
