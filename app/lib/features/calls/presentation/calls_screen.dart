@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_coming_soon_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -33,11 +34,12 @@ class CallsScreen extends StatelessWidget {
                 : context.go(AppRouter.homePath),
           ),
           Expanded(
-            child: Padding(
-              // The floating bar's inset (`ui_shell`); 0 under the docked bar.
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
+            child: SafeArea(
+              // The footer stays clear of the floating bar in the initial
+              // viewport, including when the page fills the available height.
+              top: false,
+              left: false,
+              right: false,
               child: phone
                   ? const _MobileCalls()
                   : const AppComingSoonView(
@@ -202,6 +204,7 @@ class _MobileCalls extends StatelessWidget {
             ),
           ),
         ),
+        const ShellBottomInsetSliver(),
       ],
     );
   }

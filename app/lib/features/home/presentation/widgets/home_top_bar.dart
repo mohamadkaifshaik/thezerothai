@@ -57,6 +57,12 @@ abstract final class HomeTopBar {
     final theme = Theme.of(context);
     final drawer = AppShellScope.maybeOf(context)?.openDrawer;
     final rowHeight = _rowHeight(context);
+    // AppBar caps its title's text scale. Use the ambient scale for the tabs
+    // so their rendered height matches the height reserved by the toolbar.
+    final referenceTabs = MediaQuery(
+      data: MediaQuery.of(context),
+      child: tabBar,
+    );
     return [
       SliverAppBar(
         floating: !community,
@@ -126,10 +132,10 @@ abstract final class HomeTopBar {
                       outlineVariant: AppPalette.lightContainerHighest,
                     ),
                   ),
-                  child: tabBar,
+                  child: referenceTabs,
                 )
               else
-                tabBar,
+                referenceTabs,
             ],
           ),
         ),

@@ -378,7 +378,7 @@ void main() {
             ),
           ),
         ),
-        updatedAt: DateTime.utc(2026, 11, 24),
+        updatedAt: DateTime.now().toUtc(),
         authorName: 'Falkon1',
         postId: 'post',
       );

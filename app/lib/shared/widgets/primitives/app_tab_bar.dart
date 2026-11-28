@@ -154,7 +154,23 @@ class AppTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (segmented) return _build(context, equal: true);
+    if (segmented) {
+      return LayoutBuilder(
+        builder: (context, box) => _build(
+          context,
+          equal: _tabsFit(
+            context,
+            tabs,
+            box.maxWidth - 2 * (_segmentedInset + _segmentedTrackPadding),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontSize: _segmentedLabelSize,
+              fontWeight: FontWeight.w700,
+            ),
+            padding: 2 * _segmentedTabPadding,
+          ),
+        ),
+      );
+    }
     if (style != AppTabBarStyle.classic) {
       return _DzTabBar(
         spec: _DzTabSpec.of(style),
@@ -199,14 +215,21 @@ class AppTabBar extends StatelessWidget {
         : _scrolling(items);
     final paintedRow = segmented
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(
+              _segmentedInset,
+              12,
+              _segmentedInset,
+              4,
+            ),
             child: Material(
               borderRadius: BorderRadius.circular(22),
               color: theme.brightness == Brightness.light
                   ? AppPalette.segmentedTrackLight
                   : theme.colorScheme.surfaceContainerHighest,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _segmentedTrackPadding,
+                ),
                 child: SizedBox(
                   height: _classicHeight(context),
                   width: double.infinity,
@@ -251,6 +274,10 @@ class AppTabBar extends StatelessWidget {
 
 /// Width of the selected-tab indicator (design: 44 x 4).
 const double _indicatorWidth = 44;
+const double _segmentedInset = 16;
+const double _segmentedTrackPadding = 4;
+const double _segmentedTabPadding = 6;
+const double _segmentedLabelSize = 14;
 
 class _TabItem extends StatelessWidget {
   const _TabItem({
@@ -275,7 +302,7 @@ class _TabItem extends StatelessWidget {
     final style = theme.textTheme.titleSmall?.copyWith(
       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
       color: selected ? colors.onSurface : colors.onSurfaceVariant,
-      fontSize: segmented ? 14 : null,
+      fontSize: segmented ? _segmentedLabelSize : null,
     );
     final label = Row(
       mainAxisSize: MainAxisSize.min,
@@ -335,7 +362,9 @@ class _TabItem extends StatelessWidget {
                 ),
               Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: segmented ? 6 : horizontalPadding,
+                  horizontal: segmented
+                      ? _segmentedTabPadding
+                      : horizontalPadding,
                 ),
                 child: label,
               ),
@@ -794,6 +823,16 @@ bool tabsSpread(BuildContext context, List<AppTab> tabs, double width) {
   if (tabs.length > kMaxSpreadTabs) return false;
   final style = Theme.of(context).textTheme.titleSmall
       ?.copyWith(fontWeight: FontWeight.w700);
+  return _tabsFit(context, tabs, width, style: style, padding: AppSpacing.xs);
+}
+
+bool _tabsFit(
+  BuildContext context,
+  List<AppTab> tabs,
+  double width, {
+  required TextStyle? style,
+  required double padding,
+}) {
   final share = width / tabs.length;
   for (final tab in tabs) {
     final painter = TextPainter(
@@ -803,7 +842,7 @@ bool tabsSpread(BuildContext context, List<AppTab> tabs, double width) {
       maxLines: 1,
     )..layout();
     final icon = tab.icon == null ? 0 : AppIconSize.md + AppSpacing.sm;
-    final fits = painter.width + icon + AppSpacing.xs <= share;
+    final fits = painter.width + icon + padding <= share;
     painter.dispose();
     if (!fits) return false;
   }

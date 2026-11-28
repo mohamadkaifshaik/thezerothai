@@ -192,7 +192,7 @@ void main() {
       );
       await _tap(tester, _row('Notifications'));
       expect(rig.uri.path, AppRouter.notificationSettingsPath);
-      expect(find.text('Notification settings'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
       final switches = {
         for (final row in tester.widgetList<SettingsRow>(
           find.byType(SettingsRow),
