@@ -18,6 +18,7 @@ import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/scroll_constants.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../engagement/presentation/post_open_recorder.dart';
+import '../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_avatar.dart';
@@ -105,6 +106,7 @@ class PostPageHeader extends StatelessWidget {
       title: title,
       onBack: () => leavePostScreen(context),
       verticalPadding: thread ? 12 : 10,
+      dividerColor: thread ? null : AppPostDetail.rule(context),
       titleContent: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

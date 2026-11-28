@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/post/post_card.dart' show PostLinkPreview;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_rings.dart';
 import '../../../../shared/widgets/primitives/pin_to_home.dart';
 import '../../domain/lists_feature_flag.dart';
+import '../../../posts/domain/post_text_parser.dart';
 import 'list_follow_button.dart';
 import '../bloc/list_detail_state.dart';
 import 'list_row.dart';
@@ -207,6 +209,15 @@ class ListDetailHeader extends StatelessWidget {
               color: muted,
             ),
           ),
+          for (final uri in postLinks(header.description))
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: PostLinkPreview(
+                key: ValueKey(uri),
+                uri: uri,
+                compact: true,
+              ),
+            ),
         ],
         if (owner.userId.isNotEmpty)
           Semantics(

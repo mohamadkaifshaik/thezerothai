@@ -49,17 +49,14 @@ class _ThreadBodyState extends State<_ThreadBody> {
       child: Column(
         children: [
           Expanded(child: list),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: composer,
-          ),
+          composer,
         ],
       ),
     );
   }
 }
 
-class _ThreadList extends StatelessWidget {
+class _ThreadList extends StatefulWidget {
   const _ThreadList({this.onReply, this.inlineComposer});
 
   /// Reply on the open post; null leaves the default (opens the post).
@@ -67,6 +64,13 @@ class _ThreadList extends StatelessWidget {
 
   /// The reply composer placed right under the open post (wide screens).
   final Widget? inlineComposer;
+
+  @override
+  State<_ThreadList> createState() => _ThreadListState();
+}
+
+class _ThreadListState extends State<_ThreadList> {
+  bool _topReplies = false;
 
   @override
   Widget build(BuildContext context) {
@@ -135,15 +139,47 @@ class _ThreadList extends StatelessWidget {
             !state.hasMore &&
             viewerUserId != null &&
             viewerUserId == rootAuthorId &&
-            onReply != null &&
+            widget.onReply != null &&
             !replyKnownNotAllowed(last);
         final tailIds = {for (final v in tail) v.post.postId};
-        final replies = tail.isEmpty
-            ? state.visibleReplies
-            : [
-                for (final r in state.visibleReplies)
-                  if (!tailIds.contains(r.post.postId)) r,
-              ];
+        final postAndReplies = phone && !selfThread;
+        final replies = [
+          for (final reply in state.visibleReplies)
+            if (!tailIds.contains(reply.post.postId)) reply,
+        ];
+        if (postAndReplies) {
+          final engagement = _topReplies && engagementEnabled
+              ? context.watch<EngagementCubit?>()?.state
+              : null;
+          int likes(pb.PostView view) {
+            final entry = engagement?.entries[view.post.postId];
+            return entry != null && entry.matches(view)
+                ? entry.likeCount ?? view.post.likeCount.toInt()
+                : view.post.likeCount.toInt();
+          }
+
+          replies.sort((a, b) {
+            if (_topReplies) {
+              final byLikes = likes(b).compareTo(likes(a));
+              if (byLikes != 0) return byLikes;
+            }
+            final byTime = b.post.createdAt.toDateTime().compareTo(
+              a.post.createdAt.toDateTime(),
+            );
+            return byTime == 0
+                ? b.post.postId.compareTo(a.post.postId)
+                : byTime;
+          });
+          // The server returns chronological pages. Read through the cursor
+          // so a newer or higher-ranked reply on a later page can surface.
+          if (state.hasMore &&
+              !state.loadingMore &&
+              state.loadMoreError == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(cubit.loadMore());
+            });
+          }
+        }
         void onRelationship(graph.Relationship r) =>
             cubit.setAuthorHidden(r.userId, hidden: r.blocking || r.muting);
         Future<void> replyTo(pb.PostView view) async {
@@ -259,14 +295,15 @@ class _ThreadList extends StatelessWidget {
                               view: focal,
                               threadPosition: position(focalPosition),
                               focal: !selfThread,
+                              postDetailReferenceStyle: postAndReplies,
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
                               reportsEnabled: reportsEnabled,
                               engagementEnabled: engagementEnabled,
                               // Reply focuses the composer; with replies
                               // closed there is no composer and no Reply.
-                              showReply: onReply != null,
-                              onReply: onReply,
+                              showReply: widget.onReply != null,
+                              onReply: widget.onReply,
                               onDelete: cubit.deletePost,
                               onRelationshipChanged: onRelationship,
                             ),
@@ -310,11 +347,16 @@ class _ThreadList extends StatelessWidget {
                             onPressed: () => unawaited(replyTo(last)),
                           ),
                         ),
-                      if (inlineComposer case final composer?)
+                      if (widget.inlineComposer case final composer?)
                         composer
-                      else if (phone && !selfThread && replies.isNotEmpty)
-                        const _RepliesHeading()
-                      else
+                      else if (postAndReplies &&
+                          (replies.isNotEmpty || state.hasMore))
+                        _RepliesHeading(
+                          top: _topReplies,
+                          onToggle: () =>
+                              setState(() => _topReplies = !_topReplies),
+                        )
+                      else if (!postAndReplies)
                         const Divider(height: 1),
                     ],
                   ),
@@ -331,10 +373,12 @@ class _ThreadList extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final view = replies[index];
                     final before =
+                        !postAndReplies &&
                         index > 0 &&
                         view.post.replyToPostId ==
                             replies[index - 1].post.postId;
                     final after =
+                        !postAndReplies &&
                         index + 1 < replies.length &&
                         replies[index + 1].post.replyToPostId ==
                             view.post.postId;
@@ -357,7 +401,8 @@ class _ThreadList extends StatelessWidget {
                             connectBefore: before,
                             connectAfter: after,
                             child: PostCard(
-                              indentBody: before || after,
+                              indentBody: postAndReplies || before || after,
+                              replyReferenceStyle: postAndReplies,
                               view: view,
                               threadAuthor:
                                   rootAuthorId != null &&
@@ -374,7 +419,13 @@ class _ThreadList extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (!after) const Divider(height: 1),
+                        if (!after)
+                          Divider(
+                            height: 1,
+                            color: postAndReplies
+                                ? AppPostDetail.rule(context)
+                                : null,
+                          ),
                       ],
                     );
                   },
@@ -397,13 +448,18 @@ class _ThreadList extends StatelessWidget {
 }
 
 class _RepliesHeading extends StatelessWidget {
-  const _RepliesHeading();
+  const _RepliesHeading({required this.top, required this.onToggle});
+
+  final bool top;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainer,
+      color: theme.brightness == Brightness.light
+          ? AppPostDetail.repliesBackgroundLight
+          : theme.colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -411,9 +467,41 @@ class _RepliesHeading extends StatelessWidget {
         ),
         child: SizedBox(
           width: double.infinity,
-          child: Semantics(
-            header: true,
-            child: Text('Replies', style: AppTextStyles.dzButtonS(theme)),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('Replies', style: AppTextStyles.dzButtonS(theme)),
+              ),
+              OutlinedButton(
+                onPressed: onToggle,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: theme.brightness == Brightness.light
+                      ? Colors.white
+                      : theme.colorScheme.surface,
+                  foregroundColor: theme.colorScheme.onSurface,
+                  side: BorderSide(color: AppPostDetail.controlBorder(context)),
+                  shape: const StadiumBorder(),
+                  textStyle: AppTextStyles.dzMeta(theme)
+                      .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(top ? 'Top' : 'Newest'),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.keyboard_arrow_down, size: 14),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

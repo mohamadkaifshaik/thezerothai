@@ -288,14 +288,14 @@ func isURLTerminator(r rune) bool {
 	return r >= 0x2000 && r <= 0x200A
 }
 
-// urlSpans returns the syntactic URL spans of rs: case-insensitive http(s)://, then a
+// urlSpans returns the syntactic URL spans of rs: case-insensitive http(s):// or www., then a
 // maximal run of non-terminators; a non-overlapping left-to-right scan that resumes at a candidate's end whether
 // it was accepted or not; a candidate preceded by \p{L}\p{M}\p{N} is rejected; trailing punctuation and
 // unbalanced closing brackets are trimmed. The span is syntactic, never a "safe link" judgement.
 func urlSpans(rs []rune) []span {
 	var out []span
 	for i := 0; i < len(rs); {
-		n := schemeLen(rs, i)
+		n := linkPrefixLen(rs, i)
 		if n == 0 {
 			i++
 			continue
@@ -308,7 +308,8 @@ func urlSpans(rs []rune) []span {
 			i++
 			continue
 		}
-		if i == 0 || !isLMN(rs[i-1]) {
+		bare := n == len("www.")
+		if i == 0 || (!isLMN(rs[i-1]) && !(bare && strings.ContainsRune(`@._:/\-`, rs[i-1]))) {
 			out = append(out, span{i, trimURL(rs, i, end)})
 		}
 		i = end
@@ -316,9 +317,9 @@ func urlSpans(rs []rune) []span {
 	return out
 }
 
-// schemeLen returns the length of an "http://" or "https://" (any case) at rs[i:], or 0.
-func schemeLen(rs []rune, i int) int {
-	for _, sch := range [...]string{"https://", "http://"} {
+// linkPrefixLen returns the length of a URL prefix (any case) at rs[i:], or 0.
+func linkPrefixLen(rs []rune, i int) int {
+	for _, sch := range [...]string{"https://", "http://", "www."} {
 		if i+len(sch) > len(rs) {
 			continue
 		}

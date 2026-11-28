@@ -26,6 +26,7 @@ class AppBackHeader extends StatelessWidget {
     this.actions = const [],
     this.leading,
     this.verticalPadding = AppSpacing.sm,
+    this.dividerColor,
   });
 
   final String title;
@@ -45,6 +46,7 @@ class AppBackHeader extends StatelessWidget {
   /// avatar instead: there is nothing to go back to).
   final Widget? leading;
   final double verticalPadding;
+  final Color? dividerColor;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +111,7 @@ class AppBackHeader extends StatelessWidget {
           ),
         ),
         // Spans the pane on the tablet layout (the column's bleed).
-        const AppFullBleed(child: Divider(height: 1)),
+        AppFullBleed(child: Divider(height: 1, color: dividerColor)),
       ],
     );
   }

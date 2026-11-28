@@ -171,10 +171,12 @@ class _PostMenu extends StatefulWidget {
     this.moderationControl,
     this.compact = false,
     this.longPressOnly = false,
+    this.showFollow = false,
   });
 
   final bool compact;
   final bool longPressOnly;
+  final bool showFollow;
 
   /// The row's own post: Delete acts on it (a repost's id for a repost).
   final pb.Post post;
@@ -199,6 +201,8 @@ class _PostMenu extends StatefulWidget {
 
 class _PostMenuState extends State<_PostMenu> {
   RelationshipCubit? _cubit;
+  Future<graph.Relationship>? _following;
+  String? _followingId;
   final MenuController _menu = MenuController();
 
   RelationshipCubit _cubitFor(BuildContext context) {
@@ -370,9 +374,42 @@ class _PostMenuState extends State<_PostMenu> {
       },
     );
     // Keyed so the card's long press can place the menu at the press.
-    return scope == null
+    final menu = scope == null
         ? anchor
         : KeyedSubtree(key: scope.anchorKey, child: anchor);
+    if (!widget.showFollow || !canGraph) return menu;
+    final repository = context.read<GraphRepository?>();
+    if (repository == null) return menu;
+    if (_followingId != target.userId) {
+      _followingId = target.userId;
+      _following = repository.relationshipFor(target.userId);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FutureBuilder<graph.Relationship>(
+          key: ValueKey(target.userId),
+          future: _following,
+          initialData: repository.cached(target.userId),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const SizedBox.shrink();
+            return BlocProvider.value(
+              value: _cubitFor(context),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .46,
+                ),
+                child: const Padding(
+                  padding: EdgeInsetsDirectional.only(end: 12),
+                  child: FollowButton(large: true, postDetail: true),
+                ),
+              ),
+            );
+          },
+        ),
+        menu,
+      ],
+    );
   }
 
   MenuItemButton _item(

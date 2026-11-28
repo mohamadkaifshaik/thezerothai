@@ -2,6 +2,32 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_page_transitions.dart';
 
+abstract final class AppPostDetail {
+  static const ruleLight = Color(0xFFE6EAEE);
+  static const controlBorderLight = Color(0xFFCBD5E1);
+  static const repliesBackgroundLight = Color(0xFFEEF1F4);
+  static const inkLight = Color(0xFF0D1528);
+  static const mutedLight = Color(0xFF5B6475);
+  static const actionLight = Color(0xFF475569);
+  static const disabledLight = Color(0xFFE2E8F0);
+  static const authorFillLight = Color(0xFFCCFBF1);
+  static const authorInkLight = Color(0xFF115E59);
+
+  static Color rule(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? ruleLight
+        : theme.colorScheme.outlineVariant;
+  }
+
+  static Color controlBorder(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? controlBorderLight
+        : theme.colorScheme.outline;
+  }
+}
+
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
 /// a raw size outside this file.
 ///

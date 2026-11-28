@@ -56,7 +56,7 @@ enum PostActionBarStyle { feed, photoViewer }
 /// * [distributed]: tablet and desktop rows (their earlier spacing): 48 dp
 ///   boxes, the first at the leading edge, the last at the trailing edge,
 ///   the free space shared between them.
-enum PostActionBarLayout { compact, spread, distributed }
+enum PostActionBarLayout { compact, spread, distributed, reply }
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
@@ -87,6 +87,7 @@ class PostActionBar extends StatelessWidget {
     this.style = PostActionBarStyle.feed,
     this.layout = PostActionBarLayout.compact,
     this.showCounts = true,
+    this.postDetailReferenceStyle = false,
   });
 
   /// The look; see [PostActionBarStyle].
@@ -98,6 +99,7 @@ class PostActionBar extends StatelessWidget {
   /// Draw the reply, repost, like and share counts. The opened post turns
   /// this off when the screen shows its own "4 Replies 0 Reposts" line.
   final bool showCounts;
+  final bool postDetailReferenceStyle;
 
   final PostActions actions;
   final int replyCount;
@@ -140,15 +142,23 @@ class PostActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final viewer = style == PostActionBarStyle.photoViewer;
-    final idle = viewer ? AppPhotoPanel.muted : colors.text2;
     final spread = layout == PostActionBarLayout.spread;
+    final reply = layout == PostActionBarLayout.reply;
+    final idle = viewer
+        ? AppPhotoPanel.muted
+        : (reply || postDetailReferenceStyle) &&
+              Theme.of(context).brightness == Brightness.light
+        ? AppPostDetail.actionLight
+        : colors.text2;
     final compact = layout == PostActionBarLayout.compact;
-    final target = compact
+    final target = reply
+        ? 40.0
+        : compact
         ? AppIconSize.actionTarget
         : AppIconSize.actionTargetSpread;
     // Compact: reply, repost and like are as wide as their content; save
     // and share are square boxes.
-    final countedWidth = compact ? 0.0 : target;
+    final countedWidth = compact || reply ? 0.0 : target;
     final weight = viewer ? FontWeight.w400 : FontWeight.w600;
     int? shown(int count) => showCounts ? count : null;
 
@@ -162,11 +172,11 @@ class PostActionBar extends StatelessWidget {
           idleColor: idle,
           countWeight: weight,
           label: 'Reply',
-          count: shown(replyCount),
+          count: reply ? null : shown(replyCount),
           onPressed: actions.onReply,
           disabledHint: actions.onReply == null ? replyDisabledHint : null,
         ),
-      if (_shows(actions.onRepost) || actions.onRepostFrom != null)
+      if (!reply && (_shows(actions.onRepost) || actions.onRepostFrom != null))
         Builder(
           builder: (buttonContext) => _ActionButton(
             icon: DzIcons.repost,
@@ -203,7 +213,7 @@ class PostActionBar extends StatelessWidget {
         ),
     ];
     // Offered only with a callback (never as a disabled placeholder).
-    final saved = actions.onBookmark == null
+    final saved = reply || actions.onBookmark == null
         ? null
         : _ActionButton(
             icon: DzIcons.save,
@@ -219,7 +229,8 @@ class PostActionBar extends StatelessWidget {
             onPressed: actions.onBookmark,
           );
     final shareShown =
-        showDisabled || actions.onShare != null || actions.onShareAt != null;
+        !reply &&
+        (showDisabled || actions.onShare != null || actions.onShareAt != null);
     final share = !shareShown
         ? null
         : Builder(
@@ -237,7 +248,7 @@ class PostActionBar extends StatelessWidget {
                   : actions.onShare,
             ),
           );
-    final views = viewCount == null
+    final views = reply || viewCount == null
         ? null
         : Center(
             // As wide as the stat: in a Wrap a plain Center would take the
@@ -250,6 +261,12 @@ class PostActionBar extends StatelessWidget {
               color: viewer ? idle : null,
             ),
           );
+    if (reply) {
+      return AppTapArea.bleed(
+        bleed: AppIconSize.actionSidePadding,
+        child: Wrap(spacing: 6, children: counted),
+      );
+    }
     final leading = <Widget>[...counted];
     // Views stay a read-only stat after the actions.
     final trailing = <Widget>[?saved, ?share, ?views];

@@ -18,7 +18,8 @@ import '../../../core/theme/app_theme.dart';
 class CharacterCounter extends StatelessWidget {
   const CharacterCounter({super.key, required this.remaining, this.limit})
     : ringOf = null,
-      ringSize = 0;
+      ringSize = 0,
+      showNumber = true;
 
   /// The ring style: [ringOf] is the field's limit, [ringSize] the ring's
   /// diameter.
@@ -27,6 +28,7 @@ class CharacterCounter extends StatelessWidget {
     required this.remaining,
     required int this.ringOf,
     this.ringSize = AppSize.counterRing,
+    this.showNumber = true,
   }) : limit = null;
 
   final int remaining;
@@ -38,6 +40,7 @@ class CharacterCounter extends StatelessWidget {
   final int? ringOf;
 
   final double ringSize;
+  final bool showNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +78,10 @@ class CharacterCounter extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.smd),
-                text,
+                if (showNumber) ...[
+                  const SizedBox(width: AppSpacing.smd),
+                  text,
+                ],
               ],
             ),
     );

@@ -35,6 +35,7 @@ class FollowPill extends StatefulWidget {
     this.busy = false,
     this.onDark = false,
     this.homeSuggestion = false,
+    this.postDetail = false,
   });
 
   final String label;
@@ -46,6 +47,7 @@ class FollowPill extends StatefulWidget {
   final String? hoverLabel;
   final bool large;
   final bool homeSuggestion;
+  final bool postDetail;
   final bool busy;
   final bool onDark;
 
@@ -86,6 +88,8 @@ class _FollowPillState extends State<FollowPill> {
       case FollowPillStyle.filled:
         fill = dark
             ? AppFollowButton.darkFill
+            : widget.postDetail
+            ? AppPostDetail.inkLight
             : widget.homeSuggestion
             ? AppPalette.navy
             : AppFollowButton.lightFill;
@@ -101,15 +105,17 @@ class _FollowPillState extends State<FollowPill> {
           ink = AppFollowButton.danger;
           border = AppFollowButton.dangerBorder;
         } else {
-          fill = Colors.transparent;
+          fill = widget.postDetail && !dark ? Colors.white : Colors.transparent;
           ink = widget.onDark ? AppPalette.pearl : theme.colorScheme.onSurface;
           border = dark
               ? AppFollowButton.darkBorder
+              : widget.postDetail
+              ? AppPostDetail.controlBorderLight
               : AppFollowButton.lightBorder;
         }
     }
 
-    final fontSize = widget.homeSuggestion
+    final fontSize = widget.homeSuggestion || widget.postDetail
         ? 14.0
         : widget.large
         ? AppFollowButton.fontLarge
@@ -156,7 +162,11 @@ class _FollowPillState extends State<FollowPill> {
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: widget.homeSuggestion ? 18 : AppFollowButton.paddingH,
+            horizontal: widget.postDetail
+                ? 16
+                : widget.homeSuggestion
+                ? 18
+                : AppFollowButton.paddingH,
           ),
           child: Center(widthFactor: 1, heightFactor: 1, child: content),
         ),

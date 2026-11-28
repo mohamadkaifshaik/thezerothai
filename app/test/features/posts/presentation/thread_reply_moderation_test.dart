@@ -171,7 +171,26 @@ void main() {
   );
 
   Future<void> openMenuOf(WidgetTester tester, int n) async {
-    await tester.tap(menuOf(n));
+    final reply = find.byKey(ValueKey('reply-${postId(n)}'));
+    if (reply.hitTestable().evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        reply,
+        180,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+    }
+    final menu = menuOf(n);
+    if (menu.evaluate().isEmpty) {
+      await tester.longPress(reply);
+    } else {
+      await tester.tap(menu);
+    }
     await tester.pumpAndSettle();
   }
 

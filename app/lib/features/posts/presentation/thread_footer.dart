@@ -149,8 +149,13 @@ class _ReplyComposerState extends State<_ReplyComposer> {
         // Phones: the design's 15 sp / 500 prompt. Wider: X's inline prompt,
         // the 20 dp title size at regular weight.
         final textStyle = compact
-            ? theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)
+            ? AppTextStyles.dzBody(theme)
             : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400);
+        final border = OutlineInputBorder(
+          borderRadius: BorderRadius.circular(22),
+          borderSide: BorderSide(color: AppPostDetail.controlBorder(context)),
+        );
+        final light = theme.brightness == Brightness.light;
         final field = TextField(
           controller: _controller,
           focusNode: widget.focusNode,
@@ -170,64 +175,107 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             hintStyle: textStyle?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
+            filled: compact,
+            fillColor: compact && light
+                ? Colors.white
+                : theme.colorScheme.surface,
+            constraints: compact ? const BoxConstraints(minHeight: 44) : null,
+            isDense: compact,
+            contentPadding: compact
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
+                : null,
+            border: compact ? border : InputBorder.none,
+            enabledBorder: compact ? border : InputBorder.none,
+            focusedBorder: compact
+                ? border.copyWith(
+                    borderSide: BorderSide(color: theme.colorScheme.primary),
+                  )
+                : InputBorder.none,
+            disabledBorder: compact ? border : InputBorder.none,
           ),
           onChanged: cubit.textChanged,
         );
-        final gutter = compact ? AppSpacing.sm : postCardGutterOf(context);
+        if (compact) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: AppAvatar(
+                        url: avatarUrl,
+                        radius: 18,
+                        name: viewer.displayName,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: field),
+                    const SizedBox(width: 8),
+                    CharacterCounter.ring(
+                      remaining: state.draft.remaining,
+                      ringOf: state.draft.maxCodePoints,
+                      ringSize: 20,
+                      showNumber: false,
+                    ),
+                    const SizedBox(width: 8),
+                    AppPillButton(
+                      label: 'Reply',
+                      compact: true,
+                      size: AppButtonSize.replyDock,
+                      variant: AppButtonVariant.navy,
+                      busy: state.isSubmitting,
+                      busySemanticsLabel: 'Sending reply',
+                      onPressed: state.canSubmit && !widget.blocked
+                          ? cubit.submit
+                          : null,
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  child: Row(
+                    children: [DraftProblemHint(problem: state.draft.problem)],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final gutter = postCardGutterOf(context);
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: compact
-                ? theme.colorScheme.surfaceContainerLow
-                : theme.colorScheme.surface,
-            borderRadius: compact ? BorderRadius.circular(28) : null,
-            border: compact
-                ? Border.all(color: theme.colorScheme.outlineVariant)
-                : Border(
-                    bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-                  ),
+            color: theme.colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
           ),
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              gutter,
-              compact ? AppSpacing.xs : AppSpacing.smd,
-              gutter,
-              compact ? AppSpacing.xs : AppSpacing.smd,
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.smd,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    // Wide: in line with the post avatars above it (the
-                    // 48 dp column, the 12 dp gap). Phones: the 36 dp avatar
-                    // and a 12 dp gap. The gap is on the end side, so it
-                    // mirrors in RTL.
                     Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        end: compact ? AppSpacing.smd : kPostAvatarGap,
+                      padding: const EdgeInsetsDirectional.only(
+                        end: kPostAvatarGap,
                       ),
                       child: ExcludeSemantics(
-                        child: compact
-                            ? AppAvatar(
-                                url: avatarUrl,
-                                radius: 36 / 2,
-                                name: viewer.displayName,
-                              )
-                            : SizedBox(
-                                width: AppSpacing.minTapTarget,
-                                child: Center(
-                                  child: AppAvatar.sized(
-                                    url: avatarUrl,
-                                    size: AppAvatarSize.post,
-                                    name: viewer.displayName,
-                                  ),
-                                ),
-                              ),
+                        child: SizedBox(
+                          width: AppSpacing.minTapTarget,
+                          child: Center(
+                            child: AppAvatar.sized(
+                              url: avatarUrl,
+                              size: AppAvatarSize.post,
+                              name: viewer.displayName,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     Expanded(child: field),
