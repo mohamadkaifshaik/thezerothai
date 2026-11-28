@@ -82,6 +82,7 @@ class _AuthorLine extends StatelessWidget {
     required this.handle,
     required this.verified,
     required this.time,
+    required this.homeReferenceStyle,
     this.protected = false,
   });
 
@@ -90,12 +91,20 @@ class _AuthorLine extends StatelessWidget {
   final bool verified;
   final bool protected;
   final String time;
+  final bool homeReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    final metaStyle = homeReferenceStyle
+        ? AppTextStyles.dzBody(theme).copyWith(color: muted)
+        : theme.textTheme.bodyMedium?.copyWith(color: muted);
     return Row(
+      crossAxisAlignment: homeReferenceStyle
+          ? CrossAxisAlignment.baseline
+          : CrossAxisAlignment.center,
+      textBaseline: TextBaseline.alphabetic,
       children: [
         ..._nameWithBadges(
           theme,
@@ -104,26 +113,19 @@ class _AuthorLine extends StatelessWidget {
           protected: protected,
         ),
         if (handle != null) ...[
-          const SizedBox(width: AppSpacing.xs),
+          SizedBox(width: homeReferenceStyle ? 6 : AppSpacing.xs),
           Flexible(
             child: Text(
               '@$handle',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              style: metaStyle,
             ),
           ),
         ],
         if (time.isNotEmpty) ...[
-          Text(
-            ' · ',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
-          Text(
-            time,
-            maxLines: 1,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
+          Text(' · ', style: metaStyle),
+          Text(time, maxLines: 1, style: metaStyle),
         ],
       ],
     );

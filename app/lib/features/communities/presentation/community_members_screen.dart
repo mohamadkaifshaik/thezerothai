@@ -16,6 +16,7 @@ import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_status_pill.dart';
+import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
@@ -637,6 +638,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         isFeatureEnabled(context, kFeatureCommunities) &&
         isFeatureEnabled(context, kFeatureCommunityMemberSearch);
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     // Inside the desktop shell the search is the side column's (the
     // CommunityMembers mock); the controller is the page's, so the text is
     // the same wherever the field is.
@@ -659,6 +661,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
+                verticalPadding: phone ? 14 : AppSpacing.sm,
                 onBack: _back,
                 // The name's line is kept from the first frame (an empty,
                 // unspoken line until GetCommunity answers), so the page does
@@ -671,7 +674,9 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                       'Members',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
+                      style: phone
+                          ? AppTextStyles.dzTitle(theme)
+                          : theme.textTheme.titleLarge,
                     ),
                     ExcludeSemantics(
                       excluding: _communityName.isEmpty,
@@ -689,6 +694,18 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                   ],
                 ),
               ),
+              if (phone && moderates)
+                AppTabBar(
+                  segmented: true,
+                  tabs: const [
+                    AppTab(label: 'Members'),
+                    AppTab(label: 'Moderators'),
+                    AppTab(label: 'Banned'),
+                  ],
+                  selectedIndex: tab.index,
+                  semanticLabel: 'Member lists',
+                  onChanged: _selectTab,
+                ),
               if (searchOn && !searchBeside)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -699,7 +716,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                   ),
                   child: _searchField(),
                 ),
-              if (moderates)
+              if (moderates && !phone)
                 CommunityTabBar(
                   labels: const ['Members', 'Moderators', 'Banned'],
                   selectedIndex: tab.index,

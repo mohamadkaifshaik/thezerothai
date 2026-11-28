@@ -65,6 +65,7 @@ class ResponsiveScaffold extends StatefulWidget {
     this.masterPane,
     this.floatingBar = false,
     this.showBottomBar = true,
+    this.hideBottomBarOnScroll = true,
     this.layout = ShellLayout.legacy,
     this.moreHasOwnRows = true,
     this.onMoreFolded,
@@ -135,6 +136,7 @@ class ResponsiveScaffold extends StatefulWidget {
   /// Off: the legacy docked [AppBottomBar].
   final bool floatingBar;
   final bool showBottomBar;
+  final bool hideBottomBarOnScroll;
 
   @override
   State<ResponsiveScaffold> createState() => _ResponsiveScaffoldState();
@@ -150,13 +152,15 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     // A bar hidden by scrolling should not stay hidden after the user changes
     // to another top-level destination.
     if (oldWidget.selectedIndex != widget.selectedIndex ||
-        oldWidget.showBottomBar != widget.showBottomBar) {
+        oldWidget.showBottomBar != widget.showBottomBar ||
+        oldWidget.hideBottomBarOnScroll != widget.hideBottomBarOnScroll) {
       _showMobileNavigation = true;
     }
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
-    if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
+    if (!widget.hideBottomBarOnScroll ||
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
         notification.depth != 0 ||
         notification.metrics.axis != Axis.vertical ||
         notification is! UserScrollNotification) {

@@ -131,14 +131,14 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
     expect(location(), AppRouter.postPhotoPath(postId(1), 2));
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
   });
 
   testWidgets('a mouse drag turns the page (web and desktop)', (tester) async {
@@ -153,7 +153,7 @@ void main() {
     }
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
   });
 
   testWidgets('the arrows (tablet and wider) still turn the page', (
@@ -182,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
   });
 
   testWidgets('the post actions are under the photo and work', (tester) async {

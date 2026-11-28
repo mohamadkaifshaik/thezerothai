@@ -44,6 +44,55 @@ class DraftRow extends StatelessWidget {
       if (_hasPoll) 'Poll',
       'Edited ${formatRelativeTimeSpoken(draft.updatedAt, now)}',
     ].join('. ');
+
+    final age = Row(
+      children: [
+        if (_hasPoll) ...[
+          Icon(
+            Icons.poll_outlined,
+            size: AppIconSize.sm,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            'Poll',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Text(
+              '·',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+        Flexible(
+          child: Text(
+            time,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+    final preview = Text(
+      shown,
+      maxLines: wide ? 3 : 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        fontWeight: AppTypeTokens.weightBody,
+        fontSize: wide ? null : 15,
+        height: wide ? null : 21 / 15,
+        color: text.isEmpty ? colors.onSurfaceVariant : colors.onSurface,
+      ),
+    );
     return Semantics(
       container: true,
       button: !editing,
@@ -56,10 +105,12 @@ class DraftRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
+            padding: wide
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  )
+                : const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -85,59 +136,9 @@ class DraftRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // The edit time first, then the words (the Drafts
-                      // designs).
-                      Row(
-                        children: [
-                          if (_hasPoll) ...[
-                            Icon(
-                              Icons.poll_outlined,
-                              size: AppIconSize.sm,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Text(
-                              'Poll',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
-                              ),
-                              child: Text(
-                                '·',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                          Flexible(
-                            child: Text(
-                              time,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        shown,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: AppTypeTokens.weightBody,
-                          color: text.isEmpty
-                              ? colors.onSurfaceVariant
-                              : colors.onSurface,
-                        ),
-                      ),
+                      if (wide) age else preview,
+                      SizedBox(height: wide ? AppSpacing.xs : AppSpacing.sm),
+                      if (wide) preview else age,
                     ],
                   ),
                 ),

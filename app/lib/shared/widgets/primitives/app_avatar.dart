@@ -80,6 +80,7 @@ class AppAvatar extends StatefulWidget {
     this.ring = 0,
     this.onTap,
     this.semanticLabel,
+    this.communityPost = false,
   });
 
   /// One of the [AppAvatarSize] presets (the `xl` one carries its ring).
@@ -107,6 +108,7 @@ class AppAvatar extends StatefulWidget {
   /// Avatar image URL; empty shows the fallback.
   final String url;
   final double radius;
+  final bool communityPost;
 
   /// Upper bound for the decoded width/height in pixels.
   final int maxDecodePx;
@@ -189,8 +191,17 @@ class _AppAvatarState extends State<AppAvatar> {
     final initials = avatarInitials(widget.name);
     final tint = initials.isEmpty
         ? null
+        : widget.communityPost
+        ? const [
+            AppPalette.navyDeep,
+            AppPalette.communityAvatarBlue,
+            AppPalette.navy,
+            AppPalette.communityAvatarPurple,
+          ][avatarTintIndex(widget.name)]
         : AppPalette.avatarTints[avatarTintIndex(widget.name)];
-    final ink = tint == AppPalette.avatarTintNavy
+    final ink = widget.communityPost
+        ? AppPalette.white
+        : tint == AppPalette.avatarTintNavy
         ? AppPalette.avatarInkOnNavy
         : AppPalette.avatarInkOnTint;
     Widget avatar = CircleAvatar(
@@ -216,8 +227,10 @@ class _AppAvatarState extends State<AppAvatar> {
                 // The circle is fixed size: initials do not follow text scale.
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: radius * 0.8,
-                  fontWeight: FontWeight.w600,
+                  fontSize: widget.communityPost ? 14 : radius * 0.8,
+                  fontWeight: widget.communityPost
+                      ? FontWeight.w700
+                      : FontWeight.w600,
                   height: 1,
                   color: ink,
                 ),

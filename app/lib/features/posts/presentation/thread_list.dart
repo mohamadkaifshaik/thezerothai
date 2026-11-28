@@ -113,7 +113,13 @@ class _ThreadList extends StatelessWidget {
         // replies that continue it are one chain of equal cards joined by
         // the rail; the reply entry and everyone else's replies follow it.
         final selfThread = state.selfThreadLength > 0;
+        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         final tail = state.selfThreadTail;
+        final focalPosition = state.selfThreadLength - tail.length;
+        String? position(int index) =>
+            phone && selfThread && !state.hasMore && index > 0
+            ? '$index/${state.selfThreadLength}'
+            : null;
         final root =
             state.root ??
             (focal.post.replyToPostId.isEmpty ? focal : state.parent);
@@ -160,6 +166,7 @@ class _ThreadList extends StatelessWidget {
           String key, {
           bool before = false,
           bool after = false,
+          String? threadPosition,
         }) => view != null
             ? _ContextPost(
                 key: ValueKey('context-${view.post.postId}'),
@@ -168,6 +175,7 @@ class _ThreadList extends StatelessWidget {
                 graphEnabled: graphEnabled,
                 connectBefore: before,
                 connectAfter: after,
+                threadPosition: threadPosition,
               )
             : (unavailable
                   ? _Tombstone(key: ValueKey(key))
@@ -178,6 +186,7 @@ class _ThreadList extends StatelessWidget {
               state.root,
               state.rootUnavailable,
               'root-unavailable',
+              threadPosition: position(focalPosition - 2),
               after:
                   state.root != null &&
                   state.parent?.post.replyToPostId == state.root!.post.postId,
@@ -187,6 +196,7 @@ class _ThreadList extends StatelessWidget {
               sameContext ? (state.parent ?? state.root) : state.parent,
               state.parentUnavailable || (sameContext && state.rootUnavailable),
               'parent-unavailable',
+              threadPosition: position(focalPosition - 1),
               before:
                   !sameContext &&
                   state.root != null &&
@@ -219,8 +229,6 @@ class _ThreadList extends StatelessWidget {
                 for (final widget in contextSlots)
                   SliverToBoxAdapter(child: widget),
                 SliverToBoxAdapter(
-                  // X's post page: the open post on the plain background,
-                  // with no heading between it and its replies.
                   child: Column(
                     key: ValueKey('focal-${focal.post.postId}'),
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,6 +257,7 @@ class _ThreadList extends StatelessWidget {
                             child: PostCard(
                               indentBody: true,
                               view: focal,
+                              threadPosition: position(focalPosition),
                               focal: !selfThread,
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
@@ -276,6 +285,7 @@ class _ThreadList extends StatelessWidget {
                             child: PostCard(
                               indentBody: true,
                               view: view,
+                              threadPosition: position(focalPosition + i + 1),
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
                               reportsEnabled: reportsEnabled,
@@ -302,6 +312,8 @@ class _ThreadList extends StatelessWidget {
                         ),
                       if (inlineComposer case final composer?)
                         composer
+                      else if (phone && !selfThread && replies.isNotEmpty)
+                        const _RepliesHeading()
                       else
                         const Divider(height: 1),
                     ],
@@ -380,6 +392,31 @@ class _ThreadList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _RepliesHeading extends StatelessWidget {
+  const _RepliesHeading();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Semantics(
+            header: true,
+            child: Text('Replies', style: AppTextStyles.dzButtonS(theme)),
+          ),
+        ),
+      ),
     );
   }
 }

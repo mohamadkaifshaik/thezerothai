@@ -21,6 +21,8 @@ import 'gif_badge.dart';
 import 'post_video.dart';
 import 'post_media_navigation.dart';
 
+part 'post_community_gallery.dart';
+
 /// A post's attached images (0-20), X style, at the full body width (the card
 /// does not indent them to the text column).
 ///
@@ -79,6 +81,8 @@ class PostMedia extends StatelessWidget {
     this.showPageIndicator = false,
     this.insetStart = 0,
     this.insetEnd = 0,
+    this.homeReferenceStyle = false,
+    this.communityReferenceStyle = false,
   });
 
   /// The padding the caller leaves at each side of the body column inside the
@@ -88,6 +92,8 @@ class PostMedia extends StatelessWidget {
   /// Zero (the default) means the given width is the column.
   final double insetStart;
   final double insetEnd;
+  final bool homeReferenceStyle;
+  final bool communityReferenceStyle;
 
   final List<common.MediaRef> media;
   final String? postId;
@@ -240,7 +246,9 @@ class PostMedia extends StatelessWidget {
       if (items[index].contentType == kVideoContentType &&
           id != null &&
           id.isNotEmpty) {
-        return () => openPostVideo(context, id, index);
+        return communityReferenceStyle
+            ? null
+            : () => openPostVideo(context, id, index);
       }
       return onOpenImage == null ? null : () => onOpenImage!(index);
     }
@@ -258,7 +266,9 @@ class PostMedia extends StatelessWidget {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: colors.outlineVariant),
+              border: homeReferenceStyle
+                  ? null
+                  : Border.all(color: colors.outlineVariant),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
@@ -268,11 +278,15 @@ class PostMedia extends StatelessWidget {
                       media: items[index],
                       useFullImage: useFullImage,
                       onOpen: open(index),
+                      communityReferenceStyle: communityReferenceStyle,
                     ),
             ),
           ),
         );
         if (items.length == 1) {
+          final video =
+              communityReferenceStyle &&
+              items.first.contentType == kVideoContentType;
           return Padding(
             padding: EdgeInsetsDirectional.only(
               start: insetStart,
@@ -283,23 +297,53 @@ class PostMedia extends StatelessWidget {
               heightFactor: 1,
               child: tile(
                 0,
-                singleSize(items.first, column: column, wide: wide),
-                AppRadius.postMedia,
+                video
+                    ? Size(column, math.min(260, column * 260 / 358))
+                    : singleSize(items.first, column: column, wide: wide),
+                homeReferenceStyle ? 14 : AppRadius.postMedia,
               ),
             ),
           );
         }
-        final height = rowHeight(items, column: column);
+        if (communityReferenceStyle) {
+          final size = Size(column, math.min(400, column * 400 / 358));
+          if (reserveOnly) {
+            return Column(
+              children: [tile(0, size, 14), const SizedBox(height: 18)],
+            );
+          }
+          return _CommunityGallery(
+            height: size.height,
+            count: items.length,
+            buildPage: (index) => tile(index, size, 14),
+          );
+        }
+        // Keep very narrow images in their original proportions so that
+        // a sequence of slices remains legible as one image.
+        final referenceTiles =
+            homeReferenceStyle &&
+            items.every((item) => rowAspect(item) >= 0.25);
+        final tileWidth = math.min(270.0, column * 270 / 358);
+        final height = referenceTiles
+            ? tileWidth * 336 / 270
+            : rowHeight(items, column: column);
         return _MediaStrip(
           column: column,
-          sizes: [for (final m in items) tileSize(m, height: height)],
+          sizes: [
+            for (final item in items)
+              referenceTiles
+                  ? Size(tileWidth, height)
+                  : tileSize(item, height: height),
+          ],
+          referenceStyle: referenceTiles,
           showIndicator: showPageIndicator,
           insetStart: insetStart,
           insetEnd: insetEnd,
           onOpen: reserveOnly || onOpenImage == null
               ? null
               : (i) => open(i)?.call(),
-          tile: (index, size) => tile(index, size, AppRadius.postMediaTile),
+          tile: (index, size) =>
+              tile(index, size, referenceTiles ? 14 : AppRadius.postMediaTile),
         );
       },
     );
@@ -387,12 +431,15 @@ class _MediaStrip extends StatefulWidget {
     required this.insetEnd,
     required this.tile,
     this.onOpen,
+    this.referenceStyle = false,
   });
 
   /// Opens the viewer at an index; with it, a tile narrower than the 48 dp
   /// target gets a padded hit area (see [_MediaStripState]).
   final ValueChanged<int>? onOpen;
   final double column;
+  final bool referenceStyle;
+  double get gap => referenceStyle ? 8 : AppSize.postMediaRowGap;
   final List<Size> sizes;
   final bool showIndicator;
   final double insetStart;
@@ -421,7 +468,7 @@ class _MediaStripState extends State<_MediaStrip> {
   List<Widget> _hitAreas(double offset, double height) {
     final open = widget.onOpen;
     if (open == null) return const [];
-    const gap = AppSize.postMediaRowGap;
+    final gap = widget.gap;
     const reach = AppSpacing.minTapTarget / 2;
     final count = widget.sizes.length;
     final out = <Widget>[];
@@ -468,7 +515,7 @@ class _MediaStripState extends State<_MediaStrip> {
         best = i;
         bestDistance = distance;
       }
-      start += widget.sizes[i].width + AppSize.postMediaRowGap;
+      start += widget.sizes[i].width + widget.gap;
     }
     // Scrolled to the end, the last tile is the current one even when the
     // row cannot bring its start to the viewport's start.
@@ -486,13 +533,13 @@ class _MediaStripState extends State<_MediaStrip> {
     final height = widget.sizes.first.height;
     final narrow = widget.sizes.any((s) => s.width < AppSpacing.minTapTarget);
     final contentWidth = widget.sizes.fold<double>(
-      (count - 1) * AppSize.postMediaRowGap,
+      (count - 1) * widget.gap,
       (sum, size) => sum + size.width,
     );
     final fits = narrow && contentWidth <= widget.column;
     Widget tile(int index) => Padding(
       padding: EdgeInsetsDirectional.only(
-        end: index == count - 1 ? 0 : AppSize.postMediaRowGap,
+        end: index == count - 1 ? 0 : widget.gap,
       ),
       child: widget.tile(index, widget.sizes[index]),
     );
@@ -551,31 +598,32 @@ class _MediaStripState extends State<_MediaStrip> {
           child: Stack(
             children: [
               strip,
-              PositionedDirectional(
-                top: AppSpacing.sm,
-                end: widget.insetEnd + AppSpacing.sm,
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppPalette.photoScrim,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs,
+              if (!widget.referenceStyle)
+                PositionedDirectional(
+                  top: AppSpacing.sm,
+                  end: widget.insetEnd + AppSpacing.sm,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppPalette.photoScrim,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
-                        child: Text(
-                          '${page + 1}/$count',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: AppPalette.white),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: Text(
+                            '${page + 1}/$count',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: AppPalette.white),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -584,7 +632,11 @@ class _MediaStripState extends State<_MediaStrip> {
             start: widget.insetStart,
             end: widget.insetEnd,
           ),
-          child: _PageDots(count: count, page: page),
+          child: _PageDots(
+            count: count,
+            page: page,
+            referenceStyle: widget.referenceStyle,
+          ),
         ),
       ],
     );
@@ -594,12 +646,18 @@ class _MediaStripState extends State<_MediaStrip> {
 /// One semantics node ("Image 2 of 4") announced as it changes; the dots are
 /// decoration for sighted users and stay out of the tree.
 class _PageDots extends StatelessWidget {
-  const _PageDots({required this.count, required this.page});
+  const _PageDots({
+    required this.count,
+    required this.page,
+    required this.referenceStyle,
+  });
+
+  final bool referenceStyle;
 
   final int count;
   final int page;
 
-  static const _dot = 6.0;
+  double get _dot => referenceStyle ? 7 : 6;
   static const _maxVisible = 5;
 
   @override
@@ -613,14 +671,14 @@ class _PageDots extends StatelessWidget {
       label: 'Image ${page + 1} of $count',
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        padding: EdgeInsets.only(top: referenceStyle ? 10 : AppSpacing.sm),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = first; i < first + visible; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs / 2,
+                padding: EdgeInsets.symmetric(
+                  horizontal: referenceStyle ? 2.5 : AppSpacing.xs / 2,
                 ),
                 child: DecoratedBox(
                   key: ValueKey(i == page ? 'media-dot-current' : 'media-dot'),
@@ -630,7 +688,7 @@ class _PageDots extends StatelessWidget {
                         ? colors.onSurface
                         : colors.onSurfaceVariant.withValues(alpha: 0.4),
                   ),
-                  child: const SizedBox.square(dimension: _dot),
+                  child: SizedBox.square(dimension: _dot),
                 ),
               ),
           ],
@@ -645,12 +703,14 @@ class _MediaTile extends StatelessWidget {
     required this.media,
     required this.useFullImage,
     this.onOpen,
+    this.communityReferenceStyle = false,
   });
 
   final common.MediaRef media;
   final bool useFullImage;
 
   final VoidCallback? onOpen;
+  final bool communityReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -661,9 +721,14 @@ class _MediaTile extends StatelessWidget {
           key: ValueKey(media.url),
           url: media.url,
           onOpen: onOpen,
+          communityReferenceStyle: communityReferenceStyle,
           labels: media.videoLabels,
           poster: media.thumbUrl.isEmpty
-              ? ColoredBox(color: colors.surfaceContainerHigh)
+              ? ColoredBox(
+                  color: communityReferenceStyle
+                      ? AppPalette.mediaPosterFallback
+                      : colors.surfaceContainerHigh,
+                )
               : _networkImage(media.thumbUrl, colors, media: media),
         ),
         media.altText,

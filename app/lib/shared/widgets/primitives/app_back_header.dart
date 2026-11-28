@@ -25,6 +25,7 @@ class AppBackHeader extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.leading,
+    this.verticalPadding = AppSpacing.sm,
   });
 
   final String title;
@@ -43,6 +44,7 @@ class AppBackHeader extends StatelessWidget {
   /// Replaces the back button (a root destination leads with the account
   /// avatar instead: there is nothing to go back to).
   final Widget? leading;
+  final double verticalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -61,9 +63,9 @@ class AppBackHeader extends StatelessWidget {
         AppFullBleed(
           interactive: true,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
-              vertical: AppSpacing.sm,
+              vertical: verticalPadding,
             ),
             child: Row(
               children: [

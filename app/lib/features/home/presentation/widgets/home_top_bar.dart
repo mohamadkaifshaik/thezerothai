@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_shell_scope.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../shared/widgets/primitives/app_tab_bar.dart';
 import 'pinned_timelines_button.dart';
@@ -16,15 +19,126 @@ abstract final class HomeTopBar {
       MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ||
       !isFeatureEnabled(context, kFeatureUiShell);
 
-  /// Where the "N new posts" pill sits: just under the top bar and the pinned
-  /// tab bar at the ambient text scale (both grow with it).
-  static double belowHeaders(BuildContext context) =>
-      AppTopBar.heightOf(context, wordmark: _phone(context)) +
-      AppTabBar.heightFor(context) +
-      AppSpacing.sm;
+  static bool useReference(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
+      isFeatureEnabled(context, kFeatureUiShell);
+
+  static double _rowHeight(BuildContext context) => math.max(
+    AppSize.dzHeaderRowCompact,
+    MediaQuery.textScalerOf(context).scale(22) + 16,
+  );
+
+  static double _tabHeight(BuildContext context) =>
+      AppTabBar.heightFor(context, style: AppTabBarStyle.dzFeed);
+
+  /// Where the "N new posts" pill sits below both header rows.
+  static double belowHeaders(BuildContext context) => useReference(context)
+      ? MediaQuery.paddingOf(context).top +
+            _rowHeight(context) +
+            _tabHeight(context) +
+            AppSpacing.sm
+      : AppTopBar.heightOf(context, wordmark: _phone(context)) +
+            AppTabBar.heightFor(context) +
+            AppSpacing.sm;
+
+  static List<Widget> slivers(
+    BuildContext context, {
+    required String phoneTitle,
+    required bool pinned,
+    required Widget tabBar,
+    bool community = false,
+  }) {
+    if (!useReference(context) && !community) {
+      return [
+        _legacySliver(context, phoneTitle: phoneTitle, pinned: pinned),
+        AppPinnedTabBarSliver(child: tabBar),
+      ];
+    }
+    final theme = Theme.of(context);
+    final drawer = AppShellScope.maybeOf(context)?.openDrawer;
+    final rowHeight = _rowHeight(context);
+    return [
+      SliverAppBar(
+        floating: !community,
+        snap: !community,
+        automaticallyImplyLeading: false,
+        excludeHeaderSemantics: true,
+        titleSpacing: 0,
+        toolbarHeight: rowHeight + _tabHeight(context),
+        backgroundColor: theme.colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        elevation: 0,
+        title: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: rowHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: NavigationToolbar(
+                    centerMiddle: true,
+                    middleSpacing: 4,
+                    leading: Semantics(
+                      button: drawer != null,
+                      label: 'Open account menu',
+                      excludeSemantics: true,
+                      onTap: drawer,
+                      child: Tooltip(
+                        message: 'Open account menu',
+                        child: InkResponse(
+                          onTap: drawer,
+                          containedInkWell: true,
+                          customBorder: const CircleBorder(),
+                          child: const SizedBox.square(
+                            dimension: AppSpacing.minTapTarget,
+                            child: Center(child: HomeMonogram()),
+                          ),
+                        ),
+                      ),
+                    ),
+                    middle: Semantics(
+                      label: phoneTitle,
+                      header: true,
+                      excludeSemantics: true,
+                      child: Text(
+                        'DZEROTH',
+                        style: AppTextStyles.dzWordmark(theme),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    trailing: pinned
+                        ? const Padding(
+                            padding: EdgeInsetsDirectional.only(end: 2),
+                            child: PinnedTimelinesButton(referenceStyle: true),
+                          )
+                        : const SizedBox(width: AppSpacing.minTapTarget),
+                  ),
+                ),
+              ),
+              if (theme.brightness == Brightness.light)
+                Theme(
+                  data: theme.copyWith(
+                    colorScheme: theme.colorScheme.copyWith(
+                      outlineVariant: AppPalette.lightContainerHighest,
+                    ),
+                  ),
+                  child: tabBar,
+                )
+              else
+                tabBar,
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
 
   /// [phoneTitle] is the phone wordmark's accessible name.
-  static Widget sliver(
+  static Widget _legacySliver(
     BuildContext context, {
     required String phoneTitle,
     required bool pinned,
@@ -37,4 +151,29 @@ abstract final class HomeTopBar {
       actions: pinned ? const [PinnedTimelinesButton()] : null,
     );
   }
+}
+
+/// The D0 badge used by the Home artboard.
+class HomeMonogram extends StatelessWidget {
+  const HomeMonogram({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 40,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppPalette.navyDeep,
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: ExcludeSemantics(
+          child: Text(
+            'D0',
+            style: AppTextStyles.dzMonogram(Theme.of(context))
+                .copyWith(color: AppPalette.white),
+          ),
+        ),
+      ),
+    ),
+  );
 }

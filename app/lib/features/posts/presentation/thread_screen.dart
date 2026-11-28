@@ -21,6 +21,7 @@ import '../../engagement/presentation/post_open_recorder.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/post/blocked_post_gate.dart';
@@ -84,6 +85,46 @@ void leavePostScreen(BuildContext context) {
     context.pop();
   } else {
     context.go(AppRouter.homePath);
+  }
+}
+
+/// Phone header shared by the conversation and the single-post fallback.
+class PostPageHeader extends StatelessWidget {
+  const PostPageHeader({super.key, this.threadLength = 0, this.authorHandle});
+
+  final int threadLength;
+  final String? authorHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final thread = threadLength > 0;
+    final title = thread ? 'Thread' : 'Post';
+    final handle = authorHandle;
+    return AppBackHeader(
+      title: title,
+      onBack: () => leavePostScreen(context),
+      verticalPadding: thread ? 12 : 10,
+      titleContent: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            style: thread
+                ? AppTextStyles.dzBackTitleThread(theme)
+                : AppTextStyles.dzBackTitle(theme),
+          ),
+          if (thread)
+            Text(
+              '$threadLength posts${handle == null || handle.isEmpty ? '' : ' by @$handle'}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.dzMeta(theme),
+            ),
+        ],
+      ),
+    );
   }
 }
 

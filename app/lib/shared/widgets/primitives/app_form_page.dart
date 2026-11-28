@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import 'app_accent_headline.dart';
+import 'app_back_header.dart';
 import 'app_pill_button.dart';
 
 /// One action of an [AppFormPage].
@@ -48,6 +49,10 @@ class AppFormPage extends StatelessWidget {
     this.eyebrowColor,
     this.primary,
     this.secondary,
+    this.phoneArtboard = false,
+    this.phoneBack,
+    this.phoneHeadlineLeading,
+    this.pairedPhoneActions = false,
   });
 
   final String title;
@@ -67,26 +72,52 @@ class AppFormPage extends StatelessWidget {
   final Color? eyebrowColor;
   final AppFormAction? primary;
   final AppFormAction? secondary;
+  final bool phoneArtboard;
+  final VoidCallback? phoneBack;
+  final Widget? phoneHeadlineLeading;
+  final bool pairedPhoneActions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final size = phone
+    final artboard = phone && phoneArtboard;
+    final size = artboard
+        ? 28.0
+        : phone
         ? AppAccountLayout.phoneHeadline
         : AppAccountLayout.wideHeadline;
+    final headlineStyle = artboard
+        ? TextStyle(
+            fontFamily: AppFonts.body,
+            color: theme.colorScheme.onSurface,
+            fontSize: size,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            height: 34 / 28,
+          )
+        : null;
     final headline = headlineAccent == null
-        ? AppAccentHeadline.plain(headlineLead, size: size)
+        ? AppAccentHeadline.plain(
+            headlineLead,
+            size: size,
+            style: headlineStyle,
+          )
         : AppAccentHeadline(
             lead: headlineLead,
             accent: headlineAccent!,
             size: size,
             tail: headlineTail,
+            style: headlineStyle,
           );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (eyebrow != null) ...[
+        if (artboard && phoneHeadlineLeading != null) ...[
+          phoneHeadlineLeading!,
+          const SizedBox(height: 14),
+        ],
+        if (!artboard && eyebrow != null) ...[
           Text(
             eyebrow!,
             style: AppTextStyles.eyebrow(theme)
@@ -95,70 +126,90 @@ class AppFormPage extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
         ],
         headline,
-        for (final child in children) ...[
-          const SizedBox(height: AppAccountLayout.sectionGap),
+        for (final (index, child) in children.indexed) ...[
+          SizedBox(
+            height: artboard && index == 0
+                ? AppSpacing.sm
+                : AppAccountLayout.sectionGap,
+          ),
           child,
         ],
       ],
     );
     final actions = _actions(phone);
-    return Scaffold(
-      appBar: AppBar(leading: leading, title: Text(title)),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          // 680 as a leaf in the tablet shell (the readable column); 600
-          // everywhere else, including routes outside the shell.
-          constraints: BoxConstraints(
-            maxWidth: (ShellGeometry.maybeOf(context)?.tablet ?? false)
-                ? AppSize.readableMax
-                : AppSize.contentMax,
-          ),
-          // On the phone the page fills the screen, so the actions sit at the
-          // bottom (the mock's `margin-top: auto`); it scrolls when it cannot
-          // fit. Wider layouts keep the actions under the content.
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                AppAccountLayout.pagePaddingH,
-                AppAccountLayout.pagePaddingTop,
-                AppAccountLayout.pagePaddingH,
-                // The floating bar's inset (`ui_shell`); 0 under the docked
-                // bar.
-                AppAccountLayout.pagePaddingBottom +
-                    MediaQuery.paddingOf(context).bottom,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: !phone
-                      ? 0
-                      : math.max(
-                          0,
-                          constraints.maxHeight -
-                              AppAccountLayout.pagePaddingTop -
-                              AppAccountLayout.pagePaddingBottom -
-                              MediaQuery.paddingOf(context).bottom,
-                        ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    content,
-                    if (actions != null)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: AppAccountLayout.actionsTop,
-                        ),
-                        child: actions,
+    final horizontalPadding = artboard ? 20.0 : AppAccountLayout.pagePaddingH;
+    final bottomPadding = artboard ? 20.0 : AppAccountLayout.pagePaddingBottom;
+    final body = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        // 680 as a leaf in the tablet shell (the readable column); 600
+        // everywhere else, including routes outside the shell.
+        constraints: BoxConstraints(
+          maxWidth: (ShellGeometry.maybeOf(context)?.tablet ?? false)
+              ? AppSize.readableMax
+              : AppSize.contentMax,
+        ),
+        // On the phone the page fills the screen, so the actions sit at the
+        // bottom (the mock's `margin-top: auto`); it scrolls when it cannot
+        // fit. Wider layouts keep the actions under the content.
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              AppAccountLayout.pagePaddingTop,
+              horizontalPadding,
+              // The floating bar's inset (`ui_shell`); 0 under the docked
+              // bar.
+              bottomPadding + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: !phone
+                    ? 0
+                    : math.max(
+                        0,
+                        constraints.maxHeight -
+                            AppAccountLayout.pagePaddingTop -
+                            bottomPadding -
+                            MediaQuery.paddingOf(context).bottom,
                       ),
-                  ],
-                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  content,
+                  if (actions != null)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppAccountLayout.actionsTop,
+                      ),
+                      child: actions,
+                    ),
+                ],
               ),
             ),
           ),
         ),
       ),
+    );
+    return Scaffold(
+      appBar: artboard ? null : AppBar(leading: leading, title: Text(title)),
+      body: artboard
+          ? SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  AppBackHeader(
+                    title: title,
+                    onBack: phoneBack,
+                    verticalPadding: 14,
+                  ),
+                  Expanded(child: body),
+                ],
+              ),
+            )
+          : body,
     );
   }
 
@@ -180,6 +231,21 @@ class AppFormPage extends StatelessWidget {
       busySemanticsLabel: action.busySemanticsLabel,
     );
     if (phone) {
+      if (pairedPhoneActions && first != null && second != null) {
+        return Row(
+          children: [
+            Expanded(
+              child: pill(
+                second,
+                variant: AppButtonVariant.outline,
+                size: AppButtonSize.large,
+              ),
+            ),
+            const SizedBox(width: AppAccountLayout.actionsGap),
+            Expanded(child: pill(first, size: AppButtonSize.large)),
+          ],
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

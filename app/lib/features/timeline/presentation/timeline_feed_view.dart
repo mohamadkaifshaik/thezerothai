@@ -71,12 +71,17 @@ class TimelineFeedView extends StatefulWidget {
     this.unavailableView,
     this.active = true,
     this.retapSignal,
+    this.homeReferenceStyle = false,
+    this.communityReferenceStyle = false,
   });
 
   /// Fires when the viewer taps Home while Home is open (`HomeRetapSignal`).
   /// The active feed answers: scrolled down, it animates to the top (a jump
   /// with reduced motion); already at the top, it refreshes for new posts.
   final HomeRetapSignal? retapSignal;
+
+  final bool homeReferenceStyle;
+  final bool communityReferenceStyle;
 
   /// Whether this feed is the one on screen. A feed kept alive behind another
   /// (the Home tabs) passes false: its 30 s tick and resume refresh
@@ -545,6 +550,8 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
               onRelationshipChanged: (r) => _onRelationship(cubit, r),
               pinControl: widget.pinControl,
               moderationControl: widget.moderationControl,
+              homeReferenceStyle: widget.homeReferenceStyle,
+              communityReferenceStyle: widget.communityReferenceStyle,
             );
           },
         ),

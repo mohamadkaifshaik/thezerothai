@@ -313,7 +313,11 @@ void main() {
           final roles = tester.getRect(find.text('Organising'));
           final tabs = tester.getRect(find.text('Upcoming'));
           expect(roles.top < tabs.top, !phone);
-          expect(find.text('0 going'), findsWidgets);
+          if (phone) {
+            expect(find.byIcon(Icons.chevron_right), findsWidgets);
+          } else {
+            expect(find.text('0 going'), findsWidgets);
+          }
           await tester.tap(find.text('My run'));
           await tester.pumpAndSettle();
           expect(rig.uri.path, startsWith('/plans/'));

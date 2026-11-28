@@ -80,17 +80,17 @@ abstract final class AppIconSize {
 /// tablet and desktop PostDetail designs); action glyphs a step above the
 /// list rows.
 abstract final class AppFocalPost {
-  static const double bodySize = 17;
-  static const double bodyLineHeight = 24;
+  static const double bodySize = 19;
+  static const double bodyLineHeight = 27;
   static const double bodySizeWide = 21;
   static const double bodyLineHeightWide = 29.4;
   static const double actionIcon = AppIconSize.actionDetail;
 
   /// Below 600dp the actions use the same 21 px glyph as the DzPost artboard
   /// (it was the list size, 18, before the Dz redesign) and the avatar is
-  /// 46dp.
+  /// 48dp.
   static const double actionIconPhone = AppIconSize.actionDetail;
-  static const double phoneAvatar = 46;
+  static const double phoneAvatar = 48;
 }
 
 /// Opacity levels for tints over a surface.
@@ -1228,6 +1228,17 @@ abstract final class AppPalette {
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
   static const Color planOverviewLight = Color(0xFFFAF7EA);
+  static const Color segmentedTrackLight = Color(0xFFEFF1EB);
+  static const Color linkPreviewBorderLight = Color(0xFFE2E8F0);
+  static const Color pinnedTabButtonShadow = Color(0x140F172A);
+  static const Color communityIconTileLight = Color(0xFFCCFBF1);
+  static const Color communityAvatarBlue = Color(0xFF0369A1);
+  static const Color communityAvatarPurple = Color(0xFF7C3AED);
+  static const Color mediaControlScrim = Color(0xBF0B0F14);
+  static const Color mediaControlLight = Color(0xE6FFFFFF);
+  static const Color mediaVideoPlayFill = Color(0xF20F766E);
+  static const Color mediaDotInactiveLight = Color(0xFFCBD5E1);
+  static const Color mediaPosterFallback = Color(0xFF3F3F46);
 
   /// text2 on dark: pearl at 80 % over navy (dz.css `.dark .field label`).
   static const Color text2OnDark = Color(0xFFC7C7C7);
@@ -1451,8 +1462,8 @@ abstract final class AppTypeTokens {
   static const double wordmarkTracking = 0.13;
   static const double bodySize = 15;
   static const double bodyLineHeight = 1.42;
-  static const double focalPostSize = 17;
-  static const double focalPostLineHeight = 24;
+  static const double focalPostSize = AppFocalPost.bodySize;
+  static const double focalPostLineHeight = AppFocalPost.bodyLineHeight;
 
   /// The reply composer's text (ReplyComposer mocks): 19 sp full screen on a
   /// phone, 20 sp in the tablet and desktop dialog, at 1.35 / 1.4.
@@ -2417,20 +2428,20 @@ abstract final class AppProfileLayout {
 
   // Phone (< 600).
   static const double phonePaddingH = 20;
-  static const double phonePaddingTop = 8;
-  static const double phonePaddingBottom = 14;
-  static const double phoneGap = 10;
+  static const double phonePaddingTop = 14;
+  static const double phonePaddingBottom = 22;
+  static const double phoneGap = 14;
   static const double phoneChipGap = 6;
-  static const double phoneAvatar = 64;
-  static const double phoneAvatarGap = 14;
-  static const double phoneNameSize = 24;
-  static const double phoneHandleSize = 13;
-  static const double phoneBioSize = 14;
-  static const double phoneStatValueSize = 18;
-  static const double phoneStatLabelSize = 12;
-  static const double phoneStatsPaddingV = 8;
-  static const double phoneButtonHeight = 40;
-  static const double phoneButtonGap = 8;
+  static const double phoneAvatar = 72;
+  static const double phoneAvatarGap = 16;
+  static const double phoneNameSize = 26;
+  static const double phoneHandleSize = 15;
+  static const double phoneBioSize = 15;
+  static const double phoneStatValueSize = 20;
+  static const double phoneStatLabelSize = 13;
+  static const double phoneStatsPaddingV = 10;
+  static const double phoneButtonHeight = 48;
+  static const double phoneButtonGap = 10;
   static const double phoneIconButton = 44;
 
   // Tablet and desktop (>= 600).
@@ -2458,26 +2469,22 @@ abstract final class AppProfileLayout {
   /// A disabled action pill.
   static const double disabledOpacity = .5;
 
-  /// Phone avatar: navy ring, teal ring, teal glow.
-  static const double phoneAvatarInnerRing = 3;
-  static const double phoneAvatarOuterRing = 5;
-  static const double phoneAvatarGlowBlur = 24;
+  static const double phoneAvatarRing = 3;
 
   // Teal rings behind the hero (diameter, alpha), centred this far from the
   // top-end corner.
   static const List<(double, double)> phoneRings = [
-    (98, .4),
-    (182, .24),
-    (280, .12),
+    (120, .35),
+    (200, .22),
+    (290, .12),
   ];
-  static const Offset phoneRingsFromTopEnd = Offset(50, 60);
+  static const Offset phoneRingsFromTopEnd = Offset(60, 90);
   static const List<(double, double)> wideRings = [(280, .14), (480, .14)];
   static const Offset wideRingsFromTopEnd = Offset(80, 40);
 
   /// The glow under the filled action pill (elevation, in dp).
   static const double pillGlowElevation = 8;
   static const Color pillGlow = AppShadows.primaryGlowColor;
-  static const Color avatarGlow = AppShadows.primaryGlowColor;
 
   /// Letter spacing of the stat numbers (em).
   static const double statValueTracking = -0.02;

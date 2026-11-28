@@ -169,7 +169,12 @@ class _PostMenu extends StatefulWidget {
     required this.onRelationshipChanged,
     this.pinControl,
     this.moderationControl,
+    this.compact = false,
+    this.longPressOnly = false,
   });
+
+  final bool compact;
+  final bool longPressOnly;
 
   /// The row's own post: Delete acts on it (a repost's id for a repost).
   final pb.Post post;
@@ -339,17 +344,30 @@ class _PostMenuState extends State<_PostMenu> {
             },
           ),
       ],
-      builder: (context, controller, _) => IconButton(
-        tooltip: 'More options',
-        icon: Icon(
-          Icons.more_horiz,
-          size: AppIconSize.lg,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-        padding: const EdgeInsets.all(AppSpacing.md - AppSpacing.xs),
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-      ),
+      builder: (context, controller, _) {
+        if (widget.longPressOnly) return const SizedBox.shrink();
+        final button = IconButton(
+          tooltip: 'More options',
+          icon: Icon(
+            Icons.more_horiz,
+            size: widget.compact ? 18 : AppIconSize.lg,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          style: widget.compact
+              ? IconButton.styleFrom(
+                  fixedSize: const Size.square(40),
+                  minimumSize: const Size.square(40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                )
+              : null,
+          padding: EdgeInsets.all(
+            widget.compact ? 0 : AppSpacing.md - AppSpacing.xs,
+          ),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        );
+        return widget.compact ? AppTapArea(child: button) : button;
+      },
     );
     // Keyed so the card's long press can place the menu at the press.
     return scope == null

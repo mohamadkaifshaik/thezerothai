@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
 import '../domain/data_usage.dart';
@@ -19,15 +21,25 @@ class DataUsageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: AppBar(
-        // The tablet layout with nothing to pop: up to Display.
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.dataUsagePath),
-        ),
-        title: const Text(kDataUsageTitle),
-      ),
+      appBar: phone
+          ? AppTopBar.of(
+              context,
+              style: AppTopBarStyle.back,
+              title: kDataUsageTitle,
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go(AppRouter.settingsPath),
+            )
+          : AppBar(
+              // The tablet layout with nothing to pop: up to Display.
+              leading: settingsUpButton(
+                context,
+                settingsUpLocation(AppRouter.dataUsagePath),
+              ),
+              title: const Text(kDataUsageTitle),
+            ),
       body: SafeArea(
         // The floating bar overlays the page: the content scrolls behind it
         // and ends with the bar's inset.

@@ -24,6 +24,7 @@ import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 
+import '../../../support/app_fonts.dart';
 import '../../../support/fake_articles_server.dart';
 import '../../../support/fake_transport.dart';
 
@@ -278,8 +279,11 @@ void main() {
           Future.value(ByteData.sublistView(File(iconFont).readAsBytesSync())),
         );
       await icons.load();
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.runAsync(loadAppFonts);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
     }
     final boundaryKey = GlobalKey();
     final repository = _Repository();
@@ -333,9 +337,9 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
     await _capture(tester, boundaryKey, 'articles-editor-wide');
     if (_screenshots) {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
+      tester.view.physicalSize = const Size(390, 844);
       await _capture(tester, boundaryKey, 'articles-editor-phone');
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      tester.view.physicalSize = const Size(1280, 800);
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Publish').first);
@@ -349,10 +353,65 @@ void main() {
     expect(find.text('My article'), findsOneWidget);
     await _capture(tester, boundaryKey, 'articles-reader-wide');
     if (_screenshots) {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
+      tester.view.physicalSize = const Size(390, 844);
       await _capture(tester, boundaryKey, 'articles-reader-phone');
     }
   });
+  testWidgets('phone reader tracks scroll progress in both directions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repository = _Repository()
+      ..record = ArticleRecord(
+        draft: ArticleDraft(
+          id: 'draft',
+          authorId: 'owner',
+          title: 'How to plan a walk',
+          blocks: List.generate(
+            30,
+            (_) => ArticleBlock(
+              kind: ArticleBlockKind.paragraph,
+              runs: [ArticleTextRun(text: 'Pick a route and invite a friend.')],
+            ),
+          ),
+        ),
+        updatedAt: DateTime.utc(2026, 11, 24),
+        authorName: 'Falkon1',
+        postId: 'post',
+      );
+    await tester.pumpWidget(
+      RepositoryProvider<ArticlesRepository>.value(
+        value: repository,
+        child: const MaterialApp(
+          home: ArticlesScreen(articleId: 'draft', reader: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 MIN READ'), findsOneWidget);
+    expect(find.text('Falkon1'), findsOneWidget);
+
+    final indicator = find.byWidgetPredicate(
+      (widget) =>
+          widget is LinearProgressIndicator &&
+          widget.semanticsLabel == 'Reading progress',
+    );
+    double? progress() =>
+        tester.widget<LinearProgressIndicator>(indicator).value;
+    expect(progress(), 0);
+    final reader = find.byType(SingleChildScrollView).first;
+    await tester.drag(reader, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    final scrolled = progress()!;
+    expect(scrolled, greaterThan(0));
+    await tester.drag(reader, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(progress(), lessThan(scrolled));
+  });
+
   Future<void> pumpEditor(WidgetTester tester, _Repository repository) async {
     await tester.pumpWidget(
       RepositoryProvider<ArticlesRepository>.value(

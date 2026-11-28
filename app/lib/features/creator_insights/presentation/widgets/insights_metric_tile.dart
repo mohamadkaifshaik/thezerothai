@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_card.dart';
+import '../../../../shared/widgets/primitives/app_surface.dart';
 import 'insights_sparkline.dart';
 
 /// "+12.5%", "-3%", "0%": one decimal under 10 percent, none above.
@@ -28,6 +29,7 @@ class InsightsMetricTile extends StatelessWidget {
     required this.wide,
     this.changePct,
     this.caption,
+    this.highlighted = false,
   });
 
   final String label;
@@ -36,6 +38,7 @@ class InsightsMetricTile extends StatelessWidget {
   final bool wide;
   final double? changePct;
   final String? caption;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +48,9 @@ class InsightsMetricTile extends StatelessWidget {
     final change = pct == null ? null : formatChangePct(pct);
     final changeColor = pct == null
         ? null
+        : highlighted
+        ? (pct < 0 ? AppPalette.dangerOnDark : AppPalette.tealElectric)
         : (pct < 0 ? theme.colorScheme.error : colors.accentText);
-    final spark = InsightsSparkline(
-      values: series,
-      color: colors.accentText,
-      width: wide ? double.infinity : 96,
-    );
     final figures = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -58,7 +58,9 @@ class InsightsMetricTile extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: highlighted
+                ? AppPalette.mutedOnDark
+                : theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -72,13 +74,15 @@ class InsightsMetricTile extends StatelessWidget {
                   ? AppStudioLayout.statValueWide
                   : AppStudioLayout.statValuePhone,
               fontWeight: AppTypeTokens.weightDisplay,
-              color: theme.colorScheme.onSurface,
+              color: highlighted
+                  ? AppPalette.white
+                  : theme.colorScheme.onSurface,
             ),
           ),
         ),
         if (change != null)
           Text(
-            '$change vs previous',
+            wide ? '$change vs previous' : change,
             key: const ValueKey('insight-change'),
             style: theme.textTheme.labelLarge?.copyWith(color: changeColor),
           ),
@@ -99,33 +103,35 @@ class InsightsMetricTile extends StatelessWidget {
         ?(change == null ? null : '$change against the previous period'),
         ?caption,
       ].join(', '),
-      child: AppCard(
-        padding: EdgeInsets.symmetric(
-          horizontal: wide
-              ? AppStudioLayout.statPaddingHWide
-              : AppStudioLayout.statPaddingPhone,
-          vertical: wide
-              ? AppStudioLayout.statPaddingVWide
-              : AppStudioLayout.statPaddingPhone,
-        ),
-        child: wide
-            ? Column(
+      child: wide
+          ? AppCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppStudioLayout.statPaddingHWide,
+                vertical: AppStudioLayout.statPaddingVWide,
+              ),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   figures,
                   const SizedBox(height: AppSpacing.md),
-                  spark,
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: figures),
-                  const SizedBox(width: AppSpacing.md),
-                  spark,
+                  InsightsSparkline(
+                    values: series,
+                    color: colors.accentText,
+                    width: double.infinity,
+                  ),
                 ],
               ),
-      ),
+            )
+          : highlighted
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppPalette.navy,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(padding: const EdgeInsets.all(14), child: figures),
+            )
+          : AppSurface(padding: const EdgeInsets.all(14), child: figures),
     );
   }
 }

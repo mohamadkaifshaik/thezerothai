@@ -191,6 +191,8 @@ class _DraftsViewState extends State<_DraftsView> {
                 ),
               ),
               AppTabBar(
+                segmented:
+                    MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
                 tabs: const [
                   AppTab(label: kDraftsTabUnsent),
                   AppTab(label: kDraftsTabScheduled),
@@ -284,6 +286,8 @@ class _UnsentTab extends StatelessWidget {
           );
         }
         final clock = now();
+        final theme = Theme.of(context);
+        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         return Column(
           children: [
             Expanded(
@@ -301,21 +305,40 @@ class _UnsentTab extends StatelessWidget {
                     },
                     itemBuilder: (context, index) {
                       final draft = state.drafts[index];
-                      return Column(
-                        key: ValueKey('draft-${draft.id}'),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          DraftRow(
-                            draft: draft,
-                            now: clock,
-                            editing: state.editing,
-                            selected: state.selected.contains(draft.id),
-                            onTap: () => state.editing
-                                ? cubit.toggled(draft.id)
-                                : onOpen(draft.id),
+                      final key = ValueKey('draft-${draft.id}');
+                      final row = DraftRow(
+                        draft: draft,
+                        now: clock,
+                        editing: state.editing,
+                        selected: state.selected.contains(draft.id),
+                        onTap: () => state.editing
+                            ? cubit.toggled(draft.id)
+                            : onOpen(draft.id),
+                      );
+                      if (phone) {
+                        return Padding(
+                          key: key,
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          child: Material(
+                            color: theme.colorScheme.surface,
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: BorderSide(
+                                width: 1.5,
+                                color: state.selected.contains(draft.id)
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.outlineVariant,
+                              ),
+                            ),
+                            child: row,
                           ),
-                          const Divider(height: 1),
-                        ],
+                        );
+                      }
+                      return Column(
+                        key: key,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [row, const Divider(height: 1)],
                       );
                     },
                   ),

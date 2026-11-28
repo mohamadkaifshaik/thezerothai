@@ -204,7 +204,7 @@ void main() {
       }
     }
 
-    testWidgets('no heading between the open post and its replies (X)', (
+    testWidgets('the phone Replies heading sits above the reply list', (
       tester,
     ) async {
       stubThread(
@@ -215,8 +215,10 @@ void main() {
       );
       await open(tester);
 
-      expect(find.text('Replies'), findsNothing);
-      expect(find.text('a reply'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Replies')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('a reply')).top),
+      );
     });
 
     for (final width in const [360.0, 599.0]) {
