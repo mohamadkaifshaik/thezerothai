@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -173,6 +174,8 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
               ),
               if (offered.length > 1)
                 AppTabBar(
+                  segmented:
+                      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
                   semanticLabel: 'History',
                   selectedIndex: offered.indexOf(current),
                   onChanged: (index) =>

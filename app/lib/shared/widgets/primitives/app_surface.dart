@@ -14,12 +14,14 @@ class AppSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.md),
     this.margin = EdgeInsets.zero,
     this.elevated = false,
+    this.borderColor,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final bool elevated;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class AppSurface extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: elevated ? colors.surfaceContainerHighest : base,
-        border: Border.all(color: context.appColors.hairline),
+        border: Border.all(color: borderColor ?? context.appColors.hairline),
         borderRadius: BorderRadius.circular(AppRadius.cardSmall),
       ),
       child: child,

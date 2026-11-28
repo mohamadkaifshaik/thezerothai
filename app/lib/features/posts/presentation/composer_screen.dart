@@ -752,11 +752,10 @@ class _ComposerViewState extends State<_ComposerView> {
     }
   }
 
-  /// The post text: 20 sp in either presentation (the Composer mocks).
-  TextStyle? _fieldStyle(BuildContext context) =>
+  TextStyle? _fieldStyle(BuildContext context, {required bool phone}) =>
       Theme.of(context).textTheme.bodyLarge?.copyWith(
-        fontSize: AppTypeTokens.replyFieldSizeDialog,
-        height: AppTypeTokens.replyFieldLineHeightDialog,
+        fontSize: phone ? 18 : AppTypeTokens.replyFieldSizeDialog,
+        height: phone ? 24 / 18 : AppTypeTokens.replyFieldLineHeightDialog,
         fontWeight: AppTypeTokens.weightBody,
       );
 
@@ -771,6 +770,9 @@ class _ComposerViewState extends State<_ComposerView> {
   }) {
     final cubit = context.read<ComposerCubit>();
     final hasPoll = state.hasPoll;
+    final phone =
+        !isQuote && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final textStyle = _fieldStyle(context, phone: phone);
     final field = TextField(
       controller: _controller,
       focusNode: _questionFocus,
@@ -787,15 +789,16 @@ class _ComposerViewState extends State<_ComposerView> {
       keyboardType: TextInputType.multiline,
       textCapitalization: TextCapitalization.sentences,
       inputFormatters: [LengthLimitingTextInputFormatter(kComposerInputCap)],
-      style: _fieldStyle(context),
+      style: textStyle,
       decoration: InputDecoration(
         hintText: hasPoll
             ? kPollQuestionHint
             : isQuote
             ? 'Add a comment'
             : "Start a thought…",
-        hintStyle: _fieldStyle(context)
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        hintStyle: textStyle?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -828,13 +831,15 @@ class _ComposerViewState extends State<_ComposerView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ExcludeSemantics(
-            child: AppAvatar.sized(
-              url: widget.avatarUrl,
-              size: AppAvatarSize.post,
-              name: '',
-            ),
+            child: phone
+                ? AppAvatar(url: widget.avatarUrl, name: '', radius: 20)
+                : AppAvatar.sized(
+                    url: widget.avatarUrl,
+                    size: AppAvatarSize.post,
+                    name: '',
+                  ),
           ),
-          const SizedBox(width: kPostAvatarGap),
+          SizedBox(width: phone ? 12 : kPostAvatarGap),
           Expanded(
             // The audience pill sits above the text, next to the
             // avatar, as on X; without it the field is laid out as before.
@@ -1044,6 +1049,10 @@ class _ComposerViewState extends State<_ComposerView> {
                     children: [
                       _ComposerHeader(
                         title: isQuote ? 'Quote' : 'New post',
+                        phonePost:
+                            !isQuote &&
+                            MediaQuery.sizeOf(context).width <
+                                AppBreakpoints.mobile,
                         onClose: state.isSubmitting
                             ? null
                             : () => _requestClose(context, state),
@@ -1262,12 +1271,14 @@ class _ComposerViewState extends State<_ComposerView> {
 class _ComposerHeader extends StatelessWidget {
   const _ComposerHeader({
     required this.title,
+    required this.phonePost,
     required this.onClose,
     required this.onDrafts,
     required this.post,
   });
 
   final String title;
+  final bool phonePost;
   final VoidCallback? onClose;
   final VoidCallback? onDrafts;
   final Widget? post;
@@ -1282,7 +1293,9 @@ class _ComposerHeader extends StatelessWidget {
     ),
     // Grows with the pill at large text instead of clipping it.
     child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSize.headerRow),
+      constraints: BoxConstraints(
+        minHeight: phonePost ? 72 : AppSize.headerRow,
+      ),
       child: Row(
         children: [
           IconButton(

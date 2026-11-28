@@ -163,10 +163,12 @@ class BeaconRow extends StatelessWidget {
     required Widget Function(Widget child) spokenAs,
     required bool quickJoin,
   }) {
-    final radius = BorderRadius.circular(AppRadius.card);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final radius = BorderRadius.circular(
+      phone && compact ? 20 : AppRadius.card,
+    );
     final gutter = phone
-        ? AppPlansLayout.phoneGutter
+        ? (compact ? AppSpacing.md : AppPlansLayout.phoneGutter)
         : AppPlansLayout.wideGutter;
     final cardPad = phone
         ? AppPlansLayout.phoneCardPad
@@ -183,11 +185,12 @@ class BeaconRow extends StatelessWidget {
               borderRadius: radius,
               child: Padding(
                 padding: EdgeInsets.all(compact ? AppSpacing.md : cardPad),
-                child: compact
-                    ? _compactBody(context, badge, when)
-                    : phone
-                    ? _phoneBody(context, badge)
-                    : _cardBody(context, badge, when),
+                child: switch ((phone, compact)) {
+                  (true, true) => _phoneCompactBody(context, badge),
+                  (true, false) => _phoneBody(context, badge),
+                  (false, true) => _compactBody(context, badge, when),
+                  (false, false) => _cardBody(context, badge, when),
+                },
               ),
             ),
           ),
@@ -218,9 +221,11 @@ class BeaconRow extends StatelessWidget {
               ? Border.all(color: context.appColors.selectedIndicator, width: 2)
               : null,
         ),
-        child: phone && !compact
+        child: phone
             ? Material(
-                color: colors.surfaceContainer,
+                color: compact
+                    ? colors.surfaceContainerLowest
+                    : colors.surfaceContainer,
                 shape: RoundedRectangleBorder(
                   borderRadius: radius,
                   side: BorderSide(color: colors.outlineVariant),
@@ -232,12 +237,99 @@ class BeaconRow extends StatelessWidget {
     );
   }
 
+  Widget _dateTile(
+    BuildContext context,
+    DateTime start, {
+    bool compact = false,
+  }) {
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    return Container(
+      constraints: BoxConstraints(
+        minWidth: compact ? 52 : AppPlansLayout.dateTileWidth,
+        minHeight: compact ? 56 : AppPlansLayout.dateTileHeight,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: theme.brightness == Brightness.dark
+            ? AppPalette.drawerTileTealDark
+            : AppPalette.drawerTileTeal,
+        borderRadius: BorderRadius.circular(compact ? 14 : AppRadius.card),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            DateFormat.MMM(locale).format(start),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: context.appColors.accentText,
+            ),
+          ),
+          Text(
+            DateFormat.d(locale).format(start),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: context.appColors.accentText,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _phoneWhen(BuildContext context, DateTime start) {
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(start),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final venue = view.beacon.venue;
+    return venue.isEmpty ? time : '$time · $venue';
+  }
+
+  Widget _phoneCompactBody(BuildContext context, String? badge) {
+    final theme = Theme.of(context);
+    final b = view.beacon;
+    final start = b.startAt.toDateTime().toLocal();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _dateTile(context, start, compact: true),
+        const SizedBox(width: AppSpacing.smd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(b.title, style: AppTextStyles.dzButtonS(theme)),
+              const SizedBox(height: 2),
+              Text(
+                _phoneWhen(context, start),
+                style: AppTextStyles.dzMeta(theme),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  if (badge != null)
+                    AppStatusPill(label: badge, tone: AppStatusTone.info),
+                  if (b.status != pb.BeaconStatus.BEACON_STATUS_OPEN)
+                    BeaconStatusPill(status: b.status),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        const Icon(Icons.chevron_right, size: 18),
+      ],
+    );
+  }
+
   Widget _phoneBody(BuildContext context, String? badge) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final b = view.beacon;
     final start = b.startAt.toDateTime().toLocal();
-    final locale = Localizations.localeOf(context).toString();
     final scope = b.communityId.isEmpty ? 'Public' : 'Community';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,37 +337,7 @@ class BeaconRow extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              constraints: const BoxConstraints(
-                minWidth: AppPlansLayout.dateTileWidth,
-                minHeight: AppPlansLayout.dateTileHeight,
-              ),
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: theme.brightness == Brightness.dark
-                    ? AppPalette.drawerTileTealDark
-                    : AppPalette.drawerTileTeal,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    DateFormat.MMM(locale).format(start),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: context.appColors.accentText,
-                    ),
-                  ),
-                  Text(
-                    DateFormat.d(locale).format(start),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: context.appColors.accentText,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _dateTile(context, start),
             const SizedBox(width: AppSpacing.smd),
             Expanded(
               child: Column(
@@ -296,7 +358,7 @@ class BeaconRow extends StatelessWidget {
                   Text(b.title, style: theme.textTheme.titleMedium),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(start), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))} · ${b.venue}',
+                    _phoneWhen(context, start),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

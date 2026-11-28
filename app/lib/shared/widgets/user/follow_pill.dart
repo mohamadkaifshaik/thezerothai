@@ -34,6 +34,7 @@ class FollowPill extends StatefulWidget {
     this.large = false,
     this.busy = false,
     this.onDark = false,
+    this.homeSuggestion = false,
   });
 
   final String label;
@@ -44,6 +45,7 @@ class FollowPill extends StatefulWidget {
   /// the [FollowPillStyle.outlined] style uses it.
   final String? hoverLabel;
   final bool large;
+  final bool homeSuggestion;
   final bool busy;
   final bool onDark;
 
@@ -82,7 +84,11 @@ class _FollowPillState extends State<FollowPill> {
     Color? border;
     switch (widget.style) {
       case FollowPillStyle.filled:
-        fill = dark ? AppFollowButton.darkFill : AppFollowButton.lightFill;
+        fill = dark
+            ? AppFollowButton.darkFill
+            : widget.homeSuggestion
+            ? AppPalette.navy
+            : AppFollowButton.lightFill;
         ink = dark
             ? AppFollowButton.darkFillText
             : AppFollowButton.lightFillText;
@@ -103,7 +109,9 @@ class _FollowPillState extends State<FollowPill> {
         }
     }
 
-    final fontSize = widget.large
+    final fontSize = widget.homeSuggestion
+        ? 14.0
+        : widget.large
         ? AppFollowButton.fontLarge
         : AppFollowButton.fontCompact;
     final text = red ? widget.hoverLabel! : widget.label;
@@ -147,8 +155,8 @@ class _FollowPillState extends State<FollowPill> {
               : Border.all(color: border, width: AppFollowButton.borderWidth),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppFollowButton.paddingH,
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.homeSuggestion ? 18 : AppFollowButton.paddingH,
           ),
           child: Center(widthFactor: 1, heightFactor: 1, child: content),
         ),

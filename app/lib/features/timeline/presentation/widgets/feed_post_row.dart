@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/post_card.dart';
@@ -41,6 +42,8 @@ class FeedPostRow extends StatelessWidget {
     this.onRelationshipChanged,
     this.pinControl,
     this.moderationControl,
+    this.homeReferenceStyle = false,
+    this.communityReferenceStyle = false,
   });
 
   final pb.PostView view;
@@ -61,6 +64,9 @@ class FeedPostRow extends StatelessWidget {
   /// "Remove from Community" for a community moderator (null: none).
   final PostModerationControl? moderationControl;
 
+  final bool homeReferenceStyle;
+  final bool communityReferenceStyle;
+
   PostCard _card() => PostCard(
     view: view,
     viewerUserId: viewerUserId,
@@ -72,21 +78,35 @@ class FeedPostRow extends StatelessWidget {
     onRelationshipChanged: onRelationshipChanged,
     pinControl: pinControl,
     moderationControl: moderationControl,
+    homeReferenceStyle: homeReferenceStyle,
+    communityReferenceStyle: communityReferenceStyle,
   );
 
   @override
   Widget build(BuildContext context) {
+    final divider = Divider(
+      height: 1,
+      thickness: homeReferenceStyle ? 1 : null,
+      color:
+          homeReferenceStyle && Theme.of(context).brightness == Brightness.light
+          ? AppPalette.lightContainerHighest
+          : null,
+    );
     if (isProtectedRepost(view)) {
       if (canUndoProtectedRepost(
         view,
         viewerUserId: viewerUserId,
         engagementEnabled: engagementEnabled,
       )) {
-        return _UndoableProtectedRepostRow(view: view, card: _card());
+        return _UndoableProtectedRepostRow(
+          view: view,
+          card: _card(),
+          divider: divider,
+        );
       }
       return Column(
         mainAxisSize: MainAxisSize.min,
-        children: [_card(), const Divider(height: 1)],
+        children: [_card(), divider],
       );
     }
     return Column(
@@ -96,7 +116,7 @@ class FeedPostRow extends StatelessWidget {
           onTap: () => context.push(AppRouter.postPath(view.post.postId)),
           child: _card(),
         ),
-        const Divider(height: 1),
+        divider,
       ],
     );
   }
@@ -112,7 +132,13 @@ class FeedPostRow extends StatelessWidget {
 /// which then rolls back without a snackbar (the repost button has the same
 /// limit).
 class _UndoableProtectedRepostRow extends StatelessWidget {
-  const _UndoableProtectedRepostRow({required this.view, required this.card});
+  const _UndoableProtectedRepostRow({
+    required this.view,
+    required this.card,
+    required this.divider,
+  });
+
+  final Widget divider;
 
   final pb.PostView view;
   final PostCard card;
@@ -153,7 +179,7 @@ class _UndoableProtectedRepostRow extends StatelessWidget {
         }
         return Column(
           mainAxisSize: MainAxisSize.min,
-          children: [card, const Divider(height: 1)],
+          children: [card, divider],
         );
       },
     );

@@ -198,7 +198,7 @@ void main() {
     ) async {
       await pump(tester, screen, size: phone);
       final delete = tester.getRect(pill('Delete my account'));
-      expect(delete.width, phone.width - 2 * AppAccountLayout.pagePaddingH);
+      expect(delete.width, phone.width - 40);
       expect(delete.bottom, greaterThan(phone.height - 120));
       expect(
         tester.widget<AppPillButton>(pill('Cancel')).variant,
@@ -326,11 +326,21 @@ void main() {
       testWidgets('${size.width.toInt()}: the headline and the request '
           'action', (tester) async {
         await pump(tester, screen, size: size);
-        expect(find.text('YOUR ARCHIVE'), findsOneWidget);
-        expect(find.text('Get a copy of your data.'), findsOneWidget);
+        expect(
+          find.text('YOUR ARCHIVE'),
+          size == phone ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.text(
+            size == phone
+                ? 'Your data, your copy.'
+                : 'Get a copy of your data.',
+          ),
+          findsOneWidget,
+        );
         final request = tester.getRect(pill('Request export'));
         if (size == phone) {
-          expect(request.width, size.width - 2 * AppAccountLayout.pagePaddingH);
+          expect(request.width, size.width - 40);
           expect(request.bottom, greaterThan(size.height - 120));
         } else {
           expect(request.bottom, lessThan(size.height - 120));

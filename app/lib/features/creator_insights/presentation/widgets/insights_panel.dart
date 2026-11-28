@@ -2,6 +2,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -10,6 +11,7 @@ import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/app_surface.dart';
 import '../../../../shared/widgets/primitives/settings_group.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
@@ -178,6 +180,7 @@ class _Ready extends StatelessWidget {
             ? data.impressionsChangePct
             : null,
         wide: wide,
+        highlighted: !wide,
       ),
       InsightsMetricTile(
         key: const ValueKey('insight-engagements'),
@@ -219,11 +222,26 @@ class _Ready extends StatelessWidget {
               ],
             ),
           )
-        else
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppStudioLayout.statGap),
-            tiles[i],
+        else ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tiles[0]),
+                const SizedBox(width: AppStudioLayout.statGap),
+                Expanded(child: tiles[1]),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppStudioLayout.statGap),
+          tiles[2],
+          if (days.isNotEmpty) ...[
+            const SizedBox(height: AppStudioLayout.statGap),
+            _DailyImpressions(
+              days: days.skip(days.length > 7 ? days.length - 7 : 0).toList(),
+            ),
           ],
+        ],
         if (data.topPosts.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           SettingsGroup(
@@ -233,6 +251,95 @@ class _Ready extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _DailyImpressions extends StatelessWidget {
+  const _DailyImpressions({required this.days});
+
+  final List<pb.CreatorInsightsDay> days;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final locale = Localizations.localeOf(context).toString();
+    final dateFormat = DateFormat.E(locale);
+    final values = days.map((day) => day.impressions.toInt()).toList();
+    final peak = values.fold<int>(1, (max, value) => value > max ? value : max);
+    return AppSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Daily impressions',
+              style: AppTextStyles.dzButtonS(theme),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final (index, day) in days.indexed)
+                Expanded(
+                  child: _dayBar(
+                    context,
+                    date: DateTime.tryParse(day.date),
+                    dateFormat: dateFormat,
+                    value: values[index],
+                    peak: peak,
+                    color: index == days.length - 1
+                        ? colors.primary
+                        : colors.outlineVariant,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dayBar(
+    BuildContext context, {
+    required DateTime? date,
+    required DateFormat dateFormat,
+    required int value,
+    required int peak,
+    required Color color,
+  }) {
+    final day = date == null ? '' : dateFormat.format(date);
+    return Semantics(
+      container: true,
+      label: '$day, ${viewsSemanticsLabel(value)}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(6),
+                ),
+              ),
+              child: SizedBox(height: 2.0 + 86.0 * (value / peak).clamp(0, 1)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              day.characters.firstOrNull ?? '',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -63,6 +63,9 @@ class HomeScreen extends StatelessWidget {
           // One tab: custom list tabs arrive with the Lists wave.
           tabBar: AppTabBar(
             autoWidth: true,
+            style: HomeTopBar.useReference(context)
+                ? AppTabBarStyle.dzFeed
+                : AppTabBarStyle.classic,
             semanticLabel: 'Home timelines',
             selectedIndex: 0,
             onChanged: (_) {},
@@ -118,6 +121,7 @@ class _FollowingFeed extends StatelessWidget {
     final sideColumnHasIt =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet &&
         isFeatureEnabled(context, kFeatureUiShell);
+    final referenceStyle = HomeTopBar.useReference(context);
     return BlocProvider<TimelineCubit>(
       create: (context) => TimelineCubit(
         feed: const FeedKey.home(),
@@ -145,30 +149,31 @@ class _FollowingFeed extends StatelessWidget {
           BlocListener<OnboardingBloc, OnboardingState>(
             // The profile can load after the cubit was created: without the
             // viewer id the user's own new posts would be held behind the pill.
-            listenWhen: (before, after) =>
-                before.myUserId != after.myUserId,
+            listenWhen: (before, after) => before.myUserId != after.myUserId,
             listener: (context, state) =>
-                context.read<TimelineCubit>().viewerUserId =
-                    state.myUserId,
+                context.read<TimelineCubit>().viewerUserId = state.myUserId,
           ),
         ],
         child: TimelineFeedView(
           viewerUserId: viewerUserId,
           active: active,
           retapSignal: context.read<HomeRetapSignal?>(),
+          homeReferenceStyle: referenceStyle,
           // Under the two header rows (top bar + tab bar).
           newPostsPillTop: HomeTopBar.belowHeaders(context),
           headerSlivers: [
-            HomeTopBar.sliver(
+            ...HomeTopBar.slivers(
               context,
               phoneTitle: 'Posts',
               // Pinned timelines exist only with the tabs (lists + ui_shell).
               pinned: showPinnedControl,
+              tabBar: tabBar,
             ),
-            AppPinnedTabBarSliver(child: tabBar),
             // The entry row first, as in the designs; the cards follow it.
             if (canCompose)
-              const SliverToBoxAdapter(child: HomeComposerEntry()),
+              SliverToBoxAdapter(
+                child: HomeComposerEntry(referenceStyle: referenceStyle),
+              ),
             // One opt-in card above the feed; hidden unless the
             // notifications flag is on and push can be offered.
             const SliverToBoxAdapter(
@@ -184,8 +189,11 @@ class _FollowingFeed extends StatelessWidget {
             SliverToBoxAdapter(
               child: sideColumnHasIt
                   ? const SizedBox.shrink()
-                  : const WhoToFollowCard(
-                      margin: EdgeInsets.all(AppSpacing.md),
+                  : WhoToFollowCard(
+                      margin: referenceStyle
+                          ? const EdgeInsets.fromLTRB(16, 14, 16, 6)
+                          : const EdgeInsets.all(AppSpacing.md),
+                      homeReferenceStyle: referenceStyle,
                     ),
             ),
           ],

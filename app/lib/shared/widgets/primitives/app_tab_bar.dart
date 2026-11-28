@@ -58,6 +58,7 @@ class AppTabBar extends StatelessWidget {
     this.semanticLabel,
     this.style = AppTabBarStyle.classic,
     this.controller,
+    this.segmented = false,
   }) : assert(tabs.length > 0, 'a tab bar needs at least one tab'),
        assert(
          !autoWidth || (trailing == null && fixedTrailing == null),
@@ -71,6 +72,7 @@ class AppTabBar extends StatelessWidget {
   /// The look; see [AppTabBarStyle]. [equalWidth] and [autoWidth] apply to
   /// [AppTabBarStyle.classic] only (each Dz style fixes its own layout).
   final AppTabBarStyle style;
+  final bool segmented;
 
   /// Drives the Dz underline while its pages animate or are swiped
   /// (`controller.animation`); null eases it on [selectedIndex] changes.
@@ -152,6 +154,23 @@ class AppTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (segmented) {
+      return LayoutBuilder(
+        builder: (context, box) => _build(
+          context,
+          equal: _tabsFit(
+            context,
+            tabs,
+            box.maxWidth - 2 * (_segmentedInset + _segmentedTrackPadding),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontSize: _segmentedLabelSize,
+              fontWeight: FontWeight.w700,
+            ),
+            padding: 2 * _segmentedTabPadding,
+          ),
+        ),
+      );
+    }
     if (style != AppTabBarStyle.classic) {
       return _DzTabBar(
         spec: _DzTabSpec.of(style),
@@ -182,6 +201,7 @@ class AppTabBar extends StatelessWidget {
           selected: i == selectedIndex,
           horizontalPadding: equal ? 0 : padding,
           onTap: () => onChanged(i),
+          segmented: segmented,
         ),
     ];
     final Widget row = equal
@@ -193,6 +213,50 @@ class AppTabBar extends StatelessWidget {
             ],
           )
         : _scrolling(items);
+    final paintedRow = segmented
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+              _segmentedInset,
+              12,
+              _segmentedInset,
+              4,
+            ),
+            child: Material(
+              borderRadius: BorderRadius.circular(22),
+              color: theme.brightness == Brightness.light
+                  ? AppPalette.segmentedTrackLight
+                  : theme.colorScheme.surfaceContainerHighest,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _segmentedTrackPadding,
+                ),
+                child: SizedBox(
+                  height: _classicHeight(context),
+                  width: double.infinity,
+                  child: row,
+                ),
+              ),
+            ),
+          )
+        : CustomPaint(
+            key: hairlineKey,
+            painter: _HairlineBleedPainter(
+              bleed: AppMainColumnBleed.of(context),
+              color: theme.colorScheme.outlineVariant,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: _classicHeight(context),
+                child: row,
+              ),
+            ),
+          );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -202,30 +266,7 @@ class AppTabBar extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
         },
-        // Inside an `AppMainColumn` on the tablet layout the hairline goes
-        // on across the column's bleed, so it spans the pane; the tabs stay
-        // in the column. Elsewhere the painter draws nothing.
-        child: CustomPaint(
-          key: hairlineKey,
-          painter: _HairlineBleedPainter(
-            bleed: AppMainColumnBleed.of(context),
-            color: theme.colorScheme.outlineVariant,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-              ),
-            ),
-            // Always the full width of its parent (a Column may give it a
-            // loose width): the hairline spans the whole row.
-            child: SizedBox(
-              width: double.infinity,
-              height: _classicHeight(context),
-              child: row,
-            ),
-          ),
-        ),
+        child: paintedRow,
       ),
     );
   }
@@ -233,6 +274,10 @@ class AppTabBar extends StatelessWidget {
 
 /// Width of the selected-tab indicator (design: 44 x 4).
 const double _indicatorWidth = 44;
+const double _segmentedInset = 16;
+const double _segmentedTrackPadding = 4;
+const double _segmentedTabPadding = 6;
+const double _segmentedLabelSize = 14;
 
 class _TabItem extends StatelessWidget {
   const _TabItem({
@@ -241,12 +286,14 @@ class _TabItem extends StatelessWidget {
     required this.selected,
     required this.horizontalPadding,
     required this.onTap,
+    required this.segmented,
   });
 
   final AppTab tab;
   final bool selected;
   final double horizontalPadding;
   final VoidCallback onTap;
+  final bool segmented;
 
   @override
   Widget build(BuildContext context) {
@@ -255,6 +302,7 @@ class _TabItem extends StatelessWidget {
     final style = theme.textTheme.titleSmall?.copyWith(
       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
       color: selected ? colors.onSurface : colors.onSurfaceVariant,
+      fontSize: segmented ? _segmentedLabelSize : null,
     );
     final label = Row(
       mainAxisSize: MainAxisSize.min,
@@ -286,6 +334,7 @@ class _TabItem extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
+        borderRadius: segmented ? BorderRadius.circular(18) : null,
         // The label is centred; the indicator is a fixed 4 x 44dp bar
         // centred at the bottom of the whole tab cell.
         child: ConstrainedBox(
@@ -296,11 +345,30 @@ class _TabItem extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
+              if (segmented && selected)
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 2,
+                      vertical: 4,
+                    ),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                padding: EdgeInsets.symmetric(
+                  horizontal: segmented
+                      ? _segmentedTabPadding
+                      : horizontalPadding,
+                ),
                 child: label,
               ),
-              if (selected)
+              if (selected && !segmented)
                 Positioned(
                   bottom: 0,
                   child: Container(
@@ -755,6 +823,16 @@ bool tabsSpread(BuildContext context, List<AppTab> tabs, double width) {
   if (tabs.length > kMaxSpreadTabs) return false;
   final style = Theme.of(context).textTheme.titleSmall
       ?.copyWith(fontWeight: FontWeight.w700);
+  return _tabsFit(context, tabs, width, style: style, padding: AppSpacing.xs);
+}
+
+bool _tabsFit(
+  BuildContext context,
+  List<AppTab> tabs,
+  double width, {
+  required TextStyle? style,
+  required double padding,
+}) {
   final share = width / tabs.length;
   for (final tab in tabs) {
     final painter = TextPainter(
@@ -764,7 +842,7 @@ bool tabsSpread(BuildContext context, List<AppTab> tabs, double width) {
       maxLines: 1,
     )..layout();
     final icon = tab.icon == null ? 0 : AppIconSize.md + AppSpacing.sm;
-    final fits = painter.width + icon + AppSpacing.xs <= share;
+    final fits = painter.width + icon + padding <= share;
     painter.dispose();
     if (!fits) return false;
   }

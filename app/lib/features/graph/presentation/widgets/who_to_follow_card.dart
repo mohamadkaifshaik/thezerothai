@@ -41,10 +41,12 @@ class WhoToFollowCard extends StatelessWidget {
     super.key,
     this.title = 'Who to follow',
     this.margin = EdgeInsets.zero,
+    this.homeReferenceStyle = false,
   });
 
   final String title;
   final EdgeInsetsGeometry margin;
+  final bool homeReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +60,11 @@ class WhoToFollowCard extends StatelessWidget {
     return _Loader(
       key: ValueKey(viewerUserId),
       viewerUserId: viewerUserId,
-      child: _Card(title: title, margin: margin),
+      child: _Card(
+        title: title,
+        margin: margin,
+        homeReferenceStyle: homeReferenceStyle,
+      ),
     );
   }
 }
@@ -111,7 +117,13 @@ class _LoaderState extends State<_Loader> with WidgetsBindingObserver {
 }
 
 class _Card extends StatefulWidget {
-  const _Card({required this.title, required this.margin});
+  const _Card({
+    required this.title,
+    required this.margin,
+    required this.homeReferenceStyle,
+  });
+
+  final bool homeReferenceStyle;
 
   final String title;
   final EdgeInsetsGeometry margin;
@@ -129,30 +141,45 @@ class _CardState extends State<_Card> {
       builder: (context, state) {
         final items = state.items;
         if (items.isEmpty) return const SizedBox.shrink();
+        final referenceStyle = widget.homeReferenceStyle;
         final collapsed =
-            !_expanded && items.length > kWhoToFollowCollapsedRows;
-        final shown = collapsed
+            !referenceStyle &&
+            !_expanded &&
+            items.length > kWhoToFollowCollapsedRows;
+        final shown = referenceStyle
+            ? items.take(1).toList()
+            : collapsed
             ? items.take(kWhoToFollowCollapsedRows).toList()
             : items;
         final cubit = context.read<SuggestionsCubit>();
+        final theme = Theme.of(context);
         return AppSurface(
           margin: widget.margin,
-          padding: EdgeInsets.zero,
+          padding: referenceStyle
+              ? const EdgeInsets.only(bottom: 8)
+              : EdgeInsets.zero,
+          borderColor: referenceStyle && theme.brightness == Brightness.light
+              ? AppPalette.lightContainerHighest
+              : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                ),
+                padding: referenceStyle
+                    ? const EdgeInsets.fromLTRB(16, 14, 12, 8)
+                    : const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                      ),
                 child: Semantics(
                   header: true,
                   child: Text(
                     widget.title,
-                    style: AppTextStyles.cardTitleFor(context),
+                    style: referenceStyle
+                        ? AppTextStyles.dzHeadingS(theme)
+                        : AppTextStyles.cardTitleFor(context),
                   ),
                 ),
               ),
@@ -163,6 +190,12 @@ class _CardState extends State<_Card> {
                 UserListRow(
                   key: userRowKey(shown[i].user.userId, i),
                   followSource: FollowSource.suggestions,
+                  homeSuggestion: referenceStyle,
+                  verticalInset: referenceStyle ? 0 : AppSpacing.sm,
+                  avatarGap: referenceStyle ? 4 : AppSpacing.md,
+                  handleStyle: referenceStyle
+                      ? const TextStyle(fontWeight: FontWeight.w400)
+                      : null,
                   item: shown[i],
                   onProfileTap: shown[i].user.userId.isEmpty
                       ? null

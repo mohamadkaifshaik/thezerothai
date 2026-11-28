@@ -201,6 +201,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   @override
   Widget build(BuildContext context) {
     final manages = _view?.viewer.canManage ?? false;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final requests = _requests;
     return Scaffold(
       body: SafeArea(
@@ -261,6 +262,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                         a.rows.length != b.rows.length ||
                         a.hasMore != b.hasMore,
                     builder: (context, state) => AppTabBar(
+                      segmented: phone,
                       // The counts of the designs' tabs: who is going, and the
                       // requests loaded ("20+" while more pages exist).
                       tabs: [
@@ -367,6 +369,9 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Accept',
+            variant: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                ? AppButtonVariant.navy
+                : AppButtonVariant.primary,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
             onPressed: busy ? null : () => requests.accept(p.user.userId),

@@ -41,11 +41,15 @@ class UserListRow extends StatelessWidget {
     this.avatarGap = AppSpacing.md,
     this.followsViewer = false,
     this.subtitle,
+    this.homeSuggestion = false,
   });
 
   /// A short line under the @handle (why the person is shown: the message
   /// picker's suggestions); null or empty draws nothing.
   final String? subtitle;
+
+  /// The compact suggestion shown at the top of the phone's Home feed.
+  final bool homeSuggestion;
 
   /// The person follows the viewer, so the not-following button reads
   /// "Follow back" (the viewer's own Followers list). Ignored with a
@@ -131,33 +135,36 @@ class UserListRow extends StatelessWidget {
         ? null
         : trailing ??
               BlocProvider(
-          create: (context) => RelationshipCubit(
-            graphRepository: context.read<GraphRepository>(),
-            userId: user.userId,
-            initial: graph.Relationship(
-              userId: user.userId,
-              followState: item.relationship.followState,
-              blocking: item.relationship.blocking,
-              muting: item.relationship.muting,
-            ),
-          ),
-          child: onFollowed == null
-              ? FollowButton(
-                  onGone: onGone,
-                  source: followSource,
-                  followedBy: followsViewer,
-                )
-              : BlocListener<RelationshipCubit, RelationshipState>(
-                  listenWhen: (before, after) =>
-                      after.isConfirmedFollow && !before.isConfirmedFollow,
-                  listener: (context, state) => onFollowed(),
-                  child: FollowButton(
-                    onGone: onGone,
-                    source: followSource,
-                    followedBy: followsViewer,
+                create: (context) => RelationshipCubit(
+                  graphRepository: context.read<GraphRepository>(),
+                  userId: user.userId,
+                  initial: graph.Relationship(
+                    userId: user.userId,
+                    followState: item.relationship.followState,
+                    blocking: item.relationship.blocking,
+                    muting: item.relationship.muting,
                   ),
                 ),
-        );
+                child: onFollowed == null
+                    ? FollowButton(
+                        onGone: onGone,
+                        source: followSource,
+                        followedBy: followsViewer,
+                        homeSuggestion: homeSuggestion,
+                      )
+                    : BlocListener<RelationshipCubit, RelationshipState>(
+                        listenWhen: (before, after) =>
+                            after.isConfirmedFollow &&
+                            !before.isConfirmedFollow,
+                        listener: (context, state) => onFollowed(),
+                        child: FollowButton(
+                          onGone: onGone,
+                          source: followSource,
+                          followedBy: followsViewer,
+                          homeSuggestion: homeSuggestion,
+                        ),
+                      ),
+              );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -169,7 +176,11 @@ class UserListRow extends StatelessWidget {
               // Directional, so RTL mirrors the gaps (T8b review note).
               padding: EdgeInsetsDirectional.only(
                 start: horizontalInset,
-                end: onDismiss == null ? horizontalInset : AppSpacing.xs,
+                end: onDismiss == null
+                    ? horizontalInset
+                    : homeSuggestion
+                    ? 8
+                    : AppSpacing.xs,
                 top: verticalInset,
                 bottom: verticalInset,
               ),
@@ -242,7 +253,7 @@ class UserListRow extends StatelessWidget {
                       ),
                     // The profile bio (the server's UserListItem.bio): one or
                     // two lines, hidden when empty. Not in the design mocks.
-                    if (item.bio.trim().isNotEmpty)
+                    if (!homeSuggestion && item.bio.trim().isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs / 2),
                         child: Text(
@@ -283,7 +294,7 @@ class UserListRow extends StatelessWidget {
                         ),
                         icon: Icon(
                           Icons.close,
-                          size: AppIconSize.md,
+                          size: homeSuggestion ? 18 : AppIconSize.md,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         onPressed: onDismiss,

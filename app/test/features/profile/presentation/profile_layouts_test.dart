@@ -65,12 +65,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
 final _fullFlags = {...kProfileTabletFlags, 'messaging', 'lists', 'reports'};
 
 /// The navy hero (dz.css `.hero`).
-Finder get _hero => find.byWidgetPredicate(
-  (w) =>
-      w is DecoratedBox &&
-      w.decoration is BoxDecoration &&
-      (w.decoration as BoxDecoration).gradient == AppGradients.hero,
-);
+Finder get _hero => find.byKey(const ValueKey('profile-hero-background'));
 
 /// The hero's avatar: the first one on the page.
 double _avatarSize(WidgetTester tester) =>
@@ -173,7 +168,9 @@ void main() {
           handle.dispose();
         });
 
-        testWidgets('the avatar is ${width < 600 ? 64 : 88}dp', (tester) async {
+        testWidgets('the avatar image is ${width < 600 ? 72 : 88}dp', (
+          tester,
+        ) async {
           final rig = ProfileTabletRig();
           await rig.pump(
             tester,

@@ -11,19 +11,10 @@ import 'list_row.dart';
 import 'list_unavailable_view.dart';
 import 'lists_page_chrome.dart';
 
-/// The phone hero's round Back and menu buttons (the mock's 8 % pearl disc
-/// with a 14 % pearl ring), 48 dp so the tap target holds.
+/// The phone hero's controls retain a 48 dp target.
 final ButtonStyle kListHeroIconStyle = IconButton.styleFrom(
   minimumSize: const Size.square(AppSpacing.minTapTarget),
   foregroundColor: AppPalette.pearl,
-  backgroundColor: AppPalette.pearl.withValues(
-    alpha: AppListsLayout.heroIconFillAlpha,
-  ),
-  side: BorderSide(
-    color: AppPalette.pearl.withValues(
-      alpha: AppListsLayout.heroIconBorderAlpha,
-    ),
-  ),
 );
 
 /// The top of `/lists/:id` (the mocks' navy hero): the "List · Public" kicker,
@@ -85,7 +76,8 @@ class ListDetailHeader extends StatelessWidget {
     return DecoratedBox(
       key: const ValueKey('list-hero'),
       decoration: BoxDecoration(
-        gradient: AppGradients.hero,
+        color: phone ? AppPalette.navy : null,
+        gradient: phone ? null : AppGradients.hero,
         borderRadius: phone
             ? null
             : const BorderRadius.vertical(
@@ -95,7 +87,15 @@ class ListDetailHeader extends StatelessWidget {
       child: ClipRect(
         child: Stack(
           children: [
-            if (!phone)
+            if (phone)
+              Positioned.fill(
+                child: AppRings(
+                  rings: const [(100, 0.3), (190, 0.15)],
+                  color: AppPalette.tealElectric,
+                  centre: (size) => Offset(size.width - 50, 40),
+                ),
+              )
+            else
               Positioned.fill(
                 child: AppRings(
                   rings: const [
@@ -117,15 +117,13 @@ class ListDetailHeader extends StatelessWidget {
                   children: [
                     if (phone && onBack != null)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
                         child: Row(
                           children: [
                             IconButton(
                               style: kListHeroIconStyle,
                               tooltip: 'Back',
-                              icon: const Icon(Icons.arrow_back),
+                              icon: const Icon(Icons.chevron_left, size: 22),
                               onPressed: onBack,
                             ),
                             const Spacer(),
@@ -135,9 +133,9 @@ class ListDetailHeader extends StatelessWidget {
                       ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
-                        AppListsLayout.heroGutter,
-                        phone ? AppSpacing.sm : AppListsLayout.heroWideTop,
-                        AppListsLayout.heroGutter,
+                        phone ? 16 : AppListsLayout.heroGutter,
+                        phone ? 4 : AppListsLayout.heroWideTop,
+                        phone ? 16 : AppListsLayout.heroGutter,
                         phone
                             ? AppListsLayout.heroPhoneBottom
                             : AppListsLayout.heroWideBottom,
@@ -314,9 +312,16 @@ class ListDetailHeader extends StatelessWidget {
   }
 
   static TextStyle? _titleStyle(ThemeData theme, bool phone) {
-    final size = phone
-        ? AppListsLayout.heroPhoneTitle
-        : AppListsLayout.heroWideTitle;
+    if (phone) {
+      return const TextStyle(
+        fontFamily: AppFonts.body,
+        color: AppPalette.pearl,
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+      );
+    }
+    const size = AppListsLayout.heroWideTitle;
     return theme.textTheme.displaySmall?.copyWith(
       fontSize: size,
       fontWeight: AppTypeTokens.weightDisplay,
@@ -340,6 +345,7 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = ListDetailHeader._titleStyle(Theme.of(context), phone);
     final trimmed = name.trim();
+    if (phone) return Text(trimmed, style: style);
     final cut = trimmed.lastIndexOf(' ') + 1;
     return Text.rich(
       TextSpan(

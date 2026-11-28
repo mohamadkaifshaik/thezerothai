@@ -93,12 +93,21 @@ void main() {
         final rig = ThreadShellRig(thread: _withOthers());
         await rig.pump(tester, open: postId(1), size: size);
         expect(tester.takeException(), isNull);
-        expect(find.text('Thread · 4 posts'), findsOneWidget);
+        expect(
+          size.width < AppBreakpoints.mobile
+              ? find.textContaining('4 posts by @')
+              : find.text('Thread · 4 posts'),
+          findsOneWidget,
+        );
         expect(find.text('Add to thread'), findsNothing);
         // Four equal cards: none is the large open-post card.
         for (var n = 1; n <= 4; n++) {
           expect(_card(n), findsOneWidget, reason: 'post $n');
           expect(_cardOf(tester, n).focal, isFalse, reason: 'post $n');
+          expect(
+            _cardOf(tester, n).threadPosition,
+            size.width < AppBreakpoints.mobile ? '$n/4' : null,
+          );
         }
         // The open post is the tinted one, and its Reply still answers it.
         expect(
@@ -143,7 +152,12 @@ void main() {
       ) async {
         final rig = ThreadShellRig();
         await rig.pump(tester, open: postId(3), size: size);
-        expect(find.text('Thread · 4 posts'), findsOneWidget);
+        expect(
+          size.width < AppBreakpoints.mobile
+              ? find.textContaining('4 posts by @')
+              : find.text('Thread · 4 posts'),
+          findsOneWidget,
+        );
         for (var n = 1; n <= 4; n++) {
           expect(_card(n), findsOneWidget, reason: 'post $n');
           expect(_cardOf(tester, n).focal, isFalse, reason: 'post $n');

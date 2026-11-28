@@ -126,6 +126,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
   Widget build(BuildContext context) {
     final cubit = context.read<ChangeHandleCubit>();
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return BlocConsumer<ChangeHandleCubit, ChangeHandleState>(
       listener: _onState,
       builder: (context, state) {
@@ -147,6 +148,9 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
           canPop: !state.isSaving,
           child: AppFormPage(
             title: 'Change handle',
+            phoneArtboard: true,
+            phoneBack: state.isSaving ? null : () => _leave(context),
+            pairedPhoneActions: true,
             leading: BackButton(
               onPressed: state.isSaving ? null : () => _leave(context),
             ),
@@ -158,6 +162,7 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
 
             primary: AppFormAction(
               label: 'Change handle',
+              variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
               busy: state.isSaving,
               busySemanticsLabel: 'Saving',
               onPressed: state.canSave
@@ -170,6 +175,32 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
               onPressed: state.isSaving ? null : () => _leave(context),
             ),
             children: [
+              if (phone)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Current handle',
+                            style: AppTextStyles.dzMeta(theme),
+                          ),
+                          Text(
+                            '@${widget.currentHandle}',
+                            style: AppTextStyles.dzButtonS(theme),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Text(
                 'You can change your handle once every 7 days. Your old '
                 'handle becomes available to other people.',

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shell_fab.dart';
+import '../../../lists/domain/home_tab_entry.dart';
 import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 import 'home_list_tab.dart';
@@ -38,26 +41,35 @@ class _HomeTabsViewState extends State<HomeTabsView> {
           ..removeWhere((key) => !state.tabs.any((t) => t.key == key))
           ..add(state.selectedKey);
         final selected = state.selectedKey;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            _Layer(
-              key: const ValueKey(kFollowingTabKey),
-              visible: selected == kFollowingTabKey,
-              child: widget.following(
-                context,
-                const HomeTabBar(),
-                selected == kFollowingTabKey,
-              ),
-            ),
-            for (final tab in state.tabs)
-              if (_visited.contains(tab.key))
-                _Layer(
-                  key: ValueKey(tab.key),
-                  visible: tab.key == selected,
-                  child: HomeListTab(tab: tab, active: tab.key == selected),
+        final communitySelected = state.tabs.any(
+          (tab) => tab.key == selected && tab.kind == HomeTabKind.community,
+        );
+        return ShellFab(
+          action: null,
+          suppressFallback:
+              communitySelected &&
+              MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Layer(
+                key: const ValueKey(kFollowingTabKey),
+                visible: selected == kFollowingTabKey,
+                child: widget.following(
+                  context,
+                  const HomeTabBar(),
+                  selected == kFollowingTabKey,
                 ),
-          ],
+              ),
+              for (final tab in state.tabs)
+                if (_visited.contains(tab.key))
+                  _Layer(
+                    key: ValueKey(tab.key),
+                    visible: tab.key == selected,
+                    child: HomeListTab(tab: tab, active: tab.key == selected),
+                  ),
+            ],
+          ),
         );
       },
     );

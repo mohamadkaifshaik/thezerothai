@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -11,6 +12,7 @@ import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_card.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../creator_insights/domain/creator_insights_feature_flag.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_state.dart';
 import 'widgets/creator_insights_group.dart';
@@ -36,6 +38,8 @@ class CreatorStudioScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final insightsFirst =
+        phone && isFeatureEnabled(context, kFeatureCreatorInsights);
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -50,6 +54,7 @@ class CreatorStudioScreen extends StatelessWidget {
         children: [
           AppBackHeader(
             title: title,
+            verticalPadding: phone ? 14 : AppSpacing.sm,
             subtitle: phone ? null : 'Your account',
             onBack: () => context.canPop()
                 ? context.pop()
@@ -65,14 +70,21 @@ class CreatorStudioScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: side,
-                    child: _Headline(phone: phone),
-                  ),
-                  Padding(
-                    padding: side.copyWith(top: AppSpacing.sm),
-                    child: Text(intro, style: muted),
-                  ),
+                  if (insightsFirst)
+                    Padding(
+                      padding: side,
+                      child: CreatorInsightsGroup(style: _groupStyle(phone)),
+                    )
+                  else ...[
+                    Padding(
+                      padding: side,
+                      child: _Headline(phone: phone),
+                    ),
+                    Padding(
+                      padding: side.copyWith(top: AppSpacing.sm),
+                      child: Text(intro, style: muted),
+                    ),
+                  ],
                   BlocSelector<
                     OnboardingBloc,
                     OnboardingState,
@@ -99,7 +111,8 @@ class CreatorStudioScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CreatorInsightsGroup(style: _groupStyle(phone)),
+                        if (!insightsFirst)
+                          CreatorInsightsGroup(style: _groupStyle(phone)),
                         CreatorProgramsGroup(style: _groupStyle(phone)),
                       ],
                     ),

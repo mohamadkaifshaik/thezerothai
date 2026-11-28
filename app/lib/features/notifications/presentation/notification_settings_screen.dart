@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
@@ -9,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/headline_message.dart';
+import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
@@ -37,29 +39,45 @@ class NotificationSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        // The tablet layout with nothing to pop: up to Notifications.
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.notificationSettingsPath),
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final body = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: ShellGeometry.readableMaxWidth(context),
         ),
-        title: const Text(kNotificationSettingsTitle),
+        child: NotificationSettingsBody(phoneArtboard: phone),
       ),
+    );
+    return Scaffold(
+      appBar: phone
+          ? null
+          : AppBar(
+              // The tablet layout with nothing to pop: up to Notifications.
+              leading: settingsUpButton(
+                context,
+                settingsUpLocation(AppRouter.notificationSettingsPath),
+              ),
+              title: const Text(kNotificationSettingsTitle),
+            ),
       body: SafeArea(
         // The floating bar overlays the page: the content scrolls behind it and
         // ends with the bar's inset.
         bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            // 680 on the tablet layout (the readable column), else 600.
-            constraints: BoxConstraints(
-              maxWidth: ShellGeometry.readableMaxWidth(context),
-            ),
-            child: const NotificationSettingsBody(),
-          ),
-        ),
+        child: phone
+            ? Column(
+                children: [
+                  AppBackHeader(
+                    title: 'Notifications',
+                    verticalPadding: 14,
+                    onBack: () => context.canPop()
+                        ? context.pop()
+                        : context.go(AppRouter.notificationsPath),
+                  ),
+                  Expanded(child: body),
+                ],
+              )
+            : body,
       ),
     );
   }
@@ -72,7 +90,9 @@ class NotificationSettingsScreen extends StatelessWidget {
 /// Plans shows with `beacons` on, Messages while Messages is fully usable;
 /// a hidden group keeps its stored value (every save sends all of them).
 class NotificationSettingsBody extends StatelessWidget {
-  const NotificationSettingsBody({super.key});
+  const NotificationSettingsBody({super.key, this.phoneArtboard = false});
+
+  final bool phoneArtboard;
 
   @override
   Widget build(BuildContext context) {
@@ -138,9 +158,11 @@ class NotificationSettingsBody extends StatelessWidget {
         })
           group,
     ];
-    final padding = EdgeInsets.only(
-      top: AppSpacing.md,
-      bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+    final padding = EdgeInsets.fromLTRB(
+      phoneArtboard ? AppSpacing.md : 0,
+      AppSpacing.md,
+      phoneArtboard ? AppSpacing.md : 0,
+      AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
     );
     final prefs = state.prefs;
     switch (state.status) {
@@ -171,29 +193,53 @@ class NotificationSettingsBody extends StatelessWidget {
           );
         }
         final cubit = context.read<NotificationPrefsCubit>();
+        Widget row(NotificationPrefsGroup group) => SettingsRow(
+          icon: phoneArtboard ? null : _icon(group),
+          title: group.label,
+          subtitle: group.description,
+          subtitleMaxLines: null,
+          toggled: prefs.isOn(group),
+          busy: state.saving == group,
+          onTap: state.saving != null
+              ? null
+              : () => cubit.setGroup(group, on: !prefs.isOn(group)),
+        );
+        final sections = <(String, List<NotificationPrefsGroup>)>[
+          (
+            'Plans',
+            groups.where((g) => g == NotificationPrefsGroup.plans).toList(),
+          ),
+          (
+            'Activity',
+            groups
+                .where(
+                  (g) =>
+                      g != NotificationPrefsGroup.plans &&
+                      g != NotificationPrefsGroup.messages,
+                )
+                .toList(),
+          ),
+          (
+            'Messages',
+            groups.where((g) => g == NotificationPrefsGroup.messages).toList(),
+          ),
+        ];
         return ListView(
           padding: padding,
           children: [
-            SettingsGroup(
-              title: kPushNotificationsHeader,
-              rows: [
-                for (final group in groups)
-                  SettingsRow(
-                    icon: _icon(group),
-                    title: group.label,
-                    subtitle: group.description,
-                    subtitleMaxLines: null,
-                    // The server's value, also while a save runs (then
-                    // every switch waits, disabled; the one being saved
-                    // shows progress).
-                    toggled: prefs.isOn(group),
-                    busy: state.saving == group,
-                    onTap: state.saving != null
-                        ? null
-                        : () => cubit.setGroup(group, on: !prefs.isOn(group)),
+            if (phoneArtboard)
+              for (final (title, section) in sections)
+                if (section.isNotEmpty)
+                  SettingsGroup(
+                    title: title,
+                    style: SettingsGroupStyle.raised,
+                    rows: section.map(row).toList(),
                   ),
-              ],
-            ),
+            if (!phoneArtboard)
+              SettingsGroup(
+                title: kPushNotificationsHeader,
+                rows: groups.map(row).toList(),
+              ),
             const _Note(),
           ],
         );

@@ -226,6 +226,38 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the phone wordmark and Following leave and return together', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final snapshot = snapshotOf(List.generate(24, (i) => 24 - i));
+      stubCached(snapshot);
+      stubRefresh(snapshot);
+
+      await open(tester, features: const {'posts', 'ui_shell'});
+
+      final feed = find.byType(CustomScrollView);
+      final wordmark = find.text('DZEROTH');
+      final following = find.text('Following');
+      expect(wordmark.hitTestable(), findsOneWidget);
+      expect(following.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(following).dx, closeTo(20, 0.1));
+
+      await tester.drag(feed, const Offset(0, -620));
+      await tester.pumpAndSettle();
+      expect(wordmark.hitTestable(), findsNothing);
+      expect(following.hitTestable(), findsNothing);
+
+      await tester.drag(feed, const Offset(0, 90));
+      await tester.pumpAndSettle();
+      expect(wordmark.hitTestable(), findsOneWidget);
+      expect(following.hitTestable(), findsOneWidget);
+      expect(find.text("What's your plan?").hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('ui_shell off: the legacy "Posts" title, no wordmark', (
       tester,
     ) async {

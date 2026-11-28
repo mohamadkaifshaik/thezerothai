@@ -133,13 +133,9 @@ void main() {
         tester,
       ) async {
         await open(tester, width: width, height: height);
-        expect(find.text('1 / 2'), findsOneWidget);
+        expect(find.text(width < 600 ? '1 of 2' : '1 / 2'), findsOneWidget);
         expect(find.byTooltip('Close media'), findsOneWidget);
-        // A phone swipes; the arrows are for tablet and desktop widths.
-        expect(
-          find.byTooltip('Next image'),
-          width < 600 ? findsNothing : findsOneWidget,
-        );
+        expect(find.byTooltip('Next image'), findsOneWidget);
         final caption = find.textContaining('Two photos of the harbour.');
         // With the pane the post itself is beside the photo, once.
         expect(caption, findsOneWidget);

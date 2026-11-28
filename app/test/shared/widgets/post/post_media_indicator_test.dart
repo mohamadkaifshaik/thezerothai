@@ -117,6 +117,36 @@ void main() {
     expect(_others, findsNWidgets(4));
   });
 
+  testWidgets('pinned Community shows one full-width photo and pages it', (
+    tester,
+  ) async {
+    await pumpThemed(
+      tester,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: PostMedia(media: _images(12), communityReferenceStyle: true),
+      ),
+      size: const Size(390, 844),
+    );
+    final pager = find.byType(PageView);
+    expect(tester.getSize(pager), const Size(358, 400));
+    expect(find.text('1/12'), findsOneWidget);
+    expect(_current, findsOneWidget);
+    expect(_others, findsNWidgets(4));
+
+    await tester.tap(find.byTooltip('Next photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/12'), findsOneWidget);
+
+    await tester.drag(pager, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('3/12'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/12'), findsOneWidget);
+    expect(_others, findsNWidgets(4));
+  });
+
   testWidgets('the indicator is off by default', (tester) async {
     await _pumpMedia(tester, 3, indicator: false);
     expect(_current, findsNothing);

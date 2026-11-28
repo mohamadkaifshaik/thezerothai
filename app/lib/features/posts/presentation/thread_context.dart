@@ -9,6 +9,7 @@ class _ContextPost extends StatelessWidget {
     required this.graphEnabled,
     this.connectBefore = false,
     this.connectAfter = false,
+    this.threadPosition,
   });
 
   final pb.PostView view;
@@ -16,6 +17,7 @@ class _ContextPost extends StatelessWidget {
   final bool graphEnabled;
   final bool connectBefore;
   final bool connectAfter;
+  final String? threadPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,7 @@ class _ContextPost extends StatelessWidget {
               child: PostCard(
                 indentBody: connectBefore || connectAfter,
                 view: view,
+                threadPosition: threadPosition,
                 viewerUserId: viewerUserId,
                 graphActionsEnabled: graphEnabled,
                 reportsEnabled: isFeatureEnabled(context, kFeatureReports),

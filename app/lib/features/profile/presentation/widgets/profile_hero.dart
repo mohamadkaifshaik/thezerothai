@@ -225,6 +225,7 @@ class _ProfileHero extends StatelessWidget {
           : _HeroPill(
               filled: true,
               height: m.buttonHeight,
+              flat: m.phone,
               onPressed: onEditProfile,
               child: const Text('Edit profile'),
             );
@@ -321,7 +322,7 @@ class _ProfileHero extends StatelessWidget {
               if (menu != null) ...[const SizedBox(width: AppSpacing.sm), menu],
             ],
           ),
-          SizedBox(height: m.gap),
+          SizedBox(height: m.phone ? 18 : m.gap),
           // The avatar beside the name; above it at a large text scale, so
           // the name keeps the width.
           if (large && m.phone) ...[
@@ -353,6 +354,7 @@ class _ProfileHero extends StatelessWidget {
               profile.bio,
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontSize: m.bioSize,
+                height: m.phone ? 22 / 15 : null,
                 color: AppPalette.pearl,
               ),
             ),
@@ -385,7 +387,7 @@ class _ProfileHero extends StatelessWidget {
               ],
             ),
           ],
-          SizedBox(height: m.gap),
+          SizedBox(height: m.phone ? 16 : m.gap),
           if (isBlocking)
             _BlockedBanner(handle: profile.handle, onDark: true)
           else
@@ -439,13 +441,15 @@ class _ProfileHero extends StatelessWidget {
     );
 
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        bottom: Radius.circular(AppProfileLayout.heroRadius),
+      borderRadius: BorderRadius.vertical(
+        bottom: Radius.circular(m.phone ? 28 : AppProfileLayout.heroRadius),
       ),
       child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppGradients.hero),
-        // The gradient paints above the Scaffold's Material: the ink of the
-        // stats and the website link needs a Material over the gradient.
+        key: const ValueKey('profile-hero-background'),
+        decoration: m.phone
+            ? const BoxDecoration(color: AppPalette.navy)
+            : const BoxDecoration(gradient: AppGradients.hero),
+        // Paint the stats and website ink over the hero background.
         child: Material(
           type: MaterialType.transparency,
           child: Stack(
@@ -454,6 +458,7 @@ class _ProfileHero extends StatelessWidget {
                 child: AppRings(
                   rings: m.rings,
                   color: AppPalette.tealElectric,
+                  strokeWidth: m.phone ? 1.5 : 1,
                   centre: (size) => Offset(
                     // Top-end corner: the right in LTR, the left in RTL.
                     rtl
@@ -574,8 +579,7 @@ void _shareProfile(BuildContext context, String handle) {
   );
 }
 
-/// The avatar of the hero: the phone's navy and teal rings with the teal
-/// glow, or the wide look's 4dp pearl ring.
+/// The avatar of the hero with a teal ring on phone and a pearl ring on wider layouts.
 class _HeroAvatar extends StatelessWidget {
   const _HeroAvatar({
     required this.profile,
@@ -609,23 +613,12 @@ class _HeroAvatar extends StatelessWidget {
         ),
       );
     }
-    return DecoratedBox(
-      decoration: const BoxDecoration(
+    const ring = AppProfileLayout.phoneAvatarRing;
+    return Container(
+      padding: const EdgeInsets.all(ring),
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppProfileLayout.avatarGlow,
-            blurRadius: AppProfileLayout.phoneAvatarGlowBlur,
-          ),
-          BoxShadow(
-            color: AppPalette.tealElectric,
-            spreadRadius: AppProfileLayout.phoneAvatarOuterRing,
-          ),
-          BoxShadow(
-            color: AppPalette.navy,
-            spreadRadius: AppProfileLayout.phoneAvatarInnerRing,
-          ),
-        ],
+        border: Border.all(color: AppPalette.tealElectric, width: ring),
       ),
       child: avatar,
     );
@@ -700,7 +693,7 @@ class _HeroStats extends StatelessWidget {
     ];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppPalette.fieldFillDark,
+        color: metrics.phone ? null : AppPalette.fieldFillDark,
         borderRadius: BorderRadius.circular(AppProfileLayout.statsRadius),
         border: Border.all(color: AppPalette.hairlineDark),
       ),
@@ -725,11 +718,15 @@ class _HeroStats extends StatelessWidget {
                 children: [
                   for (var i = 0; i < stats.length; i++) ...[
                     if (i > 0)
-                      const VerticalDivider(
+                      VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        indent: AppSpacing.sm,
-                        endIndent: AppSpacing.sm,
+                        indent: metrics.phone
+                            ? metrics.statsPaddingV
+                            : AppSpacing.sm,
+                        endIndent: metrics.phone
+                            ? metrics.statsPaddingV
+                            : AppSpacing.sm,
                         color: AppProfileLayout.onDarkBorder,
                       ),
                     Expanded(child: stats[i]),
@@ -874,12 +871,14 @@ class _HeroPill extends StatelessWidget {
   const _HeroPill({
     required this.filled,
     required this.height,
+    this.flat = false,
     required this.onPressed,
     required this.child,
   });
 
   final bool filled;
   final double height;
+  final bool flat;
   final VoidCallback? onPressed;
   final Widget child;
 
@@ -917,20 +916,26 @@ class _HeroPill extends StatelessWidget {
       child: FilledButton(
         style: FilledButton.styleFrom(
           minimumSize: size,
-          backgroundColor: AppPalette.teal,
-          disabledBackgroundColor: AppPalette.teal,
+          backgroundColor: flat ? AppPalette.tealElectric : AppPalette.teal,
+          disabledBackgroundColor: flat
+              ? AppPalette.tealElectric
+              : AppPalette.teal,
           foregroundColor: AppPalette.navy,
           disabledForegroundColor: AppPalette.navy,
-          elevation: enabled ? AppProfileLayout.pillGlowElevation : 0,
+          elevation: enabled && !flat ? AppProfileLayout.pillGlowElevation : 0,
           shadowColor: AppProfileLayout.pillGlow,
           shape: const StadiumBorder(),
-          backgroundBuilder: (context, states, child) => DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: AppGradients.primaryButton,
-              borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
-            ),
-            child: child,
-          ),
+          backgroundBuilder: flat
+              ? null
+              : (context, states, child) => DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: AppGradients.primaryButton,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(AppRadius.pill),
+                    ),
+                  ),
+                  child: child,
+                ),
         ),
         onPressed: onPressed,
         child: label,

@@ -29,6 +29,9 @@ class ParticipantRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    final phoneRequest =
+        footer != null &&
+        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final u = participant.user;
     final name = u.displayName.isEmpty ? u.handle : u.displayName;
     final note = showNote ? participant.note : '';
@@ -79,7 +82,7 @@ class ParticipantRow extends StatelessWidget {
                                 color: muted,
                               ),
                             ),
-                            if (note.isNotEmpty) ...[
+                            if (note.isNotEmpty && !phoneRequest) ...[
                               const SizedBox(height: AppSpacing.xs),
                               Text(
                                 note,
@@ -101,6 +104,45 @@ class ParticipantRow extends StatelessWidget {
         ?trailing,
       ],
     );
+    if (phoneRequest) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Material(
+          color: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: context.appColors.hairline),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row,
+              if (note.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: ExcludeSemantics(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(note, style: theme.textTheme.bodyMedium),
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: footer,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: context.appColors.hairline)),

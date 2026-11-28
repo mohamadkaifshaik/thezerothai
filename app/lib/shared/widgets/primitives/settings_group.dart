@@ -230,7 +230,7 @@ class SettingsRow extends StatelessWidget {
          'a value is for static rows; a tappable row uses trailing',
        );
 
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
@@ -351,18 +351,21 @@ class SettingsRow extends StatelessWidget {
             final below = staticValue != null && (stack || narrow);
             return Row(
               children: [
-                AppTileIcon(
-                  icon: icon,
-                  size: AppSpacing.xl + AppSpacing.sm,
-                  destructive: destructive,
-                ),
-                SizedBox(
-                  width: switch (style) {
-                    SettingsGroupStyle.raised => AppSettingsLayout.raisedRowGap,
-                    SettingsGroupStyle.flat => AppSettingsLayout.flatRowGap,
-                    SettingsGroupStyle.plain => AppSpacing.md,
-                  },
-                ),
+                if (icon case final leadingIcon?) ...[
+                  AppTileIcon(
+                    icon: leadingIcon,
+                    size: AppSpacing.xl + AppSpacing.sm,
+                    destructive: destructive,
+                  ),
+                  SizedBox(
+                    width: switch (style) {
+                      SettingsGroupStyle.raised =>
+                        AppSettingsLayout.raisedRowGap,
+                      SettingsGroupStyle.flat => AppSettingsLayout.flatRowGap,
+                      SettingsGroupStyle.plain => AppSpacing.md,
+                    },
+                  ),
+                ],
                 Expanded(
                   child: textColumn(
                     below

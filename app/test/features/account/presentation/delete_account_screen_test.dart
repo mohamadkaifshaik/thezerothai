@@ -1030,7 +1030,7 @@ void main() {
       );
     });
 
-    testWidgets('ui_shell off: the docked bar; the page is unchanged', (
+    testWidgets('ui_shell off: the docked bar takes the bottom inset', (
       tester,
     ) async {
       final height = await shortHeight(tester);
@@ -1048,7 +1048,7 @@ void main() {
           matching: find.byType(SingleChildScrollView),
         ),
       );
-      expect(list.padding, const EdgeInsets.fromLTRB(24, 20, 24, 32));
+      expect(list.padding, const EdgeInsets.all(20));
       expect(tester.getRect(deleteButton()).bottom, lessThanOrEqualTo(barTop));
       expect(
         tester.getRect(deleteButton()).bottom,
@@ -1121,7 +1121,7 @@ void main() {
     testWidgets('DeleteAccount.dc.html: eyebrow, headline, data card, danger '
         'pill', (tester) async {
       await pump(tester, size: const Size(390, 844));
-      expect(find.text("THIS CAN'T BE UNDONE"), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
       expect(
         find.ancestor(
