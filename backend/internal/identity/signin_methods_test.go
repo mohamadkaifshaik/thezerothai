@@ -86,6 +86,7 @@ type fakeSignInMethodsStore struct {
 	idem         map[string]string // uid|rpc|key -> reqHash
 	removeCounts map[string]int64  // uid -> count today
 	applyCalls   int
+	checkErr     error
 }
 
 func newFakeSignInMethodsStore(repo *fakeRepo) *fakeSignInMethodsStore {
@@ -120,6 +121,9 @@ func (f *fakeSignInMethodsStore) ConfirmBaseline(_ context.Context, uid, idempot
 }
 
 func (f *fakeSignInMethodsStore) CheckRemoveQuotaAndKey(_ context.Context, uid, idempotencyKey, reqHash string, now time.Time, dailyLimit int64) error {
+	if f.checkErr != nil {
+		return f.checkErr
+	}
 	k := uid + "|" + rpcRemoveSignInMethod + "|" + idempotencyKey
 	if prev, ok := f.idem[k]; ok {
 		if prev != reqHash {
@@ -626,5 +630,177 @@ func TestGetMe_SignInMethodsNeedReview(t *testing.T) {
 				t.Errorf("sign_in_methods_need_review = %v, want %v", resp.Msg.GetSignInMethodsNeedReview(), tc.want)
 			}
 		})
+	}
+}
+
+func TestSignInMethods_NilBaselineSeedsFromRecord(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	const uid = "uid-pre700-nil"
+	authTime := now.Add(-time.Minute)
+
+	// 1. ConfirmSignInMethods with nil baseline and empty/partial refs must preserve caller's linked methods.
+	t.Run("ConfirmSignInMethods preserves linked methods when baseline is nil", func(t *testing.T) {
+		srv, _, repo, auth, _, _ := newSignInMethodsTestHarness(t, true, now)
+		repo.profiles[uid] = Profile{UserID: uid, Status: AccountStatusActive, AuthBaselineEnc: ""}
+		auth.users[uid] = &fbauth.UserRecord{
+			UserInfo: &fbauth.UserInfo{UID: uid, Email: "alice@example.com"},
+			ProviderUserInfo: []*fbauth.UserInfo{
+				{ProviderID: authn.SignInProviderGoogle, UID: "g-sub-1", Email: "alice@gmail.com"},
+				{ProviderID: authn.SignInProviderPassword, UID: "alice@example.com", Email: "alice@example.com"},
+			},
+		}
+		ctx := authn.WithClaims(context.Background(), authn.Claims{
+			UID: uid, SignInProvider: authn.SignInProviderGoogle,
+			Identities: map[string][]string{authn.SignInProviderGoogle: {"g-sub-1"}},
+			AuthTime:   authTime,
+		})
+		resp, err := srv.ConfirmSignInMethods(ctx, connect.NewRequest(&identityv1.ConfirmSignInMethodsRequest{
+			IdempotencyKey: "confirm-nil-base-00001",
+			MethodRefs:     nil,
+		}))
+		if err != nil {
+			t.Fatalf("ConfirmSignInMethods err = %v", err)
+		}
+		b := repo.profiles[uid].AuthBaseline()
+		if b == nil || !b.IsV2() || b.ConfirmedAt == nil || !b.TrustsFederatedSubject("google.com", "g-sub-1") || !b.TrustsPassword() {
+			t.Fatalf("baseline = %+v, want v2 trusting google.com + password", b)
+		}
+		for _, m := range resp.Msg.GetMethods() {
+			if m.GetState() != identityv1.SignInMethodState_SIGN_IN_METHOD_STATE_CONFIRMED {
+				t.Errorf("method %s state = %v, want CONFIRMED", m.GetProviderId(), m.GetState())
+			}
+		}
+	})
+
+	// 2. RemoveSignInMethod with nil baseline must keep the caller's own method trusted and prune only the removed one.
+	t.Run("RemoveSignInMethod preserves caller method when baseline is nil", func(t *testing.T) {
+		srv, _, repo, auth, _, _ := newSignInMethodsTestHarness(t, true, now)
+		repo.profiles[uid] = Profile{UserID: uid, Status: AccountStatusActive, AuthBaselineEnc: ""}
+		auth.users[uid] = &fbauth.UserRecord{
+			UserInfo: &fbauth.UserInfo{UID: uid, Email: "alice@example.com"},
+			ProviderUserInfo: []*fbauth.UserInfo{
+				{ProviderID: authn.SignInProviderGoogle, UID: "g-sub-1", Email: "alice@gmail.com"},
+				{ProviderID: authn.SignInProviderApple, UID: "a-sub-2", Email: "alice@icloud.com"},
+			},
+		}
+		ctx := authn.WithClaims(context.Background(), authn.Claims{
+			UID: uid, SignInProvider: authn.SignInProviderGoogle,
+			Identities: map[string][]string{authn.SignInProviderGoogle: {"g-sub-1"}},
+			AuthTime:   authTime,
+		})
+		resp, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+			IdempotencyKey: "remove-nil-base-000001",
+			MethodRef:      MethodRef("apple.com", "a-sub-2"),
+		}))
+		if err != nil {
+			t.Fatalf("RemoveSignInMethod err = %v", err)
+		}
+		b := repo.profiles[uid].AuthBaseline()
+		if b == nil || !b.IsV2() || b.ConfirmedAt == nil {
+			t.Fatalf("baseline = %+v, want v2 with confirmedAt", b)
+		}
+		if !b.TrustsFederatedSubject("google.com", "g-sub-1") {
+			t.Fatal("caller's google.com method was dropped from baseline (self-lockout)")
+		}
+		if b.TrustsFederatedSubject("apple.com", "a-sub-2") {
+			t.Fatal("removed apple.com method must not be trusted in baseline")
+		}
+		if len(resp.Msg.GetMethods()) != 1 || resp.Msg.GetMethods()[0].GetState() != identityv1.SignInMethodState_SIGN_IN_METHOD_STATE_CONFIRMED {
+			t.Fatalf("remaining methods = %+v, want confirmed google.com", resp.Msg.GetMethods())
+		}
+	})
+}
+
+func TestRemoveSignInMethod_PreChecksBeforeAuthAndRedactsErrors(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	const uid = "uid-secret-precheck-42"
+	authTime := now.Add(-time.Minute)
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID: uid, SignInProvider: authn.SignInProviderGoogle,
+		Identities: map[string][]string{authn.SignInProviderGoogle: {"g-sub-1"}},
+		AuthTime:   authTime,
+	})
+	baseProfile := Profile{
+		UserID: uid, Status: AccountStatusActive,
+		AuthBaselineEnc: encodeAuthBaseline(&AuthBaseline{
+			Subjects: map[string][]string{authn.SignInProviderGoogle: {sha256Hex("g-sub-1")}},
+			V:        AuthBaselineVersionV2,
+		}),
+	}
+
+	t.Run("over quota rejects before Auth GetUser", func(t *testing.T) {
+		srv, _, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+		repo.profiles[uid] = baseProfile
+		st.removeCounts[uid] = 10
+		_, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+			IdempotencyKey: "remove-over-quota-0001",
+			MethodRef:      "password",
+		}))
+		var ae *apierr.Error
+		if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED {
+			t.Fatalf("err = %v, want QUOTA_EXCEEDED", err)
+		}
+		if auth.getCalls != 0 || auth.updateCalls != 0 {
+			t.Fatalf("expected 0 Auth calls when over quota, got get=%d update=%d", auth.getCalls, auth.updateCalls)
+		}
+	})
+
+	t.Run("reused idempotency key rejects before Auth GetUser", func(t *testing.T) {
+		srv, _, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+		repo.profiles[uid] = baseProfile
+		st.idem[uid+"|"+rpcRemoveSignInMethod+"|remove-reused-key-0001"] = "different-hash"
+		_, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+			IdempotencyKey: "remove-reused-key-0001",
+			MethodRef:      "password",
+		}))
+		var ae *apierr.Error
+		if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED {
+			t.Fatalf("err = %v, want IDEMPOTENCY_KEY_REUSED", err)
+		}
+		if auth.getCalls != 0 || auth.updateCalls != 0 {
+			t.Fatalf("expected 0 Auth calls on reused key, got get=%d update=%d", auth.getCalls, auth.updateCalls)
+		}
+	})
+
+	t.Run("non-apierr from CheckRemoveQuotaAndKey is redacted", func(t *testing.T) {
+		srv, _, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+		repo.profiles[uid] = baseProfile
+		st.checkErr = errors.New("firestore backend error on users/" + uid)
+		_, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+			IdempotencyKey: "remove-check-err-00001",
+			MethodRef:      "password",
+		}))
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		if strings.Contains(err.Error(), uid) {
+			t.Errorf("error leaked raw uid: %v", err)
+		}
+		if auth.getCalls != 0 {
+			t.Errorf("expected 0 Auth calls on store error, got %d", auth.getCalls)
+		}
+	})
+}
+
+func TestConfirmSignInMethods_BoundsMethodRefs(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	srv, _, _, auth, _, _ := newSignInMethodsTestHarness(t, true, now)
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID: "uid-bound-1", SignInProvider: authn.SignInProviderGoogle, AuthTime: now.Add(-time.Minute),
+	})
+	refs := make([]string, 17)
+	for i := range refs {
+		refs[i] = "password"
+	}
+	_, err := srv.ConfirmSignInMethods(ctx, connect.NewRequest(&identityv1.ConfirmSignInMethodsRequest{
+		IdempotencyKey: "confirm-too-many-00001",
+		MethodRefs:     refs,
+	}))
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodeInvalidArgument || ae.Reason != commonv1.ErrorReason_ERROR_REASON_VALIDATION || ae.Metadata["field"] != "method_refs" {
+		t.Fatalf("err = %v, want INVALID_ARGUMENT + VALIDATION field=method_refs", err)
+	}
+	if auth.getCalls != 0 {
+		t.Fatalf("expected 0 Auth calls, got %d", auth.getCalls)
 	}
 }

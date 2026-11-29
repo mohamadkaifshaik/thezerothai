@@ -28,6 +28,8 @@ const DefaultSignInMethodRemovalsPerDay int64 = 10
 const (
 	rpcConfirmSignInMethods = "ConfirmSignInMethods"
 	rpcRemoveSignInMethod   = "RemoveSignInMethod"
+	// maxConfirmMethodRefs bounds ConfirmSignInMethodsRequest.method_refs (an account has at most 3 allowed providers).
+	maxConfirmMethodRefs = 16
 )
 
 // SignInMethodState mirrors identityv1.SignInMethodState without importing proto in the domain layer.
@@ -134,6 +136,9 @@ func (s *service) ConfirmSignInMethods(ctx context.Context, uid, idempotencyKey 
 	if idempotencyKeyIssue(idempotencyKey) {
 		return nil, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 chars of [A-Za-z0-9_-]")
 	}
+	if len(methodRefs) > maxConfirmMethodRefs {
+		return nil, apierr.Validation("method_refs", "method_refs must contain at most 16 entries")
+	}
 	if s.signup == nil || s.signInMethodsStore == nil {
 		return nil, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in methods are temporarily unavailable, please retry")
 	}
@@ -185,7 +190,7 @@ func (s *service) ConfirmSignInMethods(ctx context.Context, uid, idempotencyKey 
 
 	now := s.now().UTC()
 	updated, err := s.signInMethodsStore.ConfirmBaseline(ctx, uid, idempotencyKey, reqHash, now, func(cur *AuthBaseline) *AuthBaseline {
-		return applyConfirmBaseline(cur, confirmFederated, confirmPassword, hasLinkedPassword, now)
+		return applyConfirmBaseline(cur, rec, confirmFederated, confirmPassword, hasLinkedPassword, now)
 	})
 	if err != nil {
 		if errors.Is(err, ErrKeyReused) {
@@ -229,16 +234,27 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "cannot remove the sign-in method used by this session")
 	}
 
-	rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
-	if err != nil {
-		return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in methods are temporarily unavailable, please retry").WithCause(err)
-	}
-
 	dailyLimit := s.signInMethodRemovalsPerDay
 	if dailyLimit <= 0 {
 		dailyLimit = DefaultSignInMethodRemovalsPerDay
 	}
 	reqHash := idempotency.HashRequest("ref=" + methodRef)
+	// Pre-check quota and idempotency key reuse before calling Firebase Auth.
+	if err := s.signInMethodsStore.CheckRemoveQuotaAndKey(ctx, uid, idempotencyKey, reqHash, now, dailyLimit); err != nil {
+		if errors.Is(err, ErrKeyReused) {
+			return nil, false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency_key was already used with a different request")
+		}
+		var ae *apierr.Error
+		if errors.As(err, &ae) {
+			return nil, false, ae
+		}
+		return nil, false, logger.RedactErr(fmt.Errorf("identity: check remove sign-in method: %w", err), uid)
+	}
+
+	rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
+	if err != nil {
+		return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in methods are temporarily unavailable, please retry").WithCause(err)
+	}
 
 	allowed := allowedMethodsFromRecord(rec)
 	var presentInfo *fbauth.UserInfo
@@ -262,13 +278,6 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 			}
 			return nil, false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method cannot be removed")
 		}
-		// Pre-check quota and idempotency key reuse before mutating Firebase Auth.
-		if err := s.signInMethodsStore.CheckRemoveQuotaAndKey(ctx, uid, idempotencyKey, reqHash, now, dailyLimit); err != nil {
-			if errors.Is(err, ErrKeyReused) {
-				return nil, false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency_key was already used with a different request")
-			}
-			return nil, false, err
-		}
 		updatedRec, uerr := s.signup.unlinkMethod(ctx, target)
 		if uerr != nil {
 			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(uerr)
@@ -290,7 +299,7 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 
 	cut := claims.AuthTime.UTC()
 	updated, err := s.signInMethodsStore.ApplyRemove(ctx, uid, idempotencyKey, reqHash, cut, now, dailyLimit, func(cur *AuthBaseline) *AuthBaseline {
-		return applyPruneBaseline(cur, methodRef, hasLinkedPassword, now)
+		return applyPruneBaseline(cur, afterRec, methodRef, hasLinkedPassword, now)
 	})
 	if err != nil {
 		s.cache.InvalidateProfile(uid)
@@ -354,33 +363,37 @@ func buildSignInMethodViews(rec *fbauth.UserRecord, claims authn.Claims, baselin
 	return out
 }
 
-func cloneBaselineForV2(cur *AuthBaseline, hasLinkedPassword bool, now time.Time) *AuthBaseline {
+func cloneBaselineForV2(cur *AuthBaseline, rec *fbauth.UserRecord, hasLinkedPassword bool, now time.Time) *AuthBaseline {
+	if cur == nil {
+		// Pre-#700 accounts have no baseline yet; seed from the current Auth record (matching ListSignInMethods,
+		// which treats a nil baseline as all linked methods confirmed) so confirm/remove never drops the caller's own
+		// signing method.
+		cur = baselineFromRecord(rec)
+	}
 	confirmedAt := now.UTC()
 	next := &AuthBaseline{
 		V:           AuthBaselineVersionV2,
 		ConfirmedAt: &confirmedAt,
 	}
-	if cur != nil {
-		if len(cur.Subjects) > 0 {
-			next.Subjects = make(map[string][]string, len(cur.Subjects))
-			for k, v := range cur.Subjects {
-				if len(v) > 0 {
-					next.Subjects[k] = append([]string(nil), v...)
-				}
+	if len(cur.Subjects) > 0 {
+		next.Subjects = make(map[string][]string, len(cur.Subjects))
+		for k, v := range cur.Subjects {
+			if len(v) > 0 {
+				next.Subjects[k] = append([]string(nil), v...)
 			}
 		}
-		if cur.IsV2() {
-			next.Password = cur.Password
-		} else {
-			// v1 baselines did not record Password; preserve trust only if password is linked.
-			next.Password = hasLinkedPassword
-		}
+	}
+	if cur.IsV2() {
+		next.Password = cur.Password
+	} else {
+		// v1 baselines did not record Password; preserve trust only if password is linked.
+		next.Password = hasLinkedPassword
 	}
 	return next
 }
 
-func applyConfirmBaseline(cur *AuthBaseline, confirmFederated map[string][]string, confirmPassword, hasLinkedPassword bool, now time.Time) *AuthBaseline {
-	next := cloneBaselineForV2(cur, hasLinkedPassword, now)
+func applyConfirmBaseline(cur *AuthBaseline, rec *fbauth.UserRecord, confirmFederated map[string][]string, confirmPassword, hasLinkedPassword bool, now time.Time) *AuthBaseline {
+	next := cloneBaselineForV2(cur, rec, hasLinkedPassword, now)
 	if confirmPassword {
 		next.Password = true
 	}
@@ -397,8 +410,8 @@ func applyConfirmBaseline(cur *AuthBaseline, confirmFederated map[string][]strin
 	return next
 }
 
-func applyPruneBaseline(cur *AuthBaseline, methodRef string, hasLinkedPassword bool, now time.Time) *AuthBaseline {
-	next := cloneBaselineForV2(cur, hasLinkedPassword, now)
+func applyPruneBaseline(cur *AuthBaseline, afterRec *fbauth.UserRecord, methodRef string, hasLinkedPassword bool, now time.Time) *AuthBaseline {
+	next := cloneBaselineForV2(cur, afterRec, hasLinkedPassword, now)
 	if methodRef == authn.SignInProviderPassword {
 		next.Password = false
 		return next
