@@ -230,35 +230,41 @@ done
 done
 
 # --- changed-groups.sh: which ci.yml job groups a change needs (fail open) ---
-ALL='go_checks=true go_unit=true int=true flutter=true promotion=true crypto=true crypto_web=true android=true'
+ALL='go_checks=true go_unit=true int=true flutter=true promotion=true crypto=true crypto_web=true android=true e2ee_smoke=true'
 groups_of() { printf '%s\n' "$@" | bash "$ci/changed-groups.sh" | paste -sd' ' -; }
-expect_out groups-docs "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=false crypto_web=false android=false" groups_of docs/plan.md .claude/rules/x.md README.md releases/v1-readiness.md
-expect_out groups-app "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false" groups_of app/lib/main.dart app/test/a_test.dart docs/x.md
-expect_out groups-backend "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false" groups_of backend/internal/posts/service.go
-expect_out groups-infra "go_checks=false go_unit=true int=false flutter=false promotion=true crypto=false crypto_web=false android=false" groups_of infra/terraform/envs/dev/main.tf
-expect_out groups-app-and-backend "go_checks=true go_unit=true int=true flutter=true promotion=true crypto=false crypto_web=false android=false" groups_of app/lib/main.dart backend/x.go infra/terraform/x.tf README.md
-expect_out groups-app-and-backend-flags "go_checks=true go_unit=true int=true flutter=true promotion=true crypto=false crypto_web=false android=false" groups_of app/lib/main.dart backend/x.go
+expect_out groups-docs "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of docs/plan.md .claude/rules/x.md README.md releases/v1-readiness.md
+expect_out groups-app "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/lib/main.dart app/test/a_test.dart docs/x.md
+expect_out groups-backend "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of backend/internal/posts/service.go
+expect_out groups-infra "go_checks=false go_unit=true int=false flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of infra/terraform/envs/dev/main.tf
+expect_out groups-app-and-backend "go_checks=true go_unit=true int=true flutter=true promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/lib/main.dart backend/x.go infra/terraform/x.tf README.md
+expect_out groups-app-and-backend-flags "go_checks=true go_unit=true int=true flutter=true promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/lib/main.dart backend/x.go
 for shared in proto/dzeroth/a/v1/a.proto testdata/x.json scripts/ci/shard.sh Makefile .github/workflows/ci.yml firebase/firestore.rules \
 	firebase.json osv-scanner.toml testdata/mls/vectors-v1.json scripts/crypto/build-web.sh loadtest/a.js docs2/a.md '"quoted/p\303\251.md"'; do
 	expect_out "groups-shared-$shared" "$ALL" groups_of "$shared" docs/a.md
 done
-expect_out groups-crypto-only "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=true crypto_web=true android=true" groups_of crypto/dzmls/src/lib.rs crypto/Cargo.lock docs/x.md
-expect_out groups-app-rust "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=true" groups_of app/rust/src/lib.rs
-expect_out groups-app-video "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true" groups_of app/lib/features/media/data/video_conversion_native.dart
-expect_out groups-video-fixture "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true" groups_of app/integration_test/post_video_test.dart
-expect_out groups-app-storage "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false" groups_of app/lib/core/storage/database.dart
-expect_out groups-app-crypto-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=false" groups_of app/lib/core/crypto/web_crypto_engine.dart
-expect_out groups-app-vault-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false" groups_of app/lib/core/vault/secure_vault.dart
-expect_out groups-app-keys-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false" groups_of app/lib/features/keys/domain/device_keys_service.dart
-expect_out groups-app-web-worker "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=false" groups_of app/web/mls_worker.js
-expect_out groups-app-pubspec "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true" groups_of app/pubspec.lock docs/x.md
-expect_out groups-app-pubspec-yaml "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true" groups_of app/pubspec.yaml
-expect_out groups-app-android "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=true" groups_of app/android/app/build.gradle.kts
-expect_out groups-app-rust-builder "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=true" groups_of app/rust_builder/android/build.gradle
-expect_out groups-app-rust-builder-not-rust "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false" groups_of app/rust_builderx/a app/lib/main.dart
+expect_out groups-crypto-only "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=true crypto_web=true android=true e2ee_smoke=false" groups_of crypto/dzmls/src/lib.rs crypto/Cargo.lock docs/x.md
+expect_out groups-app-rust "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=true e2ee_smoke=false" groups_of app/rust/src/lib.rs
+expect_out groups-app-video "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=false" groups_of app/lib/features/media/data/video_conversion_native.dart
+expect_out groups-video-fixture "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=false" groups_of app/integration_test/post_video_test.dart
+expect_out groups-app-storage "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/core/storage/database.dart
+expect_out groups-app-crypto-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/core/crypto/web_crypto_engine.dart
+expect_out groups-app-vault-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/core/vault/secure_vault.dart
+expect_out groups-app-keys-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/features/keys/domain/device_keys_service.dart
+expect_out groups-app-web-worker "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=false e2ee_smoke=false" groups_of app/web/mls_worker.js
+expect_out groups-app-pubspec "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=true" groups_of app/pubspec.lock docs/x.md
+expect_out groups-app-pubspec-yaml "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=true" groups_of app/pubspec.yaml
+expect_out groups-app-android "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=true e2ee_smoke=false" groups_of app/android/app/build.gradle.kts
+expect_out groups-app-rust-builder "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=true e2ee_smoke=false" groups_of app/rust_builder/android/build.gradle
+expect_out groups-app-rust-builder-not-rust "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/rust_builderx/a app/lib/main.dart
+expect_out groups-e2ee-backend "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of backend/internal/keys/service.go docs/x.md
+expect_out groups-e2ee-backend-platform "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of backend/pkg/platform/config/config.go
+expect_out groups-e2ee-app-messages "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/features/messages/domain/e2ee/commit_runner.dart
+expect_out groups-e2ee-smoke-test "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of app/test/e2e_emulator/smoke_world.dart
+expect_out groups-e2ee-not-other-test "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/test/features/messages/a_test.dart app/lib/features/feed/a.dart
+expect_out groups-e2ee-not-messagingx "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of backend/internal/messagingx/a.go backend/x.go
 expect_out groups-empty-list "$ALL" groups_of
 expect_out groups-all-flag "$ALL" bash -c "bash '$ci/changed-groups.sh' --all | paste -sd' ' -"
-expect_out groups-crlf-input "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=false crypto_web=false android=false" bash -c "printf 'docs/a.md\r\n' | bash '$ci/changed-groups.sh' | paste -sd' ' -"
+expect_out groups-crlf-input "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" bash -c "printf 'docs/a.md\r\n' | bash '$ci/changed-groups.sh' | paste -sd' ' -"
 
 # --- cover.sh merge ---
 cov=$tmp/cov
