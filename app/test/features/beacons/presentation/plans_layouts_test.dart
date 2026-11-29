@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_preview.dart';
@@ -330,7 +332,19 @@ void main() {
           if (phone) {
             expect(find.text('Joined'), findsOneWidget);
             expect(find.text('Past'), findsOneWidget);
-            expect(find.byIcon(Icons.chevron_right), findsWidgets);
+            expect(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is DzIcon && widget.data == DzIcons.chevronRight,
+              ),
+              findsWidgets,
+            );
+            final card = find.descendant(
+              of: find.byType(BeaconRow).first,
+              matching: find.byType(Material),
+            ).first;
+            expect(tester.getRect(card).topLeft, const Offset(16, 151));
+            expect(tester.getSize(card).width, 358);
           } else {
             final roles = tester.getRect(find.text('Organising'));
             final tabs = tester.getRect(find.text('Upcoming'));

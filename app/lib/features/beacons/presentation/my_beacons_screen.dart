@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -42,6 +43,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
             ? pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER
             : pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
       );
+  int _requestCountRevision = 0;
 
   static const _roles = [
     (pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL, 'All'),
@@ -63,23 +65,30 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     }
   }
 
-  Future<void> _open(String id) async {
+  Future<void> _refresh() {
+    setState(() => _requestCountRevision++);
+    return _cubit.load();
+  }
+
+  Future<void> _open(String id, {bool requests = false}) async {
     final geometry = ShellGeometry.maybeOf(context);
-    if (geometry != null &&
+    if (!requests &&
+        geometry != null &&
         geometry.tablet &&
         geometry.band == ShellBand.expanded) {
       context.go(AppRouter.planPath(id));
       return;
     }
-    await context.push(AppRouter.planPath(id));
-    if (mounted) await _cubit.load();
+    await context.push(
+      requests ? AppRouter.planPeoplePath(id) : AppRouter.planPath(id),
+    );
+    if (mounted) await _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
-    // The wide layouts put the role pills under the title and the tabs under
-    // them (the tablet and desktop MyPlans); the phone keeps the tabs first.
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    final light = Theme.of(context).brightness == Brightness.light;
     return ShellFab(
       action: ShellFabAction(
         tooltip: 'New plan',
@@ -89,11 +98,13 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
         onPressed: () => context.push(AppRouter.planNewPath),
       ),
       child: Scaffold(
+        backgroundColor: !wide && light ? AppPalette.pearl : null,
         body: SafeArea(
           // The floating bar overlays the page: the scroll view runs behind
           // it and ends with the bar's inset.
           bottom: false,
           child: AppMainColumn(
+            showVerticalBorders: wide,
             child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
               bloc: _cubit,
               builder: (context, state) {
@@ -142,15 +153,57 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                 );
                 return Column(
                   children: [
-                    AppBackHeader(title: 'My plans', onBack: _back),
+                    AppBackHeader(
+                      title: 'My plans',
+                      onBack: _back,
+                      verticalPadding: wide ? AppSpacing.sm : 14,
+                      dividerColor: !wide && light
+                          ? AppPalette.lightContainerHighest
+                          : null,
+                      titleContent: wide
+                          ? null
+                          : Text(
+                              'My plans',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.dzTitle(Theme.of(context))
+                                  .copyWith(
+                                    fontVariations: const [
+                                      FontVariation(
+                                        'opsz',
+                                        AppTypeTokens.opszText,
+                                      ),
+                                    ],
+                                  ),
+                            ),
+                      leading: wide
+                          ? null
+                          : SizedBox(
+                              width: 50,
+                              height: 48,
+                              child: IconButton(
+                                tooltip: 'Back',
+                                onPressed: _back,
+                                icon: DzIcon(
+                                  DzIcons.back,
+                                  size: 22,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                              ),
+                            ),
+                    ),
                     if (wide) ...[
                       roles,
                       tabs,
-                    ] else
+                    ] else ...[
+                      const SizedBox(height: 14),
                       AppTabBar(
                         segmented: true,
+                        compactSegments: true,
                         equalWidth: true,
-                        semanticLabel: 'My plans',
+                        semanticLabel: 'Plan groups',
                         tabs: const [
                           AppTab(label: 'Organising'),
                           AppTab(label: 'Joined'),
@@ -175,10 +228,11 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
                           },
                         ),
                       ),
+                    ],
                     Expanded(
                       child: RefreshIndicator(
-                        onRefresh: _cubit.load,
-                        child: _body(state),
+                        onRefresh: _refresh,
+                        child: _body(state, phone: !wide),
                       ),
                     ),
                   ],
@@ -191,7 +245,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     );
   }
 
-  Widget _body(MyBeaconsState state) {
+  Widget _body(MyBeaconsState state, {required bool phone}) {
     switch (state.status) {
       case BeaconsLoad.loading:
         return const SingleChildScrollView(
@@ -204,7 +258,7 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
             icon: Icons.error_outline,
             title: beaconsErrorMessage(state.error!),
             action: TextButton(
-              onPressed: _cubit.load,
+              onPressed: _refresh,
               child: const Text('Try again'),
             ),
           ),
@@ -221,6 +275,12 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
         }
         return ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: phone
+              ? EdgeInsets.only(
+                  top: 6,
+                  bottom: MediaQuery.paddingOf(context).bottom + 18,
+                )
+              : null,
           itemCount: state.views.length + (state.hasMore ? 1 : 0),
           itemBuilder: (context, i) {
             if (i == state.views.length) {
@@ -241,10 +301,15 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
               );
             }
             final view = state.views[i];
+            final id = view.beacon.beaconId;
             return BeaconRow(
+              key: ValueKey(id),
               view: view,
               compact: true,
-              onTap: () => _open(view.beacon.beaconId),
+              onTap: () => _open(id),
+              past: state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST,
+              requestCountRevision: _requestCountRevision,
+              onRequests: () => _open(id, requests: true),
             );
           },
         );

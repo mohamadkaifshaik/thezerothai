@@ -492,7 +492,7 @@ void main() {
         canLeave: true,
       );
       await rig.pump(tester, location: AppRouter.plansMinePath, width: 360);
-      expect(_inCard('My run', find.text("You're going")), findsOneWidget);
+      expect(_inCard('My run', find.text('Going')), findsOneWidget);
       expect(find.textContaining("YOU'RE"), findsNothing);
     });
   });

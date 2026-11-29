@@ -31,6 +31,11 @@ void main() {
         path: '/plans/:id',
         builder: (_, state) => stubPage('plan ${state.pathParameters['id']}'),
       ),
+      GoRoute(
+        path: '/plans/:id/people',
+        builder: (_, state) =>
+            stubPage('requests ${state.pathParameters['id']}'),
+      ),
     ],
   );
 
@@ -51,18 +56,73 @@ void main() {
     expect(find.text('My plans'), findsOneWidget);
     expect(find.byType(BeaconRow), findsNWidgets(2));
     expect(find.text('Cancelled'), findsOneWidget);
-    expect(server.calls, ['mine']);
+    expect(server.calls, ['mine', 'people:requested']);
 
     await tester.tap(find.text('Past'));
     await tester.pumpAndSettle();
-    expect(server.calls, ['mine', 'mine']);
+    expect(server.calls, ['mine', 'people:requested', 'mine']);
     await tester.tap(find.text('Organising').first);
     await tester.pumpAndSettle();
-    expect(server.calls, ['mine', 'mine', 'mine']);
+    expect(server.calls, [
+      'mine',
+      'people:requested',
+      'mine',
+      'mine',
+      'people:requested',
+    ]);
 
     await tester.tap(find.text('Coffee'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, '/plans/$kBeaconIdA');
+  });
+
+  testWidgets('only organisers see live counts and the badge opens Requests', (
+    tester,
+  ) async {
+    server.mine.addAll([
+      beaconView(startAt: now.add(const Duration(hours: 1)), canManage: true),
+      beaconView(
+        startAt: DateTime(now.year, now.month + 1, 1, 12),
+          id: kBeaconIdB,
+          title: 'Study group',
+        )
+        ..viewer.participantState =
+            pb.ParticipantState.PARTICIPANT_STATE_REQUESTED,
+    ]);
+    server.requests[kBeaconIdA] = [
+      for (var i = 0; i < 51; i++)
+        participant(userId: 'user$i', handle: 'user$i', name: 'User $i'),
+    ];
+    final router = await open(tester);
+
+    expect(find.text('51 requests'), findsOneWidget);
+    expect(find.text('Requested'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(BeaconRow, 'Study group'),
+        matching: find.text('01'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      server.calls.where((call) => call == 'people:requested'),
+      hasLength(2),
+    );
+
+    await tester.tap(find.text('51 requests'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/plans/$kBeaconIdA/people');
+
+    server.requests[kBeaconIdA]!.removeRange(1, 51);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('51 requests'), findsNothing);
+    expect(find.text('1 request'), findsOneWidget);
+
+    await tester.tap(find.text('Past'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 request'), findsNothing);
+    expect(find.text('Ended · 0 went'), findsNWidgets(2));
   });
 
   testWidgets('empty copy and Load more', (tester) async {
