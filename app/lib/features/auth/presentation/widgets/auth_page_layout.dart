@@ -218,7 +218,7 @@ class AuthPageLayout extends StatelessWidget {
                         const _HelpButton(),
                       ],
                     ),
-                    const SizedBox(height: AppAuthLayout.phoneHeaderTop),
+                    SizedBox(height: AppAuthLayout.phoneHeaderTop),
                     _formHeader(
                       context,
                       AppAuthLayout.phoneDisplaySize,
@@ -251,6 +251,7 @@ class AuthPageLayout extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 72,
         title: const Text('Sign in'),
         titleTextStyle: AppTextStyles.dzTitle(theme),
         centerTitle: false,
@@ -270,7 +271,7 @@ class AuthPageLayout extends StatelessWidget {
           fieldIcons: false,
           dense: true,
           builder: (context, fields, submit) => SingleChildScrollView(
-            padding: const EdgeInsets.all(AppAuthLayout.phonePaddingH),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -278,7 +279,7 @@ class AuthPageLayout extends StatelessWidget {
                   lead: copy.headline,
                   accent: copy.accent,
                   tail: ' again.',
-                  size: AppAuthLayout.phoneSignInDisplaySize,
+                  size: 30,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -291,7 +292,14 @@ class AuthPageLayout extends StatelessWidget {
                 fields,
                 const SizedBox(height: AppSpacing.smd),
                 submit,
-                _after(context, privacyLink: true),
+                const AuthOrDivider(),
+                social,
+                const SizedBox(height: 12),
+                AuthSwitchLine(
+                  prompt: 'New around here?',
+                  action: 'Create an account',
+                  onPressed: onSwitchMode,
+                ),
               ],
             ),
           ),
@@ -439,6 +447,7 @@ class AuthFrame extends StatelessWidget {
     this.headlineTail = '.',
     this.mark,
     this.phoneAction,
+    this.phoneHeader,
     this.wideFooter,
     this.phonePreview,
   });
@@ -466,6 +475,7 @@ class AuthFrame extends StatelessWidget {
 
   /// At the top end of the phone page (Sign out).
   final Widget? phoneAction;
+  final Widget? phoneHeader;
 
   /// Welcome's plan illustration and brand treatment on narrow screens.
   final Widget? phonePreview;
@@ -538,15 +548,17 @@ class AuthFrame extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
       ] else
         _header(
-          AppAuthLayout.phoneDisplaySize,
-          fieldsTop: AppAuthLayout.phoneFieldsTop,
+          phoneHeader == null ? AppAuthLayout.phoneDisplaySize : 30,
+          fieldsTop: phoneHeader == null ? AppAuthLayout.phoneFieldsTop : 6,
         ),
       _body(),
     ],
   );
 
   Widget _phone(BuildContext context) => _Backdrop(
-    rings: phonePreview == null
+    rings: phoneHeader != null
+        ? const []
+        : phonePreview == null
         ? AppAuthLayout.phoneRings
         : AppWelcomeLayout.phoneRings,
     ringsCentre: (size) => phonePreview == null
@@ -555,7 +567,7 @@ class AuthFrame extends StatelessWidget {
             AppAuthLayout.phoneRingsFromTopEnd.dy,
           )
         : AppWelcomeLayout.phoneRingsCentre,
-    solidBackground: phonePreview != null,
+    solidBackground: phonePreview != null || phoneHeader != null,
     child: _FillScroll(
       builder: (minHeight) => ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
@@ -573,16 +585,17 @@ class AuthFrame extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      if (phonePreview != null && mark != null) ...[
-                        mark!,
-                        const SizedBox(width: AppSpacing.smd),
-                      ],
-                      const Expanded(child: _Wordmark()),
-                      ?phoneAction,
-                    ],
-                  ),
+                  phoneHeader ??
+                      Row(
+                        children: [
+                          if (phonePreview != null && mark != null) ...[
+                            mark!,
+                            const SizedBox(width: AppSpacing.smd),
+                          ],
+                          const Expanded(child: _Wordmark()),
+                          ?phoneAction,
+                        ],
+                      ),
                   if (phonePreview != null) ...[
                     const SizedBox(height: AppSpacing.lg),
                     phonePreview!,
@@ -590,7 +603,11 @@ class AuthFrame extends StatelessWidget {
                     const SizedBox(height: AppWelcomeLayout.phoneMarkTop),
                     Center(child: mark),
                   ] else ...[
-                    const SizedBox(height: AppAuthLayout.phoneHeaderTop),
+                    SizedBox(
+                      height: phoneHeader == null
+                          ? AppAuthLayout.phoneHeaderTop
+                          : 14,
+                    ),
                     _phoneText(),
                   ],
                 ],

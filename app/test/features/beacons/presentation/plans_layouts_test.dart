@@ -218,6 +218,11 @@ void main() {
           expect(find.text(_planTitle), findsOneWidget);
           expect(find.text('Going · 2'), findsOneWidget);
           expect(find.text('Requests · 1'), findsOneWidget);
+          if (phone) {
+            expect(find.text('Kabir'), findsOneWidget);
+            await tester.tap(find.text('Going · 2'));
+            await tester.pumpAndSettle();
+          }
           expect(find.text('Sana'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
@@ -246,19 +251,22 @@ void main() {
           expect(_previewAction, findsOneWidget);
           expect(_tipsToggle, findsOneWidget);
           expect(find.text(kPlanTipsTitle), findsOneWidget);
-          expect(_field('Title'), findsOneWidget);
-          final label = tester.getRect(find.text('Title'));
+          final titleLabel = phone ? 'What’s the plan?' : 'Title';
+          final titleField = _field(titleLabel);
+          expect(titleField, findsOneWidget);
+          final label = tester.getRect(find.text(titleLabel));
           expect(
             label.bottom,
-            lessThanOrEqualTo(tester.getRect(_field('Title')).top),
+            lessThanOrEqualTo(tester.getRect(titleField).top),
           );
           // Cost and Open spots share a row where there is room.
           // The optional fields sit under "More options".
-          await tester.ensureVisible(
-            find.byKey(const ValueKey('plan-more-toggle')),
-          );
-          await tester.tap(find.byKey(const ValueKey('plan-more-toggle')));
-          await tester.pumpAndSettle();
+          if (!phone) {
+            final more = find.byKey(const ValueKey('plan-more-toggle'));
+            await tester.ensureVisible(more);
+            await tester.tap(more);
+            await tester.pumpAndSettle();
+          }
           await tester.ensureVisible(find.text('Open spots'));
           await tester.pumpAndSettle();
           final cost = tester.getRect(find.text('Cost'));
@@ -271,6 +279,8 @@ void main() {
           final rig = await _open(tester, size, AppRouter.planNewPath);
           await tester.enterText(_field('Title'), _planTitle);
           await tester.enterText(_field('Meeting point'), 'Third Wave Coffee');
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(_previewAction);
           await tester.pumpAndSettle();
           await tester.tap(_previewAction);
           await tester.pumpAndSettle();
@@ -316,12 +326,14 @@ void main() {
           final rig = await _open(tester, size, AppRouter.plansMinePath);
           // The wide layouts put the role pills above the tabs; the phone
           // keeps the tabs first.
-          final roles = tester.getRect(find.text('Organising'));
-          final tabs = tester.getRect(find.text('Upcoming'));
-          expect(roles.top < tabs.top, !phone);
           if (phone) {
+            expect(find.text('Joined'), findsOneWidget);
+            expect(find.text('Past'), findsOneWidget);
             expect(find.byIcon(Icons.chevron_right), findsWidgets);
           } else {
+            final roles = tester.getRect(find.text('Organising'));
+            final tabs = tester.getRect(find.text('Upcoming'));
+            expect(roles.top, lessThan(tabs.top));
             expect(find.text('0 going'), findsWidgets);
           }
           await tester.tap(find.text('My run'));

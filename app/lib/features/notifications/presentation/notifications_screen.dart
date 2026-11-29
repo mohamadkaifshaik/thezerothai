@@ -69,8 +69,7 @@ class NotificationsScreen extends StatelessWidget {
   }
 }
 
-/// The tabs of `/notifications` (the design's order): All, Plans (F15, with
-/// `beacons` on), Mentions. Plans and Mentions filter the loaded rows; they
+/// The tabs of `/notifications`. Plans and Mentions filter the loaded rows; they
 /// ask the server for nothing extra.
 enum NotificationsTab {
   all('All'),
@@ -84,11 +83,16 @@ enum NotificationsTab {
 
 /// The tabs the caller sees: Plans only with `beacons` on (the screen itself
 /// needs `notifications`).
-List<NotificationsTab> notificationsTabsFor(BuildContext context) => [
-  NotificationsTab.all,
-  if (isFeatureEnabled(context, kFeatureBeacons)) NotificationsTab.plans,
-  NotificationsTab.mentions,
-];
+List<NotificationsTab> notificationsTabsFor(BuildContext context) {
+  final plans = isFeatureEnabled(context, kFeatureBeacons);
+  final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+  return [
+    NotificationsTab.all,
+    if (plans && !phone) NotificationsTab.plans,
+    NotificationsTab.mentions,
+    if (plans && phone) NotificationsTab.plans,
+  ];
+}
 
 class _NotificationsView extends StatefulWidget {
   const _NotificationsView();
@@ -502,7 +506,8 @@ class _ReviewRequest extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppPillButton(
-        label: 'Review',
+        label: 'Review request',
+        variant: AppButtonVariant.navy,
         compact: true,
         onPressed: () => context.push(AppRouter.planPeoplePath(beaconId)),
       ),

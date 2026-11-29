@@ -1267,6 +1267,10 @@ abstract final class AppPalette {
   // are white.
   static const Color lightContainerLow = Color(0xFFFAF9F6);
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
+  static const Color notificationUnreadLight = Color(0xFFF0FAF8);
+  static const Color areaMapLand = Color(0xFFE8F0E3);
+  static const Color areaMapWater = Color(0xFFC6D0B1);
+  static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
   static const Color planOverviewLight = Color(0xFFFAF7EA);
   static const Color segmentedTrackLight = Color(0xFFEFF1EB);

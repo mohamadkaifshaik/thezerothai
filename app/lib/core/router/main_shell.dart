@@ -606,6 +606,7 @@ class MainShell extends StatelessWidget {
           AppRouter.homePath,
           AppRouter.explorePath,
           AppRouter.plansPath,
+          AppRouter.plansMinePath,
           AppRouter.notificationsPath,
           AppRouter.messagesPath,
         }.contains(_shellTopLocation(context) ?? location),

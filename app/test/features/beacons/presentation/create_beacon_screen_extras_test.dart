@@ -139,6 +139,10 @@ void main() {
       );
       final memory = PlanFormMemory(store: store);
       await open(tester, memory: memory);
+      final more = find.byKey(const ValueKey('plan-more-toggle'));
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
       expect(find.text('90 min · 5 spots · Split evenly'), findsOneWidget);
     });
 
@@ -169,6 +173,8 @@ void main() {
         const ValueKey('title-suggestion-Coffee and a chat'),
       );
       expect(chip, findsOneWidget);
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
       await tester.tap(chip);
       await tester.pump();
       final field = tester.widget<EditableText>(

@@ -77,6 +77,9 @@ class AppRouter {
   static const signUpPath = '/sign-up';
   static const onboardingPath = '/onboarding';
 
+  /// The optional area step, shown after profile setup when location is on.
+  static const onboardingAreaPath = '/onboarding/area';
+
   /// The optional "Add a profile photo" step right after this session's
   /// CreateProfile (`media` on); see [OnboardingState.photoStepPending].
   static const onboardingPhotoPath = '/onboarding/photo';
@@ -384,6 +387,7 @@ class AppRouter {
       path == signInPath ||
       path == signUpPath ||
       path == onboardingPath ||
+      path == onboardingAreaPath ||
       path == onboardingPhotoPath ||
       path == sessionErrorPath;
 
@@ -453,6 +457,11 @@ class AppRouter {
         // refreshes this redirect. A later visit to the path goes Home.
         if (_onboardingBloc.state.photoStepPending) {
           return loc == onboardingPhotoPath ? null : onboardingPhotoPath;
+        }
+        if ((loc == onboardingPath || loc == onboardingPhotoPath) &&
+            _pendingTarget == null &&
+            _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)) {
+          return onboardingAreaPath;
         }
         if (loc == onboardingPhotoPath) return _landingPath;
         if (loc == onboardingPath || loc == sessionErrorPath) {
@@ -776,7 +785,11 @@ class AppRouter {
   /// The consent and picker pages need `location`; Settings > Location itself
   /// stays reachable in every flag mode (withdrawal).
   String? _locationFlagRedirect(String loc) {
-    if (loc != locationConsentPath && loc != areaPickerPath) return null;
+    if (loc != locationConsentPath &&
+        loc != areaPickerPath &&
+        loc != onboardingAreaPath) {
+      return null;
+    }
     return _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)
         ? null
         : settingsPath;

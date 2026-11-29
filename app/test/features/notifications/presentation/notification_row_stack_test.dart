@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
@@ -63,12 +64,15 @@ void main() {
     semantics.dispose();
   });
 
-  forEachThemeAndWidth('a grouped row with no actors falls back to the one '
-      'avatar', (tester, env) async {
+  forEachThemeAndWidth('a grouped row with no actors uses the width’s '
+      'single-actor treatment', (tester, env) async {
     await open(tester, env, actorCount: 3);
     expectNoOverflow(tester);
     expect(stack, findsNothing);
-    expect(find.byType(AppAvatar), findsOneWidget);
+    expect(
+      find.byType(AppAvatar),
+      env.size.width < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+    );
   });
 
   testWidgets('a single-actor row never stacks', (tester) async {
@@ -83,6 +87,6 @@ void main() {
       actors: [who('Riya')],
     );
     expect(stack, findsNothing);
-    expect(find.byType(AppAvatar), findsOneWidget);
+    expect(find.byType(AppAvatar), findsNothing);
   });
 }

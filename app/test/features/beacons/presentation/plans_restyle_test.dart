@@ -450,7 +450,7 @@ void main() {
         location: AppRouter.planPeoplePath(kBeaconIdA),
         width: 360,
       );
-      await tester.tap(find.textContaining('Requests'));
+      await tester.tap(find.textContaining('Requests ·'));
       await tester.pumpAndSettle();
       final decline = find.widgetWithText(AppPillButton, 'Decline');
       final accept = find.widgetWithText(AppPillButton, 'Accept');

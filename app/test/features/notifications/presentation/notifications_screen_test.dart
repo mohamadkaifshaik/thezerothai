@@ -755,7 +755,7 @@ void main() {
         ),
     ];
 
-    testWidgets('beacons on: All, Plans, Mentions in the design order, equal '
+    testWidgets('beacons on: All, Mentions, Plans in the phone order, equal '
         'width; Plans filters the loaded rows with no extra RPC', (
       tester,
     ) async {
@@ -763,7 +763,7 @@ void main() {
       await open(tester, features: const {'notifications', 'beacons'});
 
       final bar = tester.getRect(find.byType(AppTabBar));
-      for (final (i, label) in ['All', 'Plans', 'Mentions'].indexed) {
+      for (final (i, label) in ['All', 'Mentions', 'Plans'].indexed) {
         expect(
           tester.getCenter(find.text(label)).dx,
           closeTo(bar.left + bar.width * (2 * i + 1) / 6, 1),

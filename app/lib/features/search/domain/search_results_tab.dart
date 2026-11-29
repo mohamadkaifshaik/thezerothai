@@ -6,6 +6,7 @@ enum SearchResultsTab {
   latest('Latest'),
   people('People'),
   media('Media'),
+  plans('Plans'),
 
   /// Lists by name prefix (`search_lists` and `lists`).
   lists('Lists'),

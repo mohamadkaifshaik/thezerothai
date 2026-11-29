@@ -9,6 +9,8 @@ import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../auth/presentation/widgets/verify_email_view.dart';
+import '../../media/data/image_picker_service.dart';
+import 'profile_photo_step_screen.dart' show ProfilePhotoCircle;
 import '../domain/handle_rules.dart' show HandleCheckStatus;
 import 'bloc/onboarding_bloc.dart';
 import 'widgets/handle_suggestion_chips.dart';
@@ -30,8 +32,39 @@ class CreateProfileScreen extends StatefulWidget {
 }
 
 class _CreateProfileScreenState extends State<CreateProfileScreen> {
-  final _handleController = TextEditingController();
-  final _displayNameController = TextEditingController();
+  bool picking = false;
+  Future<void> pickPhoto() async {
+    final bloc = context.read<OnboardingBloc>();
+    final uid = bloc.currentUid;
+    setState(() => picking = true);
+    try {
+      final bytes = await context.read<ImagePickerService>().pickAvatar();
+      if (mounted && uid == bloc.currentUid && bytes != null) {
+        bloc.pendingAvatar = bytes;
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the photo picker. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
+  late final TextEditingController _handleController;
+  late final TextEditingController _displayNameController;
+
+  @override
+  void initState() {
+    super.initState();
+    final draft = context.read<OnboardingBloc>().state;
+    _handleController = TextEditingController(text: draft.handle);
+    _displayNameController = TextEditingController(text: draft.displayName);
+  }
 
   @override
   void dispose() {
@@ -74,14 +107,12 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           ..showSnackBar(SnackBar(content: Text(error.message)));
       },
       builder: (context, state) {
+        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         final colors = Theme.of(context).colorScheme;
         final signOut = TextButton(
           onPressed: () => unawaited(requestSignOut(context)),
           child: const Text('Sign out'),
         );
-        // CreateProfile.html: the display name, then the handle. The photo
-        // the mock offers has no upload step in onboarding (Edit profile has
-        // it), so it is not drawn here.
         return AuthFrame(
           eyebrow: 'Welcome to Dzeroth',
           headline: 'Create your ',
@@ -89,22 +120,41 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           heroEyebrow: 'Good things start with a plan',
           heroHeadline: 'Pick a handle.\nSay ',
           heroAccent: 'hello',
-          phoneAction: signOut,
+          phoneHeader: Row(
+            children: [
+              for (var step = 0; step < 3; step++)
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
+                      color: step == 0 ? colors.primary : colors.outlineVariant,
+                    ),
+                  ),
+                ),
+              const Text('1 of 3'),
+            ],
+          ),
 
           actions: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppPillButton(
                 label: 'Continue',
+                variant: phone
+                    ? AppButtonVariant.navy
+                    : AppButtonVariant.primary,
                 size: AppButtonSize.large,
                 busy: state.isSubmitting,
-                onPressed: state.canSubmit
+                onPressed: !picking && state.canSubmit
                     ? () => context.read<OnboardingBloc>().add(
                         const OnboardingProfileSubmitted(),
                       )
                     : null,
               ),
               const SizedBox(height: AppSpacing.sm),
+              if (phone) signOut,
               const DeleteAccountLink(),
             ],
           ),
@@ -113,10 +163,41 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             child: Center(child: signOut),
           ),
           children: [
+            if (phone)
+              Text(
+                'Pick a handle. Say who you are. You can change both later.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            if (phone && context.read<ImagePickerService?>() != null)
+              Row(
+                children: [
+                  ProfilePhotoCircle(
+                    preview: context.read<OnboardingBloc>().pendingAvatar,
+                    busy: picking || state.isSubmitting,
+                    onTap: pickPhoto,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Add a photo',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const Text('Faces help people trust a plan.'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             TextField(
               controller: _displayNameController,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Display name'),
+              decoration: const InputDecoration(
+                labelText: 'Display name',
+                hintText: 'Your name',
+              ),
               onChanged: (value) => context.read<OnboardingBloc>().add(
                 OnboardingDisplayNameChanged(value),
               ),
@@ -135,7 +216,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                     state.handleCheckStatus == HandleCheckStatus.unavailable
                     ? (state.handleCheckMessage.isEmpty
                           ? 'That handle is taken.'
-                          : null)
+                          : state.handleCheckMessage)
                     : null,
                 suffixIcon: switch (state.handleCheckStatus) {
                   HandleCheckStatus.checking => const Padding(
