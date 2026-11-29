@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
@@ -54,7 +55,11 @@ const (
 	authOpGet           = "get"
 	// authOpRevokeSessions is the H1 revoke on a session cut (account_job session_cut, actor caller).
 	authOpRevokeSessions = AuditOpRevokeSessions
-	jobSessionCut        = AuditJobSessionCut
+	// authOpUnlinkMethod is the sign-in methods provider unlink (account_job sign_in_methods, actor caller).
+	authOpUnlinkMethod = "unlink_method"
+	jobSessionCut      = AuditJobSessionCut
+	// jobSignInMethods is the C3 account_job value for ListSignInMethods, ConfirmSignInMethods, and RemoveSignInMethod.
+	jobSignInMethods = "sign_in_methods"
 	// jobBaselineBackfill and jobBaselineRebaseline are the C3 account_job values for sign-in baseline v2 ops.
 	jobBaselineBackfill   = "baseline_backfill"
 	jobBaselineRebaseline = "baseline_rebaseline"
@@ -76,6 +81,9 @@ const (
 	signupAuthTimeout = 3 * time.Second
 	// sessionRevokeTimeout bounds the one Auth call of a session revoke, inside the removal's RPC deadline.
 	sessionRevokeTimeout = 3 * time.Second
+	// signInMethodsAuthTimeout bounds each Auth Admin call in ListSignInMethods, ConfirmSignInMethods, and
+	// RemoveSignInMethod (at most 3 calls x 2 s = 6 s, inside the 8 s RPC deadline).
+	signInMethodsAuthTimeout = 2 * time.Second
 	// baselineAuthTimeout bounds one Auth call in the baseline backfill (batch GetUsers) or operator rebaseline (GetUser).
 	baselineAuthTimeout = 10 * time.Second
 	// maxAuthGetUsersBatch is Firebase Admin SDK's GetUsers per-call limit.
@@ -122,6 +130,23 @@ type baselineBackfillTarget struct {
 // authAdmin.rebaselineTarget builds it (C1).
 type rebaselineTarget struct {
 	uid string
+}
+
+// signInMethodsTarget authorizes listMethods (read-only GetUser) for the authenticated caller's own token uid.
+type signInMethodsTarget struct {
+	uid string
+}
+
+// unlinkMethodTarget authorizes unlinkMethod (UpdateUser ProvidersToDelete) for the authenticated caller's own token uid
+// and one specific provider id. Only authAdmin.unlinkMethodTarget builds it after all C1 checks pass.
+type unlinkMethodTarget struct {
+	uid        string
+	providerID string
+}
+
+// newSignInMethodsTarget builds the target for the authenticated caller's own token uid.
+func newSignInMethodsTarget(tokenUID string) signInMethodsTarget {
+	return signInMethodsTarget{uid: tokenUID}
 }
 
 // newSignupTarget builds the target for the authenticated caller's own token uid.
@@ -483,4 +508,154 @@ func (a *authAdmin) auditAs(ctx context.Context, actor, op, outcome, job, uid st
 		"auth_admin_op", op, "outcome", outcome, "uid_hash", logger.HashUID(uid),
 		"account_job", job, "seq", seq, "actor", actor,
 	}, logger.TraceAttrs(ctx)...)...)
+}
+
+// listMethods fetches the authenticated caller's own Firebase Auth record (2 s timeout, actor caller, C3 NOTICE line,
+// no raw uid/email/subject in logs). Used by ListSignInMethods, ConfirmSignInMethods, and RemoveSignInMethod.
+func (a *authAdmin) listMethods(ctx context.Context, t signInMethodsTarget) (*fbauth.UserRecord, error) {
+	if t.uid == "" {
+		return nil, a.refuseAs(ctx, actorCaller, authOpGet, jobSignInMethods, "no uid", "", 0)
+	}
+	cctx, cancel := context.WithTimeout(ctx, signInMethodsAuthTimeout)
+	defer cancel()
+	rec, err := a.client.GetUser(cctx, t.uid)
+	outcome := a.outcomeOf(err)
+	a.auditAs(ctx, actorCaller, authOpGet, outcome, jobSignInMethods, t.uid, 0)
+	switch outcome {
+	case authOutcomeOK:
+		return rec, nil
+	case authOutcomeNotFound:
+		return nil, ErrAuthUserNotFound
+	default:
+		return nil, logger.RedactErr(fmt.Errorf("identity: get auth user for sign-in methods: %w", err), t.uid)
+	}
+}
+
+// unlinkMethodTarget applies C1 for RemoveSignInMethod before any Auth mutation:
+//   - non-empty token uid matching claims.UID;
+//   - recent sign-in (reauthMaxAge at now);
+//   - caller's signing method is confirmed in profile.AuthBaseline() (nil baseline fails open);
+//   - methodRef is present among the account's allowed sign-in methods (google.com, apple.com, password);
+//   - methodRef is not the method this session signed in with;
+//   - at least one other allowed sign-in method remains after removing it.
+//
+// Any violation emits one C1/C3 refusal line (ERROR auth_admin_refused, no raw uid/email/subject) and returns
+// ErrAuthAdminRefused.
+func (a *authAdmin) unlinkMethodTarget(
+	ctx context.Context,
+	tokenUID string,
+	claims authn.Claims,
+	profile Profile,
+	rec *fbauth.UserRecord,
+	methodRef string,
+	reauthMaxAge time.Duration,
+	now time.Time,
+) (unlinkMethodTarget, error) {
+	refuse := func(why string) (unlinkMethodTarget, error) {
+		return unlinkMethodTarget{}, a.refuseAs(ctx, actorCaller, authOpUnlinkMethod, jobSignInMethods, why, tokenUID, 0)
+	}
+	if tokenUID == "" || claims.UID != tokenUID {
+		return refuse("token uid mismatch")
+	}
+	if !authn.IsRecentSignIn(ctx, reauthMaxAge, now) {
+		return refuse("sign-in is not recent")
+	}
+	if !isCallerMethodConfirmed(profile.AuthBaseline(), claims) {
+		return refuse("caller sign-in method is not confirmed")
+	}
+	if rec == nil || methodRef == "" {
+		return refuse("missing auth record or method_ref")
+	}
+	allowed := allowedMethodsFromRecord(rec)
+	var target *fbauth.UserInfo
+	for _, info := range allowed {
+		if MethodRef(info.ProviderID, info.UID) == methodRef {
+			target = info
+			break
+		}
+	}
+	if target == nil {
+		return refuse("method_ref is not linked to account")
+	}
+	if isCurrentProviderInfo(claims, target) {
+		return refuse("cannot remove current session sign-in method")
+	}
+	if len(allowed) <= 1 {
+		return refuse("cannot remove last allowed sign-in method")
+	}
+	return unlinkMethodTarget{uid: tokenUID, providerID: target.ProviderID}, nil
+}
+
+// unlinkMethod removes one provider from the caller's Firebase Auth record via UpdateUser(ProvidersToDelete) (2 s
+// timeout, actor caller, one C3 NOTICE line, no raw uid/email/subject in logs).
+func (a *authAdmin) unlinkMethod(ctx context.Context, t unlinkMethodTarget) (*fbauth.UserRecord, error) {
+	if t.uid == "" || !isAllowedSignInProvider(t.providerID) {
+		return nil, a.refuseAs(ctx, actorCaller, authOpUnlinkMethod, jobSignInMethods, "invalid unlink target", t.uid, 0)
+	}
+	cctx, cancel := context.WithTimeout(ctx, signInMethodsAuthTimeout)
+	defer cancel()
+	rec, err := a.client.UpdateUser(cctx, t.uid, (&fbauth.UserToUpdate{}).ProvidersToDelete([]string{t.providerID}))
+	outcome := a.outcomeOf(err)
+	a.auditAs(ctx, actorCaller, authOpUnlinkMethod, outcome, jobSignInMethods, t.uid, 0)
+	switch outcome {
+	case authOutcomeOK:
+		return rec, nil
+	case authOutcomeNotFound:
+		return nil, ErrAuthUserNotFound
+	default:
+		return nil, logger.RedactErr(fmt.Errorf("identity: unlink sign-in method: %w", err), t.uid)
+	}
+}
+
+// isAllowedSignInProvider reports whether provider is one of the three sign-in methods Dzeroth's IdentityGate accepts.
+func isAllowedSignInProvider(provider string) bool {
+	return provider == authn.SignInProviderGoogle ||
+		provider == authn.SignInProviderApple ||
+		provider == authn.SignInProviderPassword
+}
+
+// allowedMethodsFromRecord extracts the allowed sign-in methods (google.com, apple.com, password) from rec,
+// deduplicated by MethodRef in record order.
+func allowedMethodsFromRecord(rec *fbauth.UserRecord) []*fbauth.UserInfo {
+	if rec == nil {
+		return nil
+	}
+	out := make([]*fbauth.UserInfo, 0, 3)
+	seen := make([]string, 0, 3)
+	for _, p := range rec.ProviderUserInfo {
+		if p == nil || !isAllowedSignInProvider(p.ProviderID) {
+			continue
+		}
+		ref := MethodRef(p.ProviderID, p.UID)
+		if ref == "" || slices.Contains(seen, ref) {
+			continue
+		}
+		seen = append(seen, ref)
+		out = append(out, p)
+	}
+	return out
+}
+
+// isCurrentProviderInfo reports whether info is the sign-in method that authenticated claims.
+func isCurrentProviderInfo(claims authn.Claims, info *fbauth.UserInfo) bool {
+	if info == nil || info.ProviderID == "" || info.ProviderID != claims.SignInProvider {
+		return false
+	}
+	if info.ProviderID == authn.SignInProviderPassword {
+		return true
+	}
+	subs := claims.Identities[info.ProviderID]
+	if len(subs) == 0 {
+		return true
+	}
+	return slices.Contains(subs, info.UID)
+}
+
+// isCallerMethodConfirmed reports whether the session's signing method is trusted by baseline.
+// An absent (nil) baseline fails open (pre-#700 account not yet backfilled).
+func isCallerMethodConfirmed(b *AuthBaseline, claims authn.Claims) bool {
+	if b == nil {
+		return true
+	}
+	return b.TrustsMethod(claims.SignInProvider, claims.Identities[claims.SignInProvider])
 }

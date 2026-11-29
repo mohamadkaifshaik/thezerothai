@@ -69,6 +69,10 @@ type service struct {
 	authAuditLog *slog.Logger
 	// newPublicID draws a public id; nil means NewPublicID (crypto/rand). Tests replace it to force collisions.
 	newPublicID func() (string, error)
+	// signInMethodsStore persists ConfirmSignInMethods and RemoveSignInMethod transactions (idempotency + quota +
+	// users/{uid}.authBaseline / sessionsValidAfter); nil disables mutations (UNAVAILABLE).
+	signInMethodsStore         SignInMethodsStore
+	signInMethodRemovalsPerDay int64
 }
 
 // Option configures optional identity.New dependencies that didn't exist in the Phase 0 bootstrap
@@ -295,7 +299,9 @@ func (s *service) GetMe(ctx context.Context, uid string) (MeResult, error) {
 	// The app version floor (plan 6 section 3.1): a build below it loses the messaging family here, before the badge reads.
 	enabled, needingUpdate := s.applyClientFloor(ctx, enabled)
 	res := MeResult{Profile: s.present(profile), EnabledFeatures: enabled, PendingFollowRequestCount: s.pendingRequests(ctx, profile),
-		FeaturesNeedingUpdate: needingUpdate}
+		FeaturesNeedingUpdate:   needingUpdate,
+		SignInMethodsNeedReview: signInMethodsNeedReview(ctx, profile, enabled),
+	}
 	s.showPublicID(&res.Profile, profile, uid)
 	res.UnreadConversationCount = s.unreadConversations(ctx, uid, enabled)
 	res.HomeTabs = visibleHomeTabs(profile.HomeTabs(), enabled)

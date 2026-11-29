@@ -316,4 +316,66 @@ extension type IdentityServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// ListSignInMethods lists the sign-in methods linked to the caller's account that can sign in to Dzeroth
+  /// (google.com, apple.com, password), each with whether the account trusts it. Behind FEATURE_SIGN_IN_METHODS.
+  /// 1 Firebase Auth read, at most 1 Firestore read, no writes. The list has at most 3 entries; next_cursor is always "".
+  Future<dzerothidentityv1identity.ListSignInMethodsResponse> listSignInMethods(
+    dzerothidentityv1identity.ListSignInMethodsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.IdentityService.listSignInMethods,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ConfirmSignInMethods marks the given methods as the account's own. It needs a recent sign-in
+  /// (ACCOUNT_DELETE_REAUTH_MAX_AGE, else REAUTH_REQUIRED) with a method that is already confirmed (else
+  /// SIGN_IN_METHOD_UNCONFIRMED). Refs not linked to the account right now are ignored.
+  Future<dzerothidentityv1identity.ConfirmSignInMethodsResponse> confirmSignInMethods(
+    dzerothidentityv1identity.ConfirmSignInMethodsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.IdentityService.confirmSignInMethods,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// RemoveSignInMethod unlinks one method from the account in Firebase Auth. It then ends every other session (a new
+  /// session cut at this session's sign-in time, and a refresh-token revoke), so a session that signed in with the
+  /// removed method stops. It needs a recent sign-in with a confirmed method. It refuses the method this session signed
+  /// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
+  /// already gone is skipped, and the cut and revoke run again.
+  Future<dzerothidentityv1identity.RemoveSignInMethodResponse> removeSignInMethod(
+    dzerothidentityv1identity.RemoveSignInMethodRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.IdentityService.removeSignInMethod,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

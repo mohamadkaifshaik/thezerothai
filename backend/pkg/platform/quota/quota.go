@@ -36,6 +36,8 @@ const (
 	// DMNew counts new direct-message conversations the caller opened: charged in the SendMessage
 	// transaction that creates the conversation. Messages in an existing conversation are not charged here.
 	DMNew Kind = "dmNew"
+	// SignInMethodRemovals counts IdentityService.RemoveSignInMethod calls per IST day.
+	SignInMethodRemovals Kind = "signInMethodRemovals"
 )
 
 // ist is the fixed IST (+05:30) offset the day boundary rolls over at.
@@ -65,6 +67,8 @@ type Record struct {
 	Reports int64 `firestore:"reports"`
 	// DMNew counts new conversations opened. Absent in older docs, so it decodes as 0.
 	DMNew int64 `firestore:"dmNew"`
+	// SignInMethodRemovals counts RemoveSignInMethod calls. Absent in older docs, so it decodes as 0.
+	SignInMethodRemovals int64 `firestore:"signInMethodRemovals"`
 	// Seq is bumped by every Touch so the write always changes the doc. A Set that leaves the doc unchanged keeps its old
 	// update_time, and under optimistic concurrency a racing transaction that read it would then still commit.
 	Seq int64 `firestore:"seq"`
@@ -76,6 +80,8 @@ func (r Record) valueFor(k Kind) int64 {
 		return r.Reports
 	case DMNew:
 		return r.DMNew
+	case SignInMethodRemovals:
+		return r.SignInMethodRemovals
 	default:
 		return 0
 	}
@@ -87,6 +93,8 @@ func (r *Record) increment(k Kind, n int64) {
 		r.Reports += n
 	case DMNew:
 		r.DMNew += n
+	case SignInMethodRemovals:
+		r.SignInMethodRemovals += n
 	}
 }
 

@@ -326,4 +326,8 @@ type QuotaConfig struct {
 	// (5, accounts younger than NewAccountWindow). Messages in an existing conversation are not charged.
 	DMNewConversationsPerDay           int
 	NewAccountDMNewConversationsPerDay int
+
+	// SignInMethodRemovalsPerDay caps IdentityService.RemoveSignInMethod per IST day (quota.SignInMethodRemovals),
+	// env QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY (default 10).
+	SignInMethodRemovalsPerDay int
 }

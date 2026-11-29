@@ -195,6 +195,10 @@ type MeResult struct {
 	// the ClientFloor and messaging would otherwise be on for the caller (the messaging family is then also missing from
 	// EnabledFeatures); nil otherwise, and always nil without a ClientFloor.
 	FeaturesNeedingUpdate []string
+	// SignInMethodsNeedReview is GetMeResponse.sign_in_methods_need_review: true when the caller's token shows a Google
+	// or Apple identity, or a password sign-in, that the account's authBaseline has not confirmed. Computed from the
+	// token and cached profile (0 extra reads). Always false when FEATURE_SIGN_IN_METHODS is off for the caller.
+	SignInMethodsNeedReview bool
 }
 
 // ClientFloor is the consumer-side seam to the app version floor (plan 6 section 3.1): BelowFloor reports whether the

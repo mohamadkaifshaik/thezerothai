@@ -224,6 +224,14 @@ class ErrorReason extends $pb.ProtobufEnum {
   static const ErrorReason ERROR_REASON_SESSION_ENDED =
       ErrorReason._(26, _omitEnumNames ? '' : 'ERROR_REASON_SESSION_ENDED');
 
+  /// The account ended its sessions (a device removal or a removed sign-in method), and this session signed in with a
+  /// method the account has not confirmed. Sign in with a confirmed method; it can then confirm this one in Settings.
+  /// Code FAILED_PRECONDITION. Checked before the per-account rate limits. A client built before this value sees
+  /// UNSPECIFIED (a generic error), so enforcement waits for a client floor.
+  static const ErrorReason ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED =
+      ErrorReason._(
+          27, _omitEnumNames ? '' : 'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED');
+
   static const $core.List<ErrorReason> values = <ErrorReason>[
     ERROR_REASON_UNSPECIFIED,
     ERROR_REASON_VALIDATION,
@@ -252,10 +260,11 @@ class ErrorReason extends $pb.ProtobufEnum {
     ERROR_REASON_ENCRYPTION_REQUIRED,
     ERROR_REASON_DEVICE_REMOVED,
     ERROR_REASON_SESSION_ENDED,
+    ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
   ];
 
   static final $core.List<ErrorReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 26);
+      $pb.ProtobufEnum.$_initByValueList(values, 27);
   static ErrorReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

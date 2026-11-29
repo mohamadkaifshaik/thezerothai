@@ -48,6 +48,7 @@ type Server struct {
 	flags          FlagChecker
 	lifecycle      AccountLifecycle
 	insights       CreatorInsightsService
+	signInMethods  SignInMethodsService
 	reauthMaxAge   time.Duration
 	now            func() time.Time
 }
@@ -88,6 +89,9 @@ func WithAllowAnonymous(allow bool) ServerOption {
 // NewServer builds the Connect handler. Use with identityv1connect.NewIdentityServiceHandler.
 func NewServer(svc Service, opts ...ServerOption) *Server {
 	s := &Server{svc: svc, now: time.Now}
+	if sm, ok := svc.(SignInMethodsService); ok {
+		s.signInMethods = sm
+	}
 	for _, o := range opts {
 		o(s)
 	}
@@ -175,6 +179,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[identityv1.GetMeR
 		UnreadConversationCount:   result.UnreadConversationCount,
 		HomeTabs:                  toProtoHomeTabs(result.HomeTabs),
 		FeaturesNeedingUpdate:     result.FeaturesNeedingUpdate,
+		SignInMethodsNeedReview:   result.SignInMethodsNeedReview,
 	}), nil
 }
 

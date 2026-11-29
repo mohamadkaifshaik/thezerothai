@@ -163,6 +163,9 @@ AppException mapConnectError(Object error) {
       // bloc signs out (vault kept).
       case common.ErrorReason.ERROR_REASON_SESSION_ENDED:
         return const SessionEndedException();
+      // Sign-in method is not confirmed yet (PR 4 adds the dedicated guidance screen).
+      case common.ErrorReason.ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED:
+        break;
       case common.ErrorReason.ERROR_REASON_UNSPECIFIED:
         // A state conflict keyed by `metadata["reason"]` (the beacons backend): typed, never
         // "profile required". Without a reason the code mapping below still applies.
