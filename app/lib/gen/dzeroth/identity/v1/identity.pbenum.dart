@@ -117,5 +117,34 @@ class ExportFormat extends $pb.ProtobufEnum {
   const ExportFormat._(super.value, super.name);
 }
 
+class SignInMethodState extends $pb.ProtobufEnum {
+  static const SignInMethodState SIGN_IN_METHOD_STATE_UNSPECIFIED =
+      SignInMethodState._(
+          0, _omitEnumNames ? '' : 'SIGN_IN_METHOD_STATE_UNSPECIFIED');
+
+  /// In the sign-up baseline, or confirmed later from a trusted session.
+  static const SignInMethodState SIGN_IN_METHOD_STATE_CONFIRMED =
+      SignInMethodState._(
+          1, _omitEnumNames ? '' : 'SIGN_IN_METHOD_STATE_CONFIRMED');
+
+  /// Linked after sign-up and never confirmed. After a device removal it cannot sign in to Dzeroth.
+  static const SignInMethodState SIGN_IN_METHOD_STATE_UNCONFIRMED =
+      SignInMethodState._(
+          2, _omitEnumNames ? '' : 'SIGN_IN_METHOD_STATE_UNCONFIRMED');
+
+  static const $core.List<SignInMethodState> values = <SignInMethodState>[
+    SIGN_IN_METHOD_STATE_UNSPECIFIED,
+    SIGN_IN_METHOD_STATE_CONFIRMED,
+    SIGN_IN_METHOD_STATE_UNCONFIRMED,
+  ];
+
+  static final $core.List<SignInMethodState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static SignInMethodState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SignInMethodState._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

@@ -245,4 +245,9 @@ enum ErrorReason {
   // A client built before this value sees UNSPECIFIED and falls back to the UNAUTHENTICATED code mapping (sign in
   // again).
   ERROR_REASON_SESSION_ENDED = 26;
+  // The account ended its sessions (a device removal or a removed sign-in method), and this session signed in with a
+  // method the account has not confirmed. Sign in with a confirmed method; it can then confirm this one in Settings.
+  // Code FAILED_PRECONDITION. Checked before the per-account rate limits. A client built before this value sees
+  // UNSPECIFIED (a generic error), so enforcement waits for a client floor.
+  ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED = 27;
 }
