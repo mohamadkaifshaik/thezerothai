@@ -71,6 +71,20 @@ func signInIdp(t *testing.T, providerID, sub, email, linkToIDToken string) (uid,
 	return resp.LocalID, resp.IDToken
 }
 
+// signInIdpAfter signs in with a federated provider until the minted token's auth_time is strictly after `after`
+// (matching signInAfter's pattern for Firebase Auth's 1-second validSince/auth_time granularity, with no sleep).
+func signInIdpAfter(t *testing.T, providerID, sub, email string, after int64) string {
+	t.Helper()
+	for range 2000 {
+		_, tok := signInIdp(t, providerID, sub, email, "")
+		if tokenAuthTime(t, tok) > after {
+			return tok
+		}
+	}
+	t.Fatalf("signInIdp(%s) auth_time never moved past %d", providerID, after)
+	return ""
+}
+
 // TestSignInQuarantineChain_FullFlow exercises the §7 pre-removal sign-in methods quarantine chain end to end over
 // the real apiserver Build handler against the Firestore and Auth emulators:
 //  1. victim signs up with fake Google G1 (baseline v2);
@@ -196,8 +210,9 @@ func TestSignInQuarantineChain_FullFlow(t *testing.T) {
 	}))
 	wantSignInMethodUnconfirmed(t, "enforce RemoveKeyDevice(A_t)", err)
 
-	// 6. Victim signs in freshly with G1, lists sign-in methods -> A_t is UNCONFIRMED, then removes A_t.
-	_, g1ReviewToken := signInIdp(t, "google.com", gSub, gEmail, "")
+	// 6. Victim signs in freshly with G1 strictly after A_t's auth_time (so RemoveSignInMethod's RevokeRefreshTokens
+	// moves validSince strictly past A_t's token second), lists sign-in methods -> A_t is UNCONFIRMED, then removes A_t.
+	g1ReviewToken := signInIdpAfter(t, "google.com", gSub, gEmail, tokenAuthTime(t, aPostCutToken))
 	listResp, err := enforceEnv.identity.ListSignInMethods(ctx, authed(g1ReviewToken, &identityv1.ListSignInMethodsRequest{}))
 	if err != nil {
 		t.Fatalf("ListSignInMethods: %v", err)

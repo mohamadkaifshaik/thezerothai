@@ -154,6 +154,15 @@ func TestIdentityKeysSessions_SignInMethodTrusted(t *testing.T) {
 		SignInProvider: authn.SignInProviderApple,
 	})
 
+	t.Run("missing claims fails closed", func(t *testing.T) {
+		tr := &stubSignInTrust{trusted: true}
+		s := identityKeysSessions{trust: tr, quarantineOn: func(string) bool { return true }, quarantineMode: identity.SignInQuarantineEnforce}
+		ok, err := s.SignInMethodTrusted(context.Background())
+		if err != nil || ok || tr.calls != 0 {
+			t.Fatalf("got (%v, %v) calls=%d; want (false, nil) calls=0", ok, err, tr.calls)
+		}
+	})
+
 	t.Run("flag off returns true without calling trust", func(t *testing.T) {
 		tr := &stubSignInTrust{trusted: false}
 		s := identityKeysSessions{trust: tr, quarantineOn: func(string) bool { return false }, quarantineMode: identity.SignInQuarantineEnforce}

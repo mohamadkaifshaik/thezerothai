@@ -160,7 +160,10 @@ func (s identityKeysSessions) SignInMethodTrusted(ctx context.Context) (bool, er
 		return true, nil
 	}
 	claims, ok := authn.ClaimsFromContext(ctx)
-	if !ok || claims.UID == "" || !s.quarantineOn(claims.UID) {
+	if !ok || claims.UID == "" {
+		return false, nil
+	}
+	if !s.quarantineOn(claims.UID) {
 		return true, nil
 	}
 	trusted, err := s.trust.SignInMethodTrusted(ctx)
