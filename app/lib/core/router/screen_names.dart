@@ -70,6 +70,7 @@ const Map<String, String> kScreenNames = {
   '/settings': 'settings',
   '/settings/profile': 'edit_profile',
   '/settings/handle': 'change_handle',
+  '/settings/sign-in-methods': 'sign_in_methods',
   '/settings/blocked': 'blocked_accounts',
   '/settings/muted': 'muted_accounts',
   '/settings/export': 'export_data',

@@ -83,6 +83,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       final next = state.pendingFollowRequestCount - 1;
       emit(state.copyWith(pendingFollowRequestCount: next < 0 ? 0 : next));
     });
+    on<OnboardingSignInMethodsNeedReviewChanged>((event, emit) {
+      if (state.signInMethodsNeedReview == event.needReview) return;
+      emit(state.copyWith(signInMethodsNeedReview: event.needReview));
+    });
     on<OnboardingEmailVerificationDismissed>((event, emit) {
       emit(
         state.copyWith(status: OnboardingStatus.profileRequired, error: null),
@@ -154,9 +158,19 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _profileCreated = false;
       pendingAvatar = null;
       // A direct account switch (no sign-out between): the previous user's
-      // failed refresh is not this user's, so its banner must not carry over.
-      if (state.refreshFailed || state.refreshing) {
-        emit(state.copyWith(refreshFailed: false, refreshing: false));
+      // failed refresh and sign-in-method state are not this user's.
+      if (state.refreshFailed ||
+          state.refreshing ||
+          state.signInMethodsNeedReview ||
+          state.signInMethodUnconfirmed) {
+        emit(
+          state.copyWith(
+            refreshFailed: false,
+            refreshing: false,
+            signInMethodsNeedReview: false,
+            signInMethodUnconfirmed: false,
+          ),
+        );
       }
     }
     _uid = event.user.uid;
@@ -226,6 +240,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       // Suspended (or pending deletion): a cached profile must not keep the
       // app looking normal. AuthGate shows the account-restricted view.
       emit(state.copyWith(accountRestricted: true, flagsPending: false));
+    } on SignInMethodUnconfirmedException {
+      if (stale()) return;
+      // Session cut + unconfirmed sign-in method: a cached profile must not
+      // keep the app looking normal. AuthGate shows SignInMethodUnconfirmedView
+      // without auto-signing-out in a loop.
+      emit(state.copyWith(signInMethodUnconfirmed: true, flagsPending: false));
     } on ProfileRequiredException catch (e) {
       if (stale()) return;
       if (_profileCreated) {
@@ -288,6 +308,8 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         unreadConversationCount: response.unreadConversationCount.toInt(),
         pendingFollowRequestCount: response.pendingFollowRequestCount.toInt(),
         accountRestricted: false,
+        signInMethodsNeedReview: response.signInMethodsNeedReview,
+        signInMethodUnconfirmed: false,
         refreshFailed: false,
         refreshing: false,
         flagsPending: false,
@@ -464,6 +486,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
           isSubmitting: false,
           profile: created,
           accountRestricted: true,
+        ),
+      );
+    } on SignInMethodUnconfirmedException {
+      if (stale()) return;
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          profile: created,
+          signInMethodUnconfirmed: true,
         ),
       );
     } on AppException catch (e) {

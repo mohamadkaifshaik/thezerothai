@@ -68,6 +68,11 @@ class AppErrorView extends StatelessWidget {
         'This account is restricted.',
         false,
       ),
+      SignInMethodUnconfirmedException() => (
+        Icons.verified_user_outlined,
+        SignInMethodUnconfirmedException.userMessage,
+        false,
+      ),
       // Byte-identical wording for "missing" and "blocked me":
       // never let the UI hint at which one it actually was.
       NotFoundException() => (
