@@ -18,7 +18,8 @@ name: CI
 # The MLS core (crypto/, Rust) has its own group: `crypto` (fmt, clippy, tests, cargo-deny, wasm build and browser test)
 # is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) is required for affected changes.
 # `android-build` (group `android`: the Android debug build on Linux, which compiles the Rust binding with cargo-ndk) is counted.
-# About 23 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
+# `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is advisory for now: no summary job needs it.
+# About 24 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
 
 on:
   pull_request:
@@ -58,6 +59,7 @@ jobs:
       crypto: ${{ steps.groups.outputs.crypto }}
       crypto_web: ${{ steps.groups.outputs.crypto_web }}
       android: ${{ steps.groups.outputs.android }}
+      e2ee_smoke: ${{ steps.groups.outputs.e2ee_smoke }}
     steps:
       # A pull_request run checks out the merge of the PR into its base: HEAD is that merge commit and HEAD^1 the base tip,
       # so `git diff HEAD^1 HEAD` is exactly what the PR changes, even if the base moved since the PR was opened.
@@ -669,6 +671,86 @@ jobs:
       - name: make test-int-cover
         if: steps.shards.outputs.run == 'true'
         run: make test-int-cover
+
+  # The encrypted-messaging smoke (`make e2ee-smoke`: scripts/e2ee-smoke.sh + app/test/e2e_emulator/e2ee_smoke_test.dart):
+  # two users, three devices, the real API binary on the Firebase emulators, the fake MLS engine on each device. Emulators
+  # only: project demo-dzeroth-local, no secrets, no id-token, the workflow's read-only `contents` permission. Runs for the
+  # `e2ee_smoke` group (scripts/ci/changed-groups.sh: messaging, keys and their dependencies on both sides; shared paths
+  # such as the Makefile and scripts/ run it too). ADVISORY: no summary job needs it yet, so a red run is visible on the
+  # pull request but does not block merging; it becomes part of `make test-int (Firebase emulators)` once it has been
+  # green and stable for two weeks (docs/superpowers/plans/2026-11-27-e2ee-smoke-ci-proposal.md).
+  e2ee-smoke:
+    name: e2ee smoke (two users, three devices, real API on the emulators)
+    needs: [changes]
+    if: needs.changes.outputs.e2ee_smoke != 'false'
+    runs-on: ubuntu-latest
+    # About 205 s of work locally; cold caches add the Flutter clone, the Go module download and the emulator JARs.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.11"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21" # firebase-tools 15 requires Java >= 21
+
+      - name: Cache Firebase emulator binaries
+        # Same cache as test-int-shard (same key): the emulator JARs firebase-tools downloads on first use.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-v15-${{ hashFiles('firebase.json') }}
+          restore-keys: |
+            firebase-emulators-${{ runner.os }}-v15-
+
+      - name: Node version (cache key)
+        id: node
+        run: echo "version=$(node --version)" >>"$GITHUB_OUTPUT"
+
+      - name: Cache firebase-tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase-tools-npm
+          key: firebase-tools-${{ runner.os }}-node${{ steps.node.outputs.version }}-${{ env.FIREBASE_TOOLS_VERSION }}
+
+      - name: Install firebase-tools
+        run: |
+          prefix="$HOME/.cache/firebase-tools-npm"
+          if [ "$(PATH="$prefix/bin:$PATH" firebase --version 2>/dev/null | tail -n 1)" != "$FIREBASE_TOOLS_VERSION" ]; then
+            npm install -g --prefix "$prefix" "firebase-tools@${FIREBASE_TOOLS_VERSION}"
+          fi
+          echo "$prefix/bin" >>"$GITHUB_PATH"
+          PATH="$prefix/bin:$PATH" firebase --version
+
+      # Resolve the Dart packages before the timed step, so its budget is the scenario's own (and a pub outage reads as one).
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      # The script builds the API and opsctl, starts the API on 8081 with the scenario's flags, runs the Dart scenario and
+      # prints the API's last log lines on a failure; the emulators are torn down by `emulators:exec` either way.
+      - name: make e2ee-smoke
+        timeout-minutes: 15
+        run: make e2ee-smoke
 
   # Release-process scripts (scripts/promotion) and the CI shard scripts (scripts/ci). Pure shell + jq; no credentials, no
   # GCP access: this job has the workflow's read-only `contents` permission and no id-token.
