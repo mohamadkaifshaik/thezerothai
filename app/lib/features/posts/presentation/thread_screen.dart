@@ -1,6 +1,7 @@
 import 'post_subscription_policy.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/storage/app_database.dart';
@@ -102,30 +105,72 @@ class PostPageHeader extends StatelessWidget {
     final thread = threadLength > 0;
     final title = thread ? 'Thread' : 'Post';
     final handle = authorHandle;
-    return AppBackHeader(
-      title: title,
-      onBack: () => leavePostScreen(context),
-      verticalPadding: thread ? 12 : 10,
-      dividerColor: thread ? null : AppPostDetail.rule(context),
-      titleContent: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title,
-            style: thread
-                ? AppTextStyles.dzBackTitleThread(theme)
-                : AppTextStyles.dzBackTitle(theme),
+    if (!thread) {
+      return AppBackHeader(
+        title: title,
+        onBack: () => leavePostScreen(context),
+        verticalPadding: 10,
+        dividerColor: AppPostDetail.rule(context),
+        titleContent: Text(title, style: AppTextStyles.dzBackTitle(theme)),
+      );
+    }
+    final light = theme.brightness == Brightness.light;
+    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: AppTextStyles.dzBackTitleThread(theme)
+              .copyWith(color: ink, letterSpacing: 0),
+        ),
+        Text(
+          '$threadLength posts${handle == null || handle.isEmpty ? '' : ' by @$handle'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.dzMeta(theme).copyWith(
+            color: light ? AppPostDetail.mutedLight : null,
+            height: 16 / 13,
+            letterSpacing: 0,
           ),
-          if (thread)
-            Text(
-              '$threadLength posts${handle == null || handle.isEmpty ? '' : ' by @$handle'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.dzMeta(theme),
+        ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: () => leavePostScreen(context),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(44),
+                    minimumSize: const Size.square(44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: DzIcon(
+                    Directionality.of(context) == TextDirection.ltr
+                        ? DzIcons.back
+                        : DzIcons.chevronRight,
+                    size: 22,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Semantics(header: true, child: heading)),
+              ],
             ),
-        ],
-      ),
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: AppPostDetail.rule(context)),
+      ],
     );
   }
 }

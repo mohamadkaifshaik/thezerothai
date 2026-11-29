@@ -130,6 +130,7 @@ class PostCard extends StatelessWidget {
     this.communityReferenceStyle = false,
     this.postDetailReferenceStyle = false,
     this.replyReferenceStyle = false,
+    this.threadReferenceStyle = false,
   });
 
   final pb.PostView view;
@@ -138,6 +139,7 @@ class PostCard extends StatelessWidget {
   final bool communityReferenceStyle;
   final bool postDetailReferenceStyle;
   final bool replyReferenceStyle;
+  final bool threadReferenceStyle;
 
   /// The reply was written by the author of the conversation root.
   final bool threadAuthor;
@@ -334,7 +336,10 @@ class PostCard extends StatelessWidget {
     // A REPOST given focal keeps the list layout but still shows it all.
     final fullContent = showFullImages || focal;
     final windowWidth = MediaQuery.sizeOf(context).width;
-    final referenceLayout = postDetailReferenceStyle || replyReferenceStyle;
+    final referenceLayout =
+        postDetailReferenceStyle || replyReferenceStyle || threadReferenceStyle;
+    final lightThread =
+        threadReferenceStyle && theme.brightness == Brightness.light;
     final gutter = homeReferenceStyle || referenceLayout
         ? AppSpacing.md
         : postCardGutter(windowWidth);
@@ -384,7 +389,9 @@ class PostCard extends StatelessWidget {
         !wideFocal &&
         (postDetailReferenceStyle || _post.replyToPostId.isEmpty);
     final avatarSize = largeAvatar ? AppAvatarSize.lg : AppAvatarSize.post;
-    final avatarBox = homeReferenceStyle || replyReferenceStyle
+    final avatarBox = threadReferenceStyle
+        ? AppThread.avatar
+        : homeReferenceStyle || replyReferenceStyle
         ? 40.0
         : largeAvatar
         ? AppSize.avatarLg
@@ -419,8 +426,12 @@ class PostCard extends StatelessWidget {
                     radius: AppFocalPost.phoneAvatar / 2,
                     name: author.displayName,
                   )
-                : homeReferenceStyle || replyReferenceStyle
+                : homeReferenceStyle ||
+                      replyReferenceStyle ||
+                      threadReferenceStyle
                 ? AppAvatar(
+                    radius: avatarBox / 2,
+                    threadPost: threadReferenceStyle,
                     url: author.avatarUrl,
                     name: author.displayName,
                     communityPost: communityReferenceStyle,
@@ -434,7 +445,7 @@ class PostCard extends StatelessWidget {
         ),
       ),
     );
-    final avatar = homeReferenceStyle
+    final avatar = homeReferenceStyle || threadReferenceStyle
         ? AppTapArea(child: avatarControl)
         : avatarControl;
     final authorButton = Semantics(
@@ -445,7 +456,7 @@ class PostCard extends StatelessWidget {
         onTap: authorGone ? null : () => _openProfile(context, author.userId),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: replyReferenceStyle
+            minHeight: replyReferenceStyle || threadReferenceStyle
                 ? 0
                 : homeReferenceStyle
                 ? 40
@@ -469,6 +480,7 @@ class PostCard extends StatelessWidget {
                     homeReferenceStyle: homeReferenceStyle,
                     replyReferenceStyle: replyReferenceStyle,
                     threadAuthor: replyReferenceStyle && threadAuthor,
+                    threadReferenceStyle: threadReferenceStyle,
                   ),
           ),
         ),
@@ -480,7 +492,34 @@ class PostCard extends StatelessWidget {
         if (threadPosition case final position?)
           Semantics(
             label: 'Post ${position.replaceFirst('/', ' of ')}',
-            child: AppStatusPill(label: position),
+            child: threadReferenceStyle
+                ? Container(
+                    margin: const EdgeInsetsDirectional.only(start: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: lightThread
+                          ? AppPostDetail.disabledLight
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        position,
+                        style: AppTextStyles.dzFootnote(theme).copyWith(
+                          color: lightThread
+                              ? AppThread.positionInk
+                              : theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
+                  )
+                : AppStatusPill(label: position),
           ),
         _PostMenu(
           post: _post,
@@ -490,6 +529,7 @@ class PostCard extends StatelessWidget {
           showFollow: postDetailReferenceStyle,
           longPressOnly:
               replyReferenceStyle ||
+              threadReferenceStyle ||
               (communityReferenceStyle && windowWidth < AppBreakpoints.mobile),
           graphActionsEnabled: graphActionsEnabled,
           reportsEnabled: reportsEnabled,
@@ -521,7 +561,9 @@ class PostCard extends StatelessWidget {
               : _post.hasArticle() && text == _post.article.title))
         Padding(
           padding: EdgeInsets.only(
-            top: replyReferenceStyle
+            top: threadReferenceStyle
+                ? 4
+                : replyReferenceStyle
                 ? 3
                 : homeReferenceStyle
                 ? 8
@@ -554,6 +596,11 @@ class PostCard extends StatelessWidget {
                 ? theme.textTheme.bodyLarge?.copyWith(
                     fontSize: AppFocalPost.bodySize,
                     height: AppFocalPost.bodyLineHeight / AppFocalPost.bodySize,
+                  )
+                : threadReferenceStyle
+                ? AppTextStyles.dzBody(theme).copyWith(
+                    color: lightThread ? AppPostDetail.inkLight : null,
+                    letterSpacing: 0,
                   )
                 : replyReferenceStyle
                 ? AppTextStyles.dzBody(theme).copyWith(height: 21 / 15)
@@ -643,7 +690,9 @@ class PostCard extends StatelessWidget {
     // follow the canvas (the compact feed row, the spread opened post);
     // tablet and desktop keep their earlier distributed, edge-aligned
     // spacing.
-    final barLayout = windowWidth >= AppBreakpoints.mobile
+    final barLayout = threadReferenceStyle
+        ? PostActionBarLayout.thread
+        : windowWidth >= AppBreakpoints.mobile
         ? PostActionBarLayout.distributed
         : replyReferenceStyle
         ? PostActionBarLayout.reply
@@ -667,6 +716,8 @@ class PostCard extends StatelessWidget {
                       : AppFocalPost.actionIconPhone)
                 : replyReferenceStyle
                 ? 17
+                : threadReferenceStyle
+                ? AppIconSize.action
                 : AppIconSize.postAction,
             layout: barLayout,
           )
@@ -685,6 +736,8 @@ class PostCard extends StatelessWidget {
                       : AppFocalPost.actionIconPhone)
                 : replyReferenceStyle
                 ? 17
+                : threadReferenceStyle
+                ? AppIconSize.action
                 : AppIconSize.postAction,
             layout: barLayout,
           )
@@ -906,7 +959,9 @@ class PostCard extends StatelessWidget {
     final padded = Padding(
       padding: EdgeInsets.fromLTRB(
         bleedMedia ? 0 : gutter,
-        postDetailReferenceStyle
+        threadReferenceStyle
+            ? AppThread.rowTop
+            : postDetailReferenceStyle
             ? 14
             : replyReferenceStyle || homeReferenceStyle
             ? 12
@@ -917,7 +972,9 @@ class PostCard extends StatelessWidget {
             ? AppSpacing.sm
             : AppSpacing.smd,
         bleedMedia ? 0 : gutter,
-        postDetailReferenceStyle
+        threadReferenceStyle
+            ? 4
+            : postDetailReferenceStyle
             ? 0
             : replyReferenceStyle
             ? (previewOnly ? 12 : 4)

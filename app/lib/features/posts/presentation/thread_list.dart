@@ -33,6 +33,13 @@ class _ThreadBodyState extends State<_ThreadBody> {
       return focal == null ? kReplyNotAllowedHint : replyNotAllowedHint(focal);
     });
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final phoneThread =
+        compact &&
+        context.select((ThreadCubit c) => c.state.selfThreadLength > 0);
+    // With engagement off, the dock is the only way to start a reply.
+    if (phoneThread && isFeatureEnabled(context, kFeatureEngagement)) {
+      return _ThreadList(replyInComposer: canReply);
+    }
     final composer = _ReplyComposer(
       focusNode: _replyFocus,
       blocked: replyBlocked,
@@ -57,7 +64,13 @@ class _ThreadBodyState extends State<_ThreadBody> {
 }
 
 class _ThreadList extends StatefulWidget {
-  const _ThreadList({this.onReply, this.inlineComposer});
+  const _ThreadList({
+    this.onReply,
+    this.inlineComposer,
+    this.replyInComposer = false,
+  });
+
+  final bool replyInComposer;
 
   /// Reply on the open post; null leaves the default (opens the post).
   final VoidCallback? onReply;
@@ -118,6 +131,7 @@ class _ThreadListState extends State<_ThreadList> {
         // the rail; the reply entry and everyone else's replies follow it.
         final selfThread = state.selfThreadLength > 0;
         final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final phoneThread = phone && selfThread;
         final tail = state.selfThreadTail;
         final focalPosition = state.selfThreadLength - tail.length;
         String? position(int index) =>
@@ -139,7 +153,7 @@ class _ThreadListState extends State<_ThreadList> {
             !state.hasMore &&
             viewerUserId != null &&
             viewerUserId == rootAuthorId &&
-            widget.onReply != null &&
+            (widget.onReply != null || widget.replyInComposer) &&
             !replyKnownNotAllowed(last);
         final tailIds = {for (final v in tail) v.post.postId};
         final postAndReplies = phone && !selfThread;
@@ -212,36 +226,46 @@ class _ThreadListState extends State<_ThreadList> {
                 connectBefore: before,
                 connectAfter: after,
                 threadPosition: threadPosition,
+                threadReferenceStyle: phoneThread,
               )
             : (unavailable
                   ? _Tombstone(key: ValueKey(key))
                   : const SizedBox.shrink());
         final contextSlots = <Widget>[
           if (isReply && !sameContext)
-            slot(
-              state.root,
-              state.rootUnavailable,
-              'root-unavailable',
-              threadPosition: position(focalPosition - 2),
-              after:
-                  state.root != null &&
-                  state.parent?.post.replyToPostId == state.root!.post.postId,
+            _OpenPostHighlight(
+              on: false,
+              phoneThread: phoneThread,
+              child: slot(
+                state.root,
+                state.rootUnavailable,
+                'root-unavailable',
+                threadPosition: position(focalPosition - 2),
+                after:
+                    state.root != null &&
+                    state.parent?.post.replyToPostId == state.root!.post.postId,
+              ),
             ),
           if (isReply)
-            slot(
-              sameContext ? (state.parent ?? state.root) : state.parent,
-              state.parentUnavailable || (sameContext && state.rootUnavailable),
-              'parent-unavailable',
-              threadPosition: position(focalPosition - 1),
-              before:
-                  !sameContext &&
-                  state.root != null &&
-                  state.parent?.post.replyToPostId == state.root!.post.postId,
-              after:
-                  (state.parent ?? (sameContext ? state.root : null))
-                      ?.post
-                      .postId ==
-                  focal.post.replyToPostId,
+            _OpenPostHighlight(
+              on: false,
+              phoneThread: phoneThread,
+              child: slot(
+                sameContext ? (state.parent ?? state.root) : state.parent,
+                state.parentUnavailable ||
+                    (sameContext && state.rootUnavailable),
+                'parent-unavailable',
+                threadPosition: position(focalPosition - 1),
+                before:
+                    !sameContext &&
+                    state.root != null &&
+                    state.parent?.post.replyToPostId == state.root!.post.postId,
+                after:
+                    (state.parent ?? (sameContext ? state.root : null))
+                        ?.post
+                        .postId ==
+                    focal.post.replyToPostId,
+              ),
             ),
         ];
 
@@ -281,7 +305,9 @@ class _ThreadListState extends State<_ThreadList> {
                           // In a self-thread the open post is one of the
                           // chain's cards, told apart by a light tint.
                           on: selfThread,
+                          phoneThread: phoneThread,
                           child: ConversationRow(
+                            threadReferenceStyle: phoneThread,
                             connectBefore:
                                 isReply &&
                                 (state.parent ??
@@ -294,16 +320,21 @@ class _ThreadListState extends State<_ThreadList> {
                               indentBody: true,
                               view: focal,
                               threadPosition: position(focalPosition),
+                              threadReferenceStyle: phoneThread,
                               focal: !selfThread,
                               postDetailReferenceStyle: postAndReplies,
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
                               reportsEnabled: reportsEnabled,
                               engagementEnabled: engagementEnabled,
-                              // Reply focuses the composer; with replies
-                              // closed there is no composer and no Reply.
-                              showReply: widget.onReply != null,
-                              onReply: widget.onReply,
+                              // The action opens the composer on a phone
+                              // self-thread and focuses it on other layouts.
+                              showReply:
+                                  widget.onReply != null ||
+                                  widget.replyInComposer,
+                              onReply: widget.replyInComposer
+                                  ? () => replyTo(focal)
+                                  : widget.onReply,
                               onDelete: cubit.deletePost,
                               onRelationshipChanged: onRelationship,
                             ),
@@ -311,30 +342,38 @@ class _ThreadListState extends State<_ThreadList> {
                         ),
                       ),
                       for (final (i, view) in tail.indexed)
-                        InkWell(
-                          key: ValueKey('chain-${view.post.postId}'),
-                          onTap: () => context.push(
-                            AppRouter.postPath(view.post.postId),
-                          ),
-                          child: ConversationRow(
-                            connectBefore: true,
-                            connectAfter: i + 1 < tail.length,
-                            child: PostCard(
-                              indentBody: true,
-                              view: view,
-                              threadPosition: position(focalPosition + i + 1),
-                              viewerUserId: viewerUserId,
-                              graphActionsEnabled: graphEnabled,
-                              reportsEnabled: reportsEnabled,
-                              engagementEnabled: engagementEnabled,
-                              moderationControl: replyModeration,
-                              onDelete: cubit.deletePost,
-                              onRelationshipChanged: onRelationship,
-                              onReply: () => replyTo(view),
+                        _OpenPostHighlight(
+                          on: false,
+                          phoneThread: phoneThread,
+                          child: InkWell(
+                            key: ValueKey('chain-${view.post.postId}'),
+                            onTap: () => context.push(
+                              AppRouter.postPath(view.post.postId),
+                            ),
+                            child: ConversationRow(
+                              connectBefore: true,
+                              threadReferenceStyle: phoneThread,
+                              connectAfter: i + 1 < tail.length,
+                              child: PostCard(
+                                indentBody: true,
+                                view: view,
+                                threadPosition: position(focalPosition + i + 1),
+                                threadReferenceStyle: phoneThread,
+                                viewerUserId: viewerUserId,
+                                graphActionsEnabled: graphEnabled,
+                                reportsEnabled: reportsEnabled,
+                                engagementEnabled: engagementEnabled,
+                                moderationControl: replyModeration,
+                                onDelete: cubit.deletePost,
+                                onRelationshipChanged: onRelationship,
+                                onReply: () => replyTo(view),
+                              ),
                             ),
                           ),
                         ),
-                      if (canExtend)
+                      if (canExtend && phoneThread)
+                        _AddToThreadRow(onTap: () => unawaited(replyTo(last)))
+                      else if (canExtend)
                         Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: postCardGutterOf(context),
@@ -356,8 +395,14 @@ class _ThreadListState extends State<_ThreadList> {
                           onToggle: () =>
                               setState(() => _topReplies = !_topReplies),
                         )
-                      else if (!postAndReplies)
-                        const Divider(height: 1),
+                      else if (!postAndReplies &&
+                          (!phoneThread || (!canExtend && replies.isNotEmpty)))
+                        Divider(
+                          height: 1,
+                          color: phoneThread
+                              ? AppPostDetail.rule(context)
+                              : null,
+                        ),
                     ],
                   ),
                 ),
@@ -434,7 +479,7 @@ class _ThreadListState extends State<_ThreadList> {
                   child: _Footer(
                     state: state,
                     // The chain's own replies are the conversation so far.
-                    empty: replies.isEmpty && tail.isEmpty,
+                    empty: replies.isEmpty && !selfThread,
                   ),
                 ),
                 const ShellBottomInsetSliver(),

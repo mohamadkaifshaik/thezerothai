@@ -28,6 +28,21 @@ abstract final class AppPostDetail {
   }
 }
 
+/// Colors and dimensions of the phone self-thread artboard.
+abstract final class AppThread {
+  static const canvas = Color(0xFFFAFAFA);
+  static const highlight = Color(0xFFDCF4EF);
+  static const rail = Color(0xFF8FBFBC);
+  static const positionInk = Color(0xFF334155);
+  static const addBorder = Color(0xFF9AA3B2);
+  static const liked = Color(0xFFE11D48);
+
+  static const double avatar = 40;
+  static const double rowTop = 14;
+  static const double railGap = 4;
+  static const double railWidth = 2;
+}
+
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
 /// a raw size outside this file.
 ///

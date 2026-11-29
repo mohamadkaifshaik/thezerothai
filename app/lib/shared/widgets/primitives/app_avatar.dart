@@ -81,6 +81,7 @@ class AppAvatar extends StatefulWidget {
     this.onTap,
     this.semanticLabel,
     this.communityPost = false,
+    this.threadPost = false,
   });
 
   /// One of the [AppAvatarSize] presets (the `xl` one carries its ring).
@@ -109,6 +110,7 @@ class AppAvatar extends StatefulWidget {
   final String url;
   final double radius;
   final bool communityPost;
+  final bool threadPost;
 
   /// Upper bound for the decoded width/height in pixels.
   final int maxDecodePx;
@@ -189,7 +191,9 @@ class _AppAvatarState extends State<AppAvatar> {
           )
         : null;
     final initials = avatarInitials(widget.name);
-    final tint = initials.isEmpty
+    final tint = widget.threadPost
+        ? AppPalette.navyDeep
+        : initials.isEmpty
         ? null
         : widget.communityPost
         ? const [
@@ -199,7 +203,7 @@ class _AppAvatarState extends State<AppAvatar> {
             AppPalette.communityAvatarPurple,
           ][avatarTintIndex(widget.name)]
         : AppPalette.avatarTints[avatarTintIndex(widget.name)];
-    final ink = widget.communityPost
+    final ink = widget.communityPost || widget.threadPost
         ? AppPalette.white
         : tint == AppPalette.avatarTintNavy
         ? AppPalette.avatarInkOnNavy
@@ -227,8 +231,14 @@ class _AppAvatarState extends State<AppAvatar> {
                 // The circle is fixed size: initials do not follow text scale.
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: widget.communityPost ? 14 : radius * 0.8,
-                  fontWeight: widget.communityPost
+                  fontFamily: widget.threadPost ? AppFonts.heading : null,
+                  fontStyle: widget.threadPost ? FontStyle.italic : null,
+                  fontSize: widget.communityPost || widget.threadPost
+                      ? 14
+                      : radius * 0.8,
+                  fontWeight: widget.threadPost
+                      ? FontWeight.w800
+                      : widget.communityPost
                       ? FontWeight.w700
                       : FontWeight.w600,
                   height: 1,

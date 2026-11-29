@@ -56,7 +56,7 @@ enum PostActionBarStyle { feed, photoViewer }
 /// * [distributed]: tablet and desktop rows (their earlier spacing): 48 dp
 ///   boxes, the first at the leading edge, the last at the trailing edge,
 ///   the free space shared between them.
-enum PostActionBarLayout { compact, spread, distributed, reply }
+enum PostActionBarLayout { compact, spread, distributed, reply, thread }
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
@@ -144,13 +144,14 @@ class PostActionBar extends StatelessWidget {
     final viewer = style == PostActionBarStyle.photoViewer;
     final spread = layout == PostActionBarLayout.spread;
     final reply = layout == PostActionBarLayout.reply;
+    final thread = layout == PostActionBarLayout.thread;
+    final light = Theme.of(context).brightness == Brightness.light;
     final idle = viewer
         ? AppPhotoPanel.muted
-        : (reply || postDetailReferenceStyle) &&
-              Theme.of(context).brightness == Brightness.light
+        : (reply || thread || postDetailReferenceStyle) && light
         ? AppPostDetail.actionLight
         : colors.text2;
-    final compact = layout == PostActionBarLayout.compact;
+    final compact = layout == PostActionBarLayout.compact || thread;
     final target = reply
         ? 40.0
         : compact
@@ -173,6 +174,7 @@ class PostActionBar extends StatelessWidget {
           countWeight: weight,
           label: 'Reply',
           count: reply ? null : shown(replyCount),
+          threadCountStyle: thread,
           onPressed: actions.onReply,
           disabledHint: actions.onReply == null ? replyDisabledHint : null,
         ),
@@ -188,7 +190,7 @@ class PostActionBar extends StatelessWidget {
             idleColor: idle,
             countWeight: weight,
             label: reposted ? 'Undo repost' : 'Repost',
-            count: shown(repostCount),
+            count: thread ? null : shown(repostCount),
             active: reposted,
             activeColor: viewer ? AppPhotoPanel.reposted : colors.repost,
             onPressed: actions.onRepostFrom != null
@@ -206,9 +208,14 @@ class PostActionBar extends StatelessWidget {
           countWeight: weight,
           label: liked ? 'Unlike' : 'Like',
           count: shown(likeCount),
+          threadCountStyle: thread,
           active: liked,
           fillsWhenActive: true,
-          activeColor: viewer ? AppPhotoPanel.liked : colors.like,
+          activeColor: viewer
+              ? AppPhotoPanel.liked
+              : thread && light
+              ? AppThread.liked
+              : colors.like,
           onPressed: actions.onLike,
         ),
     ];
@@ -242,13 +249,13 @@ class PostActionBar extends StatelessWidget {
               idleColor: idle,
               countWeight: weight,
               label: 'Share',
-              count: shown(shareCount),
+              count: thread ? null : shown(shareCount),
               onPressed: actions.onShareAt != null
                   ? () => actions.onShareAt!(targetRectOf(buttonContext))
                   : actions.onShare,
             ),
           );
-    final views = reply || viewCount == null
+    final views = reply || thread || viewCount == null
         ? null
         : Center(
             // As wide as the stat: in a Wrap a plain Center would take the
@@ -306,7 +313,7 @@ class PostActionBar extends StatelessWidget {
           // leaves no room. The row hangs into the gutter by the actions'
           // side padding (DzHome `margin: 0 -10px`), and grows its own tap
           // area to 48 dp so the actions' rings can be reached.
-          return AppTapArea.bleed(
+          final row = AppTapArea.bleed(
             bleed: AppIconSize.actionSidePadding,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,6 +331,14 @@ class PostActionBar extends StatelessWidget {
               ],
             ),
           );
+          return thread
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: AppIconSize.actionSidePadding,
+                  ),
+                  child: row,
+                )
+              : row;
         },
       ),
     );
@@ -339,6 +354,7 @@ class _ActionButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.count,
+    this.threadCountStyle = false,
     this.active = false,
     this.fillsWhenActive = false,
     this.strokeWidth,
@@ -366,6 +382,7 @@ class _ActionButton extends StatefulWidget {
   final double minWidth;
   final String label;
   final int? count;
+  final bool threadCountStyle;
   final bool active;
 
   /// Like and save fill their glyph when on; repost only recolours.
@@ -493,8 +510,9 @@ class _ActionButtonState extends State<_ActionButton>
                         strokeWidth: widget.strokeWidth,
                       ),
                     ),
-                    if (shown > 0) ...[
+                    if (shown > 0 || widget.threadCountStyle)
                       const SizedBox(width: AppIconSize.actionCountGap),
+                    if (shown > 0)
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
@@ -503,15 +521,17 @@ class _ActionButtonState extends State<_ActionButton>
                             maxLines: 1,
                             overflow: TextOverflow.fade,
                             softWrap: false,
-                            // 13/600 with tabular figures.
                             style: AppTextStyles.dzCount(theme).copyWith(
                               color: color,
                               fontWeight: widget.countWeight,
+                              fontFeatures: widget.threadCountStyle
+                                  ? const []
+                                  : null,
+                              height: widget.threadCountStyle ? 16 / 13 : null,
                             ),
                           ),
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),

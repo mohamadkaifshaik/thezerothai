@@ -2,11 +2,15 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/engagement/domain/bookmarks_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fixnum/fixnum.dart';
 
 import '../../../support/app_fonts.dart';
 import '../../../support/posts_fixtures.dart';
@@ -71,19 +75,64 @@ void main() {
     if (_screenshots) await loadAppFonts();
   });
 
-  testWidgets('the thread author can add a post at the end of the chain', (
-    tester,
-  ) async {
-    final rig = ThreadShellRig();
-    await rig.pump(tester, open: postId(1), viewerUserId: kThreadAuthor.userId);
-    final extend = find.text('Add to thread');
-    expect(extend, findsOneWidget);
-    await tester.ensureVisible(extend);
-    await tester.pumpAndSettle();
-    await tester.tap(extend);
-    await tester.pumpAndSettle();
-    expect(find.text('Reply target ${postId(4)}'), findsOneWidget);
-  });
+  testWidgets(
+    'phone thread matches the artboard and lets its author extend it',
+    (tester) async {
+      final chain = selfThread().take(2).toList();
+      chain.first.post
+        ..text =
+            'Starting a thread on what I learned building dzeroth this '
+            'month. The first version worked, but the feed felt cluttered and slow.'
+        ..likeCount = Int64(4);
+      chain.last.post
+        ..text =
+            'Biggest fix so far: one action row per post and images that '
+            'keep their shape. The feed already feels calmer.'
+        ..replyCount = Int64.ZERO
+        ..likeCount = Int64(2);
+      final rig = ThreadShellRig(thread: chain);
+      await rig.pump(
+        tester,
+        open: postId(1),
+        viewerUserId: kThreadAuthor.userId,
+        flags: {...kThreadShellFlags, kFeatureBookmarks},
+        shareLinks: const ShareLinks(origin: 'https://example.test'),
+      );
+      final extend = find.text('Add to thread');
+      expect(extend, findsOneWidget);
+      expect(_entry, findsNothing);
+      final avatar = find.descendant(
+        of: _card(1),
+        matching: find.byType(AppAvatar),
+      );
+      expect(tester.getSize(avatar), const Size.square(40));
+      expect(
+        tester.getTopLeft(avatar) - tester.getTopLeft(_card(1)),
+        const Offset(16, 14),
+      );
+      expect(
+        tester.getTopLeft(find.text(chain.first.post.text)).dx -
+            tester.getTopLeft(_card(1)).dx,
+        68,
+      );
+      expect(tester.widget<ColoredBox>(_highlight).color, AppThread.highlight);
+      expect(tester.getTopLeft(extend).dx - tester.getTopLeft(_card(1)).dx, 68);
+      for (final (label, x) in [('Bookmark', 286.0), ('Share', 330.0)]) {
+        final action = find.descendant(
+          of: _card(1),
+          matching: find.bySemanticsLabel(label),
+        );
+        expect(tester.getSize(action), const Size.square(44));
+        expect(tester.getTopLeft(action).dx, x);
+      }
+      await _capture(tester, 'phone-self-thread-owner');
+      await tester.ensureVisible(extend);
+      await tester.pumpAndSettle();
+      await tester.tap(extend);
+      await tester.pumpAndSettle();
+      expect(find.text('Reply target ${postId(2)}'), findsOneWidget);
+    },
+  );
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     group('$name (${size.width.toInt()} dp)', () {
@@ -134,16 +183,28 @@ void main() {
               .first,
         );
         await tester.pumpAndSettle();
-        expect(
-          tester.getRect(_entry).top,
-          greaterThan(tester.getRect(_card(4)).bottom),
-        );
-        expect(
-          tester.getRect(find.text('Count me in.')).top,
-          size.width < AppBreakpoints.mobile
-              ? lessThan(tester.getRect(_entry).top)
-              : greaterThan(tester.getRect(_entry).bottom),
-        );
+        if (size.width < AppBreakpoints.mobile) {
+          expect(_entry, findsNothing);
+          await tester.ensureVisible(_card(1));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: _card(1),
+              matching: find.bySemanticsLabel('Reply, 1'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Reply target ${postId(1)}'), findsOneWidget);
+        } else {
+          expect(
+            tester.getRect(_entry).top,
+            greaterThan(tester.getRect(_card(4)).bottom),
+          );
+          expect(
+            tester.getRect(find.text('Count me in.')).top,
+            greaterThan(tester.getRect(_entry).bottom),
+          );
+        }
         expect(find.text('No replies yet'), findsNothing);
       });
 
@@ -168,10 +229,14 @@ void main() {
         );
         await tester.ensureVisible(_card(4));
         await tester.pumpAndSettle();
-        expect(
-          tester.getRect(_entry).top,
-          greaterThan(tester.getRect(_card(4)).bottom),
-        );
+        if (size.width < AppBreakpoints.mobile) {
+          expect(_entry, findsNothing);
+        } else {
+          expect(
+            tester.getRect(_entry).top,
+            greaterThan(tester.getRect(_card(4)).bottom),
+          );
+        }
         expect(find.text('No replies yet'), findsNothing);
       });
 

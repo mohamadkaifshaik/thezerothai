@@ -119,6 +119,12 @@ class _ThreadView extends StatelessWidget {
             ),
           );
           return Scaffold(
+            backgroundColor:
+                phone &&
+                    chain.length > 0 &&
+                    Theme.of(context).brightness == Brightness.light
+                ? AppThread.canvas
+                : null,
             appBar: phone
                 ? null
                 : AppTopBar.of(
