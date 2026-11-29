@@ -11,7 +11,7 @@ import '../../support/plans_tablet_rig.dart';
 import '../../support/profile_tablet_rig.dart';
 
 // The phone's floating button follows the page (final polish 6a): Plans
-// starts a plan, Lists creates a List, and a community posts there.
+// starts a plan, and a community posts there. Lists has an inline New List button.
 // The Communities directory has a Create card. A profile, a community's members and the create
 // form have none. Home's New post and Messages' New message are covered by
 // main_shell_layout_test and conversations_screen_test. Each page runs
@@ -46,7 +46,8 @@ void main() {
     final rig = ListsTabletRig();
     await rig.pump(tester, width: _phone);
 
-    expect(_fabTooltip(tester), 'Create a new List');
+    expect(_fabTooltip(tester), isNull);
+    expect(find.text('New List'), findsOneWidget);
     expect(find.byTooltip('Create a new List'), findsOneWidget);
   });
 

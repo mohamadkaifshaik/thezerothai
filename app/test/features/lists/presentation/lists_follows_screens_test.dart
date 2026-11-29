@@ -147,7 +147,15 @@ void main() {
       await openLists(tester, _on, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('Discover lists'), findsOneWidget);
+      expect(
+        env.size.width < 600
+            ? find.byTooltip('Discover lists')
+            : find.text('Discover lists'),
+        findsOneWidget,
+      );
+      if (env.size.width < 600) {
+        await tester.scrollUntilVisible(find.textContaining('1 follower'), 160);
+      }
       expect(find.text('Lists you follow'), findsOneWidget);
       expect(find.textContaining('12 followers'), findsOneWidget);
       expect(find.textContaining('1 follower'), findsWidgets);
@@ -164,8 +172,12 @@ void main() {
       await openLists(tester, _off, env: env);
 
       expectNoOverflow(tester);
-      expect(find.text('Your Lists'), findsOneWidget);
+      expect(
+        find.text(env.size.width < 600 ? 'YOUR LISTS' : 'Your Lists'),
+        findsOneWidget,
+      );
       expect(find.text('Discover lists'), findsNothing);
+      expect(find.byTooltip('Discover lists'), findsNothing);
       expect(find.text('Lists you follow'), findsNothing);
       verifyNoFollowRpcs();
     },
@@ -180,7 +192,7 @@ void main() {
     await openLists(tester, _on);
 
     expect(find.text('Lists you follow'), findsNothing);
-    expect(find.text('Discover lists'), findsOneWidget);
+    expect(find.byTooltip('Discover lists'), findsOneWidget);
     expect(find.textContaining("haven't created any Lists"), findsOneWidget);
   });
 
@@ -195,7 +207,7 @@ void main() {
     ).thenThrow(const NetworkException('off'));
     await openLists(tester, _on);
 
-    expect(find.text('Your Lists'), findsOneWidget);
+    expect(find.text('YOUR LISTS'), findsOneWidget);
     expect(find.text('Lists you follow'), findsNothing);
   });
 
@@ -245,6 +257,9 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MultiRepositoryProvider(
         providers: [
@@ -256,7 +271,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Discover lists'));
+    await tester.tap(find.byTooltip('Discover lists'));
     await tester.pumpAndSettle();
 
     expect(find.text('discover page'), findsOneWidget);

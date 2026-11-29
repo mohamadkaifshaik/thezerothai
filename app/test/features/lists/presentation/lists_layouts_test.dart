@@ -2,7 +2,11 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
 import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
+    as community_pb;
+import 'package:fixnum/fixnum.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,9 +17,8 @@ import '../../../support/lists_tablet_rig.dart';
 
 // Lists, ListDetail, ListMembers, ManagePinned and UserLists from the
 // dzeroth-mobile, tablet and desktop mocks: one set of actions at every
-// width. The phone has the 20 dp gutter, navy tiles, a raised create button
-// and the List's Back inside its hero; tablet and desktop share the flat
-// rows, the chevron, a top bar and the uppercase section label.
+// width. The phone directory has an inline New List button and Home controls.
+// Tablet and desktop share flat rows, chevrons and a top bar.
 
 const _screenshots = bool.fromEnvironment('LISTS_SCREENSHOTS');
 
@@ -84,12 +87,92 @@ void main() {
     if (_screenshots) await loadAppFonts();
   });
 
+  testWidgets(
+    'phone pins, reorders and rolls back through the Home repository',
+    (tester) async {
+      final rig = ListsTabletRig();
+      rig.server.viewerOwnsList = true;
+      rig.server.pinRigList();
+      rig.server.joined = [
+        community_pb.Community(
+          communityId: 'community-1',
+          name: 'Builders',
+          memberCount: Int64(1200),
+        ),
+      ];
+      await rig.pump(tester, width: 390, height: 844);
+      expect(find.text('Community · 1.2K members'), findsOneWidget);
+      expect(rig.server.count('ListMyCommunities'), 1);
+
+      await tester.tap(find.byTooltip('Pin Builders to Home'));
+      await tester.pumpAndSettle();
+      expect(rig.server.tabs.tabs.map((tab) => tab.kind), [
+        HomeTabKind.list,
+        HomeTabKind.community,
+      ]);
+      expect(find.byTooltip('Unpin Builders'), findsOneWidget);
+      expect(rig.server.count('SetHomeTabs'), 1);
+
+      await tester.tap(find.byTooltip('Move Builders up'));
+      await tester.pumpAndSettle();
+      expect(rig.server.tabs.tabs.first.id, 'community-1');
+      expect(
+        tester.getTopLeft(find.text('Following')).dy,
+        lessThan(tester.getTopLeft(find.text('Builders').first).dy),
+      );
+      expect(rig.server.count('SetHomeTabs'), 2);
+
+      final friendHandle = find.descendant(
+        of: find.byKey(const ValueKey('list:$kRigListId')),
+        matching: find.byType(ReorderableDragStartListener),
+      );
+      final builderHandle = find.descendant(
+        of: find.byKey(const ValueKey('community:community-1')),
+        matching: find.byType(ReorderableDragStartListener),
+      );
+      final destination = tester.getCenter(builderHandle);
+      final drag = await tester.startGesture(tester.getCenter(friendHandle));
+      await drag.moveBy(const Offset(0, -24));
+      await tester.pump();
+      await drag.moveTo(destination);
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(rig.server.tabs.tabs.first.id, kRigListId);
+      expect(rig.server.count('SetHomeTabs'), 3);
+
+      rig.server.failNextHomeTabsWrite = true;
+      await tester.tap(find.byTooltip('Unpin Builders'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Unpin Builders'), findsOneWidget);
+      expect(
+        find.text('No connection. Check your network and try again.'),
+        findsOneWidget,
+      );
+      expect(rig.server.count('SetHomeTabs'), 4);
+      expect(rig.server.count('ListUserLists'), 1);
+    },
+  );
+
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final phone = size.width < 600;
 
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('Lists: the look', (tester) async {
         await _open(tester, _Screen.lists, size);
+        if (phone) {
+          expect(find.text('Pinned to Home'), findsOneWidget);
+          expect(find.text('Always first'), findsOneWidget);
+          expect(find.text('YOUR LISTS'), findsOneWidget);
+          expect(find.text('New List'), findsOneWidget);
+          expect(find.text('Friends'), findsNWidgets(2));
+          expect(find.byTooltip('Unpin Friends'), findsOneWidget);
+          expect(find.text('Your List · 3 people · Public'), findsOneWidget);
+          expect(tester.getTopLeft(find.text('Pinned to Home')).dx, 31);
+          expect(find.byTooltip('Back'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          return;
+        }
         expect(find.text('Pinned'), findsOneWidget);
         expect(find.text('Manage'), findsOneWidget);
         expect(find.text('Your Lists'), findsOneWidget);
@@ -101,21 +184,9 @@ void main() {
           tester.getSize(find.byType(ListTileIcon).first),
           const Size.square(52),
         );
-        // The phone leads with Back and marks the pin; the wide mocks have a
-        // rail (no Back), the viewer's @handle and a chevron.
-        expect(find.byTooltip('Back'), phone ? findsOneWidget : findsNothing);
-        expect(
-          inListsPage(find.text('@alice')),
-          phone ? findsNothing : findsOneWidget,
-        );
-        expect(
-          find.byIcon(Icons.push_pin),
-          phone ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.byIcon(Icons.chevron_right),
-          phone ? findsNothing : findsNWidgets(2),
-        );
+        expect(find.byTooltip('Back'), findsNothing);
+        expect(inListsPage(find.text('@alice')), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right), findsNWidgets(2));
         expect(tester.takeException(), isNull);
       });
 
@@ -126,14 +197,20 @@ void main() {
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
 
         rig = await _open(tester, _Screen.lists, size);
-        await tester.tap(find.byTooltip('Edit Books'));
+        if (phone) {
+          await tester.longPress(find.text('Books'));
+        } else {
+          await tester.tap(find.byTooltip('Edit Books'));
+        }
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
 
-        rig = await _open(tester, _Screen.lists, size);
-        await tester.tap(find.text('Manage'));
-        await tester.pumpAndSettle();
-        expect(rig.uri.path, AppRouter.pinnedPath);
+        if (!phone) {
+          rig = await _open(tester, _Screen.lists, size);
+          await tester.tap(find.text('Manage'));
+          await tester.pumpAndSettle();
+          expect(rig.uri.path, AppRouter.pinnedPath);
+        }
 
         rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.text('Books'));

@@ -256,7 +256,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Reading'), findsOneWidget);
-    expect(find.textContaining('Private · 0 members'), findsOneWidget);
+    expect(
+      find.textContaining('Your List · 0 people · Private'),
+      findsOneWidget,
+    );
     expect(calls.where((c) => c == 'CreateList'), hasLength(1));
 
     // 2. From the person's profile: Add to Lists, tap the row, Done.

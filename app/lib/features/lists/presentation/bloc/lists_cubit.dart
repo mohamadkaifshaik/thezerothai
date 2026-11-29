@@ -23,9 +23,11 @@ class ListsCubit extends Cubit<ListsState> {
   final ListsRepository _repository;
   int _generation = 0;
 
-  Future<void> load() async {
+  Future<void> load({bool showLoading = true}) async {
     final generation = ++_generation;
-    emit(state.copyWith(status: ListsStatus.loading, clearError: true));
+    if (showLoading) {
+      emit(state.copyWith(status: ListsStatus.loading, clearError: true));
+    }
     try {
       final out = <pb.ListInfo>[];
       var token = '';
@@ -50,11 +52,13 @@ class ListsCubit extends Cubit<ListsState> {
   /// A list the editor created: appended (the server order is oldest first).
   void created(pb.ListInfo list) {
     if (state.lists.any((l) => l.listId == list.listId)) return;
+    _invalidateBackgroundLoad();
     emit(state.copyWith(lists: [...state.lists, list]));
   }
 
   /// A list the editor changed: replaced in place.
   void updated(pb.ListInfo list) {
+    _invalidateBackgroundLoad();
     emit(
       state.copyWith(
         lists: [
@@ -65,6 +69,7 @@ class ListsCubit extends Cubit<ListsState> {
   }
 
   void deleted(String listId) {
+    _invalidateBackgroundLoad();
     emit(
       state.copyWith(
         lists: [
@@ -73,5 +78,11 @@ class ListsCubit extends Cubit<ListsState> {
         ],
       ),
     );
+  }
+
+  // A phone can edit while its directory refreshes. Keep the newer mutation
+  // if a response from before that edit arrives after it.
+  void _invalidateBackgroundLoad() {
+    if (state.status == ListsStatus.ready) _generation++;
   }
 }
