@@ -31,6 +31,8 @@ import (
 	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
@@ -150,7 +152,13 @@ func newAuthAdmin(client AuthClient, log *slog.Logger) *authAdmin {
 }
 
 func newBaselineAuthAdmin(client AuthBaselineClient, log *slog.Logger) *authAdmin {
-	return &authAdmin{batch: client, log: orDefault(log), notFound: fbauth.IsUserNotFound}
+	return &authAdmin{
+		batch: client,
+		log:   orDefault(log),
+		notFound: func(err error) bool {
+			return fbauth.IsUserNotFound(err) || errors.Is(err, ErrAuthUserNotFound)
+		},
+	}
 }
 
 // refuse logs the C1 refusal at ERROR (Error Reporting emails the founder at $0) and returns ErrAuthAdminRefused.
@@ -454,7 +462,18 @@ func (a *authAdmin) getUserForRebaseline(ctx context.Context, t rebaselineTarget
 	case authOutcomeNotFound:
 		return nil, ErrAuthUserNotFound
 	default:
-		return nil, logger.RedactErr(fmt.Errorf("identity: get auth user for rebaseline: %w", err), t.uid)
+		code := status.Code(err)
+		if code == codes.Unknown {
+			switch {
+			case errors.Is(err, context.Canceled):
+				code = codes.Canceled
+			case errors.Is(err, context.DeadlineExceeded):
+				code = codes.DeadlineExceeded
+			default:
+				code = codes.Unavailable
+			}
+		}
+		return nil, status.Error(code, "identity: rebaseline auth get user")
 	}
 }
 

@@ -24,10 +24,11 @@ const (
 )
 
 type fakeOpsBaselineStore struct {
-	docs     map[string]*identity.AuthBaseline
-	scanErr  error
-	writeErr error
-	writes   int
+	docs        map[string]*identity.AuthBaseline
+	scanErr     error
+	writeErr    error
+	writeErrUID string
+	writes      int
 }
 
 func newFakeOpsBaselineStore() *fakeOpsBaselineStore {
@@ -60,7 +61,7 @@ func (s *fakeOpsBaselineStore) ScanAuthBaselines(_ context.Context, after string
 }
 
 func (s *fakeOpsBaselineStore) SetAuthBaselineIfNotV2(_ context.Context, uid string, b *identity.AuthBaseline) (identity.AuthBaselineTxResult, error) {
-	if s.writeErr != nil {
+	if s.writeErr != nil && (s.writeErrUID == "" || s.writeErrUID == uid) {
 		return 0, s.writeErr
 	}
 	cur, ok := s.docs[uid]
@@ -263,6 +264,40 @@ func TestIdentityAuthBaselineBackfill(t *testing.T) {
 		t.Errorf("error output leaked uid or hash: stdout=%q stderr=%q", out, errOut)
 	}
 
+	// Mid-page write failure must NOT advance checkpoint past the failed page; resuming completes remaining users.
+	stMid, authMid := makeFixtures()
+	stMid.writeErr = errors.New("transient write failure on " + testBLUID2)
+	stMid.writeErrUID = testBLUID2
+	midCP := filepath.Join(t.TempDir(), "mid.checkpoint.json")
+	code, out, errOut, _ = runAuthBaseline(stMid, authMid, "", "identity", "auth-baseline", "backfill", "--project", "demo-x", "--checkpoint", midCP)
+	if code != 1 || stMid.writes != 1 {
+		t.Fatalf("mid-page failure: code=%d writes=%d stdout=%s stderr=%s", code, stMid.writes, out, errOut)
+	}
+	if strings.Contains(out+errOut, testBLUID2) {
+		t.Errorf("mid-page error leaked raw uid: %q %q", out, errOut)
+	}
+	rawMidCP, err := os.ReadFile(midCP)
+	if err != nil {
+		t.Fatalf("read mid checkpoint: %v", err)
+	}
+	var cpMid authBaselineCheckpointFile
+	if err := json.Unmarshal(rawMidCP, &cpMid); err != nil {
+		t.Fatalf("decode mid checkpoint: %v", err)
+	}
+	if cpMid.After != "" || cpMid.State != "failed" {
+		t.Fatalf("mid-page checkpoint advanced on failure: %+v, want After='' State='failed'", cpMid)
+	}
+	// Clear the error and resume: uid1 is now skipped as already_v2, uid2 is upgraded, checkpoint finishes complete.
+	stMid.writeErr = nil
+	stMid.writeErrUID = ""
+	code, out, errOut, _ = runAuthBaseline(stMid, authMid, "", "identity", "auth-baseline", "backfill", "--project", "demo-x", "--checkpoint", midCP)
+	if code != 0 || stMid.writes != 2 || !strings.Contains(out, "already_v2=2") || !strings.Contains(out, "upgraded_v1=1") {
+		t.Fatalf("resume after mid-page failure: code=%d writes=%d stdout=%s stderr=%s", code, stMid.writes, out, errOut)
+	}
+	if !stMid.docs[testBLUID2].IsV2() {
+		t.Errorf("uid2 not upgraded after resume: %+v", stMid.docs[testBLUID2])
+	}
+
 	// Prod requires typed confirmation.
 	stProd, authProd := makeFixtures()
 	code, _, _, opened = runAuthBaseline(stProd, authProd, "no\n", "identity", "auth-baseline", "backfill", "--project", "dzeroth-prod")
@@ -321,6 +356,15 @@ func TestIdentityAuthBaselineRebaseline(t *testing.T) {
 	code, _, errOut, _ = runAuthBaseline(stNoAuth, auth, "", "identity", "auth-baseline", "rebaseline", "--project", "demo-x", "--user", testBLUID2)
 	if code != 1 || !strings.Contains(errOut, "no such auth user") {
 		t.Errorf("missing auth user: code=%d stderr=%q", code, errOut)
+	}
+
+	// Auth error during rebaseline maps cleanly to Unavailable without leaking raw error text.
+	stAuthErr := newFakeOpsBaselineStore()
+	stAuthErr.docs[testBLUID1] = nil
+	authErrClient := &fakeOpsBaselineAuth{getUserErr: errors.New("http 503 for " + testBLUID1)}
+	code, out, errOut, _ = runAuthBaseline(stAuthErr, authErrClient, "", "identity", "auth-baseline", "rebaseline", "--project", "demo-x", "--user", testBLUID1)
+	if code != 1 || !strings.Contains(errOut, "Unavailable") || strings.Contains(out+errOut, testBLUID1) {
+		t.Errorf("rebaseline auth error: code=%d stdout=%q stderr=%q", code, out, errOut)
 	}
 
 	// Prod requires typed confirmation.

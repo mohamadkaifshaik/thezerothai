@@ -252,8 +252,9 @@ func BackfillAuthBaselinesPage(ctx context.Context, st AuthBaselineStore, authCl
 	var res AuthBaselineBackfillResult
 	res.Counts.Scanned = len(rows)
 	res.More = len(rows) == limit
+	lastUID := ""
 	if len(rows) > 0 {
-		res.Last = rows[len(rows)-1].UID
+		lastUID = rows[len(rows)-1].UID
 	}
 
 	var need []AuthBaselineScanRow
@@ -265,6 +266,7 @@ func BackfillAuthBaselinesPage(ctx context.Context, st AuthBaselineStore, authCl
 		need = append(need, r)
 	}
 	if len(need) == 0 {
+		res.Last = lastUID
 		return res, nil
 	}
 
@@ -298,6 +300,7 @@ func BackfillAuthBaselinesPage(ctx context.Context, st AuthBaselineStore, authCl
 		txRes, err := st.SetAuthBaselineIfNotV2(wctx, r.UID, b)
 		wcancel()
 		if err != nil {
+			// Leave res.Last empty so the caller does not advance its checkpoint past this partially failed page.
 			return res, baselineCodeOnlyErr("identity: baseline write user", err)
 		}
 		switch txRes {
@@ -313,6 +316,7 @@ func BackfillAuthBaselinesPage(ctx context.Context, st AuthBaselineStore, authCl
 			res.Counts.Gone++
 		}
 	}
+	res.Last = lastUID
 	return res, nil
 }
 

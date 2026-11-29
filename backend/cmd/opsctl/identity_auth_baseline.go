@@ -124,7 +124,7 @@ func identityAuthBaselineBackfillCommand(ctx context.Context, args []string, in 
 	}
 	b, err := open(ctx, *project)
 	if err != nil {
-		fmt.Fprintf(errOut, "open backends: %v\n", baselinePageErr(err))
+		fmt.Fprintf(errOut, "open backends: %v\n", baselinePageErr("backfill", err))
 		return 1
 	}
 	defer b.close()
@@ -138,8 +138,9 @@ func identityAuthBaselineBackfillCommand(ctx context.Context, args []string, in 
 // safeBaselineMsg matches only fixed lower-case identity error phrases (never a path, uid, email, or hash).
 var safeBaselineMsg = regexp.MustCompile(`^identity: [a-z][a-z 0-9-]*$`)
 
-// baselinePageErr strips any potentially-sensitive details from a backfill error, printing only a fixed phrase and gRPC code.
-func baselinePageErr(err error) error {
+// baselinePageErr strips any potentially-sensitive details from an auth-baseline error, printing only a fixed phrase
+// and gRPC code.
+func baselinePageErr(label string, err error) error {
 	code := status.Code(err)
 	if code == codes.Unknown {
 		switch {
@@ -152,7 +153,7 @@ func baselinePageErr(err error) error {
 	if s, ok := status.FromError(err); ok && safeBaselineMsg.MatchString(s.Message()) {
 		return fmt.Errorf("%s (%s)", s.Message(), code)
 	}
-	return fmt.Errorf("backfill call failed (%s)", code)
+	return fmt.Errorf("%s call failed (%s)", label, code)
 }
 
 func authBaselineCountsStr(c identity.AuthBaselineBackfillCounts, dryRun bool) string {
@@ -187,17 +188,19 @@ func runAuthBaselineBackfill(ctx context.Context, b *backends, project string, d
 	discardLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	var total identity.AuthBaselineBackfillCounts
 	reachedLimit := false
+	finished := false
 
 	for page := 1; page <= maxPurgeCalls; page++ {
 		if err := ctx.Err(); err != nil {
 			_ = save("interrupted")
-			return fmt.Errorf("interrupted at page=%d: %w", page, baselinePageErr(err))
+			return fmt.Errorf("interrupted at page=%d: %w", page, baselinePageErr("backfill", err))
 		}
 		pageLimit := identity.AuthBaselineBackfillPage
 		if limit > 0 {
 			rem := limit - total.Scanned
 			if rem <= 0 {
 				reachedLimit = true
+				finished = true
 				break
 			}
 			if rem < pageLimit {
@@ -211,25 +214,27 @@ func runAuthBaselineBackfill(ctx context.Context, b *backends, project string, d
 			Log:         discardLog,
 		})
 		total = total.Add(res.Counts)
-		if res.Last != "" {
-			after = res.Last
-		}
 		fmt.Fprintf(out, "audit: NOTICE identity auth-baseline backfill project=%s page=%d dry_run=%t %s\n",
 			project, page, dryRun, authBaselineCountsStr(res.Counts, dryRun))
 		if err != nil {
 			if serr := save("failed"); serr != nil {
-				return fmt.Errorf("page=%d failed and checkpoint not saved: %w", page, baselinePageErr(err))
+				return fmt.Errorf("page=%d failed and checkpoint not saved: %w", page, baselinePageErr("backfill", err))
 			}
-			return fmt.Errorf("page=%d failed: %w", page, baselinePageErr(err))
+			return fmt.Errorf("page=%d failed: %w", page, baselinePageErr("backfill", err))
+		}
+		if res.Last != "" {
+			after = res.Last
 		}
 		if limit > 0 && total.Scanned >= limit {
 			reachedLimit = true
+			finished = true
 			if err := save("limit"); err != nil {
 				return errors.New("checkpoint not saved")
 			}
 			break
 		}
 		if !res.More {
+			finished = true
 			break
 		}
 		if err := save("running"); err != nil {
@@ -237,6 +242,10 @@ func runAuthBaselineBackfill(ctx context.Context, b *backends, project string, d
 		}
 	}
 
+	if !finished {
+		_ = save("failed")
+		return errors.New("auth-baseline backfill: did not finish within the call limit")
+	}
 	if !reachedLimit {
 		if err := save("complete"); err != nil {
 			return errors.New("checkpoint not saved")
@@ -272,7 +281,7 @@ func identityAuthBaselineRebaselineCommand(ctx context.Context, args []string, i
 	}
 	b, err := open(ctx, *project)
 	if err != nil {
-		fmt.Fprintf(errOut, "open backends: %v\n", baselinePageErr(err))
+		fmt.Fprintf(errOut, "open backends: %v\n", baselinePageErr("rebaseline", err))
 		return 1
 	}
 	defer b.close()
@@ -314,7 +323,7 @@ func runAuthBaselineRebaseline(ctx context.Context, b *backends, project, uid st
 	case errors.Is(err, identity.ErrAuthUserNotFound):
 		return errors.New("no such auth user (nothing written)")
 	case err != nil:
-		return baselinePageErr(err)
+		return baselinePageErr("rebaseline", err)
 	}
 	hash := uidHashForAudit(uid)
 	providers := baselineProviderSummary(bl)
