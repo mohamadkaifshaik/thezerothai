@@ -75,6 +75,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleWidget,
     this.style = AppTopBarStyle.classic,
     this.titleStyle,
+    this.accountMonogram,
   }) : _height = null;
 
   const AppTopBar._({
@@ -89,11 +90,13 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleWidget,
     this.style = AppTopBarStyle.classic,
     this.titleStyle,
+    this.accountMonogram,
     required double height,
   }) : _height = height;
 
   /// The look; see [AppTopBarStyle].
   final AppTopBarStyle style;
+  final String? accountMonogram;
 
   /// The title's type role on the Dz styles, when the artboard differs from
   /// the default ([AppTextStyles.dzScreenTitle] for [AppTopBarStyle.screen],
@@ -121,6 +124,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     double? titleWidgetHeight,
     AppTopBarStyle style = AppTopBarStyle.classic,
     TextStyle? titleStyle,
+    String? accountMonogram,
   }) => AppTopBar._(
     key: key,
     title: title,
@@ -133,6 +137,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     titleWidget: titleWidget,
     style: style,
     titleStyle: titleStyle,
+    accountMonogram: accountMonogram,
     height: heightOf(
       context,
       title: title != null,
@@ -293,6 +298,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             actions: actions,
             showAccountAvatar: showAccountAvatar,
             onBack: onBack,
+            accountMonogram: accountMonogram,
           ),
         ),
       );
@@ -729,6 +735,7 @@ class _DzBarRow extends StatelessWidget {
     this.actions,
     this.showAccountAvatar = true,
     this.onBack,
+    this.accountMonogram,
   });
 
   final AppTopBarStyle style;
@@ -737,6 +744,7 @@ class _DzBarRow extends StatelessWidget {
   final List<Widget>? actions;
   final bool showAccountAvatar;
   final VoidCallback? onBack;
+  final String? accountMonogram;
 
   @override
   Widget build(BuildContext context) {
@@ -754,7 +762,10 @@ class _DzBarRow extends StatelessWidget {
         onPressed: onBack ?? () => Navigator.maybePop(context),
       );
     } else if (showAvatar) {
-      leading = const AppAvatarButton(size: AppSize.dzHeaderAvatar);
+      leading = AppAvatarButton(
+        size: AppSize.dzHeaderAvatar,
+        monogram: accountMonogram,
+      );
     } else {
       leading = const SizedBox(width: AppSpacing.sm);
     }
@@ -901,13 +912,14 @@ class AppTopBarAction extends StatelessWidget {
 /// header rows (the Explore search row) can lead with it on narrow layouts;
 /// it needs an [AppShellScope] above it (so it exists with `ui_shell` only).
 class AppAvatarButton extends StatelessWidget {
-  const AppAvatarButton({super.key, this.size = avatarSize});
+  const AppAvatarButton({super.key, this.size = avatarSize, this.monogram});
 
   /// Diameter of the avatar inside the 48dp target (36; the Dz header uses
   /// 40).
   static const double avatarSize = 36;
 
   final double size;
+  final String? monogram;
 
   @override
   Widget build(BuildContext context) {
@@ -927,7 +939,11 @@ class AppAvatarButton extends StatelessWidget {
           width: AppSpacing.minTapTarget,
           height: AppSpacing.minTapTarget,
           child: Center(
-            child: AppAvatar(url: avatarUrl, radius: size / 2),
+            child: AppAvatar(
+              url: avatarUrl,
+              radius: size / 2,
+              monogram: monogram,
+            ),
           ),
         ),
       ),

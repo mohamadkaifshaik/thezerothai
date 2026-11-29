@@ -7,6 +7,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/plan_preview.dart'
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_tips.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +101,11 @@ final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
 Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
+Finder _myPlansAction(bool phone) => phone
+    ? find.byWidgetPredicate(
+        (w) => w is AppRoundAction && w.tooltip == 'My plans',
+      )
+    : find.byTooltip('My plans');
 
 /// The one of [a] and [b] on screen (the header icon or the headline pill).
 Finder _either(Finder a, Finder b) =>
@@ -135,7 +141,7 @@ void main() {
             _pillNewPlan,
             pills || placeholderPill ? findsOneWidget : findsNothing,
           );
-          expect(find.byTooltip('My plans'), findsOneWidget);
+          expect(_myPlansAction(phone), findsOneWidget);
           // "Your plans" on the tablet layout and the desktop, not the phone.
           expect(
             find.text('Your plans'),
@@ -148,7 +154,7 @@ void main() {
 
         testWidgets('My plans and New plan open their pages', (tester) async {
           final rig = await _open(tester, size, AppRouter.plansPath);
-          await tester.tap(_either(find.byTooltip('My plans'), _pillMyPlans));
+          await tester.tap(_either(_myPlansAction(phone), _pillMyPlans));
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.plansMinePath);
           rig.router.pop();

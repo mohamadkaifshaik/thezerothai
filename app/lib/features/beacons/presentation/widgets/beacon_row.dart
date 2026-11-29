@@ -10,6 +10,7 @@ import '../../domain/beacon_labels.dart';
 import '../beacon_icons.dart';
 import 'area_label.dart';
 import 'beacon_status_pill.dart';
+import 'plans_phone_card.dart';
 import 'quick_join.dart';
 
 /// The viewer's part in a plan, as a list card says it: "Organising",
@@ -48,13 +49,17 @@ class BeaconRow extends StatelessWidget {
     this.dense = false,
     this.compact = false,
     this.proximity,
-  });
+    this.phoneScope,
+    this.onJoined,
+  }) : assert(phoneScope == null || onJoined != null);
 
   final pb.BeaconView view;
   final VoidCallback? onTap;
   final bool selected;
   final bool dense;
   final bool compact;
+  final String? phoneScope;
+  final VoidCallback? onJoined;
 
   /// Where the plan's area sits relative to the area asked for (Explore
   /// Nearby rows): the area line reads "In your area", "Nearby: AREA" or
@@ -78,7 +83,7 @@ class BeaconRow extends StatelessWidget {
       if (!dense &&
           !compact &&
           MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
-        b.communityId.isEmpty ? 'Public' : 'Community',
+        phoneScope ?? (b.communityId.isEmpty ? 'Public' : 'Community'),
       when,
       b.venue,
       ?area,
@@ -95,6 +100,17 @@ class BeaconRow extends StatelessWidget {
       child: child,
     );
     if (dense) return spokenAs(_dense(context, badge, when));
+    if (phoneScope case final scope?) {
+      return PlansPhoneCard(
+        view: view,
+        scope: scope,
+        badge: badge == "You're going" ? 'Going' : badge,
+        showArea: area != null,
+        onOpen: onTap,
+        onJoined: onJoined!,
+        spokenAs: spokenAs,
+      );
+    }
     // "I'm in" (`beacon_quick_join` on, the server allows it) sits under the
     // card's text, outside its one spoken label so it stays its own button.
     final quickJoin = !compact && showsQuickJoin(context, view.viewer);

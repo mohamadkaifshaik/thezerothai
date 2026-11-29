@@ -82,6 +82,9 @@ class AppAvatar extends StatefulWidget {
     this.semanticLabel,
     this.communityPost = false,
     this.threadPost = false,
+    this.monogram,
+    this.fallbackTint,
+    this.fallbackFontSize,
   });
 
   /// One of the [AppAvatarSize] presets (the `xl` one carries its ring).
@@ -111,6 +114,9 @@ class AppAvatar extends StatefulWidget {
   final double radius;
   final bool communityPost;
   final bool threadPost;
+  final String? monogram;
+  final Color? fallbackTint;
+  final double? fallbackFontSize;
 
   /// Upper bound for the decoded width/height in pixels.
   final int maxDecodePx;
@@ -190,20 +196,23 @@ class _AppAvatarState extends State<AppAvatar> {
             policy: ResizeImagePolicy.fit,
           )
         : null;
-    final initials = avatarInitials(widget.name);
-    final tint = widget.threadPost
-        ? AppPalette.navyDeep
-        : initials.isEmpty
-        ? null
-        : widget.communityPost
-        ? const [
-            AppPalette.navyDeep,
-            AppPalette.communityAvatarBlue,
-            AppPalette.navy,
-            AppPalette.communityAvatarPurple,
-          ][avatarTintIndex(widget.name)]
-        : AppPalette.avatarTints[avatarTintIndex(widget.name)];
-    final ink = widget.communityPost || widget.threadPost
+    final initials = widget.monogram ?? avatarInitials(widget.name);
+    final brand = widget.threadPost || widget.monogram != null;
+    final tint =
+        widget.fallbackTint ??
+        (brand
+            ? AppPalette.navyDeep
+            : initials.isEmpty
+            ? null
+            : widget.communityPost
+            ? const [
+                AppPalette.navyDeep,
+                AppPalette.communityAvatarBlue,
+                AppPalette.navy,
+                AppPalette.communityAvatarPurple,
+              ][avatarTintIndex(widget.name)]
+            : AppPalette.avatarTints[avatarTintIndex(widget.name)]);
+    final ink = widget.communityPost || brand || widget.fallbackTint != null
         ? AppPalette.white
         : tint == AppPalette.avatarTintNavy
         ? AppPalette.avatarInkOnNavy
@@ -231,14 +240,14 @@ class _AppAvatarState extends State<AppAvatar> {
                 // The circle is fixed size: initials do not follow text scale.
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontFamily: widget.threadPost ? AppFonts.heading : null,
-                  fontStyle: widget.threadPost ? FontStyle.italic : null,
-                  fontSize: widget.communityPost || widget.threadPost
-                      ? 14
-                      : radius * 0.8,
-                  fontWeight: widget.threadPost
+                  fontFamily: brand ? AppFonts.heading : null,
+                  fontStyle: brand ? FontStyle.italic : null,
+                  fontSize:
+                      widget.fallbackFontSize ??
+                      (widget.communityPost || brand ? 14 : radius * 0.8),
+                  fontWeight: brand
                       ? FontWeight.w800
-                      : widget.communityPost
+                      : widget.communityPost || widget.fallbackTint != null
                       ? FontWeight.w700
                       : FontWeight.w600,
                   height: 1,

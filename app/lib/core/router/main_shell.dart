@@ -151,6 +151,7 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.adjust,
               label: 'Plans',
               dzIcon: DzIcons.plans,
+              floatingSelectedColor: Color(0xFF123B44),
             ),
           )
         : null;
@@ -343,6 +344,7 @@ class MainShell extends StatelessWidget {
       tooltip: offered.tooltip,
       icon: offered.icon,
       dzIcon: offered.dzIcon,
+      dzIconSize: offered.dzIconSize,
       onPressed: () => registry.actionAt(location)?.onPressed(),
     );
   }
@@ -595,7 +597,11 @@ class MainShell extends StatelessWidget {
     ];
     return ContextPaneSlotsHost(
       child: ResponsiveScaffold(
-        hideBottomBarOnScroll: !pinnedCommunitySelected,
+        hideBottomBarOnScroll:
+            !pinnedCommunitySelected &&
+            !(newShell &&
+                (_shellTopLocation(context) ?? location) ==
+                    AppRouter.plansPath),
         showBottomBar: const {
           AppRouter.homePath,
           AppRouter.explorePath,

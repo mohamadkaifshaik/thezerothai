@@ -481,6 +481,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 tooltip: widget.fab!.tooltip,
                 icon: widget.fab!.icon,
                 dzIcon: widget.fab!.dzIcon,
+                dzIconSize: widget.fab!.dzIconSize,
                 onPressed: widget.fab!.onPressed,
               ),
             ),

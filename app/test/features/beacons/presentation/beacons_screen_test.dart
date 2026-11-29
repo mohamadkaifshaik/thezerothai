@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/app_shell_scope.dart';
@@ -89,9 +91,17 @@ void main() {
     final context = tester.element(find.byType(BeaconRow).first);
     final time = MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay.fromDateTime(start(2)));
-    expect(_inRow('$time · Hall'), findsOneWidget);
+    expect(_inRow(time), findsOneWidget);
     expect(_inRow('Coffee · Public'), findsOneWidget);
-    expect(find.textContaining('· Hall'), findsNWidgets(2));
+    expect(_inRow('Hall'), findsNWidgets(2));
+    for (final icon in [DzIcons.clock, DzIcons.mapPin]) {
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is DzIcon && w.data == icon && w.size == 14,
+        ),
+        findsNWidgets(2),
+      );
+    }
     expect(_inRow('1/3 going'), findsOneWidget);
     expect(find.text('Full'), findsOneWidget);
     expect(find.text('Open'), findsNothing);
@@ -158,7 +168,7 @@ void main() {
 
     expect(find.text('No plans yet'), findsOneWidget);
     expect(find.text('Create one and invite people along.'), findsOneWidget);
-    await tester.tap(find.byTooltip('New plan'));
+    await tester.tap(find.text('Create a plan'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRouter.planNewPath);
   });
@@ -242,48 +252,50 @@ void main() {
     expect(server.calls, ['list:', 'list:']);
   });
 
-  testWidgets('no chips without communities; chips with them, and a refused '
-      'community shows its copy while Public still loads', (tester) async {
-    server.public.add(beaconView(startAt: start(2)));
-    await open(tester);
-    // Audience pills only with communities (the activity row is F29's).
-    expect(find.widgetWithText(AppFilterPill, 'Public'), findsNothing);
+  testWidgets(
+    'Public alone without communities; extra chips with them, and a refused '
+    'community shows its copy while Public still loads',
+    (tester) async {
+      server.public.add(beaconView(startAt: start(2)));
+      await open(tester);
+      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
 
-    final communities = _MockCommunities();
-    when(() => communities.enabled).thenReturn(true);
-    when(() => communities.myCommunities(refresh: any(named: 'refresh')))
-        .thenAnswer(
-          (_) async => MyCommunities(
-            communities: [
-              cpb.Community(
-                communityId: 'c1',
-                name: 'Gardeners',
-                viewerRole: cpb.CommunityRole.COMMUNITY_ROLE_MEMBER,
-              ),
-            ],
-            canCreate: false,
-          ),
-        );
-    server.refusals.clear();
-    await open(tester, communities: communities);
+      final communities = _MockCommunities();
+      when(() => communities.enabled).thenReturn(true);
+      when(() => communities.myCommunities(refresh: any(named: 'refresh')))
+          .thenAnswer(
+            (_) async => MyCommunities(
+              communities: [
+                cpb.Community(
+                  communityId: 'c1',
+                  name: 'Gardeners',
+                  viewerRole: cpb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+                ),
+              ],
+              canCreate: false,
+            ),
+          );
+      server.refusals.clear();
+      await open(tester, communities: communities);
 
-    expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
-    expect(find.widgetWithText(AppFilterPill, 'Gardeners'), findsOneWidget);
-    server.refusals.add(
-      CommunityForbiddenException(CommunityForbiddenReason.notMember),
-    );
-    await tester.tap(find.text('Gardeners'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Only members of this community can do that.'),
-      findsOneWidget,
-    );
-    expect(find.byType(BeaconRow), findsNothing);
+      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
+      expect(find.widgetWithText(AppFilterPill, 'Gardeners'), findsOneWidget);
+      server.refusals.add(
+        CommunityForbiddenException(CommunityForbiddenReason.notMember),
+      );
+      await tester.tap(find.text('Gardeners'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Only members of this community can do that.'),
+        findsOneWidget,
+      );
+      expect(find.byType(BeaconRow), findsNothing);
 
-    await tester.tap(find.text('Public'));
-    await tester.pumpAndSettle();
-    expect(_inRow('Coffee'), findsOneWidget);
-  });
+      await tester.tap(find.text('Public'));
+      await tester.pumpAndSettle();
+      expect(_inRow('Coffee'), findsOneWidget);
+    },
+  );
 
   testWidgets('returning from a plan or the New plan form reloads the list', (
     tester,
