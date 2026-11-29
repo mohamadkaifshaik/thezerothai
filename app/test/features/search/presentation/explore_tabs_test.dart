@@ -122,13 +122,13 @@ void main() {
 
     testWidgets('both flags: Trending, Plans, People', (tester) async {
       await open(tester);
-      expect(tabLabels(tester), ['For you', 'Trending', 'Plans', 'People']);
+      expect(tabLabels(tester), ['Trending', 'Plans', 'People']);
       expect(find.text('Nearby'), findsNothing);
     });
 
     testWidgets('beacons only: no People', (tester) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
+      expect(tabLabels(tester), ['Trending', 'Plans']);
     });
 
     testWidgets('suggestions only: no Plans', (tester) async {
@@ -136,7 +136,7 @@ void main() {
         tester,
         features: const {'search', 'trends', 'graph', 'follow_suggestions'},
       );
-      expect(tabLabels(tester), ['For you', 'Trending', 'People']);
+      expect(tabLabels(tester), ['Trending', 'People']);
     });
 
     testWidgets('follow_suggestions without graph: no People', (tester) async {

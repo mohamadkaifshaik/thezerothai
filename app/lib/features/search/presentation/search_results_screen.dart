@@ -477,6 +477,9 @@ class _PeoplePreview extends StatelessWidget {
                     ),
                     Semantics(
                       label: 'View all people',
+                      button: true,
+                      excludeSemantics: true,
+                      onTap: onViewAll,
                       child: TextButton(
                         onPressed: onViewAll,
                         child: const Text('View all'),
@@ -495,6 +498,7 @@ class _PeoplePreview extends StatelessWidget {
                       kSearchPeoplePreviewRows,
                     ))
                       Padding(
+                        key: ValueKey('search-preview-${item.user.userId}'),
                         padding: const EdgeInsetsDirectional.only(
                           end: 10,
                           bottom: 12,
@@ -539,6 +543,7 @@ class _PeoplePreview extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.bodySmall,
                                     ),
+                                    if (graphOn) follow(item),
                                   ],
                                 ),
                               ),

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../data/location_repository.dart';
 import '../domain/location_models.dart';
@@ -259,10 +260,10 @@ class _AreaIllustration extends CustomPainter {
     canvas.scale(size.width / 350, size.height / 190);
     canvas.drawRect(
       const Rect.fromLTWH(0, 0, 350, 190),
-      Paint()..color = const Color(0xFFE8F0E3),
+      Paint()..color = AppPalette.areaMapLand,
     );
     final road = Paint()
-      ..color = Colors.white
+      ..color = AppPalette.white
       ..strokeWidth = 8;
     for (final (a, b) in const [
       (Offset(0, 60), Offset(350, 30)),
@@ -278,14 +279,14 @@ class _AreaIllustration extends CustomPainter {
         ..cubicTo(80, 90, 120, 130, 200, 110)
         ..cubicTo(280, 90, 320, 70, 350, 80),
       Paint()
-        ..color = const Color(0xFFC6D0B1)
+        ..color = AppPalette.areaMapWater
         ..style = PaintingStyle.stroke
         ..strokeWidth = 14,
     );
     const centre = Offset(175, 95);
-    canvas.drawCircle(centre, 58, Paint()..color = const Color(0x2912B8A6));
+    canvas.drawCircle(centre, 58, Paint()..color = AppPalette.areaMapSelection);
     final ring = Paint()
-      ..color = const Color(0xFF087066)
+      ..color = AppPalette.tealText
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     for (var angle = 0.0; angle < 6.28; angle += 11 / 58) {

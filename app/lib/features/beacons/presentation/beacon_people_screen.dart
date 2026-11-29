@@ -251,37 +251,53 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                   subtitle: phone && manages ? null : _view?.beacon.title,
                   onBack: _back,
                 ),
+                // Leave the participant list usable when the summary wraps.
                 if (phone && manages && plan != null)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0D1528),
-                      borderRadius: BorderRadius.circular(20),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.45,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'You’re organising',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: const Color(0xFF9AA3B2)),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppPalette.navy,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          plan.title,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: Colors.white),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'You’re organising',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: AppPalette.mutedOnDark),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              plan.title,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(color: AppPalette.white),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              "${DateFormat('EEE d MMM').format(plan.startAt.toDateTime().toLocal())}"
+                              ' · ${formatScheduledClock(plan.startAt.toDateTime())}',
+                              style: const TextStyle(
+                                color: AppPalette.tealElectric,
+                              ),
+                            ),
+                            _PeopleSummary(
+                              view: _view!,
+                              requests: requests,
+                              showNote: _mayList,
+                              onDark: true,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          "${DateFormat('EEE d MMM').format(plan.startAt.toDateTime().toLocal())}"
-                          ' · ${formatScheduledClock(plan.startAt.toDateTime())}'
-                          ' · ${plan.acceptedCount}/${plan.openSpots} going',
-                          style: const TextStyle(color: Color(0xFF19D3BE)),
-                        ),
-                      ],
+                      ),
                     ),
                   )
                 else if (_view case final view?)
@@ -360,7 +376,10 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                           ),
                         )
                       : _view == null
-                      ? const UserListSkeleton(semanticsLabel: 'Loading people')
+                      ? const SingleChildScrollView(
+                          primary: false,
+                          child: UserListSkeleton(),
+                        )
                       : !_mayList
                       ? const Center(
                           child: AppEmptyView(
@@ -488,7 +507,10 @@ class _List extends StatelessWidget {
       builder: (context, state) {
         switch (state.status) {
           case PeopleLoad.loading:
-            return const UserListSkeleton(semanticsLabel: 'Loading people');
+            return const SingleChildScrollView(
+              primary: false,
+              child: UserListSkeleton(),
+            );
           case PeopleLoad.error:
             return Center(
               child: AppEmptyView(
@@ -582,16 +604,23 @@ class _PeopleSummary extends StatelessWidget {
     required this.view,
     required this.requests,
     required this.showNote,
+    this.onDark = false,
   });
 
   final pb.BeaconView view;
   final BeaconPeopleCubit? requests;
   final bool showNote;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final muted = onDark
+        ? AppPalette.mutedOnDark
+        : theme.colorScheme.onSurfaceVariant;
+    final countsStyle = onDark
+        ? theme.textTheme.bodyMedium?.copyWith(color: AppPalette.white)
+        : theme.textTheme.bodyMedium;
     final b = view.beacon;
     final open = (b.openSpots - b.acceptedCount).clamp(0, b.openSpots);
     String counts(String? requested) => [
@@ -604,17 +633,19 @@ class _PeopleSummary extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: Padding(
         key: const ValueKey('plan-people-summary'),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.smd,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
+        padding: onDark
+            ? const EdgeInsets.only(top: AppSpacing.xs)
+            : const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.smd,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (requests == null)
-              Text(counts(null), style: theme.textTheme.bodyMedium)
+              Text(counts(null), style: countsStyle)
             else
               BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
                 bloc: requests,
@@ -627,10 +658,7 @@ class _PeopleSummary extends StatelessWidget {
                       ? null
                       : '${state.rows.length}${state.hasMore ? '+' : ''} '
                             '${state.rows.length == 1 && !state.hasMore ? 'request' : 'requests'}';
-                  return Text(
-                    counts(requested),
-                    style: theme.textTheme.bodyMedium,
-                  );
+                  return Text(counts(requested), style: countsStyle);
                 },
               ),
             if (showNote) ...[

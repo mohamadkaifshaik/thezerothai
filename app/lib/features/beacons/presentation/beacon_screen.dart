@@ -641,6 +641,8 @@ class _Details extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 const _Footnote(kPeopleListNote, center: false),
               ],
+              if (pinned && v.canRequest)
+                _Footnote('$organiser approves each request.', center: false),
               if (!pinned && v.canRequest)
                 action(
                   label: quick ? kPlanImIn : 'Ask to join',

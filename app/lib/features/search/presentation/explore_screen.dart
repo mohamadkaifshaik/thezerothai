@@ -191,16 +191,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       people: isFollowSuggestionsEnabled(context),
     );
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    // The For you feed includes the Nearby preview. Keep the Trending
+    // landing and its controls when Nearby is unavailable.
+    final showForYou = phone && sections.contains(ExploreTab.nearby);
     final extraTabs = [
-      if (phone && postsOn) ExploreTab.latest,
-      if (phone && trendingMediaOn) ExploreTab.media,
-      if (phone && isFeatureEnabled(context, kFeatureCommunities))
+      if (showForYou && postsOn) ExploreTab.latest,
+      if (showForYou && trendingMediaOn) ExploreTab.media,
+      if (showForYou && isFeatureEnabled(context, kFeatureCommunities))
         ExploreTab.communities,
-      if (phone && isFeatureEnabled(context, kFeatureLists)) ExploreTab.lists,
+      if (showForYou && isFeatureEnabled(context, kFeatureLists))
+        ExploreTab.lists,
     ];
     final tabs = [
-      if (phone && (sections.length > 1 || extraTabs.isNotEmpty))
-        ExploreTab.forYou,
+      if (showForYou) ExploreTab.forYou,
       ExploreTab.trending,
       ...extraTabs,
       ...sections.skip(1),
@@ -214,8 +217,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       )..load();
     }
     NearbyPlansCubit? nearby;
-    if (tab == ExploreTab.nearby ||
-        (tab == ExploreTab.forYou && tabs.contains(ExploreTab.nearby))) {
+    if (tab == ExploreTab.nearby || tab == ExploreTab.forYou) {
       nearby = _nearby ??= _makeNearby();
     }
     // The same header as the other tab screens: the floating top bar (the
@@ -252,12 +254,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
             semanticLabel: 'Explore',
           )
         : null;
+    final searchField = showForYou
+        ? const AppSearchField(hintText: 'Search Dzeroth', raised: true)
+        : const AppSearchField();
     final header = [
       AppTopBar.sliver(
-        titleWidget: const AppSearchField(
-          hintText: 'Search Dzeroth',
-          raised: true,
-        ),
+        titleWidget: searchField,
         titleWidgetHeight: searchFieldHeightFor(scaler),
         actions: actions,
       ),
@@ -331,10 +333,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             topBar: header[0],
             topBarBox: AppTopBar.of(
               context,
-              titleWidget: const AppSearchField(
-                hintText: 'Search Dzeroth',
-                raised: true,
-              ),
+              titleWidget: searchField,
               titleWidgetHeight: searchFieldHeightFor(scaler),
               actions: actions,
             ),

@@ -326,7 +326,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
-        : const Color(0xFFEEF1F4);
+        : AppPalette.lightContainerHigh;
   }
 
   static OutlineInputBorder _pillBorder(Color color) => OutlineInputBorder(

@@ -140,7 +140,7 @@ class ExploreNearbySection extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF0D1528),
+              color: AppPalette.navy,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
@@ -155,7 +155,7 @@ class ExploreNearbySection extends StatelessWidget {
                           Text(
                             'HAPPENING NEARBY',
                             style: AppTextStyles.eyebrow(theme)
-                                .copyWith(color: const Color(0xFF9AA3B2)),
+                                .copyWith(color: AppPalette.mutedOnDark),
                           ),
                           Text(
                             [
@@ -163,7 +163,7 @@ class ExploreNearbySection extends StatelessWidget {
                               if (area != null) 'in ${area.name}',
                             ].join(' '),
                             style: theme.textTheme.titleMedium?.copyWith(
-                              color: Colors.white,
+                              color: AppPalette.white,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -174,8 +174,8 @@ class ExploreNearbySection extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
-                        backgroundColor: const Color(0xFF19D3BE),
-                        foregroundColor: const Color(0xFF0D1528),
+                        backgroundColor: AppPalette.tealElectric,
+                        foregroundColor: AppPalette.navy,
                       ),
                       onPressed: () => context.push(AppRouter.plansPath),
                       child: const Text('See plans'),
@@ -193,7 +193,7 @@ class ExploreNearbySection extends StatelessWidget {
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: Material(
-                                color: const Color(0xFF263042),
+                                color: AppPalette.welcomePlanSlate,
                                 borderRadius: BorderRadius.circular(16),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(16),
@@ -214,23 +214,23 @@ class ExploreNearbySection extends StatelessWidget {
                                             _previewTime(item.view.beacon),
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
-                                                  color: const Color(
-                                                    0xFFAEB8C7,
-                                                  ),
+                                                  color: AppPalette
+                                                      .welcomePlanMeta,
                                                 ),
                                           ),
                                           Text(
                                             item.view.beacon.title,
                                             style: theme.textTheme.titleSmall
-                                                ?.copyWith(color: Colors.white),
+                                                ?.copyWith(
+                                                  color: AppPalette.white,
+                                                ),
                                           ),
                                           Text(
                                             _spotsLeft(item.view.beacon),
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
-                                                  color: const Color(
-                                                    0xFF19D3BE,
-                                                  ),
+                                                  color:
+                                                      AppPalette.tealElectric,
                                                 ),
                                           ),
                                         ],

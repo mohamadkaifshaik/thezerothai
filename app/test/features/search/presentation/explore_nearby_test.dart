@@ -180,7 +180,7 @@ void main() {
 
     testWidgets('location off: no Nearby tab', (tester) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
+      expect(tabLabels(tester), ['Trending', 'Plans']);
       expect(find.text('Nearby'), findsNothing);
     });
 
@@ -195,7 +195,7 @@ void main() {
         const FeatureDisabledException('off', feature: 'location'),
       );
       await openNearby(tester);
-      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
+      expect(tabLabels(tester), ['Trending', 'Plans']);
     });
   });
 

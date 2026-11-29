@@ -99,13 +99,13 @@ void main() {
 
   Finder cont() => find.widgetWithText(AppPillButton, 'Continue');
 
-  testWidgets('phone: Sign out at the top, Continue pinned to the bottom, '
+  testWidgets('phone: Sign out below Continue, actions pinned to the bottom, '
       'the name before the handle', (tester) async {
     await open(tester, size: phone);
     expect(find.text('Create your profile.'), findsOneWidget);
     expect(
       tester.getRect(find.widgetWithText(TextButton, 'Sign out')).top,
-      lessThan(100),
+      greaterThan(tester.getRect(cont()).bottom),
     );
     expect(tester.getRect(cont()).bottom, greaterThan(phone.height - 140));
     expect(

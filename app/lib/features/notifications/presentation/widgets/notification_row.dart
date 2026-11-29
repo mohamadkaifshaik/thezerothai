@@ -147,7 +147,7 @@ class NotificationRow extends StatelessWidget {
       child: Material(
         color: unread
             ? (Theme.of(context).brightness == Brightness.light
-                  ? const Color(0xFFF0FAF8)
+                  ? AppPalette.notificationUnreadLight
                   : colors.primary.withValues(alpha: AppOpacity.rowTint))
             : Colors.transparent,
         child: InkWell(

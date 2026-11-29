@@ -107,6 +107,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           ..showSnackBar(SnackBar(content: Text(error.message)));
       },
       builder: (context, state) {
+        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         final colors = Theme.of(context).colorScheme;
         final signOut = TextButton(
           onPressed: () => unawaited(requestSignOut(context)),
@@ -141,7 +142,9 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             children: [
               AppPillButton(
                 label: 'Continue',
-                variant: AppButtonVariant.navy,
+                variant: phone
+                    ? AppButtonVariant.navy
+                    : AppButtonVariant.primary,
                 size: AppButtonSize.large,
                 busy: state.isSubmitting,
                 onPressed: !picking && state.canSubmit
@@ -151,8 +154,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                     : null,
               ),
               const SizedBox(height: AppSpacing.sm),
-              if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
-                signOut,
+              if (phone) signOut,
               const DeleteAccountLink(),
             ],
           ),
@@ -161,11 +163,12 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             child: Center(child: signOut),
           ),
           children: [
-            Text(
-              'Pick a handle. Say who you are. You can change both later.',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            if (context.read<ImagePickerService?>() != null)
+            if (phone)
+              Text(
+                'Pick a handle. Say who you are. You can change both later.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            if (phone && context.read<ImagePickerService?>() != null)
               Row(
                 children: [
                   ProfilePhotoCircle(
