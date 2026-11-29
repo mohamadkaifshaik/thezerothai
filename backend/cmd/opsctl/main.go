@@ -69,6 +69,8 @@ type backends struct {
 	placeholder messaging.PlaceholderMigrator
 	// plaintext serves `messages plaintext-count` and `messages purge-plaintext` (Plan 6 §2.4): the plaintext cut-over.
 	plaintext messaging.PlaintextPurger
+	// requestPending serves `messages request-pending-check` (read-only): REQUEST conversations whose requester entry lacks requestPending.
+	requestPending messaging.RequestPendingChecker
 	// cleanup removes the REPOSTs and tombstones the quote embeds of a taken-down post.
 	cleanup posts.Cleanup
 	// copied lists the suspended author's posts that have copies, for suspend-user's copy cleanup (#151).
@@ -208,6 +210,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		messages:        msgRepo,
 		placeholder:     msgRepo,
 		plaintext:       msgRepo,
+		requestPending:  msgRepo,
 		moderator:       postsRepo,
 		cleanup:         postsRepo,
 		copied:          postsRepo,
@@ -263,7 +266,8 @@ const usage = `usage:
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
 ` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage
 
-// run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error.
+// run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
+// to the end and found something (messages request-pending-check).
 func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
 	if len(args) == 0 {
 		fmt.Fprint(errOut, usage)
@@ -363,8 +367,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if cmd == "community" && (sub == "suspend" || sub == "restore" || sub == "archive" || isHiddenSub(sub)) && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		communityID, rest = rest[0], rest[1:]
 	}
-	if cmd == "messages" && sub != "takedown" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" { // before the flags: a stray positional would otherwise be reported instead
-		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, loghash, migrate-placeholder, plaintext-count or purge-plaintext\n%s", usage)
+	if cmd == "messages" && sub != "takedown" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" && sub != "request-pending-check" { // before the flags: a stray positional would otherwise be reported instead
+		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, loghash, migrate-placeholder, plaintext-count, purge-plaintext or request-pending-check\n%s", usage)
 		return 2
 	}
 	if err := fs.Parse(rest); err != nil {
@@ -521,6 +525,12 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 				fmt.Fprintf(errOut, "messages plaintext-count is read-only: --dry-run is not supported\n%s", usage)
 				return 2
 			}
+		case "request-pending-check":
+			// Read-only, allowed on prod: no dry-run mode, no --confirm (rejected above), no checkpoint (rejected below).
+			if *dryRun {
+				fmt.Fprintf(errOut, "messages request-pending-check is read-only: --dry-run is not supported\n%s", usage)
+				return 2
+			}
 		case "purge-plaintext":
 			// Irreversible: on every project (prod included) only with --confirm equal to today's date in IST, checked
 			// before anything is opened or the prod prompt is shown. The checkpoint flags are checked below, once --project is.
@@ -629,6 +639,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			err = migratePlaceholder(ctx, b, *project, ma.dryRun, out)
 		case "plaintext-count":
 			err = plaintextCount(ctx, b, *project, out, now)
+		case "request-pending-check":
+			err = requestPendingCheck(ctx, b, *project, out, now)
 		case "purge-plaintext":
 			err = purgePlaintext(ctx, b, purgeArgs, out, now)
 		default:
@@ -677,6 +689,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = clearProfileFields(ctx, b, *project, *uid, clearFields, ma, out, now)
 	default:
 		err = export(ctx, b, *uid, *outFile, out)
+	}
+	if errors.Is(err, errFound) {
+		return exitFound // the check printed its counts and verdict on out
 	}
 	if err != nil {
 		fmt.Fprintf(errOut, "%s: %v\n", cmd, err)
@@ -762,7 +777,7 @@ func driveLoop[C any](ctx context.Context, out io.Writer, cp C,
 		}
 		cp = next
 	}
-	return errors.New("purge did not finish within the call limit")
+	return fmt.Errorf("%s: did not finish within the call limit", label) // the command's label, not always a purge
 }
 
 // purgePosts is purge-posts: the same dry-run and start-gate guards as purge-graph, then the posts

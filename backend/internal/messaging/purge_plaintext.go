@@ -150,7 +150,8 @@ func aggCount(ctx context.Context, q firestore.Query) (int64, error) {
 // dmInbox (one more read) and handled the same way; when neither exists the participant holds no stored snippet, so there
 // is nothing to do (only precondition conflicts and failed rewrites are PreviewsSkipped).
 //
-// Errors name no ids in the clear (redactErr). A failed call can be repeated with the same `after`: everything it did is
+// Errors name no ids in the clear (redactErr; the entry GetAll errors carry their gRPC code only, codeOnlyErr). opsctl
+// prints none of them as they are: pageErr keeps only the code and a fixed phrase. A failed call can be repeated with the same `after`: everything it did is
 // already done and is not counted again.
 func (r *FirestoreRepo) PurgePlaintextPage(ctx context.Context, after string, mode PlaintextMode) (PlaintextPage, error) {
 	q := r.client.Collection(conversationsCollection).OrderBy(firestore.DocumentID, firestore.Asc)
@@ -259,7 +260,9 @@ func (r *FirestoreRepo) plaintextPreviews(ctx context.Context, convID string, co
 	}
 	snaps, err := r.client.GetAll(ctx, refs)
 	if err != nil {
-		return redactErr(fmt.Errorf("messaging: plaintext read entries: %w", err), convID)
+		// Code only: the client's GetAll text can name an entry's full path (users/{uid}/dm.../{convId}), which redactErr
+		// would scrub only in part (codeOnlyErr).
+		return codeOnlyErr("plaintext read entries", err)
 	}
 	// A dmRequests entry missing at the read: the request was accepted since the page read the conversation (the entry
 	// moved to dmInbox), or the recipient deleted it. Look in dmInbox once.
@@ -277,7 +280,7 @@ func (r *FirestoreRepo) plaintextPreviews(ctx context.Context, convID string, co
 	if len(moved) > 0 {
 		inbox, ierr := r.client.GetAll(ctx, moved)
 		if ierr != nil {
-			return redactErr(fmt.Errorf("messaging: plaintext read moved entries: %w", ierr), convID)
+			return codeOnlyErr("plaintext read moved entries", ierr)
 		}
 		for _, s := range inbox {
 			if s != nil && s.Exists() {
