@@ -134,8 +134,11 @@ func TestLoad_LocalDefaults(t *testing.T) {
 	if len(cfg.CursorHMACKey) == 0 {
 		t.Error("CursorHMACKey should have a local dev default")
 	}
-	if cfg.Quota.ReportsPerDay != 20 || cfg.Quota.NewAccountReportsPerDay != 5 || cfg.Quota.DMNewConversationsPerDay != 20 {
+	if cfg.Quota.ReportsPerDay != 20 || cfg.Quota.NewAccountReportsPerDay != 5 || cfg.Quota.DMNewConversationsPerDay != 20 || cfg.Quota.SignInMethodRemovalsPerDay != 10 {
 		t.Errorf("unexpected quota defaults: %+v", cfg.Quota)
+	}
+	if cfg.FeatureSignInMethods.Name != "sign_in_methods" || cfg.FeatureSignInMethods.Mode != flags.Off {
+		t.Errorf("FeatureSignInMethods = %+v, want name=sign_in_methods mode=off", cfg.FeatureSignInMethods)
 	}
 	if cfg.RateLimit.PerUserPerMinute != 60 {
 		t.Errorf("RateLimit.PerUserPerMinute = %d, want 60", cfg.RateLimit.PerUserPerMinute)

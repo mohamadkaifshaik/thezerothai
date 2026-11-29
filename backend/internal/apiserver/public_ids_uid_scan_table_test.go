@@ -154,6 +154,8 @@ type uidScanCase struct {
 var uidScanExcluded = map[string]string{
 	identityv1connect.IdentityServiceDeleteAccountProcedure: "destructive: it deletes the scanner and everything seeded; the deletion chain has its own " +
 		"lifecycle tests, and the response carries no user id",
+	identityv1connect.IdentityServiceRemoveSignInMethodProcedure: "destructive: unlinks a sign-in provider and revokes refresh tokens for the scanner; " +
+		"the sign-in methods chain has its own tests, and the response carries no user id",
 	billingv1connect.BillingServiceEnsureBillingIdentityProcedure: "creates a customer at the external billing provider (RevenueCat), which the emulator " +
 		"chain does not have; the other two billing RPCs are called",
 }
@@ -409,6 +411,14 @@ func uidScanCaseTable() map[string]uidScanCase {
 		identityv1connect.IdentityServiceGetCreatorInsightsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &identityv1.GetCreatorInsightsRequest{WindowDays: 7}
 		}},
+		identityv1connect.IdentityServiceListSignInMethodsProcedure: {Phase: uidScanRead, Want: "any", Why: "FEATURE_SIGN_IN_METHODS may be off in the scan world; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &identityv1.ListSignInMethodsRequest{}
+			}},
+		identityv1connect.IdentityServiceConfirmSignInMethodsProcedure: {Phase: uidScanWrite, Want: "any", Why: "FEATURE_SIGN_IN_METHODS may be off or require recent re-auth; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &identityv1.ConfirmSignInMethodsRequest{IdempotencyKey: uidScanKey("csm"), MethodRefs: []string{"password"}}
+			}},
 
 		// ---- lists ----
 		listsv1connect.ListServiceCreateListProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {

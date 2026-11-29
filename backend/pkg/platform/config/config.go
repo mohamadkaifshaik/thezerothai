@@ -281,6 +281,10 @@ type Config struct {
 	// on every RPC (authn.SessionCutInterceptor) enforces a stored cut unless the flag is globally off, which is the
 	// emergency lever. FEATURE_DEVICE_SIGN_OUT[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureDeviceSignOut flags.Spec
+	// FeatureSignInMethods is the flag (wire name `sign_in_methods`) gating ListSignInMethods, ConfirmSignInMethods,
+	// RemoveSignInMethod, and GetMe.sign_in_methods_need_review. FEATURE_SIGN_IN_METHODS[_ALLOWLIST|_PERCENT], default
+	// off in every environment.
+	FeatureSignInMethods flags.Spec
 	// FeaturePostViews is the flag (wire name `post_views`) gating F1 post view counts: EngagementService.RecordImpressions
 	// on for the caller, and Post.view_count on every read while it is not globally off (globally off is the kill switch:
 	// no count on any surface, the author's own included). FEATURE_POST_VIEWS[_ALLOWLIST|_PERCENT], default off in every
@@ -911,9 +915,13 @@ func Load() (Config, error) {
 	if q.NewAccountDMNewConversationsPerDay, err = getInt("QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY", 5); err != nil {
 		return Config{}, err
 	}
+	if q.SignInMethodRemovalsPerDay, err = getInt("QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY", 10); err != nil {
+		return Config{}, err
+	}
 	for name, v := range map[string]int{
 		"QUOTA_DM_NEW_CONVERSATIONS_PER_DAY":             q.DMNewConversationsPerDay,
 		"QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY": q.NewAccountDMNewConversationsPerDay,
+		"QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY":          q.SignInMethodRemovalsPerDay,
 	} {
 		if v <= 0 {
 			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", name, v)
@@ -1190,6 +1198,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureSignInMethods, err := flags.LoadSpec("SIGN_IN_METHODS", "sign_in_methods", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureE2EERequired, err := flags.LoadSpec("E2EE_REQUIRED", "e2ee_required", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1429,6 +1441,7 @@ func Load() (Config, error) {
 		FeatureDMSuggestions:         featureDMSuggestions,
 		FeatureE2EEDM:                featureE2EEDM,
 		FeatureDeviceSignOut:         featureDeviceSignOut,
+		FeatureSignInMethods:         featureSignInMethods,
 		FeatureE2EERequired:          featureE2EERequired,
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,

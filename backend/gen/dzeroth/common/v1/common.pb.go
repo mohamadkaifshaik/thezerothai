@@ -218,6 +218,11 @@ const (
 	// A client built before this value sees UNSPECIFIED and falls back to the UNAUTHENTICATED code mapping (sign in
 	// again).
 	ErrorReason_ERROR_REASON_SESSION_ENDED ErrorReason = 26
+	// The account ended its sessions (a device removal or a removed sign-in method), and this session signed in with a
+	// method the account has not confirmed. Sign in with a confirmed method; it can then confirm this one in Settings.
+	// Code FAILED_PRECONDITION. Checked before the per-account rate limits. A client built before this value sees
+	// UNSPECIFIED (a generic error), so enforcement waits for a client floor.
+	ErrorReason_ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED ErrorReason = 27
 )
 
 // Enum value maps for ErrorReason.
@@ -250,35 +255,37 @@ var (
 		24: "ERROR_REASON_ENCRYPTION_REQUIRED",
 		25: "ERROR_REASON_DEVICE_REMOVED",
 		26: "ERROR_REASON_SESSION_ENDED",
+		27: "ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED",
 	}
 	ErrorReason_value = map[string]int32{
-		"ERROR_REASON_UNSPECIFIED":            0,
-		"ERROR_REASON_VALIDATION":             1,
-		"ERROR_REASON_RATE_LIMITED":           2,
-		"ERROR_REASON_QUOTA_EXCEEDED":         3,
-		"ERROR_REASON_DEGRADED_MODE":          4,
-		"ERROR_REASON_APP_CHECK_REQUIRED":     5,
-		"ERROR_REASON_PROFILE_REQUIRED":       6,
-		"ERROR_REASON_EMAIL_NOT_VERIFIED":     7,
-		"ERROR_REASON_HANDLE_TAKEN":           8,
-		"ERROR_REASON_LIMIT_REACHED":          9,
-		"ERROR_REASON_MEDIA_NOT_READY":        10,
-		"ERROR_REASON_IDEMPOTENCY_KEY_REUSED": 11,
-		"ERROR_REASON_ACCOUNT_RESTRICTED":     12,
-		"ERROR_REASON_TARGET_BLOCKED":         13,
-		"ERROR_REASON_FEATURE_DISABLED":       14,
-		"ERROR_REASON_REAUTH_REQUIRED":        15,
-		"ERROR_REASON_REPLY_NOT_ALLOWED":      16,
-		"ERROR_REASON_PROTECTED_ACCOUNT":      17,
-		"ERROR_REASON_CANNOT_MESSAGE":         18,
-		"ERROR_REASON_POLL_CLOSED":            19,
-		"ERROR_REASON_ALREADY_VOTED":          20,
-		"ERROR_REASON_FORBIDDEN":              21,
-		"ERROR_REASON_COMMUNITY_STATE":        22,
-		"ERROR_REASON_STALE_EPOCH":            23,
-		"ERROR_REASON_ENCRYPTION_REQUIRED":    24,
-		"ERROR_REASON_DEVICE_REMOVED":         25,
-		"ERROR_REASON_SESSION_ENDED":          26,
+		"ERROR_REASON_UNSPECIFIED":                0,
+		"ERROR_REASON_VALIDATION":                 1,
+		"ERROR_REASON_RATE_LIMITED":               2,
+		"ERROR_REASON_QUOTA_EXCEEDED":             3,
+		"ERROR_REASON_DEGRADED_MODE":              4,
+		"ERROR_REASON_APP_CHECK_REQUIRED":         5,
+		"ERROR_REASON_PROFILE_REQUIRED":           6,
+		"ERROR_REASON_EMAIL_NOT_VERIFIED":         7,
+		"ERROR_REASON_HANDLE_TAKEN":               8,
+		"ERROR_REASON_LIMIT_REACHED":              9,
+		"ERROR_REASON_MEDIA_NOT_READY":            10,
+		"ERROR_REASON_IDEMPOTENCY_KEY_REUSED":     11,
+		"ERROR_REASON_ACCOUNT_RESTRICTED":         12,
+		"ERROR_REASON_TARGET_BLOCKED":             13,
+		"ERROR_REASON_FEATURE_DISABLED":           14,
+		"ERROR_REASON_REAUTH_REQUIRED":            15,
+		"ERROR_REASON_REPLY_NOT_ALLOWED":          16,
+		"ERROR_REASON_PROTECTED_ACCOUNT":          17,
+		"ERROR_REASON_CANNOT_MESSAGE":             18,
+		"ERROR_REASON_POLL_CLOSED":                19,
+		"ERROR_REASON_ALREADY_VOTED":              20,
+		"ERROR_REASON_FORBIDDEN":                  21,
+		"ERROR_REASON_COMMUNITY_STATE":            22,
+		"ERROR_REASON_STALE_EPOCH":                23,
+		"ERROR_REASON_ENCRYPTION_REQUIRED":        24,
+		"ERROR_REASON_DEVICE_REMOVED":             25,
+		"ERROR_REASON_SESSION_ENDED":              26,
+		"ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED": 27,
 	}
 )
 
@@ -731,7 +738,7 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\vHomeTabKind\x12\x1d\n" +
 	"\x19HOME_TAB_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12HOME_TAB_KIND_LIST\x10\x01\x12\x1b\n" +
-	"\x17HOME_TAB_KIND_COMMUNITY\x10\x02*\x94\a\n" +
+	"\x17HOME_TAB_KIND_COMMUNITY\x10\x02*\xc1\a\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ERROR_REASON_VALIDATION\x10\x01\x12\x1d\n" +
@@ -760,7 +767,8 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\x18ERROR_REASON_STALE_EPOCH\x10\x17\x12$\n" +
 	" ERROR_REASON_ENCRYPTION_REQUIRED\x10\x18\x12\x1f\n" +
 	"\x1bERROR_REASON_DEVICE_REMOVED\x10\x19\x12\x1e\n" +
-	"\x1aERROR_REASON_SESSION_ENDED\x10\x1aBCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1;commonv1b\x06proto3"
+	"\x1aERROR_REASON_SESSION_ENDED\x10\x1a\x12+\n" +
+	"'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED\x10\x1bBCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1;commonv1b\x06proto3"
 
 var (
 	file_dzeroth_common_v1_common_proto_rawDescOnce sync.Once

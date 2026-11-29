@@ -794,6 +794,7 @@ class GetMeResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? unreadConversationCount,
     $core.Iterable<$1.HomeTab>? homeTabs,
     $core.Iterable<$core.String>? featuresNeedingUpdate,
+    $core.bool? signInMethodsNeedReview,
   }) {
     final result = GetMeResponse._();
     if (profile != null) result.profile = profile;
@@ -809,6 +810,8 @@ class GetMeResponse extends $pb.GeneratedMessage {
     if (homeTabs != null) result.homeTabs.addAll(homeTabs);
     if (featuresNeedingUpdate != null)
       result.featuresNeedingUpdate.addAll(featuresNeedingUpdate);
+    if (signInMethodsNeedReview != null)
+      result.signInMethodsNeedReview = signInMethodsNeedReview;
     return result;
   }
 
@@ -838,6 +841,7 @@ class GetMeResponse extends $pb.GeneratedMessage {
     ..pPM<$1.HomeTab>(8, _omitFieldNames ? '' : 'homeTabs',
         subBuilder: $1.HomeTab.$_createMessage)
     ..pPS(9, _omitFieldNames ? '' : 'featuresNeedingUpdate')
+    ..aOB(10, _omitFieldNames ? '' : 'signInMethodsNeedReview')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -950,6 +954,19 @@ class GetMeResponse extends $pb.GeneratedMessage {
   /// Builds before this field ignore it and simply see the feature off. The header is not a security control.
   @$pb.TagNumber(9)
   $pb.PbList<$core.String> get featuresNeedingUpdate => $_getList(8);
+
+  /// True when this session's token shows a Google or Apple identity, or a password sign-in, that the account has not
+  /// confirmed. The app then suggests Settings > Sign-in methods. Computed from the token and the cached profile, with
+  /// no extra read. Always false with FEATURE_SIGN_IN_METHODS off. A password provider is visible only when this
+  /// session signed in with it.
+  @$pb.TagNumber(10)
+  $core.bool get signInMethodsNeedReview => $_getBF(9);
+  @$pb.TagNumber(10)
+  set signInMethodsNeedReview($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSignInMethodsNeedReview() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSignInMethodsNeedReview() => $_clearField(10);
 }
 
 enum GetProfileRequest_Target { userId, handle, publicId, notSet }
@@ -2552,6 +2569,536 @@ class GetCreatorInsightsResponse extends $pb.GeneratedMessage {
   void clearEngagementsChangePct() => $_clearField(7);
 }
 
+class SignInMethod extends $pb.GeneratedMessage {
+  factory SignInMethod({
+    $core.String? providerId,
+    $core.String? email,
+    SignInMethodState? state,
+    $core.bool? current,
+    $core.String? methodRef,
+  }) {
+    final result = SignInMethod._();
+    if (providerId != null) result.providerId = providerId;
+    if (email != null) result.email = email;
+    if (state != null) result.state = state;
+    if (current != null) result.current = current;
+    if (methodRef != null) result.methodRef = methodRef;
+    return result;
+  }
+
+  SignInMethod._();
+
+  factory SignInMethod.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInMethod()..mergeFromBuffer(data, registry);
+  factory SignInMethod.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SignInMethod()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInMethod',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: SignInMethod.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'providerId')
+    ..aOS(2, _omitFieldNames ? '' : 'email')
+    ..aE<SignInMethodState>(3, _omitFieldNames ? '' : 'state',
+        enumValues: SignInMethodState.values)
+    ..aOB(4, _omitFieldNames ? '' : 'current')
+    ..aOS(5, _omitFieldNames ? '' : 'methodRef')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInMethod clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInMethod copyWith(void Function(SignInMethod) updates) =>
+      super.copyWith((message) => updates(message as SignInMethod))
+          as SignInMethod;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SignInMethod() / SignInMethod.new instead')
+  static SignInMethod create() => SignInMethod._();
+  static $pb.GeneratedMessage $_createMessage() => SignInMethod._();
+  @$core.override
+  SignInMethod createEmptyInstance() => SignInMethod._();
+  @$core.pragma('dart2js:noInline')
+  static SignInMethod getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignInMethod>(
+          SignInMethod.$_createMessage);
+  static SignInMethod? _defaultInstance;
+
+  /// Firebase provider id: "google.com", "apple.com" or "password".
+  @$pb.TagNumber(1)
+  $core.String get providerId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set providerId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProviderId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProviderId() => $_clearField(1);
+
+  /// The email this method reports, so the user can tell whether it is theirs. Shown only to the account itself
+  /// (in full). May be empty.
+  @$pb.TagNumber(2)
+  $core.String get email => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set email($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEmail() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEmail() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  SignInMethodState get state => $_getN(2);
+  @$pb.TagNumber(3)
+  set state(SignInMethodState value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasState() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearState() => $_clearField(3);
+
+  /// True for the method this session signed in with. It cannot be removed from this session.
+  @$pb.TagNumber(4)
+  $core.bool get current => $_getBF(3);
+  @$pb.TagNumber(4)
+  set current($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCurrent() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCurrent() => $_clearField(4);
+
+  /// Opaque reference to this exact method (provider plus a digest of its subject, or "password"). Confirm and Remove
+  /// take it back, so they act only on the method the user saw, never on one linked after the list was fetched.
+  @$pb.TagNumber(5)
+  $core.String get methodRef => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set methodRef($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMethodRef() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMethodRef() => $_clearField(5);
+}
+
+class ListSignInMethodsRequest extends $pb.GeneratedMessage {
+  factory ListSignInMethodsRequest({
+    $core.int? limit,
+    $core.String? cursor,
+  }) {
+    final result = ListSignInMethodsRequest._();
+    if (limit != null) result.limit = limit;
+    if (cursor != null) result.cursor = cursor;
+    return result;
+  }
+
+  ListSignInMethodsRequest._();
+
+  factory ListSignInMethodsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSignInMethodsRequest()..mergeFromBuffer(data, registry);
+  factory ListSignInMethodsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSignInMethodsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSignInMethodsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ListSignInMethodsRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'limit')
+    ..aOS(2, _omitFieldNames ? '' : 'cursor')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSignInMethodsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSignInMethodsRequest copyWith(
+          void Function(ListSignInMethodsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSignInMethodsRequest))
+          as ListSignInMethodsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSignInMethodsRequest() / ListSignInMethodsRequest.new instead')
+  static ListSignInMethodsRequest create() => ListSignInMethodsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSignInMethodsRequest._();
+  @$core.override
+  ListSignInMethodsRequest createEmptyInstance() =>
+      ListSignInMethodsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSignInMethodsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSignInMethodsRequest>(
+          ListSignInMethodsRequest.$_createMessage);
+  static ListSignInMethodsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get limit => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set limit($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLimit() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLimit() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get cursor => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set cursor($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCursor() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCursor() => $_clearField(2);
+}
+
+class ListSignInMethodsResponse extends $pb.GeneratedMessage {
+  factory ListSignInMethodsResponse({
+    $core.Iterable<SignInMethod>? methods,
+    $core.String? nextCursor,
+  }) {
+    final result = ListSignInMethodsResponse._();
+    if (methods != null) result.methods.addAll(methods);
+    if (nextCursor != null) result.nextCursor = nextCursor;
+    return result;
+  }
+
+  ListSignInMethodsResponse._();
+
+  factory ListSignInMethodsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSignInMethodsResponse()..mergeFromBuffer(data, registry);
+  factory ListSignInMethodsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSignInMethodsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSignInMethodsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ListSignInMethodsResponse.$_createMessage)
+    ..pPM<SignInMethod>(1, _omitFieldNames ? '' : 'methods',
+        subBuilder: SignInMethod.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextCursor')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSignInMethodsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSignInMethodsResponse copyWith(
+          void Function(ListSignInMethodsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSignInMethodsResponse))
+          as ListSignInMethodsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSignInMethodsResponse() / ListSignInMethodsResponse.new instead')
+  static ListSignInMethodsResponse create() => ListSignInMethodsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListSignInMethodsResponse._();
+  @$core.override
+  ListSignInMethodsResponse createEmptyInstance() =>
+      ListSignInMethodsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSignInMethodsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSignInMethodsResponse>(
+          ListSignInMethodsResponse.$_createMessage);
+  static ListSignInMethodsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SignInMethod> get methods => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextCursor => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextCursor($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextCursor() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextCursor() => $_clearField(2);
+}
+
+class ConfirmSignInMethodsRequest extends $pb.GeneratedMessage {
+  factory ConfirmSignInMethodsRequest({
+    $core.String? idempotencyKey,
+    $core.Iterable<$core.String>? methodRefs,
+  }) {
+    final result = ConfirmSignInMethodsRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (methodRefs != null) result.methodRefs.addAll(methodRefs);
+    return result;
+  }
+
+  ConfirmSignInMethodsRequest._();
+
+  factory ConfirmSignInMethodsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConfirmSignInMethodsRequest()..mergeFromBuffer(data, registry);
+  factory ConfirmSignInMethodsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConfirmSignInMethodsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConfirmSignInMethodsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ConfirmSignInMethodsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..pPS(2, _omitFieldNames ? '' : 'methodRefs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmSignInMethodsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmSignInMethodsRequest copyWith(
+          void Function(ConfirmSignInMethodsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ConfirmSignInMethodsRequest))
+          as ConfirmSignInMethodsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ConfirmSignInMethodsRequest() / ConfirmSignInMethodsRequest.new instead')
+  static ConfirmSignInMethodsRequest create() =>
+      ConfirmSignInMethodsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ConfirmSignInMethodsRequest._();
+  @$core.override
+  ConfirmSignInMethodsRequest createEmptyInstance() =>
+      ConfirmSignInMethodsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ConfirmSignInMethodsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ConfirmSignInMethodsRequest>(
+          ConfirmSignInMethodsRequest.$_createMessage);
+  static ConfirmSignInMethodsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get methodRefs => $_getList(1);
+}
+
+class ConfirmSignInMethodsResponse extends $pb.GeneratedMessage {
+  factory ConfirmSignInMethodsResponse({
+    $core.Iterable<SignInMethod>? methods,
+  }) {
+    final result = ConfirmSignInMethodsResponse._();
+    if (methods != null) result.methods.addAll(methods);
+    return result;
+  }
+
+  ConfirmSignInMethodsResponse._();
+
+  factory ConfirmSignInMethodsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConfirmSignInMethodsResponse()..mergeFromBuffer(data, registry);
+  factory ConfirmSignInMethodsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ConfirmSignInMethodsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConfirmSignInMethodsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: ConfirmSignInMethodsResponse.$_createMessage)
+    ..pPM<SignInMethod>(1, _omitFieldNames ? '' : 'methods',
+        subBuilder: SignInMethod.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmSignInMethodsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmSignInMethodsResponse copyWith(
+          void Function(ConfirmSignInMethodsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ConfirmSignInMethodsResponse))
+          as ConfirmSignInMethodsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ConfirmSignInMethodsResponse() / ConfirmSignInMethodsResponse.new instead')
+  static ConfirmSignInMethodsResponse create() =>
+      ConfirmSignInMethodsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ConfirmSignInMethodsResponse._();
+  @$core.override
+  ConfirmSignInMethodsResponse createEmptyInstance() =>
+      ConfirmSignInMethodsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ConfirmSignInMethodsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ConfirmSignInMethodsResponse>(
+          ConfirmSignInMethodsResponse.$_createMessage);
+  static ConfirmSignInMethodsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SignInMethod> get methods => $_getList(0);
+}
+
+class RemoveSignInMethodRequest extends $pb.GeneratedMessage {
+  factory RemoveSignInMethodRequest({
+    $core.String? idempotencyKey,
+    $core.String? methodRef,
+  }) {
+    final result = RemoveSignInMethodRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (methodRef != null) result.methodRef = methodRef;
+    return result;
+  }
+
+  RemoveSignInMethodRequest._();
+
+  factory RemoveSignInMethodRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveSignInMethodRequest()..mergeFromBuffer(data, registry);
+  factory RemoveSignInMethodRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveSignInMethodRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveSignInMethodRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: RemoveSignInMethodRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'methodRef')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveSignInMethodRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveSignInMethodRequest copyWith(
+          void Function(RemoveSignInMethodRequest) updates) =>
+      super.copyWith((message) => updates(message as RemoveSignInMethodRequest))
+          as RemoveSignInMethodRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveSignInMethodRequest() / RemoveSignInMethodRequest.new instead')
+  static RemoveSignInMethodRequest create() => RemoveSignInMethodRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RemoveSignInMethodRequest._();
+  @$core.override
+  RemoveSignInMethodRequest createEmptyInstance() =>
+      RemoveSignInMethodRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveSignInMethodRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveSignInMethodRequest>(
+          RemoveSignInMethodRequest.$_createMessage);
+  static RemoveSignInMethodRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get methodRef => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set methodRef($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMethodRef() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMethodRef() => $_clearField(2);
+}
+
+class RemoveSignInMethodResponse extends $pb.GeneratedMessage {
+  factory RemoveSignInMethodResponse({
+    $core.Iterable<SignInMethod>? methods,
+    $core.bool? otherSessionsEnded,
+  }) {
+    final result = RemoveSignInMethodResponse._();
+    if (methods != null) result.methods.addAll(methods);
+    if (otherSessionsEnded != null)
+      result.otherSessionsEnded = otherSessionsEnded;
+    return result;
+  }
+
+  RemoveSignInMethodResponse._();
+
+  factory RemoveSignInMethodResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveSignInMethodResponse()..mergeFromBuffer(data, registry);
+  factory RemoveSignInMethodResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveSignInMethodResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveSignInMethodResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: RemoveSignInMethodResponse.$_createMessage)
+    ..pPM<SignInMethod>(1, _omitFieldNames ? '' : 'methods',
+        subBuilder: SignInMethod.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'otherSessionsEnded')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveSignInMethodResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveSignInMethodResponse copyWith(
+          void Function(RemoveSignInMethodResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RemoveSignInMethodResponse))
+          as RemoveSignInMethodResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveSignInMethodResponse() / RemoveSignInMethodResponse.new instead')
+  static RemoveSignInMethodResponse create() => RemoveSignInMethodResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RemoveSignInMethodResponse._();
+  @$core.override
+  RemoveSignInMethodResponse createEmptyInstance() =>
+      RemoveSignInMethodResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveSignInMethodResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveSignInMethodResponse>(
+          RemoveSignInMethodResponse.$_createMessage);
+  static RemoveSignInMethodResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SignInMethod> get methods => $_getList(0);
+
+  /// True when the account's other sessions were ended (always, once the method is gone).
+  @$pb.TagNumber(2)
+  $core.bool get otherSessionsEnded => $_getBF(1);
+  @$pb.TagNumber(2)
+  set otherSessionsEnded($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOtherSessionsEnded() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOtherSessionsEnded() => $_clearField(2);
+}
+
 class IdentityServiceApi {
   final $pb.RpcClient _client;
 
@@ -2737,6 +3284,32 @@ class IdentityServiceApi {
           $pb.ClientContext? ctx, GetCreatorInsightsRequest request) =>
       _client.invoke<GetCreatorInsightsResponse>(ctx, 'IdentityService',
           'GetCreatorInsights', request, GetCreatorInsightsResponse());
+
+  /// ListSignInMethods lists the sign-in methods linked to the caller's account that can sign in to Dzeroth
+  /// (google.com, apple.com, password), each with whether the account trusts it. Behind FEATURE_SIGN_IN_METHODS.
+  /// 1 Firebase Auth read, at most 1 Firestore read, no writes. The list has at most 3 entries; next_cursor is always "".
+  $async.Future<ListSignInMethodsResponse> listSignInMethods(
+          $pb.ClientContext? ctx, ListSignInMethodsRequest request) =>
+      _client.invoke<ListSignInMethodsResponse>(ctx, 'IdentityService',
+          'ListSignInMethods', request, ListSignInMethodsResponse());
+
+  /// ConfirmSignInMethods marks the given methods as the account's own. It needs a recent sign-in
+  /// (ACCOUNT_DELETE_REAUTH_MAX_AGE, else REAUTH_REQUIRED) with a method that is already confirmed (else
+  /// SIGN_IN_METHOD_UNCONFIRMED). Refs not linked to the account right now are ignored.
+  $async.Future<ConfirmSignInMethodsResponse> confirmSignInMethods(
+          $pb.ClientContext? ctx, ConfirmSignInMethodsRequest request) =>
+      _client.invoke<ConfirmSignInMethodsResponse>(ctx, 'IdentityService',
+          'ConfirmSignInMethods', request, ConfirmSignInMethodsResponse());
+
+  /// RemoveSignInMethod unlinks one method from the account in Firebase Auth. It then ends every other session (a new
+  /// session cut at this session's sign-in time, and a refresh-token revoke), so a session that signed in with the
+  /// removed method stops. It needs a recent sign-in with a confirmed method. It refuses the method this session signed
+  /// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
+  /// already gone is skipped, and the cut and revoke run again.
+  $async.Future<RemoveSignInMethodResponse> removeSignInMethod(
+          $pb.ClientContext? ctx, RemoveSignInMethodRequest request) =>
+      _client.invoke<RemoveSignInMethodResponse>(ctx, 'IdentityService',
+          'RemoveSignInMethod', request, RemoveSignInMethodResponse());
 }
 
 const $core.bool _omitFieldNames =

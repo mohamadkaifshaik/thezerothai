@@ -74,6 +74,15 @@ const (
 	// IdentityServiceGetCreatorInsightsProcedure is the fully-qualified name of the IdentityService's
 	// GetCreatorInsights RPC.
 	IdentityServiceGetCreatorInsightsProcedure = "/dzeroth.identity.v1.IdentityService/GetCreatorInsights"
+	// IdentityServiceListSignInMethodsProcedure is the fully-qualified name of the IdentityService's
+	// ListSignInMethods RPC.
+	IdentityServiceListSignInMethodsProcedure = "/dzeroth.identity.v1.IdentityService/ListSignInMethods"
+	// IdentityServiceConfirmSignInMethodsProcedure is the fully-qualified name of the IdentityService's
+	// ConfirmSignInMethods RPC.
+	IdentityServiceConfirmSignInMethodsProcedure = "/dzeroth.identity.v1.IdentityService/ConfirmSignInMethods"
+	// IdentityServiceRemoveSignInMethodProcedure is the fully-qualified name of the IdentityService's
+	// RemoveSignInMethod RPC.
+	IdentityServiceRemoveSignInMethodProcedure = "/dzeroth.identity.v1.IdentityService/RemoveSignInMethod"
 )
 
 // IdentityServiceClient is a client for the dzeroth.identity.v1.IdentityService service.
@@ -211,6 +220,20 @@ type IdentityServiceClient interface {
 	// top-posts index is missing, top_posts is empty and the rest still answers.
 	// Rate limit: its own per-user bucket, RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN (default 10/min per instance); no daily cap.
 	GetCreatorInsights(context.Context, *connect.Request[v1.GetCreatorInsightsRequest]) (*connect.Response[v1.GetCreatorInsightsResponse], error)
+	// ListSignInMethods lists the sign-in methods linked to the caller's account that can sign in to Dzeroth
+	// (google.com, apple.com, password), each with whether the account trusts it. Behind FEATURE_SIGN_IN_METHODS.
+	// 1 Firebase Auth read, at most 1 Firestore read, no writes. The list has at most 3 entries; next_cursor is always "".
+	ListSignInMethods(context.Context, *connect.Request[v1.ListSignInMethodsRequest]) (*connect.Response[v1.ListSignInMethodsResponse], error)
+	// ConfirmSignInMethods marks the given methods as the account's own. It needs a recent sign-in
+	// (ACCOUNT_DELETE_REAUTH_MAX_AGE, else REAUTH_REQUIRED) with a method that is already confirmed (else
+	// SIGN_IN_METHOD_UNCONFIRMED). Refs not linked to the account right now are ignored.
+	ConfirmSignInMethods(context.Context, *connect.Request[v1.ConfirmSignInMethodsRequest]) (*connect.Response[v1.ConfirmSignInMethodsResponse], error)
+	// RemoveSignInMethod unlinks one method from the account in Firebase Auth. It then ends every other session (a new
+	// session cut at this session's sign-in time, and a refresh-token revoke), so a session that signed in with the
+	// removed method stops. It needs a recent sign-in with a confirmed method. It refuses the method this session signed
+	// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
+	// already gone is skipped, and the cut and revoke run again.
+	RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the dzeroth.identity.v1.IdentityService service.
@@ -296,6 +319,25 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listSignInMethods: connect.NewClient[v1.ListSignInMethodsRequest, v1.ListSignInMethodsResponse](
+			httpClient,
+			baseURL+IdentityServiceListSignInMethodsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ListSignInMethods")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		confirmSignInMethods: connect.NewClient[v1.ConfirmSignInMethodsRequest, v1.ConfirmSignInMethodsResponse](
+			httpClient,
+			baseURL+IdentityServiceConfirmSignInMethodsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("ConfirmSignInMethods")),
+			connect.WithClientOptions(opts...),
+		),
+		removeSignInMethod: connect.NewClient[v1.RemoveSignInMethodRequest, v1.RemoveSignInMethodResponse](
+			httpClient,
+			baseURL+IdentityServiceRemoveSignInMethodProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("RemoveSignInMethod")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -312,6 +354,9 @@ type identityServiceClient struct {
 	requestAccountExport    *connect.Client[v1.RequestAccountExportRequest, v1.RequestAccountExportResponse]
 	getAccountExport        *connect.Client[v1.GetAccountExportRequest, v1.GetAccountExportResponse]
 	getCreatorInsights      *connect.Client[v1.GetCreatorInsightsRequest, v1.GetCreatorInsightsResponse]
+	listSignInMethods       *connect.Client[v1.ListSignInMethodsRequest, v1.ListSignInMethodsResponse]
+	confirmSignInMethods    *connect.Client[v1.ConfirmSignInMethodsRequest, v1.ConfirmSignInMethodsResponse]
+	removeSignInMethod      *connect.Client[v1.RemoveSignInMethodRequest, v1.RemoveSignInMethodResponse]
 }
 
 // CreateProfile calls dzeroth.identity.v1.IdentityService.CreateProfile.
@@ -367,6 +412,21 @@ func (c *identityServiceClient) GetAccountExport(ctx context.Context, req *conne
 // GetCreatorInsights calls dzeroth.identity.v1.IdentityService.GetCreatorInsights.
 func (c *identityServiceClient) GetCreatorInsights(ctx context.Context, req *connect.Request[v1.GetCreatorInsightsRequest]) (*connect.Response[v1.GetCreatorInsightsResponse], error) {
 	return c.getCreatorInsights.CallUnary(ctx, req)
+}
+
+// ListSignInMethods calls dzeroth.identity.v1.IdentityService.ListSignInMethods.
+func (c *identityServiceClient) ListSignInMethods(ctx context.Context, req *connect.Request[v1.ListSignInMethodsRequest]) (*connect.Response[v1.ListSignInMethodsResponse], error) {
+	return c.listSignInMethods.CallUnary(ctx, req)
+}
+
+// ConfirmSignInMethods calls dzeroth.identity.v1.IdentityService.ConfirmSignInMethods.
+func (c *identityServiceClient) ConfirmSignInMethods(ctx context.Context, req *connect.Request[v1.ConfirmSignInMethodsRequest]) (*connect.Response[v1.ConfirmSignInMethodsResponse], error) {
+	return c.confirmSignInMethods.CallUnary(ctx, req)
+}
+
+// RemoveSignInMethod calls dzeroth.identity.v1.IdentityService.RemoveSignInMethod.
+func (c *identityServiceClient) RemoveSignInMethod(ctx context.Context, req *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error) {
+	return c.removeSignInMethod.CallUnary(ctx, req)
 }
 
 // IdentityServiceHandler is an implementation of the dzeroth.identity.v1.IdentityService service.
@@ -504,6 +564,20 @@ type IdentityServiceHandler interface {
 	// top-posts index is missing, top_posts is empty and the rest still answers.
 	// Rate limit: its own per-user bucket, RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN (default 10/min per instance); no daily cap.
 	GetCreatorInsights(context.Context, *connect.Request[v1.GetCreatorInsightsRequest]) (*connect.Response[v1.GetCreatorInsightsResponse], error)
+	// ListSignInMethods lists the sign-in methods linked to the caller's account that can sign in to Dzeroth
+	// (google.com, apple.com, password), each with whether the account trusts it. Behind FEATURE_SIGN_IN_METHODS.
+	// 1 Firebase Auth read, at most 1 Firestore read, no writes. The list has at most 3 entries; next_cursor is always "".
+	ListSignInMethods(context.Context, *connect.Request[v1.ListSignInMethodsRequest]) (*connect.Response[v1.ListSignInMethodsResponse], error)
+	// ConfirmSignInMethods marks the given methods as the account's own. It needs a recent sign-in
+	// (ACCOUNT_DELETE_REAUTH_MAX_AGE, else REAUTH_REQUIRED) with a method that is already confirmed (else
+	// SIGN_IN_METHOD_UNCONFIRMED). Refs not linked to the account right now are ignored.
+	ConfirmSignInMethods(context.Context, *connect.Request[v1.ConfirmSignInMethodsRequest]) (*connect.Response[v1.ConfirmSignInMethodsResponse], error)
+	// RemoveSignInMethod unlinks one method from the account in Firebase Auth. It then ends every other session (a new
+	// session cut at this session's sign-in time, and a refresh-token revoke), so a session that signed in with the
+	// removed method stops. It needs a recent sign-in with a confirmed method. It refuses the method this session signed
+	// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
+	// already gone is skipped, and the cut and revoke run again.
+	RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -585,6 +659,25 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceListSignInMethodsHandler := connect.NewUnaryHandler(
+		IdentityServiceListSignInMethodsProcedure,
+		svc.ListSignInMethods,
+		connect.WithSchema(identityServiceMethods.ByName("ListSignInMethods")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceConfirmSignInMethodsHandler := connect.NewUnaryHandler(
+		IdentityServiceConfirmSignInMethodsProcedure,
+		svc.ConfirmSignInMethods,
+		connect.WithSchema(identityServiceMethods.ByName("ConfirmSignInMethods")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceRemoveSignInMethodHandler := connect.NewUnaryHandler(
+		IdentityServiceRemoveSignInMethodProcedure,
+		svc.RemoveSignInMethod,
+		connect.WithSchema(identityServiceMethods.ByName("RemoveSignInMethod")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceCreateProfileProcedure:
@@ -609,6 +702,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceGetAccountExportHandler.ServeHTTP(w, r)
 		case IdentityServiceGetCreatorInsightsProcedure:
 			identityServiceGetCreatorInsightsHandler.ServeHTTP(w, r)
+		case IdentityServiceListSignInMethodsProcedure:
+			identityServiceListSignInMethodsHandler.ServeHTTP(w, r)
+		case IdentityServiceConfirmSignInMethodsProcedure:
+			identityServiceConfirmSignInMethodsHandler.ServeHTTP(w, r)
+		case IdentityServiceRemoveSignInMethodProcedure:
+			identityServiceRemoveSignInMethodHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -660,4 +759,16 @@ func (UnimplementedIdentityServiceHandler) GetAccountExport(context.Context, *co
 
 func (UnimplementedIdentityServiceHandler) GetCreatorInsights(context.Context, *connect.Request[v1.GetCreatorInsightsRequest]) (*connect.Response[v1.GetCreatorInsightsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.GetCreatorInsights is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ListSignInMethods(context.Context, *connect.Request[v1.ListSignInMethodsRequest]) (*connect.Response[v1.ListSignInMethodsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.ListSignInMethods is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) ConfirmSignInMethods(context.Context, *connect.Request[v1.ConfirmSignInMethodsRequest]) (*connect.Response[v1.ConfirmSignInMethodsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.ConfirmSignInMethods is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.RemoveSignInMethod is not implemented"))
 }

@@ -43,6 +43,12 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.GetAccountExportRequest request);
   $async.Future<$2.GetCreatorInsightsResponse> getCreatorInsights(
       $pb.ServerContext ctx, $2.GetCreatorInsightsRequest request);
+  $async.Future<$2.ListSignInMethodsResponse> listSignInMethods(
+      $pb.ServerContext ctx, $2.ListSignInMethodsRequest request);
+  $async.Future<$2.ConfirmSignInMethodsResponse> confirmSignInMethods(
+      $pb.ServerContext ctx, $2.ConfirmSignInMethodsRequest request);
+  $async.Future<$2.RemoveSignInMethodResponse> removeSignInMethod(
+      $pb.ServerContext ctx, $2.RemoveSignInMethodRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -68,6 +74,12 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
         return $2.GetAccountExportRequest();
       case 'GetCreatorInsights':
         return $2.GetCreatorInsightsRequest();
+      case 'ListSignInMethods':
+        return $2.ListSignInMethodsRequest();
+      case 'ConfirmSignInMethods':
+        return $2.ConfirmSignInMethodsRequest();
+      case 'RemoveSignInMethod':
+        return $2.RemoveSignInMethodRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -100,6 +112,13 @@ abstract class IdentityServiceBase extends $pb.GeneratedService {
         return getAccountExport(ctx, request as $2.GetAccountExportRequest);
       case 'GetCreatorInsights':
         return getCreatorInsights(ctx, request as $2.GetCreatorInsightsRequest);
+      case 'ListSignInMethods':
+        return listSignInMethods(ctx, request as $2.ListSignInMethodsRequest);
+      case 'ConfirmSignInMethods':
+        return confirmSignInMethods(
+            ctx, request as $2.ConfirmSignInMethodsRequest);
+      case 'RemoveSignInMethod':
+        return removeSignInMethod(ctx, request as $2.RemoveSignInMethodRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
