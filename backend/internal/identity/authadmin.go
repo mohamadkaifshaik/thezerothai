@@ -31,7 +31,10 @@ import (
 	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
@@ -52,6 +55,9 @@ const (
 	// authOpRevokeSessions is the H1 revoke on a session cut (account_job session_cut, actor caller).
 	authOpRevokeSessions = AuditOpRevokeSessions
 	jobSessionCut        = AuditJobSessionCut
+	// jobBaselineBackfill and jobBaselineRebaseline are the C3 account_job values for sign-in baseline v2 ops.
+	jobBaselineBackfill   = "baseline_backfill"
+	jobBaselineRebaseline = "baseline_rebaseline"
 
 	authOutcomeOK       = "ok"
 	authOutcomeNotFound = "not_found"
@@ -63,11 +69,17 @@ const (
 	actorJob = "job"
 	// actorCaller is the sign-up check: the authenticated caller's own request, not a job.
 	actorCaller = AuditActorCaller
+	// actorOperator is a founder-driven opsctl action (e.g., baseline rebaseline).
+	actorOperator = "operator"
 
 	// signupAuthTimeout bounds the one Auth lookup in CreateProfile (project rule: every outbound call has a deadline).
 	signupAuthTimeout = 3 * time.Second
 	// sessionRevokeTimeout bounds the one Auth call of a session revoke, inside the removal's RPC deadline.
 	sessionRevokeTimeout = 3 * time.Second
+	// baselineAuthTimeout bounds one Auth call in the baseline backfill (batch GetUsers) or operator rebaseline (GetUser).
+	baselineAuthTimeout = 10 * time.Second
+	// maxAuthGetUsersBatch is Firebase Admin SDK's GetUsers per-call limit.
+	maxAuthGetUsersBatch = 100
 )
 
 // Sentinels of the sign-up check; the service maps them to Connect codes.
@@ -100,20 +112,35 @@ type sessionRevokeTarget struct {
 	uid string
 }
 
+// baselineBackfillTarget authorizes getUsersForBackfill for 1..100 uids whose users/{uid} exists and has no v2
+// baseline. Only authAdmin.baselineBackfillTarget builds it (C1).
+type baselineBackfillTarget struct {
+	uids []string
+}
+
+// rebaselineTarget authorizes getUserForRebaseline for one uid whose users/{uid} exists. Only
+// authAdmin.rebaselineTarget builds it (C1).
+type rebaselineTarget struct {
+	uid string
+}
+
 // newSignupTarget builds the target for the authenticated caller's own token uid.
 func newSignupTarget(tokenUID string) signupTarget { return signupTarget{uid: tokenUID} }
 
 // accountRecord is the part of a Firebase Auth record the export's `account` section carries.
 type accountRecord struct {
-	Email        string    `json:"email,omitempty"`
-	EmailVerify  bool      `json:"emailVerified"`
-	Providers    []string  `json:"providers"`
-	CreatedAt    time.Time `json:"createdAt,omitzero"`
-	LastSignInAt time.Time `json:"lastSignInAt,omitzero"`
+	Email                  string     `json:"email,omitempty"`
+	EmailVerify            bool       `json:"emailVerified"`
+	Providers              []string   `json:"providers"`
+	SignInMethodsConfirmed []string   `json:"signInMethodsConfirmed,omitempty"`
+	ConfirmedAt            *time.Time `json:"confirmedAt,omitempty"`
+	CreatedAt              time.Time  `json:"createdAt,omitzero"`
+	LastSignInAt           time.Time  `json:"lastSignInAt,omitzero"`
 }
 
 type authAdmin struct {
 	client AuthClient
+	batch  AuthBaselineClient
 	log    *slog.Logger
 	// notFound classifies "the Firebase Auth user does not exist"; fbauth.IsUserNotFound, replaced in tests (the
 	// SDK's error type cannot be built outside the SDK).
@@ -121,7 +148,17 @@ type authAdmin struct {
 }
 
 func newAuthAdmin(client AuthClient, log *slog.Logger) *authAdmin {
-	return &authAdmin{client: client, log: log, notFound: fbauth.IsUserNotFound}
+	return &authAdmin{client: client, log: orDefault(log), notFound: fbauth.IsUserNotFound}
+}
+
+func newBaselineAuthAdmin(client AuthBaselineClient, log *slog.Logger) *authAdmin {
+	return &authAdmin{
+		batch: client,
+		log:   orDefault(log),
+		notFound: func(err error) bool {
+			return fbauth.IsUserNotFound(err) || errors.Is(err, ErrAuthUserNotFound)
+		},
+	}
 }
 
 // refuse logs the C1 refusal at ERROR (Error Reporting emails the founder at $0) and returns ErrAuthAdminRefused.
@@ -318,12 +355,132 @@ func (a *authAdmin) checkSignup(ctx context.Context, t signupTarget) (*AuthBasel
 	}, logger.TraceAttrs(ctx)...)...)
 	switch outcome {
 	case authOutcomeOK:
-		// The record is already in hand: its federated provider subjects become the account's sign-up baseline
-		// (auth_baseline.go) with no further read. No email is baselined.
-		return baselineFromRecord(rec), nil
+		// The record is already in hand: its federated provider subjects and password bit become the account's v2
+		// sign-up baseline (auth_baseline.go) with no further read. No email is baselined.
+		b := baselineFromRecord(rec)
+		if claims, ok := authn.ClaimsFromContext(ctx); ok && claims.UID == t.uid && claims.SignInProvider == authn.SignInProviderPassword {
+			b.Password = true
+		}
+		return b, nil
 	case authOutcomeNotFound, authOutcomeDisabled:
 		return nil, errSignupRefused
 	default:
 		return nil, fmt.Errorf("%w: %w", errSignupUnavailable, logger.RedactErr(fmt.Errorf("identity: get auth user for sign-up: %w", err), t.uid))
 	}
+}
+
+// baselineBackfillTarget applies C1 for the sign-in baseline v2 backfill: 1..100 freshly-read rows where every
+// users/{uid} exists and has no v2 baseline (absent or v1). Any violation is refused at ERROR with no Auth call.
+func (a *authAdmin) baselineBackfillTarget(ctx context.Context, rows []AuthBaselineScanRow) (baselineBackfillTarget, error) {
+	if len(rows) == 0 {
+		return baselineBackfillTarget{}, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "empty batch", "", 0)
+	}
+	if len(rows) > maxAuthGetUsersBatch {
+		return baselineBackfillTarget{}, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "batch exceeds 100 users", "", 0)
+	}
+	uids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		switch {
+		case r.UID == "":
+			return baselineBackfillTarget{}, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "no uid", "", 0)
+		case !r.Exists:
+			return baselineBackfillTarget{}, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "users document does not exist", r.UID, 0)
+		case r.Baseline.IsV2():
+			return baselineBackfillTarget{}, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "users document already has v2 baseline", r.UID, 0)
+		}
+		uids = append(uids, r.UID)
+	}
+	return baselineBackfillTarget{uids: uids}, nil
+}
+
+// getUsersForBackfill fetches Firebase Auth records for a C1-authorized backfill batch (up to 100 UIDs per call)
+// and emits one C3 NOTICE audit line per uid (auth_admin_op=get, account_job=baseline_backfill, actor=job, uid_hash).
+// Missing Auth users are omitted from the returned map and audited as not_found (not an error).
+func (a *authAdmin) getUsersForBackfill(ctx context.Context, t baselineBackfillTarget) (map[string]*fbauth.UserRecord, error) {
+	if a.batch == nil {
+		return nil, errors.New("identity: baseline backfill: no auth client configured")
+	}
+	if len(t.uids) == 0 || len(t.uids) > maxAuthGetUsersBatch {
+		return nil, a.refuseAs(ctx, actorJob, authOpGet, jobBaselineBackfill, "invalid backfill target", "", 0)
+	}
+	ids := make([]fbauth.UserIdentifier, len(t.uids))
+	for i, uid := range t.uids {
+		ids[i] = fbauth.UIDIdentifier{UID: uid}
+	}
+	cctx, cancel := context.WithTimeout(ctx, baselineAuthTimeout)
+	defer cancel()
+	res, err := a.batch.GetUsers(cctx, ids)
+	if err != nil {
+		for _, uid := range t.uids {
+			a.auditAs(ctx, actorJob, authOpGet, authOutcomeError, jobBaselineBackfill, uid, 0)
+		}
+		return nil, logger.RedactErr(fmt.Errorf("identity: get auth users for backfill: %w", err), t.uids...)
+	}
+	found := make(map[string]*fbauth.UserRecord, len(t.uids))
+	if res != nil {
+		for _, u := range res.Users {
+			if u != nil && u.UID != "" {
+				found[u.UID] = u
+			}
+		}
+	}
+	for _, uid := range t.uids {
+		outcome := authOutcomeNotFound
+		if _, ok := found[uid]; ok {
+			outcome = authOutcomeOK
+		}
+		a.auditAs(ctx, actorJob, authOpGet, outcome, jobBaselineBackfill, uid, 0)
+	}
+	return found, nil
+}
+
+// rebaselineTarget applies C1 for an operator rebaseline: the freshly-read profile must exist (non-empty uid).
+func (a *authAdmin) rebaselineTarget(ctx context.Context, p Profile) (rebaselineTarget, error) {
+	if p.UserID == "" {
+		return rebaselineTarget{}, a.refuseAs(ctx, actorOperator, authOpGet, jobBaselineRebaseline, "no uid", "", 0)
+	}
+	return rebaselineTarget{uid: p.UserID}, nil
+}
+
+// getUserForRebaseline fetches one Firebase Auth record for an operator rebaseline and emits one C3 NOTICE audit line
+// (auth_admin_op=get, account_job=baseline_rebaseline, actor=operator, uid_hash).
+func (a *authAdmin) getUserForRebaseline(ctx context.Context, t rebaselineTarget) (*fbauth.UserRecord, error) {
+	if a.batch == nil {
+		return nil, errors.New("identity: rebaseline: no auth client configured")
+	}
+	if t.uid == "" {
+		return nil, a.refuseAs(ctx, actorOperator, authOpGet, jobBaselineRebaseline, "no uid", "", 0)
+	}
+	cctx, cancel := context.WithTimeout(ctx, baselineAuthTimeout)
+	defer cancel()
+	rec, err := a.batch.GetUser(cctx, t.uid)
+	outcome := a.outcomeOf(err)
+	a.auditAs(ctx, actorOperator, authOpGet, outcome, jobBaselineRebaseline, t.uid, 0)
+	switch outcome {
+	case authOutcomeOK:
+		return rec, nil
+	case authOutcomeNotFound:
+		return nil, ErrAuthUserNotFound
+	default:
+		code := status.Code(err)
+		if code == codes.Unknown {
+			switch {
+			case errors.Is(err, context.Canceled):
+				code = codes.Canceled
+			case errors.Is(err, context.DeadlineExceeded):
+				code = codes.DeadlineExceeded
+			default:
+				code = codes.Unavailable
+			}
+		}
+		return nil, status.Error(code, "identity: rebaseline auth get user")
+	}
+}
+
+// auditAs writes the C3 NOTICE line with an explicit actor (job, caller, operator).
+func (a *authAdmin) auditAs(ctx context.Context, actor, op, outcome, job, uid string, seq int64) {
+	a.log.Log(ctx, logger.LevelNotice, "auth_admin_op", append([]any{
+		"auth_admin_op", op, "outcome", outcome, "uid_hash", logger.HashUID(uid),
+		"account_job", job, "seq", seq, "actor", actor,
+	}, logger.TraceAttrs(ctx)...)...)
 }

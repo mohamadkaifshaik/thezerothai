@@ -132,7 +132,10 @@ type backends struct {
 	publicIDLookup publicIDStore
 	// sessionCuts serves `identity sessions clear-cut`: identity's field-level delete of users/{uid}.sessionsValidAfter.
 	sessionCuts sessionCutClearer
-	close       func()
+	// authBaselineStore and authBaselineClient serve `identity auth-baseline backfill|rebaseline`.
+	authBaselineStore  identity.AuthBaselineStore
+	authBaselineClient identity.AuthBaselineClient
+	close              func()
 }
 
 type opener func(ctx context.Context, project string) (*backends, error)
@@ -166,11 +169,12 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 	msgRepo := messaging.NewFirestoreRepo(client, nil)                   // takedown and the placeholder migration: no quota store needed
 	beaconRepo := beacons.NewFirestoreRepo(client, nil, nil)             // SetHidden, Get and Counts need no quota or idempotency store
 	communitiesRepo.WithHiddenPosts(posts.NewCommunityModerator(client)) // the platform recovery of hidden posts
-	lister, err := newAuthLister(ctx, project)
+	authClient, err := newAuthClient(ctx, project)
 	if err != nil {
 		_ = client.Close()
 		return nil, err
 	}
+	lister := newAuthListerFromClient(authClient)
 	// The retire step clear-profile-fields runs in process. The switch is the operator's shell
 	// PROFILE_MEDIA_RETIRE (an opsctl run has no Cloud Run environment); unset is off. NewBuckets and the storage client do
 	// no I/O until the first object call.
@@ -239,12 +243,14 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		childCounts:     postsRepo,
 		childBulk:       postsRepo,
 		// The nameLower backfills are plain field Updates: no quota or idempotency store.
-		listNameKeys:      lists.NewFirestoreRepo(client, nil, nil),
-		communityNameKeys: communitiesRepo,
-		publicIDBackfill:  identityRepo,
-		publicIDLookup:    identityRepo,
-		sessionCuts:       identityRepo,
-		close:             func() { _ = client.Close() },
+		listNameKeys:       lists.NewFirestoreRepo(client, nil, nil),
+		communityNameKeys:  communitiesRepo,
+		publicIDBackfill:   identityRepo,
+		publicIDLookup:     identityRepo,
+		sessionCuts:        identityRepo,
+		authBaselineStore:  identityRepo,
+		authBaselineClient: authClient,
+		close:              func() { _ = client.Close() },
 	}, nil
 }
 
@@ -264,7 +270,7 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).

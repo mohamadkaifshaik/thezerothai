@@ -20,8 +20,12 @@ func TestCreateProfile_Integration_AuthBaseline(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	// Only federated subjects are baselined; provider ids contain a dot, which this also exercises as a map key.
+	confirmedAt := now.Truncate(time.Microsecond)
 	want := &identity.AuthBaseline{
-		Subjects: map[string][]string{"google.com": {"hash-g"}, "apple.com": {"hash-a"}},
+		Subjects:    map[string][]string{"google.com": {"hash-g"}, "apple.com": {"hash-a"}},
+		Password:    true,
+		V:           identity.AuthBaselineVersionV2,
+		ConfirmedAt: &confirmedAt,
 	}
 
 	if _, _, err := repo.CreateProfile(ctx, "uid-ab", "Ann", "ann", "Ann", "", now, func(context.Context) (*identity.AuthBaseline, error) { return want, nil }); err != nil {

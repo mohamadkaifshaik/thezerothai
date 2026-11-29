@@ -32,6 +32,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"slices"
+	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
 
@@ -39,11 +41,109 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
+// AuthBaseline schema versions on users/{uid}.authBaseline.
+// Version 1 (absent / 0) recorded only federated Subjects and did not record Password.
+// Version 2 records federated Subjects, Password (bit only, never email), V=2, and optional ConfirmedAt.
+const (
+	AuthBaselineVersionV1 = 1
+	AuthBaselineVersionV2 = 2
+)
+
 // AuthBaseline is users/{uid}.authBaseline. Subjects holds SHA-256 hex digests of federated subject ids; raw ids are
-// never stored, and no email (hashed or otherwise) is stored. The hashes are only ever compared and, truncated, logged.
+// never stored, and no email (hashed or otherwise) is stored. Password is a boolean bit only. The hashes are only ever
+// compared and, truncated, logged.
 type AuthBaseline struct {
 	// Subjects maps a federated provider id ("google.com", "apple.com") to the hashes of its subject ids.
 	Subjects map[string][]string `firestore:"subjects,omitempty" json:"s,omitempty"`
+	// Password reports whether the password provider is trusted (bit only, never the email address).
+	Password bool `firestore:"password,omitempty" json:"p,omitempty"`
+	// V is the baseline schema version: absent (0) = v1, 2 = v2.
+	V int `firestore:"v,omitempty" json:"v,omitempty"`
+	// ConfirmedAt is the timestamp of the last confirm, remove, or operator rebaseline; omitted when zero.
+	ConfirmedAt *time.Time `firestore:"confirmedAt,omitempty" json:"c,omitempty"`
+}
+
+// Version returns the effective schema version: 0 for nil, 1 for v1 (absent/0/1), or b.V for v2+.
+func (b *AuthBaseline) Version() int {
+	if b == nil {
+		return 0
+	}
+	if b.V < AuthBaselineVersionV2 {
+		return AuthBaselineVersionV1
+	}
+	return b.V
+}
+
+// IsV2 reports whether b is non-nil and at schema version 2 or higher.
+func (b *AuthBaseline) IsV2() bool {
+	return b != nil && b.V >= AuthBaselineVersionV2
+}
+
+// TrustsPassword reports whether the password provider is trusted by b. A nil baseline returns false (callers handle
+// an absent baseline separately). A v1 baseline did not record Password and treats password as trusted (F2).
+func (b *AuthBaseline) TrustsPassword() bool {
+	if b == nil {
+		return false
+	}
+	if b.Version() < AuthBaselineVersionV2 {
+		return true
+	}
+	return b.Password
+}
+
+// TrustsFederatedSubject reports whether a federated provider's raw subject is in b.Subjects[provider].
+func (b *AuthBaseline) TrustsFederatedSubject(provider, subject string) bool {
+	if b == nil || !isFederatedProvider(provider) || subject == "" {
+		return false
+	}
+	return slices.Contains(b.Subjects[provider], sha256Hex(subject))
+}
+
+// TrustsMethod reports whether a session that signed in with provider and token subjects is trusted by b.
+// For password: b.TrustsPassword(). For google.com or apple.com: subjects must be non-empty and every subject's
+// SHA-256 hex digest must be present in b.Subjects[provider]. Any other provider or nil baseline returns false.
+func (b *AuthBaseline) TrustsMethod(provider string, subjects []string) bool {
+	if b == nil {
+		return false
+	}
+	if provider == authn.SignInProviderPassword {
+		return b.TrustsPassword()
+	}
+	if !isFederatedProvider(provider) {
+		return false
+	}
+	known := b.Subjects[provider]
+	if len(subjects) == 0 || len(known) == 0 {
+		return false
+	}
+	checked := false
+	for _, sub := range subjects {
+		if sub == "" {
+			return false
+		}
+		if !slices.Contains(known, sha256Hex(sub)) {
+			return false
+		}
+		checked = true
+	}
+	return checked
+}
+
+// MethodRef returns the opaque, computed reference for a sign-in method: "password" for the password provider,
+// provider + ":" + first 16 hex chars of sha256(subject) for google.com or apple.com, or "" otherwise.
+func MethodRef(provider, subject string) string {
+	if provider == authn.SignInProviderPassword {
+		return authn.SignInProviderPassword
+	}
+	if isFederatedProvider(provider) && subject != "" {
+		return provider + ":" + sha256Hex(subject)[:16]
+	}
+	return ""
+}
+
+// AuthBaseline decodes p.AuthBaselineEnc, returning nil when the profile has no baseline.
+func (p Profile) AuthBaseline() *AuthBaseline {
+	return decodeAuthBaseline(p.AuthBaselineEnc)
 }
 
 func sha256Hex(s string) string {
@@ -57,22 +157,32 @@ func isFederatedProvider(provider string) bool {
 	return provider == authn.SignInProviderGoogle || provider == authn.SignInProviderApple
 }
 
-// baselineFromRecord builds the baseline from the Auth record checkSignup already holds. Never nil for a non-nil
-// record, so a password-only account still has a (subject-less) baseline, and a federated identity linked later is then
-// unknown.
+// baselineFromRecord builds a v2 baseline from a Firebase Auth UserRecord. Never nil for a non-nil record, so a
+// password-only account still has a (subject-less, password=true, v=2) baseline, and a federated identity linked later
+// is then unknown.
 func baselineFromRecord(rec *fbauth.UserRecord) *AuthBaseline {
-	b := &AuthBaseline{}
+	b := &AuthBaseline{V: AuthBaselineVersionV2}
 	if rec == nil {
 		return b
 	}
 	for _, p := range rec.ProviderUserInfo {
-		if p == nil || !isFederatedProvider(p.ProviderID) || p.UID == "" {
+		if p == nil {
+			continue
+		}
+		if p.ProviderID == authn.SignInProviderPassword {
+			b.Password = true
+			continue
+		}
+		if !isFederatedProvider(p.ProviderID) || p.UID == "" {
 			continue
 		}
 		if b.Subjects == nil {
 			b.Subjects = map[string][]string{}
 		}
-		b.Subjects[p.ProviderID] = append(b.Subjects[p.ProviderID], sha256Hex(p.UID))
+		h := sha256Hex(p.UID)
+		if !slices.Contains(b.Subjects[p.ProviderID], h) {
+			b.Subjects[p.ProviderID] = append(b.Subjects[p.ProviderID], h)
+		}
 	}
 	return b
 }
@@ -82,7 +192,16 @@ func encodeAuthBaseline(b *AuthBaseline) string {
 	if b == nil {
 		return ""
 	}
-	out, err := json.Marshal(b)
+	norm := *b
+	if norm.ConfirmedAt != nil {
+		if norm.ConfirmedAt.IsZero() {
+			norm.ConfirmedAt = nil
+		} else {
+			t := norm.ConfirmedAt.UTC()
+			norm.ConfirmedAt = &t
+		}
+	}
+	out, err := json.Marshal(&norm)
 	if err != nil {
 		return ""
 	}

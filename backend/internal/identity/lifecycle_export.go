@@ -14,8 +14,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
@@ -225,6 +227,34 @@ func sectionErr(name, uid string, err error) error {
 	return logger.ScrubErr(fmt.Errorf("identity: export section %s: %w", name, err), uid)
 }
 
+// applyExportBaseline adds the account's confirmed sign-in method provider ids (no hashes, no subjects) and
+// confirmedAt (when non-zero) from users/{uid}.authBaseline to the export's account section.
+func applyExportBaseline(a *accountRecord, p Profile) {
+	b := decodeAuthBaseline(p.AuthBaselineEnc)
+	if b == nil {
+		return
+	}
+	var confirmed []string
+	for prov, hashes := range b.Subjects {
+		if len(hashes) > 0 {
+			confirmed = append(confirmed, prov)
+		}
+	}
+	if b.Version() >= AuthBaselineVersionV2 {
+		if b.Password {
+			confirmed = append(confirmed, authn.SignInProviderPassword)
+		}
+	} else if slices.Contains(a.Providers, authn.SignInProviderPassword) {
+		confirmed = append(confirmed, authn.SignInProviderPassword)
+	}
+	slices.Sort(confirmed)
+	a.SignInMethodsConfirmed = confirmed
+	if b.ConfirmedAt != nil && !b.ConfirmedAt.IsZero() {
+		t := b.ConfirmedAt.UTC()
+		a.ConfirmedAt = &t
+	}
+}
+
 // composeExport streams the envelope to w. Sections are written in registration order after account and profile.
 func (l *Lifecycle) composeExport(ctx context.Context, w io.Writer, p Profile, t exportTarget) error {
 	_, sections := l.registered()
@@ -232,6 +262,7 @@ func (l *Lifecycle) composeExport(ctx context.Context, w io.Writer, p Profile, t
 	if err != nil {
 		return err
 	}
+	applyExportBaseline(&account, p)
 	bw := bufio.NewWriter(w)
 	generatedAt, err := json.Marshal(l.now().UTC())
 	if err != nil {
@@ -285,6 +316,7 @@ func (l *Lifecycle) composeZip(ctx context.Context, w io.Writer, p Profile, t ex
 	if err != nil {
 		return err
 	}
+	applyExportBaseline(&account, p)
 	now := l.now().UTC()
 	names := []string{"account", "profile"}
 	for _, s := range sections {
