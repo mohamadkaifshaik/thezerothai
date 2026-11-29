@@ -37,6 +37,24 @@ func (m AppCheckMode) valid() bool {
 	}
 }
 
+// SignInQuarantineMode controls whether identity.SignInMethodInterceptor (and the keys REMOTE-removal unconfirmed
+// check) only logs a WARN (monitor) or refuses with FAILED_PRECONDITION + SIGN_IN_METHOD_UNCONFIRMED (enforce).
+type SignInQuarantineMode string
+
+const (
+	SignInQuarantineMonitor SignInQuarantineMode = "monitor"
+	SignInQuarantineEnforce SignInQuarantineMode = "enforce"
+)
+
+func (m SignInQuarantineMode) valid() bool {
+	switch m {
+	case SignInQuarantineMonitor, SignInQuarantineEnforce:
+		return true
+	default:
+		return false
+	}
+}
+
 // ProfileMediaRetire is PROFILE_MEDIA_RETIRE: which replaced or removed profile images the
 // retire step deletes after the grace. It is per-project retention config, not a FEATURE_ flag (no cohort, no
 // allowlist), and it defaults to off: nothing is deleted until a project's operator has applied the media bucket's

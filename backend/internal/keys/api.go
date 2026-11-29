@@ -43,6 +43,14 @@ type SessionRevoker interface {
 	RevokeSessionsAt(ctx context.Context, uid string, cut time.Time) error
 }
 
+// SignInTrust is the seam to identity's sign-in method trust check (identity's SignInTrust interface); the composition
+// root (apiserver/keys_wiring.go) fills it, keys never imports identity. SignInMethodTrusted reports whether the
+// caller's signing method is confirmed in the account's authBaseline; false refuses a REMOTE RemoveDevice before
+// MarkRemovedCut with FAILED_PRECONDITION + ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED.
+type SignInTrust interface {
+	SignInMethodTrusted(ctx context.Context) (bool, error)
+}
+
 // ErrNoCutToRevoke is the SessionRevoker answer "the account carries no cut to revoke for" (the composition root maps
 // identity's own sentinel to it; keys never imports identity).
 var ErrNoCutToRevoke = errors.New("keys: no session cut to revoke for")

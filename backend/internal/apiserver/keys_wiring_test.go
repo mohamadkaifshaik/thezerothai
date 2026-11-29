@@ -18,6 +18,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -92,16 +93,29 @@ func TestNewKeysModule_RequiresReauthMaxAge(t *testing.T) {
 	}
 }
 
-// stubCutter satisfies keys.SessionCutter and keys.SessionRevoker for wiring tests that never cut.
+// stubCutter satisfies keys.SessionCutter, keys.SessionRevoker, and keys.SignInTrust for wiring tests that never cut.
 type stubCutter struct{}
 
 func (stubCutter) EndSessionsBefore(context.Context, string, time.Time) error { return nil }
 func (stubCutter) RevokeSessionsAt(context.Context, string, time.Time) error  { return nil }
+func (stubCutter) SignInMethodTrusted(context.Context) (bool, error)          { return true, nil }
 
 // stubRevokes is identity.SessionRevokes answering err.
 type stubRevokes struct{ err error }
 
 func (r stubRevokes) RevokeSessionsAt(context.Context, string, time.Time) error { return r.err }
+
+// stubSignInTrust is identity.SignInTrust answering trusted, err.
+type stubSignInTrust struct {
+	trusted bool
+	err     error
+	calls   int
+}
+
+func (s *stubSignInTrust) SignInMethodTrusted(context.Context) (bool, error) {
+	s.calls++
+	return s.trusted, s.err
+}
 
 // TestIdentityKeysSessions_MapsNoCut (H1 fix round 1): identity's "no cut to revoke for" reaches keys as its own
 // sentinel, so the removal finishes; any other C1 refusal becomes keys' no-retry refusal; every other revoke error stays a
@@ -129,9 +143,89 @@ func TestIdentityKeysSessions_MapsNoCut(t *testing.T) {
 			}
 		})
 	}
-	if _, err := newIdentityKeysSessions(nil); err == nil {
+	if _, err := newIdentityKeysSessions(nil, nil, identity.SignInQuarantineMonitor, nil); err == nil {
 		t.Error("a missing identity service was accepted")
 	}
+}
+
+func TestIdentityKeysSessions_SignInMethodTrusted(t *testing.T) {
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID:            "uid-trust-test",
+		SignInProvider: authn.SignInProviderApple,
+	})
+
+	t.Run("flag off returns true without calling trust", func(t *testing.T) {
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{trust: tr, quarantineOn: func(string) bool { return false }, quarantineMode: identity.SignInQuarantineEnforce}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || tr.calls != 0 {
+			t.Fatalf("got (%v, %v) calls=%d; want (true, nil) calls=0", ok, err, tr.calls)
+		}
+	})
+
+	t.Run("monitor mode logs WARN and returns true", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineMonitor,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || tr.calls != 1 {
+			t.Fatalf("got (%v, %v) calls=%d; want (true, nil) calls=1", ok, err, tr.calls)
+		}
+		if !strings.Contains(logs.String(), "sign_in_method_unconfirmed") || strings.Contains(logs.String(), "uid-trust-test") {
+			t.Errorf("unexpected logs: %s", logs.String())
+		}
+	})
+
+	t.Run("enforce mode logs WARN and returns false", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || ok || tr.calls != 1 {
+			t.Fatalf("got (%v, %v) calls=%d; want (false, nil) calls=1", ok, err, tr.calls)
+		}
+		if !strings.Contains(logs.String(), "sign_in_method_unconfirmed") || !strings.Contains(logs.String(), `"mode":"enforce"`) {
+			t.Errorf("unexpected logs: %s", logs.String())
+		}
+	})
+
+	t.Run("trusted caller passes without logging", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: true}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || logs.Len() != 0 {
+			t.Fatalf("got (%v, %v) logs=%q; want (true, nil) no logs", ok, err, logs.String())
+		}
+	})
+
+	t.Run("error propagates", func(t *testing.T) {
+		boom := errors.New("backend down")
+		tr := &stubSignInTrust{err: boom}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+		}
+		if _, err := s.SignInMethodTrusted(ctx); !errors.Is(err, boom) {
+			t.Fatalf("err = %v, want %v", err, boom)
+		}
+	})
 }
 
 // TestSessionRevokeCutAgeCoversMarkTTL: identity never refuses a cut a live removal mark can still carry. The limit
