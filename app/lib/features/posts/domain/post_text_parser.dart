@@ -45,8 +45,9 @@ class PostSpan {
 // what `[^\s<>"]` already means in Dart. It must equal the server's explicit
 // list (backend/internal/posts/text) - do not "simplify" it. Every candidate
 // is a span for `@`/`#` exclusion; only safe ones are tappable. Nothing else
-// is ever linkified: `javascript:`, `data:`, `ftp://`, bare `www.` are plain.
-final _urlRe = RegExp(r'https?://[^\s<>"]+', caseSensitive: false);
+// is ever linkified, including `javascript:`, `data:` and `ftp://`.
+final _urlRe = RegExp(r'(?:https?://|www\.)[^\s<>"]+', caseSensitive: false);
+final _wwwHostRe = RegExp(r'^www\.(?:[a-z0-9-]+\.)+[a-z]{2,63}$');
 
 // Sentence punctuation after a link is not part of it; a closing bracket is
 // only stripped when unbalanced (so `.../Foo_(bar)` keeps its `)`).
@@ -126,7 +127,7 @@ bool _isBlockedBefore(String text, int index, String extra) {
 
 /// Splits [text] into plain, link, mention and hashtag spans.
 ///
-/// - Links are only `http://` and `https://` URLs with a host.
+/// - Links are HTTP(S) URLs. A bare www hostname uses HTTPS.
 /// - A mention is tappable only when its handle matches a `mentions[]` entry
 ///   **case-insensitively** (the server stores handles lower-case); an
 ///   unresolved `@carol` stays plain text.
@@ -152,13 +153,19 @@ List<PostSpan> parsePostText(String text, Iterable<pb.Mention> mentions) {
   // host, spoofing characters, or a post with bidi controls).
   final allowLinks = !_bidiControlRe.hasMatch(text);
   for (final match in _urlRe.allMatches(text)) {
-    if (_isBlockedBefore(text, match.start, '')) continue;
+    final bare = match.group(0)!.toLowerCase().startsWith('www.');
+    if (_isBlockedBefore(text, match.start, bare ? r'@._:/\\-' : '')) continue;
     final raw = _trimUrl(text, match.start, match.end);
     final end = match.start + raw.length;
     linkRanges.add((match.start, end));
     if (!allowLinks || _spoofingRe.hasMatch(raw)) continue;
-    final uri = Uri.tryParse(raw);
-    if (uri == null || !_isSafeLink(uri, raw)) continue;
+    final address = bare ? 'https://$raw' : raw;
+    final uri = Uri.tryParse(address);
+    if (uri == null ||
+        !_isSafeLink(uri, address) ||
+        (bare && !_wwwHostRe.hasMatch(uri.host))) {
+      continue;
+    }
     found.add((match.start, end, PostSpan(PostSpanKind.link, raw, url: uri)));
   }
 
@@ -225,3 +232,7 @@ List<PostSpan> parsePostText(String text, Iterable<pb.Mention> mentions) {
   }
   return spans;
 }
+
+/// Distinct destinations in the order they appear.
+List<Uri> postLinks(String text) =>
+    {for (final span in parsePostText(text, const [])) ?span.url}.toList();

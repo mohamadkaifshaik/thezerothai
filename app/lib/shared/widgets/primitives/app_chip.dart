@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_tap_area.dart';
 
 /// A small outlined chip (dz.css `.chip`): 1.5 dp `selectedIndicator` outline,
 /// 12 sp w700 label, an optional 6 dp dot. The visual is at least 26 dp tall
@@ -119,10 +122,12 @@ class AppFilterPill extends StatelessWidget {
     required this.onPressed,
     this.maxLines = 1,
     this.semanticsLabel,
+    this.plans = false,
   });
 
   final String label;
   final bool selected;
+  final bool plans;
 
   /// Spoken label when it differs from [label] (default: [label]).
   final String? semanticsLabel;
@@ -152,21 +157,33 @@ class AppFilterPill extends StatelessWidget {
     final labelColor = selected
         ? colors.strongPillLabel
         : theme.colorScheme.onSurface;
-    final border = selected ? colors.strongPillFill : colors.uiBorder;
+    final border = selected
+        ? colors.strongPillFill
+        : plans && theme.brightness == Brightness.light
+        ? AppPalette.mutedOnDark
+        : colors.uiBorder;
     final visual = Container(
-      constraints: const BoxConstraints(minHeight: minHeight),
+      constraints: BoxConstraints(minHeight: plans ? 40 : minHeight),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: border),
+        border: Border.all(color: border, width: plans ? 1.5 : 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selected) ...[
-            Icon(Icons.check, size: AppIconSize.sm, color: labelColor),
-            const SizedBox(width: AppSpacing.xs),
+            if (plans)
+              DzIcon(
+                DzIcons.check,
+                size: 16,
+                color: labelColor,
+                strokeWidth: 2.6,
+              )
+            else
+              Icon(Icons.check, size: AppIconSize.sm, color: labelColor),
+            SizedBox(width: plans ? 6 : AppSpacing.xs),
           ],
           Flexible(
             child: Text(
@@ -175,7 +192,11 @@ class AppFilterPill extends StatelessWidget {
               overflow: maxLines == null ? null : TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: labelColor,
-                fontWeight: selected
+                fontSize: plans ? 15 : null,
+                height: plans ? 1.2 : null,
+                fontWeight: plans
+                    ? FontWeight.w600
+                    : selected
                     ? AppTypeTokens.weightUi
                     : AppTypeTokens.weightLabel,
               ),
@@ -184,7 +205,7 @@ class AppFilterPill extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
+    final button = Semantics(
       container: true,
       button: true,
       selected: selected,
@@ -197,16 +218,19 @@ class AppFilterPill extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             customBorder: const StadiumBorder(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-                minWidth: AppSpacing.minTapTarget,
-              ),
-              child: Center(widthFactor: 1, child: visual),
-            ),
+            child: plans
+                ? visual
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.minTapTarget,
+                      minWidth: AppSpacing.minTapTarget,
+                    ),
+                    child: Center(widthFactor: 1, child: visual),
+                  ),
           ),
         ),
       ),
     );
+    return plans ? AppTapArea(child: button) : button;
   }
 }

@@ -83,6 +83,9 @@ class _AuthorLine extends StatelessWidget {
     required this.verified,
     required this.time,
     required this.homeReferenceStyle,
+    this.replyReferenceStyle = false,
+    this.threadReferenceStyle = false,
+    this.threadAuthor = false,
     this.protected = false,
   });
 
@@ -92,16 +95,30 @@ class _AuthorLine extends StatelessWidget {
   final bool protected;
   final String time;
   final bool homeReferenceStyle;
+  final bool replyReferenceStyle;
+  final bool threadReferenceStyle;
+  final bool threadAuthor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final metaStyle = homeReferenceStyle
+    final lightThread =
+        threadReferenceStyle && theme.brightness == Brightness.light;
+    final threadStyle = AppTextStyles.dzBody(theme).copyWith(
+      height: 19 / 15,
+      letterSpacing: 0,
+      color: lightThread ? AppPostDetail.inkLight : null,
+    );
+    final metaStyle = threadReferenceStyle
+        ? threadStyle.copyWith(
+            color: lightThread ? AppPostDetail.mutedLight : muted,
+          )
+        : homeReferenceStyle || replyReferenceStyle
         ? AppTextStyles.dzBody(theme).copyWith(color: muted)
         : theme.textTheme.bodyMedium?.copyWith(color: muted);
     return Row(
-      crossAxisAlignment: homeReferenceStyle
+      crossAxisAlignment: homeReferenceStyle || replyReferenceStyle
           ? CrossAxisAlignment.baseline
           : CrossAxisAlignment.center,
       textBaseline: TextBaseline.alphabetic,
@@ -111,8 +128,49 @@ class _AuthorLine extends StatelessWidget {
           displayName: displayName,
           verified: verified,
           protected: protected,
+          style: threadReferenceStyle
+              ? threadStyle.copyWith(fontWeight: FontWeight.w700)
+              : replyReferenceStyle
+              ? AppTextStyles.dzBody(theme)
+                    .copyWith(fontWeight: FontWeight.w700)
+              : null,
         ),
-        if (handle != null) ...[
+        if (threadAuthor)
+          Container(
+            margin: const EdgeInsetsDirectional.only(start: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: theme.brightness == Brightness.light
+                  ? AppPostDetail.authorFillLight
+                  : theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              'Author',
+              style: AppTextStyles.dzMeta(theme).copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: theme.brightness == Brightness.light
+                    ? AppPostDetail.authorInkLight
+                    : theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        if ((replyReferenceStyle || threadReferenceStyle) &&
+            (handle != null || time.isNotEmpty)) ...[
+          SizedBox(width: threadReferenceStyle ? 6 : AppSpacing.xs),
+          Flexible(
+            child: Text(
+              [
+                if (handle != null) '@$handle',
+                if (time.isNotEmpty) time,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: metaStyle,
+            ),
+          ),
+        ] else if (handle != null) ...[
           SizedBox(width: homeReferenceStyle ? 6 : AppSpacing.xs),
           Flexible(
             child: Text(
@@ -123,7 +181,9 @@ class _AuthorLine extends StatelessWidget {
             ),
           ),
         ],
-        if (time.isNotEmpty) ...[
+        if (!replyReferenceStyle &&
+            !threadReferenceStyle &&
+            time.isNotEmpty) ...[
           Text(' · ', style: metaStyle),
           Text(time, maxLines: 1, style: metaStyle),
         ],

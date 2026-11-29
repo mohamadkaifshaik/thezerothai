@@ -359,32 +359,37 @@ class _ProfileHero extends StatelessWidget {
               ),
             ),
           ],
-          if (website != null || joined != null) ...[
-            // A website link is a 48dp target that centres its text: it needs
-            // no gap above it; the plain Joined row does.
-            SizedBox(height: website != null ? 0 : AppSpacing.xs),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.md,
-              children: [
-                if (website case final site?)
-                  _MetaRow(
-                    icon: Icons.link,
-                    text: site.host,
-                    semanticLabel: 'Website: ${site.host}',
-                    onTap: interactive
-                        ? () => _openWebsite(context, site.uri, onOpenWebsite)
-                        : null,
-                    looksLikeLink: true,
-                    onDark: true,
-                  ),
-                if (joined != null)
-                  _MetaRow(
-                    icon: Icons.calendar_month_outlined,
-                    text: joined!,
-                    onDark: true,
-                  ),
-              ],
+          if (interactive)
+            for (final uri in {
+              ...postLinks(profile.bio),
+              if (website case final site?) site.uri,
+            })
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: PostLinkPreview(
+                  key: ValueKey(uri),
+                  uri: uri,
+                  compact: true,
+                  semanticLabel: website?.uri == uri
+                      ? 'Website: ${website!.host}'
+                      : null,
+                  onTap: () => _openWebsite(context, uri, onOpenWebsite),
+                ),
+              ),
+          if (!interactive)
+            if (website case final site?)
+              _MetaRow(
+                icon: Icons.link,
+                text: site.host,
+                semanticLabel: 'Website: ${site.host}',
+                onDark: true,
+              ),
+          if (joined != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _MetaRow(
+              icon: Icons.calendar_month_outlined,
+              text: joined!,
+              onDark: true,
             ),
           ],
           SizedBox(height: m.phone ? 16 : m.gap),

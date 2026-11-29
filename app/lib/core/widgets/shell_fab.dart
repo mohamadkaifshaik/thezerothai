@@ -14,6 +14,7 @@ class ShellFabAction {
     required this.icon,
     required this.onPressed,
     this.dzIcon,
+    this.dzIconSize = AppIconSize.lg,
   });
 
   final String tooltip;
@@ -22,6 +23,7 @@ class ShellFabAction {
   /// The design's stroke glyph for the button; [icon] stays the Material
   /// fallback (the docked button of the wide layouts).
   final DzIconData? dzIcon;
+  final double dzIconSize;
   final VoidCallback onPressed;
 
   /// Same look; the callback is not compared (a new closure every build).
@@ -29,7 +31,8 @@ class ShellFabAction {
       other != null &&
       other.tooltip == tooltip &&
       other.icon == icon &&
-      other.dzIcon == dzIcon;
+      other.dzIcon == dzIcon &&
+      other.dzIconSize == dzIconSize;
 }
 
 /// The actions pages offer, by the location they belong to. Pages under the

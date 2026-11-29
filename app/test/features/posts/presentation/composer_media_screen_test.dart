@@ -394,24 +394,28 @@ void main() {
     );
   });
 
-  testWidgets('dark mode, text scale 2.0, narrow: no overflow, 48dp targets', (
-    tester,
-  ) async {
-    await open(
-      tester,
-      theme: appDarkTheme,
-      textScale: 2,
-      size: const Size(320, 640),
-    );
-    await addPhotos(tester, List.generate(20, (i) => i.toString()));
+  testWidgets(
+    'dark mode, text scale 2.0, narrow: no overflow with 44dp tools',
+    (tester) async {
+      await open(
+        tester,
+        theme: appDarkTheme,
+        textScale: 2,
+        size: const Size(320, 640),
+      );
+      await addPhotos(tester, List.generate(20, (i) => i.toString()));
 
-    expect(tester.takeException(), isNull);
-    final add = tester.getSize(
-      find.widgetWithIcon(IconButton, Icons.image_outlined),
-    );
-    expect(add.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-    expect(add.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-  });
+      expect(tester.takeException(), isNull);
+      final add = tester.getSize(find.byType(AddPhotoButton));
+      expect(add, const Size.square(44));
+      final tile = find.byType(AttachmentTile).first;
+      expect(tester.getSize(tile), const Size(120, 150));
+      final clip = tester.widget<ClipRRect>(
+        find.descendant(of: tile, matching: find.byType(ClipRRect)).first,
+      );
+      expect(clip.borderRadius, BorderRadius.circular(12));
+    },
+  );
 
   group('alt text editor (W2-10)', () {
     final editor = find.byType(AltTextEditorView);

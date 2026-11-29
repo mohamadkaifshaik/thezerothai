@@ -16,6 +16,7 @@ import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dar
 import 'package:dzeroth/features/posts/presentation/composer_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,7 +143,7 @@ void main() {
         for (final textScale in const [1.0, 2.0]) {
           testWidgets(
             '${size.width.toInt()}x${size.height.toInt()} ${brightness.name} '
-            'text x$textScale: no overflow, 48dp targets, header visible',
+            'text x$textScale: no overflow, header controls fit',
             (tester) async {
               await open(
                 tester,
@@ -156,10 +157,11 @@ void main() {
               expect(tester.takeException(), isNull);
               expect(find.byTooltip('Close'), findsOneWidget);
               expect(find.text('Post'), findsOneWidget);
-              final cancelSize = tester.getSize(
-                find.byTooltip('Close'),
+              final cancelSize = tester.getSize(find.byTooltip('Close'));
+              expect(
+                cancelSize.height,
+                greaterThanOrEqualTo(size.width == 390 ? 44 : 48),
               );
-              expect(cancelSize.height, greaterThanOrEqualTo(48));
               final postSize = tester.getSize(find.byType(AppPillButton));
               expect(postSize.height, greaterThanOrEqualTo(48));
             },
@@ -204,18 +206,35 @@ void main() {
         greaterThan(390 - 32),
       );
     });
+
+    testWidgets('section 5 geometry at the reference phone size', (
+      tester,
+    ) async {
+      await open(tester);
+      final avatar = find.byType(AppAvatar);
+      expect(tester.getSize(avatar), const Size.square(40));
+      expect(tester.getTopLeft(avatar), const Offset(16, 87));
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.style?.fontSize, 18);
+      expect(field.style?.height, closeTo(26 / 18, 0.001));
+      expect(field.decoration?.border, InputBorder.none);
+      expect(
+        tester.getSize(find.byTooltip('Add hashtag')),
+        const Size.square(44),
+      );
+    });
   });
 
   group('empty and data', () {
-    testWidgets('empty: Post disabled, Close enabled, counter 280', (
+    testWidgets('empty: Post disabled, Close enabled, counter 0/280', (
       tester,
     ) async {
       await open(tester);
       expect(post(tester).onPressed, isNull);
       expect(post(tester).busy, isFalse);
       expect(cancel(tester).onPressed, isNotNull);
-      expect(find.text('280'), findsOneWidget);
-      expect(find.text("Start a thought…"), findsOneWidget);
+      expect(find.text('0/280'), findsOneWidget);
+      expect(find.text('What’s your plan?'), findsOneWidget);
     });
 
     testWidgets('typed text enables Post and updates the counter', (
@@ -225,7 +244,29 @@ void main() {
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pump();
       expect(post(tester).onPressed, isNotNull);
-      expect(find.text('275'), findsOneWidget);
+      expect(find.text('5/280'), findsOneWidget);
+    });
+
+    testWidgets('tag and mention shortcuts insert at the selection', (
+      tester,
+    ) async {
+      await open(tester);
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'say hello');
+      final controller = tester.widget<TextField>(field).controller!;
+      controller.selection = const TextSelection(
+        baseOffset: 4,
+        extentOffset: 9,
+      );
+      await tester.tap(find.byTooltip('Add hashtag'));
+      await tester.pump();
+      expect(controller.text, 'say #');
+      expect(controller.selection.extentOffset, 5);
+      await tester.tap(find.byTooltip('Mention someone'));
+      await tester.pump();
+      expect(controller.text, 'say # @');
+      expect(controller.selection.extentOffset, 7);
+      expect(find.text('7/280'), findsOneWidget);
     });
 
     testWidgets('whitespace only keeps Post disabled', (tester) async {
@@ -243,7 +284,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'é' * 280);
       await tester.pump();
-      expect(find.text('0'), findsOneWidget);
+      expect(find.text('280/280'), findsOneWidget);
       expect(post(tester).onPressed, isNotNull);
     });
 
@@ -253,7 +294,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'é' * 281);
       await tester.pump();
-      expect(find.text('-1'), findsOneWidget);
+      expect(find.text('281/280'), findsOneWidget);
       expect(post(tester).onPressed, isNull);
     });
 
@@ -264,7 +305,7 @@ void main() {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'a' * 281);
       await tester.pump();
-      expect(find.text('-1'), findsOneWidget);
+      expect(find.text('281/280'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Characters over the limit: 1'),
         findsOneWidget,
@@ -278,7 +319,7 @@ void main() {
     ) async {
       await open(tester);
       expect(
-        tester.getTopRight(find.text('280')).dx,
+        tester.getTopRight(find.text('0/280')).dx,
         greaterThan(390 - AppSpacing.lg - AppSpacing.md),
       );
     });

@@ -4,7 +4,10 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
+import 'package:dzeroth/features/posts/presentation/composer_screen.dart'
+    show AddPhotoButton;
 import 'package:dzeroth/features/posts/presentation/widgets/composer_extras_buttons.dart';
+import 'package:dzeroth/features/posts/presentation/widgets/schedule_controls.dart';
 import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,9 +44,8 @@ void main() {
   Finder inner(Finder f) =>
       find.descendant(of: f, matching: find.byType(IconButton));
   Finder draftsBtn() => find.widgetWithText(TextButton, 'Drafts');
-  Finder photoBtn() => find.widgetWithIcon(IconButton, Icons.image_outlined);
-  Finder scheduleBtn() =>
-      find.widgetWithIcon(IconButton, Icons.schedule_send_outlined);
+  Finder photoBtn() => inner(find.byType(AddPhotoButton));
+  Finder scheduleBtn() => inner(find.byType(ScheduleButton));
   bool pressable(WidgetTester tester, Finder f) =>
       tester.widget<IconButton>(f).onPressed != null;
 
@@ -109,6 +111,7 @@ void main() {
       );
       expect(pressable(tester, photoBtn()), isTrue);
       expect(pressable(tester, scheduleBtn()), isTrue);
+      await tester.ensureVisible(inner(pollBtn()));
       await tester.tap(inner(pollBtn()));
       await tester.pumpAndSettle();
       expect(pressable(tester, photoBtn()), isFalse);
@@ -126,6 +129,7 @@ void main() {
         features: features,
         drafts: drafts,
       );
+      await tester.ensureVisible(inner(pollBtn()));
       await tester.tap(inner(pollBtn()));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Remove poll'));
@@ -154,6 +158,7 @@ void main() {
         features: flags ?? kW6AllFlags,
       );
       rig.gifSource.next = imageBytes('a');
+      await tester.ensureVisible(inner(gifBtn()));
       await tester.tap(inner(gifBtn()));
       await tester.pumpAndSettle();
       return rig;
@@ -234,6 +239,7 @@ void main() {
         textScale: env.textScale,
       );
       rig.gifSource.next = imageBytes('a');
+      await tester.ensureVisible(inner(gifBtn()));
       await tester.tap(inner(gifBtn()));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'look at this');
@@ -257,6 +263,7 @@ void main() {
         textScale: env.textScale,
       );
       rig.gifSource.next = imageBytes('a');
+      await tester.ensureVisible(inner(gifBtn()));
       await tester.tap(inner(gifBtn()));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '🇮🇳' * 100);

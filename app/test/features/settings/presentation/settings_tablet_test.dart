@@ -191,13 +191,33 @@ void main() {
             expect(findCategoriesPane(), findsNothing);
             expect(find.byType(SettingsList), findsOneWidget);
             final shown = _titles(tester, find.byType(SettingsList));
-            expect(shown, _flatRows);
-            // Regrouped, not changed: the origin/main rows, as a set.
-            expect([...shown]..sort(), [..._legacyFlatRows]..sort());
-            expect([
-              for (final label in _flatLabels)
-                if (find.text(label).evaluate().isNotEmpty) label,
-            ], _flatLabels);
+            if (width < AppBreakpoints.mobile) {
+              expect(shown, [
+                for (final row in _flatRows)
+                  if (row == 'Appearance') ...[
+                    'Dark mode',
+                    'Help & feedback',
+                    row,
+                  ] else if (row != 'Sign out')
+                    row,
+              ]);
+              expect(
+                find.widgetWithText(OutlinedButton, 'Log out'),
+                findsOneWidget,
+              );
+            } else {
+              expect(shown, _flatRows);
+              expect([...shown]..sort(), [..._legacyFlatRows]..sort());
+            }
+            expect(
+              [
+                for (final label in _flatLabels)
+                  if (find.text(label).evaluate().isNotEmpty) label,
+              ],
+              width < AppBreakpoints.mobile
+                  ? _flatLabels.where((label) => label != 'SESSION')
+                  : _flatLabels,
+            );
             expect(find.text('Select a setting'), findsNothing);
             // The legacy column: at most 600 dp.
             expect(

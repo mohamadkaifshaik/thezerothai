@@ -11,14 +11,40 @@ class ConversationRow extends StatelessWidget {
     required this.child,
     this.connectBefore = false,
     this.connectAfter = false,
+    this.threadReferenceStyle = false,
   });
 
   final Widget child;
   final bool connectBefore;
   final bool connectAfter;
+  final bool threadReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    if (threadReferenceStyle) {
+      return Stack(
+        children: [
+          if (connectAfter)
+            PositionedDirectional(
+              start:
+                  AppSpacing.md + (AppThread.avatar - AppThread.railWidth) / 2,
+              top: AppThread.rowTop + AppThread.avatar + AppThread.railGap,
+              bottom: 0,
+              width: AppThread.railWidth,
+              child: ColoredBox(
+                color: light
+                    ? AppThread.rail
+                    : theme.colorScheme.primary.withValues(
+                        alpha: AppOpacity.threadRail,
+                      ),
+              ),
+            ),
+          child,
+        ],
+      );
+    }
     // The middle of the card's avatar column, from its gutter.
     final rail = postCardGutterOf(context) + AppSpacing.minTapTarget / 2 - 1;
     // The design's teal rail: the accent at 35%.

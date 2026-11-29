@@ -21,7 +21,8 @@ import '../../../../shared/format/profile_website.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
-import '../../../../shared/widgets/post/post_card.dart' show launchPostLink;
+import '../../../../shared/widgets/post/post_card.dart'
+    show PostLinkPreview, launchPostLink;
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/graph_list_extra.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
@@ -30,6 +31,7 @@ import '../../../graph/presentation/graph_error_messages.dart';
 import '../../../lists/data/lists_repository.dart';
 import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
+import '../../../posts/domain/post_text_parser.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../shared/widgets/post/post_share_menu.dart';

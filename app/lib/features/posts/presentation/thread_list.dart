@@ -33,6 +33,13 @@ class _ThreadBodyState extends State<_ThreadBody> {
       return focal == null ? kReplyNotAllowedHint : replyNotAllowedHint(focal);
     });
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final phoneThread =
+        compact &&
+        context.select((ThreadCubit c) => c.state.selfThreadLength > 0);
+    // With engagement off, the dock is the only way to start a reply.
+    if (phoneThread && isFeatureEnabled(context, kFeatureEngagement)) {
+      return _ThreadList(replyInComposer: canReply);
+    }
     final composer = _ReplyComposer(
       focusNode: _replyFocus,
       blocked: replyBlocked,
@@ -49,24 +56,34 @@ class _ThreadBodyState extends State<_ThreadBody> {
       child: Column(
         children: [
           Expanded(child: list),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: composer,
-          ),
+          composer,
         ],
       ),
     );
   }
 }
 
-class _ThreadList extends StatelessWidget {
-  const _ThreadList({this.onReply, this.inlineComposer});
+class _ThreadList extends StatefulWidget {
+  const _ThreadList({
+    this.onReply,
+    this.inlineComposer,
+    this.replyInComposer = false,
+  });
+
+  final bool replyInComposer;
 
   /// Reply on the open post; null leaves the default (opens the post).
   final VoidCallback? onReply;
 
   /// The reply composer placed right under the open post (wide screens).
   final Widget? inlineComposer;
+
+  @override
+  State<_ThreadList> createState() => _ThreadListState();
+}
+
+class _ThreadListState extends State<_ThreadList> {
+  bool _topReplies = false;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +131,7 @@ class _ThreadList extends StatelessWidget {
         // the rail; the reply entry and everyone else's replies follow it.
         final selfThread = state.selfThreadLength > 0;
         final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final phoneThread = phone && selfThread;
         final tail = state.selfThreadTail;
         final focalPosition = state.selfThreadLength - tail.length;
         String? position(int index) =>
@@ -135,15 +153,47 @@ class _ThreadList extends StatelessWidget {
             !state.hasMore &&
             viewerUserId != null &&
             viewerUserId == rootAuthorId &&
-            onReply != null &&
+            (widget.onReply != null || widget.replyInComposer) &&
             !replyKnownNotAllowed(last);
         final tailIds = {for (final v in tail) v.post.postId};
-        final replies = tail.isEmpty
-            ? state.visibleReplies
-            : [
-                for (final r in state.visibleReplies)
-                  if (!tailIds.contains(r.post.postId)) r,
-              ];
+        final postAndReplies = phone && !selfThread;
+        final replies = [
+          for (final reply in state.visibleReplies)
+            if (!tailIds.contains(reply.post.postId)) reply,
+        ];
+        if (postAndReplies) {
+          final engagement = _topReplies && engagementEnabled
+              ? context.watch<EngagementCubit?>()?.state
+              : null;
+          int likes(pb.PostView view) {
+            final entry = engagement?.entries[view.post.postId];
+            return entry != null && entry.matches(view)
+                ? entry.likeCount ?? view.post.likeCount.toInt()
+                : view.post.likeCount.toInt();
+          }
+
+          replies.sort((a, b) {
+            if (_topReplies) {
+              final byLikes = likes(b).compareTo(likes(a));
+              if (byLikes != 0) return byLikes;
+            }
+            final byTime = b.post.createdAt.toDateTime().compareTo(
+              a.post.createdAt.toDateTime(),
+            );
+            return byTime == 0
+                ? b.post.postId.compareTo(a.post.postId)
+                : byTime;
+          });
+          // The server returns chronological pages. Read through the cursor
+          // so a newer or higher-ranked reply on a later page can surface.
+          if (state.hasMore &&
+              !state.loadingMore &&
+              state.loadMoreError == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(cubit.loadMore());
+            });
+          }
+        }
         void onRelationship(graph.Relationship r) =>
             cubit.setAuthorHidden(r.userId, hidden: r.blocking || r.muting);
         Future<void> replyTo(pb.PostView view) async {
@@ -176,36 +226,46 @@ class _ThreadList extends StatelessWidget {
                 connectBefore: before,
                 connectAfter: after,
                 threadPosition: threadPosition,
+                threadReferenceStyle: phoneThread,
               )
             : (unavailable
                   ? _Tombstone(key: ValueKey(key))
                   : const SizedBox.shrink());
         final contextSlots = <Widget>[
           if (isReply && !sameContext)
-            slot(
-              state.root,
-              state.rootUnavailable,
-              'root-unavailable',
-              threadPosition: position(focalPosition - 2),
-              after:
-                  state.root != null &&
-                  state.parent?.post.replyToPostId == state.root!.post.postId,
+            _OpenPostHighlight(
+              on: false,
+              phoneThread: phoneThread,
+              child: slot(
+                state.root,
+                state.rootUnavailable,
+                'root-unavailable',
+                threadPosition: position(focalPosition - 2),
+                after:
+                    state.root != null &&
+                    state.parent?.post.replyToPostId == state.root!.post.postId,
+              ),
             ),
           if (isReply)
-            slot(
-              sameContext ? (state.parent ?? state.root) : state.parent,
-              state.parentUnavailable || (sameContext && state.rootUnavailable),
-              'parent-unavailable',
-              threadPosition: position(focalPosition - 1),
-              before:
-                  !sameContext &&
-                  state.root != null &&
-                  state.parent?.post.replyToPostId == state.root!.post.postId,
-              after:
-                  (state.parent ?? (sameContext ? state.root : null))
-                      ?.post
-                      .postId ==
-                  focal.post.replyToPostId,
+            _OpenPostHighlight(
+              on: false,
+              phoneThread: phoneThread,
+              child: slot(
+                sameContext ? (state.parent ?? state.root) : state.parent,
+                state.parentUnavailable ||
+                    (sameContext && state.rootUnavailable),
+                'parent-unavailable',
+                threadPosition: position(focalPosition - 1),
+                before:
+                    !sameContext &&
+                    state.root != null &&
+                    state.parent?.post.replyToPostId == state.root!.post.postId,
+                after:
+                    (state.parent ?? (sameContext ? state.root : null))
+                        ?.post
+                        .postId ==
+                    focal.post.replyToPostId,
+              ),
             ),
         ];
 
@@ -245,7 +305,9 @@ class _ThreadList extends StatelessWidget {
                           // In a self-thread the open post is one of the
                           // chain's cards, told apart by a light tint.
                           on: selfThread,
+                          phoneThread: phoneThread,
                           child: ConversationRow(
+                            threadReferenceStyle: phoneThread,
                             connectBefore:
                                 isReply &&
                                 (state.parent ??
@@ -258,15 +320,21 @@ class _ThreadList extends StatelessWidget {
                               indentBody: true,
                               view: focal,
                               threadPosition: position(focalPosition),
+                              threadReferenceStyle: phoneThread,
                               focal: !selfThread,
+                              postDetailReferenceStyle: postAndReplies,
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
                               reportsEnabled: reportsEnabled,
                               engagementEnabled: engagementEnabled,
-                              // Reply focuses the composer; with replies
-                              // closed there is no composer and no Reply.
-                              showReply: onReply != null,
-                              onReply: onReply,
+                              // The action opens the composer on a phone
+                              // self-thread and focuses it on other layouts.
+                              showReply:
+                                  widget.onReply != null ||
+                                  widget.replyInComposer,
+                              onReply: widget.replyInComposer
+                                  ? () => replyTo(focal)
+                                  : widget.onReply,
                               onDelete: cubit.deletePost,
                               onRelationshipChanged: onRelationship,
                             ),
@@ -274,30 +342,38 @@ class _ThreadList extends StatelessWidget {
                         ),
                       ),
                       for (final (i, view) in tail.indexed)
-                        InkWell(
-                          key: ValueKey('chain-${view.post.postId}'),
-                          onTap: () => context.push(
-                            AppRouter.postPath(view.post.postId),
-                          ),
-                          child: ConversationRow(
-                            connectBefore: true,
-                            connectAfter: i + 1 < tail.length,
-                            child: PostCard(
-                              indentBody: true,
-                              view: view,
-                              threadPosition: position(focalPosition + i + 1),
-                              viewerUserId: viewerUserId,
-                              graphActionsEnabled: graphEnabled,
-                              reportsEnabled: reportsEnabled,
-                              engagementEnabled: engagementEnabled,
-                              moderationControl: replyModeration,
-                              onDelete: cubit.deletePost,
-                              onRelationshipChanged: onRelationship,
-                              onReply: () => replyTo(view),
+                        _OpenPostHighlight(
+                          on: false,
+                          phoneThread: phoneThread,
+                          child: InkWell(
+                            key: ValueKey('chain-${view.post.postId}'),
+                            onTap: () => context.push(
+                              AppRouter.postPath(view.post.postId),
+                            ),
+                            child: ConversationRow(
+                              connectBefore: true,
+                              threadReferenceStyle: phoneThread,
+                              connectAfter: i + 1 < tail.length,
+                              child: PostCard(
+                                indentBody: true,
+                                view: view,
+                                threadPosition: position(focalPosition + i + 1),
+                                threadReferenceStyle: phoneThread,
+                                viewerUserId: viewerUserId,
+                                graphActionsEnabled: graphEnabled,
+                                reportsEnabled: reportsEnabled,
+                                engagementEnabled: engagementEnabled,
+                                moderationControl: replyModeration,
+                                onDelete: cubit.deletePost,
+                                onRelationshipChanged: onRelationship,
+                                onReply: () => replyTo(view),
+                              ),
                             ),
                           ),
                         ),
-                      if (canExtend)
+                      if (canExtend && phoneThread)
+                        _AddToThreadRow(onTap: () => unawaited(replyTo(last)))
+                      else if (canExtend)
                         Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: postCardGutterOf(context),
@@ -310,12 +386,23 @@ class _ThreadList extends StatelessWidget {
                             onPressed: () => unawaited(replyTo(last)),
                           ),
                         ),
-                      if (inlineComposer case final composer?)
+                      if (widget.inlineComposer case final composer?)
                         composer
-                      else if (phone && !selfThread && replies.isNotEmpty)
-                        const _RepliesHeading()
-                      else
-                        const Divider(height: 1),
+                      else if (postAndReplies &&
+                          (replies.isNotEmpty || state.hasMore))
+                        _RepliesHeading(
+                          top: _topReplies,
+                          onToggle: () =>
+                              setState(() => _topReplies = !_topReplies),
+                        )
+                      else if (!postAndReplies &&
+                          (!phoneThread || (!canExtend && replies.isNotEmpty)))
+                        Divider(
+                          height: 1,
+                          color: phoneThread
+                              ? AppPostDetail.rule(context)
+                              : null,
+                        ),
                     ],
                   ),
                 ),
@@ -331,10 +418,12 @@ class _ThreadList extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final view = replies[index];
                     final before =
+                        !postAndReplies &&
                         index > 0 &&
                         view.post.replyToPostId ==
                             replies[index - 1].post.postId;
                     final after =
+                        !postAndReplies &&
                         index + 1 < replies.length &&
                         replies[index + 1].post.replyToPostId ==
                             view.post.postId;
@@ -357,7 +446,8 @@ class _ThreadList extends StatelessWidget {
                             connectBefore: before,
                             connectAfter: after,
                             child: PostCard(
-                              indentBody: before || after,
+                              indentBody: postAndReplies || before || after,
+                              replyReferenceStyle: postAndReplies,
                               view: view,
                               threadAuthor:
                                   rootAuthorId != null &&
@@ -374,7 +464,13 @@ class _ThreadList extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (!after) const Divider(height: 1),
+                        if (!after)
+                          Divider(
+                            height: 1,
+                            color: postAndReplies
+                                ? AppPostDetail.rule(context)
+                                : null,
+                          ),
                       ],
                     );
                   },
@@ -383,7 +479,7 @@ class _ThreadList extends StatelessWidget {
                   child: _Footer(
                     state: state,
                     // The chain's own replies are the conversation so far.
-                    empty: replies.isEmpty && tail.isEmpty,
+                    empty: replies.isEmpty && !selfThread,
                   ),
                 ),
                 const ShellBottomInsetSliver(),
@@ -397,13 +493,18 @@ class _ThreadList extends StatelessWidget {
 }
 
 class _RepliesHeading extends StatelessWidget {
-  const _RepliesHeading();
+  const _RepliesHeading({required this.top, required this.onToggle});
+
+  final bool top;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ColoredBox(
-      color: theme.colorScheme.surfaceContainer,
+      color: theme.brightness == Brightness.light
+          ? AppPostDetail.repliesBackgroundLight
+          : theme.colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -411,9 +512,41 @@ class _RepliesHeading extends StatelessWidget {
         ),
         child: SizedBox(
           width: double.infinity,
-          child: Semantics(
-            header: true,
-            child: Text('Replies', style: AppTextStyles.dzButtonS(theme)),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('Replies', style: AppTextStyles.dzButtonS(theme)),
+              ),
+              OutlinedButton(
+                onPressed: onToggle,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: theme.brightness == Brightness.light
+                      ? AppPalette.white
+                      : theme.colorScheme.surface,
+                  foregroundColor: theme.colorScheme.onSurface,
+                  side: BorderSide(color: AppPostDetail.controlBorder(context)),
+                  shape: const StadiumBorder(),
+                  textStyle: AppTextStyles.dzMeta(theme)
+                      .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(top ? 'Top' : 'Newest'),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.keyboard_arrow_down, size: 14),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

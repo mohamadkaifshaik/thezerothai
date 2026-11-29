@@ -147,9 +147,12 @@ void main() {
             flags: {...kSettingsTabletFlags, ...extra},
             notifications: notifications,
           );
-          expect(_row('Notifications'), shown ? findsOneWidget : findsNothing);
+          final entry = _row(
+            width < 600 ? 'Push notifications' : 'Notifications',
+          );
+          expect(entry, shown ? findsOneWidget : findsNothing);
           if (shown) {
-            final row = tester.widget<SettingsRow>(_row('Notifications'));
+            final row = tester.widget<SettingsRow>(entry);
             // The flat row and the tablet category say the same.
             expect(row.subtitle, 'Mentions, followers');
           }
@@ -169,7 +172,7 @@ void main() {
         notifications: notifications,
       );
       expect(
-        tester.widget<SettingsRow>(_row('Notifications')).subtitle,
+        tester.widget<SettingsRow>(_row('Push notifications')).subtitle,
         'Plans, mentions, followers',
       );
     });
@@ -190,7 +193,7 @@ void main() {
         },
         notifications: notifications,
       );
-      await _tap(tester, _row('Notifications'));
+      await _tap(tester, _row('Push notifications'));
       expect(rig.uri.path, AppRouter.notificationSettingsPath);
       expect(find.text('Notifications'), findsOneWidget);
       final switches = {
@@ -974,8 +977,8 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      expect(find.text('Notifications'), findsOneWidget);
-      expect(_row('Notifications'), findsOneWidget);
+      expect(find.text('NOTIFICATIONS'), findsNothing);
+      expect(_row('Push notifications'), findsOneWidget);
     });
   });
 }

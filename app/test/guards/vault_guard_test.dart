@@ -54,8 +54,12 @@ const List<String> _vaultPrivate = [
 
 /// The only code outside lib/core/vault/ that may mention a destructive
 /// operation: bootstrap passes the production wipers into the session as
-/// tear-offs. Exact fragments; any other reference there still fails.
+/// tear-offs. The link-preview exception closes a network socket.
+/// Exact fragments; any other reference there still fails.
 const Map<String, List<String>> _destructiveWiring = {
+  'lib/shared/widgets/post/link_preview_client_io.dart': [
+    'connection?.destroy();',
+  ],
   'lib/app/bootstrap.dart': [
     'wipeVaultFile: vault_open.wipeVaultFileForAlias,',
     'deleteVaultKey: deleteVaultKeyForAlias,',

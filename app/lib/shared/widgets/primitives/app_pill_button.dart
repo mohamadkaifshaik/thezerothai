@@ -27,6 +27,8 @@ enum AppButtonVariant {
 /// The height of an [AppPillButton] (dz.css `.btn` and `.btn.lg`).
 enum AppButtonSize {
   regular(AppSpacing.minTapTarget),
+  composeHeader(40),
+  replyDock(44),
   large(52);
 
   const AppButtonSize(this.height);
@@ -94,11 +96,20 @@ class AppPillButton extends StatelessWidget {
     final radius = BorderRadius.circular(AppRadius.pill);
     final look = _resolve(theme, colors, enabled);
     final labelColor = look.label;
-    final pillHeight = compact ? AppSize.pillCompact : size.height;
+    final replyDock = size == AppButtonSize.replyDock;
+    final composeHeader = size == AppButtonSize.composeHeader;
+    final pillHeight = compact && !replyDock && !composeHeader
+        ? AppSize.pillCompact
+        : size.height;
     final borderInset = look.border == null ? 0.0 : 2 * _borderWidth;
     final textStyle = theme.textTheme.labelLarge?.copyWith(
       color: labelColor,
-      fontSize: size == AppButtonSize.large && !compact ? 16 : null,
+      fontSize: replyDock || composeHeader
+          ? 15
+          : size == AppButtonSize.large && !compact
+          ? 16
+          : null,
+      fontWeight: replyDock || composeHeader ? FontWeight.w700 : null,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A compact pill is centred (and shrinks) inside its 48dp tap box, and a
@@ -152,7 +163,11 @@ class AppPillButton extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: variant == AppButtonVariant.text
+                      horizontal: replyDock
+                          ? 18
+                          : composeHeader
+                          ? 20
+                          : variant == AppButtonVariant.text
                           ? AppSpacing.sm
                           : compact
                           ? AppSpacing.md
@@ -201,6 +216,19 @@ class AppPillButton extends StatelessWidget {
   }
 
   _ButtonLook _resolve(ThemeData theme, AppColors colors, bool enabled) {
+    if ((size == AppButtonSize.replyDock ||
+            size == AppButtonSize.composeHeader) &&
+        theme.brightness == Brightness.light) {
+      return enabled
+          ? const _ButtonLook(
+              fill: AppPostDetail.inkLight,
+              label: AppPalette.white,
+            )
+          : const _ButtonLook(
+              fill: AppPostDetail.disabledLight,
+              label: AppPostDetail.mutedLight,
+            );
+    }
     final disabled = _ButtonLook(
       fill: colors.disabledPillFill,
       label: colors.disabledPillLabel,

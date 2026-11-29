@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'article_preview_card.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../features/posts/domain/post_text_parser.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../format/relative_time.dart';
 import '../primitives/app_avatar.dart';
 import 'poll_card.dart';
+import 'post_card_link_preview.dart';
 import 'post_media.dart';
 import 'protected_post_box.dart';
 import 'unavailable_post_box.dart';
@@ -45,6 +47,7 @@ class EmbeddedPostCard extends StatelessWidget {
     this.onTap,
     this.now,
     this.maxTextLines = 6,
+    this.showLinkPreviews = false,
   });
 
   final pb.EmbeddedPost embedded;
@@ -52,6 +55,7 @@ class EmbeddedPostCard extends StatelessWidget {
   final VoidCallback? onTap;
   final DateTime? now;
   final int maxTextLines;
+  final bool showLinkPreviews;
 
   static String placeholderMessage(EmbedPlaceholder placeholder) {
     return switch (placeholder) {
@@ -139,6 +143,11 @@ class EmbeddedPostCard extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
               ),
             ],
+            if (showLinkPreviews)
+              for (final uri in postLinks(embedded.text)) ...[
+                const SizedBox(height: AppSpacing.sm),
+                PostLinkPreview(key: ValueKey(uri), uri: uri, compact: true),
+              ],
             if (embedded.media.isNotEmpty && !embedded.hasArticle()) ...[
               const SizedBox(height: AppSpacing.sm),
               PostMedia(

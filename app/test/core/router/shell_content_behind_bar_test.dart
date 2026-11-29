@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
+import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +34,11 @@ void expectPageHeight(WidgetTester tester, {required bool hasBar}) {
         .descendant(of: of, matching: find.byWidget(e.widget))
         .evaluate()
         .isNotEmpty;
-    if (under(bar) || under(find.byType(AppBar))) continue;
+    if (under(bar) ||
+        under(find.byType(AppBar)) ||
+        under(find.byType(AppTopBar))) {
+      continue;
+    }
     final padding = find
         .descendant(of: find.byWidget(e.widget), matching: find.byType(Padding))
         .first
