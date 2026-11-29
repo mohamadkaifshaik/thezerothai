@@ -2182,10 +2182,28 @@ abstract final class AppMessagesLayout {
   static const double pendingOpacity = 0.6;
 }
 
-/// Communities geometry per screen size (dp), from the dzeroth-mobile, tablet
-/// and desktop Communities, Community, CommunityMembers, ModLog and
-/// CreateCommunity mocks (dz.css `.card.row`, `.hero`, `.bar`). Colours come
-/// from the theme, gradients from [AppGradients].
+/// Geometry and colors of Screen 21, the phone Communities directory.
+abstract final class AppCommunitiesPhone {
+  static const headerHeight = 77.0;
+  static const cardWidth = 170.0;
+  static const cardHeight = 139.0;
+  static const inset = 14.0;
+  static const cardGap = 10.0;
+  static const sectionGap = 22.0;
+  static const tile = 44.0;
+  static const tileRadius = 14.0;
+  static const searchShadow = Color(0x1A0D1528);
+  static const tealTile = (AppThread.highlight, AppPalette.tealText);
+  static const navyTile = (AppPalette.navy, AppPalette.tealElectric);
+  static const blueTile = (Color(0xFFE2EFFB), Color(0xFF1D4ED8));
+  static const greenTile = (Color(0xFFDDF0DA), Color(0xFF2B8A3E));
+  static const amberTile = (
+    AppPalette.planOverviewLight,
+    AppPalette.amberOnLight,
+  );
+}
+
+/// Communities geometry from the directory and detail mocks.
 abstract final class AppCommunitiesLayout {
   // Directory card: the phone's 52 dp tile, the tablet / desktop's 64 dp.
   static const double cardTilePhone = 52;

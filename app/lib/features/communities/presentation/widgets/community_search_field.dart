@@ -30,6 +30,7 @@ class CommunitySearchField extends StatelessWidget {
     this.label,
     this.helperFor,
     this.controller,
+    this.focusNode,
     this.onChanged,
     this.margin = const EdgeInsets.only(bottom: AppSpacing.md),
   });
@@ -42,6 +43,7 @@ class CommunitySearchField extends StatelessWidget {
   /// A helper line under the field for its current text (null: none).
   final String? Function(String text)? helperFor;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
   final EdgeInsetsGeometry margin;
 
@@ -59,6 +61,7 @@ class CommunitySearchField extends StatelessWidget {
       label: label ?? hint,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         enabled: controller != null,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,

@@ -58,6 +58,7 @@ void main() {
         rig.server.directory = _directoryOf(50);
         await rig.pump(tester, width: w);
         await showExploreTab(tester);
+        await openCommunitiesSearch(tester);
         await tester.enterText(_field(_communitiesHint), 'zzz');
         await tester.pumpAndSettle();
         expect(
@@ -73,6 +74,7 @@ void main() {
       rig.server.directory = _directoryOf(49);
       await rig.pump(tester, width: 360);
       await showExploreTab(tester);
+      await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'zzz');
       await tester.pumpAndSettle();
       expect(find.text('No Communities match.'), findsOneWidget);
@@ -91,17 +93,7 @@ void main() {
 
     for (final w in <double>[320, 360]) {
       for (final scale in <double>[1.3, 2.0]) {
-        testWidgets('$w x$scale: Communities and Members (moderator)', (
-          tester,
-        ) async {
-          final rig = CommunitiesTabletRig();
-          rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-          await rig.pump(tester, width: w, height: 900, textScale: scale);
-          var labels = tabLabels(tester);
-          expect(labels, hasLength(2));
-          for (final p in labels) {
-            expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
-          }
+        testWidgets('$w x$scale: Members (moderator)', (tester) async {
           final members = CommunitiesTabletRig();
           members.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
           await members.pump(
@@ -111,7 +103,7 @@ void main() {
             height: 900,
             textScale: scale,
           );
-          labels = tabLabels(tester);
+          final labels = tabLabels(tester);
           expect(labels, hasLength(3));
           for (final p in labels) {
             expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
@@ -253,6 +245,7 @@ void main() {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 360);
       await showExploreTab(tester);
+      await openCommunitiesSearch(tester);
       await tester.enterText(_field(_communitiesHint), 'club');
       await tester.pumpAndSettle();
       final line = find.text('2 Communities match "club"');
@@ -266,10 +259,10 @@ void main() {
   });
 
   group('9. a match in the other tab', () {
-    testWidgets('360: none in My communities, one in Explore: "See 1 in '
+    testWidgets('744: none in My communities, one in Explore: "See 1 in '
         'Explore" (48 dp) switches tabs', (tester) async {
       final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 360);
+      await rig.pump(tester, width: 744);
       await tester.enterText(_field(_communitiesHint), 'book');
       await tester.pumpAndSettle();
       final see = find.text('See 1 in Explore');
@@ -287,7 +280,7 @@ void main() {
 
     testWidgets('no button when the other tab has none either', (tester) async {
       final rig = CommunitiesTabletRig();
-      await rig.pump(tester, width: 360);
+      await rig.pump(tester, width: 744);
       await tester.enterText(_field(_communitiesHint), 'zzz');
       await tester.pumpAndSettle();
       expect(find.textContaining('See '), findsNothing);
@@ -409,7 +402,7 @@ void main() {
         find.descendant(of: row, matching: find.text('Book club')),
       );
       final join = tester.getRect(
-        find.descendant(of: row, matching: find.byType(CommunityJoinControl)),
+        find.descendant(of: row, matching: find.text('Join')),
       );
       expect(join.top, greaterThanOrEqualTo(name.bottom));
       expect(tester.takeException(), isNull);

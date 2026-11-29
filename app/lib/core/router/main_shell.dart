@@ -314,7 +314,7 @@ class MainShell extends StatelessWidget {
   }
 
   /// The phone's floating button at [location]: Home's New post, else the
-  /// action the page offers (Plans, Messages, Lists, Communities, a
+  /// action the page offers (Plans, Messages, Lists, a
   /// community), else none (Profile, Explore, Notifications...).
   ShellFabAction? _fabAt(
     BuildContext context, {

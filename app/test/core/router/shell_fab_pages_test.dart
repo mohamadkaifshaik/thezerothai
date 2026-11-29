@@ -11,8 +11,8 @@ import '../../support/plans_tablet_rig.dart';
 import '../../support/profile_tablet_rig.dart';
 
 // The phone's floating button follows the page (final polish 6a): Plans
-// starts a plan, Lists creates a List, Communities creates a community, a
-// community posts there; a profile, a community's members and the create
+// starts a plan, Lists creates a List, and a community posts there.
+// The Communities directory has a Create card. A profile, a community's members and the create
 // form have none. Home's New post and Messages' New message are covered by
 // main_shell_layout_test and conversations_screen_test. Each page runs
 // through the real MainShell in its real ShellRoute, at 390 dp.
@@ -50,12 +50,12 @@ void main() {
     expect(find.byTooltip('Create a new List'), findsOneWidget);
   });
 
-  testWidgets('Communities: Create a community', (tester) async {
+  testWidgets('Communities: Create is available in the page', (tester) async {
     final rig = CommunitiesTabletRig();
     await rig.pump(tester, width: _phone);
 
-    expect(_fabTooltip(tester), 'Create a community');
-    expect(find.byTooltip('Create a community'), findsOneWidget);
+    expect(_fabTooltip(tester), isNull);
+    expect(find.text('Create a community'), findsOneWidget);
   });
 
   testWidgets('a community: Post in that community', (tester) async {
@@ -88,15 +88,13 @@ void main() {
   ) async {
     final rig = CommunitiesTabletRig();
     await rig.pump(tester, width: _phone);
-    expect(_fabTooltip(tester), 'Create a community');
+    expect(_fabTooltip(tester), isNull);
 
     unawaited(rig.router.push(AppRouter.communityPath(kRigCommunityId)));
     await tester.pumpAndSettle();
     expect(_fabTooltip(tester), startsWith('Post in '));
 
-    unawaited(
-      rig.router.push(AppRouter.communityMembersPath(kRigCommunityId)),
-    );
+    unawaited(rig.router.push(AppRouter.communityMembersPath(kRigCommunityId)));
     await tester.pumpAndSettle();
     expect(_fabTooltip(tester), isNull);
 

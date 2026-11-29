@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_cover_band.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_hero.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
@@ -87,17 +88,21 @@ void main() {
 
     group('$name (${size.width.toInt()} dp)', () {
       group('Communities', () {
-        testWidgets('the look: Back and 52 dp tiles on a phone, neither from '
-            '600 dp (64 dp tiles); the Joined pill on every row', (
-          tester,
-        ) async {
+        testWidgets('the look: joined cards on phones, tabbed rows with '
+            'Joined pills at wider widths', (tester) async {
           await _open(tester, _pages['communities']!, size);
           expect(find.byTooltip('Back'), phone ? findsOneWidget : findsNothing);
           final row = find.byKey(const ValueKey('mine-$kRigCommunityId'));
+          if (phone) {
+            expect(tester.widget(row), isA<JoinedCommunityCard>());
+            expect(tester.getSize(row), const Size(170, 139));
+            expect(find.text('EXPLORE'), findsOneWidget);
+            return;
+          }
           final tile = tester.getSize(
             find.descendant(of: row, matching: find.byType(AppTileIcon)),
           );
-          expect(tile, Size.square(phone ? 52 : 64));
+          expect(tile, const Size.square(64));
           expect(
             find.descendant(of: row, matching: find.byType(AppPillButton)),
             findsOneWidget,
@@ -111,12 +116,21 @@ void main() {
         testWidgets('Create opens the form; a row opens the community; '
             'Explore lists the directory', (tester) async {
           final rig = await _open(tester, _pages['communities']!, size);
-          await tester.tap(find.byTooltip('Create a community'));
+          await tester.tap(
+            phone
+                ? find.byType(CreateCommunityCard)
+                : find.byTooltip('Create a community'),
+          );
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.communityNewPath);
           rig.router.pop();
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Chess club'));
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(const ValueKey('mine-$kRigCommunityId')),
+              matching: find.text('Chess club'),
+            ),
+          );
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.communityPath(kRigCommunityId));
           rig.router.pop();

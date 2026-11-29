@@ -9,6 +9,7 @@ import 'package:dzeroth/core/widgets/app_error_view.dart'
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
+import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_header.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_join_control.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_preview.dart';
@@ -18,7 +19,6 @@ import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,7 +66,7 @@ List<pb.Community> _directoryOf(int n) => [
 void main() {
   group('Communities: F23 tabs and F37 filter, per width', () {
     // The tablet layout has no side pane: bands A and B draw the same page.
-    for (final w in _widths) {
+    for (final w in _widths.where((w) => w >= AppBreakpoints.mobile)) {
       testWidgets('$w: the filter, then My communities / Explore tabs', (
         tester,
       ) async {
@@ -104,6 +104,7 @@ void main() {
       ) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: w);
+        await openCommunitiesSearch(tester);
         await tester.enterText(_field(kSearchCommunitiesHint), 'BOOK');
         await tester.pumpAndSettle();
         // My communities holds only Chess club: nothing matches, and the
@@ -175,6 +176,7 @@ void main() {
                 : ({...kCommunitiesTabletFlags}..remove('search')),
           );
           await showExploreTab(tester);
+          await openCommunitiesSearch(tester);
           await tester.enterText(_field(kSearchCommunitiesHint), 'zzz');
           await tester.pumpAndSettle();
           expect(find.text(kNoLoadedCommunitiesMatch), findsOneWidget);
@@ -191,6 +193,7 @@ void main() {
         rig.server.directory = _directoryOf(49);
         await rig.pump(tester, width: 360);
         await showExploreTab(tester);
+        await openCommunitiesSearch(tester);
         await tester.enterText(_field(kSearchCommunitiesHint), 'zzz');
         await tester.pumpAndSettle();
         expect(find.text(kNoCommunitiesMatch), findsOneWidget);
@@ -226,7 +229,7 @@ void main() {
   });
 
   group('Communities: the card rows (R10)', () {
-    testWidgets('inline rows are cards with the description; an empty '
+    testWidgets('phone rows show the description; an empty '
         'description draws and says nothing', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
@@ -237,21 +240,17 @@ void main() {
       await rig.pump(tester, width: 360);
       await showExploreTab(tester);
       final book = find.byKey(const ValueKey('explore-78'));
-      final running = find.byKey(const ValueKey('explore-79'));
-      expect(
-        find.descendant(of: book, matching: find.byType(AppCard)),
-        findsOneWidget,
-      );
+      expect(book, findsOneWidget);
+      expect(tester.widget(book), isA<ExploreCommunityRow>());
       expect(
         find.descendant(of: book, matching: find.text('Novels')),
         findsOne,
       );
-      expect(find.bySemanticsLabel('Book club, Novels, 2 members'), findsOne);
-      expect(find.bySemanticsLabel('Running, 2 members'), findsOneWidget);
-      final tile = tester.getSize(
-        find.descendant(of: running, matching: find.byType(AppTileIcon)),
+      expect(find.bySemanticsLabel('Book club, 2 members, Novels'), findsOne);
+      expect(
+        find.bySemanticsLabel('Running, 2 members · Sports'),
+        findsOneWidget,
       );
-      expect(tile, const Size.square(AppCommunitiesLayout.cardTilePhone));
       handle.dispose();
     });
 
@@ -281,10 +280,10 @@ void main() {
         find.descendant(of: row, matching: find.text('Book club')),
       );
       final join = tester.getRect(
-        find.descendant(of: row, matching: find.byType(CommunityJoinControl)),
+        find.descendant(of: row, matching: find.text('Join')),
       );
       expect(join.top, greaterThan(name.bottom));
-      expect(join.left, closeTo(name.left, 1));
+      expect(join.right, closeTo(tester.getRect(row).right - 17, 1));
     });
 
     testWidgets('text scale 1.3 at 744: the pill stays beside the name', (
@@ -338,14 +337,11 @@ void main() {
           expect(tester.takeException(), isNull);
           await showExploreTab(tester);
           expect(tester.takeException(), isNull);
-          for (final pill in find.byType(AppPillButton).evaluate()) {
-            final text = find.descendant(
-              of: find.byWidget(pill.widget),
-              matching: find.byType(Text),
+          for (final pill in find.text('Join').evaluate()) {
+            expect(
+              (pill.widget as Text).overflow,
+              isNot(TextOverflow.ellipsis),
             );
-            for (final t in text.evaluate()) {
-              expect((t.widget as Text).overflow, isNot(TextOverflow.ellipsis));
-            }
           }
         });
       }
@@ -878,6 +874,7 @@ void main() {
       );
       final communities = CommunitiesTabletRig();
       await communities.pump(tester, width: 360);
+      await openCommunitiesSearch(tester);
       await tester.enterText(_field(kSearchCommunitiesHint), 'chess');
       await tester.pumpAndSettle();
       expect(

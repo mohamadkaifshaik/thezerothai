@@ -72,6 +72,43 @@ List<pb.Community> filterCommunities(List<pb.Community> list, String query) {
   ];
 }
 
+/// Local topic filters over directory copy. Communities can match several
+/// topics, and entries without a match still appear in For you.
+enum CommunityTopic {
+  forYou('For you', ''),
+  sports(
+    'Sports',
+    r'sports?|running|runners?|runs?|races?|fitness|football|cricket|basketball|cycling|tennis',
+  ),
+  tech(
+    'Tech',
+    r'tech(?:nology)?|flutter|software|developers?|programming|coding|apps?',
+  ),
+  food('Food', r'food(?:ie[s]?)?|cooking|baking|recipes?|restaurants?|cuisine'),
+  art(
+    'Art',
+    r'arts?|sketch(?:es|ing)?|draw(?:ing)?|paint(?:ing)?|illustration|photography|sculpture',
+  );
+
+  const CommunityTopic(this.label, this._terms);
+
+  final String label;
+  final String _terms;
+
+  static final _patterns = {
+    for (final topic in values.skip(1))
+      topic: RegExp('\\b(?:${topic._terms})\\b', caseSensitive: false),
+  };
+
+  bool matches(pb.Community community) =>
+      _patterns[this]?.hasMatch('${community.name} ${community.description}') ??
+      true;
+
+  static CommunityTopic of(pb.Community community) => values
+      .skip(1)
+      .firstWhere((topic) => topic.matches(community), orElse: () => forYou);
+}
+
 /// Whether a loaded list of [count] rows may be missing rows (a next page,
 /// or the Stage 0 cap reached): then "nothing matches" is not a fact.
 bool communitiesMayBeCut({required int count, required bool hasMore}) =>

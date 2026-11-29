@@ -6,6 +6,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_icon_button.dart';
@@ -17,12 +18,11 @@ import '../domain/community_search.dart';
 import 'bloc/communities_cubit.dart';
 import 'bloc/communities_state.dart';
 import 'communities_error_messages.dart';
+import 'widgets/communities_phone.dart';
 import 'widgets/community_join_control.dart';
 import 'widgets/community_row.dart';
 import 'widgets/community_search_field.dart';
 import 'widgets/community_tabs.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell_fab.dart';
 
 /// The first tab (F23).
 const kMyCommunitiesTitle = 'My communities';
@@ -52,13 +52,12 @@ String communitiesMatchLine(int n, String query) => n == 1
 /// - 1 `ListMyCommunities` + 1 `ListCommunities` per open ([CommunitiesCubit]);
 ///   each list loads, fails and retries on its own. Both load on open,
 ///   whichever tab shows.
-/// - The filter, then the "My communities" / "Explore" tabs (F23), at every
-///   width. Tablet and desktop lead with the title alone (a rail destination
-///   has no Back).
+/// - Phones show both sections on one page and open the filter from the
+///   header. Tablet and desktop use the tabbed directory.
 /// - The filter (F37 v1) narrows both loaded lists by name and description,
 ///   with no call. Over a list that may be cut short (50 rows, or a next
 ///   page) it never says that nothing exists.
-/// - Create ("Create a community", the header action) only when the
+/// - Create ("Create a community") only when the
 ///   server's `can_create` is true; it fails closed while loading or after an
 ///   error.
 /// - Join is optimistic ("Joined" at once) and rolls back with a snackbar.
@@ -82,7 +81,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
   /// The filter's text (F37); the page rebuilds on it.
   final _query = TextEditingController();
+  final _searchFocus = FocusNode();
   String _shownQuery = '';
+  bool _searchOpen = false;
+  CommunityTopic _topic = CommunityTopic.forYou;
 
   _Tab _tab = _Tab.mine;
 
@@ -102,6 +104,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     _query
       ..removeListener(_onQuery)
       ..dispose();
+    _searchFocus.dispose();
     _cubit.close();
     super.dispose();
   }
@@ -122,100 +125,101 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
       ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
   }
 
+  void _toggleSearch() {
+    setState(() => _searchOpen = !_showSearch);
+    if (_searchOpen) {
+      _searchFocus.requestFocus();
+    } else {
+      _searchFocus.unfocus();
+      _query.clear();
+    }
+  }
+
+  bool get _showSearch => _searchOpen || _shownQuery.isNotEmpty;
+
+  void _open(pb.Community community) =>
+      context.push(AppRouter.communityPath(community.communityId));
+
+  void _create() => context.push(AppRouter.communityNewPath);
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     return Scaffold(
       body: SafeArea(
-        // The floating bar overlays the page: the scroll view runs behind it
-        // and ends with the bar's inset (ShellBottomInsetSliver).
-        bottom: false,
+        bottom: !wide,
         child: AppMainColumn(
           child: BlocBuilder<CommunitiesCubit, CommunitiesState>(
             bloc: _cubit,
             builder: (context, state) {
-              return ShellFab(
-                // The phone's floating button creates a community.
-                action: state.canCreate
-                    ? ShellFabAction(
-                        tooltip: 'Create a community',
-                        icon: Icons.add,
-                        onPressed: () =>
-                            context.push(AppRouter.communityNewPath),
-                      )
-                    : null,
-                child: Column(
-                  children: [
-                    AppBackHeader(
-                      title: 'Communities',
-                      onBack: _back,
-                      // Tablet and desktop: the rail is the way out.
-                      leading: wide
-                          ? const SizedBox(width: AppSpacing.sm)
-                          : null,
-                      actions: [
-                        // A phone: the floating button creates instead.
-                        if (state.canCreate && !shellFabCovers(context))
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              end: AppSpacing.sm,
-                            ),
-                            child: AppIconButton(
-                              tooltip: 'Create a community',
-                              icon: Icons.add,
-                              raised: true,
-                              onPressed: () =>
-                                  context.push(AppRouter.communityNewPath),
+              if (!wide) return _phone(state);
+              return Column(
+                children: [
+                  AppBackHeader(
+                    title: 'Communities',
+                    onBack: _back,
+                    // The rail is the way out.
+                    leading: const SizedBox(width: AppSpacing.sm),
+                    actions: [
+                      if (state.canCreate)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.sm,
+                          ),
+                          child: AppIconButton(
+                            tooltip: 'Create a community',
+                            icon: Icons.add,
+                            raised: true,
+                            onPressed: _create,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _cubit.load,
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.smd,
+                                AppSpacing.md,
+                                AppSpacing.xs,
+                              ),
+                              child: CommunitySearchField(
+                                hint: kSearchCommunitiesHint,
+                                controller: _query,
+                                margin: EdgeInsets.zero,
+                              ),
                             ),
                           ),
-                      ],
-                    ),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _cubit.load,
-                        child: CustomScrollView(
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.md,
-                                  AppSpacing.smd,
-                                  AppSpacing.md,
-                                  AppSpacing.xs,
-                                ),
-                                child: CommunitySearchField(
-                                  hint: kSearchCommunitiesHint,
-                                  controller: _query,
-                                  margin: EdgeInsets.zero,
-                                ),
-                              ),
+                          SliverToBoxAdapter(
+                            child: CommunityTabBar(
+                              labels: const [kMyCommunitiesTitle, 'Explore'],
+                              selectedIndex: _tab.index,
+                              semanticLabel: 'Community lists',
+                              onChanged: (i) =>
+                                  setState(() => _tab = _Tab.values[i]),
                             ),
-                            SliverToBoxAdapter(
-                              child: CommunityTabBar(
-                                labels: const [kMyCommunitiesTitle, 'Explore'],
-                                selectedIndex: _tab.index,
-                                semanticLabel: 'Community lists',
-                                onChanged: (i) =>
-                                    setState(() => _tab = _Tab.values[i]),
-                              ),
-                            ),
-                            const SliverToBoxAdapter(
-                              child: SizedBox(height: AppSpacing.sm),
-                            ),
-                            if (_tab == _Tab.mine)
-                              ..._mine(context, state, wide: wide)
-                            else
-                              ..._directory(context, state, wide: wide),
-                            const SliverToBoxAdapter(
-                              child: SizedBox(height: AppSpacing.lg),
-                            ),
-                            const ShellBottomInsetSliver(),
-                          ],
-                        ),
+                          ),
+                          const SliverToBoxAdapter(
+                            child: SizedBox(height: AppSpacing.sm),
+                          ),
+                          if (_tab == _Tab.mine)
+                            ..._mine(context, state, wide: wide)
+                          else
+                            ..._directory(context, state, wide: wide),
+                          const SliverToBoxAdapter(
+                            child: SizedBox(height: AppSpacing.lg),
+                          ),
+                          const ShellBottomInsetSliver(),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               );
             },
           ),
@@ -223,6 +227,195 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
       ),
     );
   }
+
+  Widget _phone(CommunitiesState state) {
+    final mine = filterCommunities(state.mine, _shownQuery);
+    final directory = filterCommunities(
+      state.directory,
+      _shownQuery,
+    ).where(_topic.matches).toList();
+    const horizontal = EdgeInsets.symmetric(horizontal: AppSpacing.md);
+    return Column(
+      children: [
+        CommunitiesPhoneHeader(
+          onBack: _back,
+          onSearch: _toggleSearch,
+          searching: _showSearch,
+        ),
+        if (_showSearch)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: CommunitySearchField(
+              hint: kSearchCommunitiesHint,
+              controller: _query,
+              focusNode: _searchFocus,
+              margin: EdgeInsets.zero,
+            ),
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _cubit.load,
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16, 14, 16, 10),
+                    child: CommunitiesPhoneHeading(kMyCommunitiesTitle),
+                  ),
+                ),
+                SliverToBoxAdapter(child: _phoneMine(state, mine)),
+                if (state.canCreate)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: CreateCommunityCard(onTap: _create),
+                    ),
+                  ),
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      AppCommunitiesPhone.sectionGap,
+                      16,
+                      AppCommunitiesPhone.cardGap - 4,
+                    ),
+                    child: CommunitiesPhoneHeading('Explore'),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: horizontal,
+                    child: Row(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        for (final topic in CommunityTopic.values)
+                          CommunityTopicPill(
+                            topic: topic,
+                            selected: _topic == topic,
+                            onTap: () => setState(() => _topic = topic),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (state.directoryStatus == CommunitiesLoad.ready &&
+                    directory.isNotEmpty) ...[
+                  if (_shownQuery.trim().isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: _CountLine(
+                        communitiesMatchLine(directory.length, _shownQuery),
+                      ),
+                    ),
+                  SliverPadding(
+                    padding: horizontal,
+                    sliver: SliverList.builder(
+                      itemCount: directory.length,
+                      itemBuilder: (context, index) {
+                        final community = directory[index];
+                        return ExploreCommunityRow(
+                          key: ValueKey('explore-${community.communityId}'),
+                          community: community,
+                          topic: _topic == CommunityTopic.forYou
+                              ? CommunityTopic.of(community)
+                              : _topic,
+                          joinState: _joinState(state, community),
+                          onTap: () => _open(community),
+                          onJoin: () => _join(community),
+                        );
+                      },
+                    ),
+                  ),
+                ] else
+                  SliverToBoxAdapter(child: _phoneDirectoryStatus(state)),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.lg),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _phoneMine(CommunitiesState state, List<pb.Community> rows) {
+    if (state.mineStatus != CommunitiesLoad.ready ||
+        state.mine.isEmpty ||
+        rows.isEmpty) {
+      return switch (state.mineStatus) {
+        CommunitiesLoad.loading => const UserListSkeleton(
+          rows: 2,
+          semanticsLabel: 'Loading your Communities',
+        ),
+        CommunitiesLoad.error => _SectionError(
+          error: state.mineError,
+          onRetry: _cubit.load,
+        ),
+        CommunitiesLoad.ready => _SectionNote(
+          state.mine.isEmpty
+              ? kEmptyMineTabs
+              : _noMatchText(
+                  count: state.mine.length,
+                  hasMore: state.mineHasMore,
+                ),
+        ),
+      };
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_shownQuery.trim().isNotEmpty)
+          _CountLine(communitiesMatchLine(rows.length, _shownQuery)),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppCommunitiesPhone.cardGap,
+              children: [
+                for (final community in rows)
+                  JoinedCommunityCard(
+                    key: ValueKey('mine-${community.communityId}'),
+                    community: community,
+                    colorIndex: state.mine.indexOf(community),
+                    onTap: () => _open(community),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _phoneDirectoryStatus(CommunitiesState state) =>
+      switch (state.directoryStatus) {
+        CommunitiesLoad.loading => const UserListSkeleton(
+          rows: 3,
+          semanticsLabel: 'Loading Communities to explore',
+        ),
+        CommunitiesLoad.error => _SectionError(
+          error: state.directoryError,
+          onRetry: _cubit.load,
+        ),
+        CommunitiesLoad.ready => _SectionNote(
+          state.directory.isEmpty
+              ? 'No Communities to explore yet.'
+              : _noMatchText(
+                  count: state.directory.length,
+                  hasMore: state.directoryHasMore,
+                ),
+        ),
+      };
+
+  String _noMatchText({required int count, required bool hasMore}) =>
+      communitiesMayBeCut(count: count, hasMore: hasMore)
+      ? kNoLoadedCommunitiesMatch
+      : kNoCommunitiesMatch;
 
   /// The filter found nothing (F37 v1). Over a list that may be cut short
   /// it says only that nothing shown matches. With matches in the other tab
@@ -382,13 +575,6 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }) {
     final id = community.communityId;
     final joining = state.joining.contains(id);
-    final joinState = state.banned.contains(id)
-        ? CommunityJoinState.banned
-        : community.role == CommunityRole.banned
-        ? CommunityJoinState.banned
-        : (joining || community.role.isMember)
-        ? CommunityJoinState.joined
-        : CommunityJoinState.join;
     return CommunityRow(
       key: ValueKey('explore-$id'),
       community: community,
@@ -396,13 +582,26 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
       wide: wide,
       onTap: () => this.context.push(AppRouter.communityPath(id)),
       trailing: CommunityJoinControl(
-        state: joinState,
+        state: _joinState(state, community),
         name: community.name,
         compact: true,
         busy: joining,
         onJoin: () => _join(community),
       ),
     );
+  }
+
+  CommunityJoinState _joinState(
+    CommunitiesState state,
+    pb.Community community,
+  ) {
+    final id = community.communityId;
+    if (state.banned.contains(id) || community.role == CommunityRole.banned) {
+      return CommunityJoinState.banned;
+    }
+    return state.joining.contains(id) || community.role.isMember
+        ? CommunityJoinState.joined
+        : CommunityJoinState.join;
   }
 
   List<Widget> _directory(
