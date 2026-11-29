@@ -156,6 +156,8 @@ var (
 	// ErrAuthAdminRefused is returned by the Firebase Auth wrapper when the document it was asked to act for is
 	// not in the state that justifies the call (IAM control C1). It is always logged at ERROR.
 	ErrAuthAdminRefused = errors.New("identity: auth admin operation refused")
+	// ErrAuthUserNotFound is returned when an operator auth-baseline rebaseline finds no Firebase Auth user for the uid.
+	ErrAuthUserNotFound = errors.New("identity: auth user not found")
 )
 
 // StepEraser is one resumable step of the deletion job. Run does at most a bounded amount of work
@@ -222,6 +224,16 @@ type AuthClient interface {
 }
 
 var _ AuthClient = (*fbauth.Client)(nil)
+
+// AuthBaselineClient is the read-only two-method slice of Firebase Admin Auth needed by the sign-in baseline backfill
+// (batch GetUsers, up to 100 uids per call) and operator rebaseline (GetUser). *fbauth.Client implements it. Guarded
+// by TestAuthAdminConfinement (C2) alongside AuthClient so only internal/identity/authadmin.go and cmd/opsctl may call it.
+type AuthBaselineClient interface {
+	GetUser(ctx context.Context, uid string) (*fbauth.UserRecord, error)
+	GetUsers(ctx context.Context, identifiers []fbauth.UserIdentifier) (*fbauth.GetUsersResult, error)
+}
+
+var _ AuthBaselineClient = (*fbauth.Client)(nil)
 
 // DeletionStart is BeginDeletion's result: the profile as written (status DELETING, deletion state set) and
 // whether the call was a replay (which writes nothing).

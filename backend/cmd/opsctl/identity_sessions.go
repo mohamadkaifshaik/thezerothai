@@ -29,15 +29,32 @@ type sessionCutClearer interface {
 	ClearSessionCut(ctx context.Context, uid string) (time.Time, error)
 }
 
-// identityCommand is `opsctl identity sessions clear-cut --project P --user U` (removal-server design 3.4, Q12): the
+// identityCommand dispatches `opsctl identity sessions ...` and `opsctl identity auth-baseline ...`.
+func identityCommand(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
+	if len(args) < 1 {
+		fmt.Fprintf(errOut, "usage:\n%s%s", identitySessionsUsage, identityAuthBaselineUsage)
+		return 2
+	}
+	switch args[0] {
+	case "sessions":
+		return identitySessionsCommand(ctx, args[1:], in, out, errOut, open, now)
+	case "auth-baseline":
+		return identityAuthBaselineCommand(ctx, args[1:], in, out, errOut, open, now)
+	default:
+		fmt.Fprintf(errOut, "usage:\n%s%s", identitySessionsUsage, identityAuthBaselineUsage)
+		return 2
+	}
+}
+
+// identitySessionsCommand is `opsctl identity sessions clear-cut --project P --user U` (removal-server design 3.4, Q12): the
 // operator lever for one account locked out by a wrong session cut. It has its own flags (parsed here, before anything is
 // opened or confirmed: a usage error is exit 2) and the usual typed confirmation for a -prod project. The write is
 // identity's field-level delete of sessionsValidAfter in one transaction; a repeat writes nothing; a missing account is
 // exit 1. The audit line is fixed-shape and NOTICE-labelled; it names the account only by the keyed uid_hash the API logs
 // (CURSOR_HMAC_KEY), never the uid, and never prints the cut time. API instances keep serving the cut from their cached
 // profile for up to 60 s.
-func identityCommand(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
-	if len(args) < 2 || args[0] != "sessions" || args[1] != "clear-cut" {
+func identitySessionsCommand(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
+	if len(args) < 1 || args[0] != "clear-cut" {
 		fmt.Fprintf(errOut, "usage:\n%s", identitySessionsUsage)
 		return 2
 	}
@@ -45,7 +62,7 @@ func identityCommand(ctx context.Context, args []string, in io.Reader, out, errO
 	fs.SetOutput(errOut)
 	project := fs.String("project", "", "GCP project id (required)")
 	user := fs.String("user", "", "the account's user id (required)")
-	if err := fs.Parse(args[2:]); err != nil {
+	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
 	switch {

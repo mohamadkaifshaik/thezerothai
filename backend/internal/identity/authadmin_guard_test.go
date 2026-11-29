@@ -63,7 +63,7 @@ func guardedAuthMethod(obj types.Object) bool {
 	case !ok:
 		return false
 	case fn.Pkg().Path() == backendModule+"/internal/identity":
-		return name == "AuthClient"
+		return name == "AuthClient" || name == "AuthBaselineClient"
 	case fn.Pkg().Path() == authSDKPath && !strings.HasPrefix(fn.Name(), "Verify"):
 		return slices.Contains(authAdminReceivers, name)
 	}
@@ -235,10 +235,11 @@ func TestAuthAdminConfinement_ClosedHoles(t *testing.T) {
 		// a call through identity.AuthClient from another package (the interface is exported for apiserver).
 		"internal/sneaky/d.go": "package sneaky\nimport (\n\t\"context\"\n\t\"github.com/dzeroth/dzeroth/backend/internal/identity\"\n)\n" +
 			"func E(ctx context.Context, c identity.AuthClient) error { return c.DeleteUser(ctx, \"u\") }\n",
-		// inside identity but outside authadmin.go: through the SDK client and through the AuthClient interface.
+		// inside identity but outside authadmin.go: through the SDK client, AuthClient, and AuthBaselineClient.
 		"internal/identity/zz_server.go": "package identity\nimport (\n\t\"context\"\n\tfbauth \"firebase.google.com/go/v4/auth\"\n)\n" +
 			"func zzSDK(ctx context.Context, c *fbauth.Client) error { return c.DeleteUser(ctx, \"u\") }\n" +
-			"func zzIface(ctx context.Context, c AuthClient) error { return c.RevokeRefreshTokens(ctx, \"u\") }\n",
+			"func zzIface(ctx context.Context, c AuthClient) error { return c.RevokeRefreshTokens(ctx, \"u\") }\n" +
+			"func zzBaselineIface(ctx context.Context, c AuthBaselineClient) error { _, err := c.GetUsers(ctx, nil); return err }\n",
 		// allowed: a test file in identity may call everything, and anyone may verify tokens.
 		"internal/identity/zz_ok_test.go": "package identity\nimport (\n\t\"context\"\n\tfbauth \"firebase.google.com/go/v4/auth\"\n)\n" +
 			"func zzOK(ctx context.Context, c *fbauth.Client) error { _, _ = c.VerifyIDToken(ctx, \"t\"); return c.DeleteUser(ctx, \"u\") }\n",
@@ -258,7 +259,7 @@ func TestAuthAdminConfinement_ClosedHoles(t *testing.T) {
 		"internal/sneaky/b.go":             1,
 		"internal/sneaky/c.go":             2, // promoted and TenantClient
 		"internal/sneaky/d.go":             1, // through identity.AuthClient
-		"internal/identity/zz_server.go":   2, // SDK client and AuthClient inside identity, outside authadmin.go
+		"internal/identity/zz_server.go":   3, // SDK client, AuthClient, and AuthBaselineClient inside identity, outside authadmin.go
 		"pkg/platform/authn/zz_evil.go":    1,
 		"internal/apiserver/zz_builder.go": 1,
 	}

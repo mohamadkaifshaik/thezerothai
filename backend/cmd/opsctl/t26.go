@@ -116,8 +116,8 @@ func checkT26(ctx context.Context, b *backends, out io.Writer) error {
 	return nil
 }
 
-// newAuthLister lists Auth users through the Admin SDK (ADC, or FIREBASE_AUTH_EMULATOR_HOST); in memory only.
-func newAuthLister(ctx context.Context, project string) (authLister, error) {
+// newAuthClient initializes the Firebase Admin Auth client (ADC, or FIREBASE_AUTH_EMULATOR_HOST).
+func newAuthClient(ctx context.Context, project string) (*fbauth.Client, error) {
 	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: project})
 	if err != nil {
 		return nil, fmt.Errorf("init firebase app: %w", err)
@@ -126,6 +126,11 @@ func newAuthLister(ctx context.Context, project string) (authLister, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init firebase auth client: %w", err)
 	}
+	return client, nil
+}
+
+// newAuthListerFromClient lists Auth users through the given Admin SDK client; in memory only.
+func newAuthListerFromClient(client *fbauth.Client) authLister {
 	return func(ctx context.Context, fn func(authUser) error) error {
 		it := client.Users(ctx, "")
 		for {
@@ -140,7 +145,7 @@ func newAuthLister(ctx context.Context, project string) (authLister, error) {
 				return err
 			}
 		}
-	}, nil
+	}
 }
 
 func toAuthUser(r *fbauth.UserRecord) authUser {
