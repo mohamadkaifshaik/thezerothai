@@ -9,6 +9,9 @@ import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search_directory_tabs.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
@@ -87,7 +90,13 @@ Future<void> _tapTab(WidgetTester tester, String label) async {
 
 void main() {
   setUpAll(() async {
-    if (_screenshots) await loadAppFonts();
+    if (!_screenshots) return;
+    await loadAppFonts();
+    WidgetsApp.debugAllowBannerOverride = false;
+  });
+
+  tearDownAll(() {
+    WidgetsApp.debugAllowBannerOverride = true;
   });
 
   Future<FakeSearchRepository> open(
@@ -156,22 +165,29 @@ void main() {
                 findsOneWidget,
               );
             }
-            expect(find.text('People'), findsNWidgets(2));
-            expect(_viewAll, findsOneWidget);
+            expect(find.text('People'), findsNWidgets(phone ? 1 : 2));
+            expect(find.text('PEOPLE'), phone ? findsOneWidget : findsNothing);
+            expect(_viewAll, phone ? findsNothing : findsOneWidget);
             for (final handle in _people.take(kSearchPeoplePreviewRows)) {
               expect(_preview(handle), findsOneWidget);
             }
             expect(_preview(_people.last), findsNothing);
-            expect(find.byType(PostCard), findsNWidgets(2));
-            expect(find.text(kSeeLatestLabel), findsOneWidget);
+            expect(
+              find.byType(phone ? SearchResultsPhonePost : PostCard),
+              findsNWidgets(2),
+            );
+            expect(
+              find.text(kSeeLatestLabel),
+              phone ? findsNothing : findsOneWidget,
+            );
             expect(_peopleCalls(search), 1);
-            // What differs: the raised pill on phones only, and no second
+            // What differs: the compact pill on phones only, and no second
             // pill in the desktop side column (the page has its own).
             final fields = tester
                 .widgetList<AppSearchField>(find.byType(AppSearchField))
                 .toList();
             expect(fields, hasLength(1));
-            expect(fields.single.raised, phone);
+            expect(fields.single.phoneResults, phone);
             if (desktop) {
               expect(find.text("Talked about today"), findsOneWidget);
             }
@@ -207,6 +223,84 @@ void main() {
       await rig.pump(tester, location: '/home', width: 1440, height: 900);
       expect(find.byType(AppSearchField), findsOneWidget);
     });
+  });
+
+  testWidgets('screen 19 phone composition and highlighted matches', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final search = _results()
+      ..peopleResult = SearchPeopleResult(
+        users: [
+          searchPerson('coffeeclub', name: 'Coffee Club'),
+          searchPerson('aanya', name: 'Aanya Rao'),
+          searchPerson('kiranm', name: 'Kiran M'),
+        ],
+      )
+      ..postsResult = SearchPostsPage(
+        posts: [
+          for (final (i, name, handle, age, body) in [
+            (
+              1,
+              'Aanya Rao',
+              'aanya',
+              2,
+              'Anyone up for filter coffee and sketching on Wednesday? Made a plan.',
+            ),
+            (
+              2,
+              'Kiran M',
+              'kiranm',
+              5,
+              'Best coffee in Indiranagar is still the tiny place on 12th Main.',
+            ),
+            (
+              3,
+              'Falkon1',
+              'fan_of_ur_s',
+              24,
+              'Shipping on coffee and deadlines.',
+            ),
+          ])
+            postView(i, text: body)
+              ..post.author.displayName = name
+              ..post.author.handle = handle
+              ..post.createdAt = Timestamp.fromDateTime(
+                now.subtract(Duration(hours: age, minutes: 10)),
+              ),
+        ],
+        normalizedTag: 'coffee',
+      );
+    await open(
+      tester,
+      search: search,
+      flags: {...kContextPaneFlags, 'beacons', 'search_filters'},
+    );
+    // The test runner's debug banner is outside the screen's presentation.
+    await _capture(tester, 'screen19-app');
+    final rows = find.byType(SearchResultsPhonePost);
+    expect(rows, findsNWidgets(3));
+    for (final row in tester.widgetList<SearchResultsPhonePost>(rows)) {
+      expect(row.match.hasMatch('COFFEE'), isTrue);
+      expect(row.match.hasMatch('tea'), isFalse);
+    }
+    expect(find.text('Plans'), findsOneWidget);
+    expect(find.text('PEOPLE'), findsOneWidget);
+    expect(find.text('In your area'), findsOneWidget);
+    expect(find.text('Follow'), findsNothing);
+    expect(find.byType(PostCard), findsNothing);
+    expect(_viewAll, findsNothing);
+
+    await tester.tap(find.text(kSearchFromAnyoneLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(kSearchFromFollowingLabel));
+    await tester.pumpAndSettle();
+    expect(search.postsFromFollowing, [false, true]);
+    await _tapTab(tester, 'Latest');
+    expect(search.postsFromFollowing.last, isTrue);
+    await tester.tap(find.text('In your area'));
+    await tester.pumpAndSettle();
+    expect(find.text('Area filtering is unavailable'), findsOneWidget);
   });
 
   // The Lists and Communities tabs and the "People you follow" filter inside
@@ -258,7 +352,12 @@ void main() {
                 listsRepository: MockListsRepository(),
               );
               if (tab == SearchResultsTab.latest) {
-                expect(find.text('People you follow'), findsOneWidget);
+                expect(
+                  find.text(
+                    size.width < 600 ? 'From anyone' : 'People you follow',
+                  ),
+                  findsOneWidget,
+                );
               } else {
                 expect(
                   find.text(
@@ -278,16 +377,13 @@ void main() {
   });
 
   group('one SearchPeople, shared by Top and People', () {
-    testWidgets('a word: one people call, and View all asks nothing more', (
-      tester,
-    ) async {
+    testWidgets('a word: Top and People share one people call', (tester) async {
       final search = await open(tester);
       expect(_searchCalls(search), [
         'people:coffee',
         'posts:#coffee:SEARCH_TAB_TOP',
       ]);
-      await tester.tap(_viewAll);
-      await tester.pumpAndSettle();
+      await _tapTab(tester, 'People');
       expect(_peopleCalls(search), 1);
       for (final handle in _people) {
         expect(_peopleRow(handle), findsOneWidget);
@@ -301,7 +397,7 @@ void main() {
       final search = await open(tester, query: '#coffee');
       expect(_peopleCalls(search), 0);
       expect(_viewAll, findsNothing);
-      expect(find.byType(PostCard), findsNWidgets(2));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
       await _tapTab(tester, 'People');
       expect(_peopleCalls(search), 0);
     });
@@ -324,7 +420,7 @@ void main() {
       final search = await open(tester);
       final posts = search.calls.where((c) => c.startsWith('posts:')).length;
       await tester.fling(
-        find.byType(PostCard).first,
+        find.byType(SearchResultsPhonePost).first,
         const Offset(0, 400),
         1000,
       );
@@ -344,7 +440,7 @@ void main() {
       await open(tester, search: failing);
       expect(tester.takeException(), isNull);
       expect(_viewAll, findsNothing);
-      expect(find.byType(PostCard), findsNWidgets(2));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
       // People shows the failure and its Retry.
       await _tapTab(tester, 'People');
       expect(find.text('Retry'), findsOneWidget);
@@ -357,7 +453,7 @@ void main() {
       final search = _results()..peopleResult = const SearchPeopleResult();
       await open(tester, search: search);
       expect(_viewAll, findsNothing);
-      expect(find.byType(PostCard), findsNWidgets(2));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
     });
   });
 
@@ -377,7 +473,11 @@ void main() {
           followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
         ),
       );
-      await open(tester, graphRepository: graphRepo);
+      await open(
+        tester,
+        size: const Size(768, 1024),
+        graphRepository: graphRepo,
+      );
       await tester.tap(
         find.descendant(
           of: _preview('thirdwave'),
@@ -433,8 +533,7 @@ void main() {
           ),
           findsNothing,
         );
-        await tester.tap(_viewAll);
-        await tester.pumpAndSettle();
+        await _tapTab(tester, 'People');
         expect(
           find.descendant(
             of: _peopleRow('thirdwave'),
@@ -448,7 +547,7 @@ void main() {
 
   testWidgets('View all is announced as one button', (tester) async {
     final handle = tester.ensureSemantics();
-    await open(tester);
+    await open(tester, size: const Size(768, 1024));
     expect(
       tester.getSemantics(find.bySemanticsLabel('View all people')),
       isSemantics(isButton: true, hasTapAction: true),

@@ -53,13 +53,13 @@ void main() {
       final latest = cubit(SearchResultsTab.latest);
       await latest.load();
       await latest.setFromFollowing(false);
-      final top = cubit(SearchResultsTab.top);
-      await top.load();
-      await top.setFromFollowing(true);
-      expect(repo.calls, hasLength(2));
-      expect(top.fromFollowing, isFalse);
+      final people = cubit(SearchResultsTab.people);
+      await people.load();
+      await people.setFromFollowing(true);
+      expect(repo.calls, hasLength(1));
+      expect(people.fromFollowing, isFalse);
       await latest.close();
-      await top.close();
+      await people.close();
     });
 
     test('a failure with the filter on keeps it for Retry', () async {

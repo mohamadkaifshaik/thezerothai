@@ -497,6 +497,9 @@ class _DzTabSpec {
       barHeight: 4,
       gap: 10,
       tabPadding: 14,
+      rowPadding: 8,
+      lightUnderlineColor: AppPalette.teal,
+      lightDividerColor: AppPostDetail.ruleLight,
     ),
     AppTabBarStyle.zNotifications => const _DzTabSpec(
       height: AppSize.dzTabRow,

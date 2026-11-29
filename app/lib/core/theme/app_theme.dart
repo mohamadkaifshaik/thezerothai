@@ -1211,6 +1211,17 @@ abstract final class AppAuthPalette {
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
 /// read them; widgets read the theme, not these.
 abstract final class AppPalette {
+  static const searchFilterOutline = Color(0xFF7A8392);
+  static const searchAvatarTints = [
+    navy2,
+    Color(0xFF8A4B00),
+    navyDeep,
+    Color(0xFF0369A1),
+    Color(0xFF7C3AED),
+    AppPostDetail.authorInkLight,
+    AppPostDetail.actionLight,
+  ];
+
   /// The photo viewer's scrim: black at 60 %, and the same black clear (so
   /// the gradient does not pass through grey).
   static const Color photoScrim = Color(0x99000000);

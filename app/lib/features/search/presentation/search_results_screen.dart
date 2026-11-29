@@ -7,12 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
@@ -38,6 +39,7 @@ import 'bloc/search_results_cubit.dart';
 import 'bloc/search_results_state.dart';
 import 'widgets/app_search_field.dart';
 import 'widgets/search_directory_tabs.dart';
+import 'widgets/search_results_phone.dart';
 import 'widgets/search_status_views.dart';
 
 export 'widgets/search_status_views.dart'
@@ -69,10 +71,8 @@ const kSearchPeoplePreviewRows = 3;
 ///   A tab asks the server the first time it is selected and then keeps its
 ///   rows and scroll position while another is in front (session memory,
 ///   nothing persisted).
-/// - **Posts** (Top, Latest, Media) are live `PostCard` rows through
-///   [HistoryPostList], with the engagement row when `engagement` is on, 70 %
-///   prefetch paging on Latest and Media (short pages are followed) and a
-///   "See latest" footer on Top, which is one page.
+/// - **Posts** use [HistoryPostList] for refresh, errors and paging. Phones
+///   show compact text rows on Top and Latest and keep full cards on Media.
 /// - **People** are [UserListRow]s (Follow with the `graph` flag), one page.
 /// - **Words instead of a call** for a query that cannot be searched: "Search
 ///   posts by #hashtag" on the post tabs, "Type at least 2 characters" on
@@ -99,7 +99,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   late SearchResultsTab _selected = widget.initialTab;
   late SearchQuery _query = SearchQuery.parse(widget.query);
 
-  /// The "People you follow" filter of Latest and Media (`search_filters`):
+  /// The "People you follow" filter of the post tabs (`search_filters`):
   /// one choice for the screen, kept while tabs change.
   bool _fromFollowing = false;
 
@@ -215,31 +215,63 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         ? _peopleCubit()
         : null;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final theme = Theme.of(context);
+    final searchField = AppSearchField(
+      key: ValueKey(widget.query),
+      initialText: widget.query,
+      phoneResults: phone,
+      onSubmitted: (context, canonical) =>
+          context.pushReplacement(searchResultsLocation(canonical)),
+    );
     return Scaffold(
+      backgroundColor: phone && theme.brightness == Brightness.light
+          ? AppThread.canvas
+          : null,
       body: SafeArea(
-        // The floating bar overlays the page: the scroll view runs behind it
-        // and ends with the bar's inset (ShellBottomInsetSliver).
         bottom: false,
         child: AppMainColumn(
+          showVerticalBorders: !phone,
           child: Column(
             children: [
-              AppBackHeader(
-                title: 'Search',
-                onBack: _back,
-                // Editable in place; a new search replaces this page, so the
-                // stack never grows with every edit.
-                titleContent: AppSearchField(
-                  key: ValueKey(widget.query),
-                  initialText: widget.query,
-                  // The phone mock's raised pill; tablet and desktop keep
-                  // the flat one (`.search`).
-                  raised: phone,
-                  onSubmitted: (context, canonical) =>
-                      context.pushReplacement(searchResultsLocation(canonical)),
+              if (phone)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 0),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: _back,
+                          style: IconButton.styleFrom(
+                            fixedSize: const Size.square(44),
+                            minimumSize: const Size.square(44),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: DzIcon(
+                            DzIcons.back,
+                            size: 22,
+                            strokeWidth: 2,
+                            color: theme.brightness == Brightness.light
+                                ? AppPostDetail.inkLight
+                                : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(child: searchField),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                AppBackHeader(
+                  title: 'Search',
+                  onBack: _back,
+                  titleContent: searchField,
                 ),
-              ),
               AppTabBar(
-                autoWidth: phone,
+                style: phone ? AppTabBarStyle.zSearch : AppTabBarStyle.classic,
                 semanticLabel: 'Search results',
                 selectedIndex: tabs.indexOf(selected),
                 onChanged: (index) => _select(tabs[index]),
@@ -261,7 +293,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             previewPeople: previewPeople,
                             follow: _follow,
                             followsEnabled: followsOn,
-                            fromFollowing: filtersOn && _fromFollowing,
+                            fromFollowing:
+                                filtersOn &&
+                                _fromFollowing &&
+                                (phone || tab != SearchResultsTab.top),
                             showFilter: filtersOn,
                             onFilter: _setFromFollowing,
                             visible: tab == selected,
@@ -403,12 +438,26 @@ class _ResultsTabState extends State<_ResultsTab> {
         child: _PeopleBody(follow: widget.follow),
       );
     }
-    final filter =
-        widget.showFilter &&
-            (tab == SearchResultsTab.latest || tab == SearchResultsTab.media)
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final filter = phone
+        ? SearchResultsPhoneFilters(
+            followingEnabled: widget.showFilter,
+            fromFollowing: widget.fromFollowing,
+            onChanged: widget.onFilter,
+          )
+        : widget.showFilter &&
+              (tab == SearchResultsTab.latest || tab == SearchResultsTab.media)
         ? SearchFollowingFilter(
             fromFollowing: widget.fromFollowing,
             onChanged: widget.onFilter,
+          )
+        : null;
+    final preview =
+        tab == SearchResultsTab.top && widget.previewPeople && people != null
+        ? _PeoplePreview(
+            people: people,
+            follow: widget.follow,
+            onViewAll: widget.onViewAllPeople,
           )
         : null;
     return BlocProvider<SearchResultsCubit>.value(
@@ -420,17 +469,12 @@ class _ResultsTabState extends State<_ResultsTab> {
         peoplePreview: tab == SearchResultsTab.top && widget.previewPeople
             ? people
             : null,
-        header:
-            filter ??
-            (tab == SearchResultsTab.top &&
-                    widget.previewPeople &&
-                    people != null
-                ? _PeoplePreview(
-                    people: people,
-                    follow: widget.follow,
-                    onViewAll: widget.onViewAllPeople,
-                  )
-                : null),
+        header: filter == null
+            ? preview
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [filter, ?preview],
+              ),
       ),
     );
   }
@@ -462,99 +506,8 @@ class _PeoplePreview extends StatelessWidget {
           return const SizedBox.shrink();
         }
         if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'People',
-                        style: AppTextStyles.eyebrow(theme),
-                      ),
-                    ),
-                    Semantics(
-                      label: 'View all people',
-                      button: true,
-                      excludeSemantics: true,
-                      onTap: onViewAll,
-                      child: TextButton(
-                        onPressed: onViewAll,
-                        child: const Text('View all'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final item in state.people.take(
-                      kSearchPeoplePreviewRows,
-                    ))
-                      Padding(
-                        key: ValueKey('search-preview-${item.user.userId}'),
-                        padding: const EdgeInsetsDirectional.only(
-                          end: 10,
-                          bottom: 12,
-                        ),
-                        child: Material(
-                          color: theme.colorScheme.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: BorderSide(
-                              color: theme.colorScheme.outlineVariant,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => context.push(
-                              AppRouter.profilePath(item.user.handle),
-                            ),
-                            child: SizedBox(
-                              width: 112,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 12,
-                                ),
-                                child: Column(
-                                  children: [
-                                    AppAvatar(
-                                      url: item.user.avatarUrl,
-                                      name: item.user.displayName,
-                                      radius: 24,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      item.user.displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    Text(
-                                      '@${item.user.handle}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                    if (graphOn) follow(item),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          return SearchResultsPhonePeople(
+            people: state.people.take(kSearchPeoplePreviewRows),
           );
         }
         return Column(
@@ -681,6 +634,15 @@ class _PostsBody extends StatelessWidget {
         // rows (People's own refresh asks SearchPeople again).
         final emptyTitle = 'No results for "${query.canonical}"';
         final isTop = tab == SearchResultsTab.top;
+        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final compact = phone && tab != SearchResultsTab.media;
+        final match = RegExp(
+          query.isValid && query.body.isNotEmpty
+              ? RegExp.escape(query.canonical)
+              : r'(?!)',
+          caseSensitive: false,
+          unicode: true,
+        );
         final empty = _noteView(state.note, emptyTitle: emptyTitle);
         final preview = peoplePreview;
         return HistoryPostList(
@@ -708,7 +670,14 @@ class _PostsBody extends StatelessWidget {
                 ),
           unavailable: searchUnavailableView,
           header: header,
-          endNote: isTop && state.posts.isNotEmpty
+          resultRow: compact
+              ? (view, onOpen) => SearchResultsPhonePost(
+                  view: view,
+                  onOpen: onOpen,
+                  match: match,
+                )
+              : null,
+          endNote: isTop && !phone && state.posts.isNotEmpty
               ? _SeeLatest(onPressed: onSeeLatest)
               : null,
           onRefresh: cubit.refresh,

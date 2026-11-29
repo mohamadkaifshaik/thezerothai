@@ -68,6 +68,7 @@ class HistoryPostList extends StatefulWidget {
     this.savedPhone = false,
     this.openedAt = const {},
     this.onRemoveOpened,
+    this.resultRow,
   });
 
   /// The rows to draw, newest first.
@@ -115,6 +116,10 @@ class HistoryPostList extends StatefulWidget {
   final bool savedPhone;
   final Map<String, DateTime> openedAt;
   final ValueChanged<String>? onRemoveOpened;
+
+  /// An alternate presentation for an available post, with the same detail
+  /// navigation and stable row identity as the standard card.
+  final Widget Function(pb.PostView view, VoidCallback onOpen)? resultRow;
 
   /// Whether the card shows the bookmark icon: null follows the `bookmarks`
   /// flag, true always (the Bookmarks tab: a caller dropped from the allowlist
@@ -352,6 +357,16 @@ class _HistoryPostListState extends State<HistoryPostList> {
                 ),
                 const Divider(height: 1),
               ],
+            );
+          }
+          final resultRow = widget.resultRow;
+          if (resultRow != null) {
+            return KeyedSubtree(
+              key: ValueKey(_rowKey(view)),
+              child: resultRow(
+                view,
+                () => context.push(AppRouter.postPath(_targetOf(view))),
+              ),
             );
           }
           if (widget.savedPhone) {

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/telemetry/usage_reporter.dart';
@@ -65,6 +67,7 @@ class AppSearchField extends StatefulWidget {
     this.hintText = 'Search',
     this.debounce = kSuggestionsDebounce,
     this.raised = false,
+    this.phoneResults = false,
   });
 
   final SearchSubmitted? onSubmitted;
@@ -77,10 +80,11 @@ class AppSearchField extends StatefulWidget {
   final String hintText;
   final Duration debounce;
 
-  /// The phone results header's pill (dzeroth-mobile SearchResults): a
-  /// filled pill with a soft shadow. Elsewhere (side column, Explore,
-  /// tablet and desktop headers) the flat outlined pill.
+  /// The filled Explore search pill.
   final bool raised;
+
+  /// The compact, filled pill in the phone results header.
+  final bool phoneResults;
 
   @override
   State<AppSearchField> createState() => _AppSearchFieldState();
@@ -243,8 +247,11 @@ class _AppSearchFieldState extends State<AppSearchField> {
     );
     if (!enabled) return const SizedBox.shrink();
     final cubit = _ensureCubit();
-    final scheme = Theme.of(context).colorScheme;
-    final filled = widget.raised;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final phoneResults = widget.phoneResults;
+    final filled = widget.raised || phoneResults;
+    final lightResults = phoneResults && theme.brightness == Brightness.light;
     final colors = context.appColors;
     return BlocProvider.value(
       value: cubit,
@@ -268,20 +275,49 @@ class _AppSearchFieldState extends State<AppSearchField> {
                   cubit.textChanged(t);
                 },
                 onSubmitted: _onSubmittedByKeyboard,
-                style: Theme.of(context).textTheme.bodyLarge,
+                style: phoneResults
+                    ? theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 16,
+                        height: 1.25,
+                        letterSpacing: 0,
+                        color: lightResults ? AppPostDetail.inkLight : null,
+                      )
+                    : theme.textTheme.bodyLarge,
                 decoration: InputDecoration(
                   hintText: widget.hintText,
                   isDense: true,
                   filled: filled,
-                  fillColor: filled ? _raisedFill(context) : null,
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: AppIconSize.md,
-                    color: colors.secondaryOnRaised,
-                  ),
-                  prefixIconConstraints: const BoxConstraints(
-                    minWidth: AppSpacing.xxl,
-                    minHeight: AppSpacing.xxl,
+                  fillColor: lightResults
+                      ? AppPostDetail.repliesBackgroundLight
+                      : filled
+                      ? _raisedFill(context)
+                      : null,
+                  prefixIcon: phoneResults
+                      ? Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 14,
+                            end: 6,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: DzIcon(
+                              DzIcons.search,
+                              size: 18,
+                              strokeWidth: 2,
+                              color: lightResults
+                                  ? AppPostDetail.mutedLight
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.search,
+                          size: AppIconSize.md,
+                          color: colors.secondaryOnRaised,
+                        ),
+                  prefixIconConstraints: BoxConstraints(
+                    minWidth: phoneResults ? 38 : AppSpacing.xxl,
+                    minHeight: phoneResults ? 44 : AppSpacing.xxl,
                   ),
                   suffixIcon: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _text,
@@ -289,10 +325,32 @@ class _AppSearchFieldState extends State<AppSearchField> {
                         ? const SizedBox.shrink()
                         : IconButton(
                             tooltip: 'Clear search',
-                            icon: const Icon(Icons.cancel, size: 20),
-                            constraints: const BoxConstraints(
-                              minWidth: AppSpacing.minTapTarget,
-                              minHeight: AppSpacing.minTapTarget,
+                            style: phoneResults
+                                ? IconButton.styleFrom(
+                                    fixedSize: const Size(48, 44),
+                                    minimumSize: const Size(48, 44),
+                                    padding: EdgeInsets.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  )
+                                : null,
+                            icon: phoneResults
+                                ? DzIcon(
+                                    DzIcons.close,
+                                    size: 16,
+                                    strokeWidth: 2.4,
+                                    color: lightResults
+                                        ? AppPalette.notificationReplyInk
+                                        : scheme.onSurface,
+                                  )
+                                : const Icon(Icons.cancel, size: 20),
+                            constraints: BoxConstraints(
+                              minWidth: phoneResults
+                                  ? 48
+                                  : AppSpacing.minTapTarget,
+                              minHeight: phoneResults
+                                  ? 44
+                                  : AppSpacing.minTapTarget,
                             ),
                             onPressed: () {
                               _text.clear();
@@ -302,6 +360,9 @@ class _AppSearchFieldState extends State<AppSearchField> {
                             },
                           ),
                   ),
+                  suffixIconConstraints: phoneResults
+                      ? const BoxConstraints(minWidth: 48)
+                      : null,
                   border: _pillBorder(
                     filled ? Colors.transparent : scheme.outlineVariant,
                   ),

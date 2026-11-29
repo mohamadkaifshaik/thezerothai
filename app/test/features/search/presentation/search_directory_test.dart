@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/community_row.dart';
 import 'package:dzeroth/features/lists/presentation/widgets/list_follow_button.dart';
@@ -240,7 +242,11 @@ void main() {
             : null,
         normalizedTag: 'coffee',
       );
-      await rig.pump(tester, tab: SearchResultsTab.latest);
+      await rig.pump(
+        tester,
+        tab: SearchResultsTab.latest,
+        size: const Size(768, 1024),
+      );
       expect(_pill(kSearchFromFollowingLabel), findsOneWidget);
       expect(rig.search.postsFromFollowing.last, isFalse);
 
@@ -281,7 +287,11 @@ void main() {
       testWidgets('the filter stays to turn off when the answer is $name', (
         tester,
       ) async {
-        await rig.pump(tester, tab: SearchResultsTab.latest);
+        await rig.pump(
+          tester,
+          tab: SearchResultsTab.latest,
+          size: const Size(768, 1024),
+        );
         rig.search.error = error;
         await tester.tap(_pill(kSearchFromFollowingLabel));
         await tester.pumpAndSettle();
@@ -298,7 +308,11 @@ void main() {
     testWidgets('no posts from people you follow: the filter stays', (
       tester,
     ) async {
-      await rig.pump(tester, tab: SearchResultsTab.latest);
+      await rig.pump(
+        tester,
+        tab: SearchResultsTab.latest,
+        size: const Size(768, 1024),
+      );
       rig.search.postsResult = const SearchPostsPage();
       await tester.tap(_pill(kSearchFromFollowingLabel));
       await tester.pumpAndSettle();
@@ -307,8 +321,8 @@ void main() {
       expect(_pill(kSearchFromAnyoneLabel), findsOneWidget);
     });
 
-    testWidgets('Top has no filter', (tester) async {
-      await rig.pump(tester);
+    testWidgets('Tablet Top has no filter', (tester) async {
+      await rig.pump(tester, size: const Size(768, 1024));
       expect(_pill(kSearchFromFollowingLabel), findsNothing);
     });
   });
