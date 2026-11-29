@@ -184,11 +184,13 @@ class ProfilePhotoCircle extends StatelessWidget {
     required this.preview,
     required this.busy,
     required this.onTap,
+    this.placeholder,
   });
 
   final Uint8List? preview;
   final bool busy;
   final VoidCallback onTap;
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
@@ -208,22 +210,23 @@ class ProfilePhotoCircle extends StatelessWidget {
           onTap: busy ? null : onTap,
           customBorder: const CircleBorder(),
           child: bytes == null
-              ? CustomPaint(
-                  foregroundPainter: _DashedCircle(color: colors.primary),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.primary.withValues(
-                        alpha: AppPhotoStepLayout.fillAlpha,
+              ? placeholder ??
+                    CustomPaint(
+                      foregroundPainter: _DashedCircle(color: colors.primary),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.primary.withValues(
+                            alpha: AppPhotoStepLayout.fillAlpha,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.photo_camera_outlined,
+                          size: AppPhotoStepLayout.cameraIcon,
+                          color: colors.primary,
+                        ),
                       ),
-                    ),
-                    child: Icon(
-                      Icons.photo_camera_outlined,
-                      size: AppPhotoStepLayout.cameraIcon,
-                      color: colors.primary,
-                    ),
-                  ),
-                )
+                    )
               : Stack(
                   alignment: Alignment.center,
                   children: [

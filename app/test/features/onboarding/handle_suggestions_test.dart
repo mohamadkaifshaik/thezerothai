@@ -281,9 +281,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
-      expect(find.byType(ActionChip), findsNWidgets(5));
-      final chip = find.widgetWithText(ActionChip, '@kaif_1');
+      final suggestions = find.byKey(const ValueKey('handle-suggestions'));
+      expect(tester.widget<Wrap>(suggestions).children, hasLength(5));
+      final chip = find.descendant(
+        of: suggestions,
+        matching: find.text('@kaif_1'),
+      );
       await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
       await tester.tap(chip);
       await tester.pump();
       verify(
@@ -330,7 +335,7 @@ void main() {
         child: const MaterialApp(home: CreateProfileScreen()),
       ),
     );
-    expect(find.byType(ActionChip), findsNothing);
+    expect(find.byKey(const ValueKey('handle-suggestions')), findsNothing);
   });
 
   for (final flagOn in [true, false]) {
