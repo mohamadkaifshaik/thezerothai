@@ -228,6 +228,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                   children: [
                     AppBackHeader(
                       title: 'Edit profile',
+                      verticalPadding: wide ? AppSpacing.sm : 14,
                       backTooltip: 'Close',
                       backIcon: Icons.close,
                       onBack: state.isSaving ? null : () => _close(context),
@@ -241,6 +242,10 @@ class _EditProfileViewState extends State<_EditProfileView> {
                         ),
                         AppPillButton(
                           label: 'Save',
+                          compact: !wide,
+                          variant: wide
+                              ? AppButtonVariant.primary
+                              : AppButtonVariant.navy,
                           singleLine: true,
                           busy: state.isSaving,
                           busySemanticsLabel: 'Saving',
@@ -299,7 +304,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                                   label: 'Bio',
                                   controller: _bio,
                                   enabled: !state.isSaving,
-                                  minLines: 3,
+                                  minLines: wide ? 3 : 1,
                                   maxLines: 6,
                                   keyboardType: TextInputType.multiline,
                                   textCapitalization:

@@ -80,6 +80,8 @@ class PostEngagementBar extends StatelessWidget {
     this.style = PostActionBarStyle.feed,
     this.layout = PostActionBarLayout.compact,
     this.showCounts = true,
+    this.showFocalSummary = false,
+    this.postDetailReferenceStyle = false,
   });
 
   /// How the actions sit in the row (see [PostActionBarLayout]).
@@ -87,6 +89,10 @@ class PostEngagementBar extends StatelessWidget {
 
   /// Draw the counts beside the glyphs (see [PostActionBar.showCounts]).
   final bool showCounts;
+
+  /// The mobile post detail puts totals above the action icons.
+  final bool showFocalSummary;
+  final bool postDetailReferenceStyle;
 
   /// The look of the row (see [PostActionBarStyle]); the feed keeps its own.
   final PostActionBarStyle style;
@@ -167,8 +173,9 @@ class PostEngagementBar extends StatelessWidget {
         }) => PostActionBar(
           showDisabled: false,
           style: style,
+          postDetailReferenceStyle: postDetailReferenceStyle,
           layout: layout,
-          showCounts: showCounts,
+          showCounts: showCounts && !showFocalSummary,
           iconSize: iconSize,
           replyDisabledHint: replyBlocked ? replyNotAllowedHint(view) : null,
           replyCount: view.post.replyCount.toInt(),
@@ -231,12 +238,77 @@ class PostEngagementBar extends StatelessWidget {
         // Bookmarks: the icon exists only with the `bookmarks`
         // flag, and only here, where the action row is (so `engagement` too).
         // Flag off: no BookmarksCubit is read at all.
-        if (!bookmarksOn) return bar();
-        return _BookmarkBinding(
-          view: view,
-          target: target,
-          builder: (saved, toggle) =>
-              bar(bookmarked: saved, onBookmark: toggle),
+        final actionRow = bookmarksOn && layout != PostActionBarLayout.reply
+            ? _BookmarkBinding(
+                view: view,
+                target: target,
+                builder: (saved, toggle) =>
+                    bar(bookmarked: saved, onBookmark: toggle),
+              )
+            : bar();
+        if (!showFocalSummary) return actionRow;
+        final replyCount = view.post.replyCount.toInt();
+        final repostCount = current.repostCount ?? 0;
+        final likeCount = current.likeCount ?? 0;
+        final shareCount = current.shareCount ?? 0;
+        final theme = Theme.of(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: postDetailReferenceStyle
+                    ? AppSpacing.smd
+                    : AppSpacing.sm,
+              ),
+              child: Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final (count, label) in [
+                    (replyCount, replyCount == 1 ? 'Reply' : 'Replies'),
+                    (repostCount, repostCount == 1 ? 'Repost' : 'Reposts'),
+                    (likeCount, likeCount == 1 ? 'Like' : 'Likes'),
+                    if (shareCountOn && shareCount > 0)
+                      (shareCount, shareCount == 1 ? 'Share' : 'Shares'),
+                  ])
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$count',
+                            style: postDetailReferenceStyle
+                                ? TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.colorScheme.onSurface,
+                                  )
+                                : null,
+                          ),
+                          TextSpan(
+                            text:
+                                ' ${postDetailReferenceStyle ? label : label.toLowerCase()}',
+                          ),
+                        ],
+                      ),
+                      style:
+                          (postDetailReferenceStyle
+                                  ? theme.textTheme.bodyMedium
+                                  : theme.textTheme.bodySmall)
+                              ?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                    ),
+                ],
+              ),
+            ),
+            Divider(
+              height: 1,
+              color: postDetailReferenceStyle
+                  ? AppPostDetail.rule(context)
+                  : null,
+            ),
+            actionRow,
+          ],
         );
       },
     );

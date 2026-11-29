@@ -233,9 +233,18 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
       width: double.infinity,
       child: AppPillButton(
         label: widget.submitLabel,
+        variant: widget.dense && !widget.confirmPassword
+            ? AppButtonVariant.navy
+            : AppButtonVariant.primary,
         busy: widget.isSubmitting,
         size: AppButtonSize.large,
-        onPressed: _submit,
+        onPressed:
+            widget.dense &&
+                !widget.confirmPassword &&
+                (_validateEmail(_emailController.text) != null ||
+                    _passwordController.text.isEmpty)
+            ? null
+            : _submit,
       ),
     );
     final builder =
@@ -251,6 +260,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     return AutofillGroup(
       child: Form(
         key: _formKey,
+        onChanged: widget.dense && !widget.confirmPassword
+            ? () => setState(() {})
+            : null,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Builder(builder: (context) => builder(context, fields, submit)),
       ),

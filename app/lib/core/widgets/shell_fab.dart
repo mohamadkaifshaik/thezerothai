@@ -14,6 +14,7 @@ class ShellFabAction {
     required this.icon,
     required this.onPressed,
     this.dzIcon,
+    this.dzIconSize = AppIconSize.lg,
   });
 
   final String tooltip;
@@ -22,6 +23,7 @@ class ShellFabAction {
   /// The design's stroke glyph for the button; [icon] stays the Material
   /// fallback (the docked button of the wide layouts).
   final DzIconData? dzIcon;
+  final double dzIconSize;
   final VoidCallback onPressed;
 
   /// Same look; the callback is not compared (a new closure every build).
@@ -29,7 +31,8 @@ class ShellFabAction {
       other != null &&
       other.tooltip == tooltip &&
       other.icon == icon &&
-      other.dzIcon == dzIcon;
+      other.dzIcon == dzIcon &&
+      other.dzIconSize == dzIconSize;
 }
 
 /// The actions pages offer, by the location they belong to. Pages under the
@@ -48,10 +51,18 @@ class ShellFabRegistry extends ChangeNotifier {
   /// The action of the page at [location], if it offers one.
   ShellFabAction? actionAt(String location) => _actions[location];
 
-  void _set(String location, Object owner, ShellFabAction? action) {
+  bool fallbackSuppressedAt(String location) =>
+      _owners.containsKey(location) && !_actions.containsKey(location);
+
+  void _set(
+    String location,
+    Object owner,
+    ShellFabAction? action, {
+    bool suppressFallback = false,
+  }) {
     // A page's last clear can land after the shell is gone.
     if (_disposed) return;
-    if (action == null) {
+    if (action == null && !suppressFallback) {
       // Only the page that set it clears it: a page replacing another at
       // the same location may have published first.
       if (_owners[location] != owner) return;
@@ -60,12 +71,19 @@ class ShellFabRegistry extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final wasSuppressed = fallbackSuppressedAt(location);
     final current = _actions[location];
     _owners[location] = owner;
-    _actions[location] = action;
+    if (action == null) {
+      _actions.remove(location);
+    } else {
+      _actions[location] = action;
+    }
     // A fresh callback alone needs no rebuild: the shell reads the action
     // when the button is pressed.
-    if (!action.looksLike(current)) notifyListeners();
+    if (action == null ? !wasSuppressed : !action.looksLike(current)) {
+      notifyListeners();
+    }
   }
 }
 
@@ -120,10 +138,16 @@ class _ShellFabHostState extends State<ShellFabHost> {
 /// Offers [action] as the shell's floating button while this page's route is
 /// the current location; null offers none. Outside a shell it does nothing.
 class ShellFab extends StatefulWidget {
-  const ShellFab({super.key, required this.action, required this.child});
+  const ShellFab({
+    super.key,
+    required this.action,
+    required this.child,
+    this.suppressFallback = false,
+  }) : assert(action == null || !suppressFallback);
 
   final ShellFabAction? action;
   final Widget child;
+  final bool suppressFallback;
 
   @override
   State<ShellFab> createState() => _ShellFabState();
@@ -165,9 +189,10 @@ class _ShellFabState extends State<ShellFab> {
     final location = _location;
     if (registry == null || location == null) return;
     final action = widget.action;
+    final suppressFallback = widget.suppressFallback;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _registry != registry || _location != location) return;
-      registry._set(location, this, action);
+      registry._set(location, this, action, suppressFallback: suppressFallback);
     });
   }
 

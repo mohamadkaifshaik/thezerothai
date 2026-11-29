@@ -7,6 +7,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/plan_preview.dart'
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_tips.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +101,11 @@ final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
 Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
+Finder _myPlansAction(bool phone) => phone
+    ? find.byWidgetPredicate(
+        (w) => w is AppRoundAction && w.tooltip == 'My plans',
+      )
+    : find.byTooltip('My plans');
 
 /// The one of [a] and [b] on screen (the header icon or the headline pill).
 Finder _either(Finder a, Finder b) =>
@@ -119,7 +125,10 @@ void main() {
         testWidgets('the look', (tester) async {
           await _open(tester, size, AppRouter.plansPath);
           expect(find.text('Flat white before work'), findsWidgets);
-          expect(find.textContaining('2 going'), findsWidgets);
+          expect(
+            find.textContaining(phone ? '2/3 going' : '2 going'),
+            findsWidgets,
+          );
           // My plans is the header's round action at every width (one with
           // the other tab screens); New plan too on the phone and in the list
           // pane. The page's pills beside the headline are the designs'.
@@ -132,20 +141,20 @@ void main() {
             _pillNewPlan,
             pills || placeholderPill ? findsOneWidget : findsNothing,
           );
-          expect(find.byTooltip('My plans'), findsOneWidget);
+          expect(_myPlansAction(phone), findsOneWidget);
           // "Your plans" on the tablet layout and the desktop, not the phone.
           expect(
             find.text('Your plans'),
             phone ? findsNothing : findsOneWidget,
           );
-          // The list cards say who is going and carry no seat count.
+          // No separate seat-count row belongs on the list card.
           expect(find.text('2 of 3 seats taken'), findsNothing);
           expect(tester.takeException(), isNull);
         });
 
         testWidgets('My plans and New plan open their pages', (tester) async {
           final rig = await _open(tester, size, AppRouter.plansPath);
-          await tester.tap(_either(find.byTooltip('My plans'), _pillMyPlans));
+          await tester.tap(_either(_myPlansAction(phone), _pillMyPlans));
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.plansMinePath);
           rig.router.pop();
@@ -180,13 +189,16 @@ void main() {
           }
           expect(find.text('Organiser'), findsOneWidget);
           expect(find.text('Ask to join'), findsOneWidget);
-          expect(find.text('Plan'), findsNothing);
+          expect(find.text('Plan'), phone ? findsOneWidget : findsNothing);
           expect(tester.takeException(), isNull);
         });
 
         testWidgets('Ask to join sends the request', (tester) async {
           final rig = await _open(tester, size, _planPath);
-          await tester.tap(find.text('Ask to join'));
+          final askToJoin = find.widgetWithText(AppPillButton, 'Ask to join');
+          await tester.ensureVisible(askToJoin);
+          await tester.pumpAndSettle();
+          await tester.tap(askToJoin);
           await tester.pumpAndSettle();
           await tester.tap(find.text('Send request'));
           await tester.pumpAndSettle();
@@ -206,6 +218,11 @@ void main() {
           expect(find.text(_planTitle), findsOneWidget);
           expect(find.text('Going · 2'), findsOneWidget);
           expect(find.text('Requests · 1'), findsOneWidget);
+          if (phone) {
+            expect(find.text('Kabir'), findsOneWidget);
+            await tester.tap(find.text('Going · 2'));
+            await tester.pumpAndSettle();
+          }
           expect(find.text('Sana'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
@@ -234,19 +251,22 @@ void main() {
           expect(_previewAction, findsOneWidget);
           expect(_tipsToggle, findsOneWidget);
           expect(find.text(kPlanTipsTitle), findsOneWidget);
-          expect(_field('Title'), findsOneWidget);
-          final label = tester.getRect(find.text('Title'));
+          final titleLabel = phone ? 'What’s the plan?' : 'Title';
+          final titleField = _field(titleLabel);
+          expect(titleField, findsOneWidget);
+          final label = tester.getRect(find.text(titleLabel));
           expect(
             label.bottom,
-            lessThanOrEqualTo(tester.getRect(_field('Title')).top),
+            lessThanOrEqualTo(tester.getRect(titleField).top),
           );
           // Cost and Open spots share a row where there is room.
           // The optional fields sit under "More options".
-          await tester.ensureVisible(
-            find.byKey(const ValueKey('plan-more-toggle')),
-          );
-          await tester.tap(find.byKey(const ValueKey('plan-more-toggle')));
-          await tester.pumpAndSettle();
+          if (!phone) {
+            final more = find.byKey(const ValueKey('plan-more-toggle'));
+            await tester.ensureVisible(more);
+            await tester.tap(more);
+            await tester.pumpAndSettle();
+          }
           await tester.ensureVisible(find.text('Open spots'));
           await tester.pumpAndSettle();
           final cost = tester.getRect(find.text('Cost'));
@@ -259,6 +279,8 @@ void main() {
           final rig = await _open(tester, size, AppRouter.planNewPath);
           await tester.enterText(_field('Title'), _planTitle);
           await tester.enterText(_field('Meeting point'), 'Third Wave Coffee');
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(_previewAction);
           await tester.pumpAndSettle();
           await tester.tap(_previewAction);
           await tester.pumpAndSettle();
@@ -304,10 +326,16 @@ void main() {
           final rig = await _open(tester, size, AppRouter.plansMinePath);
           // The wide layouts put the role pills above the tabs; the phone
           // keeps the tabs first.
-          final roles = tester.getRect(find.text('Organising'));
-          final tabs = tester.getRect(find.text('Upcoming'));
-          expect(roles.top < tabs.top, !phone);
-          expect(find.text('0 going'), findsWidgets);
+          if (phone) {
+            expect(find.text('Joined'), findsOneWidget);
+            expect(find.text('Past'), findsOneWidget);
+            expect(find.byIcon(Icons.chevron_right), findsWidgets);
+          } else {
+            final roles = tester.getRect(find.text('Organising'));
+            final tabs = tester.getRect(find.text('Upcoming'));
+            expect(roles.top, lessThan(tabs.top));
+            expect(find.text('0 going'), findsWidgets);
+          }
           await tester.tap(find.text('My run'));
           await tester.pumpAndSettle();
           expect(rig.uri.path, startsWith('/plans/'));

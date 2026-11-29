@@ -263,15 +263,16 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   /// The plan's menu: Report plan (reports on, not the organiser's own plan).
-  Widget? _menu(BeaconDetailState state) {
+  Widget? _menu(BeaconDetailState state, {required bool onDark}) {
     final view = state.view;
     if (view == null || view.viewer.canManage || !_flag(kFeatureReports)) {
       return null;
     }
     return _HeroButton(
+      onDark: onDark,
       child: PopupMenuButton<String>(
         tooltip: 'Plan options',
-        icon: const Icon(Icons.more_horiz, color: AppPalette.pearl),
+        icon: Icon(Icons.more_horiz, color: onDark ? AppPalette.pearl : null),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(AppPlansLayout.heroButton),
         ),
@@ -291,16 +292,21 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   /// Share (the plan's link, a post or a message about it) beside the menu;
   /// null when there is nothing to offer ([planShareOptions]).
-  Widget? _share(BeaconDetailState state) {
+  Widget? _share(BeaconDetailState state, {required bool onDark}) {
     final view = state.view;
     if (view == null || planShareOptions(context, view) == null) return null;
-    return _HeroButton(child: PlanShareButton(view: view));
+    return _HeroButton(
+      onDark: onDark,
+      child: PlanShareButton(view: view, onDark: onDark),
+    );
   }
 
   /// Back, Share and the menu over the hero (the designs' PlanDetail).
   Widget _heroBar(BeaconDetailState state) {
-    final share = _share(state);
-    final menu = _menu(state);
+    final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final share = _share(state, onDark: !phone);
+    final menu = _menu(state, onDark: !phone);
     final trailing = share == null && menu == null
         ? null
         : Row(
@@ -320,13 +326,24 @@ class _BeaconScreenState extends State<BeaconScreen> {
           const SizedBox.shrink()
         else
           _HeroButton(
+            onDark: !phone,
             child: IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back, color: AppPalette.pearl),
+              icon: Icon(
+                phone ? Icons.chevron_left : Icons.arrow_back,
+                color: phone ? null : AppPalette.pearl,
+              ),
               style: IconButton.styleFrom(
                 minimumSize: const Size.square(AppPlansLayout.heroButton),
               ),
               onPressed: _back,
+            ),
+          ),
+        if (phone)
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text('Plan', style: AppTextStyles.dzTitle(theme)),
             ),
           ),
         ?trailing,
@@ -361,13 +378,19 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   Widget _ready(BuildContext context, BeaconDetailState state) {
-    return RefreshIndicator(
+    final view = state.view!;
+    final viewer = view.viewer;
+    final pinned =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
+        (viewer.canRequest || viewer.canWithdraw);
+    final scroll = RefreshIndicator(
       onRefresh: _cubit.load,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: shellBottomInsets(context),
+        padding: pinned ? EdgeInsets.zero : shellBottomInsets(context),
         child: _Details(
-          view: state.view!,
+          view: view,
+          pinned: pinned,
           faces: state.faces,
           busy: state.busy,
           heroBar: _heroBar(state),
@@ -384,22 +407,86 @@ class _BeaconScreenState extends State<BeaconScreen> {
         ),
       ),
     );
+    if (!pinned) return scroll;
+    final requested = viewer.canWithdraw;
+    final quick = showsQuickJoin(context, viewer);
+    final remaining = (view.beacon.openSpots - view.beacon.acceptedCount).clamp(
+      0,
+      view.beacon.openSpots,
+    );
+    return Column(
+      children: [
+        Expanded(child: scroll),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.all(16) + shellBottomInsets(context),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      requested
+                          ? 'Waiting for organiser'
+                          : '$remaining spots left',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    Text(
+                      requested ? 'Request pending' : 'Open to join',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: AppPillButton(
+                  label: requested
+                      ? 'Withdraw request'
+                      : quick
+                      ? kPlanImIn
+                      : 'Ask to join',
+                  variant: requested
+                      ? AppButtonVariant.outline
+                      : AppButtonVariant.navy,
+                  busy: state.busy != null,
+                  onPressed: state.busy != null
+                      ? null
+                      : requested
+                      ? _withdraw
+                      : quick
+                      ? _quickJoin
+                      : _request,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
 /// A 44 dp translucent circle on the hero (the designs' round buttons on the
 /// navy): [child] is its icon button.
 class _HeroButton extends StatelessWidget {
-  const _HeroButton({required this.child});
+  const _HeroButton({required this.child, required this.onDark});
 
   final Widget child;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: AppPalette.pearl.withValues(alpha: 0.08),
-      border: Border.all(color: AppPalette.pearl.withValues(alpha: 0.14)),
+      color: onDark
+          ? AppPalette.pearl.withValues(alpha: 0.08)
+          : Theme.of(context).colorScheme.surfaceContainer,
+      border: Border.all(
+        color: onDark
+            ? AppPalette.pearl.withValues(alpha: 0.14)
+            : Theme.of(context).colorScheme.outlineVariant,
+      ),
     ),
     child: child,
   );
@@ -416,6 +503,7 @@ class _Details extends StatelessWidget {
     this.faces = const [],
     required this.busy,
     required this.heroBar,
+    required this.pinned,
     required this.canMessage,
     required this.onMessage,
     required this.onCancel,
@@ -434,6 +522,7 @@ class _Details extends StatelessWidget {
   final List<pb.Participant> faces;
   final BeaconAction? busy;
   final Widget heroBar;
+  final bool pinned;
 
   /// Messaging is on for the caller: Message organiser (not on their own
   /// plan).
@@ -552,7 +641,9 @@ class _Details extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 const _Footnote(kPeopleListNote, center: false),
               ],
-              if (v.canRequest)
+              if (pinned && v.canRequest)
+                _Footnote('$organiser approves each request.', center: false),
+              if (!pinned && v.canRequest)
                 action(
                   label: quick ? kPlanImIn : 'Ask to join',
                   variant: AppButtonVariant.primary,
@@ -561,7 +652,7 @@ class _Details extends StatelessWidget {
                   busyLabel: 'Sending request',
                   note: '$organiser approves each request.',
                 ),
-              if (v.canWithdraw)
+              if (!pinned && v.canWithdraw)
                 action(
                   label: 'Withdraw request',
                   variant: AppButtonVariant.outline,

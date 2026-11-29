@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell_fab.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_back_header.dart';
@@ -34,9 +36,12 @@ class MyBeaconsScreen extends StatefulWidget {
 }
 
 class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
-  late final MyBeaconsCubit _cubit = MyBeaconsCubit(
-    repository: context.read<BeaconsRepository>(),
-  )..load();
+  late final MyBeaconsCubit _cubit =
+      MyBeaconsCubit(repository: context.read<BeaconsRepository>())..select(
+        role: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+            ? pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER
+            : pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
+      );
 
   static const _roles = [
     (pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL, 'All'),
@@ -75,73 +80,111 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
     // The wide layouts put the role pills under the title and the tabs under
     // them (the tablet and desktop MyPlans); the phone keeps the tabs first.
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    return Scaffold(
-      body: SafeArea(
-        // The floating bar overlays the page: the scroll view runs behind
-        // it and ends with the bar's inset.
-        bottom: false,
-        child: AppMainColumn(
-          child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
-            bloc: _cubit,
-            builder: (context, state) {
-              final tabs = AppTabBar(
-                tabs: const [
-                  AppTab(label: 'Upcoming'),
-                  AppTab(label: 'Past'),
-                ],
-                selectedIndex:
-                    state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                    ? 1
-                    : 0,
-                equalWidth: true,
-                semanticLabel: 'When',
-                onChanged: (i) => _cubit.select(
-                  window: i == 1
-                      ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
-                      : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
-                ),
-              );
-              final roles = Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
+    return ShellFab(
+      action: ShellFabAction(
+        tooltip: 'New plan',
+        icon: Icons.add,
+        dzIcon: DzIcons.planAdd,
+        dzIconSize: 26,
+        onPressed: () => context.push(AppRouter.planNewPath),
+      ),
+      child: Scaffold(
+        body: SafeArea(
+          // The floating bar overlays the page: the scroll view runs behind
+          // it and ends with the bar's inset.
+          bottom: false,
+          child: AppMainColumn(
+            child: BlocBuilder<MyBeaconsCubit, MyBeaconsState>(
+              bloc: _cubit,
+              builder: (context, state) {
+                final tabs = AppTabBar(
+                  tabs: const [
+                    AppTab(label: 'Upcoming'),
+                    AppTab(label: 'Past'),
+                  ],
+                  selectedIndex:
+                      state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
+                      ? 1
+                      : 0,
+                  equalWidth: true,
+                  semanticLabel: 'When',
+                  onChanged: (i) => _cubit.select(
+                    window: i == 1
+                        ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
+                        : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
                   ),
-                  child: Semantics(
-                    container: true,
-                    explicitChildNodes: true,
-                    label: 'Role',
-                    child: Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        for (final (role, label) in _roles)
-                          AppFilterPill(
-                            label: label,
-                            selected: state.role == role,
-                            onPressed: () => _cubit.select(role: role),
-                          ),
-                      ],
+                );
+                final roles = Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      label: 'Role',
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          for (final (role, label) in _roles)
+                            AppFilterPill(
+                              label: label,
+                              selected: state.role == role,
+                              onPressed: () => _cubit.select(role: role),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-              return Column(
-                children: [
-                  AppBackHeader(title: 'My plans', onBack: _back),
-                  if (wide) roles,
-                  tabs,
-                  if (!wide) roles,
-                  Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _cubit.load,
-                      child: _body(state),
+                );
+                return Column(
+                  children: [
+                    AppBackHeader(title: 'My plans', onBack: _back),
+                    if (wide) ...[
+                      roles,
+                      tabs,
+                    ] else
+                      AppTabBar(
+                        segmented: true,
+                        equalWidth: true,
+                        semanticLabel: 'My plans',
+                        tabs: const [
+                          AppTab(label: 'Organising'),
+                          AppTab(label: 'Joined'),
+                          AppTab(label: 'Past'),
+                        ],
+                        selectedIndex:
+                            state.window ==
+                                pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
+                            ? 2
+                            : state.role ==
+                                  pb.MyBeaconsRole.MY_BEACONS_ROLE_PARTICIPANT
+                            ? 1
+                            : 0,
+                        onChanged: (i) => _cubit.select(
+                          window: i == 2
+                              ? pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST
+                              : pb.MyBeaconsWindow.MY_BEACONS_WINDOW_UPCOMING,
+                          role: switch (i) {
+                            0 => pb.MyBeaconsRole.MY_BEACONS_ROLE_ORGANISER,
+                            1 => pb.MyBeaconsRole.MY_BEACONS_ROLE_PARTICIPANT,
+                            _ => pb.MyBeaconsRole.MY_BEACONS_ROLE_ALL,
+                          },
+                        ),
+                      ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: _cubit.load,
+                        child: _body(state),
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

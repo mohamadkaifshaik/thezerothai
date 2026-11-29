@@ -8,6 +8,7 @@ import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_tabs_view.dart';
 import 'package:dzeroth/features/lists/presentation/bloc/home_tabs_cubit.dart';
@@ -26,6 +27,8 @@ import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
+    as communities_pb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
@@ -35,6 +38,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -50,6 +54,8 @@ class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
 class _MockNotifications extends Mock implements NotificationsRepository {}
 
 class _MockLists extends Mock implements ListsRepository {}
+
+class _MockCommunities extends Mock implements CommunitiesRepository {}
 
 common.HomeTab _wire(String id, [String title = '']) => common.HomeTab(
   kind: common.HomeTabKind.HOME_TAB_KIND_LIST,
@@ -174,6 +180,7 @@ void main() {
     Widget Function() screen, {
     Brightness b = Brightness.light,
     double scale = 1,
+    CommunitiesRepository? communities,
   }) {
     final router = GoRouter(
       initialLocation: '/home',
@@ -191,6 +198,8 @@ void main() {
         RepositoryProvider<PostsRepository>.value(value: posts),
         RepositoryProvider<ListsRepository>.value(value: lists),
         RepositoryProvider<HomeTabsRepository>.value(value: tabs),
+        if (communities != null)
+          RepositoryProvider<CommunitiesRepository>.value(value: communities),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -217,12 +226,18 @@ void main() {
     Size size = const Size(400, 900),
     Brightness brightness = Brightness.light,
     double scale = 1,
+    CommunitiesRepository? communities,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      app(() => const HomeScreen(), b: brightness, scale: scale),
+      app(
+        () => const HomeScreen(),
+        b: brightness,
+        scale: scale,
+        communities: communities,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -458,19 +473,59 @@ void main() {
       when(() => timeline.sinceRefresh(community)).thenReturn(null);
       when(() => timeline.sinceRefreshAttempt(community))
           .thenReturn(const Duration(seconds: 5));
-      when(() => timeline.cached(community))
-          .thenAnswer((_) async => snapshotOf([71]));
-      when(() => timeline.refresh(community))
-          .thenAnswer((_) async => snapshotOf([71]));
-      await openHome(tester);
+      final feed = snapshotOf(List.generate(24, (i) => 71 - i));
+      when(() => timeline.cached(community)).thenAnswer((_) async => feed);
+      when(() => timeline.refresh(community)).thenAnswer((_) async => feed);
+      final communities = _MockCommunities();
+      when(() => communities.getCommunity('C1')).thenAnswer(
+        (_) async => communities_pb.GetCommunityResponse(
+          community: communities_pb.Community(
+            communityId: 'C1',
+            name: 'Maker Club',
+            memberCount: Int64(12),
+            viewerRole: communities_pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+          ),
+        ),
+      );
+      await openHome(
+        tester,
+        size: const Size(390, 844),
+        communities: communities,
+      );
 
       await tester.tap(find.text('Makers'));
       await tester.pumpAndSettle();
 
       expect(find.text('post 71'), findsOneWidget);
+      expect(find.text('Maker Club'), findsOneWidget);
+      expect(find.text('12 members'), findsOneWidget);
+      expect(find.text('Joined'), findsOneWidget);
       expect(find.text('This List is unavailable'), findsNothing);
       verify(() => timeline.cached(community)).called(greaterThan(0));
       verifyNever(() => timeline.cached(FeedKey.list('C1')));
+
+      final scrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axis == Axis.vertical,
+      );
+      final wordmark = find.text('DZEROTH');
+      final following = find.text('Following');
+      expect(wordmark.hitTestable(), findsOneWidget);
+      expect(following.hitTestable(), findsOneWidget);
+      await tester.drag(scrollable, const Offset(0, -650));
+      await tester.pumpAndSettle();
+      expect(wordmark.hitTestable(), findsNothing);
+      expect(following.hitTestable(), findsNothing);
+
+      // A little reverse scroll must not float or snap the header back.
+      await tester.drag(scrollable, const Offset(0, 70));
+      await tester.pumpAndSettle();
+      expect(wordmark.hitTestable(), findsNothing);
+      expect(following.hitTestable(), findsNothing);
+
+      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(wordmark.hitTestable(), findsOneWidget);
+      expect(following.hitTestable(), findsOneWidget);
     });
 
     testWidgets('"+" opens Manage pinned', (tester) async {

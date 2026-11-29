@@ -65,17 +65,21 @@ void main() {
         await _open(tester, size);
         expect(find.byType(CallsScreen), findsOneWidget);
         expect(find.text('COMING SOON'), findsOneWidget);
-        expect(find.textContaining('coming'), findsOneWidget);
+        final title = phone
+            ? find.text('Calls are on the way.')
+            : find.textContaining('coming');
+        expect(title, findsOneWidget);
         expect(
           find.text('Voice · Video'),
           phone ? findsNothing : findsOneWidget,
         );
         // Rings behind a centred page on a phone; a leading-edge page after.
         expect(find.byType(AppRings), phone ? findsOneWidget : findsNothing);
-        final headline = tester.getRect(find.textContaining('coming'));
+        final headline = tester.getRect(title);
         final pane = tester.getRect(find.byType(CallsScreen));
         if (phone) {
-          expect(headline.center.dx, closeTo(pane.center.dx, 1));
+          expect(headline.left - pane.left, 20);
+          expect(tester.getSize(find.byType(AppRings)), const Size(350, 220));
         } else {
           expect(headline.left - pane.left, lessThan(pane.width / 2));
         }

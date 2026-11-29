@@ -78,11 +78,22 @@ void main() {
         'ftp://x.y/file',
         'data:text/html;base64,AAAA',
         'file:///etc/passwd',
-        'www.example.com',
         'https://',
+        'www.invalid',
+        'x@www.example.com',
+        'ftp://www.example.com',
       ]) {
         expect(_tappable(parsePostText(text, const [])), isEmpty, reason: text);
       }
+    });
+
+    test('collects HTTP and bare www destinations once, in text order', () {
+      expect(
+        postLinks(
+          'See (www.Example.com/a), https://dart.dev, and https://www.example.com/a.',
+        ),
+        [Uri.parse('https://www.example.com/a'), Uri.parse('https://dart.dev')],
+      );
     });
 
     test('scheme is case-insensitive and the text is preserved', () {

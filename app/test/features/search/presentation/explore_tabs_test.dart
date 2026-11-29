@@ -163,6 +163,8 @@ void main() {
 
     testWidgets('empty state', (tester) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       expect(find.text('No public plans yet'), findsOneWidget);
@@ -177,6 +179,8 @@ void main() {
         );
       }
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsWidgets);
@@ -200,6 +204,8 @@ void main() {
 
     testWidgets('pull to refresh asks again', (tester) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       await tester.fling(
@@ -215,9 +221,15 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Trending'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Trending'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Plans'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
@@ -230,6 +242,8 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      await tester.ensureVisible(find.text('People'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.byType(UserListRow), findsNWidgets(5));
@@ -239,6 +253,8 @@ void main() {
     testWidgets('empty state when nothing is suggested', (tester) async {
       suggestions.rows = [];
       await open(tester);
+      await tester.ensureVisible(find.text('People'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.text('No suggestions right now'), findsOneWidget);

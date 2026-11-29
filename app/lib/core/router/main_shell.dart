@@ -151,6 +151,7 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.adjust,
               label: 'Plans',
               dzIcon: DzIcons.plans,
+              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;
@@ -325,8 +326,9 @@ class MainShell extends StatelessWidget {
     // or none, never the one underneath. The pages key their action by their
     // own location, which is the top one's.
     final location = _shellTopLocation(context) ?? this.location;
+    final registry = ShellFabScope.watch(context);
     if (location == AppRouter.homePath) {
-      return canCompose
+      return canCompose && registry?.fallbackSuppressedAt(location) != true
           ? ShellFabAction(
               tooltip: 'New post',
               icon: Icons.edit_outlined,
@@ -335,7 +337,6 @@ class MainShell extends StatelessWidget {
             )
           : null;
     }
-    final registry = ShellFabScope.watch(context);
     final offered = registry?.actionAt(location);
     if (registry == null || offered == null) return null;
     // Read when pressed: the page may have published a fresh callback.
@@ -343,6 +344,7 @@ class MainShell extends StatelessWidget {
       tooltip: offered.tooltip,
       icon: offered.icon,
       dzIcon: offered.dzIcon,
+      dzIconSize: offered.dzIconSize,
       onPressed: () => registry.actionAt(location)?.onPressed(),
     );
   }
@@ -358,6 +360,11 @@ class MainShell extends StatelessWidget {
     );
     final canCompose = canComposeAt(context, location);
     final newShell = isFeatureEnabled(context, kFeatureUiShell);
+    final pinnedCommunitySelected =
+        (_shellTopLocation(context) ?? location) == AppRouter.homePath &&
+        ShellFabScope.watch(context)
+                ?.fallbackSuppressedAt(AppRouter.homePath) ==
+            true;
 
     final notificationsEnabled = isFeatureEnabled(
       context,
@@ -590,10 +597,16 @@ class MainShell extends StatelessWidget {
     ];
     return ContextPaneSlotsHost(
       child: ResponsiveScaffold(
+        hideBottomBarOnScroll:
+            !pinnedCommunitySelected &&
+            !(newShell &&
+                (_shellTopLocation(context) ?? location) ==
+                    AppRouter.plansPath),
         showBottomBar: const {
           AppRouter.homePath,
           AppRouter.explorePath,
           AppRouter.plansPath,
+          AppRouter.plansMinePath,
           AppRouter.notificationsPath,
           AppRouter.messagesPath,
         }.contains(_shellTopLocation(context) ?? location),

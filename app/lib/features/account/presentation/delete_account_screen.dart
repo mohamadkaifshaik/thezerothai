@@ -228,6 +228,21 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               _usesPassword && state.authFailure is AuthInvalidCredentials;
           return AppFormPage(
             title: 'Delete account',
+            phoneArtboard: hasProfile,
+            phoneBack: working ? null : () => _cancel(context),
+            phoneHeadlineLeading: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                Icons.delete_outline,
+                size: 26,
+                color: theme.colorScheme.onErrorContainer,
+              ),
+            ),
             // The tablet layout with nothing to pop: up to Your account
             // (never at `/onboarding/delete-account`: no shell there).
             leading: settingsUpButton(
@@ -270,6 +285,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     child: SettingsRow(
                       icon: Icons.download_outlined,
                       title: 'Download my data first',
+                      subtitle:
+                          MediaQuery.sizeOf(context).width <
+                              AppBreakpoints.mobile
+                          ? 'Keep a copy before you go.'
+                          : null,
                       onTap: working
                           ? null
                           : () => context.push(AppRouter.exportDataPath),

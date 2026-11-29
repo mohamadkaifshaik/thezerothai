@@ -332,16 +332,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('phone: the time over the words, no icon, no chevron', (
-      tester,
-    ) async {
+    testWidgets('phone: the preview above its edit time', (tester) async {
       await open(tester, _sizes['phone']!);
       expect(find.byIcon(Icons.chevron_right), findsNothing);
       expect(find.byIcon(Icons.edit_note_outlined), findsNothing);
       expect(
-        tester.getRect(find.text('2h')).bottom,
-        lessThanOrEqualTo(
-          tester.getRect(find.textContaining('Coffee and a slow chat')).top,
+        tester.getRect(find.text('2h')).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.textContaining('Coffee and a slow chat')).bottom,
         ),
       );
     });

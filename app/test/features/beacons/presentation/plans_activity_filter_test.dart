@@ -262,7 +262,16 @@ void main() {
       for (final l in _labels) {
         await tester.ensureVisible(_pill(l));
         await tester.pumpAndSettle();
-        expectMinTarget(tester, _pill(l), reason: l);
+        if (w < 600) {
+          final semantics = tester.ensureSemantics();
+          expect(
+            tester.getSemantics(_pill(l)).rect.height,
+            greaterThanOrEqualTo(47.5),
+          );
+          semantics.dispose();
+        } else {
+          expectMinTarget(tester, _pill(l), reason: l);
+        }
         final text = tester.renderObject<RenderParagraph>(
           find.descendant(of: _pill(l), matching: find.text(l)),
         );

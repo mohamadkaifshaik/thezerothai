@@ -1,23 +1,9 @@
 part of 'post_card.dart';
 
-/// Opens [uri] in the external browser (a new tab on web). Only ever called
-/// with an `http(s)` URL produced by [parsePostText]. Returns false when the
-/// platform could not open it (never throws).
-Future<bool> launchPostLink(Uri uri) async {
-  try {
-    return await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-      webOnlyWindowName: '_blank',
-    );
-  } catch (_) {
-    return false;
-  }
-}
-
 /// Lines of post text a list card shows before "Show more" (the post
 /// detail view shows all of it).
 const kPostTextClampLines = 6;
+const kPostPhoneTextClampLines = 4;
 
 /// The same for a post with media (images or a GIF): two lines, with
 /// "... Show more" inline at the end of the second.

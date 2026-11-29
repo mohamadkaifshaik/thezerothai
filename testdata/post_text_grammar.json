@@ -139,12 +139,14 @@
   },
   {
    "text": "www.ex.com/?r=@bob",
-   "mentions": [
-    "bob"
-   ],
+   "mentions": [],
    "hashtags": [],
-   "url_spans": [],
-   "tappable_links": []
+   "url_spans": [
+    "www.ex.com/?r=@bob"
+   ],
+   "tappable_links": [
+    "www.ex.com/?r=@bob"
+   ]
   },
   {
    "text": "https:// @bob",

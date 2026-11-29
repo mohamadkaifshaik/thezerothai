@@ -18,6 +18,7 @@ import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/domain/schedule_rules.dart';
 import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
 import 'package:dzeroth/features/posts/presentation/composer_screen.dart';
+import 'package:dzeroth/features/posts/presentation/widgets/schedule_controls.dart';
 import 'package:dzeroth/features/posts/presentation/widgets/schedule_dialog.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -233,6 +234,7 @@ void main() {
       find.widgetWithText(AppPillButton, label);
 
   Future<void> openDialog(WidgetTester tester) async {
+    await tester.ensureVisible(scheduleIcon());
     await tester.tap(scheduleIcon());
     await tester.pumpAndSettle();
   }
@@ -267,15 +269,15 @@ void main() {
       }
     });
 
-    testWidgets('shown on a new post, a 48dp target', (tester) async {
+    testWidgets('shown on a new post with a 44dp mobile target', (
+      tester,
+    ) async {
       await open(tester);
       expect(scheduleIcon(), findsOneWidget);
-      final target = find.widgetWithIcon(
-        IconButton,
-        Icons.schedule_send_outlined,
+      expect(
+        tester.getSize(find.byTooltip('Schedule post')),
+        const Size.square(44),
       );
-      expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(target).width, greaterThanOrEqualTo(48));
     });
 
     testWidgets('not offered when quoting', (tester) async {
@@ -510,7 +512,10 @@ void main() {
       expect(find.text('slow'), findsOneWidget);
       expect(willSendLine(), findsOneWidget);
       final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.schedule_send),
+        find.descendant(
+          of: find.byType(ScheduleButton),
+          matching: find.byType(IconButton),
+        ),
       );
       expect(button.onPressed, isNull);
 

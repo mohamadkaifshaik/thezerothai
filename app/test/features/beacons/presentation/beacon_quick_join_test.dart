@@ -78,32 +78,52 @@ void main() {
     );
   }
 
-  final pill = find.widgetWithText(AppPillButton, kPlanImIn);
+  final pill = find.widgetWithText(PlansPhoneButton, 'Join');
   final sendButton = find.widgetWithText(FilledButton, 'Send request');
 
   group('plan card pill', () {
     for (final MapEntry(key: name, value: size) in sizes.entries) {
-      testWidgets('flag on and allowed: I\'m in is shown at $name', (
+      testWidgets('flag on and allowed: the join action is shown at $name', (
         tester,
       ) async {
         server.public.add(beaconView(startAt: start, quickJoin: true));
         await openList(tester, flagOn, size: size);
         expectNoOverflow(tester);
-        expect(pill, findsOneWidget);
-        expect(tester.getSize(pill).height, greaterThanOrEqualTo(48));
+        final action = name == 'phone'
+            ? pill
+            : find.widgetWithText(AppPillButton, kPlanImIn);
+        expect(action, findsOneWidget);
+        if (name == 'phone') {
+          expect(tester.getSize(action).height, 38);
+        } else {
+          expectMinTarget(tester, action);
+        }
       });
     }
 
-    testWidgets('flag on, not allowed: no pill', (tester) async {
+    testWidgets('flag on, not allowed: Join requires a note', (tester) async {
       server.public.add(beaconView(startAt: start));
       await openList(tester, flagOn);
-      expect(pill, findsNothing);
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      expect(find.text(kJoinNoteRequiredLine), findsOneWidget);
+      expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), 'friend of Sana');
+      await tester.pump();
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+      expect(server.notes, ['friend of Sana']);
+      expect(find.text('Requested'), findsWidgets);
     });
 
-    testWidgets('flag off, allowed: no pill (today\'s card)', (tester) async {
+    testWidgets('flag off: Join opens the optional note sheet', (tester) async {
       server.public.add(beaconView(startAt: start, quickJoin: true));
       await openList(tester, flagOff);
-      expect(pill, findsNothing);
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      expect(find.byType(JoinNoteSheet), findsOneWidget);
+      expect(find.text(kJoinNoteRequiredLine), findsNothing);
+      expect(server.notes, isEmpty);
     });
 
     testWidgets('beacons off: no pill', (tester) async {

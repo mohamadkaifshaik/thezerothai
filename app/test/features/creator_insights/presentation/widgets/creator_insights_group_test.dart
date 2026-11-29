@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -17,6 +20,9 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/creator_insights_fixtures.dart';
+import '../../../../support/app_fonts.dart';
+
+const _screenshots = bool.fromEnvironment('STUDIO_SCREENSHOTS');
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -89,6 +95,10 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
 }
 
 void main() {
+  setUpAll(() async {
+    if (_screenshots) await loadAppFonts();
+  });
+
   testWidgets('flag off keeps the Coming soon rows and makes no call', (
     tester,
   ) async {
@@ -103,15 +113,40 @@ void main() {
       tester,
     ) async {
       final (repo, _) = await _pump(tester, size: e.value);
+      final phone = e.value.width < AppBreakpoints.mobile;
       expect(find.text('Coming soon'), findsNothing);
       expect(find.byType(InsightsMetricTile), findsNWidgets(3));
-      expect(find.byType(InsightsSparkline), findsNWidgets(3));
+      expect(
+        find.byType(InsightsSparkline),
+        phone ? findsNothing : findsNWidgets(3),
+      );
+      expect(
+        find.text('Daily impressions'),
+        phone ? findsOneWidget : findsNothing,
+      );
       expect(find.text('1.2K'), findsOneWidget);
-      expect(find.text('+13% vs previous'), findsNWidgets(2));
+      expect(find.text(phone ? '+13%' : '+13% vs previous'), findsNWidgets(2));
       expect(find.text('+7'), findsOneWidget);
       expect(find.text('My best post'), findsOneWidget);
       expect(tester.takeException(), isNull);
       verify(() => repo.load(windowDays: 28)).called(1);
+      if (_screenshots) {
+        await tester.runAsync(() async {
+          final image = await captureImage(
+            tester.element(find.byType(MaterialApp)),
+          );
+          try {
+            final bytes = (await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            ))!;
+            final file = File('build/artifacts/studio/insights-${e.key}.png');
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes.buffer.asUint8List());
+          } finally {
+            image.dispose();
+          }
+        });
+      }
     });
   }
 

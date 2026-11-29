@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -154,6 +155,7 @@ class PlanWhenFields extends StatelessWidget {
     required this.onPickDate,
     required this.onPickTime,
     this.enabled = true,
+    this.durationMinutes,
     this.helper,
     this.error,
   });
@@ -161,6 +163,7 @@ class PlanWhenFields extends StatelessWidget {
   final DateTime start;
   final VoidCallback onPickDate;
   final VoidCallback onPickTime;
+  final int? durationMinutes;
   final bool enabled;
   final String? helper;
   final String? error;
@@ -170,6 +173,63 @@ class PlanWhenFields extends StatelessWidget {
     final theme = Theme.of(context);
     final date = formatScheduledDate(start);
     final time = formatScheduledClock(start);
+    if (durationMinutes != null &&
+        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+      Widget button(
+        String label,
+        String value,
+        String tooltip,
+        VoidCallback tap,
+      ) => Expanded(
+        child: Tooltip(
+          message: tooltip,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            onPressed: enabled ? tap : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.bodySmall),
+                Text(value, style: theme.textTheme.titleSmall),
+              ],
+            ),
+          ),
+        ),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                button(
+                  'Date',
+                  DateFormat('EEE, d MMM').format(start),
+                  'Pick a date',
+                  onPickDate,
+                ),
+                const SizedBox(width: 8),
+                button(
+                  'Time · Duration',
+                  '$time · $durationMinutes min',
+                  'Pick a time',
+                  onPickTime,
+                ),
+              ],
+            ),
+            if (error != null)
+              Text(error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+        ),
+      );
+    }
     final dateField = _PickerField(
       label: 'Date',
       value: date,

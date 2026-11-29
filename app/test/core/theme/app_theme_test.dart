@@ -540,8 +540,8 @@ void main() {
       expect(AppTypeTokens.wordmarkTracking, 0.13);
       expect(AppTypeTokens.bodySize, 15);
       expect(AppTypeTokens.bodyLineHeight, 1.42);
-      expect(AppTypeTokens.focalPostSize, 17);
-      expect(AppTypeTokens.focalPostLineHeight, 24);
+      expect(AppTypeTokens.focalPostSize, 19);
+      expect(AppTypeTokens.focalPostLineHeight, 27);
       expect(AppTypeTokens.weightDisplay, FontWeight.w800);
       expect(AppTypeTokens.weightUi, FontWeight.w700);
       expect(AppTypeTokens.weightLabel, FontWeight.w600);

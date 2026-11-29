@@ -7,13 +7,16 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../media/presentation/widgets/video_editor.dart';
+import '../../media/presentation/widgets/video_import_editor.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/telemetry/usage_reporter.dart';
 import '../../../core/router/app_router.dart';
@@ -45,6 +48,9 @@ import '../../media/presentation/bloc/attachments_cubit.dart';
 import '../../media/presentation/media_error_messages.dart';
 import '../../media/presentation/widgets/attachment_grid.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../search/domain/search_feature_flags.dart';
+import '../../search/presentation/bloc/trends_cubit.dart';
+import '../../search/presentation/widgets/trends_loader.dart';
 import '../data/drafts_repository.dart';
 import '../data/posts_repository.dart';
 import '../domain/composer_attachment_rules.dart';
@@ -84,6 +90,13 @@ const kCommunityNotAddedMessage = kCommunityNotAddedText;
 /// Absolute paid text bound. The current verified tier controls the counter
 /// and submit rules; a huge paste never makes every keystroke expensive.
 const kComposerInputCap = 15000;
+
+const _mobileToolSize = 44.0;
+
+const _mobilePollIcon = DzIconData([
+  DzRectShape(3, 3, 18, 18, rx: 3),
+  DzPathShape('M8 16v-3M12 16V8M16 16v-5'),
+]);
 
 /// `/compose`: write a text post. 280 code points counted after NFC
 ///At most 10 lines; Post is disabled otherwise. The server
@@ -334,6 +347,7 @@ class ComposerScreen extends StatelessWidget {
                 quotePreview: quotePreview,
                 planPreview: planPreview,
                 avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
+                avatarName: profile?.displayName ?? '',
                 scheduleClock: scheduleClock,
                 initialText: initial?.text ?? '',
               ),
@@ -343,6 +357,7 @@ class ComposerScreen extends StatelessWidget {
               quotePreview: quotePreview,
               planPreview: planPreview,
               avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
+              avatarName: profile?.displayName ?? '',
               scheduleClock: scheduleClock,
               initialText: initial?.text ?? '',
             ),
@@ -398,6 +413,7 @@ class _ComposerView extends StatefulWidget {
   const _ComposerView({
     required this.mediaEnabled,
     required this.avatarUrl,
+    required this.avatarName,
     this.quotePreview,
     this.planPreview,
     this.scheduleClock,
@@ -411,8 +427,9 @@ class _ComposerView extends StatefulWidget {
   final pb.EmbeddedPost? quotePreview;
   final pb.BeaconPreview? planPreview;
 
-  /// The viewer's avatar (empty: the person icon).
+  /// The viewer's avatar and its initials fallback.
   final String avatarUrl;
+  final String avatarName;
 
   /// [ComposerScreen.scheduleClock].
   final DateTime Function()? scheduleClock;
@@ -424,6 +441,7 @@ class _ComposerView extends StatefulWidget {
 class _ComposerViewState extends State<_ComposerView> {
   late final _controller = TextEditingController(text: widget.initialText);
   final _questionFocus = FocusNode();
+  final _questionKey = GlobalKey();
 
   @override
   void dispose() {
@@ -752,11 +770,10 @@ class _ComposerViewState extends State<_ComposerView> {
     }
   }
 
-  /// The post text: 20 sp in either presentation (the Composer mocks).
-  TextStyle? _fieldStyle(BuildContext context) =>
+  TextStyle? _fieldStyle(BuildContext context, {required bool phone}) =>
       Theme.of(context).textTheme.bodyLarge?.copyWith(
-        fontSize: AppTypeTokens.replyFieldSizeDialog,
-        height: AppTypeTokens.replyFieldLineHeightDialog,
+        fontSize: phone ? 18 : AppTypeTokens.replyFieldSizeDialog,
+        height: phone ? 26 / 18 : AppTypeTokens.replyFieldLineHeightDialog,
         fontWeight: AppTypeTokens.weightBody,
       );
 
@@ -766,14 +783,20 @@ class _ComposerViewState extends State<_ComposerView> {
   Widget _questionArea(
     BuildContext context,
     ComposerState state,
-    bool isQuote,
-  ) {
+    bool isQuote, {
+    required bool scrolls,
+    bool mobilePost = false,
+  }) {
     final cubit = context.read<ComposerCubit>();
     final hasPoll = state.hasPoll;
-    // With a poll or a quote the field sits in a scroll view with the rest
-    // (builder / quoted post), so it keeps its own height and never expands.
-    final scrolls = hasPoll || isQuote;
-    final field = TextField(
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final textStyle = _fieldStyle(
+      context,
+      phone: mobilePost,
+    )?.copyWith(color: mobilePost && light ? AppPostDetail.inkLight : null);
+    Widget field = TextField(
+      key: _questionKey,
       controller: _controller,
       focusNode: _questionFocus,
       autofocus: true,
@@ -782,22 +805,28 @@ class _ComposerViewState extends State<_ComposerView> {
       maxLines: null,
       minLines: hasPoll
           ? 2
-          : isQuote
+          : scrolls
           ? 3
           : null,
       textAlignVertical: TextAlignVertical.top,
       keyboardType: TextInputType.multiline,
       textCapitalization: TextCapitalization.sentences,
       inputFormatters: [LengthLimitingTextInputFormatter(kComposerInputCap)],
-      style: _fieldStyle(context),
+      style: textStyle,
       decoration: InputDecoration(
         hintText: hasPoll
             ? kPollQuestionHint
             : isQuote
             ? 'Add a comment'
+            : mobilePost
+            ? 'What’s your plan?'
             : "Start a thought…",
-        hintStyle: _fieldStyle(context)
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        hintStyle: textStyle?.copyWith(
+          color: mobilePost && light
+              ? AppPostDetail.mutedLight
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        isCollapsed: mobilePost,
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -824,45 +853,131 @@ class _ComposerViewState extends State<_ComposerView> {
             )
           : null,
     );
+    if (mobilePost && !hasPoll) {
+      field = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 140),
+        child: field,
+      );
+    }
+    if (mobilePost && light) {
+      field = ColoredBox(color: AppPalette.white, child: field);
+    }
+    final audience = cubit.canChooseCommunity
+        ? Builder(
+            builder: (pill) => AudiencePill(
+              audience: state.audience,
+              mobilePost: mobilePost,
+              onTap: state.isSubmitting
+                  ? null
+                  : () => _chooseAudience(context, state, pill),
+            ),
+          )
+        : null;
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: mobilePost
+          ? EdgeInsets.fromLTRB(16, audience == null ? 14 : 6, 16, 14)
+          : const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(
-            child: AppAvatar.sized(
-              url: widget.avatarUrl,
-              size: AppAvatarSize.post,
-              name: '',
+          Padding(
+            padding: EdgeInsets.only(
+              top: mobilePost && audience != null ? 8 : 0,
+            ),
+            child: ExcludeSemantics(
+              child: mobilePost
+                  ? AppAvatar(
+                      url: widget.avatarUrl,
+                      name: widget.avatarName.isEmpty
+                          ? 'D 0'
+                          : widget.avatarName,
+                      radius: 20,
+                      threadPost: true,
+                    )
+                  : AppAvatar.sized(
+                      url: widget.avatarUrl,
+                      size: AppAvatarSize.post,
+                      name: '',
+                    ),
             ),
           ),
-          const SizedBox(width: kPostAvatarGap),
+          SizedBox(width: mobilePost ? 12 : kPostAvatarGap),
           Expanded(
-            // The audience pill sits above the text, next to the
-            // avatar, as on X; without it the field is laid out as before.
-            child: !cubit.canChooseCommunity
+            child: audience == null && !mobilePost
                 ? field
                 : Column(
                     mainAxisSize: scrolls ? MainAxisSize.min : MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // The pill's own context: the tablet menu hangs
-                      // from it.
-                      Builder(
-                        builder: (pill) => AudiencePill(
-                          audience: state.audience,
-                          onTap: state.isSubmitting
-                              ? null
-                              : () => _chooseAudience(context, state, pill),
-                        ),
-                      ),
+                      ?audience,
+                      if (audience != null && mobilePost)
+                        const SizedBox(height: 4),
                       if (scrolls) field else Expanded(child: field),
+                      if (mobilePost &&
+                          widget.mediaEnabled &&
+                          state.hasAttachments)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: AttachmentGrid(
+                            enabled: !state.isSubmitting,
+                            mobilePost: true,
+                          ),
+                        ),
+                      if (mobilePost &&
+                          context.read<TrendsCubit?>() != null &&
+                          isFeatureEnabled(context, kFeatureSearch) &&
+                          isFeatureEnabled(context, kFeatureTrends))
+                        _ComposerTrendingTags(
+                          onTag: state.isSubmitting
+                              ? null
+                              : (tag) => _insertText(
+                                  context,
+                                  tag,
+                                  trailingSpace: true,
+                                ),
+                        ),
                     ],
                   ),
           ),
         ],
       ),
     );
+  }
+
+  void _insertText(
+    BuildContext context,
+    String token, {
+    bool trailingSpace = false,
+  }) {
+    final value = _controller.value;
+    final start = value.selection.isValid
+        ? value.selection.start
+        : value.text.length;
+    final end = value.selection.isValid ? value.selection.end : start;
+    final before = value.text.substring(0, start);
+    final after = value.text.substring(end);
+    final prefix = before.isEmpty || before.trimRight() != before ? '' : ' ';
+    final suffix =
+        trailingSpace || after.trimLeft() == after && after.isNotEmpty
+        ? ' '
+        : '';
+    final inserted = '$prefix$token$suffix';
+    final next = TextEditingValue(
+      text: '$before$inserted$after',
+      selection: TextSelection.collapsed(
+        offset:
+            start +
+            prefix.length +
+            token.length +
+            (trailingSpace ? suffix.length : 0),
+      ),
+    );
+    final capped = LengthLimitingTextInputFormatter(kComposerInputCap)
+        .formatEditUpdate(value, next);
+    if (capped.text != next.text) return;
+    _controller.value = next;
+    context.read<ComposerCubit>().textChanged(next.text);
+    _questionFocus.requestFocus();
   }
 
   /// Opens "Choose audience" and applies the answer.
@@ -999,9 +1114,104 @@ class _ComposerViewState extends State<_ComposerView> {
         final phone =
             ComposerPresentationScope.of(context) ==
             ComposerPresentation.fullScreen;
+        final mobilePost =
+            phone &&
+            !isQuote &&
+            MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final theme = Theme.of(context);
+        final light = theme.brightness == Brightness.light;
+        final toolsColor = light
+            ? AppPalette.tealText
+            : context.appColors.accentText;
+        final photo = widget.mediaEnabled
+            ? AddPhotoButton(
+                block: rules.photo,
+                outlineIcon: mobilePost ? const DzIcon(DzIcons.image) : null,
+              )
+            : null;
+        final gif = rules.showGif
+            ? ComposerGifButton(
+                block: rules.gif,
+                enabled: !state.isSubmitting && !attachBusy,
+                onPressed: () => context.read<AttachmentsCubit>().pickGif(),
+              )
+            : null;
+        final pollButton = rules.showPoll
+            ? ComposerPollButton(
+                block: rules.poll,
+                enabled: !state.isSubmitting,
+                selected: state.hasPoll,
+                outlineIcon: mobilePost ? const DzIcon(_mobilePollIcon) : null,
+                onPressed: state.hasPoll
+                    ? _questionFocus.requestFocus
+                    : cubit.pollAdded,
+              )
+            : null;
+        final article = !isQuote && isFeatureEnabled(context, kFeaturePosts)
+            ? ComposerArticleButton(
+                enabled: !state.isSubmitting,
+                outlineIcon: mobilePost ? const DzIcon(DzIcons.document) : null,
+                onPressed: () => context.push(AppRouter.articlesPath),
+              )
+            : null;
+        final schedule = cubit.canSchedule
+            ? ScheduleButton(
+                scheduled: scheduling,
+                enabled:
+                    !state.isSubmitting && rules.schedule == ComposerBlock.none,
+                tooltip: rules.schedule.scheduleTooltip,
+                outlineIcon: mobilePost
+                    ? DzIcon(
+                        scheduling ? DzIcons.calendarCheck : DzIcons.calendar,
+                      )
+                    : null,
+                onPressed: () => _openSchedule(context),
+              )
+            : null;
+        final video = widget.mediaEnabled
+            ? _AddVideoButton(
+                enabled:
+                    !state.isSubmitting &&
+                    !attachBusy &&
+                    !state.hasAttachments &&
+                    !state.hasPoll,
+                mobileColor: mobilePost ? toolsColor : null,
+              )
+            : null;
+        final toolRow = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: mobilePost
+              ? [
+                  ?photo,
+                  ?video,
+                  IconButton(
+                    tooltip: 'Add hashtag',
+                    icon: const DzIcon(DzIcons.hash),
+                    onPressed: state.isSubmitting
+                        ? null
+                        : () => _insertText(context, '#'),
+                  ),
+                  IconButton(
+                    tooltip: 'Mention someone',
+                    icon: const DzIcon(DzIcons.at),
+                    onPressed: state.isSubmitting
+                        ? null
+                        : () => _insertText(context, '@'),
+                  ),
+                  ?schedule,
+                  ?pollButton,
+                  ?article,
+                  ?gif,
+                ]
+              : [?photo, ?gif, ?pollButton, ?article, ?schedule, ?video],
+        );
         final post = AppPillButton(
           label: scheduling ? 'Schedule' : 'Post',
+          variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
           compact: true,
+          size: mobilePost
+              ? AppButtonSize.composeHeader
+              : AppButtonSize.regular,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,
           onPressed: state.canSubmit ? cubit.submit : null,
@@ -1037,6 +1247,7 @@ class _ComposerViewState extends State<_ComposerView> {
             canSubmit: () => cubit.state.canSubmit && !cubit.state.isSubmitting,
             onSubmit: cubit.submit,
             child: Scaffold(
+              backgroundColor: mobilePost && light ? AppPalette.pearl : null,
               // The keyboard shrinks the body, so the field and the bottom bar
               // (photos, counter) stay above it.
               body: SafeArea(
@@ -1045,6 +1256,7 @@ class _ComposerViewState extends State<_ComposerView> {
                     children: [
                       _ComposerHeader(
                         title: isQuote ? 'Quote' : 'New post',
+                        mobilePost: mobilePost,
                         onClose: state.isSubmitting
                             ? null
                             : () => _requestClose(context, state),
@@ -1053,33 +1265,57 @@ class _ComposerViewState extends State<_ComposerView> {
                             : null,
                         post: phone ? post : null,
                       ),
+                      if (phone && !mobilePost) const Divider(height: 1),
                       // The header announces "Scheduling post"; this bar is
                       // only the picture of it.
                       if (state.isSubmitting && scheduling)
                         const ExcludeSemantics(
                           child: LinearProgressIndicator(minHeight: 2),
                         ),
-                      if (scheduling)
-                        ScheduleLine(
-                          publishAt: state.scheduledAt!,
-                          enabled: !state.isSubmitting,
-                          onTap: () => _openSchedule(context),
-                        ),
-                      // L-9: the photos are reachable by link before the post
-                      // goes out. The dialog says so too, but photos can be
-                      // added after the time was set.
-                      if (scheduling && state.hasAttachments)
-                        const _ScheduleImagesNoteBox(),
                       Expanded(
-                        child: poll == null && !isQuote
-                            ? _questionArea(context, state, isQuote)
-                            // With a poll the question and the builder scroll
-                            // together: four choices and the length do not fit
-                            // above the keyboard on a phone.
+                        child:
+                            !mobilePost &&
+                                poll == null &&
+                                !isQuote &&
+                                !scheduling
+                            ? _questionArea(
+                                context,
+                                state,
+                                isQuote,
+                                scrolls: false,
+                              )
+                            // Supplemental content shares the input's viewport
+                            // when the keyboard or large text limits its height.
                             : SingleChildScrollView(
                                 child: Column(
                                   children: [
-                                    _questionArea(context, state, isQuote),
+                                    if (scheduling)
+                                      ScheduleLine(
+                                        publishAt: state.scheduledAt!,
+                                        enabled: !state.isSubmitting,
+                                        onTap: () => _openSchedule(context),
+                                      ),
+                                    // Photos can be added after the schedule
+                                    // dialog showed the link-visibility note.
+                                    if (scheduling && state.hasAttachments)
+                                      const Padding(
+                                        padding: EdgeInsetsDirectional.fromSTEB(
+                                          AppSpacing.md,
+                                          0,
+                                          AppSpacing.md,
+                                          AppSpacing.sm,
+                                        ),
+                                        child: ScheduleImagesNote(
+                                          compact: true,
+                                        ),
+                                      ),
+                                    _questionArea(
+                                      context,
+                                      state,
+                                      isQuote,
+                                      scrolls: true,
+                                      mobilePost: mobilePost,
+                                    ),
                                     // The quoted post sits below the input
                                     // and scrolls with it, so the keyboard
                                     // never hides what is being typed.
@@ -1122,7 +1358,7 @@ class _ComposerViewState extends State<_ComposerView> {
                               ? null
                               : cubit.removePlan,
                         ),
-                      if (widget.mediaEnabled)
+                      if (widget.mediaEnabled && !mobilePost)
                         AttachmentGrid(enabled: !state.isSubmitting),
                       // A community post takes no reply policy:
                       // the cubit hides this control while one is chosen.
@@ -1132,14 +1368,20 @@ class _ComposerViewState extends State<_ComposerView> {
                           enabled: !state.isSubmitting,
                           onChanged: cubit.replyAudienceChanged,
                         ),
-                      const Divider(height: 1),
+                      Divider(
+                        height: 1,
+                        thickness: mobilePost ? 1 : null,
+                        color: mobilePost ? AppPostDetail.rule(context) : null,
+                      ),
                       Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          AppSpacing.sm,
-                          AppSpacing.xs,
-                          AppSpacing.md,
-                          AppSpacing.xs,
-                        ),
+                        padding: mobilePost
+                            ? const EdgeInsets.fromLTRB(8, 4, 8, 10)
+                            : const EdgeInsetsDirectional.fromSTEB(
+                                AppSpacing.sm,
+                                AppSpacing.xs,
+                                AppSpacing.md,
+                                AppSpacing.xs,
+                              ),
                         // Photos at the start, the counter at the end; the hint
                         // (when there is one) takes the space between.
                         child: Row(
@@ -1149,75 +1391,56 @@ class _ComposerViewState extends State<_ComposerView> {
                             Expanded(
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (widget.mediaEnabled)
-                                      AddPhotoButton(block: rules.photo),
-                                    if (rules.showGif)
-                                      ComposerGifButton(
-                                        block: rules.gif,
-                                        enabled:
-                                            !state.isSubmitting && !attachBusy,
-                                        onPressed: () => context
-                                            .read<AttachmentsCubit>()
-                                            .pickGif(),
-                                      ),
-                                    if (rules.showPoll)
-                                      ComposerPollButton(
-                                        block: rules.poll,
-                                        enabled: !state.isSubmitting,
-                                        selected: state.hasPoll,
-                                        // Open: it only takes you back to the
-                                        // question (Remove poll is in the builder).
-                                        onPressed: state.hasPoll
-                                            ? _questionFocus.requestFocus
-                                            : cubit.pollAdded,
-                                      ),
-                                    if (!isQuote &&
-                                        isFeatureEnabled(
-                                          context,
-                                          kFeaturePosts,
-                                        ))
-                                      ComposerArticleButton(
-                                        enabled: !state.isSubmitting,
-                                        onPressed: () => context.push(
-                                          AppRouter.articlesPath,
+                                child: mobilePost
+                                    ? IconButtonTheme(
+                                        data: IconButtonThemeData(
+                                          style: IconButton.styleFrom(
+                                            foregroundColor: toolsColor,
+                                            disabledForegroundColor:
+                                                theme.disabledColor,
+                                            fixedSize: const Size.square(
+                                              _mobileToolSize,
+                                            ),
+                                            minimumSize: const Size.square(
+                                              _mobileToolSize,
+                                            ),
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 22,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                            visualDensity:
+                                                VisualDensity.standard,
+                                          ),
                                         ),
-                                      ),
-                                    if (cubit.canSchedule)
-                                      ScheduleButton(
-                                        scheduled: scheduling,
-                                        enabled:
-                                            !state.isSubmitting &&
-                                            rules.schedule ==
-                                                ComposerBlock.none,
-                                        tooltip: rules.schedule.scheduleTooltip,
-                                        onPressed: () => _openSchedule(context),
-                                      ),
-                                    if (widget.mediaEnabled)
-                                      _AddVideoButton(
-                                        enabled:
-                                            !state.isSubmitting &&
-                                            !attachBusy &&
-                                            !state.hasAttachments &&
-                                            !state.hasPoll,
-                                      ),
-                                  ],
-                                ),
+                                        child: toolRow,
+                                      )
+                                    : toolRow,
                               ),
                             ),
                             DraftProblemHint(problem: state.draft.problem),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                CharacterCounter.ring(
-                                  remaining: state.draft.remaining,
-                                  ringOf: kMaxPostCodePoints,
-                                  ringSize: phone
-                                      ? AppSize.counterRingPhone
-                                      : AppSize.counterRing,
-                                ),
+                                if (mobilePost)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: 8,
+                                      end: 8,
+                                    ),
+                                    child: CharacterCounter(
+                                      remaining: state.draft.remaining,
+                                      limit: state.draft.maxCodePoints,
+                                      compactFraction: true,
+                                    ),
+                                  )
+                                else
+                                  CharacterCounter.ring(
+                                    remaining: state.draft.remaining,
+                                    ringOf: kMaxPostCodePoints,
+                                    ringSize: phone
+                                        ? AppSize.counterRingPhone
+                                        : AppSize.counterRing,
+                                  ),
                                 if (!phone) ...[
                                   const SizedBox(width: AppSpacing.smd),
                                   post,
@@ -1239,24 +1462,99 @@ class _ComposerViewState extends State<_ComposerView> {
   }
 }
 
+class _ComposerTrendingTags extends StatelessWidget {
+  const _ComposerTrendingTags({required this.onTag});
+
+  final ValueChanged<String>? onTag;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    return TrendsLoader(
+      child: Builder(
+        builder: (context) {
+          final tags = context.watch<TrendsCubit>().state.trends.take(3);
+          if (tags.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TRENDING TAGS',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: light
+                        ? AppPostDetail.mutedLight
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final trend in tags)
+                      TextButton(
+                        onPressed: onTag == null
+                            ? null
+                            : () => onTag!('#${trend.tag}'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 34),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          backgroundColor: light
+                              ? AppPalette.composerDraftHover
+                              : theme.colorScheme.secondaryContainer,
+                          foregroundColor: light
+                              ? AppPostDetail.authorInkLight
+                              : theme.colorScheme.onSecondaryContainer,
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text('#${trend.tag}'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Close at the start; Drafts (when kept) and, full screen, the Post pill at
-/// the end. The dialogs carry Post in the footer. [title] is only the screen
-/// reader's heading: the designs draw none.
+/// the end. The dialogs carry Post in the footer and announce the title.
 class _ComposerHeader extends StatelessWidget {
   const _ComposerHeader({
     required this.title,
+    required this.mobilePost,
     required this.onClose,
     required this.onDrafts,
     required this.post,
   });
 
   final String title;
+  final bool mobilePost;
   final VoidCallback? onClose;
   final VoidCallback? onDrafts;
   final Widget? post;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) =>
+      mobilePost ? _mobileHeader(context) : _standardHeader(context);
+
+  Widget _standardHeader(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.fromSTEB(
       AppSpacing.sm,
       0,
@@ -1273,7 +1571,26 @@ class _ComposerHeader extends StatelessWidget {
             onPressed: onClose,
             icon: const Icon(Icons.close),
           ),
-          Semantics(header: true, label: title, child: const SizedBox.shrink()),
+          if (post == null)
+            Semantics(
+              header: true,
+              label: title,
+              child: const SizedBox.shrink(),
+            )
+          else
+            Expanded(
+              child: Semantics(
+                header: true,
+                label: title,
+                excludeSemantics: true,
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.dzComposeTitle(Theme.of(context)),
+                ),
+              ),
+            ),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -1305,29 +1622,80 @@ class _ComposerHeader extends StatelessWidget {
       ),
     ),
   );
-}
 
-/// The L-9 note under the "Will send on" line, at most two tap targets high:
-/// at very large text on a small phone it scrolls inside that box, so it can
-/// never push the text field and the bottom bar off the screen.
-class _ScheduleImagesNoteBox extends StatelessWidget {
-  const _ScheduleImagesNoteBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.sm,
+  Widget _mobileHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxHeight: AppSpacing.minTapTarget * 2,
-        ),
-        child: const SingleChildScrollView(
-          child: ScheduleImagesNote(compact: true),
+        // The artboard's 56px content box renders at 73px with its
+        // vertical padding and bottom rule.
+        constraints: const BoxConstraints(minHeight: 73),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Close',
+                onPressed: onClose,
+                icon: const DzIcon(DzIcons.close, size: 22),
+                style: IconButton.styleFrom(
+                  foregroundColor: ink,
+                  minimumSize: const Size.square(44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.dzComposeTitle(theme)
+                        .copyWith(color: ink),
+                  ),
+                ),
+              ),
+              if (onDrafts != null) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      foregroundColor: light
+                          ? AppPalette.tealText
+                          : context.appColors.accentText,
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: onDrafts,
+                    child: const Text(
+                      'Drafts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 6),
+              if (post case final post?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.6,
+                  ),
+                  child: post,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1337,10 +1705,11 @@ class _ScheduleImagesNoteBox extends StatelessWidget {
 /// The "Add photos" action in the composer's bottom bar. Disabled while the
 /// post is sending or when the photo limit is reached.
 class AddPhotoButton extends StatelessWidget {
-  const AddPhotoButton({super.key, required this.block});
+  const AddPhotoButton({super.key, required this.block, this.outlineIcon});
 
   /// Why photos are off for a rule (a poll or a GIF), or none.
   final ComposerBlock block;
+  final Widget? outlineIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -1359,7 +1728,7 @@ class AddPhotoButton extends StatelessWidget {
               : full
               ? '$kMaxPostImages photos is the limit'
               : 'Add photos',
-          icon: const Icon(Icons.image_outlined),
+          icon: outlineIcon ?? const Icon(Icons.image_outlined),
           onPressed: submitting || full || busy || block != ComposerBlock.none
               ? null
               : () => context.read<AttachmentsCubit>().pick(),
@@ -1527,9 +1896,10 @@ class _QuotePreview extends StatelessWidget {
 }
 
 class _AddVideoButton extends StatelessWidget {
-  const _AddVideoButton({required this.enabled});
+  const _AddVideoButton({required this.enabled, this.mobileColor});
 
   final bool enabled;
+  final Color? mobileColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1537,9 +1907,16 @@ class _AddVideoButton extends StatelessWidget {
     Future<void> pick(bool fromFiles) => attachments.pickVideo(
       fromFiles: fromFiles,
       chooseEdit: (path) async =>
-          context.mounted ? showVideoEditor(context, path) : null,
+          context.mounted ? showVideoImportEditor(context, path) : null,
     );
-    const icon = Icon(Icons.video_library_outlined);
+    final color = mobileColor;
+    final icon = color == null
+        ? const Icon(Icons.video_library_outlined)
+        : DzIcon(
+            DzIcons.video,
+            size: 22,
+            color: enabled ? color : Theme.of(context).disabledColor,
+          );
     if (kIsWeb) {
       return IconButton(
         tooltip: 'Add video',
@@ -1550,6 +1927,14 @@ class _AddVideoButton extends StatelessWidget {
     return PopupMenuButton<bool>(
       tooltip: 'Add video',
       icon: icon,
+      style: color == null
+          ? null
+          : IconButton.styleFrom(
+              fixedSize: const Size.square(_mobileToolSize),
+              minimumSize: const Size.square(_mobileToolSize),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
       enabled: enabled,
       onSelected: pick,
       itemBuilder: (_) => const [

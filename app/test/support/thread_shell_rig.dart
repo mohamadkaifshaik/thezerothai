@@ -5,6 +5,7 @@ import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -12,7 +13,10 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
+import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
+import 'package:dzeroth/features/engagement/domain/bookmarks_feature_flag.dart';
 import 'package:dzeroth/features/engagement/domain/engagement_feature_flag.dart';
+import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
@@ -47,6 +51,8 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
 class _MockGraph extends Mock implements GraphRepository {}
 
 class _MockEngagement extends Mock implements EngagementRepository {}
+
+class _MockBookmarks extends Mock implements BookmarksRepository {}
 
 class MockThreadPosts extends Mock implements PostsRepository {}
 
@@ -166,6 +172,8 @@ class ThreadShellRig {
     Set<String> flags = kThreadShellFlags,
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    String viewerUserId = 'uid-1',
+    ShareLinks? shareLinks,
   }) async {
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -174,7 +182,7 @@ class ThreadShellRig {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         enabledFeatures: flags,
-        profile: identity.Profile(userId: 'uid-1', handle: 'me'),
+        profile: identity.Profile(userId: viewerUserId, handle: 'me'),
       ),
     );
     final auth = _MockAuthBloc();
@@ -202,6 +210,8 @@ class ThreadShellRig {
     when(() => graph.cached(any())).thenReturn(null);
     final engagement = EngagementCubit(repository: _MockEngagement());
     addTearDown(engagement.close);
+    final bookmarks = _MockBookmarks();
+    when(() => bookmarks.events).thenAnswer((_) => const Stream.empty());
 
     router = GoRouter(
       initialLocation: AppRouter.homePath,
@@ -222,6 +232,12 @@ class ThreadShellRig {
               path: '/post/:id',
               builder: (context, state) =>
                   PostDetailScreen(postId: state.pathParameters['id']!),
+            ),
+            GoRoute(
+              path: '/compose/reply/:id',
+              builder: (context, state) => Scaffold(
+                body: Text('Reply target ${state.pathParameters['id']}'),
+              ),
             ),
           ],
         ),
@@ -247,17 +263,25 @@ class ThreadShellRig {
             BlocProvider<MessagesBadgeCubit>.value(value: messages),
             BlocProvider<PendingPostsCubit>.value(value: pending),
             BlocProvider<EngagementCubit>.value(value: engagement),
+            if (flags.contains(kFeatureBookmarks))
+              BlocProvider<BookmarksCubit>(
+                create: (_) => BookmarksCubit(repository: bookmarks),
+              ),
             BlocProvider<ThemeModeCubit>(
               create: (_) => ThemeModeCubit(_MemoryThemeStore()),
             ),
           ],
           child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
             theme: buildAppTheme(brightness: brightness),
             routerConfig: router,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(textScale)),
-              child: child!,
+            builder: (context, child) => ShareLinksScope(
+              links: shareLinks,
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
             ),
           ),
         ),

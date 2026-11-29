@@ -8,6 +8,7 @@ import '../../../../shared/widgets/post/post_card.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'home_top_bar.dart';
 
 /// The entry row under the Home tab bar: the viewer's avatar and a "What's
 /// your plan?" prompt drawn as an outlined pill field (the Feed designs). It
@@ -24,7 +25,12 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 /// button (`canComposeAt`). Rebuilds only when the viewer's avatar or name
 /// changes.
 class HomeComposerEntry extends StatefulWidget {
-  const HomeComposerEntry({super.key});
+  const HomeComposerEntry({super.key, this.referenceStyle = false});
+
+  final bool referenceStyle;
+
+  // The artboard's 46 px content height plus two 1.5 px borders.
+  static const _referencePromptHeight = 49.0;
 
   static const promptLabel = "What's your plan?";
 
@@ -48,12 +54,22 @@ class _HomeComposerEntryState extends State<HomeComposerEntry> {
     final name = context.select(
       (OnboardingBloc bloc) => bloc.state.profile?.displayName ?? '',
     );
-    final gutter = postCardGutterOf(context);
+    final referenceStyle = widget.referenceStyle;
+    final referenceLight =
+        referenceStyle && theme.brightness == Brightness.light;
+    final gutter = referenceStyle ? AppSpacing.md : postCardGutterOf(context);
+    final outline = referenceLight
+        ? AppPalette.mutedOnDark
+        : theme.colorScheme.outline;
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+          bottom: BorderSide(
+            color: referenceLight
+                ? AppPalette.lightContainerHighest
+                : theme.colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Padding(
@@ -77,19 +93,25 @@ class _HomeComposerEntryState extends State<HomeComposerEntry> {
                   onFocusChange: (focused) =>
                       setState(() => _focused = focused),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSpacing.minTapTarget,
+                    constraints: BoxConstraints(
+                      minHeight: referenceStyle
+                          ? HomeComposerEntry._referencePromptHeight
+                          : AppSpacing.minTapTarget,
                     ),
                     child: Row(
                       children: [
                         SizedBox(
-                          width: AppSpacing.minTapTarget,
+                          width: referenceStyle ? 40 : AppSpacing.minTapTarget,
                           child: Center(
-                            child: AppAvatar.sized(
-                              url: avatarUrl,
-                              size: AppAvatarSize.post,
-                              name: name,
-                            ),
+                            child: referenceStyle
+                                ? avatarUrl.isEmpty
+                                      ? const HomeMonogram()
+                                      : AppAvatar(url: avatarUrl, name: name)
+                                : AppAvatar.sized(
+                                    url: avatarUrl,
+                                    size: AppAvatarSize.post,
+                                    name: name,
+                                  ),
                           ),
                         ),
                         const SizedBox(width: kPostAvatarGap),
@@ -100,9 +122,14 @@ class _HomeComposerEntryState extends State<HomeComposerEntry> {
                           // over it.
                           child: Ink(
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainer,
+                              color: referenceStyle
+                                  ? null
+                                  : theme.colorScheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
+                                referenceStyle
+                                    ? HomeComposerEntry._referencePromptHeight /
+                                          2
+                                    : AppRadius.pill,
                               ),
                               border: _focused
                                   ? Border.all(
@@ -110,16 +137,21 @@ class _HomeComposerEntryState extends State<HomeComposerEntry> {
                                       width: 2,
                                     )
                                   : Border.all(
-                                      color: theme.colorScheme.outline,
+                                      color: outline,
+                                      width: referenceStyle ? 1.5 : 1,
                                     ),
                             ),
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minHeight: AppSpacing.minTapTarget,
+                              constraints: BoxConstraints(
+                                minHeight: referenceStyle
+                                    ? HomeComposerEntry._referencePromptHeight
+                                    : AppSpacing.minTapTarget,
                               ),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: referenceStyle
+                                      ? 18
+                                      : AppSpacing.md,
                                   vertical: AppSpacing.sm,
                                 ),
                                 child: Align(
@@ -130,6 +162,9 @@ class _HomeComposerEntryState extends State<HomeComposerEntry> {
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodyLarge?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
+                                      fontWeight: referenceStyle
+                                          ? FontWeight.w400
+                                          : null,
                                     ),
                                   ),
                                 ),

@@ -13,26 +13,34 @@ class AppAccentHeadline extends StatelessWidget {
     required String this.accent,
     required this.size,
     this.tail = '.',
+    this.style,
   });
 
   /// A headline with no accented word ("Leaving DZEROTH?").
-  const AppAccentHeadline.plain(this.lead, {super.key, required this.size})
-    : accent = null,
-      tail = '';
+  const AppAccentHeadline.plain(
+    this.lead, {
+    super.key,
+    required this.size,
+    this.style,
+  }) : accent = null,
+       tail = '';
 
   final String lead;
   final String? accent;
   final String tail;
   final double size;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final base = theme.textTheme.displayLarge!.copyWith(
-      fontSize: size,
-      letterSpacing: AppTypeTokens.displayTracking * size,
-      color: theme.colorScheme.onSurface,
-    );
+    final base =
+        style ??
+        theme.textTheme.displayLarge!.copyWith(
+          fontSize: size,
+          letterSpacing: AppTypeTokens.displayTracking * size,
+          color: theme.colorScheme.onSurface,
+        );
     return Semantics(
       header: true,
       child: Text.rich(

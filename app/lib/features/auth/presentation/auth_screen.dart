@@ -67,7 +67,7 @@ class _AuthScreenState extends State<AuthScreen> {
         form: ({required fieldIcons, required dense, required builder}) =>
             EmailPasswordForm(
               key: _formKey,
-              submitLabel: copy.submitLabel,
+              submitLabel: dense && !signUp ? 'Sign in' : copy.submitLabel,
               isSubmitting: state.isSubmitting,
               confirmPassword: signUp,
               fieldIcons: fieldIcons,

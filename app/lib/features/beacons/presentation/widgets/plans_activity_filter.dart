@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/app_chip.dart';
 import '../../domain/beacon_labels.dart';
@@ -45,11 +46,13 @@ class PlansChipRow extends StatelessWidget {
     required this.label,
     required this.chips,
     this.groupKey,
+    this.padding = const EdgeInsets.symmetric(horizontal: AppSpacing.md),
   });
 
   final String label;
   final List<Widget> chips;
   final Key? groupKey;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -60,14 +63,18 @@ class PlansChipRow extends StatelessWidget {
       label: label,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: Row(
-          children: [
-            for (final (i, chip) in chips.indexed) ...[
-              if (i > 0) const SizedBox(width: AppSpacing.sm),
-              chip,
-            ],
-          ],
+        child: AppTapAreaHost(
+          child: Padding(
+            padding: padding,
+            child: Row(
+              children: [
+                for (final (i, chip) in chips.indexed) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  chip,
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -82,21 +89,25 @@ class PlansActivityFilter extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    this.phone = false,
   });
 
   final pb.BeaconActivity selected;
   final ValueChanged<pb.BeaconActivity> onSelected;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
     return PlansChipRow(
       groupKey: kPlansActivityFilterKey,
       label: kPlansActivityFilterLabel,
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: phone ? 12 : 0),
       chips: [
         for (final a in kPlanActivityFilters)
           AppFilterPill(
             label: planActivityFilterLabel(a),
             selected: a == selected,
+            plans: phone,
             onPressed: () => onSelected(a),
           ),
       ],

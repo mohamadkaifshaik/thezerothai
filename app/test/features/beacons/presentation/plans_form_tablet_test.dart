@@ -805,10 +805,12 @@ void main() {
           // Cancel keeps the start as it was.
           final before = tester
               .widget<Text>(
-                find.descendant(
-                  of: find.byUiTooltip(tooltip),
-                  matching: find.byType(Text),
-                ),
+                find
+                    .descendant(
+                      of: find.byUiTooltip(tooltip),
+                      matching: find.byType(Text),
+                    )
+                    .last,
               )
               .data;
           await tester.tap(find.text('Cancel').last);
@@ -817,10 +819,12 @@ void main() {
           expect(
             tester
                 .widget<Text>(
-                  find.descendant(
-                    of: find.byUiTooltip(tooltip),
-                    matching: find.byType(Text),
-                  ),
+                  find
+                      .descendant(
+                        of: find.byUiTooltip(tooltip),
+                        matching: find.byType(Text),
+                      )
+                      .last,
                 )
                 .data,
             before,

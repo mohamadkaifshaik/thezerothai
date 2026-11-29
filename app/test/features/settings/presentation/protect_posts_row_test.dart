@@ -12,6 +12,7 @@ import 'package:dzeroth/features/settings/domain/private_accounts_feature_flag.d
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +128,16 @@ void main() {
     of: find.text(kProtectPostsTitle),
     matching: find.byType(InkWell),
   );
-  final rowSwitch = find.byType(Switch);
+  final rowSwitch = find.descendant(
+    of: row,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Switch || widget is SettingsPhoneSwitch,
+    ),
+  );
+  bool switchValue(WidgetTester tester) => switch (tester.widget(rowSwitch)) {
+    SettingsPhoneSwitch(:final value) || Switch(:final value) => value,
+    _ => throw StateError('Expected a protect-posts switch'),
+  };
 
   Future<void> reveal(WidgetTester tester) async {
     await tester.ensureVisible(find.text(kProtectPostsTitle));
@@ -141,7 +151,7 @@ void main() {
         await open(tester, env: env);
         await reveal(tester);
         expect(tester.takeException(), isNull);
-        expect(tester.widget<Switch>(rowSwitch).value, isFalse);
+        expect(switchValue(tester), isFalse);
         expectMinTarget(tester, row, reason: 'Protect row');
         expectInsideHorizontally(tester, row, env.size.width);
 
@@ -152,10 +162,7 @@ void main() {
           expect(find.text(point), findsOneWidget, reason: point);
         }
         // Explain how long an already-issued link continues to work.
-        expect(
-          find.textContaining('for up to five minutes'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('for up to five minutes'), findsOneWidget);
         expect(tester.takeException(), isNull);
         for (final label in ['Cancel', kProtectConfirmAction]) {
           final button = find.widgetWithText(TextButton, label);
@@ -189,7 +196,7 @@ void main() {
         await open(tester, flags: const {}, isPrivate: true, env: env);
         await reveal(tester);
         expect(tester.takeException(), isNull);
-        expect(tester.widget<Switch>(rowSwitch).value, isTrue);
+        expect(switchValue(tester), isTrue);
         expectMinTarget(tester, row, reason: 'Protect row');
 
         await tester.tap(row);
@@ -259,7 +266,7 @@ void main() {
       );
       if (!v.shown) return;
       await reveal(tester);
-      expect(tester.widget<Switch>(rowSwitch).value, v.on);
+      expect(switchValue(tester), v.on);
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(
@@ -281,7 +288,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();
     expect(fake.calls, isEmpty);
-    expect(tester.widget<Switch>(rowSwitch).value, isFalse);
+    expect(switchValue(tester), isFalse);
   });
 
   group('errors', () {
@@ -305,7 +312,7 @@ void main() {
         const LimitReachedException('x', quota: kPrivateAccountsLimitName),
       );
       expect(find.textContaining('are full right now'), findsOneWidget);
-      expect(tester.widget<Switch>(rowSwitch).value, isFalse);
+      expect(switchValue(tester), isFalse);
     });
 
     testWidgets('a retry reuses the idempotency key of the same intent', (

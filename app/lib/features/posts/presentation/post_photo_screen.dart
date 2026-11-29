@@ -19,6 +19,7 @@ import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../../shared/widgets/primitives/app_side_sheet.dart';
 import '../../media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;
+import '../../media/domain/video_edit.dart';
 import 'post_detail_screen.dart';
 import 'post_video_viewer.dart';
 import '../../search/domain/search_feature_flags.dart';
@@ -192,22 +193,26 @@ class _PhotoButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     required this.icon,
+    this.stageArrow = false,
   });
 
   final String tooltip;
   final VoidCallback onPressed;
   final IconData icon;
+  final bool stageArrow;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: Icon(icon, size: stageArrow ? 20 : null),
     style: IconButton.styleFrom(
       minimumSize: const Size.square(AppPostsLayout.photoButton),
-      backgroundColor: AppColors.onPhotoBackground.withValues(
-        alpha: AppPostsLayout.photoButtonTint,
-      ),
+      backgroundColor: stageArrow
+          ? AppPalette.photoScrim
+          : AppColors.onPhotoBackground.withValues(
+              alpha: AppPostsLayout.photoButtonTint,
+            ),
       foregroundColor: AppColors.onPhotoBackground,
     ),
   );
@@ -215,17 +220,24 @@ class _PhotoButton extends StatelessWidget {
 
 /// "2 / 3" in a pill at the top centre of the stage.
 class _PhotoCounter extends StatelessWidget {
-  const _PhotoCounter({required this.index, required this.count});
+  const _PhotoCounter({
+    required this.index,
+    required this.count,
+    required this.phone,
+  });
 
   final int index;
   final int count;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppColors.onPhotoBackground.withValues(
-        alpha: AppPostsLayout.photoButtonTint,
-      ),
+      color: phone
+          ? Colors.transparent
+          : AppColors.onPhotoBackground.withValues(
+              alpha: AppPostsLayout.photoButtonTint,
+            ),
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Padding(
@@ -234,7 +246,7 @@ class _PhotoCounter extends StatelessWidget {
         vertical: AppSpacing.xs + 2,
       ),
       child: Text(
-        '$index / $count',
+        phone ? '$index of $count' : '$index / $count',
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
           color: AppColors.onPhotoBackground,
           fontWeight: FontWeight.w700,
@@ -440,8 +452,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     required bool engagement,
   }) {
     final captionShown = !(wide && _showDetails);
-    // Previous / next arrows are for pointers and big screens; a phone swipes.
-    final arrows = window >= AppBreakpoints.mobile;
+    final phone = window < AppBreakpoints.mobile;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -459,27 +470,33 @@ class _PhotoViewerState extends State<_PhotoViewer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (arrows && widget.index > 1)
+              if (!_zoomed && widget.index > 1)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.smd),
+                    padding: EdgeInsets.all(
+                      phone ? AppSpacing.sm : AppSpacing.smd,
+                    ),
                     child: _PhotoButton(
                       tooltip: 'Previous image',
                       onPressed: () => _move(-1),
                       icon: Icons.chevron_left,
+                      stageArrow: phone,
                     ),
                   ),
                 ),
-              if (arrows && widget.index < media.length)
+              if (!_zoomed && widget.index < media.length)
                 Align(
                   alignment: Alignment.centerRight,
                   child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.smd),
+                    padding: EdgeInsets.all(
+                      phone ? AppSpacing.sm : AppSpacing.smd,
+                    ),
                     child: _PhotoButton(
                       tooltip: 'Next image',
                       onPressed: () => _move(1),
                       icon: Icons.chevron_right,
+                      stageArrow: phone,
                     ),
                   ),
                 ),
@@ -511,6 +528,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   child: _PhotoCounter(
                     index: widget.index,
                     count: media.length,
+                    phone: phone,
                   ),
                 ),
               ),
@@ -574,7 +592,8 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     if (item.contentType == kVideoContentType) {
       // The selected video has its own vertical viewer. While swiping a
       // gallery only its poster should appear on the neighbouring page.
-      return item.thumbUrl.isEmpty
+      return item.thumbUrl.isEmpty ||
+              VideoLabel.warnings(item.videoLabels).isNotEmpty
           ? const SizedBox.expand()
           : CachedNetworkImage(imageUrl: item.thumbUrl, fit: BoxFit.contain);
     }

@@ -13,6 +13,7 @@ import 'package:flutter/services.dart'
 import 'package:crypto/crypto.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -34,6 +35,7 @@ import '../domain/articles_repository.dart';
 import 'article_text_controller.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
@@ -337,6 +339,8 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
         widget.reader ||
         (_record?.published ?? false) ||
         (_record?.publicationPending ?? false);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final phoneReader = phone && widget.reader;
     final body = _loading
         ? const PostListSkeleton(
             mediaEvery: 0,
@@ -347,18 +351,18 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
         : _record == null
         ? _failure()
         : read
-        ? _reader()
+        ? _reader(phone: phoneReader)
         : _editor();
     // The tablet layout (both flags, 600-1199dp) moves the library's
     // threshold and width (tablet plan section 4.1, Article row).
     final tablet = tabletLayoutAt(context);
     final sides = tablet ? MediaQuery.paddingOf(context) : EdgeInsets.zero;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return PopScope(
       // Nothing to pop (reached with go from the drawer): take the back
       // gesture ourselves so _back() can step up to the library or Home.
-      canPop: !_dirty && !_saving && (GoRouter.maybeOf(context)?.canPop() ?? true),
+      canPop:
+          !_dirty && !_saving && (GoRouter.maybeOf(context)?.canPop() ?? true),
       onPopInvokedWithResult: (didPop, _) async {
         if (!didPop) await _back();
       },
@@ -368,6 +372,11 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
             onPressed: _saving || _busy ? null : () => unawaited(_back()),
           ),
           title: _headerTitle(phone: phone, read: read),
+          titleSpacing: phoneReader ? 6 : null,
+          titleTextStyle: phoneReader
+              ? Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)
+              : null,
           actions: [
             if (widget.reader && _record != null)
               IconButton(
