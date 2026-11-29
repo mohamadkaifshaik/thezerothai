@@ -66,6 +66,8 @@ void main() {
         ),
       );
       expect(useMine, findsOneWidget);
+      await tester.ensureVisible(useMine);
+      await tester.pumpAndSettle();
       await tester.tap(useMine);
       await tester.pump();
       expect(find.text('Alpha Nagar, Testville'), findsOneWidget);

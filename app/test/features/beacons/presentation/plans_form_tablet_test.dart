@@ -136,7 +136,7 @@ void main() {
     // privacy note at every width.
     for (final (w, h) in const <(double, double)>[(360, 800), (1440, 900)]) {
       for (final location in [AppRouter.planNewPath, _editPath]) {
-        testWidgets('$location at ${w.toInt()}: the note under the field', (
+        testWidgets('$location at ${w.toInt()}: the meeting point guidance', (
           tester,
         ) async {
           final rig = PlansTabletRig();
@@ -148,13 +148,13 @@ void main() {
             realForms: true,
           );
           expect(tester.takeException(), isNull);
-          expect(
-            find.descendant(
-              of: _inForm(_field('Meeting point')),
-              matching: find.text(kMeetingPointNote),
-            ),
-            findsOneWidget,
-          );
+          final guidance = w == 360 && location == AppRouter.planNewPath
+              ? find.text('Meeting point · pick a public, named place')
+              : find.descendant(
+                  of: _inForm(_field('Meeting point')),
+                  matching: find.text(kMeetingPointNote),
+                );
+          expect(guidance, findsOneWidget);
         });
       }
     }

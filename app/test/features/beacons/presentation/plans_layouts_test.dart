@@ -255,7 +255,7 @@ void main() {
           expect(_tipsToggle, findsOneWidget);
           expect(find.text(kPlanTipsTitle), findsOneWidget);
           final titleLabel = phone ? 'What’s the plan?' : 'Title';
-          final titleField = _field(titleLabel);
+          final titleField = _field('Title');
           expect(titleField, findsOneWidget);
           final label = tester.getRect(find.text(titleLabel));
           expect(
