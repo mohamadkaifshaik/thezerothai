@@ -264,6 +264,24 @@ void main() {
           final referenceHome = phone && tab == _Tab.home;
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
+          if (phone && tab == _Tab.plans) {
+            final header = find.byType(AppTopBar);
+            expect(header, findsOneWidget);
+            expect(bar(), findsNothing);
+            expect(
+              find.descendant(of: header, matching: find.text('Plans')),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: header,
+                matching: find.byType(AppAvatarButton),
+              ),
+              findsOneWidget,
+            );
+            expect(tester.getRect(header).width, size.width);
+            continue;
+          }
           // One top bar per screen: the floating AppTopBar sliver.
           expect(bar(), findsOneWidget, reason: '${tab.name} has one bar');
           expect(find.byType(SliverAppBar), findsOneWidget);
@@ -421,9 +439,28 @@ void main() {
     }
   }
 
+  testWidgets('Plans: the phone header stays visible on scroll', (
+    tester,
+  ) async {
+    await open(tester, _Tab.plans, const Size(390, 520));
+    final header = find.byType(AppTopBar);
+    final before = tester.getRect(header);
+    final scrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(scrollable, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(header), before);
+    expect(find.text('Plans').hitTestable(), findsOneWidget);
+  });
+
   // Hide on scroll down, back on scroll up: the floating, snapping bar. A
   // short window so every screen's content scrolls.
   for (final tab in _Tab.values) {
+    if (tab == _Tab.plans) continue;
     testWidgets('${tab.label}: the header hides on scroll down and returns on '
         'scroll up', (tester) async {
       await open(tester, tab, const Size(390, 520));

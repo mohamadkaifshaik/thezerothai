@@ -38,7 +38,7 @@ class AudiencePill extends StatelessWidget {
               : context.appColors.disabledPillFill);
     final color = mobilePost && enabled
         ? (theme.brightness == Brightness.light
-              ? Colors.white
+              ? AppPalette.white
               : context.appColors.strongPillLabel)
         : enabled
         ? context.appColors.accentText

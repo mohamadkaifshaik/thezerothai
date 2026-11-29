@@ -261,12 +261,13 @@ void main() {
         expect(find.text('sign in stub'), findsOneWidget);
       });
 
-      if (size != phone)
+      if (size != phone) {
         testWidgets('$at: Find your people opens sign-up', (tester) async {
           await pump(tester, size: size);
           await tapVisible(tester, find.text('Find your people ↗'));
           expect(find.text('sign up stub'), findsOneWidget);
         });
+      }
 
       testWidgets('$at: Privacy Policy opens the policy page', (tester) async {
         await pump(tester, size: size);

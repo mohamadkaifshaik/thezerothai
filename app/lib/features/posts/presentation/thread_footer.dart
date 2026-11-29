@@ -259,7 +259,7 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             ),
             filled: compact,
             fillColor: compact && light
-                ? Colors.white
+                ? AppPalette.white
                 : theme.colorScheme.surface,
             constraints: compact ? const BoxConstraints(minHeight: 44) : null,
             isDense: compact,

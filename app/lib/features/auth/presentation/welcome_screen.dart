@@ -97,11 +97,11 @@ class WelcomeScreen extends StatelessWidget {
   );
 }
 
-const _navy = Color(0xff0d1528);
-const _ink = Color(0xff08101f);
-const _teal = Color(0xff19d3be);
-const _muted = Color(0xffa4acba);
-const _outline = BorderSide(color: Color(0xff7b879b));
+const _navy = AppPalette.navy;
+const _ink = AppPalette.navyDeep;
+const _teal = AppPalette.tealElectric;
+const _muted = AppPalette.welcomeBody;
+const _outline = BorderSide(color: AppPalette.uiBorderOnDark);
 
 class _PhoneWelcome extends StatelessWidget {
   const _PhoneWelcome({required this.state, required this.bloc});
@@ -123,11 +123,11 @@ class _PhoneWelcome extends StatelessWidget {
           ),
         );
 
-    const legal = TextStyle(fontSize: 12, color: Color(0xff9aa3b2));
+    const legal = TextStyle(fontSize: 12, color: AppPalette.mutedOnDark);
     const legalLink = TextStyle(
-      color: Colors.white,
+      color: AppPalette.white,
       decoration: TextDecoration.underline,
-      decorationColor: Colors.white,
+      decorationColor: AppPalette.white,
     );
     return Theme(
       data: buildAppTheme(brightness: Brightness.dark),
@@ -154,7 +154,7 @@ class _PhoneWelcome extends StatelessWidget {
                     child: DefaultTextStyle(
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        color: Colors.white,
+                        color: AppPalette.white,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -181,7 +181,7 @@ class _PhoneWelcome extends StatelessWidget {
                               const Text(
                                 'ZERO DISTANCE',
                                 style: TextStyle(
-                                  color: Color(0xffbec8c7),
+                                  color: AppPalette.welcomeEyebrow,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 2,
@@ -232,7 +232,7 @@ class _PhoneWelcome extends StatelessWidget {
                                   minimumSize: const Size.fromHeight(54),
                                   side: _outline,
                                   shape: const StadiumBorder(),
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: AppPalette.white,
                                   textStyle: const TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 16,
@@ -316,7 +316,7 @@ class _WelcomeWordmark extends StatelessWidget {
         decoration: BoxDecoration(
           color: _ink,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0x33ffffff)),
+          border: Border.all(color: AppPalette.welcomeMarkBorder),
         ),
         child: const Text(
           'D0',
@@ -399,7 +399,7 @@ class _PlanPreview extends StatelessWidget {
 class _PlanCard extends StatelessWidget {
   const _PlanCard({required this.coffee});
 
-  static const _green = Color(0xffddf0da);
+  static const _green = AppPalette.welcomePlanGreen;
   final bool coffee;
 
   @override
@@ -408,11 +408,11 @@ class _PlanCard extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: coffee ? const Color(0xff263042) : _green,
+        color: coffee ? AppPalette.welcomePlanSlate : _green,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x80060b17),
+            color: AppPalette.welcomePlanShadow,
             blurRadius: 30,
             offset: Offset(0, 12),
           ),
@@ -442,8 +442,8 @@ class _PlanCard extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: coffee ? FontWeight.w400 : FontWeight.w600,
                     color: coffee
-                        ? const Color(0xffaeb8c7)
-                        : const Color(0xff2a3446),
+                        ? AppPalette.welcomePlanMeta
+                        : AppPalette.text2,
                   ),
                 ),
               ),
@@ -453,7 +453,7 @@ class _PlanCard extends StatelessWidget {
           Text(
             coffee ? 'Filter coffee & sketching' : 'Doubles, all levels',
             style: TextStyle(
-              color: coffee ? Colors.white : _navy,
+              color: coffee ? AppPalette.white : _navy,
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
@@ -462,7 +462,7 @@ class _PlanCard extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Indiranagar \u00b7 2 spots left',
-              style: TextStyle(color: Color(0xffaeb8c7), fontSize: 13),
+              style: TextStyle(color: AppPalette.welcomePlanMeta, fontSize: 13),
             ),
           ] else ...[
             const SizedBox(height: 10),
@@ -472,9 +472,9 @@ class _PlanCard extends StatelessWidget {
               child: Stack(
                 children: [
                   for (final (index, color) in const [
-                    Color(0xffc8afa2),
-                    Color(0xff465267),
-                    Color(0xffc6d0b1),
+                    AppPalette.welcomeParticipantRose,
+                    AppPalette.welcomeParticipantSlate,
+                    AppPalette.welcomeParticipantSage,
                   ].indexed)
                     Positioned(
                       left: index * 18.0,

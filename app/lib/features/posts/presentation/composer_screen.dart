@@ -860,7 +860,7 @@ class _ComposerViewState extends State<_ComposerView> {
       );
     }
     if (mobilePost && light) {
-      field = ColoredBox(color: Colors.white, child: field);
+      field = ColoredBox(color: AppPalette.white, child: field);
     }
     final audience = cubit.canChooseCommunity
         ? Builder(
@@ -1509,7 +1509,7 @@ class _ComposerTrendingTags extends StatelessWidget {
                             vertical: 4,
                           ),
                           backgroundColor: light
-                              ? const Color(0xFFF0FDFA)
+                              ? AppPalette.composerDraftHover
                               : theme.colorScheme.secondaryContainer,
                           foregroundColor: light
                               ? AppPostDetail.authorInkLight

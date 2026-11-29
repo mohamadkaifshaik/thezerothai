@@ -1316,6 +1316,27 @@ abstract final class AppPalette {
   static const Color drawerGlowMint = Color(0xFFBDEBE3);
   static const Color drawerGlowAquaDark = Color(0xFF1A4458);
   static const Color drawerGlowMintDark = Color(0xFF14544F);
+
+  // Reference colors for the redesigned phone screens.
+  static const Color welcomeBody = Color(0xFFA4ACBA);
+  static const Color welcomeEyebrow = Color(0xFFBEC8C7);
+  static const Color welcomeMarkBorder = Color(0x33FFFFFF);
+  static const Color welcomePlanGreen = Color(0xFFDDF0DA);
+  static const Color welcomePlanSlate = Color(0xFF263042);
+  static const Color welcomePlanShadow = Color(0x80060B17);
+  static const Color welcomePlanMeta = Color(0xFFAEB8C7);
+  static const Color welcomeParticipantRose = Color(0xFFC8AFA2);
+  static const Color welcomeParticipantSlate = Color(0xFF465267);
+  static const Color welcomeParticipantSage = Color(0xFFC6D0B1);
+  static const Color attachmentCountScrim = Color(0xCC0B0F14);
+  static const Color phoneSecondaryInk = Color(0xFF334155);
+  static const Color settingsSignOutInk = Color(0xFFBE123C);
+  static const Color settingsSignOutBorder = Color(0xFFFECDD3);
+  static const Color settingsSectionInk = Color(0xFF475569);
+  static const Color settingsCardShadow = Color(0x0D0F172A);
+  static const Color composerLimitInk = Color(0xFFB91C1C);
+  static const Color composerDraftHover = Color(0xFFF0FDFA);
+  static const Color phoneNavSelection = Color(0xFF123B44);
 }
 
 /// Redesign gradients. Declared only here.

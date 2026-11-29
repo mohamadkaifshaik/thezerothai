@@ -138,6 +138,8 @@ class _OpenPostHighlight extends StatelessWidget {
         child: child,
       );
     }
-    return lightThread ? ColoredBox(color: Colors.white, child: child) : child;
+    return lightThread
+        ? ColoredBox(color: AppPalette.white, child: child)
+        : child;
   }
 }

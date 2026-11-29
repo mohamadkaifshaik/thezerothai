@@ -309,7 +309,7 @@ func urlSpans(rs []rune) []span {
 			continue
 		}
 		bare := n == len("www.")
-		if i == 0 || (!isLMN(rs[i-1]) && !(bare && strings.ContainsRune(`@._:/\-`, rs[i-1]))) {
+		if i == 0 || (!isLMN(rs[i-1]) && (!bare || !strings.ContainsRune(`@._:/\-`, rs[i-1]))) {
 			out = append(out, span{i, trimURL(rs, i, end)})
 		}
 		i = end

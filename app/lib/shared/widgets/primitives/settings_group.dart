@@ -73,7 +73,7 @@ class SettingsGroup extends StatelessWidget {
               letterSpacing: 2.5,
               color: SettingsPhoneStyle.isDark(context)
                   ? SettingsPhoneStyle.muted(context)
-                  : const Color(0xff475569),
+                  : AppPalette.settingsSectionInk,
             )
           : AppTextStyles.eyebrow(Theme.of(context)),
     ),
@@ -107,7 +107,7 @@ class SettingsGroup extends StatelessWidget {
                         ? null
                         : const [
                             BoxShadow(
-                              color: Color(0x0d0f172a),
+                              color: AppPalette.settingsCardShadow,
                               blurRadius: 10,
                               offset: Offset(0, 2),
                             ),
@@ -472,7 +472,7 @@ class SettingsRow extends StatelessWidget {
                               strokeWidth: 2.2,
                               color: SettingsPhoneStyle.isDark(context)
                                   ? SettingsPhoneStyle.muted(context)
-                                  : const Color(0xff334155),
+                                  : AppPalette.phoneSecondaryInk,
                             )
                           : Icon(
                               Icons.chevron_right,

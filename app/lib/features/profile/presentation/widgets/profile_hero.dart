@@ -370,8 +370,19 @@ class _ProfileHero extends StatelessWidget {
                   key: ValueKey(uri),
                   uri: uri,
                   compact: true,
+                  semanticLabel: website?.uri == uri
+                      ? 'Website: ${website!.host}'
+                      : null,
                   onTap: () => _openWebsite(context, uri, onOpenWebsite),
                 ),
+              ),
+          if (!interactive)
+            if (website case final site?)
+              _MetaRow(
+                icon: Icons.link,
+                text: site.host,
+                semanticLabel: 'Website: ${site.host}',
+                onDark: true,
               ),
           if (joined != null) ...[
             const SizedBox(height: AppSpacing.xs),

@@ -151,7 +151,7 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.adjust,
               label: 'Plans',
               dzIcon: DzIcons.plans,
-              floatingSelectedColor: Color(0xFF123B44),
+              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;

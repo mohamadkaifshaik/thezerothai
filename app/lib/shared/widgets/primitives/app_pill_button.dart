@@ -220,7 +220,10 @@ class AppPillButton extends StatelessWidget {
             size == AppButtonSize.composeHeader) &&
         theme.brightness == Brightness.light) {
       return enabled
-          ? const _ButtonLook(fill: AppPostDetail.inkLight, label: Colors.white)
+          ? const _ButtonLook(
+              fill: AppPostDetail.inkLight,
+              label: AppPalette.white,
+            )
           : const _ButtonLook(
               fill: AppPostDetail.disabledLight,
               label: AppPostDetail.mutedLight,

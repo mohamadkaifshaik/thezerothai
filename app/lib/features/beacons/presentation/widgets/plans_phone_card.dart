@@ -45,7 +45,9 @@ class PlansPhoneCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final light = theme.brightness == Brightness.light;
     final surface = light ? AppPalette.white : colors.surfaceContainer;
-    final bodyInk = light ? const Color(0xFF334155) : colors.onSurfaceVariant;
+    final bodyInk = light
+        ? AppPalette.phoneSecondaryInk
+        : colors.onSurfaceVariant;
     final body = theme.textTheme.bodyMedium!.copyWith(letterSpacing: 0);
     final plan = view.beacon;
     final action = _action();
@@ -76,7 +78,9 @@ class PlansPhoneCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: _radius,
           side: BorderSide(
-            color: light ? const Color(0xFFE6EAEE) : colors.outlineVariant,
+            color: light
+                ? AppPalette.lightContainerHighest
+                : colors.outlineVariant,
           ),
         ),
         child: InkWell(
@@ -178,7 +182,7 @@ class PlansPhoneCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: light
-                          ? const Color(0xFFEEF1F4)
+                          ? AppPalette.lightContainerHigh
                           : colors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(8),
                     ),

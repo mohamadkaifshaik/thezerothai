@@ -30,11 +30,13 @@ class PostLinkPreview extends StatefulWidget {
     required this.uri,
     this.onTap,
     this.compact = false,
+    this.semanticLabel,
   });
 
   final Uri uri;
   final VoidCallback? onTap;
   final bool compact;
+  final String? semanticLabel;
 
   @override
   State<PostLinkPreview> createState() => _PostLinkPreviewState();
@@ -140,7 +142,15 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
         : fallback;
     final description = metadata?.description;
     final radius = BorderRadius.circular(widget.compact ? 12 : 14);
-    return Material(
+    final onTap =
+        widget.onTap ??
+        () async {
+          if (await launchPostLink(uri) || !context.mounted) return;
+          ScaffoldMessenger.maybeOf(
+            context,
+          )?.showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
+        };
+    final card = Material(
       color: colors.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
@@ -152,14 +162,8 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
         ),
       ),
       child: InkWell(
-        onTap:
-            widget.onTap ??
-            () async {
-              if (await launchPostLink(uri) || !context.mounted) return;
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text("Couldn't open link.")),
-              );
-            },
+        onTap: onTap,
+        excludeFromSemantics: widget.semanticLabel != null,
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,6 +223,19 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
             ],
           ),
         ),
+      ),
+    );
+    final label = widget.semanticLabel;
+    if (label == null) return card;
+    return Semantics(
+      container: true,
+      link: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+        child: card,
       ),
     );
   }

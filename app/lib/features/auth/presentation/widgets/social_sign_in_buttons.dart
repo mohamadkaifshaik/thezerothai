@@ -127,12 +127,12 @@ class _SocialPill extends StatelessWidget {
           backgroundColor: lightFill
               ? AppPalette.white
               : welcomeStyle
-              ? const Color(0xff08101f)
+              ? AppPalette.navyDeep
               : null,
           side: lightFill && onPressed != null
               ? BorderSide.none
               : welcomeStyle
-              ? const BorderSide(color: Color(0xff7b879b))
+              ? const BorderSide(color: AppPalette.uiBorderOnDark)
               : BorderSide(color: colors.outline, width: 1.5),
           shape: const StadiumBorder(),
           textStyle: welcomeStyle

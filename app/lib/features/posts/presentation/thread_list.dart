@@ -529,7 +529,7 @@ class _RepliesHeading extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   backgroundColor: theme.brightness == Brightness.light
-                      ? Colors.white
+                      ? AppPalette.white
                       : theme.colorScheme.surface,
                   foregroundColor: theme.colorScheme.onSurface,
                   side: BorderSide(color: AppPostDetail.controlBorder(context)),

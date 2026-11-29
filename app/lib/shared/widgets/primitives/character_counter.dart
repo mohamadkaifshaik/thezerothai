@@ -66,7 +66,7 @@ class CharacterCounter extends StatelessWidget {
     final warning = compactFraction && remaining < 20;
     final color = over || warning
         ? (compactFraction && light
-              ? const Color(0xFFB91C1C)
+              ? AppPalette.composerLimitInk
               : theme.colorScheme.error)
         : compactFraction && light
         ? AppPostDetail.mutedLight

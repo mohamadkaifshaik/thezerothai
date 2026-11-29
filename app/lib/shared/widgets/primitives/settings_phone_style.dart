@@ -9,26 +9,26 @@ import '../../../core/theme/app_theme.dart';
 abstract final class SettingsPhoneStyle {
   static const radius = BorderRadius.all(Radius.circular(22));
   static const rowPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 10);
-  static const teal = Color(0xff087066);
+  static const teal = AppPalette.tealText;
 
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
   static Color background(BuildContext context) => isDark(context)
       ? Theme.of(context).scaffoldBackgroundColor
-      : const Color(0xfffafafa);
+      : AppPalette.pearl;
 
   static Color card(BuildContext context) => isDark(context)
       ? Theme.of(context).colorScheme.surfaceContainer
-      : Colors.white;
+      : AppPalette.white;
 
   static Color ink(BuildContext context) => isDark(context)
       ? Theme.of(context).colorScheme.onSurface
-      : const Color(0xff0d1528);
+      : AppPalette.navy;
 
   static Color muted(BuildContext context) => isDark(context)
       ? Theme.of(context).colorScheme.onSurfaceVariant
-      : const Color(0xff5b6475);
+      : AppPalette.mutedOnLight;
 
   static TextStyle title(BuildContext context, {Color? color}) => TextStyle(
     fontFamily: AppFonts.body,
@@ -96,7 +96,7 @@ class SettingsPhoneIconTile extends StatelessWidget {
             ? colors.errorContainer
             : dark
             ? colors.primaryContainer
-            : const Color(0xffdcf4ef),
+            : AppPalette.drawerTileTeal,
         borderRadius: BorderRadius.circular(12),
       ),
       child: path == null
@@ -135,7 +135,7 @@ class SettingsPhoneSwitch extends StatelessWidget {
         ? track
         : dark
         ? colors.surfaceContainerHighest
-        : const Color(0xffeef1f4);
+        : AppPalette.lightContainerHigh;
     return SizedBox(
       width: 52,
       height: 44,
@@ -157,7 +157,9 @@ class SettingsPhoneSwitch extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: value ? (dark ? colors.onPrimary : Colors.white) : track,
+                color: value
+                    ? (dark ? colors.onPrimary : AppPalette.white)
+                    : track,
               ),
               child: const SizedBox.square(dimension: 20),
             ),

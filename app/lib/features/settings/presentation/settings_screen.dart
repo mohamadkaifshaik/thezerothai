@@ -150,7 +150,7 @@ class SettingsScreen extends StatelessWidget {
         bottom: BorderSide(
           color: SettingsPhoneStyle.isDark(context)
               ? Theme.of(context).colorScheme.outlineVariant
-              : const Color(0xffe6eaee),
+              : AppPalette.lightContainerHighest,
         ),
       ),
       leading: Padding(
@@ -721,7 +721,7 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = SettingsPhoneStyle.isDark(context);
-    final ink = dark ? theme.colorScheme.error : const Color(0xffbe123c);
+    final ink = dark ? theme.colorScheme.error : AppPalette.settingsSignOutInk;
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(
@@ -738,7 +738,9 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
               shape: const RoundedRectangleBorder(
                 borderRadius: SettingsPhoneStyle.radius,
               ),
-              side: BorderSide(color: dark ? ink : const Color(0xfffecdd3)),
+              side: BorderSide(
+                color: dark ? ink : AppPalette.settingsSignOutBorder,
+              ),
               textStyle: SettingsPhoneStyle.title(context),
             ),
             child: const Text('Log out'),

@@ -60,7 +60,7 @@ class _PlanCardSkeleton extends StatelessWidget {
         borderRadius: BorderRadius.circular(phone ? 20 : AppRadius.card),
         border: Border.all(
           color: lightPhone
-              ? const Color(0xFFE6EAEE)
+              ? AppPalette.lightContainerHighest
               : context.appColors.hairline,
         ),
       ),

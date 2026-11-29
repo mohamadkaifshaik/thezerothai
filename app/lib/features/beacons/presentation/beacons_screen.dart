@@ -110,7 +110,7 @@ Widget _phonePlansTopBar(BuildContext context, {List<Widget>? actions}) {
     data: theme.brightness == Brightness.light
         ? theme.copyWith(
             colorScheme: theme.colorScheme.copyWith(
-              outlineVariant: const Color(0xFFE6EAEE),
+              outlineVariant: AppPalette.lightContainerHighest,
             ),
           )
         : theme,

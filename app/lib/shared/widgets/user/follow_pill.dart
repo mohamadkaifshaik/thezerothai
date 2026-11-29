@@ -105,7 +105,9 @@ class _FollowPillState extends State<FollowPill> {
           ink = AppFollowButton.danger;
           border = AppFollowButton.dangerBorder;
         } else {
-          fill = widget.postDetail && !dark ? Colors.white : Colors.transparent;
+          fill = widget.postDetail && !dark
+              ? AppPalette.white
+              : Colors.transparent;
           ink = widget.onDark ? AppPalette.pearl : theme.colorScheme.onSurface;
           border = dark
               ? AppFollowButton.darkBorder

@@ -350,14 +350,14 @@ class _AttachmentTileState extends State<AttachmentTile> {
                         ? const DecoratedBox(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Color(0xCC0B0F14),
+                              color: AppPalette.attachmentCountScrim,
                             ),
                             child: Padding(
                               padding: EdgeInsets.all(7),
                               child: DzIcon(
                                 DzIcons.close,
                                 size: 12,
-                                color: Colors.white,
+                                color: AppPalette.white,
                                 strokeWidth: 3,
                               ),
                             ),
