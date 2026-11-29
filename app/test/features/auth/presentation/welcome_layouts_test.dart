@@ -137,6 +137,7 @@ void main() {
           key: _captureKey,
           child: MaterialApp.router(
             routerConfig: router,
+            debugShowCheckedModeBanner: false,
             theme: buildAppTheme(brightness: brightness),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(
@@ -190,14 +191,14 @@ void main() {
       expect(find.text('Sign in'), findsOneWidget);
       expect(find.text('Continue with Email'), findsOneWidget);
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.text('Find your people ↗'), findsOneWidget);
+      expect(find.text('Find your people ↗'), findsNothing);
 
-      final mark = tester.getRect(find.byType(Image));
+      final mark = tester.getRect(find.text('D0'));
       final headline = tester.getRect(heroHeadline());
-      expect(mark.size.width, AppWelcomeLayout.markPhone);
+      expect(mark.left, greaterThanOrEqualTo(24));
       expect(mark.bottom, lessThan(headline.top));
       // The actions are pinned to the bottom of the page.
-      final last = tester.getRect(find.text('Find your people ↗'));
+      final last = tester.getRect(find.text('Privacy Policy'));
       expect(last.bottom, greaterThan(phone.height - 100));
     });
 
@@ -260,11 +261,12 @@ void main() {
         expect(find.text('sign in stub'), findsOneWidget);
       });
 
-      testWidgets('$at: Find your people opens sign-up', (tester) async {
-        await pump(tester, size: size);
-        await tapVisible(tester, find.text('Find your people ↗'));
-        expect(find.text('sign up stub'), findsOneWidget);
-      });
+      if (size != phone)
+        testWidgets('$at: Find your people opens sign-up', (tester) async {
+          await pump(tester, size: size);
+          await tapVisible(tester, find.text('Find your people ↗'));
+          expect(find.text('sign up stub'), findsOneWidget);
+        });
 
       testWidgets('$at: Privacy Policy opens the policy page', (tester) async {
         await pump(tester, size: size);
@@ -285,7 +287,7 @@ void main() {
       for (final label in ['Continue with Google', 'Continue with Email']) {
         await tapVisible(tester, find.text(label));
       }
-      await tapVisible(tester, find.text('Find your people ↗'));
+      await tapVisible(tester, find.text('Sign in'));
       verifyNever(() => bloc.add(any()));
       expect(find.text('sign in stub'), findsNothing);
       expect(find.text('sign up stub'), findsNothing);
@@ -415,8 +417,8 @@ void main() {
       await pump(tester, textScale: 2);
       expect(tester.takeException(), isNull);
       // The page scrolls to its last action.
-      await tapVisible(tester, find.text('Find your people ↗'));
-      expect(find.text('sign up stub'), findsOneWidget);
+      await tapVisible(tester, find.text('Sign in'));
+      expect(find.text('sign in stub'), findsOneWidget);
     });
   });
 

@@ -17,6 +17,7 @@ class SocialSignInButtons extends StatelessWidget {
     required this.onAppleTap,
     this.stacked = false,
     this.highlightGoogle = false,
+    this.welcomeStyle = false,
     this.appleOnIosEnabled = AppConfig.appleSignInIosEnabled,
   });
 
@@ -28,6 +29,7 @@ class SocialSignInButtons extends StatelessWidget {
   /// other, instead of the forms' two-up row.
   final bool stacked;
   final bool highlightGoogle;
+  final bool welcomeStyle;
 
   /// Defaults to [AppConfig.appleSignInIosEnabled]; overridable in tests.
   final bool appleOnIosEnabled;
@@ -49,9 +51,11 @@ class SocialSignInButtons extends StatelessWidget {
       onPressed: isSubmitting ? null : onGoogleTap,
       mark: const CustomPaint(painter: _GoogleMark()),
       lightFill: highlightGoogle,
+      welcomeStyle: welcomeStyle,
     );
     final apple = _showApple
         ? _SocialPill(
+            welcomeStyle: welcomeStyle,
             label: stacked ? 'Continue with Apple' : 'Apple',
             semanticsLabel: 'Continue with Apple',
             onPressed: isSubmitting ? null : onAppleTap,
@@ -64,7 +68,7 @@ class SocialSignInButtons extends StatelessWidget {
         children: [
           google,
           if (apple != null) ...[
-            const SizedBox(height: AppWelcomeLayout.providerGap),
+            SizedBox(height: welcomeStyle ? 10 : AppWelcomeLayout.providerGap),
             apple,
           ],
         ],
@@ -92,6 +96,7 @@ class _SocialPill extends StatelessWidget {
     required this.onPressed,
     required this.mark,
     this.lightFill = false,
+    required this.welcomeStyle,
   });
 
   final String label;
@@ -99,6 +104,7 @@ class _SocialPill extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget mark;
   final bool lightFill;
+  final bool welcomeStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -113,24 +119,38 @@ class _SocialPill extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppAuthLayout.socialHeight),
+          minimumSize: Size.fromHeight(
+            welcomeStyle ? 54 : AppAuthLayout.socialHeight,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           foregroundColor: lightFill ? AppPalette.navy : colors.onSurface,
-          backgroundColor: lightFill ? AppPalette.white : null,
+          backgroundColor: lightFill
+              ? AppPalette.white
+              : welcomeStyle
+              ? const Color(0xff08101f)
+              : null,
           side: lightFill && onPressed != null
               ? BorderSide.none
+              : welcomeStyle
+              ? const BorderSide(color: Color(0xff7b879b))
               : BorderSide(color: colors.outline, width: 1.5),
           shape: const StadiumBorder(),
-          textStyle: theme.textTheme.labelLarge,
+          textStyle: welcomeStyle
+              ? const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                )
+              : theme.textTheme.labelLarge,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox.square(
-              dimension: AppAuthLayout.socialMarkSize,
+              dimension: welcomeStyle ? 20 : AppAuthLayout.socialMarkSize,
               child: mark,
             ),
-            const SizedBox(width: AppSpacing.smd),
+            SizedBox(width: welcomeStyle ? 10 : AppSpacing.smd),
             Flexible(child: Text(label, textAlign: TextAlign.center)),
           ],
         ),
