@@ -36,6 +36,7 @@ class FollowPill extends StatefulWidget {
     this.onDark = false,
     this.homeSuggestion = false,
     this.postDetail = false,
+    this.articleReader = false,
   });
 
   final String label;
@@ -48,6 +49,7 @@ class FollowPill extends StatefulWidget {
   final bool large;
   final bool homeSuggestion;
   final bool postDetail;
+  final bool articleReader;
   final bool busy;
   final bool onDark;
 
@@ -88,7 +90,7 @@ class _FollowPillState extends State<FollowPill> {
       case FollowPillStyle.filled:
         fill = dark
             ? AppFollowButton.darkFill
-            : widget.postDetail
+            : widget.postDetail || widget.articleReader
             ? AppPostDetail.inkLight
             : widget.homeSuggestion
             ? AppPalette.navy
@@ -105,19 +107,27 @@ class _FollowPillState extends State<FollowPill> {
           ink = AppFollowButton.danger;
           border = AppFollowButton.dangerBorder;
         } else {
-          fill = widget.postDetail && !dark
+          fill = (widget.postDetail || widget.articleReader) && !dark
               ? AppPalette.white
               : Colors.transparent;
-          ink = widget.onDark ? AppPalette.pearl : theme.colorScheme.onSurface;
+          ink = widget.onDark
+              ? AppPalette.pearl
+              : widget.articleReader && !dark
+              ? AppPostDetail.inkLight
+              : theme.colorScheme.onSurface;
           border = dark
               ? AppFollowButton.darkBorder
+              : widget.articleReader
+              ? AppPostDetail.inkLight
               : widget.postDetail
               ? AppPostDetail.controlBorderLight
               : AppFollowButton.lightBorder;
         }
     }
 
-    final fontSize = widget.homeSuggestion || widget.postDetail
+    final fontSize = widget.articleReader
+        ? AppArticleReader.followTextSize
+        : widget.homeSuggestion || widget.postDetail
         ? 14.0
         : widget.large
         ? AppFollowButton.fontLarge
@@ -127,6 +137,8 @@ class _FollowPillState extends State<FollowPill> {
       text,
       style: theme.textTheme.labelLarge?.copyWith(
         color: ink,
+        fontFamily: widget.articleReader ? AppFonts.body : null,
+        letterSpacing: widget.articleReader ? 0 : null,
         fontSize: fontSize,
         fontWeight: FontWeight.w700,
       ),
@@ -149,8 +161,10 @@ class _FollowPillState extends State<FollowPill> {
 
     final pill = ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: AppFollowButton.minWidth,
-        minHeight: widget.large
+        minWidth: widget.articleReader ? 0 : AppFollowButton.minWidth,
+        minHeight: widget.articleReader
+            ? AppArticleReader.followHeight
+            : widget.large
             ? AppFollowButton.heightLarge
             : AppFollowButton.heightCompact,
       ),
@@ -164,7 +178,9 @@ class _FollowPillState extends State<FollowPill> {
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: widget.postDetail
+            horizontal: widget.articleReader
+                ? AppArticleReader.followPadding
+                : widget.postDetail
                 ? 16
                 : widget.homeSuggestion
                 ? 18
@@ -206,9 +222,11 @@ class _FollowPillState extends State<FollowPill> {
     );
 
     final target = ConstrainedBox(
-      constraints: const BoxConstraints(
+      constraints: BoxConstraints(
         minWidth: AppSpacing.minTapTarget,
-        minHeight: AppSpacing.minTapTarget,
+        minHeight: widget.articleReader
+            ? AppArticleReader.avatarSize
+            : AppSpacing.minTapTarget,
       ),
       child: Center(widthFactor: 1, heightFactor: 1, child: ringed),
     );

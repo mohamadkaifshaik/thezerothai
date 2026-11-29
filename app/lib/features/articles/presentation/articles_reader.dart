@@ -31,11 +31,18 @@ extension _ArticlesReader on _ArticlesScreenState {
                   aspectRatio: 5 / 2,
                   child: Image.network(record.coverUrl, fit: BoxFit.cover),
                 ),
-              if (phone && record.draft.wordCount > 0) ...[
+              if (phone &&
+                  (record.topic.isNotEmpty || record.draft.wordCount > 0)) ...[
                 Text(
-                  '${(record.draft.wordCount / 200).ceil()} MIN READ',
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  [
+                    if (record.topic.isNotEmpty) record.topic.toUpperCase(),
+                    if (record.draft.wordCount > 0)
+                      '${(record.draft.wordCount / 200).ceil()} MIN READ',
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
                     fontSize: 13,
+                    height: 16 / 13,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1,
                     color: context.appColors.accentText,
@@ -46,8 +53,14 @@ extension _ArticlesReader on _ArticlesScreenState {
               Text(
                 record.draft.title,
                 style: phone
-                    ? AppTextStyles.dzHeadlineM(theme)
-                          .copyWith(letterSpacing: -.6)
+                    ? TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: 28,
+                        height: 34 / 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.6,
+                        color: _readerInk(context),
+                      )
                     : theme.textTheme.headlineLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -56,7 +69,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                   (record.authorName.isNotEmpty ||
                       record.authorHandle.isNotEmpty)) ...[
                 const SizedBox(height: 14),
-                _phoneByline(record, theme),
+                _phoneByline(record),
               ] else if (record.authorName.isNotEmpty ||
                   record.authorHandle.isNotEmpty)
                 ListTile(
@@ -80,67 +93,14 @@ extension _ArticlesReader on _ArticlesScreenState {
                   padding: EdgeInsetsDirectional.only(
                     end: math.max(0, constraints.maxWidth - kArticleProseMax),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Unknown kinds (a newer server) are skipped, not shown.
-                      for (final block in _record!.draft.blocks.where(
-                        (b) => b.kind != ArticleBlockKind.unknown,
-                      ))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                          child: block.kind == ArticleBlockKind.divider
-                              ? const Divider()
-                              : block.kind == ArticleBlockKind.image
-                              ? ArticleImageBlock(
-                                  block: block,
-                                  media: _record!.images[block.mediaId],
-                                  enabled: imagesOn,
-                                )
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SelectableText.rich(
-                                      TextSpan(
-                                        style: _readerBlockStyle(
-                                          context,
-                                          block.kind,
-                                          phone: phone,
-                                        ),
-                                        children: [
-                                          if (block.kind ==
-                                              ArticleBlockKind.bulletedListItem)
-                                            const TextSpan(text: '• '),
-                                          ...block.runs.map(
-                                            (r) => TextSpan(
-                                              text: r.text,
-                                              style: articleRunStyle(r),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    for (final link
-                                        in block.runs
-                                            .map((r) => r.link)
-                                            .whereType<String>()
-                                            .toSet())
-                                      TextButton(
-                                        onPressed: () => launchUrl(
-                                          Uri.parse(link),
-                                          mode: LaunchMode.externalApplication,
-                                        ),
-                                        child: Text(link),
-                                      ),
-                                  ],
-                                ),
-                        ),
-                    ],
+                  child: _readerBlocks(
+                    record,
+                    phone: phone,
+                    imagesOn: imagesOn,
                   ),
                 ),
               ),
-              if (_record!.published && _record!.postId.isNotEmpty)
+              if (!phone && record.published)
                 TextButton(
                   onPressed: () => context.push('/post/${_record!.postId}'),
                   child: const Text('View conversation'),
@@ -150,37 +110,90 @@ extension _ArticlesReader on _ArticlesScreenState {
         ),
       ),
     );
-    final scrollView = SingleChildScrollView(
-      child: phone && record.coverUrl.isNotEmpty
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Image.network(
-                  record.coverUrl,
-                  height: 210,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    if (!phone) return SingleChildScrollView(child: content);
+    return _ArticleReadingProgress(
+      key: ValueKey(record.draft.id),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [_phoneCover(record.coverUrl), content],
                 ),
-                content,
-              ],
-            )
-          : content,
+              ),
+              if (record.published && GoRouter.maybeOf(context) != null)
+                SafeArea(
+                  top: false,
+                  child: Column(
+                    children: [
+                      TextButton(
+                        onPressed: () => context.push('/post/${record.postId}'),
+                        child: const Text('View conversation'),
+                      ),
+                      TextButton(
+                        onPressed: () => context.go(
+                          '${AppRouter.articlePath(record.draft.id)}${widget.focus ? '' : '/focus'}',
+                        ),
+                        child: Text(
+                          widget.focus ? 'Exit focus mode' : 'Focus mode',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
-    return phone
-        ? _ArticleReadingProgress(
-            key: ValueKey(record.draft.id),
-            child: scrollView,
-          )
-        : scrollView;
   }
 
-  Widget _phoneByline(ArticleRecord record, ThemeData theme) {
+  Widget _phoneCover(String url) {
+    const fallback = ColoredBox(
+      color: AppArticleReader.ink,
+      child: Center(
+        child: CustomPaint(
+          size: Size.square(160),
+          painter: _ArticleCoverRings(),
+        ),
+      ),
+    );
+    return SizedBox(
+      height: AppArticleReader.coverHeight,
+      child: url.isEmpty
+          ? fallback
+          : Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+    );
+  }
+
+  Widget _phoneByline(ArticleRecord record) {
     final name = record.authorName.isEmpty
         ? '@${record.authorHandle}'
         : record.authorName;
+    final authorId = record.draft.authorId;
+    final viewerId = context.select((OnboardingBloc? bloc) {
+      final state = bloc?.state;
+      return state != null && state.enabledFeatures.contains(kFeatureGraph)
+          ? state.myUserId
+          : null;
+    });
+    final graphRepository = context.read<GraphRepository?>();
     return Row(
       children: [
-        AppAvatar(url: record.authorAvatar, name: name, radius: 18),
+        AppAvatar(
+          url: record.authorAvatar,
+          name: name,
+          radius: AppArticleReader.avatarSize / 2,
+          fallbackTint: AppPalette.navyDeep,
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -188,23 +201,146 @@ extension _ArticlesReader on _ArticlesScreenState {
             children: [
               Text(
                 name,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
+                  fontSize: 14,
+                  height: 17 / 14,
                   fontWeight: FontWeight.w700,
+                  color: _readerInk(context),
                 ),
               ),
               Text(
-                'Updated ${DateFormat.yMMMd().format(record.updatedAt.toLocal())}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                DateFormat('d MMM y')
+                    .format((record.publishedAt ?? record.updatedAt).toLocal()),
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
+                  fontSize: 12,
+                  height: 15 / 12,
+                  color: _lightReader(context)
+                      ? AppPalette.mutedOnLight
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
         ),
+        if (record.published &&
+            viewerId != null &&
+            authorId.isNotEmpty &&
+            !isUnavailableUserId(authorId) &&
+            authorId != viewerId &&
+            graphRepository != null) ...[
+          const SizedBox(width: 10),
+          _ArticleFollow(
+            key: ValueKey((viewerId, authorId, graphRepository)),
+            authorId: authorId,
+            repository: graphRepository,
+          ),
+        ],
       ],
     );
   }
+
+  Widget _readerBlocks(
+    ArticleRecord record, {
+    required bool phone,
+    required bool imagesOn,
+  }) {
+    final children = <Widget>[];
+    ArticleBlockKind? previous;
+    for (final block in record.draft.blocks) {
+      final kind = block.kind;
+      if (kind == ArticleBlockKind.unknown) continue;
+      if (phone && previous != null) {
+        final gap = switch (kind) {
+          ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => 20.0,
+          ArticleBlockKind.quote => 18.0,
+          _
+              when previous == ArticleBlockKind.heading1 ||
+                  previous == ArticleBlockKind.heading2 =>
+            8.0,
+          _ => AppSpacing.md,
+        };
+        children.add(SizedBox(height: gap));
+      }
+      final child = switch (kind) {
+        ArticleBlockKind.divider => const Divider(),
+        ArticleBlockKind.image => ArticleImageBlock(
+          block: block,
+          media: record.images[block.mediaId],
+          enabled: imagesOn,
+        ),
+        _ => _readerText(block, phone: phone),
+      };
+      children.add(
+        phone
+            ? child
+            : Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: child,
+              ),
+      );
+      previous = kind;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
+  Widget _readerText(ArticleBlock block, {required bool phone}) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText.rich(
+          TextSpan(
+            style: _readerBlockStyle(context, block.kind, phone: phone),
+            children: [
+              if (block.kind == ArticleBlockKind.bulletedListItem)
+                const TextSpan(text: '• '),
+              ...block.runs.map(
+                (run) => TextSpan(text: run.text, style: articleRunStyle(run)),
+              ),
+            ],
+          ),
+        ),
+        for (final link
+            in block.runs.map((run) => run.link).whereType<String>().toSet())
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse(link),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: Text(link),
+          ),
+      ],
+    );
+    if (!phone || block.kind != ArticleBlockKind.quote) return text;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: AppPalette.teal, width: 3),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(19, 4, 0, 4),
+        child: text,
+      ),
+    );
+  }
 }
+
+bool _lightReader(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.light;
+
+Color _readerInk(BuildContext context) => _lightReader(context)
+    ? AppArticleReader.ink
+    : Theme.of(context).colorScheme.onSurface;
+
+Color _readerRule(BuildContext context) => _lightReader(context)
+    ? AppArticleReader.rule
+    : Theme.of(context).colorScheme.outlineVariant;
 
 TextStyle? _readerBlockStyle(
   BuildContext context,
@@ -214,15 +350,61 @@ TextStyle? _readerBlockStyle(
   final style = _blockStyle(context, kind);
   if (!phone) return style;
   return switch (kind) {
-    ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => style?.copyWith(
+    ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => TextStyle(
       fontFamily: AppFonts.body,
       fontSize: 20,
+      height: 24 / 20,
       fontWeight: FontWeight.w800,
+      color: _readerInk(context),
     ),
-    ArticleBlockKind.quote => style?.copyWith(fontSize: 18, height: 27 / 18),
+    ArticleBlockKind.quote => TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: 18,
+      height: 27 / 18,
+      fontWeight: FontWeight.w600,
+      color: _readerInk(context),
+    ),
     ArticleBlockKind.code => style,
-    _ => style?.copyWith(fontSize: 17, height: 27 / 17),
+    _ => TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: 17,
+      height: 27 / 17,
+      letterSpacing: -.1,
+      color: _lightReader(context)
+          ? AppArticleReader.prose
+          : _readerInk(context),
+    ),
   };
+}
+
+class _ArticleCoverRings extends CustomPainter {
+  const _ArticleCoverRings();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final paint = Paint()..style = PaintingStyle.stroke;
+    canvas.drawCircle(
+      center,
+      70,
+      paint..color = AppPalette.tealElectric.withValues(alpha: .3),
+    );
+    canvas.drawCircle(
+      center,
+      46,
+      paint..color = AppPalette.tealElectric.withValues(alpha: .5),
+    );
+    canvas.drawCircle(
+      center,
+      10,
+      paint
+        ..color = AppPalette.tealElectric
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArticleCoverRings oldDelegate) => false;
 }
 
 class _ArticleReadingProgress extends StatefulWidget {
@@ -244,8 +426,12 @@ class _ArticleReadingProgressState extends State<_ArticleReadingProgress> {
       children: [
         LinearProgressIndicator(
           value: _progress,
-          minHeight: 3,
+          minHeight: AppArticleReader.progressHeight,
           color: AppPalette.teal,
+          backgroundColor: _readerRule(context),
+          borderRadius: BorderRadius.zero,
+          trackGap: 0,
+          stopIndicatorRadius: 0,
           semanticsLabel: 'Reading progress',
         ),
         Expanded(

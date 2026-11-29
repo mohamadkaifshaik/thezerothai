@@ -64,10 +64,13 @@ class RpcArticlesRepository implements ArticlesRepository {
       () => _api.articles.getArticle(pb.GetArticleRequest(articleId: id)),
     );
     final record = _from(response.article);
-    final author = response.post.post.author;
+    final post = response.post.post;
+    final author = post.author;
     return ArticleRecord(
       draft: record.draft,
       updatedAt: record.updatedAt,
+      publishedAt: post.hasCreatedAt() ? post.createdAt.toDateTime() : null,
+      topic: post.hashtags.firstOrNull ?? '',
       postId: record.postId,
       coverUrl: record.coverUrl,
       authorName: author.displayName,

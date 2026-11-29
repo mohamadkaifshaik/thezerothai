@@ -2288,6 +2288,23 @@ abstract final class AppArticlesLayout {
   static const double toolbarGap = 2;
 }
 
+/// Geometry and light-palette details of the phone Article reader.
+abstract final class AppArticleReader {
+  static const ink = Color(0xFF0D1528);
+  static const prose = Color(0xFF2A3446);
+  static const rule = Color(0xFFE6EAEE);
+  static const double toolbarHeight = 72;
+  static const double toolbarInset = 8;
+  static const double toolbarGap = 6;
+  static const double actionSize = 44;
+  static const double progressHeight = 3;
+  static const double coverHeight = 210;
+  static const double avatarSize = 36;
+  static const double followHeight = 34;
+  static const double followPadding = 15;
+  static const double followTextSize = 13;
+}
+
 /// Account pages (Change handle, Download my data, Delete account) and the
 /// Premium and Reset password dialogs: the mocks' padded page with a display
 /// headline and its actions, pinned to the bottom on the phone and inline
