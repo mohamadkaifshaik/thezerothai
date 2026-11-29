@@ -6,6 +6,9 @@
     "lastSignInAt": "<time>",
     "providers": [
       "password"
+    ],
+    "signInMethodsConfirmed": [
+      "password"
     ]
   },
   "articles": [],
