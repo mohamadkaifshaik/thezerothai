@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,6 +9,7 @@ import '../data/post_history_repository.dart';
 import 'bloc/post_history_cubit.dart';
 import 'engagement_error_messages.dart';
 import 'widgets/history_post_list.dart';
+import 'widgets/saved_phone.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording). It says
 /// the list stays on this device and how many posts it keeps.
@@ -25,13 +28,20 @@ const kOpenedPostsEmptyBody =
 ///   device.
 /// - Display only: the rows come from [PostHistoryCubit].
 class OpenedPostsTab extends StatelessWidget {
-  const OpenedPostsTab({super.key, required this.uid});
+  const OpenedPostsTab({super.key, required this.uid, this.phoneCubit});
 
   /// The signed-in account whose history this shows.
   final String uid;
+  final PostHistoryCubit? phoneCubit;
 
   @override
   Widget build(BuildContext context) {
+    if (phoneCubit case final cubit?) {
+      return BlocProvider.value(
+        value: cubit,
+        child: const _OpenedPostsView(phone: true),
+      );
+    }
     return BlocProvider<PostHistoryCubit>(
       create: (context) => PostHistoryCubit(
         history: context.read<PostHistoryRepository>(),
@@ -43,12 +53,8 @@ class OpenedPostsTab extends StatelessWidget {
   }
 }
 
-class _OpenedPostsView extends StatelessWidget {
-  const _OpenedPostsView();
-
-  Future<void> _confirmClear(BuildContext context) async {
-    final cubit = context.read<PostHistoryCubit>();
-    final confirmed = await showDialog<bool>(
+Future<bool> confirmClearPostHistory(BuildContext context) async =>
+    await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear history?'),
@@ -67,9 +73,13 @@ class _OpenedPostsView extends StatelessWidget {
           ),
         ],
       ),
-    );
-    if (confirmed == true) await cubit.clear();
-  }
+    ) ==
+    true;
+
+class _OpenedPostsView extends StatelessWidget {
+  const _OpenedPostsView({this.phone = false});
+
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -92,13 +102,28 @@ class _OpenedPostsView extends StatelessWidget {
           withheldAction: WithheldAction.removeBookmark,
           loadingLabel: 'Loading history',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'history'),
-          empty: empty,
+          empty: phone
+              ? const SavedPhoneEmpty(
+                  title: kOpenedPostsEmptyTitle,
+                  body: kOpenedPostsEmptyBody,
+                )
+              : empty,
           unavailable: empty,
-          header: hasRows
+          savedPhone: phone,
+          openedAt: state.openedAt,
+          onRemoveOpened: phone ? (id) => unawaited(cubit.remove(id)) : null,
+          header: phone
+              ? const SavedPhoneHint('Posts you opened on this device.')
+              : hasRows
               ? Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () => _confirmClear(context),
+                    onPressed: () async {
+                      if (await confirmClearPostHistory(context) &&
+                          !cubit.isClosed) {
+                        await cubit.clear();
+                      }
+                    },
                     child: const Text('Clear history'),
                   ),
                 )

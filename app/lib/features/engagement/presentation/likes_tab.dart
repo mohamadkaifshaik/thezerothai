@@ -14,6 +14,7 @@ import 'bloc/likes_list_cubit.dart';
 import 'bloc/likes_list_state.dart';
 import 'engagement_error_messages.dart';
 import 'widgets/history_post_list.dart';
+import 'widgets/saved_phone.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording). It says
 /// how many likes are kept (the server keeps the 1,000 most recent)
@@ -49,6 +50,7 @@ class LikesTab extends StatelessWidget {
     super.key,
     required this.active,
     required this.onUnavailable,
+    this.phone = false,
   });
 
   /// Whether this tab is the one the user is looking at (the other tab keeps
@@ -57,6 +59,7 @@ class LikesTab extends StatelessWidget {
 
   /// The server refused the list for good (FEATURE_DISABLED / UNIMPLEMENTED).
   final VoidCallback onUnavailable;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -66,16 +69,25 @@ class LikesTab extends StatelessWidget {
         engagement: context.read<EngagementCubit>(),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
       )..load(),
-      child: _LikesTabView(active: active, onUnavailable: onUnavailable),
+      child: _LikesTabView(
+        active: active,
+        onUnavailable: onUnavailable,
+        phone: phone,
+      ),
     );
   }
 }
 
 class _LikesTabView extends StatelessWidget {
-  const _LikesTabView({required this.active, required this.onUnavailable});
+  const _LikesTabView({
+    required this.active,
+    required this.onUnavailable,
+    required this.phone,
+  });
 
   final bool active;
   final VoidCallback onUnavailable;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -133,17 +145,26 @@ class _LikesTabView extends StatelessWidget {
           withheldAction: WithheldAction.unlike,
           loadingLabel: 'Loading likes',
           noticeMessage: (error) => listNoticeMessage(error, noun: 'likes'),
-          empty: const AppEmptyView(
-            icon: Icons.favorite_border,
-            title: kLikesEmptyTitle,
-            subtitle: kLikesEmptyBody,
-          ),
+          empty: phone
+              ? const SavedPhoneEmpty(
+                  title: kLikesEmptyTitle,
+                  body: kLikesEmptyBody,
+                )
+              : const AppEmptyView(
+                  icon: Icons.favorite_border,
+                  title: kLikesEmptyTitle,
+                  subtitle: kLikesEmptyBody,
+                ),
           unavailable: const AppEmptyView(
             icon: Icons.favorite_border,
             title: kLikesUnavailableTitle,
             subtitle: kLikesUnavailableBody,
           ),
-          endNote: const _EndNote(),
+          savedPhone: phone,
+          header: phone
+              ? const SavedPhoneHint('Posts you like are listed here.')
+              : null,
+          endNote: phone ? null : const _EndNote(),
           onRefresh: cubit.refresh,
           onLoadMore: () => unawaited(cubit.loadMore()),
           onReload: cubit.load,

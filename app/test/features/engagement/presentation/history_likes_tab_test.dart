@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
@@ -40,13 +42,16 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/bookmarks_fixtures.dart';
+import '../../../support/app_fonts.dart';
 import '../../../support/dz_finders.dart';
 import '../../../support/fake_transport.dart';
 import '../../../support/geometry.dart';
@@ -70,6 +75,10 @@ const _flagOff = {'posts', 'engagement', 'replies', 'bookmarks'};
 /// `UnlikePost` scripted: flag off and on, the deep link, lazy loading, the
 /// copy, un-liking, short-page paging, errors, sign-out and the layout matrix.
 void main() {
+  const captureSaved = bool.fromEnvironment('SAVED_SCREENSHOTS');
+  setUpAll(() async {
+    if (captureSaved) await loadAppFonts();
+  });
   late FakeBookmarksServer bookmarks;
   late FakeLikesServer server;
   late SessionEpoch epoch;
@@ -208,6 +217,7 @@ void main() {
             BlocProvider<BookmarksCubit>.value(value: overlay),
           ],
           child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
             routerConfig: router,
             theme: buildAppTheme(brightness: brightness),
             builder: (context, child) => MediaQuery(
@@ -229,11 +239,13 @@ void main() {
     }
   }
 
-  Finder rows() => find.byType(PostCard);
-  Finder tabBar() => find.byType(AppTabBar);
+  Finder rows() =>
+      find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
+  Finder tabBar() =>
+      find.byWidgetPredicate((w) => w is AppTabBar || w is SavedPhoneTabs);
   Finder tab(String label) =>
       find.descendant(of: tabBar(), matching: find.text(label));
-  Finder likedHearts() => byActionIcon(Icons.favorite);
+  Finder likedHearts() => find.byTooltip('Unlike');
 
   Future<void> selectLikes(WidgetTester tester) async {
     await tester.tap(tab('Likes'));
@@ -241,7 +253,7 @@ void main() {
   }
 
   group('flag off', () {
-    testWidgets('Bookmarks only: titled Bookmarks, no tab bar, no Likes call', (
+    testWidgets('Bookmarks only: titled Saved, no tab bar, no Likes call', (
       tester,
     ) async {
       bookmarks.pages[''] = () => bookmarksPage([2, 1]);
@@ -249,8 +261,8 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byType(AppBackHeader),
-          matching: find.text('Bookmarks'),
+          of: find.byType(SavedPhoneHeader),
+          matching: find.text('Saved'),
         ),
         findsOneWidget,
       );
@@ -310,8 +322,7 @@ void main() {
       expect(server.listTokens, ['']);
       expect(rows(), findsNWidgets(3));
       expect(find.text('Liked post number 5'), findsOneWidget);
-      // Live counts of the page, and the heart showing liked.
-      expect(find.text('15'), findsOneWidget);
+      // The compact row offers a single action for the liked post.
       expect(likedHearts(), findsNWidgets(3));
     });
 
@@ -338,7 +349,7 @@ void main() {
         'Undo from the hidden list', (tester) async {
       bookmarks.pages[''] = () => bookmarksPage([2, 1]);
       server.pages[''] = () => likesPageOf([likedView(2, bookmarked: true)]);
-      await open(tester);
+      await open(tester, size: const Size(800, 844));
       await selectLikes(tester);
 
       await tester.tap(byActionIcon(Icons.bookmark));
@@ -410,11 +421,7 @@ void main() {
       await open(tester, location: '/bookmarks?tab=likes');
       server.pages[''] = () => likesPage([9]);
 
-      await tester.fling(
-        find.byType(PostCard).first,
-        const Offset(0, 400),
-        800,
-      );
+      await tester.fling(rows().first, const Offset(0, 400), 800);
       await tester.pumpAndSettle();
 
       expect(server.listTokens, ['', '']);
@@ -456,7 +463,7 @@ void main() {
       await open(
         tester,
         location: '/bookmarks?tab=likes',
-        size: const Size(390, 2000),
+        size: const Size(800, 2000),
       );
 
       expect(server.listTokens, ['', 't1']);
@@ -475,7 +482,7 @@ void main() {
       await open(
         tester,
         location: '/bookmarks?tab=likes',
-        size: const Size(390, 2000),
+        size: const Size(800, 2000),
         settle: false,
       );
       await tester.pump();
@@ -696,11 +703,7 @@ void main() {
         common.ErrorReason.ERROR_REASON_UNSPECIFIED,
       );
 
-      await tester.fling(
-        find.byType(PostCard).first,
-        const Offset(0, 400),
-        800,
-      );
+      await tester.fling(rows().first, const Offset(0, 400), 800);
       await tester.pumpAndSettle();
 
       expect(rows(), findsNWidgets(2));
@@ -849,14 +852,17 @@ void main() {
         expect(tab('Bookmarks'), findsOneWidget);
         expect(tab('Likes'), findsOneWidget);
         expect(find.text('Bookmarks'), findsWidgets);
-        final header = tester.getSize(find.byType(AppBackHeader)).width;
+        final header = tester
+            .getSize(
+              find.byType(
+                env.size.width < 600 ? SavedPhoneHeader : AppBackHeader,
+              ),
+            )
+            .width;
         expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
         // A target of at least 48dp: the tab row is the 53dp header row.
         expect(tester.getSize(tab('Likes')).height, greaterThan(0));
-        expect(
-          tester.getSize(find.byType(AppTabBar)).height,
-          greaterThanOrEqualTo(48),
-        );
+        expect(tester.getSize(tabBar()).height, greaterThanOrEqualTo(48));
       },
       textScales: const [1.0, 1.3, 2.0],
       height: 900,
@@ -919,6 +925,10 @@ void main() {
           brightness: env.brightness,
           textScale: env.textScale,
         );
+        if (env.size.width < 600) {
+          expect(find.text(kLikesEndNote), findsNothing);
+          return;
+        }
         // At large text the rows push the note below the fold: scroll to it.
         await tester.scrollUntilVisible(
           find.text(kLikesEndNote),
@@ -996,11 +1006,7 @@ void main() {
           connect.Code.unavailable,
           common.ErrorReason.ERROR_REASON_UNSPECIFIED,
         );
-        await tester.fling(
-          find.byType(PostCard).first,
-          const Offset(0, 400),
-          800,
-        );
+        await tester.fling(rows().first, const Offset(0, 400), 800);
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
@@ -1028,7 +1034,10 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(tabBar(), findsNothing);
-        expect(find.text('Bookmarks'), findsWidgets);
+        expect(
+          find.text(env.size.width < 600 ? 'Saved' : 'Bookmarks'),
+          findsWidgets,
+        );
         expect(rows(), findsWidgets);
         expect(server.listCalls, 0);
       },
@@ -1045,6 +1054,100 @@ void main() {
       'bookmark_history',
     };
     const allTabs = {...historyFlags, 'likes_list'};
+
+    testWidgets('phone Saved matches the reference layout at 390 by 844', (
+      tester,
+    ) async {
+      final reference = [
+        (
+          'Kiran M',
+          'kiranm',
+          2,
+          'Best cricket grounds in Bengaluru that you can book on weekends — a thread.',
+        ),
+        (
+          'Aanya Rao',
+          'aanya',
+          4,
+          'My sketching kit for beginners, under ₹1,500.',
+        ),
+        (
+          'Arjun P',
+          'arjunp',
+          8,
+          'Notes from building an E2EE chat in Flutter.',
+        ),
+      ];
+      bookmarks.pages[''] = () => bookmarksPageOf([
+        for (final (index, (name, handle, days, text)) in reference.indexed)
+          postView(index + 1, text: text)
+            ..bookmarkedByViewer = true
+            ..post.author = common.AuthorSnapshot(
+              displayName: name,
+              handle: handle,
+            )
+            ..post.createdAt = Timestamp.fromDateTime(
+              DateTime.now().subtract(Duration(days: days, hours: 1)),
+            ),
+      ]);
+      await open(tester, flags: allTabs);
+
+      expect(find.text('Saved'), findsOneWidget);
+      expect(find.byTooltip('Clear history'), findsOneWidget);
+      expect(find.text('You can save up to 1,000 posts.'), findsOneWidget);
+      expect(rows(), findsNWidgets(3));
+      expect(find.byTooltip('Remove bookmark'), findsNWidgets(3));
+      expect(
+        tester.getRect(find.byType(SavedPhoneHeader)),
+        const Rect.fromLTWH(0, 0, 390, 77),
+      );
+      expect(tester.getTopLeft(rows().first).dx, 0);
+      expect(tester.getTopLeft(rows().first).dy, 173);
+
+      if (captureSaved) {
+        await tester.runAsync(() async {
+          final image = await captureImage(
+            tester.element(find.byType(MaterialApp)),
+          );
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final file = File('build/artifacts/saved-phone.png');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+    });
+
+    testWidgets('phone header clears only device history after confirmation', (
+      tester,
+    ) async {
+      final view = postView(1, text: 'Recently opened');
+      await history.recordOpen(uid: 'me', postId: view.post.postId);
+      when(() => posts.getPost(view.post.postId)).thenAnswer((_) async => view);
+      bookmarks.pages[''] = () => bookmarksPage([2]);
+      await open(tester, flags: allTabs);
+
+      await tester.tap(find.byTooltip('Clear history'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(tab('History'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recently opened'), findsOneWidget);
+      expect(
+        find.textContaining('Opened today', findRichText: true),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Clear history'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(await history.recentPostIds('me'), isEmpty);
+      expect(find.text(kOpenedPostsEmptyTitle), findsOneWidget);
+      await tester.tap(tab('Bookmarks'));
+      await tester.pumpAndSettle();
+      expect(find.text('post 2'), findsOneWidget);
+    });
 
     testWidgets('flag off: no History tab in the bar', (tester) async {
       await open(tester, flags: _flagOff);
@@ -1064,9 +1167,13 @@ void main() {
       expect(find.text(kOpenedPostsEmptyTitle), findsOneWidget);
     });
 
-    testWidgets('history and likes: Bookmarks | History | Likes, and Likes '
+    testWidgets('history and likes: Bookmarks | Likes | History, and Likes '
         'still opens', (tester) async {
       await open(tester, flags: allTabs);
+      expect(
+        tester.getCenter(tab('Likes')).dx,
+        lessThan(tester.getCenter(tab('History')).dx),
+      );
       expect(find.text('History'), findsOneWidget);
       expect(find.text('Likes'), findsOneWidget);
       await tester.tap(find.text('Likes'));

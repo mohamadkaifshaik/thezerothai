@@ -16,6 +16,7 @@ import 'package:dzeroth/features/engagement/data/likes_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
+import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/features/engagement/presentation/engagement_error_messages.dart';
 import 'package:dzeroth/features/engagement/presentation/likes_tab.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -314,12 +315,15 @@ void main() {
               if (!likesList) {
                 // No tab row, the query is ignored, Bookmarks answers.
                 expect(find.byType(AppTabBar), findsNothing);
+                expect(find.byType(SavedPhoneTabs), findsNothing);
                 expect(find.text(postView(2).post.text), findsOneWidget);
                 expect(likes.listCalls, 0);
                 expect(script.listTokens, ['']);
                 return;
               }
-              final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+              final bar = tester.widget<SavedPhoneTabs>(
+                find.byType(SavedPhoneTabs),
+              );
               expect(bar.selectedIndex, wantsLikes ? 1 : 0);
               expect(likes.listCalls, wantsLikes ? 1 : 0);
               expect(script.listTokens, wantsLikes ? isEmpty : ['']);

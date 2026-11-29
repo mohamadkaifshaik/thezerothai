@@ -10,6 +10,7 @@ import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
+import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,10 +22,6 @@ import '../../../support/app_fonts.dart';
 import '../../../support/bookmarks_fixtures.dart';
 import '../../../support/context_pane_rig.dart';
 import '../../../support/fake_transport.dart';
-
-// Bookmarks from the dzeroth-mobile, tablet and desktop mocks: "Bookmarks"
-// over the viewer's @handle at every width. The mock's History tab has no
-// backend, so the tabs stay Bookmarks | Likes (behind likes_list).
 
 const _screenshots = bool.fromEnvironment('EXPLORE_PEOPLE_SCREENSHOTS');
 
@@ -102,16 +99,20 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    testWidgets('$name: Bookmarks over the viewer handle', (tester) async {
+    testWidgets('$name: Saved header fits the layout', (tester) async {
       await _open(tester, size);
-      final header = find.byType(AppBackHeader);
+      final phone = name == 'phone';
+      final header = find.byType(phone ? SavedPhoneHeader : AppBackHeader);
       expect(
-        find.descendant(of: header, matching: find.text('Bookmarks')),
+        find.descendant(
+          of: header,
+          matching: find.text(phone ? 'Saved' : 'Bookmarks'),
+        ),
         findsOneWidget,
       );
       expect(
         find.descendant(of: header, matching: find.text('@alice')),
-        findsOneWidget,
+        phone ? findsNothing : findsOneWidget,
       );
       expect(find.byTooltip('Back'), findsOneWidget);
     });

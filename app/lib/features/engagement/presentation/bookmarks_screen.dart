@@ -14,17 +14,21 @@ import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../posts/data/posts_repository.dart';
 import '../data/bookmarks_repository.dart';
 import '../data/likes_repository.dart';
+import '../data/post_history_repository.dart';
 import '../domain/bookmark_history_feature_flag.dart';
 import '../domain/likes_list_feature_flag.dart';
 import 'bloc/bookmarks_list_cubit.dart';
 import 'bloc/bookmarks_list_state.dart';
+import 'bloc/post_history_cubit.dart';
 import 'bloc/engagement_state.dart' show EngagementAction;
 import 'engagement_error_messages.dart';
 import 'likes_tab.dart';
 import 'widgets/history_post_list.dart';
 import 'opened_posts_tab.dart';
+import 'widgets/saved_phone.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording).
 const kBookmarksEmptyTitle = 'Save posts for later';
@@ -35,7 +39,7 @@ const kBookmarksEmptyBody = 'Tap the bookmark on a post to keep it here.';
 /// again.
 const kBookmarksUnavailableBody = 'Please check back later.';
 
-/// The tabs of the History screen, in tab-bar order. The URL names the
+/// The sections of the Saved screen. The URL names the
 /// History tab with `?tab=history` and the Likes tab with `?tab=likes`; any
 /// other value (or none) is Bookmarks.
 enum HistoryTab {
@@ -58,24 +62,17 @@ enum HistoryTab {
   };
 }
 
-/// `/bookmarks`: the caller's saved posts and likes, titled "Bookmarks" over
-/// their @handle (the nav entries are still called History). The Bookmarks tab
-/// is their saved posts, newest bookmark first; the Likes tab (only with the `likes_list` flag) is their most recent
-/// likes. Both are live post cards (current counts and the engagement row,
-/// not snapshots). Reached from the drawer row and the rail destination (both
-/// need the `bookmarks` flag) and from the "View" action of the bookmark toast.
+/// `/bookmarks`: the caller's bookmarks, likes and opened posts. The phone
+/// shows compact rows under "Saved"; wider layouts show live post cards under
+/// "Bookmarks". The drawer, rail and bookmark toast all lead here.
 ///
 /// - The route needs only the `posts` flag: listing and removing work while
 ///   `bookmarks` is not globally off (D5), so the bookmark icon is always
 ///   offered here, even to a caller dropped from the allowlist. Without the
 ///   `engagement` flag there is no action row and so no way to un-bookmark.
-/// - **Tabs.** With `likes_list` on for the caller (and the server not having
-///   said otherwise) a tab bar Bookmarks | Likes shows; with it off there is
-///   no tab bar at all and `?tab=likes` is ignored. A tab's cubit is created,
-///   and asks the server, the first time the tab is selected; both tabs then
-///   keep their rows and scroll position while the other is in front. If the
-///   Likes list turns out to be unavailable the tab goes away and Bookmarks
-///   shows.
+/// - **Tabs.** Likes and History appear when the session offers them. A tab
+///   loads on first selection and keeps its rows and scroll position while
+///   another tab is visible. If Likes becomes unavailable, Bookmarks opens.
 /// - Every open asks the server for page 1 (no cache, no `since`); a scroll
 ///   past `kPrefetchFraction` asks for the next page. Pages can be short or
 ///   empty while a token exists, so the list also asks again whenever the
@@ -104,6 +101,44 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   /// The tabs the user has looked at: only those exist (and have asked the
   /// server for anything).
   final Set<HistoryTab> _opened = {};
+  PostHistoryCubit? _phoneHistory;
+  String? _phoneHistoryUid;
+
+  PostHistoryCubit _historyFor(String uid, {bool load = true}) {
+    if (_phoneHistoryUid != uid) {
+      _closePhoneHistory();
+      _phoneHistoryUid = uid;
+      final cubit = _phoneHistory = PostHistoryCubit(
+        history: context.read<PostHistoryRepository>(),
+        posts: context.read<PostsRepository>(),
+        uid: uid,
+      );
+      if (load) unawaited(cubit.load());
+    }
+    return _phoneHistory!;
+  }
+
+  void _closePhoneHistory() {
+    final cubit = _phoneHistory;
+    _phoneHistory = null;
+    _phoneHistoryUid = null;
+    if (cubit != null) unawaited(cubit.close());
+  }
+
+  Future<void> _clearHistory(String uid) async {
+    if (!await confirmClearPostHistory(context) || !mounted) return;
+    if (context.read<AuthBloc>().state.user?.uid != uid ||
+        !featureEnabledSnapshot(context, kFeatureBookmarkHistory)) {
+      return;
+    }
+    await _historyFor(uid, load: false).clear();
+  }
+
+  @override
+  void dispose() {
+    _closePhoneHistory();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(BookmarksScreen oldWidget) {
@@ -133,6 +168,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     // The repository is read only once the flag is on: the Likes machinery
     // does not exist for a caller without it.
     final likesOffered =
@@ -146,40 +182,60 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
         ? context.select((AuthBloc bloc) => bloc.state.user?.uid)
         : null;
     final showHistory = historyOffered && historyUid != null;
+    if (!phone || _phoneHistoryUid != historyUid) _closePhoneHistory();
     final offered = [
       HistoryTab.bookmarks,
-      if (showHistory) HistoryTab.history,
+      if (showHistory && !phone) HistoryTab.history,
       if (likesOffered) HistoryTab.likes,
+      if (showHistory && phone) HistoryTab.history,
     ];
     final current = offered.contains(_selected)
         ? _selected
         : HistoryTab.bookmarks;
     _opened.add(current);
-    final handle = context.select(
-      (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
-    );
+    final handle = phone
+        ? ''
+        : context.select(
+            (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
+          );
+    void select(int index) => setState(() => _selected = offered[index]);
     return Scaffold(
+      backgroundColor: phone && Theme.of(context).brightness == Brightness.light
+          ? AppPalette.pearl
+          : null,
       body: SafeArea(
         // The floating bar overlays the page: the scroll view runs behind it
         // and ends with the bar's inset (ShellBottomInsetSliver).
         bottom: false,
         child: AppMainColumn(
+          showVerticalBorders: !phone,
           child: Column(
             children: [
-              AppBackHeader(
-                title: 'Bookmarks',
-                // The viewer's own @handle, from the session (0 RPCs).
-                subtitle: handle.isEmpty ? null : '@$handle',
-                onBack: _back,
-              ),
-              if (offered.length > 1)
+              if (phone)
+                SavedPhoneHeader(
+                  onBack: _back,
+                  onClear: historyUid == null
+                      ? null
+                      : () => _clearHistory(historyUid),
+                )
+              else
+                AppBackHeader(
+                  title: 'Bookmarks',
+                  // The viewer's own @handle, from the session (0 RPCs).
+                  subtitle: handle.isEmpty ? null : '@$handle',
+                  onBack: _back,
+                ),
+              if (phone && offered.length > 1)
+                SavedPhoneTabs(
+                  labels: [for (final tab in offered) tab.label],
+                  selectedIndex: offered.indexOf(current),
+                  onChanged: select,
+                )
+              else if (offered.length > 1)
                 AppTabBar(
-                  segmented:
-                      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
                   semanticLabel: 'History',
                   selectedIndex: offered.indexOf(current),
-                  onChanged: (index) =>
-                      setState(() => _selected = offered[index]),
+                  onChanged: select,
                   tabs: [for (final tab in offered) AppTab(label: tab.label)],
                 ),
               Expanded(
@@ -192,6 +248,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         visible: current == HistoryTab.bookmarks,
                         child: _BookmarksTab(
                           active: current == HistoryTab.bookmarks,
+                          phone: phone,
                         ),
                       ),
                     if (historyUid != null &&
@@ -200,7 +257,10 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                       _TabSlot(
                         key: ValueKey('history-opened-$historyUid'),
                         visible: current == HistoryTab.history,
-                        child: OpenedPostsTab(uid: historyUid),
+                        child: OpenedPostsTab(
+                          uid: historyUid,
+                          phoneCubit: phone ? _historyFor(historyUid) : null,
+                        ),
                       ),
                     if (likesOffered && _opened.contains(HistoryTab.likes))
                       _TabSlot(
@@ -209,6 +269,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         child: LikesTab(
                           active: current == HistoryTab.likes,
                           onUnavailable: _likesUnavailable,
+                          phone: phone,
                         ),
                       ),
                   ],
@@ -243,12 +304,13 @@ class _TabSlot extends StatelessWidget {
 /// The Bookmarks tab: provides [BookmarksListCubit] (page 1 asked for as the
 /// tab is first built) and words its one-shot removal / failure snackbars.
 class _BookmarksTab extends StatelessWidget {
-  const _BookmarksTab({required this.active});
+  const _BookmarksTab({required this.active, required this.phone});
 
   /// Whether this tab is the one the user is looking at. Out of sight it
   /// stays quiet: a bookmark toggled on a card of the Likes tab is worded by
   /// that card, not twice.
   final bool active;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -257,15 +319,16 @@ class _BookmarksTab extends StatelessWidget {
         repository: context.read<BookmarksRepository>(),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
       )..load(),
-      child: _BookmarksTabView(active: active),
+      child: _BookmarksTabView(active: active, phone: phone),
     );
   }
 }
 
 class _BookmarksTabView extends StatefulWidget {
-  const _BookmarksTabView({required this.active});
+  const _BookmarksTabView({required this.active, required this.phone});
 
   final bool active;
+  final bool phone;
 
   @override
   State<_BookmarksTabView> createState() => _BookmarksTabViewState();
@@ -281,6 +344,19 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  @override
+  void didUpdateWidget(_BookmarksTabView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.phone && oldWidget.active && !widget.active) {
+      final bar = _removalBar;
+      if (bar != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && identical(_removalBar, bar)) bar.close();
+        });
+      }
+    }
   }
 
   @override
@@ -302,7 +378,21 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     final bar = messenger.showSnackBar(
       SnackBar(
-        content: const Text('Removed from Bookmarks'),
+        content: Text(
+          'Removed from Bookmarks',
+          style: widget.phone
+              ? const TextStyle(color: Colors.white, fontSize: 14)
+              : null,
+        ),
+        backgroundColor: widget.phone ? AppPalette.navy : null,
+        behavior: widget.phone ? SnackBarBehavior.floating : null,
+        margin: widget.phone ? const EdgeInsets.fromLTRB(16, 0, 16, 20) : null,
+        padding: widget.phone
+            ? const EdgeInsetsDirectional.fromSTEB(16, 2, 8, 2)
+            : null,
+        shape: widget.phone
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+            : null,
         // An Undo has no use after a few seconds: do not keep it.
         persist: false,
         // A withheld row has no Undo: AddBookmark of a post the caller
@@ -311,6 +401,7 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
             ? null
             : SnackBarAction(
                 label: 'Undo',
+                textColor: widget.phone ? AppPalette.tealElectric : null,
                 onPressed: () => unawaited(cubit.restore(removal)),
               ),
       ),
@@ -379,11 +470,20 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
           withheldAction: WithheldAction.removeBookmark,
           loadingLabel: 'Loading bookmarks',
           noticeMessage: bookmarksListNoticeMessage,
-          empty: const AppEmptyView(
-            icon: Icons.bookmark_border,
-            title: kBookmarksEmptyTitle,
-            subtitle: kBookmarksEmptyBody,
-          ),
+          savedPhone: widget.phone,
+          header: widget.phone
+              ? const SavedPhoneHint('You can save up to 1,000 posts.')
+              : null,
+          empty: widget.phone
+              ? const SavedPhoneEmpty(
+                  title: kBookmarksEmptyTitle,
+                  body: kBookmarksEmptyBody,
+                )
+              : const AppEmptyView(
+                  icon: Icons.bookmark_border,
+                  title: kBookmarksEmptyTitle,
+                  subtitle: kBookmarksEmptyBody,
+                ),
           unavailable: const AppEmptyView(
             icon: Icons.bookmark_border,
             title: kBookmarksUnavailableTitle,

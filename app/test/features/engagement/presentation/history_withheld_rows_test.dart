@@ -27,6 +27,7 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:dzeroth/shared/widgets/post/protected_post_box.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +37,6 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/bookmarks_fixtures.dart';
-import '../../../support/dz_finders.dart';
 import '../../../support/fake_transport.dart';
 import '../../../support/geometry.dart';
 import '../../../support/likes_fixtures.dart';
@@ -205,7 +205,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder cards() => find.byType(PostCard);
+  Finder cards() =>
+      find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
   Finder boxes() => find.byType(ProtectedPostBox);
   Finder button(String label) => find.widgetWithText(OutlinedButton, label);
 
@@ -273,7 +274,7 @@ void main() {
         );
       },
       textScales: kMatrixTextScalesLarge,
-      height: 900,
+      height: 1200,
     );
 
     testWidgets('tapping the box opens no thread (it would answer NOT_FOUND)', (
@@ -448,7 +449,7 @@ void main() {
         expectInsideHorizontally(tester, boxes(), env.size.width);
       },
       textScales: kMatrixTextScalesLarge,
-      height: 900,
+      height: 1200,
     );
 
     testWidgets('tapping the box opens no thread', (tester) async {
@@ -493,7 +494,14 @@ void main() {
         final gate = bookmarks.toggleGate = Completer<void>();
         await open(tester);
 
-        await tester.tap(byActionIcon(Icons.bookmark).first);
+        await tester.tap(
+          find
+              .descendant(
+                of: cards(),
+                matching: find.byTooltip('Remove bookmark'),
+              )
+              .first,
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         gate.complete();

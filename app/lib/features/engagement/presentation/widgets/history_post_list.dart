@@ -23,6 +23,7 @@ import '../bloc/bookmarks_cubit.dart';
 import '../bloc/engagement_cubit.dart';
 import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../core/session/user_ids.dart';
+import 'saved_phone.dart';
 
 /// The scrolling list of one History tab (/): live
 /// [PostCard] rows over a `CustomScrollView` with pull to refresh, a skeleton
@@ -64,6 +65,9 @@ class HistoryPostList extends StatefulWidget {
     this.bookmarkEnabled,
     this.endNote,
     this.header,
+    this.savedPhone = false,
+    this.openedAt = const {},
+    this.onRemoveOpened,
   });
 
   /// The rows to draw, newest first.
@@ -108,6 +112,10 @@ class HistoryPostList extends StatefulWidget {
   /// results' people preview); null: nothing.
   final Widget? header;
 
+  final bool savedPhone;
+  final Map<String, DateTime> openedAt;
+  final ValueChanged<String>? onRemoveOpened;
+
   /// Whether the card shows the bookmark icon: null follows the `bookmarks`
   /// flag, true always (the Bookmarks tab: a caller dropped from the allowlist
   /// can still remove what they saved).
@@ -143,29 +151,14 @@ enum WithheldAction {
   const WithheldAction(this.label);
 
   final String label;
-}
 
-/// A row of the caller's own Likes or Bookmarks whose post is by a protected
-/// author the caller can no longer see: the author in a
-/// [ProtectedPostBox] and one action. The server sent the post stripped to its
-/// id, kind and author, with the viewer flag still true. The action only
-/// dispatches to the session cubit; the list's cubit hides the row at once and
-/// brings it back, with the failure's snackbar, if the request fails.
-class _WithheldRow extends StatelessWidget {
-  const _WithheldRow({
-    required this.view,
-    required this.action,
-    required this.engagementEnabled,
-  });
+  bool offered(bool engagementEnabled) =>
+      this == removeBookmark || engagementEnabled;
 
-  final pb.PostView view;
-  final WithheldAction action;
-  final bool engagementEnabled;
-
-  void _run(BuildContext context) {
+  void _run(BuildContext context, pb.PostView view) {
     final target = engagementTargetId(view.post);
     if (target.isEmpty) return;
-    switch (action) {
+    switch (this) {
       case WithheldAction.unlike:
         unawaited(
           context.read<EngagementCubit>().setLiked(
@@ -184,11 +177,25 @@ class _WithheldRow extends StatelessWidget {
         );
     }
   }
+}
+
+/// A row of the caller's own Likes or Bookmarks whose post is by a protected
+/// author the caller can no longer see: the author in a
+/// [ProtectedPostBox] and one action.
+class _WithheldRow extends StatelessWidget {
+  const _WithheldRow({
+    required this.view,
+    required this.action,
+    required this.engagementEnabled,
+  });
+
+  final pb.PostView view;
+  final WithheldAction action;
+  final bool engagementEnabled;
 
   @override
   Widget build(BuildContext context) {
-    final offered =
-        action == WithheldAction.removeBookmark || engagementEnabled;
+    final offered = action.offered(engagementEnabled);
     final handle = view.post.author.handle;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -201,7 +208,7 @@ class _WithheldRow extends StatelessWidget {
         author: view.post.author,
         actionLabel: offered ? action.label : null,
         actionSemanticLabel: "${action.label}, @$handle's post",
-        onAction: offered ? () => _run(context) : null,
+        onAction: offered ? () => action._run(context, view) : null,
       ),
     );
   }
@@ -345,6 +352,24 @@ class _HistoryPostListState extends State<HistoryPostList> {
                 ),
                 const Divider(height: 1),
               ],
+            );
+          }
+          if (widget.savedPhone) {
+            final removeOpened = widget.onRemoveOpened;
+            final action = widget.withheldAction;
+            return SavedPhoneRow(
+              key: ValueKey(_rowKey(view)),
+              view: view,
+              openedAt: widget.openedAt[view.post.postId],
+              onOpen: () => context.push(AppRouter.postPath(_targetOf(view))),
+              actionLabel: removeOpened == null
+                  ? action.label
+                  : 'Remove from history',
+              onRemove: removeOpened != null
+                  ? () => removeOpened(view.post.postId)
+                  : engagementEnabled
+                  ? () => action._run(context, view)
+                  : null,
             );
           }
           return Column(
