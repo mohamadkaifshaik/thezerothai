@@ -80,6 +80,9 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
   opsctl polls loghash POST_ID   (no --project, no Firestore: prints the keyed post_hash of the VotePoll request line and the poll_vote_contention WARN; needs CURSOR_HMAC_KEY in the environment)
   opsctl messages migrate-placeholder --project P [--dry-run]   (DEV ONLY, one-off: placeholder "deleted" -> "_deleted" in conversations, messages and entries; refuses *-prod)
   opsctl messages plaintext-count --project P   (read-only, allowed on prod: counts the plaintext DMs that still hold readable text)
+  opsctl messages request-pending-check --project P   (read-only, allowed on prod: counts REQUEST conversations whose
+                          requester's dmInbox entry lacks requestPending (pre-#486 data); counts only, no ids;
+                          exit 0 = none, 3 = missing, absent or unjudged entries found, look before E2EE flag-on)
   opsctl messages purge-plaintext --project P --confirm YYYY-MM-DD [--dry-run] [--checkpoint FILE] [--resume | --force]
                           (IRREVERSIBLE: deletes the text, request digest and shared post id of every plaintext DM and
                           rewrites the inbox previews that showed them; --confirm must be today's date in IST, so a
