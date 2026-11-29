@@ -16,10 +16,14 @@ import '../../../core/theme/app_theme.dart';
 /// used as a ring before the bare remaining count; the spoken label is the
 /// same.
 class CharacterCounter extends StatelessWidget {
-  const CharacterCounter({super.key, required this.remaining, this.limit})
-    : ringOf = null,
-      ringSize = 0,
-      showNumber = true;
+  const CharacterCounter({
+    super.key,
+    required this.remaining,
+    this.limit,
+    this.compactFraction = false,
+  }) : ringOf = null,
+       ringSize = 0,
+       showNumber = true;
 
   /// The ring style: [ringOf] is the field's limit, [ringSize] the ring's
   /// diameter.
@@ -29,12 +33,16 @@ class CharacterCounter extends StatelessWidget {
     required int this.ringOf,
     this.ringSize = AppSize.counterRing,
     this.showNumber = true,
-  }) : limit = null;
+  }) : limit = null,
+       compactFraction = false;
 
   final int remaining;
 
   /// The field's limit; null shows the bare remaining count.
   final int? limit;
+
+  /// The mobile post composer's smaller `used/limit` format.
+  final bool compactFraction;
 
   /// The limit the ring measures against; null draws no ring.
   final int? ringOf;
@@ -51,13 +59,25 @@ class CharacterCounter extends StatelessWidget {
         : 'Characters remaining: $remaining';
     final shown = limit == null
         ? '$remaining'
+        : compactFraction
+        ? '${limit! - remaining}/$limit'
         : '${limit! - remaining} / $limit';
-    final color = over
-        ? theme.colorScheme.error
+    final light = theme.brightness == Brightness.light;
+    final warning = compactFraction && remaining < 20;
+    final color = over || warning
+        ? (compactFraction && light
+              ? const Color(0xFFB91C1C)
+              : theme.colorScheme.error)
+        : compactFraction && light
+        ? AppPostDetail.mutedLight
         : theme.colorScheme.onSurfaceVariant;
     final text = Text(
       shown,
-      style: theme.textTheme.labelLarge?.copyWith(color: color),
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: color,
+        fontSize: compactFraction ? 13 : null,
+        fontWeight: compactFraction ? FontWeight.w600 : null,
+      ),
     );
     final max = ringOf;
     return Semantics(

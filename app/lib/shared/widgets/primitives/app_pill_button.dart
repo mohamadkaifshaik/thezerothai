@@ -27,6 +27,7 @@ enum AppButtonVariant {
 /// The height of an [AppPillButton] (dz.css `.btn` and `.btn.lg`).
 enum AppButtonSize {
   regular(AppSpacing.minTapTarget),
+  composeHeader(40),
   replyDock(44),
   large(52);
 
@@ -96,18 +97,19 @@ class AppPillButton extends StatelessWidget {
     final look = _resolve(theme, colors, enabled);
     final labelColor = look.label;
     final replyDock = size == AppButtonSize.replyDock;
-    final pillHeight = compact && !replyDock
+    final composeHeader = size == AppButtonSize.composeHeader;
+    final pillHeight = compact && !replyDock && !composeHeader
         ? AppSize.pillCompact
         : size.height;
     final borderInset = look.border == null ? 0.0 : 2 * _borderWidth;
     final textStyle = theme.textTheme.labelLarge?.copyWith(
       color: labelColor,
-      fontSize: replyDock
+      fontSize: replyDock || composeHeader
           ? 15
           : size == AppButtonSize.large && !compact
           ? 16
           : null,
-      fontWeight: replyDock ? FontWeight.w700 : null,
+      fontWeight: replyDock || composeHeader ? FontWeight.w700 : null,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A compact pill is centred (and shrinks) inside its 48dp tap box, and a
@@ -163,6 +165,8 @@ class AppPillButton extends StatelessWidget {
                     padding: EdgeInsets.symmetric(
                       horizontal: replyDock
                           ? 18
+                          : composeHeader
+                          ? 20
                           : variant == AppButtonVariant.text
                           ? AppSpacing.sm
                           : compact
@@ -212,7 +216,8 @@ class AppPillButton extends StatelessWidget {
   }
 
   _ButtonLook _resolve(ThemeData theme, AppColors colors, bool enabled) {
-    if (size == AppButtonSize.replyDock &&
+    if ((size == AppButtonSize.replyDock ||
+            size == AppButtonSize.composeHeader) &&
         theme.brightness == Brightness.light) {
       return enabled
           ? const _ButtonLook(fill: AppPostDetail.inkLight, label: Colors.white)

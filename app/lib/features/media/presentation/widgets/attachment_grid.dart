@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
 import '../../../../shared/widgets/post/post_video.dart';
 import '../../data/photo_gallery.dart';
@@ -24,10 +26,15 @@ import 'video_editor.dart';
 /// Display + intents only: every action dispatches to the
 /// [AttachmentsCubit] above it. Hidden when nothing is attached.
 class AttachmentGrid extends StatelessWidget {
-  const AttachmentGrid({super.key, this.enabled = true});
+  const AttachmentGrid({
+    super.key,
+    this.enabled = true,
+    this.mobilePost = false,
+  });
 
   /// False while the post is being sent (no remove / describe).
   final bool enabled;
+  final bool mobilePost;
 
   /// Tile edge: 2 x 48dp targets plus a gutter, so the remove and alt text
   /// buttons keep full-size targets inside the tile.
@@ -40,14 +47,16 @@ class AttachmentGrid extends StatelessWidget {
       builder: (context, state) {
         if (state.isEmpty) return const SizedBox.shrink();
         final row = SizedBox(
-          height: tileSize,
+          height: mobilePost ? 150 : tileSize,
           // Long-press and drag a tile to reorder; Move left / Move right are
           // also semantics actions on every tile. The order is the post's
           // media order.
           child: ReorderableListView.builder(
             scrollDirection: Axis.horizontal,
             buildDefaultDragHandles: false,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: mobilePost
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             itemCount: state.items.length,
             // The indexes are already adjusted for the removed tile.
             onReorderItem: (oldIndex, newIndex) =>
@@ -73,6 +82,7 @@ class AttachmentGrid extends StatelessWidget {
                     position: index + 1,
                     total: state.items.length,
                     enabled: enabled,
+                    mobilePost: mobilePost,
                   ),
                 ),
               );
@@ -100,12 +110,14 @@ class AttachmentTile extends StatefulWidget {
     required this.position,
     required this.total,
     required this.enabled,
+    this.mobilePost = false,
   });
 
   final Attachment attachment;
   final int position;
   final int total;
   final bool enabled;
+  final bool mobilePost;
 
   @override
   State<AttachmentTile> createState() => _AttachmentTileState();
@@ -258,6 +270,10 @@ class _AttachmentTileState extends State<AttachmentTile> {
     final busy =
         attachment.status == AttachmentStatus.processing ||
         attachment.status == AttachmentStatus.uploading;
+    final mobilePhoto =
+        widget.mobilePost && attachment.kind != AttachmentKind.video;
+    final tileWidth = widget.mobilePost ? 120.0 : AttachmentGrid.tileSize;
+    final radius = BorderRadius.circular(widget.mobilePost ? 12 : AppRadius.md);
 
     return Semantics(
       container: true,
@@ -266,17 +282,19 @@ class _AttachmentTileState extends State<AttachmentTile> {
       onTapHint: attachment.isGif ? 'Edit description' : 'Edit photo',
       customSemanticsActions: _moveActions(context),
       child: SizedBox(
-        width: AttachmentGrid.tileSize,
-        height: AttachmentGrid.tileSize,
+        width: tileWidth,
+        height: widget.mobilePost ? 150 : AttachmentGrid.tileSize,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: radius,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surfaceContainerHigh,
-              border: Border.all(
-                color: problem ? colors.error : colors.outlineVariant,
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: !mobilePhoto || problem
+                  ? Border.all(
+                      color: problem ? colors.error : colors.outlineVariant,
+                    )
+                  : null,
+              borderRadius: radius,
             ),
             child: Stack(
               fit: StackFit.expand,
@@ -289,8 +307,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                       // sees it is squeezed (the tile colour is the matte).
                       fit: _shape == null ? BoxFit.cover : BoxFit.contain,
                       cacheWidth:
-                          (AttachmentGrid.tileSize *
-                                  MediaQuery.devicePixelRatioOf(context))
+                          (tileWidth * MediaQuery.devicePixelRatioOf(context))
                               .ceil(),
                       gaplessPlayback: true,
                       errorBuilder: (_, _, _) => Icon(
@@ -321,18 +338,42 @@ class _AttachmentTileState extends State<AttachmentTile> {
                     ),
                   ),
                 PositionedDirectional(
-                  top: 0,
-                  end: 0,
+                  top: mobilePhoto ? 2 : 0,
+                  end: mobilePhoto ? 2 : 0,
                   child: IconButton(
                     tooltip: attachment.kind == AttachmentKind.video
                         ? 'Remove video'
                         : attachment.isGif
                         ? 'Remove GIF'
                         : 'Remove photo $position',
-                    icon: const Icon(Icons.close, size: AppIconSize.md),
+                    icon: mobilePhoto
+                        ? const DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xCC0B0F14),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(7),
+                              child: DzIcon(
+                                DzIcons.close,
+                                size: 12,
+                                color: Colors.white,
+                                strokeWidth: 3,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.close, size: AppIconSize.md),
                     style: IconButton.styleFrom(
-                      backgroundColor: colors.surface.withValues(alpha: 0.7),
-                      minimumSize: const Size.square(AppSpacing.minTapTarget),
+                      backgroundColor: mobilePhoto
+                          ? Colors.transparent
+                          : colors.surface.withValues(alpha: 0.7),
+                      minimumSize: Size.square(
+                        mobilePhoto ? 40 : AppSpacing.minTapTarget,
+                      ),
+                      padding: mobilePhoto ? EdgeInsets.zero : null,
+                      tapTargetSize: mobilePhoto
+                          ? MaterialTapTargetSize.shrinkWrap
+                          : null,
                     ),
                     onPressed: enabled && !_uploading
                         ? () => context.read<AttachmentsCubit>().remove(
