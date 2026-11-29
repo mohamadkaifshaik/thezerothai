@@ -69,8 +69,12 @@ type keysModule struct {
 // newIdentityKeysSessions): a REMOTE removal writes the cut, then revokes. One value, so the revoke can never be wired
 // to a different identity than the cut.
 //
+// revokeCap is the per-uid daily backstop on that revoke (KEYS_SESSION_REVOKES_PER_DAY, default 50; H1 review L6, fix
+// round 2; Build passes keysRevokeCap). Nil turns the backstop off (the env var at 0; keys' per-(uid, cut) cap of 3
+// always applies), so unlike the claim cap it is not required.
+//
 // serverOpts configure the handler (Build passes the app version floor, keys.WithClientFloor).
-func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, push keys.PushRegistrations, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
+func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, revokeCap *ratelimit.DailyCap, push keys.PushRegistrations, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
 	if repo == nil || perm == nil || convID == nil || claimCap == nil || chargeLookups == nil || sessions == nil || push == nil {
 		return keysModule{}, errors.New("keys: missing repository, permission, conversation id function, claim cap, lookup cap, session cutter or push registrations")
 	}
@@ -78,8 +82,18 @@ func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permissio
 		return keysModule{}, errors.New("keys: missing reauth max age")
 	}
 	svc := keys.New(keys.Deps{Repo: repo, Permission: keysPermission{m: perm}, Flags: fc, ClaimCap: claimCap, ChargeLookups: chargeLookups,
-		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, Push: push})
+		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, RevokeCap: revokeCap, Push: push})
 	return keysModule{svc: svc, server: keys.NewServer(fc, svc, serverOpts...)}, nil
+}
+
+// keysRevokeCap builds the per-uid daily backstop on a REMOTE removal's refresh-token revoke from
+// KEYS_SESSION_REVOKES_PER_DAY (config.RateLimitConfig.KeysSessionRevokesPerDay): nil (backstop off) at 0, so the
+// lever never becomes ratelimit.NewDailyCap's clamp to 1.
+func keysRevokeCap(perDay int64) *ratelimit.DailyCap {
+	if perDay <= 0 {
+		return nil
+	}
+	return ratelimit.NewDailyCap(perDay)
 }
 
 // sessionCutRevoker is what keys needs from identity: the cut write and the H1 revoke.

@@ -836,6 +836,17 @@ func Load() (Config, error) {
 		}
 		*f.dst = int64(v)
 	}
+	// The REMOTE removal's refresh-token revoke per-uid backstop (H1 review L6, fix round 2), drawn on by the keys service
+	// alongside its fixed per-(uid, cut) cap of 3. Unlike the caps above, 0 is valid and turns the per-uid backstop off:
+	// over either cap the removal still succeeds, so 0 can never lock a user out.
+	keysSessionRevokesPerDay, err := getInt("KEYS_SESSION_REVOKES_PER_DAY", 50)
+	if err != nil {
+		return Config{}, err
+	}
+	if keysSessionRevokesPerDay < 0 {
+		return Config{}, fmt.Errorf("config: KEYS_SESSION_REVOKES_PER_DAY must be >= 0 (got %d)", keysSessionRevokesPerDay)
+	}
+	rl.KeysSessionRevokesPerDay = int64(keysSessionRevokesPerDay)
 	// L-4: UpdateProfile daily call cap (limit_name "profile_update_daily"); see RateLimitConfig.ProfileUpdatesPerDay
 	// for the default's math. A cap of 0 would lock every user out of the RPC.
 	profileUpdatesPerDay, err := getInt("PROFILE_UPDATES_PER_DAY", 100)

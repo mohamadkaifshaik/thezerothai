@@ -900,7 +900,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err != nil {
 		return nil, nil, err
 	}
-	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, notifRepo, log, keys.WithClientFloor(floors))
+	// The revoke is capped per (uid, cut) at keys.RevokesPerCutPerDay (3) and backed by a per-uid IST-day backstop
+	// (KEYS_SESSION_REVOKES_PER_DAY, default 50, 0 = backstop off; H1 review L6, fix round 2). Over either cap the removal
+	// succeeds, sweeps the device and is never replayed; the cut still guards our API, while pre-cut refresh tokens stay
+	// valid at Firebase until an operator runs the manual revoke follow-up (WARN keys_session_revoke_capped).
+	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, log, keys.WithClientFloor(floors))
 	if err != nil {
 		return nil, nil, err
 	}
