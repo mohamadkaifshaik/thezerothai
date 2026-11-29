@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/settings_tablet_rig.dart';
 
-/// The three looks of Settings (phone raised cards, tablet flat boxes,
+/// The three looks of Settings (phone rounded cards, tablet flat boxes,
 /// desktop master | detail) over the unchanged rows. Row parity per flag
 /// mode and width lives in `settings_tablet_test.dart`.
 
@@ -48,16 +48,10 @@ List<double> _tops(WidgetTester tester, List<String> texts) => [
 ];
 
 void main() {
-  group('phone (< 600dp): raised groups', () {
-    const titles = [
-      'Your account',
-      'Privacy & safety',
-      'App',
-      'Data',
-      'Session',
-    ];
+  group('phone (< 600dp): rounded cards', () {
+    const titles = ['Your account', 'Privacy & safety', 'App', 'Data'];
 
-    testWidgets('five raised groups, uppercase labels in order, header '
+    testWidgets('four cards, uppercase labels in order, header '
         'semantics read the title', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = SettingsTabletRig();
@@ -67,7 +61,7 @@ void main() {
           .widgetList<SettingsGroup>(find.byType(SettingsGroup))
           .toList();
       expect([for (final g in groups) g.title], titles);
-      expect({for (final g in groups) g.style}, {SettingsGroupStyle.raised});
+      expect({for (final g in groups) g.style}, {SettingsGroupStyle.phone});
 
       final labels = [for (final t in titles) t.toUpperCase()];
       final tops = _tops(tester, labels);
@@ -83,7 +77,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('raised: no hairlines between rows, rows at least 64dp', (
+    testWidgets('no hairlines between rows, rows at least 72dp', (
       tester,
     ) async {
       final rig = SettingsTabletRig();
@@ -101,7 +95,7 @@ void main() {
       )) {
         expect(
           tester.getSize(find.byWidget(row)).height,
-          greaterThanOrEqualTo(64),
+          greaterThanOrEqualTo(72),
           reason: row.title,
         );
       }

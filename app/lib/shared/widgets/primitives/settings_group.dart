@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import 'app_section_header.dart';
 import 'app_skeleton.dart';
 import 'app_status_pill.dart';
 import 'app_surface.dart';
 import 'app_tile_icon.dart';
+import 'settings_phone_style.dart';
 
 /// How a [SettingsGroup] is drawn.
 enum SettingsGroupStyle {
@@ -16,6 +19,9 @@ enum SettingsGroupStyle {
   /// card gradient and shadow), no hairlines between rows. The caller gives
   /// the page's side padding.
   raised,
+
+  /// The Settings landing page on phones, with solid rounded cards.
+  phone,
 
   /// The tablet / desktop Settings mocks: an uppercase label over a flat
   /// bordered box, hairlines between rows.
@@ -46,6 +52,7 @@ class SettingsGroup extends StatelessWidget {
     return switch (style) {
       SettingsGroupStyle.plain => _plain(context),
       SettingsGroupStyle.raised => _raised(context),
+      SettingsGroupStyle.phone => _raised(context, phone: true),
       SettingsGroupStyle.flat => _flat(context),
     };
   }
@@ -57,38 +64,69 @@ class SettingsGroup extends StatelessWidget {
     excludeSemantics: true,
     child: Text(
       title.toUpperCase(),
-      style: AppTextStyles.eyebrow(Theme.of(context)),
+      style: style == SettingsGroupStyle.phone
+          ? TextStyle(
+              fontFamily: AppFonts.body,
+              fontSize: 12,
+              height: 15 / 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2.5,
+              color: SettingsPhoneStyle.isDark(context)
+                  ? SettingsPhoneStyle.muted(context)
+                  : const Color(0xff475569),
+            )
+          : AppTextStyles.eyebrow(Theme.of(context)),
     ),
   );
 
-  Widget _raised(BuildContext context) {
+  Widget _raised(BuildContext context, {bool phone = false}) {
     final title = this.title;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSettingsLayout.groupGap),
+      padding: phone
+          ? const EdgeInsets.only(top: 22)
+          : const EdgeInsets.only(bottom: AppSettingsLayout.groupGap),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSettingsLayout.labelInset,
+              padding: EdgeInsets.symmetric(
+                horizontal: phone ? 8 : AppSettingsLayout.labelInset,
               ),
               child: _label(context, title),
             ),
-            const SizedBox(height: AppSettingsLayout.labelGap),
+            SizedBox(height: phone ? 10 : AppSettingsLayout.labelGap),
           ],
           DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              gradient: dark ? AppGradients.darkCard : AppGradients.card,
-              boxShadow: dark ? null : AppShadows.card,
-            ),
+            decoration: phone
+                ? BoxDecoration(
+                    color: SettingsPhoneStyle.card(context),
+                    borderRadius: SettingsPhoneStyle.radius,
+                    boxShadow: dark
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x0d0f172a),
+                              blurRadius: 10,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                  )
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    gradient: dark ? AppGradients.darkCard : AppGradients.card,
+                    boxShadow: dark ? null : AppShadows.card,
+                  ),
             child: Padding(
-              padding: const EdgeInsets.all(AppSettingsLayout.raisedPadding),
+              padding: phone
+                  ? const EdgeInsets.symmetric(vertical: 4)
+                  : const EdgeInsets.all(AppSettingsLayout.raisedPadding),
               // Clips the row ripples to the card's inner corners.
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+                borderRadius: phone
+                    ? SettingsPhoneStyle.radius
+                    : BorderRadius.circular(AppRadius.cardSmall),
                 child: SettingsGroupScope(
                   style: style,
                   child: Column(children: rows),
@@ -292,7 +330,7 @@ class SettingsRow extends StatelessWidget {
     // The Settings mocks: bold 15 sp titles; the phone's taller, inset rows.
     final style = SettingsGroupScope.of(context);
     final mock = style != SettingsGroupStyle.plain;
-    final raised = style == SettingsGroupStyle.raised;
+    final phone = style == SettingsGroupStyle.phone;
     final staticValue = onTap == null ? value : null;
     final stack =
         staticValue != null &&
@@ -302,20 +340,30 @@ class SettingsRow extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: tint,
-            fontSize: mock ? AppSettingsLayout.titleSize : null,
-            fontWeight: mock ? AppTypeTokens.weightUi : null,
-          ),
+          style: phone
+              ? SettingsPhoneStyle.title(
+                  context,
+                  color: destructive ? tint : null,
+                )
+              : theme.textTheme.bodyLarge?.copyWith(
+                  color: tint,
+                  fontSize: mock ? AppSettingsLayout.titleSize : null,
+                  fontWeight: mock ? AppTypeTokens.weightUi : null,
+                ),
         ),
+        if (phone && subtitle != null) const SizedBox(height: 2),
         if (subtitle != null)
           Text(
             subtitle!,
-            maxLines: subtitleMaxLines,
-            overflow: subtitleMaxLines == null ? null : TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+            maxLines: phone ? null : subtitleMaxLines,
+            overflow: phone || subtitleMaxLines == null
+                ? null
+                : TextOverflow.ellipsis,
+            style: phone
+                ? SettingsPhoneStyle.subtitle(context)
+                : theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
           ),
         if (below != null)
           Padding(
@@ -326,9 +374,11 @@ class SettingsRow extends StatelessWidget {
     );
     final content = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: raised
-            ? AppSettingsLayout.raisedRowMinHeight
-            : AppSpacing.xxl + AppSpacing.sm,
+        minHeight: switch (style) {
+          SettingsGroupStyle.phone => 72,
+          SettingsGroupStyle.raised => AppSettingsLayout.raisedRowMinHeight,
+          _ => AppSpacing.xxl + AppSpacing.sm,
+        },
       ),
       child: Padding(
         padding: switch (style) {
@@ -336,6 +386,7 @@ class SettingsRow extends StatelessWidget {
             horizontal: AppSettingsLayout.raisedRowPaddingH,
             vertical: AppSettingsLayout.raisedRowPaddingV,
           ),
+          SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
           SettingsGroupStyle.flat => const EdgeInsets.symmetric(
             horizontal: AppSettingsLayout.flatRowPaddingH,
             vertical: AppSettingsLayout.flatRowPaddingV,
@@ -352,15 +403,22 @@ class SettingsRow extends StatelessWidget {
             return Row(
               children: [
                 if (icon case final leadingIcon?) ...[
-                  AppTileIcon(
-                    icon: leadingIcon,
-                    size: AppSpacing.xl + AppSpacing.sm,
-                    destructive: destructive,
-                  ),
+                  if (phone)
+                    SettingsPhoneIconTile(
+                      icon: leadingIcon,
+                      destructive: destructive,
+                    )
+                  else
+                    AppTileIcon(
+                      icon: leadingIcon,
+                      size: AppSpacing.xl + AppSpacing.sm,
+                      destructive: destructive,
+                    ),
                   SizedBox(
                     width: switch (style) {
                       SettingsGroupStyle.raised =>
                         AppSettingsLayout.raisedRowGap,
+                      SettingsGroupStyle.phone => 14,
                       SettingsGroupStyle.flat => AppSettingsLayout.flatRowGap,
                       SettingsGroupStyle.plain => AppSpacing.md,
                     },
@@ -393,20 +451,34 @@ class SettingsRow extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ] else if (toggled != null) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Switch(
-                    value: toggled!,
-                    onChanged: onTap == null ? null : (_) => onTap!(),
-                  ),
+                  SizedBox(width: phone ? 14 : AppSpacing.sm),
+                  if (phone)
+                    SettingsPhoneSwitch(value: toggled!, enabled: onTap != null)
+                  else
+                    Switch(
+                      value: toggled!,
+                      onChanged: onTap == null ? null : (_) => onTap!(),
+                    ),
                 ] else if (onTap != null &&
                     (trailing != null || showChevron)) ...[
-                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(width: phone ? 14 : AppSpacing.sm),
                   trailing ??
-                      Icon(
-                        Icons.chevron_right,
-                        size: AppIconSize.lg,
-                        color: colors.onSurfaceVariant,
-                      ),
+                      (phone
+                          ? DzIcon(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? DzIcons.back
+                                  : DzIcons.chevronRight,
+                              size: 18,
+                              strokeWidth: 2.2,
+                              color: SettingsPhoneStyle.isDark(context)
+                                  ? SettingsPhoneStyle.muted(context)
+                                  : const Color(0xff334155),
+                            )
+                          : Icon(
+                              Icons.chevron_right,
+                              size: AppIconSize.lg,
+                              color: colors.onSurfaceVariant,
+                            )),
                 ],
               ],
             );
