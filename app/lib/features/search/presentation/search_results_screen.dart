@@ -12,6 +12,7 @@ import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
+import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
@@ -26,6 +27,8 @@ import '../../lists/domain/lists_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../graph/presentation/widgets/user_list_row.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
+import 'widgets/plan_search_results.dart';
 import '../data/search_repository.dart';
 import '../domain/search_feature_flags.dart';
 import '../domain/search_query.dart';
@@ -183,6 +186,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   @override
   Widget build(BuildContext context) {
     final searchLists = isFeatureEnabled(context, kFeatureSearchLists);
+    final plansOn = isFeatureEnabled(context, kFeatureBeacons);
     final listsOn = searchLists && isFeatureEnabled(context, kFeatureLists);
     final communitiesOn =
         searchLists && isFeatureEnabled(context, kFeatureCommunities);
@@ -192,6 +196,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final tabs = [
       for (final tab in SearchResultsTab.values)
         if (switch (tab) {
+          SearchResultsTab.plans => plansOn,
           SearchResultsTab.lists => listsOn,
           SearchResultsTab.communities => communitiesOn,
           _ => true,
@@ -234,6 +239,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                 ),
               ),
               AppTabBar(
+                autoWidth: phone,
                 semanticLabel: 'Search results',
                 selectedIndex: tabs.indexOf(selected),
                 onChanged: (index) => _select(tabs[index]),
@@ -341,6 +347,7 @@ class _ResultsTabState extends State<_ResultsTab> {
   SearchResultsCubit? _posts;
 
   bool get _ownsPosts =>
+      widget.tab != SearchResultsTab.plans &&
       widget.tab != SearchResultsTab.lists &&
       widget.tab != SearchResultsTab.communities &&
       !(widget.tab == SearchResultsTab.people && widget.people != null);
@@ -378,6 +385,9 @@ class _ResultsTabState extends State<_ResultsTab> {
   Widget build(BuildContext context) {
     final people = widget.people;
     final tab = widget.tab;
+    if (tab == SearchResultsTab.plans) {
+      return PlanSearchResults(query: widget.query.body);
+    }
     if (tab == SearchResultsTab.lists) {
       return SearchListsBody(
         query: widget.query.directoryQuery,
@@ -407,6 +417,9 @@ class _ResultsTabState extends State<_ResultsTab> {
         tab: tab,
         query: widget.query,
         onSeeLatest: widget.onSeeLatest,
+        peoplePreview: tab == SearchResultsTab.top && widget.previewPeople
+            ? people
+            : null,
         header:
             filter ??
             (tab == SearchResultsTab.top &&
@@ -447,6 +460,102 @@ class _PeoplePreview extends StatelessWidget {
       builder: (context, state) {
         if (state.status != SearchResultsStatus.ready || state.people.isEmpty) {
           return const SizedBox.shrink();
+        }
+        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'People',
+                        style: AppTextStyles.eyebrow(theme),
+                      ),
+                    ),
+                    Semantics(
+                      label: 'View all people',
+                      button: true,
+                      excludeSemantics: true,
+                      onTap: onViewAll,
+                      child: TextButton(
+                        onPressed: onViewAll,
+                        child: const Text('View all'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in state.people.take(
+                      kSearchPeoplePreviewRows,
+                    ))
+                      Padding(
+                        key: ValueKey('search-preview-${item.user.userId}'),
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 10,
+                          bottom: 12,
+                        ),
+                        child: Material(
+                          color: theme.colorScheme.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(
+                              color: theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => context.push(
+                              AppRouter.profilePath(item.user.handle),
+                            ),
+                            child: SizedBox(
+                              width: 112,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 12,
+                                ),
+                                child: Column(
+                                  children: [
+                                    AppAvatar(
+                                      url: item.user.avatarUrl,
+                                      name: item.user.displayName,
+                                      radius: 24,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      item.user.displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    Text(
+                                      '@${item.user.handle}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                    if (graphOn) follow(item),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -535,6 +644,7 @@ class _PostsBody extends StatelessWidget {
     required this.query,
     required this.onSeeLatest,
     this.header,
+    this.peoplePreview,
   });
 
   final SearchResultsTab tab;
@@ -543,6 +653,7 @@ class _PostsBody extends StatelessWidget {
 
   /// Top's people preview, above the posts (and above their empty state).
   final Widget? header;
+  final SearchResultsCubit? peoplePreview;
 
   @override
   Widget build(BuildContext context) {
@@ -570,6 +681,8 @@ class _PostsBody extends StatelessWidget {
         // rows (People's own refresh asks SearchPeople again).
         final emptyTitle = 'No results for "${query.canonical}"';
         final isTop = tab == SearchResultsTab.top;
+        final empty = _noteView(state.note, emptyTitle: emptyTitle);
+        final preview = peoplePreview;
         return HistoryPostList(
           rows: state.posts,
           loading:
@@ -585,7 +698,14 @@ class _PostsBody extends StatelessWidget {
           withheldAction: WithheldAction.unlike,
           loadingLabel: 'Loading results',
           noticeMessage: _noticeMessage,
-          empty: _noteView(state.note, emptyTitle: emptyTitle),
+          empty: preview == null || state.note != SearchResultsNote.none
+              ? empty
+              : BlocBuilder<SearchResultsCubit, SearchResultsState>(
+                  bloc: preview,
+                  builder: (context, peopleState) => peopleState.people.isEmpty
+                      ? empty
+                      : const SizedBox.shrink(),
+                ),
           unavailable: searchUnavailableView,
           header: header,
           endNote: isTop && state.posts.isNotEmpty

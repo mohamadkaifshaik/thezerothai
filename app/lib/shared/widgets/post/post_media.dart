@@ -11,6 +11,7 @@ import '../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
 import '../../../features/media/domain/image_processor.dart'
     show kPostThumbEdge;
+import '../../../features/media/domain/unusual_aspect.dart';
 import '../../../features/media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;
 import '../../../features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -19,6 +20,8 @@ import 'alt_text_chip.dart';
 import 'gif_badge.dart';
 import 'post_video.dart';
 import 'post_media_navigation.dart';
+
+part 'post_community_gallery.dart';
 
 /// A post's attached images (0-20), X style, at the full body width (the card
 /// does not indent them to the text column).
@@ -51,7 +54,8 @@ import 'post_media_navigation.dart';
 /// review #110 M2). The one exception is [thumbSuffices] saying the thumbnail
 /// is too small for the frame (a 400 px legacy thumb stretched over a
 /// high-density column, or a frame wider than the 1080 px thumb): then the
-/// full `url` loads with the thumbnail as its placeholder. The detail view
+/// full `url` loads. Most tiles show the thumbnail while waiting. Thin strips
+/// request it only if the original fails, to avoid competing downloads. The detail view
 /// passes [useFullImage] to show `url` instead. Data saver, or High-quality
 /// images set to Never (or Wi-Fi only on mobile data), turns that exception
 /// off in the feed: the thumbnail only (Settings > Data usage); the detail
@@ -77,6 +81,8 @@ class PostMedia extends StatelessWidget {
     this.showPageIndicator = false,
     this.insetStart = 0,
     this.insetEnd = 0,
+    this.homeReferenceStyle = false,
+    this.communityReferenceStyle = false,
   });
 
   /// The padding the caller leaves at each side of the body column inside the
@@ -86,6 +92,8 @@ class PostMedia extends StatelessWidget {
   /// Zero (the default) means the given width is the column.
   final double insetStart;
   final double insetEnd;
+  final bool homeReferenceStyle;
+  final bool communityReferenceStyle;
 
   final List<common.MediaRef> media;
   final String? postId;
@@ -238,7 +246,9 @@ class PostMedia extends StatelessWidget {
       if (items[index].contentType == kVideoContentType &&
           id != null &&
           id.isNotEmpty) {
-        return () => openPostVideo(context, id, index);
+        return communityReferenceStyle
+            ? null
+            : () => openPostVideo(context, id, index);
       }
       return onOpenImage == null ? null : () => onOpenImage!(index);
     }
@@ -256,7 +266,9 @@ class PostMedia extends StatelessWidget {
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: colors.outlineVariant),
+              border: homeReferenceStyle
+                  ? null
+                  : Border.all(color: colors.outlineVariant),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
@@ -266,11 +278,15 @@ class PostMedia extends StatelessWidget {
                       media: items[index],
                       useFullImage: useFullImage,
                       onOpen: open(index),
+                      communityReferenceStyle: communityReferenceStyle,
                     ),
             ),
           ),
         );
         if (items.length == 1) {
+          final video =
+              communityReferenceStyle &&
+              items.first.contentType == kVideoContentType;
           return Padding(
             padding: EdgeInsetsDirectional.only(
               start: insetStart,
@@ -281,22 +297,53 @@ class PostMedia extends StatelessWidget {
               heightFactor: 1,
               child: tile(
                 0,
-                singleSize(items.first, column: column, wide: wide),
-                AppRadius.postMedia,
+                video
+                    ? Size(column, math.min(260, column * 260 / 358))
+                    : singleSize(items.first, column: column, wide: wide),
+                homeReferenceStyle ? 14 : AppRadius.postMedia,
               ),
             ),
           );
         }
-        final height = rowHeight(items, column: column);
+        if (communityReferenceStyle) {
+          final size = Size(column, math.min(400, column * 400 / 358));
+          if (reserveOnly) {
+            return Column(
+              children: [tile(0, size, 14), const SizedBox(height: 18)],
+            );
+          }
+          return _CommunityGallery(
+            height: size.height,
+            count: items.length,
+            buildPage: (index) => tile(index, size, 14),
+          );
+        }
+        // Keep very narrow images in their original proportions so that
+        // a sequence of slices remains legible as one image.
+        final referenceTiles =
+            homeReferenceStyle &&
+            items.every((item) => rowAspect(item) >= 0.25);
+        final tileWidth = math.min(270.0, column * 270 / 358);
+        final height = referenceTiles
+            ? tileWidth * 336 / 270
+            : rowHeight(items, column: column);
         return _MediaStrip(
-          sizes: [for (final m in items) tileSize(m, height: height)],
+          column: column,
+          sizes: [
+            for (final item in items)
+              referenceTiles
+                  ? Size(tileWidth, height)
+                  : tileSize(item, height: height),
+          ],
+          referenceStyle: referenceTiles,
           showIndicator: showPageIndicator,
           insetStart: insetStart,
           insetEnd: insetEnd,
           onOpen: reserveOnly || onOpenImage == null
               ? null
               : (i) => open(i)?.call(),
-          tile: (index, size) => tile(index, size, AppRadius.postMediaTile),
+          tile: (index, size) =>
+              tile(index, size, referenceTiles ? 14 : AppRadius.postMediaTile),
         );
       },
     );
@@ -377,17 +424,22 @@ class _RefreshPostMediaState extends State<_RefreshPostMedia> {
 /// edges. Optionally the dots below (on the column).
 class _MediaStrip extends StatefulWidget {
   const _MediaStrip({
+    required this.column,
     required this.sizes,
     required this.showIndicator,
     required this.insetStart,
     required this.insetEnd,
     required this.tile,
     this.onOpen,
+    this.referenceStyle = false,
   });
 
   /// Opens the viewer at an index; with it, a tile narrower than the 48 dp
   /// target gets a padded hit area (see [_MediaStripState]).
   final ValueChanged<int>? onOpen;
+  final double column;
+  final bool referenceStyle;
+  double get gap => referenceStyle ? 8 : AppSize.postMediaRowGap;
   final List<Size> sizes;
   final bool showIndicator;
   final double insetStart;
@@ -416,7 +468,7 @@ class _MediaStripState extends State<_MediaStrip> {
   List<Widget> _hitAreas(double offset, double height) {
     final open = widget.onOpen;
     if (open == null) return const [];
-    const gap = AppSize.postMediaRowGap;
+    final gap = widget.gap;
     const reach = AppSpacing.minTapTarget / 2;
     final count = widget.sizes.length;
     final out = <Widget>[];
@@ -463,7 +515,7 @@ class _MediaStripState extends State<_MediaStrip> {
         best = i;
         bestDistance = distance;
       }
-      start += widget.sizes[i].width + AppSize.postMediaRowGap;
+      start += widget.sizes[i].width + widget.gap;
     }
     // Scrolled to the end, the last tile is the current one even when the
     // row cannot bring its start to the viewport's start.
@@ -479,60 +531,112 @@ class _MediaStripState extends State<_MediaStrip> {
   Widget build(BuildContext context) {
     final count = widget.sizes.length;
     final height = widget.sizes.first.height;
-    final list = ListView.builder(
-      controller: _scroll,
-      scrollDirection: Axis.horizontal,
-      primary: false,
-      itemCount: count,
-      padding: EdgeInsetsDirectional.only(
-        start: widget.insetStart,
-        end: widget.insetEnd,
-      ),
-      itemBuilder: (context, index) => Padding(
-        padding: EdgeInsetsDirectional.only(
-          end: index == count - 1 ? 0 : AppSize.postMediaRowGap,
-        ),
-        child: widget.tile(index, widget.sizes[index]),
-      ),
+    final narrow = widget.sizes.any((s) => s.width < AppSpacing.minTapTarget);
+    final contentWidth = widget.sizes.fold<double>(
+      (count - 1) * widget.gap,
+      (sum, size) => sum + size.width,
     );
-    final thin =
-        widget.onOpen != null &&
-        widget.sizes.any((s) => s.width < AppSpacing.minTapTarget);
+    final fits = narrow && contentWidth <= widget.column;
+    Widget tile(int index) => Padding(
+      padding: EdgeInsetsDirectional.only(
+        end: index == count - 1 ? 0 : widget.gap,
+      ),
+      child: widget.tile(index, widget.sizes[index]),
+    );
+    final insets = EdgeInsetsDirectional.only(
+      start: widget.insetStart,
+      end: widget.insetEnd,
+    );
+    // A group of thin slices often fits with room to spare. Paint those
+    // pictures directly, without a composited scrolling viewport across the
+    // empty part of the card. Keep the lazy list for rows that can scroll.
+    final pictures = fits
+        ? Padding(
+            padding: insets,
+            child: Row(children: [for (var i = 0; i < count; i++) tile(i)]),
+          )
+        : ListView.builder(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            primary: false,
+            itemCount: count,
+            padding: insets,
+            itemBuilder: (context, index) => tile(index),
+          );
     final strip = SizedBox(
       height: height,
-      child: thin
-          ? Stack(
+      child: !narrow || widget.onOpen == null
+          ? pictures
+          : Stack(
+              fit: StackFit.expand,
               children: [
-                list,
-                ListenableBuilder(
-                  listenable: _scroll,
-                  builder: (context, _) => Stack(
-                    clipBehavior: Clip.none,
-                    children: _hitAreas(
-                      _scroll.hasClients ? _scroll.offset : 0,
-                      height,
+                pictures,
+                if (fits)
+                  ..._hitAreas(0, height)
+                else
+                  ListenableBuilder(
+                    listenable: _scroll,
+                    builder: (context, _) => Stack(
+                      clipBehavior: Clip.none,
+                      children: _hitAreas(
+                        _scroll.hasClients ? _scroll.offset : 0,
+                        height,
+                      ),
                     ),
                   ),
-                ),
               ],
-            )
-          : list,
+            ),
     );
     if (!widget.showIndicator) return strip;
+    final page = fits ? 0 : _page.clamp(0, count - 1);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: strip,
+          child: Stack(
+            children: [
+              strip,
+              if (!widget.referenceStyle)
+                PositionedDirectional(
+                  top: AppSpacing.sm,
+                  end: widget.insetEnd + AppSpacing.sm,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppPalette.photoScrim,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: Text(
+                            '${page + 1}/$count',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: AppPalette.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         Padding(
           padding: EdgeInsetsDirectional.only(
             start: widget.insetStart,
             end: widget.insetEnd,
           ),
-          child: _PageDots(count: count, page: _page),
+          child: _PageDots(
+            count: count,
+            page: page,
+            referenceStyle: widget.referenceStyle,
+          ),
         ),
       ],
     );
@@ -542,30 +646,39 @@ class _MediaStripState extends State<_MediaStrip> {
 /// One semantics node ("Image 2 of 4") announced as it changes; the dots are
 /// decoration for sighted users and stay out of the tree.
 class _PageDots extends StatelessWidget {
-  const _PageDots({required this.count, required this.page});
+  const _PageDots({
+    required this.count,
+    required this.page,
+    required this.referenceStyle,
+  });
+
+  final bool referenceStyle;
 
   final int count;
   final int page;
 
-  static const _dot = 6.0;
+  double get _dot => referenceStyle ? 7 : 6;
+  static const _maxVisible = 5;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final visible = math.min(count, _maxVisible);
+    final first = (page - visible ~/ 2).clamp(0, count - visible);
     return Semantics(
       container: true,
       liveRegion: true,
       label: 'Image ${page + 1} of $count',
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        padding: EdgeInsets.only(top: referenceStyle ? 10 : AppSpacing.sm),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var i = 0; i < count; i++)
+            for (var i = first; i < first + visible; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs / 2,
+                padding: EdgeInsets.symmetric(
+                  horizontal: referenceStyle ? 2.5 : AppSpacing.xs / 2,
                 ),
                 child: DecoratedBox(
                   key: ValueKey(i == page ? 'media-dot-current' : 'media-dot'),
@@ -575,7 +688,7 @@ class _PageDots extends StatelessWidget {
                         ? colors.onSurface
                         : colors.onSurfaceVariant.withValues(alpha: 0.4),
                   ),
-                  child: const SizedBox.square(dimension: _dot),
+                  child: SizedBox.square(dimension: _dot),
                 ),
               ),
           ],
@@ -590,12 +703,14 @@ class _MediaTile extends StatelessWidget {
     required this.media,
     required this.useFullImage,
     this.onOpen,
+    this.communityReferenceStyle = false,
   });
 
   final common.MediaRef media;
   final bool useFullImage;
 
   final VoidCallback? onOpen;
+  final bool communityReferenceStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -606,8 +721,14 @@ class _MediaTile extends StatelessWidget {
           key: ValueKey(media.url),
           url: media.url,
           onOpen: onOpen,
+          communityReferenceStyle: communityReferenceStyle,
+          labels: media.videoLabels,
           poster: media.thumbUrl.isEmpty
-              ? ColoredBox(color: colors.surfaceContainerHigh)
+              ? ColoredBox(
+                  color: communityReferenceStyle
+                      ? AppPalette.mediaPosterFallback
+                      : colors.surfaceContainerHigh,
+                )
               : _networkImage(media.thumbUrl, colors, media: media),
         ),
         media.altText,
@@ -722,12 +843,15 @@ Widget _feedImage(common.MediaRef media, ColorScheme colors) {
       if (!useFull) {
         return _cached(media.thumbUrl, colors, needed);
       }
-      return _cached(
-        media.url,
-        colors,
-        needed,
-        placeholder: _cached(media.thumbUrl, colors, needed),
-      );
+      // A row of narrow originals is already small. Fetching a second image
+      // per strip competes with the pictures the feed is trying to display.
+      final thumbnail = _cached(media.thumbUrl, colors, needed);
+      if (constraints.maxWidth < AppSpacing.minTapTarget &&
+          unusualShapeOf(width: media.width, height: media.height) ==
+              UnusualShape.narrow) {
+        return _cached(media.url, colors, needed, fallback: thumbnail);
+      }
+      return _cached(media.url, colors, needed, placeholder: thumbnail);
     },
   );
 }
@@ -739,6 +863,7 @@ Widget _cached(
   ColorScheme colors,
   int width, {
   Widget? placeholder,
+  Widget? fallback,
 }) {
   final blank = ColoredBox(color: colors.surfaceContainerHigh);
   return ColoredBox(
@@ -753,13 +878,15 @@ Widget _cached(
       height: double.infinity,
       memCacheWidth: width > 0 ? width : null,
       placeholder: (_, _) => placeholder ?? blank,
-      errorWidget: (_, _, _) => ColoredBox(
-        color: colors.surfaceContainerHigh,
-        child: Icon(
-          Icons.broken_image_outlined,
-          color: colors.onSurfaceVariant,
-        ),
-      ),
+      errorWidget: (_, _, _) =>
+          fallback ??
+          ColoredBox(
+            color: colors.surfaceContainerHigh,
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
     ),
   );
 }

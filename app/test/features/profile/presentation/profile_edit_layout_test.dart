@@ -326,8 +326,8 @@ void main() {
       tester,
     ) async {
       await open(tester, '/settings/handle');
-      // ChangeHandle.html: the eyebrow and the headline.
-      expect(find.text('CURRENT · @kaif'), findsOneWidget);
+      expect(find.text('Current handle'), findsOneWidget);
+      expect(find.text('@kaif'), findsOneWidget);
       expect(find.text('Pick a new handle.'), findsOneWidget);
       expect(action(tester).size, AppButtonSize.large);
       expect(find.textContaining('once every 7 days'), findsOneWidget);
@@ -435,7 +435,7 @@ void main() {
       expect(find.text('settings'), findsOneWidget);
 
       await open(tester, '/settings/handle');
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('settings'), findsOneWidget);
 

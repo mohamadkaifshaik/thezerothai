@@ -9,10 +9,13 @@ import '../../location/presentation/widgets/location_settings_scope.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/shell_entries.dart';
 import '../../../core/telemetry/telemetry_consent_copy.dart';
@@ -24,6 +27,7 @@ import '../../../core/widgets/privacy_policy_link.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../../shared/widgets/primitives/settings_phone_style.dart';
 import '../../account/presentation/account_feature_flags.dart';
 import '../../messages/domain/messaging_feature_flag.dart'
     show kFeatureMessaging;
@@ -106,14 +110,90 @@ class SettingsScreen extends StatelessWidget {
         split: geometry.band == ShellBand.expanded,
       );
     }
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      backgroundColor: phone ? SettingsPhoneStyle.background(context) : null,
+      appBar: phone
+          ? _phoneHeader(context)
+          : AppBar(title: const Text('Settings')),
       // The same ~600 dp column as the Home feed on wide screens.
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppBreakpoints.mobile),
           child: const SettingsList(),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _phoneHeader(BuildContext context) {
+    final background = SettingsPhoneStyle.background(context);
+    final ink = SettingsPhoneStyle.ink(context);
+    final router = GoRouter.maybeOf(context);
+    final routeCanPop = ModalRoute.of(context)?.canPop ?? false;
+    final textScaler = MediaQuery.textScalerOf(context);
+    return AppBar(
+      // The artboard's 60px content box has 8px padding and a 1px rule.
+      toolbarHeight:
+          77 + (textScaler.scale(24) - 24).clamp(0.0, double.infinity),
+      automaticallyImplyLeading: false,
+      backgroundColor: background,
+      foregroundColor: ink,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      leadingWidth: 52,
+      titleSpacing: 6,
+      shape: Border(
+        bottom: BorderSide(
+          color: SettingsPhoneStyle.isDark(context)
+              ? Theme.of(context).colorScheme.outlineVariant
+              : AppPalette.lightContainerHighest,
+        ),
+      ),
+      leading: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: Center(
+          child: IconButton(
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: DzIcon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? DzIcons.chevronRight
+                  : DzIcons.back,
+              size: 22,
+              strokeWidth: 2,
+              color: ink,
+            ),
+            onPressed: routeCanPop || router != null
+                ? () {
+                    if (routeCanPop) {
+                      Navigator.of(context).maybePop();
+                      return;
+                    }
+                    final handle = context
+                        .read<OnboardingBloc?>()
+                        ?.state
+                        .profile
+                        ?.handle;
+                    router!.go(
+                      handle == null || handle.isEmpty
+                          ? AppRouter.homePath
+                          : AppRouter.profilePath(handle),
+                    );
+                  }
+                : null,
+          ),
+        ),
+      ),
+      title: const Text(
+        'Settings',
+        style: TextStyle(
+          fontFamily: AppFonts.heading,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -596,38 +676,95 @@ class SettingsList extends StatelessWidget {
         masterDetail ? context.go(path) : context.push(path);
     bool selected(String path) => masterDetail && selectedPath == path;
 
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final rows = _rowsFor(
       context,
       showProtect: showProtect,
       messaging: messaging,
       open: open,
       selected: selected,
+      phone: phone,
     );
-    // Phones: the phone mock's raised cards. Wider (a layout without the
-    // tablet categories): the tablet / desktop mocks' flat boxes.
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // Plus the floating bar's inset (`ui_shell`); 0 under the docked bar.
-    final bottom = AppSpacing.lg + MediaQuery.paddingOf(context).bottom;
+    final bottom =
+        (phone ? 24 : AppSpacing.lg) + MediaQuery.paddingOf(context).bottom;
     return ListView(
       padding: phone
-          ? EdgeInsets.fromLTRB(
-              AppSettingsLayout.pagePaddingH,
-              AppSettingsLayout.pagePaddingV,
-              AppSettingsLayout.pagePaddingH,
-              bottom,
-            )
+          ? EdgeInsets.fromLTRB(16, 0, 16, bottom)
           : EdgeInsets.only(bottom: bottom),
       children: [
-        for (final (title, rows) in rows.phoneGroups())
+        for (final (title, rows) in rows.landingGroups(phone: phone))
           if (rows.isNotEmpty)
             SettingsGroup(
               title: title,
               rows: rows,
-              style: phone
-                  ? SettingsGroupStyle.raised
-                  : SettingsGroupStyle.flat,
+              style: phone ? SettingsGroupStyle.phone : SettingsGroupStyle.flat,
             ),
+        if (phone) _SettingsPhoneFooter(onLogout: rows.signOut.onTap!),
       ],
+    );
+  }
+}
+
+class _SettingsPhoneFooter extends StatefulWidget {
+  const _SettingsPhoneFooter({required this.onLogout});
+
+  final VoidCallback onLogout;
+
+  @override
+  State<_SettingsPhoneFooter> createState() => _SettingsPhoneFooterState();
+}
+
+class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
+  late final _package = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = SettingsPhoneStyle.isDark(context);
+    final ink = dark ? theme.colorScheme.error : AppPalette.settingsSignOutInk;
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton(
+            onPressed: widget.onLogout,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: SettingsPhoneStyle.card(context),
+              foregroundColor: ink,
+              minimumSize: const Size(0, 52),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const RoundedRectangleBorder(
+                borderRadius: SettingsPhoneStyle.radius,
+              ),
+              side: BorderSide(
+                color: dark ? ink : AppPalette.settingsSignOutBorder,
+              ),
+              textStyle: SettingsPhoneStyle.title(context),
+            ),
+            child: const Text('Log out'),
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder<PackageInfo>(
+            future: _package,
+            builder: (context, snapshot) {
+              final version = snapshot.data?.version;
+              return Text(
+                version == null || version.isEmpty
+                    ? 'dzeroth'
+                    : 'dzeroth · version $version',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
+                  fontSize: 12,
+                  color: SettingsPhoneStyle.muted(context),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -788,6 +925,8 @@ class _SettingsRows {
     required this.deleteAccount,
     required this.signOut,
     required this.plansOn,
+    this.darkMode,
+    this.help,
   });
 
   final Widget? messages;
@@ -815,7 +954,9 @@ class _SettingsRows {
   final Widget communityRules;
   final Widget privacyPolicy;
   final Widget? deleteAccount;
-  final Widget signOut;
+  final SettingsRow signOut;
+  final Widget? darkMode;
+  final Widget? help;
 
   /// `beacons` is on: the Notifications summary names Plans.
   final bool plansOn;
@@ -860,10 +1001,9 @@ class _SettingsRows {
         _ => [(category.label, of(category))],
       };
 
-  /// The phone page (dzeroth-mobile Settings mock): its four groups in its
-  /// order, then Session. Rows the mock has no slot for sit in the closest
-  /// group. The same rows as the categories, so none is lost.
-  List<(String?, List<Widget>)> phoneGroups() => [
+  /// Settings landing groups. The phone artboard puts session actions below
+  /// the cards and gives quick access to push, dark mode and help.
+  List<(String?, List<Widget>)> landingGroups({required bool phone}) => [
     ('Your account', [?editProfile, ?changeHandle, ?email]),
     (
       'Privacy & safety',
@@ -871,27 +1011,31 @@ class _SettingsRows {
         ?blocked,
         ?muted,
         ?messageSettings,
-        ?encryption,
+        if (!phone) ?encryption,
         ?location,
         ?readReceipts,
         ?protect,
         ...telemetry,
+        if (phone) ?encryption,
         ?messages,
       ],
     ),
     (
       'App',
       [
+        if (phone) ?notifications,
+        ?darkMode,
+        ?help,
         appearance,
         ?textSize,
         ?dataUsage,
         ?undoSend,
-        ?notifications,
+        if (!phone) ?notifications,
         ?scheduled,
       ],
     ),
     ('Data', [?export, ?unsent, privacyPolicy, communityRules, ?deleteAccount]),
-    ('Session', [signOut]),
+    if (!phone) ('Session', [signOut]),
   ];
 
   /// The categories list's subtitle for [category]: what its page holds,
@@ -941,6 +1085,7 @@ _SettingsRows _rowsFor(
   required MessagingAccess messaging,
   required void Function(String path) open,
   bool Function(String path)? selected,
+  bool phone = false,
 }) {
   bool isSelected(String path) => selected?.call(path) ?? false;
 
@@ -948,6 +1093,8 @@ _SettingsRows _rowsFor(
   final handle = context.select(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
   );
+  final themeMode = context.select((ThemeModeCubit cubit) => cubit.state);
+  final darkMode = phone && Theme.of(context).brightness == Brightness.dark;
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
@@ -1058,7 +1205,7 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.email_outlined,
             title: 'Email',
-            subtitle: user!.email!,
+            subtitle: phone ? _maskedEmail(user!.email!) : user!.email!,
           )
         : null,
     editProfile: profileEnabled
@@ -1085,7 +1232,7 @@ _SettingsRows _rowsFor(
     appearance: SettingsChoiceRow<ThemeMode>(
       icon: Icons.brightness_6_outlined,
       title: 'Appearance',
-      selected: context.select((ThemeModeCubit cubit) => cubit.state),
+      selected: themeMode,
       choices: [
         for (final mode in const [
           ThemeMode.system,
@@ -1096,6 +1243,24 @@ _SettingsRows _rowsFor(
       ],
       onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
     ),
+    darkMode: phone
+        ? SettingsRow(
+            icon: Icons.dark_mode_outlined,
+            title: 'Dark mode',
+            subtitle: 'Use the dark navy theme everywhere.',
+            toggled: darkMode,
+            onTap: () => context.read<ThemeModeCubit>().select(
+              darkMode ? ThemeMode.light : ThemeMode.dark,
+            ),
+          )
+        : null,
+    help: phone
+        ? SettingsRow(
+            icon: Icons.help_outline,
+            title: 'Help & feedback',
+            onTap: () => unawaited(launchHelpPage(context)),
+          )
+        : null,
     // F7: device level, no flag. Absent without the cubit (a test harness).
     textSize: textSize == null
         ? null
@@ -1180,7 +1345,7 @@ _SettingsRows _rowsFor(
     notifications: notificationPrefsEnabled(context)
         ? SettingsRow(
             icon: Icons.notifications_none,
-            title: kNotificationSettingsRowTitle,
+            title: phone ? 'Push notifications' : kNotificationSettingsRowTitle,
             subtitle: plansOn
                 ? 'Plans, mentions, followers'
                 : 'Mentions, followers',
@@ -1225,6 +1390,15 @@ _SettingsRows _rowsFor(
     ),
     plansOn: plansOn,
   );
+}
+
+String _maskedEmail(String email) {
+  final separator = email.lastIndexOf('@');
+  if (separator <= 0) return '•••••';
+  final local = email.substring(0, separator).runes.toList();
+  final first = String.fromCharCode(local.first);
+  final last = local.length > 2 ? String.fromCharCode(local.last) : '';
+  return '$first•••••$last${email.substring(separator)}';
 }
 
 /// The font size the Text size row checks the device scale at (body text).

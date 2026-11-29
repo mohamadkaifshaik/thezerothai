@@ -16,6 +16,7 @@ class ScheduleButton extends StatelessWidget {
     required this.enabled,
     required this.onPressed,
     this.tooltip = 'Schedule post',
+    this.outlineIcon,
   });
 
   /// A schedule is set.
@@ -25,17 +26,17 @@ class ScheduleButton extends StatelessWidget {
 
   /// The tooltip; the reason when the button is off for a rule (a poll).
   final String tooltip;
+  final Widget? outlineIcon;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
       isSelected: scheduled,
-      icon: const Icon(Icons.schedule_send_outlined),
-      selectedIcon: Icon(
-        Icons.schedule_send,
-        color: context.appColors.accentText,
-      ),
+      icon: outlineIcon ?? const Icon(Icons.schedule_send_outlined),
+      selectedIcon: outlineIcon == null
+          ? Icon(Icons.schedule_send, color: context.appColors.accentText)
+          : null,
       onPressed: enabled ? onPressed : null,
     );
   }

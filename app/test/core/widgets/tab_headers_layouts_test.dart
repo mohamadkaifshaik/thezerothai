@@ -3,6 +3,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
+import 'package:dzeroth/features/home/presentation/widgets/home_top_bar.dart';
 import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
 import 'package:dzeroth/features/home/presentation/widgets/pinned_timelines_button.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -37,11 +38,9 @@ import '../../support/suggestions_fixtures.dart';
 import '../../support/timeline_fixtures.dart';
 
 // The five bottom-nav tab screens (Home, Explore, Notifications, Messages,
-// Plans) draw ONE header: the floating AppTopBar (round avatar on a phone,
-// the title, round AppTopBarActions at 48dp, the hairline), the same height,
-// title style and colours at phone 390, tablet 900 and desktop 1440, in
-// light and dark. Explore's title slot is its search field; Home's phone
-// title is the centred wordmark.
+// Plans) draw one header. Phone Home combines the wordmark, monogram and
+// tabs in one bar. The other headers share geometry and styles, with a
+// search field in Explore's title slot.
 
 class _MockNotifications extends Mock implements NotificationsRepository {}
 
@@ -262,14 +261,42 @@ void main() {
         final titleStyles = <_Tab, TextStyle>{};
         final colors = <_Tab, Color?>{};
         for (final tab in _Tab.values) {
+          final referenceHome = phone && tab == _Tab.home;
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
+          if (phone && tab == _Tab.plans) {
+            final header = find.byType(AppTopBar);
+            expect(header, findsOneWidget);
+            expect(bar(), findsNothing);
+            expect(
+              find.descendant(of: header, matching: find.text('Plans')),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: header,
+                matching: find.byType(AppAvatarButton),
+              ),
+              findsOneWidget,
+            );
+            expect(tester.getRect(header).width, size.width);
+            continue;
+          }
           // One top bar per screen: the floating AppTopBar sliver.
           expect(bar(), findsOneWidget, reason: '${tab.name} has one bar');
           expect(find.byType(SliverAppBar), findsOneWidget);
-          heights[tab] = tester.getSize(bar()).height;
           // The bar spans the whole pane, like the others (left and width).
           final barRect = tester.getRect(bar());
+          if (referenceHome) {
+            final tabs = find.descendant(
+              of: bar(),
+              matching: find.byType(AppTabBar),
+            );
+            expect(tabs, findsOneWidget);
+            expect(tester.getRect(tabs).bottom, closeTo(barRect.bottom, 0.5));
+          } else {
+            heights[tab] = barRect.height;
+          }
           final pane = tester.getRect(
             find.ancestor(of: bar(), matching: find.byType(Scaffold)).first,
           );
@@ -318,10 +345,18 @@ void main() {
             );
           }
           handle.dispose();
-          colors[tab] = tester
+          final color = tester
               .widget<SliverAppBar>(find.byType(SliverAppBar))
               .backgroundColor;
-          if (phone) {
+          if (referenceHome) {
+            expect(color, Theme.of(tester.element(bar())).colorScheme.surface);
+            final monogram = find.descendant(
+              of: bar(),
+              matching: find.byType(HomeMonogram),
+            );
+            expect(monogram, findsOneWidget);
+            expect(tester.getSize(monogram), const Size.square(40));
+          } else if (phone) {
             expect(
               find.descendant(
                 of: bar(),
@@ -334,6 +369,7 @@ void main() {
           } else {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
+          if (!referenceHome) colors[tab] = color;
           // Actions are the round AppTopBarAction at 48dp targets (Home's
           // Pinned timelines button is the same round disc in its own 48dp
           // hit area, with its own glyph).
@@ -403,9 +439,28 @@ void main() {
     }
   }
 
+  testWidgets('Plans: the phone header stays visible on scroll', (
+    tester,
+  ) async {
+    await open(tester, _Tab.plans, const Size(390, 520));
+    final header = find.byType(AppTopBar);
+    final before = tester.getRect(header);
+    final scrollable = find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(scrollable, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(header), before);
+    expect(find.text('Plans').hitTestable(), findsOneWidget);
+  });
+
   // Hide on scroll down, back on scroll up: the floating, snapping bar. A
   // short window so every screen's content scrolls.
   for (final tab in _Tab.values) {
+    if (tab == _Tab.plans) continue;
     testWidgets('${tab.label}: the header hides on scroll down and returns on '
         'scroll up', (tester) async {
       await open(tester, tab, const Size(390, 520));
@@ -427,9 +482,10 @@ void main() {
         isTrue,
         reason: 'hidden after scrolling down',
       );
-      // The tab bar stays pinned at the top while the header is away.
       final tabBar = find.byType(AppTabBar);
-      if (tabBar.evaluate().isNotEmpty) {
+      if (tab == _Tab.home) {
+        expect(find.text('Following').hitTestable(), findsNothing);
+      } else if (tabBar.evaluate().isNotEmpty) {
         expect(tester.getRect(tabBar.first).top, closeTo(0, 0.5));
       }
       await tester.drag(scrollable, const Offset(0, 60));
@@ -439,7 +495,13 @@ void main() {
         greaterThanOrEqualTo(shown.top - 0.5),
         reason: 'back after scrolling up (snap)',
       );
-      if (tabBar.evaluate().isNotEmpty) {
+      if (tab == _Tab.home) {
+        expect(find.text('Following').hitTestable(), findsOneWidget);
+        expect(
+          tester.getRect(tabBar.first).bottom,
+          closeTo(tester.getRect(bar()).bottom, 0.5),
+        );
+      } else if (tabBar.evaluate().isNotEmpty) {
         // Pinned right under the returned header.
         expect(
           tester.getRect(tabBar.first).top,

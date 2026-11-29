@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -19,6 +20,7 @@ import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../data/beacons_repository.dart';
+import '../../../shared/format/scheduled_time.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_people_cubit.dart';
 import 'bloc/beacon_people_state.dart';
@@ -52,7 +54,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// The organiser and accepted participants may read the list (the proto's
   /// ListParticipants); anyone else is told so without a failing read.
   bool _mayList = false;
-  var _tab = 0;
+  bool? _showRequests;
 
   @override
   void initState() {
@@ -201,6 +203,10 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   @override
   Widget build(BuildContext context) {
     final manages = _view?.viewer.canManage ?? false;
+    final plan = _view?.beacon;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final showRequests = manages && (_showRequests ?? phone);
+    final requestsIndex = phone ? 0 : 1;
     final requests = _requests;
     return Scaffold(
       body: SafeArea(
@@ -241,11 +247,60 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             child: Column(
               children: [
                 AppBackHeader(
-                  title: 'People',
-                  subtitle: _view?.beacon.title,
+                  title: phone && manages ? 'Requests' : 'People',
+                  subtitle: phone && manages ? null : _view?.beacon.title,
                   onBack: _back,
                 ),
-                if (_view case final view?)
+                // Leave the participant list usable when the summary wraps.
+                if (phone && manages && plan != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppPalette.navy,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'You’re organising',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: AppPalette.mutedOnDark),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              plan.title,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(color: AppPalette.white),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              "${DateFormat('EEE d MMM').format(plan.startAt.toDateTime().toLocal())}"
+                              ' · ${formatScheduledClock(plan.startAt.toDateTime())}',
+                              style: const TextStyle(
+                                color: AppPalette.tealElectric,
+                              ),
+                            ),
+                            _PeopleSummary(
+                              view: _view!,
+                              requests: requests,
+                              showNote: _mayList,
+                              onDark: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else if (_view case final view?)
                   _PeopleSummary(
                     view: view,
                     requests: manages ? requests : null,
@@ -261,24 +316,35 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                         a.rows.length != b.rows.length ||
                         a.hasMore != b.hasMore,
                     builder: (context, state) => AppTabBar(
+                      segmented: phone,
                       // The counts of the designs' tabs: who is going, and the
                       // requests loaded ("20+" while more pages exist).
                       tabs: [
-                        AppTab(label: 'Going · ${_view!.beacon.acceptedCount}'),
+                        if (!phone)
+                          AppTab(
+                            label: 'Going · ${_view!.beacon.acceptedCount}',
+                          ),
                         AppTab(
                           label: state.status == PeopleLoad.ready
                               ? 'Requests · ${state.rows.length}'
                                     '${state.hasMore ? '+' : ''}'
                               : 'Requests',
                         ),
+                        if (phone)
+                          AppTab(
+                            label: 'Going · ${_view!.beacon.acceptedCount}',
+                          ),
                       ],
-                      selectedIndex: _tab,
+                      selectedIndex: showRequests
+                          ? requestsIndex
+                          : 1 - requestsIndex,
                       equalWidth: true,
                       semanticLabel: 'People lists',
                       onChanged: (i) {
-                        setState(() => _tab = i);
+                        final selectedRequests = i == requestsIndex;
+                        setState(() => _showRequests = selectedRequests);
                         // The other tab may have changed under an action here.
-                        (i == 0 ? _going : requests).load();
+                        (selectedRequests ? requests : _going).load();
                       },
                     ),
                   )
@@ -310,7 +376,10 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                           ),
                         )
                       : _view == null
-                      ? const UserListSkeleton(semanticsLabel: 'Loading people')
+                      ? const SingleChildScrollView(
+                          primary: false,
+                          child: UserListSkeleton(),
+                        )
                       : !_mayList
                       ? const Center(
                           child: AppEmptyView(
@@ -319,7 +388,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                                 'Only people who are going can see this list.',
                           ),
                         )
-                      : _tab == 1 && requests != null
+                      : showRequests && requests != null
                       ? _List(
                           cubit: requests,
                           empty: 'No requests yet',
@@ -367,6 +436,9 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
         Expanded(
           child: AppPillButton(
             label: 'Accept',
+            variant: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                ? AppButtonVariant.navy
+                : AppButtonVariant.primary,
             busy: busyHere,
             busySemanticsLabel: 'Accepting',
             onPressed: busy ? null : () => requests.accept(p.user.userId),
@@ -435,7 +507,10 @@ class _List extends StatelessWidget {
       builder: (context, state) {
         switch (state.status) {
           case PeopleLoad.loading:
-            return const UserListSkeleton(semanticsLabel: 'Loading people');
+            return const SingleChildScrollView(
+              primary: false,
+              child: UserListSkeleton(),
+            );
           case PeopleLoad.error:
             return Center(
               child: AppEmptyView(
@@ -529,16 +604,23 @@ class _PeopleSummary extends StatelessWidget {
     required this.view,
     required this.requests,
     required this.showNote,
+    this.onDark = false,
   });
 
   final pb.BeaconView view;
   final BeaconPeopleCubit? requests;
   final bool showNote;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final muted = onDark
+        ? AppPalette.mutedOnDark
+        : theme.colorScheme.onSurfaceVariant;
+    final countsStyle = onDark
+        ? theme.textTheme.bodyMedium?.copyWith(color: AppPalette.white)
+        : theme.textTheme.bodyMedium;
     final b = view.beacon;
     final open = (b.openSpots - b.acceptedCount).clamp(0, b.openSpots);
     String counts(String? requested) => [
@@ -551,17 +633,19 @@ class _PeopleSummary extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: Padding(
         key: const ValueKey('plan-people-summary'),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.smd,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
+        padding: onDark
+            ? const EdgeInsets.only(top: AppSpacing.xs)
+            : const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.smd,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (requests == null)
-              Text(counts(null), style: theme.textTheme.bodyMedium)
+              Text(counts(null), style: countsStyle)
             else
               BlocBuilder<BeaconPeopleCubit, BeaconPeopleState>(
                 bloc: requests,
@@ -574,10 +658,7 @@ class _PeopleSummary extends StatelessWidget {
                       ? null
                       : '${state.rows.length}${state.hasMore ? '+' : ''} '
                             '${state.rows.length == 1 && !state.hasMore ? 'request' : 'requests'}';
-                  return Text(
-                    counts(requested),
-                    style: theme.textTheme.bodyMedium,
-                  );
+                  return Text(counts(requested), style: countsStyle);
                 },
               ),
             if (showNote) ...[

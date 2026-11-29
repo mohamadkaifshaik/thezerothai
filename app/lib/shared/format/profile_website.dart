@@ -57,7 +57,10 @@ const List<String> _internalSuffixes = [
 /// (No NFKC mapping: a label the server let through that needs one is shown
 /// in its encoded form, which is still the honest one.)
 ProfileWebsite? parseProfileWebsite(String raw) {
-  final text = raw.trim();
+  final trimmed = raw.trim();
+  final text = trimmed.toLowerCase().startsWith('www.')
+      ? 'https://$trimmed'
+      : trimmed;
   if (text.isEmpty || _forbidden.hasMatch(text)) return null;
   final match = _website.firstMatch(text);
   if (match == null) return null;

@@ -1,4 +1,3 @@
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
 import 'package:dzeroth/features/beacons/presentation/my_beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -57,7 +56,7 @@ void main() {
     await tester.tap(find.text('Past'));
     await tester.pumpAndSettle();
     expect(server.calls, ['mine', 'mine']);
-    await tester.tap(find.widgetWithText(AppFilterPill, 'Organising'));
+    await tester.tap(find.text('Organising').first);
     await tester.pumpAndSettle();
     expect(server.calls, ['mine', 'mine', 'mine']);
 

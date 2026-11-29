@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
+import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_composer_entry.dart';
+import 'package:dzeroth/features/home/presentation/widgets/home_list_tab.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -17,6 +20,8 @@ import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dar
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +52,8 @@ class _MockNotifications extends Mock implements NotificationsRepository {}
 class _MockTabs extends Mock implements HomeTabsRepository {}
 
 class _MockLists extends Mock implements ListsRepository {}
+
+class _MockCommunities extends Mock implements CommunitiesRepository {}
 
 const _sizes = <String, Size>{
   'phone': Size(390, 844),
@@ -126,6 +133,7 @@ void main() {
     Size size, {
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    CommunitiesRepository? communities,
   }) async {
     final rig = ContextPaneRig();
     await rig.pump(
@@ -134,7 +142,11 @@ void main() {
       height: size.height,
       brightness: brightness,
       textScale: textScale,
-      flags: {...kContextPaneFlags, 'lists'},
+      flags: {
+        ...kContextPaneFlags,
+        'lists',
+        if (communities != null) 'communities',
+      },
       page: (path) => path == '/home'
           ? const HomeScreen()
           : Scaffold(
@@ -147,6 +159,8 @@ void main() {
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<HomeTabsRepository>.value(value: tabs),
           RepositoryProvider<ListsRepository>.value(value: _MockLists()),
+          if (communities != null)
+            RepositoryProvider<CommunitiesRepository>.value(value: communities),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -163,6 +177,67 @@ void main() {
 
   Finder inHome(Finder f) =>
       find.descendant(of: find.byType(HomeScreen), matching: f);
+
+  testWidgets(
+    'Community scrolls its header away while the shell bar stays put',
+    (tester) async {
+      const community = HomeTabEntry(
+        kind: HomeTabKind.community,
+        id: 'C1',
+        title: 'Makers',
+      );
+      final feedKey = FeedKey.community(community.id);
+      when(() => tabs.tabs).thenReturn([community]);
+      when(() => tabs.isPinned(HomeTabKind.community, community.id))
+          .thenReturn(true);
+      when(() => timeline.sinceRefresh(feedKey)).thenReturn(null);
+      when(() => timeline.sinceRefreshAttempt(feedKey)).thenReturn(null);
+      final snapshot = TimelineSnapshot(
+        entries: List.generate(
+          20,
+          (i) => postEntry(20 - i, text: 'Community post ${20 - i}'),
+        ),
+        sinceToken: 'community',
+        olderPageToken: '',
+      );
+      when(() => timeline.cached(feedKey)).thenAnswer((_) async => snapshot);
+      when(() => timeline.refresh(feedKey)).thenAnswer((_) async => snapshot);
+      final communities = _MockCommunities();
+      when(() => communities.getCommunity(community.id)).thenAnswer(
+        (_) async => pb.GetCommunityResponse(
+          community: pb.Community(
+            communityId: community.id,
+            name: 'Makers',
+            memberCount: Int64(12),
+            viewerRole: pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+          ),
+        ),
+      );
+      await open(tester, _sizes['phone']!, communities: communities);
+      await tester.tap(find.text('Makers'));
+      await tester.pumpAndSettle();
+      expect(find.text('12 members'), findsOneWidget);
+      final bar = find.byType(AppFloatingBottomBar);
+      final bounds = tester.getRect(bar);
+      await _capture(tester, 'community-phone-light');
+
+      final scroll = find.descendant(
+        of: find.byType(HomeListTab),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axis == Axis.vertical,
+        ),
+      );
+      await tester.drag(scroll, const Offset(0, -650));
+      await tester.pumpAndSettle();
+      await tester.drag(scroll, const Offset(0, 70));
+      await tester.pumpAndSettle();
+      expect(find.text('DZEROTH').hitTestable(), findsNothing);
+      expect(find.text('Following').hitTestable(), findsNothing);
+      expect(bar.hitTestable(), findsOneWidget);
+      expect(tester.getRect(bar), bounds);
+      await _capture(tester, 'community-scrolled-phone-light');
+    },
+  );
 
   group('the three looks', () {
     testWidgets('phone: the DZEROTH wordmark, no Post button', (tester) async {

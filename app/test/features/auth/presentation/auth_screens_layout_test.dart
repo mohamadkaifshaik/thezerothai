@@ -154,6 +154,8 @@ void main() {
     final copy = signup ? AuthCopy.signUp : AuthCopy.signIn;
     final heading = signup ? 'A plan starts here.' : 'Good to see you.';
     final submit = copy.submitLabel;
+    final phoneSubmit = signup ? submit : 'Sign in';
+    final phoneSwitch = signup ? copy.switchAction : 'Create an account';
     for (final brightness in Brightness.values) {
       for (final size in const [
         Size(320, 640),
@@ -178,10 +180,24 @@ void main() {
               await open(tester, screen, size: size, brightness: brightness);
               expect(tester.takeException(), isNull);
               // The same form, providers and actions in every look.
-              expect(find.text(heading), findsOneWidget);
-              expect(find.text(copy.eyebrow.toUpperCase()), findsWidgets);
+              final phoneSignIn = !signup && look == AuthLook.phone;
+              expect(
+                find.text(phoneSignIn ? 'Good to see you again.' : heading),
+                findsOneWidget,
+              );
+              if (phoneSignIn) {
+                expect(
+                  find.text('Sign in with the email you used to join.'),
+                  findsOneWidget,
+                );
+              } else {
+                expect(find.text(copy.eyebrow.toUpperCase()), findsWidgets);
+              }
               expect(find.byType(TextFormField), findsNWidgets(signup ? 3 : 2));
-              expect(submitButton(submit), findsOneWidget);
+              expect(
+                submitButton(phoneSignIn ? phoneSubmit : submit),
+                findsOneWidget,
+              );
               expect(find.bySemanticsLabel('Continue with Google'), findsOne);
               expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
               expect(
@@ -189,13 +205,19 @@ void main() {
                 signup ? findsNothing : findsOneWidget,
               );
               expect(
-                find.widgetWithText(TextButton, copy.switchAction),
+                find.widgetWithText(
+                  TextButton,
+                  phoneSignIn ? phoneSwitch : copy.switchAction,
+                ),
                 findsOneWidget,
               );
               expect(find.byTooltip('Appearance'), findsOneWidget);
               // What differs: footer, hero and field glyphs on wide screens.
               final wide = look != AuthLook.phone;
-              expect(find.text('DZEROTH'), findsOneWidget);
+              expect(
+                find.text(phoneSignIn ? 'Sign in' : 'DZEROTH'),
+                phoneSignIn ? findsNWidgets(2) : findsOneWidget,
+              );
               expect(
                 find.textContaining('©'),
                 wide ? findsOneWidget : findsNothing,
@@ -217,7 +239,13 @@ void main() {
               // actions on phones; sign-up always keeps its consent line.
               expect(
                 find.text('Privacy Policy'),
-                findsNWidgets(wide && signup ? 2 : 1),
+                findsNWidgets(
+                  phoneSignIn
+                      ? 0
+                      : wide && signup
+                      ? 2
+                      : 1,
+                ),
               );
               if ([390.0, 768.0, 1024.0, 1440.0].contains(size.width)) {
                 await _capture(
@@ -233,26 +261,17 @@ void main() {
       }
     }
 
-    testWidgets('$mode phone pins the actions to the bottom', (tester) async {
+    testWidgets('$mode phone places actions below the form', (tester) async {
       await open(tester, screen);
-      final button = tester.getRect(submitButton(submit));
+      final button = tester.getRect(submitButton(phoneSubmit));
       final lastField = tester.getRect(find.byType(TextFormField).last);
       expect(button.top, greaterThan(lastField.bottom));
-      // The mock's `margin-top: auto`: the last line sits on the bottom
-      // padding, not under the fields.
-      // That last line is now the site links (Terms, About, Help centre),
-      // with the Privacy Policy line directly above it.
-      // Sign-up is the longer form: with the extra row it can exceed the
-      // 844 dp test screen and scroll, so only login keeps the exact pin.
-      final siteLinks = tester.getRect(find.byType(SiteLinksRow));
       if (!signup) {
-        expect(
-          siteLinks.bottom,
-          moreOrLessEquals(844 - AppAuthLayout.phonePaddingBottom, epsilon: 1),
-        );
-      } else {
-        expect(siteLinks.bottom, lessThanOrEqualTo(844));
+        expect(button.top - lastField.bottom, lessThan(AppSpacing.xxl * 2));
+        return;
       }
+      final siteLinks = tester.getRect(find.byType(SiteLinksRow));
+      expect(siteLinks.bottom, lessThanOrEqualTo(844));
       expect(
         tester.getRect(find.byType(PrivacyPolicyLink)).bottom,
         lessThanOrEqualTo(siteLinks.top + 1),
@@ -264,7 +283,8 @@ void main() {
       (tester) async {
         await open(tester, screen);
         await fill(tester, signup);
-        final action = submitButton(submit);
+        final action = submitButton(phoneSubmit);
+        await tester.pump();
         await tester.ensureVisible(action);
         await tester.tap(action);
         await tester.pump();
@@ -349,13 +369,11 @@ void main() {
         }
         expect(
           tester
-              .widget<TextButton>(
-                find.widgetWithText(TextButton, copy.switchAction),
-              )
+              .widget<TextButton>(find.widgetWithText(TextButton, phoneSwitch))
               .onPressed,
           isNull,
         );
-        await tester.tap(submitButton(submit), warnIfMissed: false);
+        await tester.tap(submitButton(phoneSubmit), warnIfMissed: false);
         verifyNever(() => bloc.add(any()));
       } finally {
         debugDefaultTargetPlatformOverride = previousPlatform;
@@ -390,7 +408,7 @@ void main() {
           tester.view.viewInsets = const FakeViewPadding(bottom: 300);
           addTearDown(tester.view.resetViewInsets);
           await tester.pumpAndSettle();
-          final action = submitButton(submit);
+          final action = submitButton(phoneSubmit);
           await tester.ensureVisible(action);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
@@ -455,7 +473,11 @@ void main() {
         expect(find.bySemanticsLabel('Continue with Apple'), findsNothing);
         expect(tester.takeException(), isNull);
         final google = tester.getRect(find.byType(OutlinedButton));
-        final submit = tester.getRect(submitButton('Log in'));
+        final submit = tester.getRect(
+          submitButton(
+            size.width < AppBreakpoints.mobile ? 'Sign in' : 'Log in',
+          ),
+        );
         expect(google.width, moreOrLessEquals(submit.width, epsilon: 1));
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -517,7 +539,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final toSignUp = find.widgetWithText(TextButton, 'Sign up');
+        final toSignUp = find.widgetWithText(
+          TextButton,
+          size.width < AppBreakpoints.mobile ? 'Create an account' : 'Sign up',
+        );
         await tester.ensureVisible(toSignUp);
         await tester.tap(toSignUp);
         await tester.pumpAndSettle();
@@ -526,7 +551,14 @@ void main() {
         await tester.ensureVisible(toSignIn);
         await tester.tap(toSignIn);
         await tester.pumpAndSettle();
-        expect(find.text('Good to see you.'), findsOneWidget);
+        expect(
+          find.text(
+            size.width < AppBreakpoints.mobile
+                ? 'Good to see you again.'
+                : 'Good to see you.',
+          ),
+          findsOneWidget,
+        );
       },
     );
   }

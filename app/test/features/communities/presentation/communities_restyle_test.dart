@@ -501,7 +501,7 @@ void main() {
       for (final on in [true, false]) {
         testWidgets(
           '$w, community_member_search ${on ? 'on' : 'off'}: '
-          '${!on ? 'no field, no search call' : 'the field above the tabs (the side column on desktop), no pane'}',
+          '${!on ? 'no field, no search call' : 'the field follows the layout for this width'}',
           (tester) async {
             final rig = CommunitiesTabletRig();
             rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
@@ -526,6 +526,13 @@ void main() {
                 tester.getRect(_field(kSearchMembersHint)).left,
                 greaterThanOrEqualTo(
                   tester.getRect(find.byType(AppTabBar)).right,
+                ),
+              );
+            } else if (w < AppBreakpoints.mobile) {
+              expect(
+                tester.getRect(field).top,
+                greaterThanOrEqualTo(
+                  tester.getRect(find.byType(AppTabBar)).bottom,
                 ),
               );
             } else {

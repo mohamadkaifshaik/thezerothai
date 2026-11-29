@@ -69,8 +69,7 @@ class NotificationsScreen extends StatelessWidget {
   }
 }
 
-/// The tabs of `/notifications` (the design's order): All, Plans (F15, with
-/// `beacons` on), Mentions. Plans and Mentions filter the loaded rows; they
+/// The tabs of `/notifications`. Plans and Mentions filter the loaded rows; they
 /// ask the server for nothing extra.
 enum NotificationsTab {
   all('All'),
@@ -84,11 +83,16 @@ enum NotificationsTab {
 
 /// The tabs the caller sees: Plans only with `beacons` on (the screen itself
 /// needs `notifications`).
-List<NotificationsTab> notificationsTabsFor(BuildContext context) => [
-  NotificationsTab.all,
-  if (isFeatureEnabled(context, kFeatureBeacons)) NotificationsTab.plans,
-  NotificationsTab.mentions,
-];
+List<NotificationsTab> notificationsTabsFor(BuildContext context) {
+  final plans = isFeatureEnabled(context, kFeatureBeacons);
+  final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+  return [
+    NotificationsTab.all,
+    if (plans && !phone) NotificationsTab.plans,
+    NotificationsTab.mentions,
+    if (plans && phone) NotificationsTab.plans,
+  ];
+}
 
 class _NotificationsView extends StatefulWidget {
   const _NotificationsView();
@@ -355,6 +359,26 @@ class _NotificationsViewState extends State<_NotificationsView>
       ];
     }
     final since = state.highlightSince;
+    bool isNew(DateTime? created) =>
+        created != null && (since == null || created.isAfter(since));
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final firstNew = phone
+        ? entries.indexWhere((entry) {
+            final item = entry.value;
+            return item != null &&
+                item.hasCreatedAt() &&
+                isNew(item.createdAt.toDateTime());
+          })
+        : -1;
+    final firstEarlier = phone
+        ? entries.indexWhere((entry) {
+            final item = entry.value;
+            return item != null &&
+                !isNew(
+                  item.hasCreatedAt() ? item.createdAt.toDateTime() : null,
+                );
+          })
+        : -1;
     return [
       _inset(
         inset,
@@ -380,8 +404,7 @@ class _NotificationsViewState extends State<_NotificationsView>
             }
             final n = entry.value!;
             final created = n.hasCreatedAt() ? n.createdAt.toDateTime() : null;
-            final unread =
-                created != null && (since == null || created.isAfter(since));
+            final unread = isNew(created);
             final location = notificationLocation(
               type: notificationTypeWire(n.type),
               postId: n.postId,
@@ -393,6 +416,25 @@ class _NotificationsViewState extends State<_NotificationsView>
               key: key,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (index == firstNew || index == firstEarlier)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.smd,
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                      ),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          index == firstNew ? 'NEW' : 'EARLIER',
+                          style: AppTextStyles.eyebrow(Theme.of(context)),
+                        ),
+                      ),
+                    ),
+                  ),
                 NotificationRow(
                   notification: n,
                   unread: unread,
@@ -464,7 +506,8 @@ class _ReviewRequest extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppPillButton(
-        label: 'Review',
+        label: 'Review request',
+        variant: AppButtonVariant.navy,
         compact: true,
         onPressed: () => context.push(AppRouter.planPeoplePath(beaconId)),
       ),

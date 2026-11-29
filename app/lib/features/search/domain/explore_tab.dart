@@ -1,7 +1,12 @@
 /// The tabs of Explore. Trending is always there; Nearby shows with `location`
 /// and `beacons`, Plans and People while the flag of the RPC behind each is on.
 enum ExploreTab {
+  forYou('For you'),
   trending('Trending'),
+  latest('Latest'),
+  media('Media'),
+  communities('Communities'),
+  lists('Lists'),
   nearby('Nearby'),
   plans('Plans'),
   people('People');
@@ -18,13 +23,12 @@ List<ExploreTab> exploreTabsFor({
   required bool plans,
   required bool people,
   bool nearby = false,
-}) =>
-    [
-      ExploreTab.trending,
-      if (nearby) ExploreTab.nearby,
-      if (plans) ExploreTab.plans,
-      if (people) ExploreTab.people,
-    ];
+}) => [
+  ExploreTab.trending,
+  if (nearby) ExploreTab.nearby,
+  if (plans) ExploreTab.plans,
+  if (people) ExploreTab.people,
+];
 
 /// Whether the tab bar shows: more than Trending is on.
 bool showsExploreTabBar(List<ExploreTab> tabs) => tabs.length > 1;

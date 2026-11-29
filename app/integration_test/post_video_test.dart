@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:dzeroth/features/media/data/video_source.dart';
@@ -6,6 +7,9 @@ import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/post_media.dart';
+import 'package:dzeroth/shared/widgets/post/post_video.dart';
+import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -89,4 +93,106 @@ void main() {
     expect(controller?.dataSource, clip.url);
     expect(controller!.value.position, greaterThan(Duration.zero));
   }, skip: !kIsWeb);
+
+  testWidgets(
+    'Community video plays, unmutes and pauses offscreen on Android',
+    (tester) async {
+      late final List<int> bytes;
+      await withVideoPreview(base64Decode(_webm), (path) async {
+        // The Redmi hardware decoder rejects the 64 × 48 transcode fixture.
+        final output = '$path.playback.mp4';
+        final session = await FFmpegKit.executeWithArguments([
+          '-i',
+          path,
+          '-vf',
+          'scale=320:240',
+          '-c:v',
+          'libopenh264',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          output,
+        ]);
+        final encoded = ReturnCode.isSuccess(await session.getReturnCode());
+        expect(
+          encoded,
+          isTrue,
+          reason: encoded ? null : await session.getOutput(),
+        );
+        bytes = await File(output).readAsBytes();
+      });
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response.headers.contentType = ContentType('video', 'mp4');
+        request.response.contentLength = bytes.length;
+        request.response.add(bytes);
+        await request.response.close();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 240,
+                      width: double.infinity,
+                      child: PostVideo(
+                        url: 'http://127.0.0.1:${server.port}/clip.mp4',
+                        poster: const ColoredBox(color: Colors.black),
+                        communityReferenceStyle: true,
+                        loop: true,
+                      ),
+                    ),
+                    const SizedBox(height: 1600),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      Future<void> until(String phase, bool Function() ready) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 15));
+        while (!ready() && DateTime.now().isBefore(deadline)) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(ready(), isTrue, reason: phase);
+      }
+
+      await tester.tap(find.byTooltip('Play video'));
+      final player = find.byType(VideoPlayer);
+      await until('decoder initializes', () => player.evaluate().isNotEmpty);
+      final controller = tester.widget<VideoPlayer>(player).controller;
+      await until(
+        'playback advances',
+        () => controller.value.position > Duration.zero,
+      );
+      expect(controller.value.volume, 0);
+      await tester.tap(find.byTooltip('Unmute'));
+      await until(
+        'unmute updates the player and control',
+        () =>
+            controller.value.volume == 1 &&
+            find.byTooltip('Mute').evaluate().isNotEmpty,
+      );
+      expect(controller.value.isPlaying, isTrue);
+
+      await tester.drag(find.byType(Scrollable), const Offset(0, -500));
+      await until(
+        'scrolling out pauses playback',
+        () => !controller.value.isPlaying,
+      );
+      await tester.drag(find.byType(Scrollable), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Play video'), findsOneWidget);
+      expect(controller.value.isPlaying, isFalse);
+    },
+    skip: kIsWeb || !Platform.isAndroid,
+  );
 }

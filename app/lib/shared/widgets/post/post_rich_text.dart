@@ -15,6 +15,7 @@ class PostRichText extends StatefulWidget {
     this.style,
     this.maxLines,
     this.inlineShowMore = false,
+    this.homeReferenceStyle = false,
   });
 
   /// Clamp the text to this many lines with a "Show more" control when it is
@@ -25,6 +26,7 @@ class PostRichText extends StatefulWidget {
   /// so the two fit) instead of on a row of its own below. Used for a post
   /// with media, where the text stays at two lines and the picture follows.
   final bool inlineShowMore;
+  final bool homeReferenceStyle;
 
   final String text;
   final List<pb.Mention> mentions;
@@ -99,7 +101,10 @@ class _PostRichTextState extends State<PostRichText> {
     // Mentions, hashtags and links are small accent text: the contrast-safe
     // accent text colour (darker blue on light), not the fill accent.
     final accentText = context.appColors.accentText;
-    final tappableStyle = TextStyle(color: accentText);
+    final tappableStyle = TextStyle(
+      color: accentText,
+      fontWeight: widget.homeReferenceStyle ? FontWeight.w600 : null,
+    );
     final linkStyle = tappableStyle.copyWith(
       decoration: TextDecoration.underline,
       decorationColor: accentText,
@@ -136,7 +141,15 @@ class _PostRichTextState extends State<PostRichText> {
 
     final span = TextSpan(style: widget.style, children: children);
     final limit = _expanded ? null : widget.maxLines;
-    if (limit == null) return Text.rich(span);
+    if (limit == null) {
+      if (!widget.homeReferenceStyle || !_expanded || widget.inlineShowMore) {
+        return Text.rich(span);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text.rich(span), _homeMoreButton(true, tappableStyle)],
+      );
+    }
 
     // Measure first: the control exists only when the text really overflows.
     return LayoutBuilder(
@@ -160,6 +173,15 @@ class _PostRichTextState extends State<PostRichText> {
             limit,
             children,
             tappableStyle,
+          );
+        }
+        if (widget.homeReferenceStyle) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text.rich(span, maxLines: limit, overflow: TextOverflow.clip),
+              _homeMoreButton(false, tappableStyle),
+            ],
           );
         }
         return Column(
@@ -191,6 +213,26 @@ class _PostRichTextState extends State<PostRichText> {
           ],
         );
       },
+    );
+  }
+
+  Widget _homeMoreButton(bool expanded, TextStyle style) {
+    final label = expanded ? 'Show less' : 'Show more';
+    return AppTapArea(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => setState(() => _expanded = !expanded),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: Text(label, style: widget.style?.merge(style) ?? style),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

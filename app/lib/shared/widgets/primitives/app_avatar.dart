@@ -80,6 +80,11 @@ class AppAvatar extends StatefulWidget {
     this.ring = 0,
     this.onTap,
     this.semanticLabel,
+    this.communityPost = false,
+    this.threadPost = false,
+    this.monogram,
+    this.fallbackTint,
+    this.fallbackFontSize,
   });
 
   /// One of the [AppAvatarSize] presets (the `xl` one carries its ring).
@@ -107,6 +112,11 @@ class AppAvatar extends StatefulWidget {
   /// Avatar image URL; empty shows the fallback.
   final String url;
   final double radius;
+  final bool communityPost;
+  final bool threadPost;
+  final String? monogram;
+  final Color? fallbackTint;
+  final double? fallbackFontSize;
 
   /// Upper bound for the decoded width/height in pixels.
   final int maxDecodePx;
@@ -186,11 +196,25 @@ class _AppAvatarState extends State<AppAvatar> {
             policy: ResizeImagePolicy.fit,
           )
         : null;
-    final initials = avatarInitials(widget.name);
-    final tint = initials.isEmpty
-        ? null
-        : AppPalette.avatarTints[avatarTintIndex(widget.name)];
-    final ink = tint == AppPalette.avatarTintNavy
+    final initials = widget.monogram ?? avatarInitials(widget.name);
+    final brand = widget.threadPost || widget.monogram != null;
+    final tint =
+        widget.fallbackTint ??
+        (brand
+            ? AppPalette.navyDeep
+            : initials.isEmpty
+            ? null
+            : widget.communityPost
+            ? const [
+                AppPalette.navyDeep,
+                AppPalette.communityAvatarBlue,
+                AppPalette.navy,
+                AppPalette.communityAvatarPurple,
+              ][avatarTintIndex(widget.name)]
+            : AppPalette.avatarTints[avatarTintIndex(widget.name)]);
+    final ink = widget.communityPost || brand || widget.fallbackTint != null
+        ? AppPalette.white
+        : tint == AppPalette.avatarTintNavy
         ? AppPalette.avatarInkOnNavy
         : AppPalette.avatarInkOnTint;
     Widget avatar = CircleAvatar(
@@ -216,8 +240,16 @@ class _AppAvatarState extends State<AppAvatar> {
                 // The circle is fixed size: initials do not follow text scale.
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: radius * 0.8,
-                  fontWeight: FontWeight.w600,
+                  fontFamily: brand ? AppFonts.heading : null,
+                  fontStyle: brand ? FontStyle.italic : null,
+                  fontSize:
+                      widget.fallbackFontSize ??
+                      (widget.communityPost || brand ? 14 : radius * 0.8),
+                  fontWeight: brand
+                      ? FontWeight.w800
+                      : widget.communityPost || widget.fallbackTint != null
+                      ? FontWeight.w700
+                      : FontWeight.w600,
                   height: 1,
                   color: ink,
                 ),

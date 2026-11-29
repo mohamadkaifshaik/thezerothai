@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_chip.dart';
 import '../../../../shared/widgets/primitives/app_tile_icon.dart';
 import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/settings_phone_style.dart';
 
 /// One option of a [SettingsChoiceRow].
 class SettingsChoice<T> {
@@ -65,8 +66,10 @@ class SettingsChoiceRow<T> extends StatelessWidget {
     // the pills at the end of the row when they fit (else below).
     final style = SettingsGroupScope.of(context);
     final mock = style != SettingsGroupStyle.plain;
+    final phone = style == SettingsGroupStyle.phone;
     final gap = switch (style) {
       SettingsGroupStyle.raised => AppSettingsLayout.raisedRowGap,
+      SettingsGroupStyle.phone => 14.0,
       SettingsGroupStyle.flat => AppSettingsLayout.flatRowGap,
       SettingsGroupStyle.plain => AppSpacing.md,
     };
@@ -74,7 +77,10 @@ class SettingsChoiceRow<T> extends StatelessWidget {
       child: Row(
         mainAxisSize: shrink ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          AppTileIcon(icon: icon, size: AppSpacing.xl + AppSpacing.sm),
+          if (phone)
+            SettingsPhoneIconTile(icon: icon)
+          else
+            AppTileIcon(icon: icon, size: AppSpacing.xl + AppSpacing.sm),
           SizedBox(width: gap),
           Flexible(
             fit: shrink ? FlexFit.loose : FlexFit.tight,
@@ -83,18 +89,23 @@ class SettingsChoiceRow<T> extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurface,
-                    fontSize: mock ? AppSettingsLayout.titleSize : null,
-                    fontWeight: mock ? AppTypeTokens.weightUi : null,
-                  ),
+                  style: phone
+                      ? SettingsPhoneStyle.title(context)
+                      : theme.textTheme.bodyLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontSize: mock ? AppSettingsLayout.titleSize : null,
+                          fontWeight: mock ? AppTypeTokens.weightUi : null,
+                        ),
                 ),
+                if (phone && current != null) const SizedBox(height: 2),
                 if (current != null)
                   Text(
                     current,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    style: phone
+                        ? SettingsPhoneStyle.subtitle(context)
+                        : theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                   ),
               ],
             ),
@@ -144,15 +155,17 @@ class SettingsChoiceRow<T> extends StatelessWidget {
           );
     if (mock) {
       return Padding(
-        padding: style == SettingsGroupStyle.raised
-            ? const EdgeInsets.symmetric(
-                horizontal: AppSettingsLayout.raisedRowPaddingH,
-                vertical: AppSettingsLayout.raisedRowPaddingV + AppSpacing.xs,
-              )
-            : const EdgeInsets.symmetric(
-                horizontal: AppSettingsLayout.flatRowPaddingH,
-                vertical: AppSettingsLayout.flatRowPaddingV,
-              ),
+        padding: switch (style) {
+          SettingsGroupStyle.raised => const EdgeInsets.symmetric(
+            horizontal: AppSettingsLayout.raisedRowPaddingH,
+            vertical: AppSettingsLayout.raisedRowPaddingV + AppSpacing.xs,
+          ),
+          SettingsGroupStyle.phone => SettingsPhoneStyle.rowPadding,
+          _ => const EdgeInsets.symmetric(
+            horizontal: AppSettingsLayout.flatRowPaddingH,
+            vertical: AppSettingsLayout.flatRowPaddingV,
+          ),
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

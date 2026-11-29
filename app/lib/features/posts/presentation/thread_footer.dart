@@ -1,5 +1,87 @@
 part of 'thread_screen.dart';
 
+class _AddToThreadRow extends StatelessWidget {
+  const _AddToThreadRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final accent = light ? AppPalette.tealText : theme.colorScheme.primary;
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.smd,
+            ),
+            child: Row(
+              children: [
+                CustomPaint(
+                  painter: _DashedCircle(
+                    light ? AppThread.addBorder : theme.colorScheme.outline,
+                  ),
+                  child: SizedBox.square(
+                    dimension: AppThread.avatar,
+                    child: Center(
+                      child: DzIcon(
+                        DzIcons.plus,
+                        size: AppIconSize.action,
+                        strokeWidth: 2.4,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.smd),
+                Expanded(
+                  child: Text(
+                    'Add to thread',
+                    style: AppTextStyles.dzBody(theme).copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Divider(height: 1, thickness: 1, color: AppPostDetail.rule(context)),
+      ],
+    );
+  }
+}
+
+class _DashedCircle extends CustomPainter {
+  const _DashedCircle(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 2.0;
+    const dashCount = 12;
+    const step = 2 * math.pi / dashCount;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    final circle = (Offset.zero & size).deflate(strokeWidth / 2);
+    for (var i = 0; i < dashCount; i++) {
+      canvas.drawArc(circle, i * step, step * 0.6, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCircle oldDelegate) => oldDelegate.color != color;
+}
+
 /// Below the replies: the viewer's reply in flight, then the page state
 /// (spinner / inline retry / "Show more replies" / empty guidance).
 class _Footer extends StatelessWidget {
@@ -149,8 +231,13 @@ class _ReplyComposerState extends State<_ReplyComposer> {
         // Phones: the design's 15 sp / 500 prompt. Wider: X's inline prompt,
         // the 20 dp title size at regular weight.
         final textStyle = compact
-            ? theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)
+            ? AppTextStyles.dzBody(theme)
             : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400);
+        final border = OutlineInputBorder(
+          borderRadius: BorderRadius.circular(22),
+          borderSide: BorderSide(color: AppPostDetail.controlBorder(context)),
+        );
+        final light = theme.brightness == Brightness.light;
         final field = TextField(
           controller: _controller,
           focusNode: widget.focusNode,
@@ -170,64 +257,107 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             hintStyle: textStyle?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
+            filled: compact,
+            fillColor: compact && light
+                ? AppPalette.white
+                : theme.colorScheme.surface,
+            constraints: compact ? const BoxConstraints(minHeight: 44) : null,
+            isDense: compact,
+            contentPadding: compact
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
+                : null,
+            border: compact ? border : InputBorder.none,
+            enabledBorder: compact ? border : InputBorder.none,
+            focusedBorder: compact
+                ? border.copyWith(
+                    borderSide: BorderSide(color: theme.colorScheme.primary),
+                  )
+                : InputBorder.none,
+            disabledBorder: compact ? border : InputBorder.none,
           ),
           onChanged: cubit.textChanged,
         );
-        final gutter = compact ? AppSpacing.sm : postCardGutterOf(context);
+        if (compact) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: AppAvatar(
+                        url: avatarUrl,
+                        radius: 18,
+                        name: viewer.displayName,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: field),
+                    const SizedBox(width: 8),
+                    CharacterCounter.ring(
+                      remaining: state.draft.remaining,
+                      ringOf: state.draft.maxCodePoints,
+                      ringSize: 20,
+                      showNumber: false,
+                    ),
+                    const SizedBox(width: 8),
+                    AppPillButton(
+                      label: 'Reply',
+                      compact: true,
+                      size: AppButtonSize.replyDock,
+                      variant: AppButtonVariant.navy,
+                      busy: state.isSubmitting,
+                      busySemanticsLabel: 'Sending reply',
+                      onPressed: state.canSubmit && !widget.blocked
+                          ? cubit.submit
+                          : null,
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  child: Row(
+                    children: [DraftProblemHint(problem: state.draft.problem)],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final gutter = postCardGutterOf(context);
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: compact
-                ? theme.colorScheme.surfaceContainerLow
-                : theme.colorScheme.surface,
-            borderRadius: compact ? BorderRadius.circular(28) : null,
-            border: compact
-                ? Border.all(color: theme.colorScheme.outlineVariant)
-                : Border(
-                    bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-                  ),
+            color: theme.colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
           ),
           child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              gutter,
-              compact ? AppSpacing.xs : AppSpacing.smd,
-              gutter,
-              compact ? AppSpacing.xs : AppSpacing.smd,
+            padding: EdgeInsets.symmetric(
+              horizontal: gutter,
+              vertical: AppSpacing.smd,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
-                    // Wide: in line with the post avatars above it (the
-                    // 48 dp column, the 12 dp gap). Phones: the 36 dp avatar
-                    // and a 12 dp gap. The gap is on the end side, so it
-                    // mirrors in RTL.
                     Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        end: compact ? AppSpacing.smd : kPostAvatarGap,
+                      padding: const EdgeInsetsDirectional.only(
+                        end: kPostAvatarGap,
                       ),
                       child: ExcludeSemantics(
-                        child: compact
-                            ? AppAvatar(
-                                url: avatarUrl,
-                                radius: 36 / 2,
-                                name: viewer.displayName,
-                              )
-                            : SizedBox(
-                                width: AppSpacing.minTapTarget,
-                                child: Center(
-                                  child: AppAvatar.sized(
-                                    url: avatarUrl,
-                                    size: AppAvatarSize.post,
-                                    name: viewer.displayName,
-                                  ),
-                                ),
-                              ),
+                        child: SizedBox(
+                          width: AppSpacing.minTapTarget,
+                          child: Center(
+                            child: AppAvatar.sized(
+                              url: avatarUrl,
+                              size: AppAvatarSize.post,
+                              name: viewer.displayName,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     Expanded(child: field),

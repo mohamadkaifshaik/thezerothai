@@ -6,6 +6,7 @@ import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/shell_geometry.dart';
@@ -71,15 +72,28 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: AppTopBar.of(
-        context,
-        title: 'Post',
-        onBack: () => leavePostScreen(context),
-      ),
+      appBar: phone
+          ? null
+          : AppTopBar.of(
+              context,
+              title: 'Post',
+              onBack: () => leavePostScreen(context),
+            ),
       // The floating bar overlays the page: the scroll view runs behind it and
       // ends with the bar's inset.
-      body: SafeArea(bottom: false, child: child),
+      body: SafeArea(
+        bottom: false,
+        child: phone
+            ? Column(
+                children: [
+                  const PostPageHeader(),
+                  Expanded(child: child),
+                ],
+              )
+            : child,
+      ),
     );
   }
 }
@@ -161,9 +175,6 @@ class _ReadyPost extends StatelessWidget {
             authorId: author.userId,
             handle: author.handle,
             graphEnabled: graphEnabled,
-            // TODO(dz-post-screen): pass the focal post's action row
-            // `showCounts: false` once this screen draws its own
-            // "4 Replies 0 Reposts" line (DzPost).
             child: PostCard(
               view: view,
               focal: true,

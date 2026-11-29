@@ -315,7 +315,7 @@ void main() {
       expect(photo(tester).width, greaterThan(390 * 1.5));
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await settle(tester);
-      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('1 of 2'), findsOneWidget);
     });
 
     testWidgets('a pinch is capped at 4x', (tester) async {
@@ -472,12 +472,19 @@ void main() {
   });
 
   group('arrows and the bottom panel by width', () {
-    testWidgets('a phone has no previous / next arrows (it swipes)', (
+    testWidgets('phone arrows turn the page and respect the gallery ends', (
       tester,
     ) async {
       await open(tester);
-      expect(find.byTooltip('Next image'), findsNothing);
       expect(find.byTooltip('Previous image'), findsNothing);
+      final next = find.byTooltip('Next image');
+      expect(tester.getSize(next).width, greaterThanOrEqualTo(44));
+      await tester.tap(next);
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('2 of 2'), findsOneWidget);
+      expect(find.byTooltip('Next image'), findsNothing);
+      expect(find.byTooltip('Previous image'), findsOneWidget);
       expect(find.text('Post your reply'), findsOneWidget);
     });
 

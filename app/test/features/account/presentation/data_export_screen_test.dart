@@ -547,7 +547,7 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pump();
 
-      expect(find.text('Your data, ready.'), findsOneWidget);
+      expect(find.text('Your data, your copy.'), findsOneWidget);
       expect(find.text('Your data export'), findsOneWidget);
       expect(
         find.text('Ready · Available until ${formatScheduledTime(until)}'),
@@ -595,10 +595,10 @@ void main() {
 
     testWidgets('idle and waiting draw no archive line', (tester) async {
       await pump(tester);
-      expect(find.text('Get a copy of your data.'), findsOneWidget);
+      expect(find.text('Your data, your copy.'), findsOneWidget);
       expect(find.text('Your data export'), findsNothing);
       await tapRequest(tester);
-      expect(find.text('Preparing your data.'), findsOneWidget);
+      expect(find.textContaining('Preparing your export'), findsOneWidget);
       expect(find.text('Your data export'), findsNothing);
     });
 
@@ -629,14 +629,14 @@ void main() {
   });
 
   group('R4 design fidelity (DataExport.dc.html)', () {
-    testWidgets('idle: the request is the large gradient pill', (tester) async {
+    testWidgets('idle: the request is the large navy pill', (tester) async {
       await pump(tester);
       final pill = tester.widget<AppPillButton>(
         find.widgetWithText(AppPillButton, 'Request export'),
       );
-      expect(pill.variant, AppButtonVariant.primary);
+      expect(pill.variant, AppButtonVariant.navy);
       expect(pill.size, AppButtonSize.large);
-      expect(find.text('YOUR ARCHIVE'), findsOneWidget);
+      expect(find.bySemanticsLabel('Export progress'), findsOneWidget);
     });
 
     testWidgets('ready: Download is the large gradient pill', (tester) async {

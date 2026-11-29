@@ -199,15 +199,14 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets(
-        'Review on a join request opens the People page of the plan',
-        (tester) async {
-          await open(tester, size);
-          await tester.tap(find.text('Review'));
-          await tester.pumpAndSettle();
-          expect(find.text('/plans/$_beaconId/people body'), findsOneWidget);
-        },
-      );
+      testWidgets('Review request opens the People page of the plan', (
+        tester,
+      ) async {
+        await open(tester, size);
+        await tester.tap(find.text('Review request'));
+        await tester.pumpAndSettle();
+        expect(find.text('/plans/$_beaconId/people body'), findsOneWidget);
+      });
 
       testWidgets('Mentions narrows the list; follow requests open the same', (
         tester,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 
@@ -21,7 +23,10 @@ class PostContextLabel extends StatelessWidget {
     this.semanticsLabel,
     this.onTap,
     this.trailing,
+    this.homeReferenceStyle = false,
   });
+
+  final bool homeReferenceStyle;
 
   /// 'name reposted' (the viewer's own reads "You reposted").
   factory PostContextLabel.repost({
@@ -29,9 +34,11 @@ class PostContextLabel extends StatelessWidget {
     required common.AuthorSnapshot reposter,
     required bool isOwn,
     Widget? trailing,
+    bool homeReferenceStyle = false,
   }) => PostContextLabel(
     key: key,
     icon: Icons.repeat,
+    homeReferenceStyle: homeReferenceStyle,
     text: repostedByLabel(reposter, isOwn),
     trailing: trailing,
   );
@@ -100,19 +107,26 @@ class PostContextLabel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: AppSpacing.minTapTarget,
+          width: homeReferenceStyle ? 41 : AppSpacing.minTapTarget,
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: Icon(icon, size: AppIconSize.sm, color: muted),
+            child: homeReferenceStyle
+                ? DzIcon(
+                    DzIcons.repost,
+                    size: 15,
+                    color: muted,
+                    strokeWidth: 2.2,
+                  )
+                : Icon(icon, size: AppIconSize.sm, color: muted),
           ),
         ),
         // The text starts where the post body does (the 12 dp avatar gap).
-        const SizedBox(width: AppSpacing.smd),
+        SizedBox(width: homeReferenceStyle ? 8 : AppSpacing.smd),
         Flexible(fit: FlexFit.loose, child: label),
       ],
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: EdgeInsets.only(bottom: homeReferenceStyle ? 0 : AppSpacing.xs),
       child: trailing == null
           ? content
           : Row(

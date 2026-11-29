@@ -89,43 +89,67 @@ class _ThreadView extends StatelessWidget {
           // The header lists the posts of a self-thread; it follows the
           // loaded chain, not only the status.
           final chain = context.select(
-            (ThreadCubit c) => c.state.selfThreadLength,
+            (ThreadCubit c) => (
+              length: c.state.selfThreadLength,
+              handle: c.state.focal?.post.author.handle,
+            ),
+          );
+          final phone =
+              MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+          final content = Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: ShellGeometry.readableMaxWidth(context),
+              ),
+              child: switch (state.status) {
+                ThreadStatus.loading ||
+                ThreadStatus.deleted => const PostListSkeleton(
+                  rows: 3,
+                  semanticsLabel: 'Loading conversation',
+                ),
+                ThreadStatus.notFound => PostUnavailableView(
+                  onHome: () => context.go(AppRouter.homePath),
+                ),
+                ThreadStatus.error => AppErrorView(
+                  error: state.error!,
+                  onRetry: context.read<ThreadCubit>().load,
+                ),
+                _ => const _ThreadBody(),
+              },
+            ),
           );
           return Scaffold(
-            appBar: AppTopBar.of(
-              context,
-              title: 'Post',
-              subtitle: chain > 0 ? 'Thread · $chain posts' : null,
-              onBack: () => leavePostScreen(context),
-            ),
+            backgroundColor:
+                phone &&
+                    chain.length > 0 &&
+                    Theme.of(context).brightness == Brightness.light
+                ? AppThread.canvas
+                : null,
+            appBar: phone
+                ? null
+                : AppTopBar.of(
+                    context,
+                    title: 'Post',
+                    subtitle: chain.length > 0
+                        ? 'Thread · ${chain.length} posts'
+                        : null,
+                    onBack: () => leavePostScreen(context),
+                  ),
             body: SafeArea(
               // The floating bar overlays the page: the scroll view runs
               // behind it and ends with the bar's inset.
               bottom: false,
-              child: Center(
-                child: ConstrainedBox(
-                  // 680 on the tablet layout (the readable column), else
-                  // 600.
-                  constraints: BoxConstraints(
-                    maxWidth: ShellGeometry.readableMaxWidth(context),
-                  ),
-                  child: switch (state.status) {
-                    ThreadStatus.loading ||
-                    ThreadStatus.deleted => const PostListSkeleton(
-                      rows: 3,
-                      semanticsLabel: 'Loading conversation',
-                    ),
-                    ThreadStatus.notFound => PostUnavailableView(
-                      onHome: () => context.go(AppRouter.homePath),
-                    ),
-                    ThreadStatus.error => AppErrorView(
-                      error: state.error!,
-                      onRetry: context.read<ThreadCubit>().load,
-                    ),
-                    _ => const _ThreadBody(),
-                  },
-                ),
-              ),
+              child: phone
+                  ? Column(
+                      children: [
+                        PostPageHeader(
+                          threadLength: chain.length,
+                          authorHandle: chain.handle,
+                        ),
+                        Expanded(child: content),
+                      ],
+                    )
+                  : content,
             ),
           );
         },
@@ -133,4 +157,3 @@ class _ThreadView extends StatelessWidget {
     );
   }
 }
-

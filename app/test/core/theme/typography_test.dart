@@ -220,7 +220,10 @@ void main() {
         final focal = AppTextStyles.focalPost(theme);
         expect(focal.fontFamily, AppFonts.body);
         expect(focal.fontSize, AppFocalPost.bodySize);
-        expect(focal.fontSize! * focal.height!, closeTo(24, 1e-9));
+        expect(
+          focal.fontSize! * focal.height!,
+          closeTo(AppFocalPost.bodyLineHeight, 1e-9),
+        );
         for (final size in AppTypeTokens.displaySizes) {
           final accent = AppTextStyles.displayAccent(theme, size: size);
           expect(accent.fontFamily, AppFonts.display);

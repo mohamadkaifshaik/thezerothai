@@ -123,6 +123,12 @@ abstract final class DzIcons {
     DzPathShape('M12 5v14M5 12h14'),
   ], cap: StrokeCap.round);
 
+  static const planAdd = DzIconData(
+    [DzPathShape('M12 5v14M5 12h14')],
+    strokeWidth: 2.2,
+    cap: StrokeCap.round,
+  );
+
   static const check = DzIconData(
     [DzPathShape('M5 12l5 5 9-10')],
     strokeWidth: 2.2,
@@ -159,6 +165,12 @@ abstract final class DzIcons {
     DzRectShape(3, 5, 18, 16, rx: 2),
     DzPathShape('M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4'),
   ]);
+
+  static const calendarDate = DzIconData([
+    DzRectShape(3, 5, 18, 16, rx: 2),
+    DzPathShape('M3 10h18M8 3v4M16 3v4'),
+    DzPathShape('M13 14h4v4h-4z', filled: true),
+  ], strokeWidth: 1.8);
 
   static const clock = DzIconData([
     DzCircleShape(12, 12, 9),

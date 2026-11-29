@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
 import '../domain/data_usage.dart';
@@ -19,15 +21,25 @@ class DataUsageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: AppBar(
-        // The tablet layout with nothing to pop: up to Display.
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.dataUsagePath),
-        ),
-        title: const Text(kDataUsageTitle),
-      ),
+      appBar: phone
+          ? AppTopBar.of(
+              context,
+              style: AppTopBarStyle.back,
+              title: kDataUsageTitle,
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go(AppRouter.settingsPath),
+            )
+          : AppBar(
+              // The tablet layout with nothing to pop: up to Display.
+              leading: settingsUpButton(
+                context,
+                settingsUpLocation(AppRouter.dataUsagePath),
+              ),
+              title: const Text(kDataUsageTitle),
+            ),
       body: SafeArea(
         // The floating bar overlays the page: the content scrolls behind it
         // and ends with the bar's inset.
@@ -58,22 +70,38 @@ class DataUsageBody extends StatelessWidget {
     final uploads = context.select((DataUsageCubit c) => c.state.uploads);
     final loaded = context.select((DataUsageCubit c) => c.state.loaded);
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final saver = SettingsRow(
+      icon: Icons.data_saver_on_outlined,
+      title: kDataSaverTitle,
+      subtitle: phone && !dataSaver
+          ? 'Use less mobile data when you need it.'
+          : kDataSaverSubtitle,
+      subtitleMaxLines: 4,
+      toggled: dataSaver,
+      onTap: loaded ? () => cubit.setDataSaver(!dataSaver) : null,
+    );
     return ListView(
       padding: EdgeInsets.only(
+        left: phone ? AppSpacing.md : 0,
+        right: phone ? AppSpacing.md : 0,
         top: AppSpacing.md,
         bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        SettingsGroup(
-          rows: [
-            SettingsRow(
-              icon: Icons.data_saver_on_outlined,
-              title: kDataSaverTitle,
-              subtitle: kDataSaverSubtitle,
-              subtitleMaxLines: 4,
-              toggled: dataSaver,
-              onTap: loaded ? () => cubit.setDataSaver(!dataSaver) : null,
+        if (phone)
+          Theme(
+            data: dataSaver ? appDarkTheme : theme,
+            child: SettingsGroup(
+              style: SettingsGroupStyle.raised,
+              rows: [saver],
             ),
+          ),
+        SettingsGroup(
+          title: phone ? 'Image quality' : null,
+          style: phone ? SettingsGroupStyle.raised : SettingsGroupStyle.plain,
+          rows: [
+            if (!phone) saver,
             SettingsChoiceRow<HighQualityImages>(
               icon: Icons.high_quality_outlined,
               title: kHighQualityImagesTitle,

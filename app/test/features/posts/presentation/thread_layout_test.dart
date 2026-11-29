@@ -21,6 +21,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/character_counter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,7 +205,7 @@ void main() {
       }
     }
 
-    testWidgets('no heading between the open post and its replies (X)', (
+    testWidgets('the phone Replies heading sits above the reply list', (
       tester,
     ) async {
       stubThread(
@@ -215,8 +216,10 @@ void main() {
       );
       await open(tester);
 
-      expect(find.text('Replies'), findsNothing);
-      expect(find.text('a reply'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Replies')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('a reply')).top),
+      );
     });
 
     for (final width in const [360.0, 599.0]) {
@@ -256,6 +259,12 @@ void main() {
           );
           expect(tester.getSize(avatar), const Size.square(36));
           expect(replyButton(tester).compact, isTrue);
+          final ring = tester.getRect(find.byType(CharacterCounter));
+          final field = tester.getRect(find.byType(TextField));
+          final reply = tester.getRect(find.byType(AppPillButton));
+          expect(ring.left, greaterThan(field.right));
+          expect(ring.right, lessThan(reply.left));
+          expect(ring.center.dy, closeTo(reply.center.dy, 0.01));
           expect(tester.takeException(), isNull);
         },
       );
@@ -537,13 +546,19 @@ void main() {
     });
 
     testWidgets('disabled while empty, enabled with text', (tester) async {
+      final semantics = tester.ensureSemantics();
       await open(tester);
       expect(replyButton(tester).onPressed, isNull);
 
       await tester.enterText(find.byType(TextField), 'my reply');
       await tester.pump();
       expect(replyButton(tester).onPressed, isNotNull);
-      expect(find.text('272'), findsOneWidget);
+      expect(find.text('272'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Characters remaining: 272'),
+        findsOneWidget,
+      );
+      semantics.dispose();
     });
 
     for (final (width, avatar) in const [(599.0, 36.0), (600.0, 48.0)]) {
@@ -644,17 +659,22 @@ void main() {
 
     testWidgets('the counter still counts NFC code points: 280 decomposed '
         'pairs post, 281 do not', (tester) async {
+      final semantics = tester.ensureSemantics();
       await open(tester);
 
       await tester.enterText(find.byType(TextField), 'é' * 280);
       await tester.pump();
-      expect(find.text('0'), findsOneWidget);
+      expect(find.bySemanticsLabel('Characters remaining: 0'), findsOneWidget);
       expect(replyButton(tester).onPressed, isNotNull);
 
       await tester.enterText(find.byType(TextField), 'é' * 281);
       await tester.pump();
-      expect(find.text('-1'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Characters over the limit: 1'),
+        findsOneWidget,
+      );
       expect(replyButton(tester).onPressed, isNull);
+      semantics.dispose();
     });
 
     testWidgets('sending: busy button announced as "Sending reply", field '

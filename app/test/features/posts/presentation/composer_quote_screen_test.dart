@@ -315,12 +315,12 @@ void main() {
     expect(find.byTooltip('Close'), findsOneWidget);
   });
 
-  testWidgets('a plain /compose is unchanged', (tester) async {
+  testWidgets('a plain /compose uses the new post prompt', (tester) async {
     features({'engagement', 'quotes'});
     await open(tester);
 
     expect(find.byTooltip('Close'), findsOneWidget);
-    expect(find.text("Start a thought…"), findsOneWidget);
+    expect(find.text("What’s your plan?"), findsOneWidget);
     expect(find.text('Quoting a post'), findsNothing);
   });
 

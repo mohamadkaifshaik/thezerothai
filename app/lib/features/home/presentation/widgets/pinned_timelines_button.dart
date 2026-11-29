@@ -10,7 +10,9 @@ import '../../../../core/theme/app_theme.dart';
 /// pinned. It lives in the bar, not at the end of the tab strip, so the tabs
 /// keep the whole row.
 class PinnedTimelinesButton extends StatelessWidget {
-  const PinnedTimelinesButton({super.key});
+  const PinnedTimelinesButton({super.key, this.referenceStyle = false});
+
+  final bool referenceStyle;
 
   /// The disc; the hit area around it is [AppSpacing.minTapTarget].
   static const double diameter = 44;
@@ -22,18 +24,32 @@ class PinnedTimelinesButton extends StatelessWidget {
     return SizedBox.fromSize(
       size: hit,
       child: Center(
-        child: IconButton(
-          tooltip: 'Manage pinned timelines',
-          icon: const _PinnedGlyph(),
-          onPressed: () => context.push(AppRouter.pinnedPath),
-          style: IconButton.styleFrom(
-            fixedSize: const Size.square(diameter),
-            minimumSize: const Size.square(diameter),
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.padded,
-            shape: const CircleBorder(),
-            backgroundColor: disc ? AppPalette.white : null,
-            foregroundColor: disc ? AppPalette.navy : null,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: disc && referenceStyle
+                ? const [
+                    BoxShadow(
+                      color: AppPalette.pinnedTabButtonShadow,
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: IconButton(
+            tooltip: 'Manage pinned timelines',
+            icon: _PinnedGlyph(referenceStyle: referenceStyle),
+            onPressed: () => context.push(AppRouter.pinnedPath),
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(diameter),
+              minimumSize: const Size.square(diameter),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+              shape: const CircleBorder(),
+              backgroundColor: disc ? AppPalette.white : null,
+              foregroundColor: disc ? AppPalette.navy : null,
+            ),
           ),
         ),
       ),
@@ -45,7 +61,9 @@ class PinnedTimelinesButton extends StatelessWidget {
 /// (`M12 3v4M12 17v4M3 12h4M17 12h4` on a 24 grid), 20 dp, 2 dp strokes with
 /// round caps, in the icon colour.
 class _PinnedGlyph extends StatelessWidget {
-  const _PinnedGlyph();
+  const _PinnedGlyph({required this.referenceStyle});
+
+  final bool referenceStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -53,16 +71,17 @@ class _PinnedGlyph extends StatelessWidget {
     return ExcludeSemantics(
       child: CustomPaint(
         size: const Size.square(AppIconSize.md),
-        painter: _PinnedGlyphPainter(color),
+        painter: _PinnedGlyphPainter(color, referenceStyle),
       ),
     );
   }
 }
 
 class _PinnedGlyphPainter extends CustomPainter {
-  const _PinnedGlyphPainter(this.color);
+  const _PinnedGlyphPainter(this.color, this.referenceStyle);
 
   final Color color;
+  final bool referenceStyle;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -77,12 +96,14 @@ class _PinnedGlyphPainter extends CustomPainter {
       Offset(x2 * unit, y2 * unit),
       paint,
     );
-    tick(12, 3, 12, 7);
-    tick(12, 17, 12, 21);
-    tick(3, 12, 7, 12);
-    tick(17, 12, 21, 12);
+    final inner = referenceStyle ? 8.0 : 7.0;
+    tick(12, 3, 12, inner);
+    tick(12, 24 - inner, 12, 21);
+    tick(3, 12, inner, 12);
+    tick(24 - inner, 12, 21, 12);
   }
 
   @override
-  bool shouldRepaint(_PinnedGlyphPainter old) => old.color != color;
+  bool shouldRepaint(_PinnedGlyphPainter old) =>
+      old.color != color || old.referenceStyle != referenceStyle;
 }

@@ -25,9 +25,19 @@ void main() {
       );
       expectNoOverflow(tester);
       expect(find.text('COMING SOON'), findsOneWidget);
-      expect(find.textContaining('coming'), findsOneWidget);
+      final phone = env.size.width < 600;
       expect(
-        find.text("Voice and video calls with people you've met on a plan."),
+        phone
+            ? find.text('Calls are on the way.')
+            : find.textContaining('coming'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          phone
+              ? 'Voice and video with the people you make plans with, right inside Dzeroth.'
+              : "Voice and video calls with people you've met on a plan.",
+        ),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.call_outlined), findsOneWidget);

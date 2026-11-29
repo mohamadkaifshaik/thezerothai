@@ -2,6 +2,47 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_page_transitions.dart';
 
+abstract final class AppPostDetail {
+  static const ruleLight = Color(0xFFE6EAEE);
+  static const controlBorderLight = Color(0xFFCBD5E1);
+  static const repliesBackgroundLight = Color(0xFFEEF1F4);
+  static const inkLight = Color(0xFF0D1528);
+  static const mutedLight = Color(0xFF5B6475);
+  static const actionLight = Color(0xFF475569);
+  static const disabledLight = Color(0xFFE2E8F0);
+  static const authorFillLight = Color(0xFFCCFBF1);
+  static const authorInkLight = Color(0xFF115E59);
+
+  static Color rule(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? ruleLight
+        : theme.colorScheme.outlineVariant;
+  }
+
+  static Color controlBorder(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? controlBorderLight
+        : theme.colorScheme.outline;
+  }
+}
+
+/// Colors and dimensions of the phone self-thread artboard.
+abstract final class AppThread {
+  static const canvas = Color(0xFFFAFAFA);
+  static const highlight = Color(0xFFDCF4EF);
+  static const rail = Color(0xFF8FBFBC);
+  static const positionInk = Color(0xFF334155);
+  static const addBorder = Color(0xFF9AA3B2);
+  static const liked = Color(0xFFE11D48);
+
+  static const double avatar = 40;
+  static const double rowTop = 14;
+  static const double railGap = 4;
+  static const double railWidth = 2;
+}
+
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
 /// a raw size outside this file.
 ///
@@ -80,17 +121,17 @@ abstract final class AppIconSize {
 /// tablet and desktop PostDetail designs); action glyphs a step above the
 /// list rows.
 abstract final class AppFocalPost {
-  static const double bodySize = 17;
-  static const double bodyLineHeight = 24;
+  static const double bodySize = 19;
+  static const double bodyLineHeight = 27;
   static const double bodySizeWide = 21;
   static const double bodyLineHeightWide = 29.4;
   static const double actionIcon = AppIconSize.actionDetail;
 
   /// Below 600dp the actions use the same 21 px glyph as the DzPost artboard
   /// (it was the list size, 18, before the Dz redesign) and the avatar is
-  /// 46dp.
+  /// 48dp.
   static const double actionIconPhone = AppIconSize.actionDetail;
-  static const double phoneAvatar = 46;
+  static const double phoneAvatar = 48;
 }
 
 /// Opacity levels for tints over a surface.
@@ -518,6 +559,12 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Photo viewers retain a dark canvas in both light and dark themes.
   static const photoBackground = Color(0xFF000000);
   static const onPhotoBackground = Color(0xFFFFFFFF);
+  static const mediaDisclosureBackground = Color(0xb3000000);
+  static const markupRed = Color(0xfff45468);
+  static const markupYellow = Color(0xffffc547);
+  static const markupBlue = Color(0xff0878f4);
+  static const markupBlack = Color(0xff111111);
+  static const markupTextShadow = Color(0x99000000);
 
   static const AppColors dark = AppColors(
     like: AppPalette.dangerOnDark,
@@ -1220,7 +1267,23 @@ abstract final class AppPalette {
   // are white.
   static const Color lightContainerLow = Color(0xFFFAF9F6);
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
+  static const Color notificationUnreadLight = Color(0xFFF0FAF8);
+  static const Color areaMapLand = Color(0xFFE8F0E3);
+  static const Color areaMapWater = Color(0xFFC6D0B1);
+  static const Color areaMapSelection = Color(0x2912B8A6);
   static const Color lightContainerHighest = Color(0xFFE6EAEE);
+  static const Color planOverviewLight = Color(0xFFFAF7EA);
+  static const Color segmentedTrackLight = Color(0xFFEFF1EB);
+  static const Color linkPreviewBorderLight = Color(0xFFE2E8F0);
+  static const Color pinnedTabButtonShadow = Color(0x140F172A);
+  static const Color communityIconTileLight = Color(0xFFCCFBF1);
+  static const Color communityAvatarBlue = Color(0xFF0369A1);
+  static const Color communityAvatarPurple = Color(0xFF7C3AED);
+  static const Color mediaControlScrim = Color(0xBF0B0F14);
+  static const Color mediaControlLight = Color(0xE6FFFFFF);
+  static const Color mediaVideoPlayFill = Color(0xF20F766E);
+  static const Color mediaDotInactiveLight = Color(0xFFCBD5E1);
+  static const Color mediaPosterFallback = Color(0xFF3F3F46);
 
   /// text2 on dark: pearl at 80 % over navy (dz.css `.dark .field label`).
   static const Color text2OnDark = Color(0xFFC7C7C7);
@@ -1257,6 +1320,27 @@ abstract final class AppPalette {
   static const Color drawerGlowMint = Color(0xFFBDEBE3);
   static const Color drawerGlowAquaDark = Color(0xFF1A4458);
   static const Color drawerGlowMintDark = Color(0xFF14544F);
+
+  // Reference colors for the redesigned phone screens.
+  static const Color welcomeBody = Color(0xFFA4ACBA);
+  static const Color welcomeEyebrow = Color(0xFFBEC8C7);
+  static const Color welcomeMarkBorder = Color(0x33FFFFFF);
+  static const Color welcomePlanGreen = Color(0xFFDDF0DA);
+  static const Color welcomePlanSlate = Color(0xFF263042);
+  static const Color welcomePlanShadow = Color(0x80060B17);
+  static const Color welcomePlanMeta = Color(0xFFAEB8C7);
+  static const Color welcomeParticipantRose = Color(0xFFC8AFA2);
+  static const Color welcomeParticipantSlate = Color(0xFF465267);
+  static const Color welcomeParticipantSage = Color(0xFFC6D0B1);
+  static const Color attachmentCountScrim = Color(0xCC0B0F14);
+  static const Color phoneSecondaryInk = Color(0xFF334155);
+  static const Color settingsSignOutInk = Color(0xFFBE123C);
+  static const Color settingsSignOutBorder = Color(0xFFFECDD3);
+  static const Color settingsSectionInk = Color(0xFF475569);
+  static const Color settingsCardShadow = Color(0x0D0F172A);
+  static const Color composerLimitInk = Color(0xFFB91C1C);
+  static const Color composerDraftHover = Color(0xFFF0FDFA);
+  static const Color phoneNavSelection = Color(0xFF123B44);
 }
 
 /// Redesign gradients. Declared only here.
@@ -1444,8 +1528,8 @@ abstract final class AppTypeTokens {
   static const double wordmarkTracking = 0.13;
   static const double bodySize = 15;
   static const double bodyLineHeight = 1.42;
-  static const double focalPostSize = 17;
-  static const double focalPostLineHeight = 24;
+  static const double focalPostSize = AppFocalPost.bodySize;
+  static const double focalPostLineHeight = AppFocalPost.bodyLineHeight;
 
   /// The reply composer's text (ReplyComposer mocks): 19 sp full screen on a
   /// phone, 20 sp in the tablet and desktop dialog, at 1.35 / 1.4.
@@ -1959,6 +2043,9 @@ abstract final class AppPlansLayout {
 
   // The list card's inner padding; "I'm in" lines up with the card's text.
   static const double cardPad = 20;
+  static const double phoneCardPad = 14;
+  static const double dateTileWidth = 58;
+  static const double dateTileHeight = 64;
 
   // The compact rows of My plans (the tile, then eyebrow, title and time).
   static const double tileSize = 52;
@@ -2202,13 +2289,21 @@ abstract final class AppAccountLayout {
 /// Welcome (Main) geometry per screen size (dp), from the dzeroth-mobile,
 /// tablet and desktop Main mocks: the brand mark and its spacing.
 abstract final class AppWelcomeLayout {
-  static const double markPhone = 96;
+  static const double markPhone = 36;
   static const double markWide = 130;
-  static const double markRadiusPhone = 26;
+  static const double markRadiusPhone = 18;
   static const double markRadiusWide = 34;
 
   /// Gap from the wordmark to the mark on the phone page.
   static const double phoneMarkTop = 72;
+  static const double phonePreviewWidth = 244;
+  static const double phoneHeadlineSize = 38;
+  static const List<(double, double)> phoneRings = [
+    (110, .22),
+    (180, .14),
+    (250, .08),
+  ];
+  static const Offset phoneRingsCentre = Offset(195, 110);
 
   /// Gap from the mark to the eyebrow on tablet and in the desktop hero.
   static const double wideMarkGap = 30;
@@ -2337,6 +2432,7 @@ abstract final class AppAuthLayout {
   static const double phonePaddingTop = 12;
   static const double phonePaddingBottom = 24;
   static const double phoneDisplaySize = 40;
+  static const double phoneSignInDisplaySize = 30;
   static const double phoneFieldGap = 12;
   static const double phoneHeaderTop = 12;
   static const double phoneFieldsTop = 16;
@@ -2398,20 +2494,20 @@ abstract final class AppProfileLayout {
 
   // Phone (< 600).
   static const double phonePaddingH = 20;
-  static const double phonePaddingTop = 8;
-  static const double phonePaddingBottom = 14;
-  static const double phoneGap = 10;
+  static const double phonePaddingTop = 14;
+  static const double phonePaddingBottom = 22;
+  static const double phoneGap = 14;
   static const double phoneChipGap = 6;
-  static const double phoneAvatar = 64;
-  static const double phoneAvatarGap = 14;
-  static const double phoneNameSize = 24;
-  static const double phoneHandleSize = 13;
-  static const double phoneBioSize = 14;
-  static const double phoneStatValueSize = 18;
-  static const double phoneStatLabelSize = 12;
-  static const double phoneStatsPaddingV = 8;
-  static const double phoneButtonHeight = 40;
-  static const double phoneButtonGap = 8;
+  static const double phoneAvatar = 72;
+  static const double phoneAvatarGap = 16;
+  static const double phoneNameSize = 26;
+  static const double phoneHandleSize = 15;
+  static const double phoneBioSize = 15;
+  static const double phoneStatValueSize = 20;
+  static const double phoneStatLabelSize = 13;
+  static const double phoneStatsPaddingV = 10;
+  static const double phoneButtonHeight = 48;
+  static const double phoneButtonGap = 10;
   static const double phoneIconButton = 44;
 
   // Tablet and desktop (>= 600).
@@ -2439,26 +2535,22 @@ abstract final class AppProfileLayout {
   /// A disabled action pill.
   static const double disabledOpacity = .5;
 
-  /// Phone avatar: navy ring, teal ring, teal glow.
-  static const double phoneAvatarInnerRing = 3;
-  static const double phoneAvatarOuterRing = 5;
-  static const double phoneAvatarGlowBlur = 24;
+  static const double phoneAvatarRing = 3;
 
   // Teal rings behind the hero (diameter, alpha), centred this far from the
   // top-end corner.
   static const List<(double, double)> phoneRings = [
-    (98, .4),
-    (182, .24),
-    (280, .12),
+    (120, .35),
+    (200, .22),
+    (290, .12),
   ];
-  static const Offset phoneRingsFromTopEnd = Offset(50, 60);
+  static const Offset phoneRingsFromTopEnd = Offset(60, 90);
   static const List<(double, double)> wideRings = [(280, .14), (480, .14)];
   static const Offset wideRingsFromTopEnd = Offset(80, 40);
 
   /// The glow under the filled action pill (elevation, in dp).
   static const double pillGlowElevation = 8;
   static const Color pillGlow = AppShadows.primaryGlowColor;
-  static const Color avatarGlow = AppShadows.primaryGlowColor;
 
   /// Letter spacing of the stat numbers (em).
   static const double statValueTracking = -0.02;

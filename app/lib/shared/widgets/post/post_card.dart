@@ -12,7 +12,7 @@ import 'article_preview_card.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
@@ -50,8 +50,10 @@ import '../../format/relative_time.dart';
 import '../primitives/app_avatar.dart';
 import '../primitives/app_alert_confirm.dart';
 import '../primitives/app_menu_item_row.dart';
+import '../primitives/app_status_pill.dart';
 import 'embedded_post_card.dart';
 import 'post_action_bar.dart';
+import 'post_card_link_preview.dart';
 import 'post_media.dart';
 import 'poll_card.dart';
 import 'post_context_label.dart';
@@ -59,8 +61,11 @@ import 'post_moderation_control.dart';
 import 'post_pin_control.dart';
 import 'post_views_stat.dart';
 import '../user/protected_badge.dart';
+import '../user/follow_button.dart';
 import 'protected_post_box.dart';
 import 'unavailable_post_box.dart';
+
+export 'post_card_link_preview.dart' show PostLinkPreview, launchPostLink;
 
 part 'post_card_actions.dart';
 part 'post_card_author.dart';
@@ -92,8 +97,9 @@ part 'post_rich_text.dart';
 ///   viewer blocks or mutes (local relationship cache), is replaced by a
 ///   placeholder that shows nothing of the snapshot (D12/D13).
 ///
-/// Display only: 0 RPCs of its own. Navigation and side effects are
-/// injectable so the card is testable without a router or platform channels.
+/// Link previews and the inline follow control load their details
+/// independently. Navigation can be injected for tests without platform
+/// channels.
 class PostCard extends StatelessWidget {
   const PostCard({
     super.key,
@@ -118,9 +124,28 @@ class PostCard extends StatelessWidget {
     this.focal = false,
     this.onReply,
     this.indentBody = false,
+    this.threadAuthor = false,
+    this.threadPosition,
+    this.homeReferenceStyle = false,
+    this.communityReferenceStyle = false,
+    this.postDetailReferenceStyle = false,
+    this.replyReferenceStyle = false,
+    this.threadReferenceStyle = false,
   });
 
   final pb.PostView view;
+
+  final bool homeReferenceStyle;
+  final bool communityReferenceStyle;
+  final bool postDetailReferenceStyle;
+  final bool replyReferenceStyle;
+  final bool threadReferenceStyle;
+
+  /// The reply was written by the author of the conversation root.
+  final bool threadAuthor;
+
+  /// The ordinal in a fully loaded self-thread on a phone.
+  final String? threadPosition;
 
   /// Keep the body (text, media, embeds, actions) in a column to the right of
   /// the avatar, so a thread rail can run down the avatar column. Only rows
@@ -269,6 +294,14 @@ class PostCard extends StatelessWidget {
         media.isNotEmpty &&
         !(isRepost ? embedded!.hasArticle() : _post.hasArticle());
     final mentions = isRepost ? const <pb.Mention>[] : _post.mentions;
+    final links = postLinks(text);
+    final linkOnly =
+        links.length == 1 &&
+        parsePostText(text.trim(), const []).singleOrNull?.url != null;
+    final previewOnly =
+        linkOnly &&
+        !showsMedia &&
+        (communityReferenceStyle || replyReferenceStyle);
     final createdAt = isRepost
         ? (embedded!.hasCreatedAt() ? embedded.createdAt : null)
         : (_post.hasCreatedAt() ? _post.createdAt : null);
@@ -303,13 +336,23 @@ class PostCard extends StatelessWidget {
     // A REPOST given focal keeps the list layout but still shows it all.
     final fullContent = showFullImages || focal;
     final windowWidth = MediaQuery.sizeOf(context).width;
-    final gutter = postCardGutter(windowWidth);
+    final referenceLayout =
+        postDetailReferenceStyle || replyReferenceStyle || threadReferenceStyle;
+    final lightThread =
+        threadReferenceStyle && theme.brightness == Brightness.light;
+    final gutter = homeReferenceStyle || referenceLayout
+        ? AppSpacing.md
+        : postCardGutter(windowWidth);
+    final avatarInset = homeReferenceStyle || referenceLayout
+        ? 0.0
+        : kPostAvatarInset;
     // On a phone a list card's several-images row is laid out across the whole
     // card width (not inside the card's padding), so it scrolls to the
     // screen's edges as on X while its first tile stays on the body text.
     // Taps and drags in the card's padding then reach the row.
     final bleedMedia =
         showsMedia &&
+        !communityReferenceStyle &&
         media.length > 1 &&
         !asFocal &&
         !indentBody &&
@@ -318,7 +361,12 @@ class PostCard extends StatelessWidget {
       postId: isRepost ? embedded!.postId : _post.postId,
       media: media,
       useFullImage: fullContent,
-      showPageIndicator: PostMedia.hasNoText(text),
+      homeReferenceStyle: homeReferenceStyle,
+      communityReferenceStyle: communityReferenceStyle,
+      showPageIndicator:
+          homeReferenceStyle ||
+          PostMedia.hasNoText(text) ||
+          (!isRepost && _post.hasCommunity()),
       insetStart: insetStart,
       insetEnd: insetEnd,
       onOpenImage: (index) => context.push(
@@ -329,17 +377,25 @@ class PostCard extends StatelessWidget {
       ),
     );
     // The opened post's tablet and desktop header: the 56 dp avatar and
-    // 21 sp text (the PostDetail designs); phones keep 42 dp and 17 sp. An
+    // 21 sp text (the PostDetail designs). An
     // opened reply keeps the 42 dp avatar, so the thread rail from its parent
     // runs straight into the middle of it.
     final wideFocal = asFocal && windowWidth >= AppBreakpoints.mobile;
     final largeAvatar = wideFocal && _post.replyToPostId.isEmpty;
-    // Below 600 the opened post's avatar is the design's 46 dp (an opened
+    // Below 600 the opened post's avatar is the design's 48 dp (an opened
     // reply keeps 42 for its rail).
     final phoneFocalAvatar =
-        asFocal && !wideFocal && _post.replyToPostId.isEmpty;
+        asFocal &&
+        !wideFocal &&
+        (postDetailReferenceStyle || _post.replyToPostId.isEmpty);
     final avatarSize = largeAvatar ? AppAvatarSize.lg : AppAvatarSize.post;
-    final avatarBox = largeAvatar ? AppSize.avatarLg : AppSpacing.minTapTarget;
+    final avatarBox = threadReferenceStyle
+        ? AppThread.avatar
+        : homeReferenceStyle || replyReferenceStyle
+        ? 40.0
+        : largeAvatar
+        ? AppSize.avatarLg
+        : AppSpacing.minTapTarget;
 
     final authorLabel = [
       displayName,
@@ -350,7 +406,7 @@ class PostCard extends StatelessWidget {
       if (spokenTime.isNotEmpty && !asFocal) spokenTime,
     ].join(', ');
 
-    final avatar = Semantics(
+    final avatarControl = Semantics(
       button: !authorGone,
       label: authorGone
           ? 'Deleted account'
@@ -370,6 +426,16 @@ class PostCard extends StatelessWidget {
                     radius: AppFocalPost.phoneAvatar / 2,
                     name: author.displayName,
                   )
+                : homeReferenceStyle ||
+                      replyReferenceStyle ||
+                      threadReferenceStyle
+                ? AppAvatar(
+                    radius: avatarBox / 2,
+                    threadPost: threadReferenceStyle,
+                    url: author.avatarUrl,
+                    name: author.displayName,
+                    communityPost: communityReferenceStyle,
+                  )
                 : AppAvatar.sized(
                     url: author.avatarUrl,
                     size: avatarSize,
@@ -379,6 +445,9 @@ class PostCard extends StatelessWidget {
         ),
       ),
     );
+    final avatar = homeReferenceStyle || threadReferenceStyle
+        ? AppTapArea(child: avatarControl)
+        : avatarControl;
     final authorButton = Semantics(
       button: !authorGone,
       label: authorLabel,
@@ -386,7 +455,13 @@ class PostCard extends StatelessWidget {
       child: InkWell(
         onTap: authorGone ? null : () => _openProfile(context, author.userId),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          constraints: BoxConstraints(
+            minHeight: replyReferenceStyle || threadReferenceStyle
+                ? 0
+                : homeReferenceStyle
+                ? 40
+                : AppSpacing.minTapTarget,
+          ),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: asFocal
@@ -402,6 +477,10 @@ class PostCard extends StatelessWidget {
                     verified: author.verified,
                     protected: protectedAuthor,
                     time: shortTime,
+                    homeReferenceStyle: homeReferenceStyle,
+                    replyReferenceStyle: replyReferenceStyle,
+                    threadAuthor: replyReferenceStyle && threadAuthor,
+                    threadReferenceStyle: threadReferenceStyle,
                   ),
           ),
         ),
@@ -410,10 +489,48 @@ class PostCard extends StatelessWidget {
     final header = Row(
       children: [
         Expanded(child: authorButton),
+        if (threadPosition case final position?)
+          Semantics(
+            label: 'Post ${position.replaceFirst('/', ' of ')}',
+            child: threadReferenceStyle
+                ? Container(
+                    margin: const EdgeInsetsDirectional.only(start: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: lightThread
+                          ? AppPostDetail.disabledLight
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        position,
+                        style: AppTextStyles.dzFootnote(theme).copyWith(
+                          color: lightThread
+                              ? AppThread.positionInk
+                              : theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
+                  )
+                : AppStatusPill(label: position),
+          ),
         _PostMenu(
           post: _post,
           isOwn: _isOwn,
           target: _menuTarget(original: isRepost ? embedded : null),
+          compact: homeReferenceStyle || referenceLayout,
+          showFollow: postDetailReferenceStyle,
+          longPressOnly:
+              replyReferenceStyle ||
+              threadReferenceStyle ||
+              (communityReferenceStyle && windowWidth < AppBreakpoints.mobile),
           graphActionsEnabled: graphActionsEnabled,
           reportsEnabled: reportsEnabled,
           onDelete: onDelete,
@@ -425,41 +542,86 @@ class PostCard extends StatelessWidget {
     );
 
     final content = <Widget>[
+      if (threadAuthor && !replyReferenceStyle)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Semantics(
+            label: 'Thread author',
+            child: const AppStatusPill(
+              label: 'Author',
+              tone: AppStatusTone.info,
+            ),
+          ),
+        ),
       // An image-only post has empty text: no empty line above the images.
       if (text.isNotEmpty &&
+          !linkOnly &&
           !(isRepost
               ? embedded!.hasArticle() && text == embedded.article.title
               : _post.hasArticle() && text == _post.article.title))
-        PostRichText(
-          // A post with pictures keeps its text to two lines with the
-          // "Show more" inline at the end of the second; link, poll, plan and
-          // article embeds do not count as media. The test is the one that
-          // decides whether the pictures are drawn below.
-          maxLines: fullContent
-              ? null
-              : showsMedia
-              ? kPostMediaTextClampLines
-              : kPostTextClampLines,
-          inlineShowMore: showsMedia,
-          text: text,
-          mentions: mentions,
-          style: wideFocal
-              ? theme.textTheme.bodyLarge?.copyWith(
-                  fontSize: AppFocalPost.bodySizeWide,
-                  height:
-                      AppFocalPost.bodyLineHeightWide /
-                      AppFocalPost.bodySizeWide,
-                )
-              : asFocal
-              ? theme.textTheme.bodyLarge?.copyWith(
-                  fontSize: AppFocalPost.bodySize,
-                  height: AppFocalPost.bodyLineHeight / AppFocalPost.bodySize,
-                )
-              : theme.textTheme.bodyLarge,
-          onOpenLink: (uri) => _openLink(context, uri),
-          onOpenMention: (userId, handle) => _openProfile(context, userId),
-          hashtagSearch: _searchOn(context),
-          onHashtagTap: onHashtagTap ?? (tag) => _openHashtag(context, tag),
+        Padding(
+          padding: EdgeInsets.only(
+            top: threadReferenceStyle
+                ? 4
+                : replyReferenceStyle
+                ? 3
+                : homeReferenceStyle
+                ? 8
+                : 0,
+          ),
+          child: PostRichText(
+            homeReferenceStyle: homeReferenceStyle,
+            // A post with pictures keeps its text to two lines with the
+            // "Show more" inline at the end of the second; link, poll, plan and
+            // article embeds do not count as media. The test is the one that
+            // decides whether the pictures are drawn below.
+            maxLines: fullContent
+                ? null
+                : showsMedia
+                ? kPostMediaTextClampLines
+                : windowWidth < AppBreakpoints.mobile
+                ? kPostPhoneTextClampLines
+                : kPostTextClampLines,
+            inlineShowMore: showsMedia,
+            text: text,
+            mentions: mentions,
+            style: wideFocal
+                ? theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: AppFocalPost.bodySizeWide,
+                    height:
+                        AppFocalPost.bodyLineHeightWide /
+                        AppFocalPost.bodySizeWide,
+                  )
+                : asFocal
+                ? theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: AppFocalPost.bodySize,
+                    height: AppFocalPost.bodyLineHeight / AppFocalPost.bodySize,
+                  )
+                : threadReferenceStyle
+                ? AppTextStyles.dzBody(theme).copyWith(
+                    color: lightThread ? AppPostDetail.inkLight : null,
+                    letterSpacing: 0,
+                  )
+                : replyReferenceStyle
+                ? AppTextStyles.dzBody(theme).copyWith(height: 21 / 15)
+                : homeReferenceStyle
+                ? AppTextStyles.dzBody(theme)
+                : theme.textTheme.bodyLarge,
+            onOpenLink: (uri) => _openLink(context, uri),
+            onOpenMention: (userId, handle) => _openProfile(context, userId),
+            hashtagSearch: _searchOn(context),
+            onHashtagTap: onHashtagTap ?? (tag) => _openHashtag(context, tag),
+          ),
+        ),
+      for (final link in links)
+        Padding(
+          padding: EdgeInsets.only(top: replyReferenceStyle ? 8 : 10),
+          child: PostLinkPreview(
+            key: ValueKey(link),
+            uri: link,
+            compact: replyReferenceStyle,
+            onTap: () => _openLink(context, link),
+          ),
         ),
       // The plan this post shares (F5), under its text as in the designs.
       // Only on the post itself: a REPOST or QUOTE row never carries one.
@@ -482,7 +644,7 @@ class PostCard extends StatelessWidget {
           ),
         ),
       if (showsMedia) ...[
-        const SizedBox(height: AppSpacing.sm),
+        SizedBox(height: homeReferenceStyle ? 10 : AppSpacing.sm),
         if (bleedMedia) const _MediaSlot() else mediaRow(0, 0),
       ],
       // A poll on this post (live card) or on the original of a
@@ -514,6 +676,7 @@ class PostCard extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         EmbeddedPostCard(
           embedded: embedded,
+          showLinkPreviews: true,
           placeholder: placeholder,
           now: now,
           onTap: placeholder == null
@@ -527,14 +690,18 @@ class PostCard extends StatelessWidget {
     // follow the canvas (the compact feed row, the spread opened post);
     // tablet and desktop keep their earlier distributed, edge-aligned
     // spacing.
-    // TODO(dz-post-screen): the opened post passes `showCounts: false` once
-    // the post screen shows its own "4 Replies 0 Reposts" line (DzPost).
-    final barLayout = windowWidth >= AppBreakpoints.mobile
+    final barLayout = threadReferenceStyle
+        ? PostActionBarLayout.thread
+        : windowWidth >= AppBreakpoints.mobile
         ? PostActionBarLayout.distributed
+        : replyReferenceStyle
+        ? PostActionBarLayout.reply
         : asFocal
         ? PostActionBarLayout.spread
         : PostActionBarLayout.compact;
-    final Widget? bar = actions != null
+    final Widget? bar = previewOnly
+        ? null
+        : actions != null
         ? PostActionBar(
             likeCount: _post.likeCount.toInt(),
             repostCount: _post.repostCount.toInt(),
@@ -542,10 +709,15 @@ class PostCard extends StatelessWidget {
             liked: view.likedByViewer,
             reposted: view.repostedByViewer,
             actions: actions!,
+            postDetailReferenceStyle: postDetailReferenceStyle,
             iconSize: asFocal
                 ? (wideFocal
                       ? AppFocalPost.actionIcon
                       : AppFocalPost.actionIconPhone)
+                : replyReferenceStyle
+                ? 17
+                : threadReferenceStyle
+                ? AppIconSize.action
                 : AppIconSize.postAction,
             layout: barLayout,
           )
@@ -556,10 +728,16 @@ class PostCard extends StatelessWidget {
             bookmarkEnabled: bookmarkEnabled,
             onReply: onReply,
             focal: asFocal,
+            showFocalSummary: asFocal && !wideFocal,
+            postDetailReferenceStyle: postDetailReferenceStyle,
             iconSize: asFocal
                 ? (wideFocal
                       ? AppFocalPost.actionIcon
                       : AppFocalPost.actionIconPhone)
+                : replyReferenceStyle
+                ? 17
+                : threadReferenceStyle
+                ? AppIconSize.action
                 : AppIconSize.postAction,
             layout: barLayout,
           )
@@ -582,11 +760,19 @@ class PostCard extends StatelessWidget {
               Expanded(child: header),
             ],
           ),
-          SizedBox(height: wideFocal ? AppSpacing.md : AppSpacing.smd),
+          SizedBox(
+            height: postDetailReferenceStyle
+                ? 14
+                : wideFocal
+                ? AppSpacing.md
+                : AppSpacing.smd,
+          ),
           ...content,
           if (created != null)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
+              padding: EdgeInsets.only(
+                top: postDetailReferenceStyle ? 12 : AppSpacing.md,
+              ),
               child: Builder(
                 builder: (context) {
                   final time = Text(
@@ -595,8 +781,10 @@ class PostCard extends StatelessWidget {
                     semanticsLabel: formatPostTimestamp(created)
                         .replaceAll(' · ', ', '),
                     style:
-                        (wideFocal
-                                ? theme.textTheme.bodyLarge
+                        (wideFocal || postDetailReferenceStyle
+                                ? (postDetailReferenceStyle
+                                      ? theme.textTheme.bodyMedium
+                                      : theme.textTheme.bodyLarge)
                                 : theme.textTheme.bodySmall)
                             ?.copyWith(color: muted),
                   );
@@ -604,6 +792,24 @@ class PostCard extends StatelessWidget {
                   // and `post_views` is on.
                   final views = shownViewCount(context, _post);
                   if (views == null) return time;
+                  if (postDetailReferenceStyle) {
+                    return Text.rich(
+                      TextSpan(
+                        text: '${formatPostTimestamp(created)} · ',
+                        children: [
+                          TextSpan(
+                            text: NumberFormat.decimalPattern().format(views),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          TextSpan(text: views == 1 ? ' view' : ' views'),
+                        ],
+                      ),
+                      style: time.style,
+                    );
+                  }
                   return Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: AppSpacing.md,
@@ -621,14 +827,25 @@ class PostCard extends StatelessWidget {
             ),
           if (bar != null) ...[
             const SizedBox(height: AppSpacing.smd),
-            const Divider(height: 1),
+            Divider(
+              height: 1,
+              color: postDetailReferenceStyle
+                  ? AppPostDetail.rule(context)
+                  : null,
+            ),
             bar,
+            if (postDetailReferenceStyle)
+              Divider(height: 1, color: AppPostDetail.rule(context)),
           ],
         ],
       );
     } else {
       // The bar's 48dp boxes already leave 16dp above its glyphs.
-      final tail = bar ?? const SizedBox(height: AppSpacing.xs);
+      final tail = bar == null
+          ? SizedBox(height: links.isEmpty ? AppSpacing.xs : 0)
+          : communityReferenceStyle && showsMedia
+          ? Padding(padding: const EdgeInsets.only(top: 2), child: bar)
+          : bar;
       if (indentBody) {
         row = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,7 +869,7 @@ class PostCard extends StatelessWidget {
         final head = Row(
           children: [
             avatar,
-            const SizedBox(width: kPostAvatarGap),
+            SizedBox(width: homeReferenceStyle ? 10 : kPostAvatarGap),
             Expanded(child: header),
           ],
         );
@@ -663,7 +880,7 @@ class PostCard extends StatelessWidget {
               : 0.0;
           final slot = content.indexWhere((w) => w is _MediaSlot);
           final body = EdgeInsetsDirectional.only(
-            start: gutter + kPostAvatarInset,
+            start: gutter + avatarInset,
             end: gutter,
           );
           row = Column(
@@ -685,7 +902,7 @@ class PostCard extends StatelessWidget {
               // the row instead of going back). Elsewhere it bleeds both ways.
               Padding(
                 padding: EdgeInsetsDirectional.only(start: backEdge),
-                child: mediaRow(gutter + kPostAvatarInset - backEdge, gutter),
+                child: mediaRow(gutter + avatarInset - backEdge, gutter),
               ),
               Padding(
                 padding: body,
@@ -702,9 +919,7 @@ class PostCard extends StatelessWidget {
             children: [
               head,
               Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: kPostAvatarInset,
-                ),
+                padding: EdgeInsetsDirectional.only(start: avatarInset),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [...content, tail],
@@ -718,8 +933,14 @@ class PostCard extends StatelessWidget {
 
     // One context row: the repost label wins over the community label.
     final Widget? contextLabel = isRepost
-        ? PostContextLabel.repost(reposter: _post.author, isOwn: _isOwn)
-        : _post.hasCommunity() && _post.community.name.isNotEmpty
+        ? PostContextLabel.repost(
+            reposter: _post.author,
+            isOwn: _isOwn,
+            homeReferenceStyle: homeReferenceStyle,
+          )
+        : !communityReferenceStyle &&
+              _post.hasCommunity() &&
+              _post.community.name.isNotEmpty
         ? PostContextLabel.community(
             name: _post.community.name,
             onTap: _communityTappable(context)
@@ -738,14 +959,32 @@ class PostCard extends StatelessWidget {
     final padded = Padding(
       padding: EdgeInsets.fromLTRB(
         bleedMedia ? 0 : gutter,
-        dense && contextLabel == null
+        threadReferenceStyle
+            ? AppThread.rowTop
+            : postDetailReferenceStyle
+            ? 14
+            : replyReferenceStyle || homeReferenceStyle
+            ? 12
+            : dense && contextLabel == null
             ? kPostListTop
             // A tappable label's 24 dp target carries a little whitespace.
             : contextLabel is PostContextLabel && contextLabel.onTap != null
             ? AppSpacing.sm
             : AppSpacing.smd,
         bleedMedia ? 0 : gutter,
-        dense && bar != null ? AppSpacing.sm : AppSpacing.smd,
+        threadReferenceStyle
+            ? 4
+            : postDetailReferenceStyle
+            ? 0
+            : replyReferenceStyle
+            ? (previewOnly ? 12 : 4)
+            : previewOnly
+            ? 14
+            : homeReferenceStyle
+            ? 2
+            : dense && bar != null
+            ? AppSpacing.sm
+            : AppSpacing.smd,
       ),
       child: contextLabel == null
           ? row
@@ -758,6 +997,7 @@ class PostCard extends StatelessWidget {
                         child: contextLabel,
                       )
                     : contextLabel,
+                if (homeReferenceStyle) const SizedBox(height: 8),
                 row,
               ],
             ),

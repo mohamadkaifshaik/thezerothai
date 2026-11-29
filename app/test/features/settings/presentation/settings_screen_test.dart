@@ -290,11 +290,9 @@ void main() {
   });
 
   group('under the shell bar (bottom inset)', () {
-    Finder signOut() => find
-        .ancestor(of: find.text('Sign out'), matching: find.byType(InkWell))
-        .first;
+    Finder signOut() => find.widgetWithText(OutlinedButton, 'Log out');
 
-    /// The height at which Sign out, the last row, ends 40 dp above the
+    /// The height at which Log out ends 40 dp above the
     /// bottom edge: inside the 78 dp of the floating bar, on a list that
     /// fits the screen without the bar.
     Future<double> shortHeight(WidgetTester tester) async {
@@ -312,19 +310,19 @@ void main() {
       );
     });
 
-    testWidgets('ui_shell on: Sign out ends above the pill and takes the '
+    testWidgets('ui_shell on: Log out ends above the pill and takes the '
         'tap', (tester) async {
       final height = await shortHeight(tester);
       _setView(tester, height);
       await tester.pumpWidget(wrap(floatingBar: true));
       await tester.pumpAndSettle();
-      await _jumpToEnd(tester, find.text('Sign out'));
+      await _jumpToEnd(tester, signOut());
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
       expect(pill.top, height - 78);
       expect(tester.getRect(signOut()).bottom, lessThanOrEqualTo(pill.top));
-      await tester.tap(find.text('Sign out'));
+      await tester.tap(signOut());
       await tester.pump();
       verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
     });
@@ -337,13 +335,13 @@ void main() {
       await tester.pumpWidget(wrap(floatingBar: false));
       await tester.pumpAndSettle();
       final before = tester.getRect(signOut());
-      await _jumpToEnd(tester, find.text('Sign out'));
+      await _jumpToEnd(tester, signOut());
 
       expect(find.byType(AppFloatingBottomBar), findsNothing);
       final barTop = tester.getRect(find.byType(AppBottomBar)).top;
       expect(barTop, height - 56);
       // The list keeps its 24 dp bottom padding (the phone list adds its
-      // side and top padding): the docked bar takes the inset.
+      // side padding): the docked bar takes the inset.
       final list = tester.widget<ListView>(
         find.ancestor(of: signOut(), matching: find.byType(ListView)),
       );

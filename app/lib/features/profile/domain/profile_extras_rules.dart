@@ -91,6 +91,7 @@ final RegExp _httpScheme = RegExp(r'^https?://', caseSensitive: false);
 /// case included). `""` clears it.
 String normalizeProfileWebsite(String raw) {
   final text = raw.trim();
+  if (text.toLowerCase().startsWith('www.')) return 'https://$text';
   final scheme = _httpScheme.matchAsPrefix(text);
   return scheme == null
       ? text

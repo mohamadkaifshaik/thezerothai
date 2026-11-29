@@ -19,12 +19,14 @@ class AppGradientFab extends StatefulWidget {
     required this.tooltip,
     this.icon,
     this.dzIcon,
+    this.dzIconSize = AppIconSize.lg,
     required this.onPressed,
   }) : assert(icon != null || dzIcon != null, 'give an icon or a dzIcon');
 
   final String tooltip;
   final IconData? icon;
   final DzIconData? dzIcon;
+  final double dzIconSize;
   final VoidCallback? onPressed;
 
   @override
@@ -81,7 +83,7 @@ class _AppGradientFabState extends State<AppGradientFab> {
                 tooltip: widget.tooltip,
                 onPressed: widget.onPressed,
                 child: dz != null
-                    ? DzIcon(dz, size: AppIconSize.lg, color: ink)
+                    ? DzIcon(dz, size: widget.dzIconSize, color: ink)
                     : Icon(widget.icon, size: AppIconSize.lg, color: ink),
               ),
             ),

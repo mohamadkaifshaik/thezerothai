@@ -6,7 +6,8 @@ package main
 // pasted from an older day fails, and on a -prod project also the usual typed project id. Neither is ever a cron.
 //
 // Output: page numbers and counts only (no uid, no id, no text), as fixed-shape NOTICE audit lines, one per page and a
-// final one with totals. The purge's resume point (the last conversation id, an unkeyed hash of the uid pair) is never
+// final one with totals; a failed repo call prints only its gRPC code and a fixed phrase (pageErr), never an id or a
+// hash. The purge's resume point (the last conversation id, an unkeyed hash of the uid pair) is never
 // printed: like backfill-public-ids it lives only in the checkpoint file (0600, written after every page), and --resume
 // continues from it.
 
@@ -134,7 +135,7 @@ func plaintextCount(ctx context.Context, b *backends, project string, out io.Wri
 	totals, err := b.plaintext.CountPlaintext(cctx)
 	cancel()
 	if err != nil {
-		return err
+		return pageErr(err) // the gRPC code only: no id, path or hash on stderr
 	}
 	fmt.Fprintf(out, "plaintext-count: conversations=%d messages=%d (aggregation counts)\n", totals.Conversations, totals.Messages)
 	var sum messaging.PlaintextPage
@@ -245,7 +246,7 @@ func walkPlaintext(ctx context.Context, b *backends, project, after string, mode
 					sum.Previews += p.Previews
 					sum.PreviewsSkipped += p.PreviewsSkipped
 				}
-				return n, false, err
+				return n, false, pageErr(err) // the gRPC code only: no id, path or hash reaches the output
 			}
 			sum.Add(p)
 			if p.Last != "" {

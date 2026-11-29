@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
@@ -64,6 +65,10 @@ void main() {
     graphRepository = MockGraphRepository();
     onboardingBloc = MockOnboardingBloc();
     when(() => graphRepository.cached(any())).thenReturn(null);
+    when(() => graphRepository.relationshipFor(any())).thenAnswer(
+      (call) async =>
+          graph.Relationship(userId: call.positionalArguments.first as String),
+    );
   });
 
   void stubThread(
@@ -266,6 +271,32 @@ void main() {
 
     expect(find.text('reply 3'), findsOneWidget);
     expect(find.text('Show more replies'), findsNothing);
+  });
+
+  testWidgets('phone sorts all pages by Newest or Top', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final older = replyView(2, parent: 1, conversation: 1);
+    older.post.likeCount = Int64(8);
+    final newer = replyView(3, parent: 1, conversation: 1);
+    stubThread(
+      (token) async => pb.GetThreadResponse(
+        focal: postView(1),
+        replies: token.isEmpty ? [older] : [newer],
+        nextPageToken: token.isEmpty ? 'n1' : '',
+      ),
+    );
+
+    await open(tester);
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    expect(top('reply 3'), lessThan(top('reply 2')));
+    expect(find.text('280'), findsNothing);
+    await tester.tap(find.text('Newest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Top'), findsOneWidget);
+    expect(top('reply 2'), lessThan(top('reply 3')));
   });
 
   testWidgets('a failed page shows an inline retry above the loaded replies', (

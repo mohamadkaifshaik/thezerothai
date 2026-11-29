@@ -28,6 +28,7 @@ class AppNavDestination {
     this.semanticsLabel,
     this.dzIcon,
     this.dzFilledWhenSelected = false,
+    this.floatingSelectedColor,
   });
 
   /// The design's stroke icon for the floating phone bar (see `DzIcons`);
@@ -38,6 +39,7 @@ class AppNavDestination {
   /// Fill [dzIcon] when selected (the Home house is solid when active; the
   /// other bar icons only turn teal).
   final bool dzFilledWhenSelected;
+  final Color? floatingSelectedColor;
 
   /// Primary (bar and rail) or secondary (rail only, the drawer on phones).
   final AppNavGroup group;

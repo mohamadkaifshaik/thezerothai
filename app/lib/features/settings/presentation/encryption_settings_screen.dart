@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
@@ -13,6 +14,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../shared/widgets/primitives/app_alert_confirm.dart';
@@ -50,14 +52,24 @@ class EncryptionSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      appBar: AppBar(
-        leading: settingsUpButton(
-          context,
-          settingsUpLocation(AppRouter.encryptionSettingsPath),
-        ),
-        title: const Text(kEncryptionSettingsTitle),
-      ),
+      appBar: phone
+          ? AppTopBar.of(
+              context,
+              style: AppTopBarStyle.back,
+              title: kEncryptionSettingsTitle,
+              onBack: () => context.canPop()
+                  ? context.pop()
+                  : context.go(AppRouter.settingsPath),
+            )
+          : AppBar(
+              leading: settingsUpButton(
+                context,
+                settingsUpLocation(AppRouter.encryptionSettingsPath),
+              ),
+              title: const Text(kEncryptionSettingsTitle),
+            ),
       body: SafeArea(
         bottom: false,
         child: Align(

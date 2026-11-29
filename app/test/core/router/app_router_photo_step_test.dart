@@ -7,6 +7,7 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -15,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../support/fake_location_repository.dart';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -126,6 +129,28 @@ void main() {
     );
     expect(result, isNot(AppRouter.onboardingPhotoPath));
     expect(result, AppRouter.homePath);
+  });
+
+  testWidgets('finishing the photo step offers area setup with location on', (
+    tester,
+  ) async {
+    final result = await openUserRoute(
+      tester,
+      auth: auth,
+      onboarding: const OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {'location'},
+      ),
+      path: AppRouter.onboardingPhotoPath,
+      repositories: [
+        RepositoryProvider<LocationRepository>.value(
+          value: FakeLocationRepository(),
+        ),
+      ],
+    );
+
+    expect(result, AppRouter.onboardingAreaPath);
+    expect(find.text('Skip for now'), findsOneWidget);
   });
 
   testWidgets('a signed-out visitor never sees the photo step', (tester) async {

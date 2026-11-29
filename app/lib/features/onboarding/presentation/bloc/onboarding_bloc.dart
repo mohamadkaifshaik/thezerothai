@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:stream_transform/stream_transform.dart';
@@ -48,6 +49,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _idempotencyKey = null;
       _flagsLoaded = false;
       _profileCreated = false;
+      pendingAvatar = null;
       emit(const OnboardingState());
     });
     // A burst (several FEATURE_DISABLED answers, repeated Retry taps) collapses
@@ -66,6 +68,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     });
     on<OnboardingProfileSubmitted>(_onProfileSubmitted);
     on<OnboardingPhotoStepFinished>((event, emit) {
+      pendingAvatar = null;
       if (state.photoStepPending) emit(state.copyWith(photoStepPending: false));
     });
     // Edit profile / change handle: the server's updated profile replaces
@@ -89,6 +92,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
 
   final IdentityRepository _identityRepository;
   final Uuid _uuid;
+  Uint8List? pendingAvatar;
   String? _idempotencyKey;
   String? _uid;
 
@@ -148,6 +152,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     if (_uid != event.user.uid) {
       _flagsLoaded = false;
       _profileCreated = false;
+      pendingAvatar = null;
       // A direct account switch (no sign-out between): the previous user's
       // failed refresh is not this user's, so its banner must not carry over.
       if (state.refreshFailed || state.refreshing) {
@@ -267,6 +272,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // The first GetMe after this session's CreateProfile (the create flow or
     // the Retry after it): the optional photo step, when media is on.
     final afterCreate = _profileCreated && !_flagsLoaded;
+    if (!response.enabledFeatures.contains(kFeatureMedia)) pendingAvatar = null;
     _flagsLoaded = true;
     _flagsGeneration++;
     emit(

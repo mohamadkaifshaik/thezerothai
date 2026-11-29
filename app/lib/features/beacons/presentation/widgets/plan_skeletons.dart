@@ -15,10 +15,12 @@ class PlanCardListSkeleton extends StatelessWidget {
     super.key,
     this.cards = 3,
     this.semanticsLabel = 'Loading plans',
+    this.phone = false,
   });
 
   final int cards;
   final String semanticsLabel;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +34,8 @@ class PlanCardListSkeleton extends StatelessWidget {
         child: Column(
           children: [
             for (var i = 0; i < cards; i++) ...[
-              const _PlanCardSkeleton(),
-              const SizedBox(height: AppSpacing.sm),
+              _PlanCardSkeleton(phone: phone),
+              SizedBox(height: phone ? 12 : AppSpacing.sm),
             ],
           ],
         ),
@@ -43,32 +45,76 @@ class PlanCardListSkeleton extends StatelessWidget {
 }
 
 class _PlanCardSkeleton extends StatelessWidget {
-  const _PlanCardSkeleton();
+  const _PlanCardSkeleton({required this.phone});
+
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final lightPhone = phone && theme.brightness == Brightness.light;
     return DecoratedBox(
       key: kPlanCardSkeletonKey,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: context.appColors.hairline),
-      ),
-      child: const Padding(
-        padding: EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Bar(0.35, AppSpacing.sm + AppSpacing.xs),
-            SizedBox(height: AppSpacing.sm),
-            _Bar(0.7, AppSpacing.lg),
-            SizedBox(height: AppSpacing.sm),
-            _Bar(0.5, AppSpacing.md),
-            SizedBox(height: AppSpacing.xs),
-            _Bar(0.4, AppSpacing.md),
-          ],
+        color: lightPhone ? AppPalette.white : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(phone ? 20 : AppRadius.card),
+        border: Border.all(
+          color: lightPhone
+              ? AppPalette.lightContainerHighest
+              : context.appColors.hairline,
         ),
       ),
+      child: phone
+          ? const Padding(
+              padding: EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 48, child: AppSkeletonBlock(height: 48)),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _Bar(0.4, 18),
+                            SizedBox(height: 6),
+                            _Bar(0.8, 19),
+                            SizedBox(height: 4),
+                            _Bar(0.6, 16),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SizedBox(width: 72, child: AppSkeletonBlock(height: 16)),
+                      SizedBox(width: 68, child: AppSkeletonBlock(height: 38)),
+                    ],
+                  ),
+                ],
+              ),
+            )
+          : const Padding(
+              padding: EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Bar(0.35, AppSpacing.sm + AppSpacing.xs),
+                  SizedBox(height: AppSpacing.sm),
+                  _Bar(0.7, AppSpacing.lg),
+                  SizedBox(height: AppSpacing.sm),
+                  _Bar(0.5, AppSpacing.md),
+                  SizedBox(height: AppSpacing.xs),
+                  _Bar(0.4, AppSpacing.md),
+                ],
+              ),
+            ),
     );
   }
 }

@@ -41,20 +41,24 @@ class ComposerPollButton extends StatelessWidget {
     required this.enabled,
     this.selected = false,
     this.onPressed,
+    this.outlineIcon,
   });
 
   final ComposerBlock block;
   final bool enabled;
   final bool selected;
   final VoidCallback? onPressed;
+  final Widget? outlineIcon;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: block.pollTooltip,
       isSelected: selected,
-      icon: const Icon(Icons.poll_outlined),
-      selectedIcon: Icon(Icons.poll, color: context.appColors.accentText),
+      icon: outlineIcon ?? const Icon(Icons.poll_outlined),
+      selectedIcon: outlineIcon == null
+          ? Icon(Icons.poll, color: context.appColors.accentText)
+          : null,
       onPressed: enabled && block == ComposerBlock.none ? onPressed : null,
     );
   }
@@ -69,17 +73,19 @@ class ComposerArticleButton extends StatelessWidget {
     super.key,
     required this.enabled,
     this.onPressed,
+    this.outlineIcon,
   });
 
   /// False while the post is being sent.
   final bool enabled;
   final VoidCallback? onPressed;
+  final Widget? outlineIcon;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: 'Write an article',
-      icon: const Icon(Icons.article_outlined),
+      icon: outlineIcon ?? const Icon(Icons.article_outlined),
       onPressed: enabled ? onPressed : null,
     );
   }

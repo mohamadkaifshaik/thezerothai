@@ -84,11 +84,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// "More options" holds the optional fields: open it.
-  Future<void> openMore(WidgetTester tester) async {
-    await tapVisible(tester, find.byKey(const ValueKey('plan-more-toggle')));
-  }
-
   /// "Custom" reveals the Date and Time pickers.
   Future<void> openCustomWhen(WidgetTester tester) async {
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Custom'));
@@ -102,7 +97,7 @@ void main() {
   }
 
   Future<void> fillValid(WidgetTester tester) async {
-    await tester.enterText(field('Title'), 'Coffee at the hall');
+    await tester.enterText(field('What’s the plan?'), 'Coffee at the hall');
     await tester.enterText(field('Meeting point'), 'Food court, 2nd floor');
     await tester.pump();
   }
@@ -113,10 +108,7 @@ void main() {
 
     expectNoOverflow(tester);
     expect(find.text('New plan'), findsOneWidget);
-    // Closed, the optional choices show as one line.
-    expect(find.text('60 min · 3 spots · Free'), findsOneWidget);
-    expect(find.text('Details'), findsNothing);
-    await openMore(tester);
+    expect(find.text('Details'), findsOneWidget);
     expect(find.text('60 min'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     for (final label in ['Coffee', 'Free', 'Quiet', 'Public']) {
@@ -136,7 +128,10 @@ void main() {
   ) async {
     await open(tester);
     await fillValid(tester);
-    await tester.enterText(field('Title'), 'x' * (kBeaconTitleMaxLength + 1));
+    await tester.enterText(
+      field('What’s the plan?'),
+      'x' * (kBeaconTitleMaxLength + 1),
+    );
     await tester.pump();
     expect(
       find.text('At most $kBeaconTitleMaxLength characters.'),
@@ -144,7 +139,7 @@ void main() {
     );
     expect(createEnabled(tester), isFalse);
 
-    await tester.enterText(field('Title'), 'Coffee');
+    await tester.enterText(field('What’s the plan?'), 'Coffee');
     await tester.enterText(
       field('Meeting point'),
       'x' * (kBeaconVenueMaxLength + 1),
@@ -187,7 +182,6 @@ void main() {
   ) async {
     final router = await open(tester);
     await fillValid(tester);
-    await openMore(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Study'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
@@ -242,7 +236,6 @@ void main() {
     await open(tester, communities: communities);
     await fillValid(tester);
 
-    await openMore(tester);
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Gardeners'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
@@ -313,10 +306,9 @@ void main() {
     expectNoOverflow(tester);
     final screen = tester.getRect(find.byType(Scaffold));
     for (final f in [
-      field('Title'),
+      field('What’s the plan?'),
       field('Meeting point'),
-      find.widgetWithText(ChoiceChip, 'Tomorrow'),
-      find.byKey(const ValueKey('plan-more-toggle')),
+      field('Details'),
     ]) {
       expect(
         screen.contains(tester.getBottomLeft(f)),
@@ -329,7 +321,6 @@ void main() {
   testWidgets('an over-long Details stays open and visible', (tester) async {
     await open(tester);
     await fillValid(tester);
-    await openMore(tester);
     await tester.enterText(
       field('Details'),
       'x' * (kBeaconDetailsMaxLength + 1),
@@ -347,7 +338,7 @@ void main() {
     await open(tester);
     await fillValid(tester);
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Tomorrow'));
-    expect(find.textContaining('10:00'), findsOneWidget);
+    expect(find.textContaining('10:00'), findsWidgets);
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
     expect(
@@ -375,7 +366,6 @@ void main() {
   ) async {
     final router = await open(tester);
     await fillValid(tester);
-    await openMore(tester);
     await tapVisible(tester, find.widgetWithText(ChoiceChip, '90 min'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
     await tapVisible(tester, find.byUiTooltip('More spots'));
@@ -384,6 +374,7 @@ void main() {
 
     router.go('/plans/new');
     await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const ValueKey('plan-more-toggle')));
     expect(find.text('90 min · 4 spots · Split evenly'), findsOneWidget);
   });
 
@@ -411,7 +402,7 @@ void main() {
       tester,
     ) async {
       final router = await openPushed(tester);
-      await tester.enterText(field('Title'), 'Coffee');
+      await tester.enterText(field('What’s the plan?'), 'Coffee');
       await tester.pump();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -426,7 +417,7 @@ void main() {
       tester,
     ) async {
       final router = await openPushed(tester);
-      await tester.enterText(field('Title'), 'Coffee');
+      await tester.enterText(field('What’s the plan?'), 'Coffee');
       await tester.pump();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -439,7 +430,6 @@ void main() {
 
     testWidgets('a changed chip counts as an edit', (tester) async {
       await openPushed(tester);
-      await openMore(tester);
       await tapVisible(tester, find.widgetWithText(ChoiceChip, '30 min'));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
