@@ -6,11 +6,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/app_top_bar.dart';
+import '../../../core/widgets/app_tap_area.dart';
 import '../../../core/widgets/scroll_constants.dart';
+import '../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
@@ -18,10 +21,12 @@ import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../shared/widgets/post/timeline_gap_row.dart';
+import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacon_text_rules.dart' show isBeaconId;
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
+import '../../posts/data/posts_repository.dart';
 import '../data/notifications_repository.dart';
 import '../domain/notification_location.dart';
 import '../domain/notifications_feature_flag.dart';
@@ -106,6 +111,60 @@ class _NotificationsViewState extends State<_NotificationsView>
   final ScrollController _controller = ScrollController();
   late DateTime _now = DateTime.now();
 
+  // Keep subject reads tied to the open inbox and share them across filters.
+  final _subjects = <(bool, String), Future<String?>>{};
+
+  Future<String?>? _subjectOf(pb.Notification notification, bool plans) {
+    final type = notification.type;
+    if (type == NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST ||
+        type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED) {
+      final id = notification.beaconId;
+      final repository = context.read<BeaconsRepository?>();
+      if (!plans || repository == null || !isBeaconId(id)) return null;
+      return _subjects.putIfAbsent(
+        (true, id),
+        () => _readSubject(
+          () async => (await repository.getBeacon(id)).beacon.title,
+        ),
+      );
+    }
+
+    if (type != NotificationType.NOTIFICATION_TYPE_REPLY &&
+        type != NotificationType.NOTIFICATION_TYPE_MENTION &&
+        type != NotificationType.NOTIFICATION_TYPE_LIKE) {
+      return null;
+    }
+    final id = notification.postId;
+    final repository = context.read<PostsRepository?>();
+    if (id.isEmpty || repository == null) return null;
+    return _subjects.putIfAbsent(
+      (false, id),
+      () => _readSubject(() async => (await repository.getPost(id)).post.text),
+    );
+  }
+
+  Future<String?> _readSubject(Future<String> Function() read) async {
+    final reportError = context.read<UnexpectedErrorReporter>();
+    try {
+      final text = (await read()).trim().replaceAll(RegExp(r'\s+'), ' ');
+      return text.isEmpty ? null : text;
+    } on AppException {
+      // The post or plan may have disappeared or become inaccessible.
+      return null;
+    } catch (error, stack) {
+      reportError(error, stack);
+      return null;
+    }
+  }
+
+  Future<void> _refresh(NotificationsCubit cubit) {
+    setState(() {
+      _now = DateTime.now();
+      _subjects.clear();
+    });
+    return cubit.refresh();
+  }
+
   /// A filter of the loaded rows, no extra RPC. A tab that goes away (Plans
   /// when `beacons` turns off) falls back to All.
   NotificationsTab _tab = NotificationsTab.all;
@@ -150,7 +209,10 @@ class _NotificationsViewState extends State<_NotificationsView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Resume only: never poll in the background or on a timer.
     if (state == AppLifecycleState.resumed && mounted) {
-      setState(() => _now = DateTime.now());
+      setState(() {
+        _now = DateTime.now();
+        _subjects.clear();
+      });
       unawaited(context.read<NotificationsCubit>().refreshIfStale());
     }
   }
@@ -171,6 +233,18 @@ class _NotificationsViewState extends State<_NotificationsView>
     final tab = tabs.contains(_tab) ? _tab : NotificationsTab.all;
     final followBack = isGraphEnabled(context);
     final plans = isFeatureEnabled(context, kFeatureBeacons);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final tabBar = AppTabBar(
+      autoWidth: true,
+      style: phone ? AppTabBarStyle.zNotifications : AppTabBarStyle.classic,
+      semanticLabel: 'Notifications timelines',
+      selectedIndex: tabs.indexOf(tab),
+      onChanged: (index) {
+        if (phone && _controller.hasClients) _controller.jumpTo(0);
+        setState(() => _tab = tabs[index]);
+      },
+      tabs: [for (final t in tabs) AppTab(label: t.label)],
+    );
     // F14 turned on after a page landed (a GetMe refresh): ask for what is
     // already loaded, so no reserved line waits forever. Deduplicated, and
     // never again for a failed actor (only a new page retries those), so a
@@ -181,6 +255,68 @@ class _NotificationsViewState extends State<_NotificationsView>
         unawaited(_followBack.resolve(loaded.entries, retryFailed: false));
       }
     }
+    final list = LayoutBuilder(
+      builder: (context, constraints) {
+        final inset = ShellGeometry.readableInset(
+          context,
+          constraints.maxWidth,
+        );
+        return BlocBuilder<NotificationsCubit, NotificationsState>(
+          builder: (context, state) {
+            return RefreshIndicator(
+              onRefresh: () => _refresh(cubit),
+              child: CustomScrollView(
+                controller: _controller,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (!phone) ...[
+                    AppTopBar.sliver(
+                      title: 'Notifications',
+                      actions: const [NotificationSettingsAction()],
+                    ),
+                    AppPinnedTabBarSliver(child: tabBar),
+                  ],
+                  _inset(
+                    inset,
+                    const SliverToBoxAdapter(child: FollowRequestsRow()),
+                  ),
+                  _inset(
+                    inset,
+                    const SliverToBoxAdapter(
+                      child: PushOptInCard(
+                        placement: PushOptInPlacement.notifications,
+                      ),
+                    ),
+                  ),
+                  if (state.notice != null)
+                    _inset(
+                      inset,
+                      SliverToBoxAdapter(
+                        child: AppNoticeBanner(
+                          message: notificationsNoticeMessage(state.notice!),
+                          onRetry: noticeCanRetry(state.notice!)
+                              ? () => _refresh(cubit)
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ..._body(
+                    context,
+                    cubit,
+                    state,
+                    inset,
+                    tab,
+                    followBack,
+                    plans,
+                  ),
+                  const ShellBottomInsetSliver(),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
     return MultiBlocListener(
       listeners: [
         BlocListener<PushCubit, PushState>(
@@ -197,80 +333,23 @@ class _NotificationsViewState extends State<_NotificationsView>
         ),
       ],
       child: Scaffold(
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final inset = ShellGeometry.readableInset(
-              context,
-              constraints.maxWidth,
-            );
-            return BlocBuilder<NotificationsCubit, NotificationsState>(
-              builder: (context, state) {
-                return RefreshIndicator(
-                  onRefresh: cubit.refresh,
-                  child: CustomScrollView(
-                    controller: _controller,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      AppTopBar.sliver(
-                        title: 'Notifications',
-                        actions: const [NotificationSettingsAction()],
-                      ),
-                      // Pinned under the floating top bar; the tabs sit in the
-                      // reading column and, on the tablet layout, their
-                      // hairline spans the pane.
-                      AppPinnedTabBarSliver(
-                        child: AppTabBar(
-                          autoWidth: true,
-                          semanticLabel: 'Notifications timelines',
-                          selectedIndex: tabs.indexOf(tab),
-                          onChanged: (index) =>
-                              setState(() => _tab = tabs[index]),
-                          tabs: [for (final t in tabs) AppTab(label: t.label)],
-                        ),
-                      ),
-                      _inset(
-                        inset,
-                        const SliverToBoxAdapter(child: FollowRequestsRow()),
-                      ),
-                      _inset(
-                        inset,
-                        const SliverToBoxAdapter(
-                          child: PushOptInCard(
-                            placement: PushOptInPlacement.notifications,
-                          ),
-                        ),
-                      ),
-                      if (state.notice != null)
-                        _inset(
-                          inset,
-                          SliverToBoxAdapter(
-                            child: AppNoticeBanner(
-                              message: notificationsNoticeMessage(
-                                state.notice!,
-                              ),
-                              onRetry: noticeCanRetry(state.notice!)
-                                  ? cubit.refresh
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      ..._body(
-                        context,
-                        cubit,
-                        state,
-                        inset,
-                        tab,
-                        followBack,
-                        plans,
-                      ),
-                      const ShellBottomInsetSliver(),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        ),
+        appBar: phone
+            ? AppTopBar.of(
+                context,
+                title: 'Notifications',
+                style: AppTopBarStyle.notifications,
+                accountMonogram: 'D0',
+                actions: const [NotificationSettingsAction(phone: true)],
+              )
+            : null,
+        body: phone
+            ? Column(
+                children: [
+                  Material(child: tabBar),
+                  Expanded(child: list),
+                ],
+              )
+            : list,
       ),
     );
   }
@@ -289,6 +368,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     bool followBack,
     bool plans,
   ) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     if (!state.hasNotifications) {
       final Widget child;
       if (state.status == NotificationsStatus.error && state.error != null) {
@@ -300,11 +380,7 @@ class _NotificationsViewState extends State<_NotificationsView>
           indentBody: true,
         );
       } else {
-        child = const AppEmptyView(
-          icon: Icons.notifications_none,
-          title: 'No notifications yet',
-          subtitle: 'New followers, mentions and replies will show up here.',
-        );
+        child = _empty(tab, phone: phone);
       }
       return [_inset(inset, SliverToBoxAdapter(child: child))];
     }
@@ -322,21 +398,7 @@ class _NotificationsViewState extends State<_NotificationsView>
               if (e.isGap || filter(e.value!.type)) e,
           ];
     if (filter != null && !entries.any((e) => !e.isGap)) {
-      final empty = tab == NotificationsTab.plans
-          ? const AppEmptyView(
-              icon: Icons.event_outlined,
-              title: 'No plan updates yet',
-              subtitle:
-                  'When someone asks to join your plan, or a plan you '
-                  'joined changes, it will show up here.',
-            )
-          : const AppEmptyView(
-              icon: Icons.alternate_email,
-              title: 'No mentions yet',
-              subtitle:
-                  'When someone mentions you or replies to you, it will '
-                  'show up here.',
-            );
+      final empty = _empty(tab, phone: phone);
       return [
         _inset(
           inset,
@@ -361,7 +423,6 @@ class _NotificationsViewState extends State<_NotificationsView>
     final since = state.highlightSince;
     bool isNew(DateTime? created) =>
         created != null && (since == null || created.isAfter(since));
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final firstNew = phone
         ? entries.indexWhere((entry) {
             final item = entry.value;
@@ -412,6 +473,28 @@ class _NotificationsViewState extends State<_NotificationsView>
               beaconId: n.beaconId,
             );
             final followBackActor = followBack ? followBackActorOf(n) : null;
+            final subject = phone ? _subjectOf(n, plans) : null;
+            Widget row([String? subjectText]) => NotificationRow(
+              notification: n,
+              unread: unread,
+              now: _now,
+              subjectText: subjectText,
+              onTap: () {
+                if (location != null) context.push(location);
+              },
+              action:
+                  plans &&
+                      n.type ==
+                          NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST
+                  ? _ReviewRequest(beaconId: n.beaconId, phone: phone)
+                  : followBackActor == null
+                  ? null
+                  : FollowBackSlot(
+                      key: ValueKey('follow-back-$followBackActor'),
+                      cubit: _followBack,
+                      actorId: followBackActor,
+                    ),
+            );
             return Column(
               key: key,
               mainAxisSize: MainAxisSize.min,
@@ -422,7 +505,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.md,
-                        AppSpacing.smd,
+                        14,
                         AppSpacing.md,
                         AppSpacing.xs,
                       ),
@@ -430,34 +513,24 @@ class _NotificationsViewState extends State<_NotificationsView>
                         header: true,
                         child: Text(
                           index == firstNew ? 'NEW' : 'EARLIER',
-                          style: AppTextStyles.eyebrow(Theme.of(context)),
+                          style: AppTextStyles.dzCaps(Theme.of(context))
+                              .copyWith(height: 16 / 13),
                         ),
                       ),
                     ),
                   ),
-                NotificationRow(
-                  notification: n,
-                  unread: unread,
-                  now: _now,
-                  onTap: () {
-                    if (location != null) context.push(location);
-                  },
-                  action:
-                      plans &&
-                          n.type ==
-                              NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST
-                      ? _ReviewRequest(beaconId: n.beaconId)
-                      : followBackActor == null
-                      ? null
-                      : FollowBackSlot(
-                          // Keyed by the actor: each row owns the cubit of
-                          // its button.
-                          key: ValueKey('follow-back-$followBackActor'),
-                          cubit: _followBack,
-                          actorId: followBackActor,
-                        ),
-                ),
-                const Divider(height: 1),
+                if (subject == null)
+                  row()
+                else
+                  FutureBuilder<String?>(
+                    future: subject,
+                    builder: (context, snapshot) => row(
+                      snapshot.connectionState == ConnectionState.done
+                          ? snapshot.data
+                          : null,
+                    ),
+                  ),
+                if (!phone) const Divider(height: 1),
               ],
             );
           },
@@ -465,6 +538,55 @@ class _NotificationsViewState extends State<_NotificationsView>
       ),
       _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
     ];
+  }
+
+  Widget _empty(NotificationsTab tab, {required bool phone}) {
+    final (icon, title, subtitle) = switch (tab) {
+      NotificationsTab.all => (
+        Icons.notifications_none,
+        'No notifications yet',
+        'New followers, mentions and replies will show up here.',
+      ),
+      NotificationsTab.mentions => (
+        Icons.alternate_email,
+        'No mentions yet',
+        'When someone mentions you or replies to you, it will show up here.',
+      ),
+      NotificationsTab.plans => (
+        Icons.event_outlined,
+        'No plan updates yet',
+        'When someone asks to join your plan, or a plan you joined changes, '
+            'it will show up here.',
+      ),
+    };
+    if (!phone) {
+      return AppEmptyView(icon: icon, title: title, subtitle: subtitle);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 60),
+      child: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          return Column(
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.dzScreenTitleZ(theme)
+                    .copyWith(fontSize: 20, height: 1.2, letterSpacing: 0),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.dzBodyReply(theme)
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _footer(NotificationsCubit cubit, NotificationsState state) {
@@ -496,21 +618,51 @@ class _NotificationsViewState extends State<_NotificationsView>
 /// People page, where the request is answered. Nothing for a malformed id,
 /// as the row's own tap opens nothing then.
 class _ReviewRequest extends StatelessWidget {
-  const _ReviewRequest({required this.beaconId});
+  const _ReviewRequest({required this.beaconId, required this.phone});
 
   final String beaconId;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
     if (!isBeaconId(beaconId)) return const SizedBox.shrink();
+    void openRequest() => context.push(AppRouter.planPeoplePath(beaconId));
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: AppPillButton(
-        label: 'Review request',
-        variant: AppButtonVariant.navy,
-        compact: true,
-        onPressed: () => context.push(AppRouter.planPeoplePath(beaconId)),
-      ),
+      child: phone
+          ? AppTapArea(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: theme.brightness == Brightness.light
+                      ? AppPalette.navy
+                      : colors.primaryContainer,
+                  foregroundColor: theme.brightness == Brightness.light
+                      ? AppPalette.white
+                      : colors.onPrimaryContainer,
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.standard,
+                  textStyle: AppTextStyles.dzCount(theme).copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [],
+                  ),
+                ),
+                onPressed: openRequest,
+                child: const Text('Review request'),
+              ),
+            )
+          : AppPillButton(
+              label: 'Review request',
+              variant: AppButtonVariant.navy,
+              compact: true,
+              onPressed: openRequest,
+            ),
     );
   }
 }

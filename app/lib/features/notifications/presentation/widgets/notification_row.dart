@@ -1,6 +1,9 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_tap_area.dart';
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
@@ -17,29 +20,30 @@ String notificationAction(pb.Notification n) {
   final subject = others == 0
       ? ''
       : (others == 1 ? ' and 1 other' : ' and $others others');
-  final verb = switch (n.type) {
-    NotificationType.NOTIFICATION_TYPE_FOLLOW => 'followed you',
-    NotificationType.NOTIFICATION_TYPE_MENTION => 'mentioned you',
-    NotificationType.NOTIFICATION_TYPE_REPLY => 'replied to your post',
-    NotificationType.NOTIFICATION_TYPE_LIKE => 'liked your post',
-    NotificationType.NOTIFICATION_TYPE_REPOST => 'reposted your post',
-    NotificationType.NOTIFICATION_TYPE_QUOTE => 'quoted your post',
-    NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST =>
-      'requested to follow you',
-    NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED =>
-      'accepted your follow request',
-    NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST =>
-      'asked to join your plan',
-    NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED =>
-      'accepted you into their plan',
-    NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED =>
-      'cancelled a plan you joined',
-    NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
-      'changed a plan you joined',
-    _ => 'interacted with you',
-  };
-  return '$subject $verb';
+  return '$subject ${_notificationVerb(n.type)}';
 }
+
+String _notificationVerb(NotificationType type) => switch (type) {
+  NotificationType.NOTIFICATION_TYPE_FOLLOW => 'followed you',
+  NotificationType.NOTIFICATION_TYPE_MENTION => 'mentioned you',
+  NotificationType.NOTIFICATION_TYPE_REPLY => 'replied to your post',
+  NotificationType.NOTIFICATION_TYPE_LIKE => 'liked your post',
+  NotificationType.NOTIFICATION_TYPE_REPOST => 'reposted your post',
+  NotificationType.NOTIFICATION_TYPE_QUOTE => 'quoted your post',
+  NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST =>
+    'requested to follow you',
+  NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED =>
+    'accepted your follow request',
+  NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST =>
+    'asked to join your plan',
+  NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED =>
+    'accepted you into their plan',
+  NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED =>
+    'cancelled a plan you joined',
+  NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
+    'changed a plan you joined',
+  _ => 'interacted with you',
+};
 
 IconData notificationIcon(NotificationType type) => switch (type) {
   NotificationType.NOTIFICATION_TYPE_FOLLOW => Icons.person_add_alt_outlined,
@@ -77,20 +81,13 @@ bool isPlanType(NotificationType type) =>
 /// Lines of "Name action" a row shows before it ends in an ellipsis.
 const kNotificationTextLines = 3;
 
-/// One notification in the list (dz.css `.post` with an `.ico` tile): the
-/// type icon in a teal tile, then a column of the actor's avatar, "Name
-/// action", an optional [action] control and a muted time. A full-width,
-/// 48dp+ tap target (no ListTile); unread rows get a subtle primary tint, a
-/// dot and a bolder name, and say "unread" to screen readers.
-///
-/// The row is one semantics node (the sentence, the time, "unread") that
-/// opens [onTap]; [action] (the Follow back button) is its own node and its
-/// own focus stop inside it, so it is announced and pressed on its own.
-/// Row padding, the gap after the tile and the actor avatar (Notifications).
 const double _kRowVertical = 14;
 const double _kTileGap = 14;
 const double _kActorAvatar = 30;
 
+/// On phones the event tile and time flank the sentence and optional excerpt.
+/// Wider layouts show the actor's avatar and place the time below the action.
+/// The row announces unread state and keeps [action] independently focusable.
 class NotificationRow extends StatelessWidget {
   const NotificationRow({
     super.key,
@@ -99,12 +96,16 @@ class NotificationRow extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.action,
+    this.subjectText,
   });
 
   final pb.Notification notification;
   final bool unread;
   final DateTime now;
   final VoidCallback onTap;
+
+  /// A live plan title or post excerpt resolved by the list.
+  final String? subjectText;
 
   /// A control on its own line under the sentence (F14's Follow back);
   /// nothing when null.
@@ -122,13 +123,33 @@ class NotificationRow extends StatelessWidget {
     final created = notification.hasCreatedAt()
         ? notification.createdAt.toDateTime()
         : null;
-    final shortTime = created == null ? '' : formatRelativeTime(created, now);
+    final shortTime = created == null
+        ? ''
+        : phone
+        ? _phoneTime(created, now)
+        : formatRelativeTime(created, now);
     final spokenTime = created == null
         ? ''
         : formatRelativeTimeSpoken(created, now);
-    final verb = notificationAction(notification);
+    final others = notification.actorCount - 1;
+    final subject = !phone || others <= 0
+        ? name
+        : others == 1
+        ? '$name and 1 other'
+        : '$name and $others others';
+    final details = subjectText;
+    final type = notification.type;
+    final verb = !phone
+        ? notificationAction(notification)
+        : ' ${switch (type) {
+            NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST when details != null => 'asked to join $details',
+            NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED when details != null => 'accepted your request for $details',
+            _ => _notificationVerb(type),
+          }}';
+    final excerpt = phone && !isPlanType(type) ? details : null;
     final label = [
-      '$name$verb',
+      '$subject$verb',
+      ?excerpt,
       if (notification.actorCount > 1 && notification.actors.length > 1)
         notification.actors
             .map((a) => a.displayName.isEmpty ? '@${a.handle}' : a.displayName)
@@ -137,7 +158,9 @@ class NotificationRow extends StatelessWidget {
       if (unread) 'unread',
     ].join(', ');
     final action = this.action;
-    final body = theme.textTheme.bodyLarge;
+    final body = phone
+        ? AppTextStyles.dzBodyReply(theme)
+        : theme.textTheme.bodyLarge;
 
     return Semantics(
       container: true,
@@ -152,139 +175,217 @@ class NotificationRow extends StatelessWidget {
             : Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            // The designs' rows: the post gutter, 14 dp above and below.
-            padding: EdgeInsets.symmetric(
-              horizontal: postCardGutterOf(context),
-              vertical: _kRowVertical,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTileIcon(
-                  icon: notificationIcon(notification.type),
-                  size: phone ? 40 : AppIconSize.xl,
-                ),
-                const SizedBox(width: _kTileGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!phone || notification.actors.length > 1)
-                        ExcludeSemantics(
-                          child:
-                              notification.actorCount > 1 &&
-                                  notification.actors.isNotEmpty
-                              // A grouped row: up to 3 of the newest actors,
-                              // overlapped (the stack is not in the mocks).
-                              ? AppAvatarStack(
-                                  key: const ValueKey(
-                                    'notification-avatar-stack',
+          child: AppTapAreaHost(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: phone ? AppSpacing.md : postCardGutterOf(context),
+                vertical: phone ? AppSpacing.smd : _kRowVertical,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: phone ? AppSpacing.smd : 0,
+                children: [
+                  if (phone)
+                    _PhoneNotificationIcon(type: type)
+                  else
+                    AppTileIcon(
+                      icon: notificationIcon(type),
+                      size: AppIconSize.xl,
+                    ),
+                  if (!phone) const SizedBox(width: _kTileGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!phone)
+                          ExcludeSemantics(
+                            child:
+                                notification.actorCount > 1 &&
+                                    notification.actors.isNotEmpty
+                                // A grouped row: up to 3 of the newest actors,
+                                // overlapped (the stack is not in the mocks).
+                                ? AppAvatarStack(
+                                    key: const ValueKey(
+                                      'notification-avatar-stack',
+                                    ),
+                                    size: AppAvatarSize.sm,
+                                    maxVisible: 3,
+                                    total: notification.actors.length,
+                                    items: [
+                                      for (final a in notification.actors)
+                                        AppAvatarStackItem(
+                                          url: a.avatarUrl,
+                                          name: a.displayName.isEmpty
+                                              ? '@${a.handle}'
+                                              : a.displayName,
+                                        ),
+                                    ],
+                                  )
+                                : AppAvatar(
+                                    url: actor.avatarUrl,
+                                    radius: _kActorAvatar / 2,
                                   ),
-                                  size: AppAvatarSize.sm,
-                                  maxVisible: 3,
-                                  total: notification.actors.length,
-                                  items: [
-                                    for (final a in notification.actors)
-                                      AppAvatarStackItem(
-                                        url: a.avatarUrl,
-                                        name: a.displayName.isEmpty
-                                            ? '@${a.handle}'
-                                            : a.displayName,
-                                      ),
-                                  ],
-                                )
-                              : AppAvatar(
-                                  url: actor.avatarUrl,
-                                  radius: _kActorAvatar / 2,
+                          ),
+                        if (!phone) const SizedBox(height: AppSpacing.sm),
+                        ExcludeSemantics(
+                          child: Text.rich(
+                            maxLines: kNotificationTextLines,
+                            overflow: TextOverflow.ellipsis,
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: subject,
+                                  style: body?.copyWith(
+                                    fontWeight: !phone && unread
+                                        ? FontWeight.w800
+                                        : FontWeight.w700,
+                                  ),
                                 ),
-                        ),
-                      if (!phone || notification.actors.length > 1)
-                        const SizedBox(height: AppSpacing.sm),
-                      ExcludeSemantics(
-                        child: Text.rich(
-                          maxLines: kNotificationTextLines,
-                          overflow: TextOverflow.ellipsis,
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: name,
-                                style: body?.copyWith(
-                                  fontWeight: unread
-                                      ? FontWeight.w800
-                                      : FontWeight.w700,
+                                TextSpan(
+                                  text: verb,
+                                  style: body?.copyWith(
+                                    fontWeight: phone
+                                        ? FontWeight.w400
+                                        : unread
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                              TextSpan(
-                                text: verb,
-                                style: body?.copyWith(
-                                  fontWeight: unread
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      if (action != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        action,
-                      ],
-                      if (!phone && (shortTime.isNotEmpty || unread)) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        ExcludeSemantics(
-                          child: Row(
-                            children: [
-                              if (unread) ...[
-                                // Not by colour alone: a dot (and a bolder
-                                // name) also mark an unread row.
-                                const AppUnreadDot(
-                                  key: ValueKey('notification-unread-dot'),
-                                  semanticsLabel: 'Unread',
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                              ],
-                              if (shortTime.isNotEmpty)
-                                Flexible(
-                                  child: Text(
-                                    shortTime,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colors.onSurfaceVariant,
+                        if (excerpt != null) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          ExcludeSemantics(
+                            child: Text(
+                              excerpt,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.dzSubtitle(theme)
+                                  .copyWith(height: 17 / 14),
+                            ),
+                          ),
+                        ],
+                        if (action != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          action,
+                        ],
+                        if (!phone && (shortTime.isNotEmpty || unread)) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          ExcludeSemantics(
+                            child: Row(
+                              children: [
+                                if (unread) ...[
+                                  // Not by colour alone: a dot (and a bolder
+                                  // name) also mark an unread row.
+                                  const AppUnreadDot(
+                                    key: ValueKey('notification-unread-dot'),
+                                    semanticsLabel: 'Unread',
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                ],
+                                if (shortTime.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      shortTime,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (phone)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Column(
-                      children: [
-                        Text(
-                          shortTime,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        if (unread)
-                          const AppUnreadDot(
-                            key: ValueKey('notification-unread-dot'),
-                            semanticsLabel: 'Unread',
-                          ),
+                        ],
                       ],
                     ),
                   ),
-              ],
+                  if (phone && shortTime.isNotEmpty)
+                    ExcludeSemantics(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width / 4,
+                        ),
+                        child: Text(
+                          shortTime,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.dzMeta(theme)
+                              .copyWith(height: 16 / 13),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+String _phoneTime(DateTime time, DateTime now) {
+  if (now.difference(time).inHours < 24) return formatRelativeTime(time, now);
+  final local = time.toLocal();
+  final today = now.toLocal();
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  if (DateUtils.isSameDay(local, yesterday)) return 'Yesterday';
+  return local.year == today.year
+      ? DateFormat.MMMd().format(local)
+      : DateFormat.yMMMd().format(local);
+}
+
+class _PhoneNotificationIcon extends StatelessWidget {
+  const _PhoneNotificationIcon({required this.type});
+
+  final NotificationType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (icon, fill, ink) = switch (type) {
+      _ when isPlanType(type) => (
+        DzIcons.notificationPlan,
+        AppPalette.notificationPlanTile,
+        AppPalette.tealText,
+      ),
+      NotificationType.NOTIFICATION_TYPE_LIKE => (
+        DzIcons.like,
+        AppPalette.notificationLikeTile,
+        AppPalette.notificationLikeInk,
+      ),
+      NotificationType.NOTIFICATION_TYPE_FOLLOW ||
+      NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST ||
+      NotificationType.NOTIFICATION_TYPE_FOLLOW_ACCEPTED => (
+        DzIcons.notificationFollow,
+        AppPalette.notificationFollowTile,
+        AppPalette.notificationFollowInk,
+      ),
+      NotificationType.NOTIFICATION_TYPE_REPOST => (
+        DzIcons.repost,
+        AppPalette.notificationReplyTile,
+        AppPalette.notificationReplyInk,
+      ),
+      NotificationType.NOTIFICATION_TYPE_UNSPECIFIED => (
+        DzIcons.bell,
+        AppPalette.notificationReplyTile,
+        AppPalette.notificationReplyInk,
+      ),
+      _ => (
+        DzIcons.reply,
+        AppPalette.notificationReplyTile,
+        AppPalette.notificationReplyInk,
+      ),
+    };
+    final dark = theme.brightness == Brightness.dark;
+    return AppTileIcon.dz(
+      dzIcon: icon,
+      glyphSize: 20,
+      background: dark ? theme.colorScheme.surfaceContainerHigh : fill,
+      foreground: dark ? theme.colorScheme.onSurface : ink,
     );
   }
 }

@@ -1267,7 +1267,15 @@ abstract final class AppPalette {
   // are white.
   static const Color lightContainerLow = Color(0xFFFAF9F6);
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
+  static const Color notificationDividerLight = Color(0xFFE6EAEE);
   static const Color notificationUnreadLight = Color(0xFFF0FAF8);
+  static const Color notificationPlanTile = Color(0xFFDCF4EF);
+  static const Color notificationLikeTile = Color(0xFFFFE4E8);
+  static const Color notificationLikeInk = Color(0xFFBE123C);
+  static const Color notificationFollowTile = Color(0xFFE2EFFB);
+  static const Color notificationFollowInk = Color(0xFF1D4ED8);
+  static const Color notificationReplyTile = Color(0xFFEEF1F4);
+  static const Color notificationReplyInk = Color(0xFF2A3446);
   static const Color areaMapLand = Color(0xFFE8F0E3);
   static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
@@ -1782,7 +1790,9 @@ abstract final class AppTextStyles {
 
   /// Screen title in a Z header (ZNotifications): Inter 24/800, -0.5.
   static TextStyle dzScreenTitleZ(ThemeData t) =>
-      _dz(t, _b, 24, FontWeight.w800, line: 30, spacing: -0.5);
+      _dz(t, _b, 24, FontWeight.w800, line: 30, spacing: -0.5).copyWith(
+        fontVariations: const [FontVariation('opsz', AppTypeTokens.opszText)],
+      );
 
   /// Back-header title of the Z screens (ZBookmarks, ZLists, ZSignIn...):
   /// Inter 22/800, -0.4.

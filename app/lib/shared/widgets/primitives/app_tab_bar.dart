@@ -172,14 +172,28 @@ class AppTabBar extends StatelessWidget {
       );
     }
     if (style != AppTabBarStyle.classic) {
-      return _DzTabBar(
-        spec: _DzTabSpec.of(style),
+      Widget buildDz(_DzTabSpec spec) => _DzTabBar(
+        spec: spec,
         tabs: tabs,
         selectedIndex: selectedIndex,
         onChanged: onChanged,
         controller: controller,
         semanticLabel: semanticLabel,
         onMove: _move,
+      );
+      final spec = _DzTabSpec.of(style);
+      if (style != AppTabBarStyle.zNotifications) return buildDz(spec);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final fits = _tabsFit(
+            context,
+            tabs,
+            constraints.maxWidth - 2 * spec.rowPadding,
+            style: AppTextStyles.dzTab(Theme.of(context), selected: true),
+            padding: 0,
+          );
+          return buildDz(fits ? spec : _DzTabSpec.scrollingNotifications);
+        },
       );
     }
     if (!autoWidth) return _build(context, equal: equalWidth);
@@ -452,6 +466,8 @@ class _DzTabSpec {
     this.equal = false,
     this.tabPadding = 0,
     this.rowPadding = 0,
+    this.lightUnderlineColor,
+    this.lightDividerColor,
   });
 
   static _DzTabSpec of(AppTabBarStyle style) => switch (style) {
@@ -486,12 +502,25 @@ class _DzTabSpec {
       height: AppSize.dzTabRow,
       barHeight: 4,
       barWidth: 56,
+      lightUnderlineColor: AppPalette.teal,
+      lightDividerColor: AppPalette.notificationDividerLight,
       gap: 10,
       equal: true,
       rowPadding: 8,
     ),
     AppTabBarStyle.classic => throw ArgumentError.value(style),
   };
+
+  static const scrollingNotifications = _DzTabSpec(
+    height: AppSize.dzTabRow,
+    barHeight: 4,
+    barWidth: 56,
+    gap: 10,
+    tabPadding: 18,
+    rowPadding: 8,
+    lightUnderlineColor: AppPalette.teal,
+    lightDividerColor: AppPalette.notificationDividerLight,
+  );
 
   /// The row's height (the hairline is under it).
   final double height;
@@ -513,6 +542,8 @@ class _DzTabSpec {
 
   /// Padding at both ends of the row.
   final double rowPadding;
+  final Color? lightUnderlineColor;
+  final Color? lightDividerColor;
 
   /// The row grows when a large text scale needs it, plus the hairline.
   double heightFor(BuildContext context) {
@@ -662,7 +693,9 @@ class _DzTabBarState extends State<_DzTabBar>
       position: position,
       reduce: reduce,
       spec: spec,
-      color: context.appColors.accentText,
+      color: theme.brightness == Brightness.light
+          ? spec.lightUnderlineColor ?? context.appColors.accentText
+          : context.appColors.accentText,
       rowKey: _rowKey,
       labelKeys: _labelKeys,
       cellKeys: _cellKeys,
@@ -701,7 +734,13 @@ class _DzTabBarState extends State<_DzTabBar>
         },
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            border: Border(
+              bottom: BorderSide(
+                color: theme.brightness == Brightness.light
+                    ? spec.lightDividerColor ?? colors.outlineVariant
+                    : colors.outlineVariant,
+              ),
+            ),
           ),
           child: SizedBox(
             width: double.infinity,

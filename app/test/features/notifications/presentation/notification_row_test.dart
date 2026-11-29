@@ -35,8 +35,9 @@ void main() {
 
         final row = tester.getRect(find.byType(NotificationRow));
         final tile = tester.getRect(find.byType(AppTileIcon));
-        expect(tile.left - row.left, postCardGutter(width));
-        expect(tile.top - row.top, 14);
+        final phone = width < AppBreakpoints.mobile;
+        expect(tile.left - row.left, phone ? 16 : postCardGutter(width));
+        expect(tile.top - row.top, phone ? 12 : 14);
         if (width < AppBreakpoints.mobile) {
           expect(tile.size, const Size.square(40));
           expect(find.byType(AppAvatar), findsNothing);
@@ -52,8 +53,12 @@ void main() {
 
   Widget wrap({required bool unread, double textScale = 1}) {
     return MaterialApp(
+      theme: appLightTheme,
       home: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        data: MediaQueryData(
+          size: const Size(360, 800),
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: Scaffold(
           body: SizedBox(
             width: 320,
@@ -246,13 +251,23 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
   });
 
-  testWidgets('an unread row shows a dot, not only a tint', (tester) async {
+  testWidgets('an unread phone row uses the reference tint and no dot', (
+    tester,
+  ) async {
     await tester.pumpWidget(wrap(unread: true));
 
     expect(
-      find.byKey(const ValueKey('notification-unread-dot')),
+      find.descendant(
+        of: find.byType(NotificationRow),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Material &&
+              widget.color == AppPalette.notificationUnreadLight,
+        ),
+      ),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('notification-unread-dot')), findsNothing);
   });
 
   testWidgets('a read row has no dot', (tester) async {

@@ -264,12 +264,12 @@ void main() {
           final referenceHome = phone && tab == _Tab.home;
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
-          if (phone && tab == _Tab.plans) {
+          if (phone && (tab == _Tab.plans || tab == _Tab.notifications)) {
             final header = find.byType(AppTopBar);
             expect(header, findsOneWidget);
             expect(bar(), findsNothing);
             expect(
-              find.descendant(of: header, matching: find.text('Plans')),
+              find.descendant(of: header, matching: find.text(tab.label)),
               findsOneWidget,
             );
             expect(
@@ -279,7 +279,17 @@ void main() {
               ),
               findsOneWidget,
             );
-            expect(tester.getRect(header).width, size.width);
+            final rect = tester.getRect(header);
+            expect(rect.width, size.width);
+            if (tab == _Tab.notifications) {
+              expect(
+                tester.widget<AppTopBar>(header).style,
+                AppTopBarStyle.notifications,
+              );
+              final tabs = tester.getRect(find.byType(AppTabBar));
+              expect(tabs.top, rect.bottom);
+              expect(tabs.height, 47);
+            }
             continue;
           }
           // One top bar per screen: the floating AppTopBar sliver.
@@ -439,28 +449,38 @@ void main() {
     }
   }
 
-  testWidgets('Plans: the phone header stays visible on scroll', (
-    tester,
-  ) async {
-    await open(tester, _Tab.plans, const Size(390, 520));
-    final header = find.byType(AppTopBar);
-    final before = tester.getRect(header);
-    final scrollable = find
-        .descendant(
-          of: find.byType(CustomScrollView),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    await tester.drag(scrollable, const Offset(0, -400));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(header), before);
-    expect(find.text('Plans').hitTestable(), findsOneWidget);
-  });
+  for (final tab in [_Tab.plans, _Tab.notifications]) {
+    testWidgets('${tab.label}: the phone header stays visible on scroll', (
+      tester,
+    ) async {
+      await open(tester, tab, const Size(390, 520));
+      final header = find.byType(AppTopBar);
+      final before = tester.getRect(header);
+      final scrollable = find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.drag(scrollable, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(header), before);
+      expect(
+        find
+            .descendant(of: header, matching: find.text(tab.label))
+            .hitTestable(),
+        findsOneWidget,
+      );
+      if (tab == _Tab.notifications) {
+        expect(tester.getRect(find.byType(AppTabBar)).top, before.bottom);
+      }
+    });
+  }
 
   // Hide on scroll down, back on scroll up: the floating, snapping bar. A
   // short window so every screen's content scrolls.
   for (final tab in _Tab.values) {
-    if (tab == _Tab.plans) continue;
+    if (tab == _Tab.plans || tab == _Tab.notifications) continue;
     testWidgets('${tab.label}: the header hides on scroll down and returns on '
         'scroll up', (tester) async {
       await open(tester, tab, const Size(390, 520));

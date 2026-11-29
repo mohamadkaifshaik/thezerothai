@@ -29,7 +29,7 @@ import 'app_tap_area.dart';
 ///   [AppTopBar.onBack] is its callback (without one the arrow pops the
 ///   route). Settings passes [AppTextStyles.dzBackTitleSettings] as its
 ///   `titleStyle`.
-enum AppTopBarStyle { classic, screen, back }
+enum AppTopBarStyle { classic, screen, back, notifications }
 
 /// The top bar of a main screen: a row with, on narrow layouts, the account
 /// **avatar button** (36dp avatar in a 48dp tap target) that opens the
@@ -173,7 +173,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         AppSize.dzHeaderRow,
         (line + _verticalPadding * 4 + _dzRowPadding * 2).ceilToDouble(),
       );
-      return row + AppSize.dzHeaderBorder;
+      return row + _dzHeaderBorder(style);
     }
     if (!isFeatureEnabled(context, kFeatureUiShell)) {
       return math.max(
@@ -280,7 +280,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     _height ??
         (style == AppTopBarStyle.classic
             ? AppSize.headerRow
-            : AppSize.dzHeaderRow + AppSize.dzHeaderBorder),
+            : AppSize.dzHeaderRow + _dzHeaderBorder(style)),
   );
 
   @override
@@ -291,6 +291,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         preferredSize: preferredSize,
         child: _DzBarFrame(
           height: preferredSize.height,
+          borderWidth: _dzHeaderBorder(style),
           child: _DzBarRow(
             style: style,
             title: title,
@@ -378,9 +379,14 @@ TextStyle _dzTitleStyle(
   TextStyle? override,
 ) =>
     override ??
-    (style == AppTopBarStyle.screen
-        ? AppTextStyles.dzScreenTitle(theme)
-        : AppTextStyles.dzTitle(theme));
+    switch (style) {
+      AppTopBarStyle.screen => AppTextStyles.dzScreenTitle(theme),
+      AppTopBarStyle.notifications => AppTextStyles.dzScreenTitleZ(theme),
+      _ => AppTextStyles.dzTitle(theme),
+    };
+
+double _dzHeaderBorder(AppTopBarStyle style) =>
+    style == AppTopBarStyle.notifications ? 0 : AppSize.dzHeaderBorder;
 
 /// The wordmark; a brand name, not translatable copy.
 const String _wordmark = 'DZEROTH';
@@ -433,14 +439,16 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        shape: _dzHeaderBorder(style) == 0
+            ? null
+            : Border(bottom: BorderSide(color: colors.outlineVariant)),
         title: _AmbientTextScale(
           textScaler: MediaQuery.textScalerOf(context),
           // The row sits above the hairline the shape paints in the last dp.
           child: SizedBox(
             height: height,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSize.dzHeaderBorder),
+              padding: EdgeInsets.only(bottom: _dzHeaderBorder(style)),
               child: _DzBarRow(
                 style: style,
                 title: title,
@@ -697,9 +705,14 @@ class _BarRow extends StatelessWidget {
 /// the row (CSS content-box: the border adds to the row, it does not eat
 /// into it). [height] is the row plus the hairline.
 class _DzBarFrame extends StatelessWidget {
-  const _DzBarFrame({required this.height, required this.child});
+  const _DzBarFrame({
+    required this.height,
+    required this.borderWidth,
+    required this.child,
+  });
 
   final double height;
+  final double borderWidth;
   final Widget child;
 
   @override
@@ -708,14 +721,16 @@ class _DzBarFrame extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        border: borderWidth == 0
+            ? null
+            : Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
       child: SafeArea(
         bottom: false,
         child: SizedBox(
           height: height,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSize.dzHeaderBorder),
+            padding: EdgeInsets.only(bottom: borderWidth),
             child: child,
           ),
         ),

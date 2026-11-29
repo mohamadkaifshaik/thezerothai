@@ -163,6 +163,7 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.notifications,
               label: 'Notifications',
               dzIcon: DzIcons.bell,
+              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;
@@ -439,6 +440,8 @@ class MainShell extends StatelessWidget {
             label: t.destination.label,
             badgeLabel: unreadBadgeLabel(unread),
             badgeSemanticLabel: '${unreadBadgeLabel(unread)} unread',
+            dzIcon: t.destination.dzIcon,
+            floatingSelectedColor: t.destination.floatingSelectedColor,
           )
         else if (t.tab == _Tab.messages && unreadMessages > 0)
           AppNavDestination(
