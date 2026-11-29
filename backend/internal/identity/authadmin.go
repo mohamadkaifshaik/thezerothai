@@ -36,14 +36,22 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
+// Session-revoke C3 audit values (auth_admin_op, account_job, actor). Exported so apiserver can pin that keys'
+// keys_session_revoke_capped WARN line stays in the same log-based metric family without keys importing identity.
+const (
+	AuditOpRevokeSessions = "revoke_sessions"
+	AuditJobSessionCut    = "session_cut"
+	AuditActorCaller      = "caller"
+)
+
 // Audit vocabulary (C3).
 const (
 	authOpDisableRevoke = "disable_revoke"
 	authOpDelete        = "delete"
 	authOpGet           = "get"
 	// authOpRevokeSessions is the H1 revoke on a session cut (account_job session_cut, actor caller).
-	authOpRevokeSessions = "revoke_sessions"
-	jobSessionCut        = "session_cut"
+	authOpRevokeSessions = AuditOpRevokeSessions
+	jobSessionCut        = AuditJobSessionCut
 
 	authOutcomeOK       = "ok"
 	authOutcomeNotFound = "not_found"
@@ -54,7 +62,7 @@ const (
 
 	actorJob = "job"
 	// actorCaller is the sign-up check: the authenticated caller's own request, not a job.
-	actorCaller = "caller"
+	actorCaller = AuditActorCaller
 
 	// signupAuthTimeout bounds the one Auth lookup in CreateProfile (project rule: every outbound call has a deadline).
 	signupAuthTimeout = 3 * time.Second

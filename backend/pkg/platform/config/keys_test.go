@@ -26,8 +26,8 @@ func TestLoad_KeysRateLimitDefaults(t *testing.T) {
 	if rl.KeysClaimsPerTargetPerDay != 20 {
 		t.Errorf("KeysClaimsPerTargetPerDay = %d, want 20", rl.KeysClaimsPerTargetPerDay)
 	}
-	if rl.KeysSessionRevokesPerDay != 10 {
-		t.Errorf("KeysSessionRevokesPerDay = %d, want 10", rl.KeysSessionRevokesPerDay)
+	if rl.KeysSessionRevokesPerDay != 50 {
+		t.Errorf("KeysSessionRevokesPerDay = %d, want 50", rl.KeysSessionRevokesPerDay)
 	}
 }
 

@@ -1,9 +1,12 @@
 package apiserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +174,53 @@ func TestKeysRevokeCap(t *testing.T) {
 	}
 	if !c.Allow("other") {
 		t.Error("another uid shares the counter")
+	}
+}
+
+// cappedAuditRepo is the minimal keys.Repo stub that lets RemoveDevice reach revokeSessions with a cut already done.
+type cappedAuditRepo struct{ unusedKeysRepo }
+
+func (cappedAuditRepo) MarkRemovedCut(context.Context, string, string, time.Time, bool, time.Time) (keys.MarkState, error) {
+	return keys.MarkState{CutAt: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), CutDone: true}, nil
+}
+
+func (cappedAuditRepo) Remove(context.Context, string, string) error { return nil }
+
+// TestKeysRevokeCappedLogMatchesIdentityAudit (fix round 2 R5): keys never imports identity, so this wiring test pins
+// that keys' keys_session_revoke_capped WARN line emits the exact auth_admin_op, account_job and actor values defined by
+// identity's revoke audit constants (keeping both in the same C4 log-based metric family).
+func TestKeysRevokeCappedLogMatchesIdentityAudit(t *testing.T) {
+	var logs bytes.Buffer
+	uidCap := keysRevokeCap(1)
+	if !uidCap.Allow("uid-capped") { // exhaust the per-uid backstop so the next removal logs capped
+		t.Fatal("pre-spending cap unit failed")
+	}
+	lookup := keysLookupCap(4, 3, func(string) bool { return false })
+	mod, err := newKeysModule(cappedAuditRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2),
+		lookup, testKeysReauth, stubCutter{}, uidCap, stubPush{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mod.svc.RemoveDevice(context.Background(), "uid-capped", "device-0000000001", keys.RemoveRemote); err != nil {
+		t.Fatalf("RemoveDevice: %v", err)
+	}
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logs.Bytes()), &line); err != nil {
+		t.Fatalf("parse log %q: %v", logs.String(), err)
+	}
+	if line["msg"] != "keys_session_revoke_capped" || line["level"] != "WARN" {
+		t.Fatalf("unexpected log line: %v", line)
+	}
+	for k, want := range map[string]string{
+		"auth_admin_op": identity.AuditOpRevokeSessions,
+		"account_job":   identity.AuditJobSessionCut,
+		"actor":         identity.AuditActorCaller,
+		"outcome":       "capped",
+		"cap":           "uid",
+	} {
+		if got := line[k]; got != want {
+			t.Errorf("keys_session_revoke_capped %s = %v, want %q", k, got, want)
+		}
 	}
 }
 

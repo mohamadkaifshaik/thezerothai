@@ -52,6 +52,14 @@ const lookupFanout = 4
 // ClaimKeyPackages (KEYS_CLAIMS_PER_TARGET_PER_DAY).
 const LimitClaimsPerTargetDaily = "keys_claims_per_target_daily"
 
+// RevokesPerCutPerDay is the per-(uid, cut) IST-day cap on the REMOTE removal's refresh-token revoke (H1 review L6,
+// fix round 2). A thief holding a stolen refresh token can remove arbitrary unknown device ids under one sign-in (one
+// auth_time = one cut); capping per (uid, cut) stops that at 3 without blocking the owner's later sign-in and newer cut.
+// Not configurable and always applies alongside the per-uid backstop (KEYS_SESSION_REVOKES_PER_DAY).
+// Owner layout follow-up: storing lastRevokedCut on users/{uid} would make a single-cut revoke once-ever across
+// instances; until then this cap is in-memory and per instance.
+const RevokesPerCutPerDay int64 = 3
+
 // Deps wires the service. A nil Permission refuses every other user; a nil Flags is off for every target; a nil ClaimCap
 // leaves claims uncapped per target (the composition root always sets it).
 type Deps struct {
@@ -77,9 +85,10 @@ type Deps struct {
 	// Revoke is identity's refresh-token revoke (SessionRevoker, H1), called once per removal mark after its cut is
 	// written; newKeysModule fails when nil. Nil here revokes nothing (unit rigs), like Push.
 	Revoke SessionRevoker
-	// RevokeCap is the per-uid daily cap on Revoke (KEYS_SESSION_REVOKES_PER_DAY, H1 review L6), keyed by the uid. Nil is
-	// off (uncapped): KEYS_SESSION_REVOKES_PER_DAY=0, and unit rigs. Over the cap the removal still succeeds and the cut is
-	// still written; only the Admin call is skipped (revokeSessions).
+	// RevokeCap is the per-uid daily backstop on Revoke (KEYS_SESSION_REVOKES_PER_DAY, default 50; H1 review L6), keyed by
+	// the uid. Nil turns the backstop off: KEYS_SESSION_REVOKES_PER_DAY=0, and unit rigs. The per-(uid, cut) cap
+	// (RevokesPerCutPerDay) is not configurable and always applies. A revoke must pass both; over either the removal still
+	// succeeds and the cut is still written, only the Admin call is skipped (revokeSessions).
 	RevokeCap *ratelimit.DailyCap
 	// Push is notifications' push registrations (PushRegistrations), dropped when a REMOTE removal carries a session cut;
 	// newKeysModule fails when nil. Nil here drops nothing (unit rigs).
@@ -99,6 +108,7 @@ type service struct {
 	sessions      SessionCutter
 	revoke        SessionRevoker
 	revokeCap     *ratelimit.DailyCap
+	cutCap        *ratelimit.DailyCap
 	push          PushRegistrations
 }
 
@@ -113,7 +123,8 @@ func New(d Deps) Service {
 		log = slog.Default()
 	}
 	return &service{repo: d.Repo, now: now, perm: d.Permission, flags: d.Flags, claimCap: d.ClaimCap, chargeLookups: d.ChargeLookups,
-		convID: d.ConversationID, log: log, reauthMaxAge: d.ReauthMaxAge, sessions: d.Sessions, revoke: d.Revoke, revokeCap: d.RevokeCap, push: d.Push}
+		convID: d.ConversationID, log: log, reauthMaxAge: d.ReauthMaxAge, sessions: d.Sessions, revoke: d.Revoke, revokeCap: d.RevokeCap,
+		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push}
 }
 
 var _ Service = (*service)(nil)
@@ -316,13 +327,16 @@ const (
 
 // The fields of keys_session_revoke_capped that put it in identity's C3 auth_admin_op family (auth_admin_op
 // revoke_sessions, account_job session_cut, actor caller), so one log-based metric on auth_admin_op="revoke_sessions"
-// counts the revokes made (identity's NOTICE lines) and the ones skipped here (outcome capped). Identity's constants
-// are unexported, and keys never imports identity; the strings are pinned by TestRemoveDevice_RevokeCap.
+// counts the revokes made (identity's NOTICE lines) and the ones skipped here (outcome capped). Identity's audit
+// constants are checked against these by apiserver's TestKeysRevokeCappedLogMatchesIdentityAudit (keys never imports
+// identity), and the full line shape is pinned by TestRemoveDevice_RevokeCap.
 const (
 	authAdminOpRevokeSessions = "revoke_sessions"
 	authAdminJobSessionCut    = "session_cut"
 	authAdminActorCaller      = "caller"
 	authAdminOutcomeCapped    = "capped"
+	revokeCapCut              = "cut"
+	revokeCapUID              = "uid"
 )
 
 // The fixed stages of keys_session_revoke_failed (never the error text: an Auth SDK error may quote the response).
@@ -361,36 +375,51 @@ func (s *service) revokeOnce(ctx context.Context, uid string, cut time.Time) err
 // reason no_cut, a WARN, nothing noted on the mark (a later retry asks again, and skips again), and the removal goes on
 // to the push drop and the sweep. Nil revoke (unit rigs) does nothing; newKeysModule requires it.
 //
-// The per-uid daily cap (revokeCap, KEYS_SESSION_REVOKES_PER_DAY; H1 review L6) is drawn on here, so only a mark whose
-// cut is done and whose revoke is not (one revoke per mark) can spend it: a retry of an already-revoked mark never
-// reaches this. Only a successful revoke counts: the unit is taken up front (so concurrent removals cannot pass the cap)
-// and given back when revokeOnce, inline retry included, returns any error: no cut to revoke for, a C1 refusal, or a
-// failed Admin call. A revoke that succeeded keeps its unit even when the revokeDone note then fails (the Admin call
-// did revoke). Over the cap the Admin call is skipped and the removal goes on as for no_cut:
-// sessions_revoked=false with the fixed reason capped, a WARN keys_session_revoke_capped (uid_hash only, plus the
-// auth_admin_op family fields), nothing noted on the mark (a retry on a later IST day still revokes). The cut is already
-// written, so other_sessions_ended stays true: our API refuses the other sessions; only their Firebase refresh tokens
-// are not revoked.
+// Two IST-day caps apply here (H1 review L6, fix round 2): a fixed per-(uid, cut) cap (cutCap, RevokesPerCutPerDay = 3,
+// always on) and an optional per-uid backstop (revokeCap, KEYS_SESSION_REVOKES_PER_DAY, default 50, 0 = off). Only a mark
+// whose cut is done and whose revoke is not (one revoke per mark) reaches this: a retry of an already-revoked mark spends
+// nothing. A revoke must pass both caps (units are taken up front so concurrent removals cannot pass either cap; if
+// cutCap passes and revokeCap denies, cutCap is rolled back so no unit leaks). Only a successful revoke counts: both caps
+// are refunded when revokeOnce, inline retry included, returns any error (no cut to revoke for, a C1 refusal, or a failed
+// Admin call). A revoke that succeeded keeps both units even when the revokeDone note then fails (the Admin call did
+// revoke). Over either cap the Admin call is skipped, sessions_revoked=false with the fixed reason capped, and exactly
+// one WARN keys_session_revoke_capped is logged (uid_hash, the auth_admin_op family fields, and cap="cut"|"uid"). The
+// removal then finishes and sweeps the device, so the client never replays it: the session cut is written and guards our
+// API (other_sessions_ended stays true), while pre-cut refresh tokens stay valid at Firebase (e.g. can reach Identity
+// Toolkit) until an operator runs the manual revoke follow-up triggered by the alert.
 func (s *service) revokeSessions(ctx context.Context, uid, deviceID string, cut time.Time) error {
 	if s.revoke == nil {
 		return nil
 	}
+	cutKey := revokeCutCapKey(uid, cut)
+	if s.cutCap != nil && !s.cutCap.Allow(cutKey) {
+		s.logRevokeCapped(ctx, uid, revokeCapCut)
+		return nil
+	}
 	if s.revokeCap != nil && !s.revokeCap.Allow(uid) {
-		logger.SetRequestField(ctx, fieldSessionsRevoked, false)
-		logger.SetRequestField(ctx, fieldRevokeSkipped, revokeSkippedCapped)
-		s.log.WarnContext(ctx, "keys_session_revoke_capped", "uid_hash", logger.HashUID(uid),
-			"auth_admin_op", authAdminOpRevokeSessions, "outcome", authAdminOutcomeCapped,
-			"account_job", authAdminJobSessionCut, "actor", authAdminActorCaller)
+		if s.cutCap != nil {
+			s.cutCap.Refund(cutKey, 1)
+		}
+		s.logRevokeCapped(ctx, uid, revokeCapUID)
 		return nil
 	}
 	stage := revokeStageRevoke
 	err := s.revokeOnce(ctx, uid, cut)
-	// A failed revoke refunds its unit (controller ruling 2026-11-27, revoke-cap Fix 1). Why: if failed Admin calls
-	// counted, a client retrying a stuck removal through a Firebase Auth outage would use up the cap, and the removal would
-	// then finish capped, with the thief's refresh token still valid. Security beats the cost of rare failed calls, which
-	// stay bounded by RATE_LIMIT_KEYS_WRITE_PER_MIN and the inline-retry budget.
-	if s.revokeCap != nil && err != nil {
-		s.revokeCap.Refund(uid, 1)
+	// A failed revoke refunds both caps (controller rulings 2026-11-27 Fix 1 and Fix 2). Why: if failed Admin calls
+	// counted, a client retrying a stuck removal through a Firebase Auth outage would use up the cap, and the removal
+	// would then finish capped, with pre-cut refresh tokens still valid at Firebase. Security beats the cost of rare
+	// failed calls, which stay bounded by RATE_LIMIT_KEYS_WRITE_PER_MIN and the inline-retry budget.
+	// Sibling race (R3): if two concurrent removals arrive at the last unit, the first takes it and fails at Admin
+	// (refunding it), while the second arrives mid-flight, sees the cap full, and finishes capped (no refund on the capped
+	// path — it took no unit). That capped sibling is still covered when the failed call is retried after the outage: the
+	// retry revokes all refresh tokens issued before now, invalidating the same pre-cut tokens.
+	if err != nil {
+		if s.cutCap != nil {
+			s.cutCap.Refund(cutKey, 1)
+		}
+		if s.revokeCap != nil {
+			s.revokeCap.Refund(uid, 1)
+		}
 	}
 	if errors.Is(err, ErrNoCutToRevoke) {
 		logger.SetRequestField(ctx, fieldSessionsRevoked, false)
@@ -410,6 +439,22 @@ func (s *service) revokeSessions(ctx context.Context, uid, deviceID string, cut 
 	s.log.WarnContext(ctx, "keys_session_revoke_failed", "uid_hash", logger.HashUID(uid), "stage", stage,
 		"grpc_code", grpcCode(err).String())
 	return removalRetryable()
+}
+
+func (s *service) logRevokeCapped(ctx context.Context, uid, capKind string) {
+	logger.SetRequestField(ctx, fieldSessionsRevoked, false)
+	logger.SetRequestField(ctx, fieldRevokeSkipped, revokeSkippedCapped)
+	s.log.WarnContext(ctx, "keys_session_revoke_capped", "uid_hash", logger.HashUID(uid),
+		"auth_admin_op", authAdminOpRevokeSessions, "outcome", authAdminOutcomeCapped,
+		"account_job", authAdminJobSessionCut, "actor", authAdminActorCaller,
+		"cap", capKind)
+}
+
+// revokeCutCapKey is the per-(uid, cut) cap's key: the first 32 hex characters of the SHA-256 of "uid|<cut unix nanos>",
+// normalized to UTC so timezone/monotonic differences never split a cut, and holding no raw uid.
+func revokeCutCapKey(uid string, cut time.Time) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d", uid, cut.UTC().UnixNano())))
+	return hex.EncodeToString(sum[:16])
 }
 
 // removalRetryable is the answer of a REMOTE removal that stopped after its mark (a failed session cut, revoke or push drop):

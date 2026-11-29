@@ -833,9 +833,10 @@ func Load() (Config, error) {
 		}
 		*f.dst = int64(v)
 	}
-	// The REMOTE removal's refresh-token revoke per uid (H1 review L6), drawn on by the keys service. Unlike the caps above,
-	// 0 is valid and means off (uncapped): over the cap the removal still succeeds, so 0 can never lock a user out.
-	keysSessionRevokesPerDay, err := getInt("KEYS_SESSION_REVOKES_PER_DAY", 10)
+	// The REMOTE removal's refresh-token revoke per-uid backstop (H1 review L6, fix round 2), drawn on by the keys service
+	// alongside its fixed per-(uid, cut) cap of 3. Unlike the caps above, 0 is valid and turns the per-uid backstop off:
+	// over either cap the removal still succeeds, so 0 can never lock a user out.
+	keysSessionRevokesPerDay, err := getInt("KEYS_SESSION_REVOKES_PER_DAY", 50)
 	if err != nil {
 		return Config{}, err
 	}
