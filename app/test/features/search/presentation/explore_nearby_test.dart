@@ -128,9 +128,11 @@ void main() {
   }
 
   Future<void> openNearby(WidgetTester tester, {Size? size}) async {
-    await open(tester, size: size ?? const Size(360, 800));
-    await tester.tap(find.text('Nearby'));
-    await tester.pumpAndSettle();
+    await open(
+      tester,
+      size: size ?? const Size(360, 800),
+      initialTab: ExploreTab.nearby,
+    );
   }
 
   List<String> tabLabels(WidgetTester tester) => [
@@ -154,8 +156,8 @@ void main() {
 
     testWidgets('location and beacons: Nearby shows', (tester) async {
       await open(tester);
-      expect(tabLabels(tester), ['Trending', 'Nearby', 'Plans']);
-      expect(beacons.calls, isEmpty);
+      expect(tabLabels(tester), ['For you', 'Trending', 'Nearby', 'Plans']);
+      expect(beacons.calls, ['nearby']);
     });
 
     testWidgets('initialTab nearby opens on Nearby with one call', (
@@ -178,7 +180,7 @@ void main() {
 
     testWidgets('location off: no Nearby tab', (tester) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['Trending', 'Plans']);
+      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
       expect(find.text('Nearby'), findsNothing);
     });
 
@@ -193,7 +195,7 @@ void main() {
         const FeatureDisabledException('off', feature: 'location'),
       );
       await openNearby(tester);
-      expect(tabLabels(tester), ['Trending', 'Plans']);
+      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
     });
   });
 

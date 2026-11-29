@@ -133,7 +133,7 @@ void main() {
   for (final MapEntry(key: name, value: pump) in pages.entries) {
     testWidgets('$name uses the full page height', (tester) async {
       await pump(tester);
-      expectPageHeight(tester, hasBar: name == 'Plans');
+      expectPageHeight(tester, hasBar: name == 'Plans' || name == 'My plans');
     });
   }
 }

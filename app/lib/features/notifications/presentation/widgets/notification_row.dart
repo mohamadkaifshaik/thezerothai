@@ -114,6 +114,7 @@ class NotificationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final actor = notification.actor;
     final name = actor.displayName.isEmpty
         ? '@${actor.handle}'
@@ -145,7 +146,9 @@ class NotificationRow extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: unread
-            ? colors.primary.withValues(alpha: AppOpacity.rowTint)
+            ? (Theme.of(context).brightness == Brightness.light
+                  ? const Color(0xFFF0FAF8)
+                  : colors.primary.withValues(alpha: AppOpacity.rowTint))
             : Colors.transparent,
         child: InkWell(
           onTap: onTap,
@@ -160,42 +163,44 @@ class NotificationRow extends StatelessWidget {
               children: [
                 AppTileIcon(
                   icon: notificationIcon(notification.type),
-                  size: AppIconSize.xl,
+                  size: phone ? 40 : AppIconSize.xl,
                 ),
                 const SizedBox(width: _kTileGap),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ExcludeSemantics(
-                        child:
-                            notification.actorCount > 1 &&
-                                notification.actors.isNotEmpty
-                            // A grouped row: up to 3 of the newest actors,
-                            // overlapped (the stack is not in the mocks).
-                            ? AppAvatarStack(
-                                key: const ValueKey(
-                                  'notification-avatar-stack',
+                      if (!phone || notification.actors.length > 1)
+                        ExcludeSemantics(
+                          child:
+                              notification.actorCount > 1 &&
+                                  notification.actors.isNotEmpty
+                              // A grouped row: up to 3 of the newest actors,
+                              // overlapped (the stack is not in the mocks).
+                              ? AppAvatarStack(
+                                  key: const ValueKey(
+                                    'notification-avatar-stack',
+                                  ),
+                                  size: AppAvatarSize.sm,
+                                  maxVisible: 3,
+                                  total: notification.actors.length,
+                                  items: [
+                                    for (final a in notification.actors)
+                                      AppAvatarStackItem(
+                                        url: a.avatarUrl,
+                                        name: a.displayName.isEmpty
+                                            ? '@${a.handle}'
+                                            : a.displayName,
+                                      ),
+                                  ],
+                                )
+                              : AppAvatar(
+                                  url: actor.avatarUrl,
+                                  radius: _kActorAvatar / 2,
                                 ),
-                                size: AppAvatarSize.sm,
-                                maxVisible: 3,
-                                total: notification.actors.length,
-                                items: [
-                                  for (final a in notification.actors)
-                                    AppAvatarStackItem(
-                                      url: a.avatarUrl,
-                                      name: a.displayName.isEmpty
-                                          ? '@${a.handle}'
-                                          : a.displayName,
-                                    ),
-                                ],
-                              )
-                            : AppAvatar(
-                                url: actor.avatarUrl,
-                                radius: _kActorAvatar / 2,
-                              ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
+                        ),
+                      if (!phone || notification.actors.length > 1)
+                        const SizedBox(height: AppSpacing.sm),
                       ExcludeSemantics(
                         child: Text.rich(
                           maxLines: kNotificationTextLines,
@@ -226,7 +231,7 @@ class NotificationRow extends StatelessWidget {
                         const SizedBox(height: AppSpacing.sm),
                         action,
                       ],
-                      if (shortTime.isNotEmpty || unread) ...[
+                      if (!phone && (shortTime.isNotEmpty || unread)) ...[
                         const SizedBox(height: AppSpacing.xs),
                         ExcludeSemantics(
                           child: Row(
@@ -256,6 +261,25 @@ class NotificationRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (phone)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: Column(
+                      children: [
+                        Text(
+                          shortTime,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        if (unread)
+                          const AppUnreadDot(
+                            key: ValueKey('notification-unread-dot'),
+                            semanticsLabel: 'Unread',
+                          ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

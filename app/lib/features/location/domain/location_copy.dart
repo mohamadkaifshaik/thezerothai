@@ -45,7 +45,7 @@ const kLocationAdultTick = 'I am 18 or older';
 const kLocationContinue = 'Agree and continue';
 
 const kLocationPickerTitle = 'Choose your area';
-const kLocationSearchHint = 'Search areas and cities';
+const kLocationSearchHint = 'Neighbourhood or city';
 const kLocationPickerEmptyTitle = 'No areas match';
 const kLocationPickerEmptyBody = 'Try another spelling or a nearby city.';
 

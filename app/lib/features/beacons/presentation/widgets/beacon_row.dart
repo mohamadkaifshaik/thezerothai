@@ -277,7 +277,7 @@ class BeaconRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            DateFormat.MMM(locale).format(start),
+            DateFormat.MMM(locale).format(start).toUpperCase(),
             style: theme.textTheme.labelSmall?.copyWith(
               color: context.appColors.accentText,
             ),

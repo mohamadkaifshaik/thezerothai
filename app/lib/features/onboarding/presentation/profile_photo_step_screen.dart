@@ -39,17 +39,22 @@ class ProfilePhotoStepScreen extends StatelessWidget {
       return const _LeaveOnBuild();
     }
     return BlocProvider<EditProfileCubit>(
-      create: (context) => EditProfileCubit(
-        identityRepository: context.read<IdentityRepository>(),
-        initial: profile,
-        onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-        picker: context.read<ImagePickerService>(),
-        processor: context.read<ImageProcessor>(),
-        uploader: MediaUploader(
-          repository: context.read<MediaRepository>(),
+      create: (context) {
+        final cubit = EditProfileCubit(
+          identityRepository: context.read<IdentityRepository>(),
+          initial: profile,
           onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-        ),
-      ),
+          picker: context.read<ImagePickerService>(),
+          processor: context.read<ImageProcessor>(),
+          uploader: MediaUploader(
+            repository: context.read<MediaRepository>(),
+            onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+          ),
+        );
+        final bytes = context.read<OnboardingBloc>().pendingAvatar;
+        if (bytes != null) unawaited(cubit.pickAvatar(initialBytes: bytes));
+        return cubit;
+      },
       child: const _PhotoStepView(),
     );
   }
@@ -148,7 +153,7 @@ class _PhotoStepView extends StatelessWidget {
           children: [
             Row(
               children: [
-                _PhotoCircle(
+                ProfilePhotoCircle(
                   preview: state.avatarPreview,
                   busy: busy,
                   onTap: () => unawaited(cubit.pickAvatar()),
@@ -173,8 +178,9 @@ class _PhotoStepView extends StatelessWidget {
 
 /// The 84 dp dashed teal circle with a camera; once a photo is picked it is
 /// replaced by the photo. One tap target.
-class _PhotoCircle extends StatelessWidget {
-  const _PhotoCircle({
+class ProfilePhotoCircle extends StatelessWidget {
+  const ProfilePhotoCircle({
+    super.key,
     required this.preview,
     required this.busy,
     required this.onTap,

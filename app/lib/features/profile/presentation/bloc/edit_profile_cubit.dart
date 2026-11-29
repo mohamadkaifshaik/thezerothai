@@ -291,7 +291,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   /// Opens the picker and prepares the chosen photo for upload (resize,
   /// compress and strip metadata on the device). Nothing is sent until
   /// [save].
-  Future<void> pickAvatar() async {
+  Future<void> pickAvatar({Uint8List? initialBytes}) async {
     final slot = _avatar;
     final picker = _picker;
     if (slot == null ||
@@ -302,7 +302,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     }
     final Uint8List? bytes;
     try {
-      bytes = await picker.pickAvatar();
+      bytes = initialBytes ?? await picker.pickAvatar();
     } catch (_) {
       // Permission denied / picker failure: keep what we had, and say so.
       if (!isClosed) {

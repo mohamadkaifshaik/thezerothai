@@ -1,12 +1,14 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/app_card.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../beacons/presentation/beacons_error_messages.dart';
@@ -21,6 +23,23 @@ const kNearbyPromptBody =
 const kNearbyChooseArea = 'Choose an area';
 const kNearbyChangeArea = 'Change area';
 const kNearbyScopeArea = 'Your area';
+
+String _previewTime(pb.Beacon beacon) {
+  final start = beacon.startAt.toDateTime().toLocal();
+  final now = DateTime.now();
+  final day = DateUtils.isSameDay(start, now)
+      ? 'Today'
+      : DateFormat('EEE, d MMM').format(start);
+  return '$day · ${formatScheduledClock(start)}';
+}
+
+String _spotsLeft(pb.Beacon beacon) {
+  final spots = (beacon.openSpots - beacon.acceptedCount).clamp(
+    0,
+    beacon.openSpots,
+  );
+  return spots == 1 ? '1 spot left' : '$spots spots left';
+}
 
 /// "All of CITY".
 String nearbyScopeCity(String city) => 'All of $city';
@@ -46,8 +65,13 @@ String? nearbyCountText(pb.NearbyCount? count) {
 /// The Nearby tab of Explore, as a sliver. [cubit] is made by the screen and
 /// lives with it. Mount it only with `location` and `beacons` on.
 class ExploreNearbySection extends StatelessWidget {
-  const ExploreNearbySection({super.key, required this.cubit});
+  const ExploreNearbySection({
+    super.key,
+    required this.cubit,
+    this.preview = false,
+  });
 
+  final bool preview;
   final NearbyPlansCubit cubit;
 
   /// Opens Settings > Location and reloads Nearby on return.
@@ -108,6 +132,124 @@ class ExploreNearbySection extends StatelessWidget {
 
   Widget _ready(BuildContext context, NearbyPlansState state) {
     final area = state.area;
+    if (preview) {
+      final theme = Theme.of(context);
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D1528),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'HAPPENING NEARBY',
+                            style: AppTextStyles.eyebrow(theme)
+                                .copyWith(color: const Color(0xFF9AA3B2)),
+                          ),
+                          Text(
+                            [
+                              nearbyCountText(state.count) ?? 'Plans',
+                              if (area != null) 'in ${area.name}',
+                            ].join(' '),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        backgroundColor: const Color(0xFF19D3BE),
+                        foregroundColor: const Color(0xFF0D1528),
+                      ),
+                      onPressed: () => context.push(AppRouter.plansPath),
+                      child: const Text('See plans'),
+                    ),
+                  ],
+                ),
+                if (state.items.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final item in state.items.take(2))
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Material(
+                                color: const Color(0xFF263042),
+                                borderRadius: BorderRadius.circular(16),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () => context.push(
+                                    AppRouter.planPath(
+                                      item.view.beacon.beaconId,
+                                    ),
+                                  ),
+                                  child: SizedBox(
+                                    width: 214,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _previewTime(item.view.beacon),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: const Color(
+                                                    0xFFAEB8C7,
+                                                  ),
+                                                ),
+                                          ),
+                                          Text(
+                                            item.view.beacon.title,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(color: Colors.white),
+                                          ),
+                                          Text(
+                                            _spotsLeft(item.view.beacon),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: const Color(
+                                                    0xFF19D3BE,
+                                                  ),
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final empty = state.items.isEmpty && !state.hasMore;
     return SliverMainAxisGroup(
       slivers: [

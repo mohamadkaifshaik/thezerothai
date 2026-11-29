@@ -62,6 +62,7 @@ class AppSearchField extends StatefulWidget {
     this.onPersonSelected,
     this.autofocus = false,
     this.initialText = '',
+    this.hintText = 'Search',
     this.debounce = kSuggestionsDebounce,
     this.raised = false,
   });
@@ -73,6 +74,7 @@ class AppSearchField extends StatefulWidget {
 
   /// Text to start with (the results screen shows the current query).
   final String initialText;
+  final String hintText;
   final Duration debounce;
 
   /// The phone results header's pill (dzeroth-mobile SearchResults): a
@@ -242,6 +244,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
     if (!enabled) return const SizedBox.shrink();
     final cubit = _ensureCubit();
     final scheme = Theme.of(context).colorScheme;
+    final filled = widget.raised;
     final colors = context.appColors;
     return BlocProvider.value(
       value: cubit,
@@ -254,59 +257,60 @@ class _AppSearchFieldState extends State<AppSearchField> {
             onKeyEvent: _onKey,
             child: Semantics(
               label: kSearchFieldLabel,
-              child: _raise(
-                context,
-                TextField(
-                  key: _fieldKey,
-                  controller: _text,
-                  focusNode: _focus,
-                  autofocus: widget.autofocus,
-                  textInputAction: TextInputAction.search,
-                  onChanged: (t) {
-                    _active = -1;
-                    cubit.textChanged(t);
-                  },
-                  onSubmitted: _onSubmittedByKeyboard,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  decoration: InputDecoration(
-                    hintText: 'Search',
-                    isDense: true,
-                    filled: widget.raised,
-                    fillColor: widget.raised ? _raisedFill(context) : null,
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: AppIconSize.md,
-                      color: colors.secondaryOnRaised,
-                    ),
-                    prefixIconConstraints: const BoxConstraints(
-                      minWidth: AppSpacing.xxl,
-                      minHeight: AppSpacing.xxl,
-                    ),
-                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _text,
-                      builder: (context, value, _) => value.text.isEmpty
-                          ? const SizedBox.shrink()
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.cancel, size: 20),
-                              constraints: const BoxConstraints(
-                                minWidth: AppSpacing.minTapTarget,
-                                minHeight: AppSpacing.minTapTarget,
-                              ),
-                              onPressed: () {
-                                _text.clear();
-                                _active = -1;
-                                cubit.textChanged('');
-                                _focus.requestFocus();
-                              },
+              child: TextField(
+                key: _fieldKey,
+                controller: _text,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                textInputAction: TextInputAction.search,
+                onChanged: (t) {
+                  _active = -1;
+                  cubit.textChanged(t);
+                },
+                onSubmitted: _onSubmittedByKeyboard,
+                style: Theme.of(context).textTheme.bodyLarge,
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  isDense: true,
+                  filled: filled,
+                  fillColor: filled ? _raisedFill(context) : null,
+                  prefixIcon: Icon(
+                    Icons.search,
+                    size: AppIconSize.md,
+                    color: colors.secondaryOnRaised,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: AppSpacing.xxl,
+                    minHeight: AppSpacing.xxl,
+                  ),
+                  suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _text,
+                    builder: (context, value, _) => value.text.isEmpty
+                        ? const SizedBox.shrink()
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.cancel, size: 20),
+                            constraints: const BoxConstraints(
+                              minWidth: AppSpacing.minTapTarget,
+                              minHeight: AppSpacing.minTapTarget,
                             ),
-                    ),
-                    border: _pillBorder(scheme.outlineVariant),
-                    enabledBorder: _pillBorder(scheme.outlineVariant),
-                    focusedBorder: _pillBorder(scheme.primary),
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.smd,
-                    ),
+                            onPressed: () {
+                              _text.clear();
+                              _active = -1;
+                              cubit.textChanged('');
+                              _focus.requestFocus();
+                            },
+                          ),
+                  ),
+                  border: _pillBorder(
+                    filled ? Colors.transparent : scheme.outlineVariant,
+                  ),
+                  enabledBorder: _pillBorder(
+                    filled ? Colors.transparent : scheme.outlineVariant,
+                  ),
+                  focusedBorder: _pillBorder(scheme.primary),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.smd,
                   ),
                 ),
               ),
@@ -322,19 +326,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
-        : AppPalette.white;
+        : const Color(0xFFEEF1F4);
   }
-
-  /// [field] with the raised pill's shadow when [AppSearchField.raised].
-  Widget _raise(BuildContext context, Widget field) => widget.raised
-      ? DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            boxShadow: AppShadows.searchRaised,
-          ),
-          child: field,
-        )
-      : field;
 
   static OutlineInputBorder _pillBorder(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(AppRadius.pill),

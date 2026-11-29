@@ -378,13 +378,19 @@ class _BeaconScreenState extends State<BeaconScreen> {
   }
 
   Widget _ready(BuildContext context, BeaconDetailState state) {
-    return RefreshIndicator(
+    final view = state.view!;
+    final viewer = view.viewer;
+    final pinned =
+        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
+        (viewer.canRequest || viewer.canWithdraw);
+    final scroll = RefreshIndicator(
       onRefresh: _cubit.load,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: shellBottomInsets(context),
+        padding: pinned ? EdgeInsets.zero : shellBottomInsets(context),
         child: _Details(
-          view: state.view!,
+          view: view,
+          pinned: pinned,
           faces: state.faces,
           busy: state.busy,
           heroBar: _heroBar(state),
@@ -400,6 +406,63 @@ class _BeaconScreenState extends State<BeaconScreen> {
           onEdit: () => _open(AppRouter.planEditPath(widget.beaconId)),
         ),
       ),
+    );
+    if (!pinned) return scroll;
+    final requested = viewer.canWithdraw;
+    final quick = showsQuickJoin(context, viewer);
+    final remaining = (view.beacon.openSpots - view.beacon.acceptedCount).clamp(
+      0,
+      view.beacon.openSpots,
+    );
+    return Column(
+      children: [
+        Expanded(child: scroll),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.all(16) + shellBottomInsets(context),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      requested
+                          ? 'Waiting for organiser'
+                          : '$remaining spots left',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    Text(
+                      requested ? 'Request pending' : 'Open to join',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: AppPillButton(
+                  label: requested
+                      ? 'Withdraw request'
+                      : quick
+                      ? kPlanImIn
+                      : 'Ask to join',
+                  variant: requested
+                      ? AppButtonVariant.outline
+                      : AppButtonVariant.navy,
+                  busy: state.busy != null,
+                  onPressed: state.busy != null
+                      ? null
+                      : requested
+                      ? _withdraw
+                      : quick
+                      ? _quickJoin
+                      : _request,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -440,6 +503,7 @@ class _Details extends StatelessWidget {
     this.faces = const [],
     required this.busy,
     required this.heroBar,
+    required this.pinned,
     required this.canMessage,
     required this.onMessage,
     required this.onCancel,
@@ -458,6 +522,7 @@ class _Details extends StatelessWidget {
   final List<pb.Participant> faces;
   final BeaconAction? busy;
   final Widget heroBar;
+  final bool pinned;
 
   /// Messaging is on for the caller: Message organiser (not on their own
   /// plan).
@@ -576,7 +641,7 @@ class _Details extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 const _Footnote(kPeopleListNote, center: false),
               ],
-              if (v.canRequest)
+              if (!pinned && v.canRequest)
                 action(
                   label: quick ? kPlanImIn : 'Ask to join',
                   variant: AppButtonVariant.primary,
@@ -585,7 +650,7 @@ class _Details extends StatelessWidget {
                   busyLabel: 'Sending request',
                   note: '$organiser approves each request.',
                 ),
-              if (v.canWithdraw)
+              if (!pinned && v.canWithdraw)
                 action(
                   label: 'Withdraw request',
                   variant: AppButtonVariant.outline,

@@ -29,6 +29,7 @@ import '../domain/beacons_feature_flag.dart';
 import '../domain/plan_preview.dart';
 import '../domain/plan_quick_start.dart';
 import '../domain/plan_title_suggestions.dart';
+import 'beacon_icons.dart';
 import 'bloc/beacons_state.dart' show BeaconsAudience;
 import 'bloc/create_beacon_cubit.dart';
 import 'widgets/area_label.dart';
@@ -142,7 +143,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
   var _tipsOpen = false;
 
   /// "More options", open or closed.
-  var _moreOpen = false;
+  bool? _moreOpen;
 
   /// The quick "when" choice; null while the start is the default.
   PlanQuickStart? _quick;
@@ -465,6 +466,8 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final moreOpen = _moreOpen ?? phone;
     return Scaffold(
       body: SafeArea(
         // The floating bar overlays the page: the content scrolls behind it and
@@ -482,6 +485,35 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
             },
             builder: (context, state) {
               final busy = state.busy;
+              final suggestions = _title.text.isEmpty
+                  ? planTitleSuggestions(_activity)
+                  : const <String>[];
+              final Widget titleSuggestions = suggestions.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final suggestion in suggestions)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: AppSpacing.sm,
+                                ),
+                                child: ActionChip(
+                                  key: ValueKey('title-suggestion-$suggestion'),
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(suggestion),
+                                  onPressed: busy
+                                      ? null
+                                      : () => _title.text = suggestion,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
               return PopScope(
                 canPop:
                     state.created != null || _discarded || (!busy && !_isDirty),
@@ -497,8 +529,8 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                       busySemanticsLabel: 'Creating plan',
                       onCancel: _requestExit,
                       onAction: _canCreate && !busy ? _create : null,
-                      secondaryLabel: kPlanPreviewTitle,
-                      onSecondary: _openPreview,
+                      secondaryLabel: phone ? null : kPlanPreviewTitle,
+                      onSecondary: phone ? null : _openPreview,
                     ),
                     Expanded(
                       child: SingleChildScrollView(
@@ -509,7 +541,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             PlanFormSection(
-                              title: 'What',
+                              title: 'Pick a plan',
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
@@ -527,7 +559,35 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                                           right: AppSpacing.sm,
                                         ),
                                         child: ChoiceChip(
-                                          label: Text(activityLabel(a)),
+                                          showCheckmark: false,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                          ),
+                                          selectedColor: theme
+                                              .colorScheme
+                                              .primaryContainer,
+                                          label: SizedBox(
+                                            width: 48,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const SizedBox(height: 4),
+                                                Icon(activityIcon(a), size: 20),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  activityLabel(a),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                                const SizedBox(height: 4),
+                                              ],
+                                            ),
+                                          ),
                                           selected: a == _activity,
                                           onSelected: busy
                                               ? null
@@ -541,115 +601,35 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                               ),
                             ),
                             AppLabeledField(
-                              label: 'Title',
+                              key: const ValueKey('field-Title'),
+                              label: 'What’s the plan?',
+                              hint: 'e.g. Filter coffee & sketching',
                               controller: _title,
                               enabled: !busy,
                               textInputAction: TextInputAction.next,
-                              remaining: _left(_title, kBeaconTitleMaxLength),
+
                               error: beaconFieldError(
                                 beaconTitleIssue(_title.text),
                                 max: kBeaconTitleMaxLength,
                               ),
                             ),
-                            if (_title.text.isEmpty &&
-                                planTitleSuggestions(_activity).isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.xs,
-                                ),
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      for (final s in planTitleSuggestions(
-                                        _activity,
-                                      ))
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: AppSpacing.sm,
-                                          ),
-                                          child: ActionChip(
-                                            key: ValueKey(
-                                              'title-suggestion-$s',
-                                            ),
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            label: Text(s),
-                                            onPressed: busy
-                                                ? null
-                                                : () {
-                                                    if (_title.text.isEmpty) {
-                                                      _title.text = s;
-                                                    }
-                                                  },
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            PlanFormSection(
-                              title: 'When',
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Wrap(
-                                    spacing: AppSpacing.sm,
-                                    runSpacing: AppSpacing.xs,
-                                    children: [
-                                      for (final q in PlanQuickStart.values)
-                                        if (q == PlanQuickStart.custom ||
-                                            quickStartFor(q, _now()) != null)
-                                          ChoiceChip(
-                                            label: Text(q.label),
-                                            selected: _quick == q,
-                                            onSelected: busy
-                                                ? null
-                                                : (_) => _chooseQuick(q),
-                                          ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Semantics(
-                                    liveRegion: true,
-                                    child: Text(
-                                      'Starts ${formatScheduledDate(_startAt)}'
-                                      ' at ${formatScheduledClock(_startAt)}',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ),
-                                  if (_timeIssue != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: AppSpacing.xs,
-                                      ),
-                                      child: Text(
-                                        beaconTimeError(_timeIssue)!,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme.colorScheme.error,
-                                            ),
-                                      ),
-                                    ),
-                                  if (_quick == PlanQuickStart.custom)
-                                    PlanWhenFields(
-                                      start: _startAt,
-                                      enabled: !busy,
-                                      onPickDate: _pickDate,
-                                      onPickTime: _pickTime,
-                                    ),
-                                ],
-                              ),
+                            if (!phone) titleSuggestions,
+                            PlanWhenFields(
+                              durationMinutes: _durationMinutes,
+                              start: _startAt,
+                              enabled: !busy,
+                              onPickDate: _pickDate,
+                              onPickTime: _pickTime,
+                              error: _timeIssue == null
+                                  ? null
+                                  : beaconTimeError(_timeIssue!),
                             ),
                             AppLabeledField(
                               label: 'Meeting point',
                               controller: _venue,
                               enabled: !busy,
                               textInputAction: TextInputAction.done,
-                              remaining: _left(_venue, kBeaconVenueMaxLength),
+
                               helper: kMeetingPointNote,
                               error: beaconFieldError(
                                 beaconVenueIssue(_venue.text),
@@ -665,32 +645,87 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                                 onUseMine: _myArea == null ? null : _useMyArea,
                                 onClear: () => setState(() => _area = null),
                               ),
+                            PlanSpotsStepper(
+                              value: _openSpots,
+                              min: kBeaconMinSpots,
+                              max: kBeaconMaxSpots,
+                              enabled: !busy,
+                              onChanged: (n) => _update(() => _openSpots = n),
+                            ),
+                            AppLabeledField(
+                              label: 'Details',
+                              hint: 'Anything people should know? Cost, what to bring…',
+                              controller: _details,
+                              enabled: !busy,
+                              minLines: 2,
+                              maxLines: 4,
+                              remaining: _left(
+                                _details,
+                                kBeaconDetailsMaxLength,
+                              ),
+                              error: beaconFieldError(
+                                beaconDetailsIssue(_details.text),
+                                max: kBeaconDetailsMaxLength,
+                              ),
+                            ),
+                            PlanFormSection(
+                              title: 'Who can join',
+                              child: PlanChoiceChips<BeaconsAudience>(
+                                values: _audiences,
+                                selected: _audience,
+                                label: (a) => a.name,
+                                enabled: !busy,
+                                onSelected: (a) => _update(() => _audience = a),
+                              ),
+                            ),
                             PlanMoreOptions(
-                              // Held open while Details has an error, so it is never hidden.
-                              expanded:
-                                  _moreOpen ||
-                                  beaconDetailsIssue(_details.text) != null,
+                              expanded: moreOpen,
                               onToggle: () =>
-                                  setState(() => _moreOpen = !_moreOpen),
+                                  setState(() => _moreOpen = !moreOpen),
                               summary: _moreSummary,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  AppLabeledField(
-                                    label: 'Details',
-                                    controller: _details,
-                                    enabled: !busy,
-                                    minLines: 2,
-                                    maxLines: 4,
-                                    remaining: _left(
-                                      _details,
-                                      kBeaconDetailsMaxLength,
-                                    ),
-                                    error: beaconFieldError(
-                                      beaconDetailsIssue(_details.text),
-                                      max: kBeaconDetailsMaxLength,
+                                  PlanFormSection(
+                                    title: 'When',
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Wrap(
+                                          spacing: AppSpacing.sm,
+                                          runSpacing: AppSpacing.xs,
+                                          children: [
+                                            for (final q
+                                                in PlanQuickStart.values)
+                                              if (q == PlanQuickStart.custom ||
+                                                  quickStartFor(q, _now()) !=
+                                                      null)
+                                                ChoiceChip(
+                                                  label: Text(q.label),
+                                                  selected: _quick == q,
+                                                  onSelected: busy
+                                                      ? null
+                                                      : (_) => _chooseQuick(q),
+                                                ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: AppSpacing.sm),
+                                        Semantics(
+                                          liveRegion: true,
+                                          child: Text(
+                                            'Starts ${formatScheduledDate(_startAt)}'
+                                            ' at ${formatScheduledClock(_startAt)}',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                  if (phone) titleSuggestions,
                                   // F34: Duration and Chat stay, though the
                                   // desktop design dropped them (a regression).
                                   PlanFormSection(
@@ -704,25 +739,15 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                                           _update(() => _durationMinutes = m),
                                     ),
                                   ),
-                                  PlanPair(
-                                    first: PlanFormSection(
-                                      title: 'Cost',
-                                      child: PlanChoiceChips<pb.BeaconCost>(
-                                        values: kPlanCosts,
-                                        selected: _cost,
-                                        label: costLabel,
-                                        enabled: !busy,
-                                        onSelected: (c) =>
-                                            _update(() => _cost = c),
-                                      ),
-                                    ),
-                                    second: PlanSpotsStepper(
-                                      value: _openSpots,
-                                      min: kBeaconMinSpots,
-                                      max: kBeaconMaxSpots,
+                                  PlanFormSection(
+                                    title: 'Cost',
+                                    child: PlanChoiceChips<pb.BeaconCost>(
+                                      values: kPlanCosts,
+                                      selected: _cost,
+                                      label: costLabel,
                                       enabled: !busy,
-                                      onChanged: (n) =>
-                                          _update(() => _openSpots = n),
+                                      onSelected: (c) =>
+                                          _update(() => _cost = c),
                                     ),
                                   ),
                                   PlanFormSection(
@@ -744,21 +769,15 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                                           _update(() => _chat = c),
                                     ),
                                   ),
-                                  PlanFormSection(
-                                    title: 'Who can see it',
-                                    child: PlanChoiceChips<BeaconsAudience>(
-                                      values: _audiences,
-                                      selected: _audience,
-                                      label: (a) => a.name,
-                                      enabled: !busy,
-                                      onSelected: (a) =>
-                                          _update(() => _audience = a),
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
                             // After the optional fields, built always so the tips stay one tap away.
+                            if (phone)
+                              TextButton(
+                                onPressed: busy ? null : _openPreview,
+                                child: const Text(kPlanPreviewTitle),
+                              ),
                             PlanTipsSection(
                               expanded: _tipsOpen,
                               onToggle: () =>

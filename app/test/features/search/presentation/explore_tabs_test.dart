@@ -122,13 +122,13 @@ void main() {
 
     testWidgets('both flags: Trending, Plans, People', (tester) async {
       await open(tester);
-      expect(tabLabels(tester), ['Trending', 'Plans', 'People']);
+      expect(tabLabels(tester), ['For you', 'Trending', 'Plans', 'People']);
       expect(find.text('Nearby'), findsNothing);
     });
 
     testWidgets('beacons only: no People', (tester) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['Trending', 'Plans']);
+      expect(tabLabels(tester), ['For you', 'Trending', 'Plans']);
     });
 
     testWidgets('suggestions only: no Plans', (tester) async {
@@ -136,7 +136,7 @@ void main() {
         tester,
         features: const {'search', 'trends', 'graph', 'follow_suggestions'},
       );
-      expect(tabLabels(tester), ['Trending', 'People']);
+      expect(tabLabels(tester), ['For you', 'Trending', 'People']);
     });
 
     testWidgets('follow_suggestions without graph: no People', (tester) async {
@@ -163,6 +163,8 @@ void main() {
 
     testWidgets('empty state', (tester) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       expect(find.text('No public plans yet'), findsOneWidget);
@@ -177,6 +179,8 @@ void main() {
         );
       }
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       expect(find.byType(BeaconRow), findsWidgets);
@@ -200,6 +204,8 @@ void main() {
 
     testWidgets('pull to refresh asks again', (tester) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
       await tester.fling(
@@ -215,9 +221,15 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      await tester.ensureVisible(find.text('Plans'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Trending'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Trending'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Plans'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plans'));
       await tester.pumpAndSettle();
@@ -230,6 +242,8 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      await tester.ensureVisible(find.text('People'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.byType(UserListRow), findsNWidgets(5));
@@ -239,6 +253,8 @@ void main() {
     testWidgets('empty state when nothing is suggested', (tester) async {
       suggestions.rows = [];
       await open(tester);
+      await tester.ensureVisible(find.text('People'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.text('No suggestions right now'), findsOneWidget);

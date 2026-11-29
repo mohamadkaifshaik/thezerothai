@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
@@ -19,6 +20,7 @@ import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../data/beacons_repository.dart';
+import '../../../shared/format/scheduled_time.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_people_cubit.dart';
 import 'bloc/beacon_people_state.dart';
@@ -52,7 +54,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   /// The organiser and accepted participants may read the list (the proto's
   /// ListParticipants); anyone else is told so without a failing read.
   bool _mayList = false;
-  var _tab = 0;
+  bool? _showRequests;
 
   @override
   void initState() {
@@ -201,7 +203,10 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
   @override
   Widget build(BuildContext context) {
     final manages = _view?.viewer.canManage ?? false;
+    final plan = _view?.beacon;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final showRequests = manages && (_showRequests ?? phone);
+    final requestsIndex = phone ? 0 : 1;
     final requests = _requests;
     return Scaffold(
       body: SafeArea(
@@ -242,11 +247,44 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
             child: Column(
               children: [
                 AppBackHeader(
-                  title: 'People',
-                  subtitle: _view?.beacon.title,
+                  title: phone && manages ? 'Requests' : 'People',
+                  subtitle: phone && manages ? null : _view?.beacon.title,
                   onBack: _back,
                 ),
-                if (_view case final view?)
+                if (phone && manages && plan != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0D1528),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'You’re organising',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: const Color(0xFF9AA3B2)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          plan.title,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(color: Colors.white),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          "${DateFormat('EEE d MMM').format(plan.startAt.toDateTime().toLocal())}"
+                          ' · ${formatScheduledClock(plan.startAt.toDateTime())}'
+                          ' · ${plan.acceptedCount}/${plan.openSpots} going',
+                          style: const TextStyle(color: Color(0xFF19D3BE)),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_view case final view?)
                   _PeopleSummary(
                     view: view,
                     requests: manages ? requests : null,
@@ -266,21 +304,31 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                       // The counts of the designs' tabs: who is going, and the
                       // requests loaded ("20+" while more pages exist).
                       tabs: [
-                        AppTab(label: 'Going · ${_view!.beacon.acceptedCount}'),
+                        if (!phone)
+                          AppTab(
+                            label: 'Going · ${_view!.beacon.acceptedCount}',
+                          ),
                         AppTab(
                           label: state.status == PeopleLoad.ready
                               ? 'Requests · ${state.rows.length}'
                                     '${state.hasMore ? '+' : ''}'
                               : 'Requests',
                         ),
+                        if (phone)
+                          AppTab(
+                            label: 'Going · ${_view!.beacon.acceptedCount}',
+                          ),
                       ],
-                      selectedIndex: _tab,
+                      selectedIndex: showRequests
+                          ? requestsIndex
+                          : 1 - requestsIndex,
                       equalWidth: true,
                       semanticLabel: 'People lists',
                       onChanged: (i) {
-                        setState(() => _tab = i);
+                        final selectedRequests = i == requestsIndex;
+                        setState(() => _showRequests = selectedRequests);
                         // The other tab may have changed under an action here.
-                        (i == 0 ? _going : requests).load();
+                        (selectedRequests ? requests : _going).load();
                       },
                     ),
                   )
@@ -321,7 +369,7 @@ class _BeaconPeopleScreenState extends State<BeaconPeopleScreen> {
                                 'Only people who are going can see this list.',
                           ),
                         )
-                      : _tab == 1 && requests != null
+                      : showRequests && requests != null
                       ? _List(
                           cubit: requests,
                           empty: 'No requests yet',
