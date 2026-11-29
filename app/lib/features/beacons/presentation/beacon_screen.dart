@@ -5,13 +5,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_tap_area.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import '../../../shared/widgets/post/post_share_menu.dart' show targetRectOf;
 import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_card.dart';
@@ -22,6 +26,7 @@ import '../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_status_pill.dart';
+import '../../lists/domain/list_text_rules.dart' show normalizeListText;
 import '../../messages/domain/messaging_feature_flag.dart';
 import '../../messages/presentation/open_conversation.dart';
 import '../../messages/presentation/report_conversation.dart'
@@ -30,6 +35,7 @@ import '../../moderation/domain/reports_feature_flag.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
+import '../domain/beacon_text_rules.dart';
 import 'beacon_people_screen.dart' show kPeopleListNote;
 import 'beacons_error_messages.dart';
 import 'bloc/beacon_detail_cubit.dart';
@@ -37,6 +43,7 @@ import 'bloc/beacon_detail_state.dart';
 import 'bloc/plans_session.dart';
 import 'plans_list_detail.dart';
 import 'widgets/join_note_sheet.dart';
+import 'widgets/plan_detail_phone.dart';
 import 'widgets/plan_share.dart';
 import 'widgets/plan_skeletons.dart';
 import 'widgets/plan_summary.dart';
@@ -46,16 +53,11 @@ import 'widgets/quick_join.dart';
 const kReportBeaconNotFound = "This plan isn't available to report any more.";
 
 /// `/plans/:id` (R32, R37): the server's view of one plan. The buttons follow
-/// `ViewerState`: Ask to join, Withdraw request, Leave plan; the organiser's
-/// People, Edit and Cancel plan. The menu offers Message organiser (messaging
-/// on, not the organiser) and Report plan (reports on, not the organiser).
-/// Every write reloads the view (R35).
+/// `ViewerState`. On phones, the participation footer and inline request
+/// editor follow screen 14. Every write reloads the server view (R35).
 ///
-/// The meeting point line carries its privacy note ([kMeetingPointNote]) at
-/// every width (tablet plan section 3, R-inline). In band B of the tablet
-/// layout the Plans list sits beside this page ([PlansMasterScope]): no back
-/// arrow, and each write (or a return from Edit or People) reloads the list
-/// there too, since nothing returns to it.
+/// In band B the Plans list sits beside this page ([PlansMasterScope]) and
+/// reloads after writes and on return from Edit or People.
 class BeaconScreen extends StatefulWidget {
   const BeaconScreen({super.key, required this.beaconId});
 
@@ -67,6 +69,10 @@ class BeaconScreen extends StatefulWidget {
 
 class _BeaconScreenState extends State<BeaconScreen> {
   late BeaconDetailCubit _cubit = _newCubit();
+  final _note = TextEditingController();
+  final _noteHeading = GlobalKey();
+  bool _writingNote = false;
+  bool _noteRequired = false;
 
   BeaconDetailCubit _newCubit() => BeaconDetailCubit(
     repository: context.read<BeaconsRepository>(),
@@ -81,11 +87,15 @@ class _BeaconScreenState extends State<BeaconScreen> {
     if (oldWidget.beaconId == widget.beaconId) return;
     unawaited(_cubit.close());
     _cubit = _newCubit();
+    _writingNote = false;
+    _noteRequired = false;
+    _note.clear();
   }
 
   @override
   void dispose() {
     _cubit.close();
+    _note.dispose();
     super.dispose();
   }
 
@@ -185,6 +195,48 @@ class _BeaconScreenState extends State<BeaconScreen> {
     _listChanged();
   }
 
+  void _startNote({required bool requiredNote}) {
+    setState(() {
+      _writingNote = true;
+      _noteRequired = requiredNote;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_noteHeading.currentContext case final context?) {
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignment: 1,
+            duration: const Duration(milliseconds: 180),
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _sendPhoneRequest(String note) async {
+    final cubit = _cubit;
+    FocusScope.of(context).unfocus();
+    final sent = await cubit.request(note);
+    if (!mounted || cubit != _cubit) return;
+    if (sent) {
+      _clearNote();
+    } else if (cubit.state.noteRequired &&
+        (cubit.state.view?.viewer.canRequest ?? false)) {
+      _startNote(requiredNote: true);
+    }
+    _listChanged();
+  }
+
+  void _clearNote() {
+    if (!_writingNote) return;
+    setState(() {
+      _writingNote = false;
+      _noteRequired = false;
+      _note.clear();
+    });
+  }
+
   Future<void> _withdraw() async {
     await _cubit.withdraw();
     _listChanged();
@@ -225,24 +277,41 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
+      backgroundColor: phone ? Theme.of(context).colorScheme.surface : null,
       body: BlocConsumer<BeaconDetailCubit, BeaconDetailState>(
         bloc: _cubit,
         listenWhen: (a, b) =>
-            b.actionError != null && a.actionError != b.actionError,
-        listener: (context, state) => ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(state.actionError!))),
+            a.view?.viewer.canRequest != b.view?.viewer.canRequest ||
+            (b.actionError != null && a.actionError != b.actionError),
+        listener: (context, state) {
+          if (!(state.view?.viewer.canRequest ?? false)) _clearNote();
+          if (state.actionError case final message?) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(message)));
+          }
+        },
         builder: (context, state) => SafeArea(
           // The floating bar overlays the page: the scroll view runs behind
           // it and ends with the bar's inset.
           bottom: false,
           child: AppMainColumn(
-            // The ready page opens with its own hero (Back and the menu in
-            // it); the loading and failed pages keep the plain header. The
-            // column centres its child, so the page takes all of its height.
-            child: state.status == BeaconDetailStatus.ready
-                ? SizedBox.expand(child: _ready(context, state))
+            showVerticalBorders: !phone,
+            child: phone
+                ? Column(
+                    children: [
+                      _phoneHeader(state),
+                      Expanded(
+                        child: state.status == BeaconDetailStatus.ready
+                            ? _phoneReady(context, state)
+                            : _unready(state),
+                      ),
+                    ],
+                  )
+                : state.status == BeaconDetailStatus.ready
+                ? SizedBox.expand(child: _wideReady(context, state))
                 : Column(
                     children: [
                       AppBackHeader(
@@ -262,17 +331,130 @@ class _BeaconScreenState extends State<BeaconScreen> {
     );
   }
 
+  Widget _phoneHeader(BeaconDetailState state) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onSurface;
+    final view = state.status == BeaconDetailStatus.ready ? state.view : null;
+    final share = view != null && planShareOptions(context, view) != null;
+    final report =
+        view != null && !view.viewer.canManage && _flag(kFeatureReports);
+    final leave = (view?.viewer.canLeave ?? false) && _flag(kFeatureMessaging);
+    final buttonStyle = IconButton.styleFrom(
+      fixedSize: const Size.square(44),
+      minimumSize: const Size.square(44),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: planDetailDivider(context))),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 12, 1),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 76),
+          child: Row(
+            spacing: 6,
+            children: [
+              AppTapArea(
+                child: IconButton(
+                  tooltip: 'Back',
+                  onPressed: _back,
+                  style: buttonStyle,
+                  icon: DzIcon(
+                    DzIcons.back,
+                    size: 22,
+                    color: ink,
+                    strokeWidth: 2,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Plan',
+                    style: AppTextStyles.dzTitle(theme).copyWith(
+                      fontVariations: const [FontVariation('opsz', 14)],
+                    ),
+                  ),
+                ),
+              ),
+              if (share)
+                _PhoneHeaderAction(
+                  child: Builder(
+                    builder: (context) => IconButton(
+                      tooltip: kSharePlanTitle,
+                      style: buttonStyle,
+                      icon: DzIcon(
+                        DzIcons.share,
+                        size: 20,
+                        color: ink,
+                        strokeWidth: 2,
+                      ),
+                      onPressed: () => showPlanShareMenu(
+                        context,
+                        view,
+                        anchor: targetRectOf(context),
+                      ),
+                    ),
+                  ),
+                ),
+              if (report || leave)
+                _PhoneHeaderAction(
+                  child: PopupMenuButton<String>(
+                    tooltip: 'Plan options',
+                    enabled: state.busy == null,
+                    style: buttonStyle,
+                    icon: DzIcon(
+                      DzIcons.moreStroke,
+                      size: 20,
+                      color: ink,
+                      strokeWidth: 2,
+                    ),
+                    onSelected: (action) {
+                      if (action == 'report') {
+                        unawaited(_report(view!.beacon));
+                      } else {
+                        unawaited(_leave());
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      if (leave)
+                        const PopupMenuItem(
+                          value: 'leave',
+                          child: AppMenuItemRow(
+                            icon: Icons.exit_to_app,
+                            label: 'Leave plan',
+                          ),
+                        ),
+                      if (report)
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: AppMenuItemRow(
+                            icon: Icons.flag_outlined,
+                            label: 'Report plan',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// The plan's menu: Report plan (reports on, not the organiser's own plan).
-  Widget? _menu(BeaconDetailState state, {required bool onDark}) {
+  Widget? _menu(BeaconDetailState state) {
     final view = state.view;
     if (view == null || view.viewer.canManage || !_flag(kFeatureReports)) {
       return null;
     }
     return _HeroButton(
-      onDark: onDark,
       child: PopupMenuButton<String>(
         tooltip: 'Plan options',
-        icon: Icon(Icons.more_horiz, color: onDark ? AppPalette.pearl : null),
+        icon: const Icon(Icons.more_horiz, color: AppPalette.pearl),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(AppPlansLayout.heroButton),
         ),
@@ -292,21 +474,16 @@ class _BeaconScreenState extends State<BeaconScreen> {
 
   /// Share (the plan's link, a post or a message about it) beside the menu;
   /// null when there is nothing to offer ([planShareOptions]).
-  Widget? _share(BeaconDetailState state, {required bool onDark}) {
+  Widget? _share(BeaconDetailState state) {
     final view = state.view;
     if (view == null || planShareOptions(context, view) == null) return null;
-    return _HeroButton(
-      onDark: onDark,
-      child: PlanShareButton(view: view, onDark: onDark),
-    );
+    return _HeroButton(child: PlanShareButton(view: view));
   }
 
   /// Back, Share and the menu over the hero (the designs' PlanDetail).
   Widget _heroBar(BeaconDetailState state) {
-    final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final share = _share(state, onDark: !phone);
-    final menu = _menu(state, onDark: !phone);
+    final share = _share(state);
+    final menu = _menu(state);
     final trailing = share == null && menu == null
         ? null
         : Row(
@@ -326,24 +503,13 @@ class _BeaconScreenState extends State<BeaconScreen> {
           const SizedBox.shrink()
         else
           _HeroButton(
-            onDark: !phone,
             child: IconButton(
               tooltip: 'Back',
-              icon: Icon(
-                phone ? Icons.chevron_left : Icons.arrow_back,
-                color: phone ? null : AppPalette.pearl,
-              ),
+              icon: const Icon(Icons.arrow_back, color: AppPalette.pearl),
               style: IconButton.styleFrom(
                 minimumSize: const Size.square(AppPlansLayout.heroButton),
               ),
               onPressed: _back,
-            ),
-          ),
-        if (phone)
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text('Plan', style: AppTextStyles.dzTitle(theme)),
             ),
           ),
         ?trailing,
@@ -377,116 +543,253 @@ class _BeaconScreenState extends State<BeaconScreen> {
     );
   }
 
-  Widget _ready(BuildContext context, BeaconDetailState state) {
+  Widget _phoneReady(BuildContext context, BeaconDetailState state) {
     final view = state.view!;
+    final beacon = view.beacon;
     final viewer = view.viewer;
-    final pinned =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
-        (viewer.canRequest || viewer.canWithdraw);
-    final scroll = RefreshIndicator(
-      onRefresh: _cubit.load,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: pinned ? EdgeInsets.zero : shellBottomInsets(context),
-        child: _Details(
-          view: view,
-          pinned: pinned,
-          faces: state.faces,
-          busy: state.busy,
-          heroBar: _heroBar(state),
-          canMessage: _flag(kFeatureMessaging),
-          onMessage: () =>
-              openConversationWith(context, state.view!.beacon.organiser),
-          onCancel: _cancel,
-          onRequest: _request,
-          onQuickJoin: _quickJoin,
-          onWithdraw: _withdraw,
-          onLeave: _leave,
-          onPeople: () => _open(AppRouter.planPeoplePath(widget.beaconId)),
-          onEdit: () => _open(AppRouter.planEditPath(widget.beaconId)),
-        ),
-      ),
-    );
-    if (!pinned) return scroll;
-    final requested = viewer.canWithdraw;
-    final quick = showsQuickJoin(context, viewer);
-    final remaining = (view.beacon.openSpots - view.beacon.acceptedCount).clamp(
-      0,
-      view.beacon.openSpots,
-    );
+    final canMessage = !viewer.canManage && _flag(kFeatureMessaging);
+    final live =
+        beacon.status == pb.BeaconStatus.BEACON_STATUS_OPEN ||
+        beacon.status == pb.BeaconStatus.BEACON_STATUS_FULL;
+    final canEdit = viewer.canManage && live;
+    final writing = _writingNote && viewer.canRequest;
+    final footer = viewer.canRequest || viewer.canWithdraw || viewer.canLeave;
+    final idle = state.busy == null;
+    void message() =>
+        unawaited(openConversationWith(context, beacon.organiser));
     return Column(
       children: [
-        Expanded(child: scroll),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.all(16) + shellBottomInsets(context),
-          child: Row(
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _cubit.load,
+            child: SingleChildScrollView(
+              key: PageStorageKey(widget.beaconId),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding:
+                  const EdgeInsets.fromLTRB(16, 16, 16, 24) +
+                  (footer ? EdgeInsets.zero : shellBottomInsets(context)),
+              child: PlanDetailPhone(
+                beacon: beacon,
+                faces: state.faces,
+                showGoingNote: !viewer.canManage,
+                organiserAction: canMessage || canEdit
+                    ? PlanDetailPhoneButton(
+                        label: canMessage ? 'Message' : 'Edit',
+                        compact: true,
+                        outline: true,
+                        onPressed: canMessage
+                            ? message
+                            : () => _open(
+                                AppRouter.planEditPath(widget.beaconId),
+                              ),
+                      )
+                    : null,
+                onPeople: viewer.canManage || viewer.canLeave
+                    ? () => _open(AppRouter.planPeoplePath(widget.beaconId))
+                    : null,
+                note: writing
+                    ? PlanDetailPhoneNote(
+                        headingKey: _noteHeading,
+                        controller: _note,
+                        requiredNote: _noteRequired,
+                        enabled: idle,
+                        onChanged: (_) => setState(() {}),
+                      )
+                    : null,
+                hostAction: canEdit
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: AppPillButton(
+                          label: 'Cancel plan',
+                          variant: AppButtonVariant.outline,
+                          busy: state.busy == BeaconAction.cancel,
+                          busySemanticsLabel: 'Cancelling plan',
+                          onPressed: idle ? _cancel : null,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+        ),
+        if (footer)
+          _phoneFooter(
+            context,
+            state,
+            writing: writing,
+            onMessage: canMessage ? message : null,
+          ),
+      ],
+    );
+  }
+
+  Widget _phoneFooter(
+    BuildContext context,
+    BeaconDetailState state, {
+    required bool writing,
+    VoidCallback? onMessage,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final view = state.view!;
+    final viewer = view.viewer;
+    final note = normalizeListText(_note.text);
+    final remaining = planSpotsLeft(view.beacon);
+    final quick = showsQuickJoin(context, viewer);
+    final String subtitle;
+    final String title;
+    final Color titleColor;
+    final String label;
+    final VoidCallback? action;
+    if (viewer.canLeave) {
+      subtitle = 'See you there';
+      title = 'You’re going';
+      titleColor = light ? AppPalette.tealText : AppPalette.tealElectric;
+      label = onMessage == null ? 'Leave plan' : 'Open chat';
+      action = onMessage ?? _leave;
+    } else if (viewer.canWithdraw) {
+      subtitle = 'Waiting for ${planOrganiserName(view.beacon)}';
+      title = 'Requested';
+      titleColor = light ? AppPalette.amberOnLight : AppPalette.amberOnDark;
+      label = 'Cancel request';
+      action = _withdraw;
+    } else if (writing) {
+      subtitle = 'Writing your request';
+      title = 'Add a note';
+      titleColor = colors.onSurface;
+      label = 'Send request';
+      action =
+          beaconNoteIssue(note) == null && (!_noteRequired || note.isNotEmpty)
+          ? () => _sendPhoneRequest(note)
+          : null;
+    } else {
+      subtitle = remaining == 1 ? '1 spot left' : '$remaining spots left';
+      title = 'Open to join';
+      titleColor = colors.onSurface;
+      label = quick ? kPlanImIn : 'Ask to join';
+      action = quick
+          ? () => _sendPhoneRequest('')
+          : () => _startNote(
+              requiredNote: quickJoinEnabled(context, listen: false),
+            );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: planDetailDivider(context))),
+      ),
+      child: Padding(
+        padding:
+            const EdgeInsets.fromLTRB(16, 13, 16, 18) +
+            shellBottomInsets(context),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            spacing: 10,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      requested
-                          ? 'Waiting for organiser'
-                          : '$remaining spots left',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Text(
-                      requested ? 'Request pending' : 'Open to join',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ],
+                child: Semantics(
+                  liveRegion: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        subtitle,
+                        style: AppTextStyles.dzMeta(theme)
+                            .copyWith(height: 16 / 13),
+                      ),
+                      Text(
+                        title,
+                        style: AppTextStyles.dzCardTitle(theme)
+                            .copyWith(height: 19 / 16, color: titleColor),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              Flexible(
-                child: AppPillButton(
-                  label: requested
-                      ? 'Withdraw request'
-                      : quick
-                      ? kPlanImIn
-                      : 'Ask to join',
-                  variant: requested
-                      ? AppButtonVariant.outline
-                      : AppButtonVariant.navy,
-                  busy: state.busy != null,
-                  onPressed: state.busy != null
-                      ? null
-                      : requested
-                      ? _withdraw
-                      : quick
-                      ? _quickJoin
-                      : _request,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * .6,
+                ),
+                child: PlanDetailPhoneButton(
+                  label: label,
+                  outline:
+                      viewer.canWithdraw ||
+                      (viewer.canLeave && onMessage == null),
+                  teal: viewer.canLeave && onMessage != null,
+                  onPressed: state.busy == null ? action : null,
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
+
+  Widget _wideReady(BuildContext context, BeaconDetailState state) =>
+      RefreshIndicator(
+        onRefresh: _cubit.load,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: shellBottomInsets(context),
+          child: _Details(
+            view: state.view!,
+            faces: state.faces,
+            busy: state.busy,
+            heroBar: _heroBar(state),
+            canMessage: _flag(kFeatureMessaging),
+            onMessage: () =>
+                openConversationWith(context, state.view!.beacon.organiser),
+            onCancel: _cancel,
+            onRequest: _request,
+            onQuickJoin: _quickJoin,
+            onWithdraw: _withdraw,
+            onLeave: _leave,
+            onPeople: () => _open(AppRouter.planPeoplePath(widget.beaconId)),
+            onEdit: () => _open(AppRouter.planEditPath(widget.beaconId)),
+          ),
+        ),
+      );
+}
+
+class _PhoneHeaderAction extends StatelessWidget {
+  const _PhoneHeaderAction({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AppTapArea(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        shape: BoxShape.circle,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A0D1528),
+            offset: Offset(0, 1),
+            blurRadius: 4,
+          ),
+        ],
+      ),
+      child: SizedBox.square(dimension: 44, child: child),
+    ),
+  );
 }
 
 /// A 44 dp translucent circle on the hero (the designs' round buttons on the
 /// navy): [child] is its icon button.
 class _HeroButton extends StatelessWidget {
-  const _HeroButton({required this.child, required this.onDark});
+  const _HeroButton({required this.child});
 
   final Widget child;
-  final bool onDark;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: onDark
-          ? AppPalette.pearl.withValues(alpha: 0.08)
-          : Theme.of(context).colorScheme.surfaceContainer,
-      border: Border.all(
-        color: onDark
-            ? AppPalette.pearl.withValues(alpha: 0.14)
-            : Theme.of(context).colorScheme.outlineVariant,
-      ),
+      color: AppPalette.pearl.withValues(alpha: 0.08),
+      border: Border.all(color: AppPalette.pearl.withValues(alpha: 0.14)),
     ),
     child: child,
   );
@@ -503,7 +806,6 @@ class _Details extends StatelessWidget {
     this.faces = const [],
     required this.busy,
     required this.heroBar,
-    required this.pinned,
     required this.canMessage,
     required this.onMessage,
     required this.onCancel,
@@ -522,7 +824,6 @@ class _Details extends StatelessWidget {
   final List<pb.Participant> faces;
   final BeaconAction? busy;
   final Widget heroBar;
-  final bool pinned;
 
   /// Messaging is on for the caller: Message organiser (not on their own
   /// plan).
@@ -552,9 +853,7 @@ class _Details extends StatelessWidget {
         "You're going",
       _ => null,
     };
-    final organiser = b.organiser.displayName.isEmpty
-        ? '@${b.organiser.handle}'
-        : b.organiser.displayName;
+    final organiser = planOrganiserName(b);
     final mayList = v.canManage || v.canLeave;
     final quick = showsQuickJoin(context, v);
     Widget action({
@@ -641,9 +940,7 @@ class _Details extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 const _Footnote(kPeopleListNote, center: false),
               ],
-              if (pinned && v.canRequest)
-                _Footnote('$organiser approves each request.', center: false),
-              if (!pinned && v.canRequest)
+              if (v.canRequest)
                 action(
                   label: quick ? kPlanImIn : 'Ask to join',
                   variant: AppButtonVariant.primary,
@@ -652,7 +949,7 @@ class _Details extends StatelessWidget {
                   busyLabel: 'Sending request',
                   note: '$organiser approves each request.',
                 ),
-              if (!pinned && v.canWithdraw)
+              if (v.canWithdraw)
                 action(
                   label: 'Withdraw request',
                   variant: AppButtonVariant.outline,

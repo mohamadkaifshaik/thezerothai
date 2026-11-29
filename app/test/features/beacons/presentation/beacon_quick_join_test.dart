@@ -3,6 +3,7 @@ import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/join_note_sheet.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/plan_detail_phone.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/quick_join.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,6 +81,7 @@ void main() {
 
   final pill = find.widgetWithText(PlansPhoneButton, 'Join');
   final sendButton = find.widgetWithText(FilledButton, 'Send request');
+  final inlineSend = find.widgetWithText(PlanDetailPhoneButton, 'Send request');
 
   group('plan card pill', () {
     for (final MapEntry(key: name, value: size) in sizes.entries) {
@@ -203,7 +205,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(server.notes, ['']);
         expect(find.byType(JoinNoteSheet), findsNothing);
-        expect(find.text('Withdraw request'), findsOneWidget);
+        expect(
+          find.text(name == 'phone' ? 'Cancel request' : 'Withdraw request'),
+          findsOneWidget,
+        );
       });
     }
 
@@ -215,18 +220,21 @@ void main() {
       expect(find.text(kPlanImIn), findsNothing);
       await tester.tap(find.text('Ask to join'));
       await tester.pumpAndSettle();
-      expect(find.text(kJoinNoteRequiredLine), findsOneWidget);
-      expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
+      expect(find.textContaining(kJoinNoteRequiredLine), findsOneWidget);
+      expect(
+        tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
+        isNull,
+      );
       await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
       expect(
-        tester.widget<FilledButton>(sendButton).onPressed,
+        tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
         isNull,
         reason: 'whitespace is not a note',
       );
       await tester.enterText(find.byType(TextField), ' hi ');
       await tester.pump();
-      await tester.tap(sendButton);
+      await tester.tap(inlineSend);
       await tester.pumpAndSettle();
       expect(server.notes, ['hi']);
     });
@@ -240,39 +248,43 @@ void main() {
         expect(find.text(kPlanImIn), findsNothing);
         await tester.tap(find.text('Ask to join'));
         await tester.pumpAndSettle();
+        expect(find.text('Note (optional)'), findsOneWidget);
+        expect(find.text('Note'), findsNothing);
         expect(
-          find.widgetWithText(TextField, 'Note (optional)'),
-          findsOneWidget,
+          tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
+          isNotNull,
         );
-        expect(find.text(kJoinNoteRequiredLine), findsNothing);
-        expect(tester.widget<FilledButton>(sendButton).onPressed, isNotNull);
-        await tester.tap(sendButton);
+        await tester.tap(inlineSend);
         await tester.pumpAndSettle();
         expect(server.notes, ['']);
       });
     }
 
-    testWidgets('note_required on the tap opens the sheet prefilled empty', (
-      tester,
-    ) async {
-      server.public.add(beaconView(startAt: start, quickJoin: true));
-      server.noteRequiredOnEmpty = true;
-      await openDetail(tester, flagOn);
-      await tester.tap(find.text(kPlanImIn));
-      await tester.pumpAndSettle();
-      expect(find.byType(JoinNoteSheet), findsOneWidget);
-      expect(find.text(kJoinNoteRequiredLine), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        isEmpty,
-      );
-      expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
-      await tester.enterText(find.byType(TextField), 'from the run club');
-      await tester.pump();
-      await tester.tap(sendButton);
-      await tester.pumpAndSettle();
-      expect(server.notes, ['', 'from the run club']);
-      expect(find.text('Withdraw request'), findsOneWidget);
-    });
+    testWidgets(
+      'note_required on the tap opens the inline note prefilled empty',
+      (tester) async {
+        server.public.add(beaconView(startAt: start, quickJoin: true));
+        server.noteRequiredOnEmpty = true;
+        await openDetail(tester, flagOn);
+        await tester.tap(find.text(kPlanImIn));
+        await tester.pumpAndSettle();
+        expect(find.byType(PlanDetailPhoneNote), findsOneWidget);
+        expect(find.textContaining(kJoinNoteRequiredLine), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
+        expect(
+          tester.widget<PlanDetailPhoneButton>(inlineSend).onPressed,
+          isNull,
+        );
+        await tester.enterText(find.byType(TextField), 'from the run club');
+        await tester.pump();
+        await tester.tap(inlineSend);
+        await tester.pumpAndSettle();
+        expect(server.notes, ['', 'from the run club']);
+        expect(find.text('Cancel request'), findsOneWidget);
+      },
+    );
   });
 }

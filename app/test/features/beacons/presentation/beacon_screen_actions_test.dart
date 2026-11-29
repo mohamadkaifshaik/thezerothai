@@ -6,7 +6,7 @@ import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/plan_detail_phone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -112,8 +112,8 @@ void main() {
       expectNoOverflow(tester);
       expect(find.text('Ask to join'), findsOneWidget);
       expect(find.text('Requested'), findsNothing);
-      expect(find.text("You're going"), findsNothing);
-      expect(find.text('Withdraw request'), findsNothing);
+      expect(find.text('You’re going'), findsNothing);
+      expect(find.text('Cancel request'), findsNothing);
       expect(find.text('Leave plan'), findsNothing);
       expect(find.text('Cancel plan'), findsNothing);
       expect(find.text('Edit'), findsNothing);
@@ -128,11 +128,11 @@ void main() {
       );
       await open(tester);
       expect(find.text('Requested'), findsOneWidget);
-      expect(find.text('Withdraw request'), findsOneWidget);
+      expect(find.text('Cancel request'), findsOneWidget);
       expect(find.text('Ask to join'), findsNothing);
     });
 
-    testWidgets("can_leave: You're going pill and Leave", (tester) async {
+    testWidgets('can_leave: You’re going status and Leave', (tester) async {
       server.public.add(
         view(
           canLeave: true,
@@ -140,13 +140,13 @@ void main() {
         ),
       );
       final router = await open(tester);
-      expect(find.text("You're going"), findsOneWidget);
+      expect(find.text('You’re going'), findsOneWidget);
       expect(find.text('Leave plan'), findsOneWidget);
       // Going participants may see who else is going (ListParticipants).
-      expect(find.text('People · 2 going'), findsOneWidget);
+      expect(find.text('Going · 2'), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Cancel plan'), findsNothing);
-      await tester.tap(find.text('People · 2 going'));
+      await tester.tap(find.text('Going · 2'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/$kBeaconIdA/people');
     });
@@ -156,11 +156,11 @@ void main() {
     ) async {
       server.public.add(view(canManage: true));
       final router = await open(tester);
-      expect(find.text('People · 2 going'), findsOneWidget);
+      expect(find.text('Going · 2'), findsOneWidget);
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Cancel plan'), findsOneWidget);
       expect(find.text('Ask to join'), findsNothing);
-      await tester.tap(find.text('People · 2 going'));
+      await tester.tap(find.text('Going · 2'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/plans/$kBeaconIdA/people');
       router.pop();
@@ -179,7 +179,7 @@ void main() {
     });
   });
 
-  testWidgets('Ask to join opens the note sheet, caps the note, sends it and '
+  testWidgets('Ask to join opens the inline note, caps the note, sends it and '
       'reloads to Requested', (tester) async {
     server.public.add(view(canRequest: true));
     await open(tester);
@@ -187,14 +187,14 @@ void main() {
     await tester.tap(find.text('Ask to join'));
     await tester.pumpAndSettle();
     expect(find.text('Send request'), findsOneWidget);
-    final note = find.widgetWithText(TextField, 'Note (optional)');
+    final note = find.byType(TextField);
     await tester.enterText(note, 'x' * 141);
     await tester.pump();
     expect(find.text('At most 140 characters.'), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Send request'),
+          .widget<PlanDetailPhoneButton>(
+            find.widgetWithText(PlanDetailPhoneButton, 'Send request'),
           )
           .onPressed,
       isNull,
@@ -207,7 +207,7 @@ void main() {
     expect(server.lastNote, 'see you');
     expect(server.calls.where((c) => c == 'request'), hasLength(1));
     expect(find.text('Requested'), findsOneWidget);
-    expect(find.text('Withdraw request'), findsOneWidget);
+    expect(find.text('Cancel request'), findsOneWidget);
     expect(find.text('Ask to join'), findsNothing);
   });
 
@@ -240,7 +240,7 @@ void main() {
     );
     await open(tester);
 
-    await tester.tap(find.text('Withdraw request'));
+    await tester.tap(find.text('Cancel request'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'withdraw'), hasLength(1));
@@ -271,35 +271,58 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'leave'), hasLength(1));
-    expect(find.text("You're going"), findsNothing);
-    expect(find.text('0 of 3 seats taken'), findsOneWidget);
+    expect(find.text('You’re going'), findsNothing);
+    expect(find.text('3 of 3 open'), findsOneWidget);
   });
 
-  group('the menu and Message organiser', () {
-    testWidgets('Message organiser is a button when messaging is on and the '
+  group('the menu and Message', () {
+    testWidgets('Message is a button when messaging is on and the '
         'caller is not the organiser; it opens the draft thread', (
       tester,
     ) async {
       server.public.add(view(canRequest: true));
       await open(tester, features: const {'messaging'});
       expect(find.byTooltip('Plan options'), findsNothing);
-      await tester.tap(find.widgetWithText(AppPillButton, 'Message organiser'));
+      await tester.tap(find.text('Message'));
       await tester.pumpAndSettle();
       expect(find.text('draft message'), findsOneWidget);
     });
 
-    testWidgets('no Message organiser with messaging off or on the own plan', (
+    testWidgets('Going opens organiser chat and offers Leave in the menu', (
+      tester,
+    ) async {
+      server.public.add(
+        view(
+          canLeave: true,
+          state: pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED,
+        ),
+      );
+      final router = await open(tester, features: const {'messaging'});
+      await tester.tap(find.text('Open chat'));
+      await tester.pumpAndSettle();
+      expect(find.text('draft message'), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Plan options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Leave plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave this plan?'), findsOneWidget);
+    });
+
+    testWidgets('no Message with messaging off or on the own plan', (
       tester,
     ) async {
       server.public.add(view(canRequest: true));
       await open(tester);
-      expect(find.text('Message organiser'), findsNothing);
+      expect(find.text('Message'), findsNothing);
 
       server.public
         ..clear()
         ..add(view(canManage: true));
       await open(tester, features: const {'messaging'});
-      expect(find.text('Message organiser'), findsNothing);
+      expect(find.text('Message'), findsNothing);
     });
 
     testWidgets('Report plan needs reports on; the sheet names the plan', (
@@ -314,7 +337,7 @@ void main() {
       await tester.tap(find.byTooltip('Plan options'));
       await tester.pumpAndSettle();
       expect(find.text('Report plan'), findsOneWidget);
-      expect(find.text('Message organiser'), findsNothing);
+      expect(find.text('Message'), findsNothing);
       await tester.tap(find.text('Report plan'));
       await tester.pumpAndSettle();
       expect(find.text('Report Coffee'), findsOneWidget);

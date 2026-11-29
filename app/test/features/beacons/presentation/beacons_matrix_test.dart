@@ -136,7 +136,10 @@ void main() {
       server.public.add(v);
       await open(tester, const BeaconScreen(beaconId: kBeaconIdA), server, env);
       expectNoOverflow(tester);
-      expect(find.text("You're going"), findsOneWidget);
+      expect(
+        find.text(env.size.width < 600 ? 'You’re going' : "You're going"),
+        findsOneWidget,
+      );
       expect(find.text('Leave plan'), findsOneWidget);
     },
     textScales: kMatrixTextScalesLarge,

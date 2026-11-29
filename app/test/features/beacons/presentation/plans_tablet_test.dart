@@ -605,9 +605,7 @@ void main() {
     });
   });
 
-  // R-inline: the meeting point's privacy note at every width, phones and
-  // desktop included.
-  group('meeting point note (all widths)', () {
+  group('meeting point in phone and wide plan details', () {
     for (final width in const <double>[360, 599, 700, 840, 1024, 1300]) {
       testWidgets('${width.toInt()}', (tester) async {
         final rig = PlansTabletRig();
@@ -617,17 +615,24 @@ void main() {
           location: AppRouter.planPath(kBeaconIdA),
         );
 
-        final note = find.text(kMeetingPointNote);
-        expect(note, findsOneWidget);
-        // The detail's venue line (band B also lists the plan in the pane).
-        final venue = tester.getRect(
-          find.descendant(
-            of: find.byType(BeaconScreen),
-            matching: find.text('Venue of ${kRigPlans[0].$2}'),
-          ),
+        final venue = find.descendant(
+          of: find.byType(BeaconScreen),
+          matching: find.text('Venue of ${kRigPlans[0].$2}'),
         );
-        expect(tester.getRect(note).top, greaterThanOrEqualTo(venue.bottom));
-        expect(tester.getRect(note).left, venue.left);
+        expect(venue, findsOneWidget);
+        final note = find.text(kMeetingPointNote);
+        if (width < 600) {
+          expect(note, findsNothing);
+          expect(find.text('WHERE'), findsOneWidget);
+        } else {
+          expect(note, findsOneWidget);
+          final venueRect = tester.getRect(venue);
+          expect(
+            tester.getRect(note).top,
+            greaterThanOrEqualTo(venueRect.bottom),
+          );
+          expect(tester.getRect(note).left, venueRect.left);
+        }
         expectNoOverflow(tester);
       });
     }

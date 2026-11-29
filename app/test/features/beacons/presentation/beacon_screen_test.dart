@@ -1,8 +1,8 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -103,15 +103,14 @@ void main() {
           find.text('Cancel plan'),
           tc.cancel ? findsOneWidget : findsNothing,
         );
-        expect(find.text('2 of 3 seats taken'), findsOneWidget);
+        expect(find.text('1 of 3 open'), findsOneWidget);
         expect(find.text('Bring a book'), findsOneWidget);
         expect(find.text('Hall'), findsOneWidget);
-        expect(find.text('@org'), findsOneWidget);
         expect(find.text('Orla'), findsOneWidget);
         expect(find.textContaining('Free'), findsOneWidget);
         expect(find.textContaining('Quiet'), findsOneWidget);
         expect(
-          find.text(beaconWhenText(server.public.single.beacon)),
+          find.text(DateFormat('EEE, d MMM').format(start)),
           findsOneWidget,
         );
       });

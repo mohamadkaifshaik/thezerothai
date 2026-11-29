@@ -177,17 +177,16 @@ void main() {
       group('PlanDetail', () {
         testWidgets('the look', (tester) async {
           await _open(tester, size, _planPath);
-          // The hero is the page's top: full width of its column, rounded
-          // under, with Back in it (the list is beside it from 840 dp).
+          // Screen 14 puts the facts card below a fixed phone header.
           final hero = tester.getRect(find.byKey(const ValueKey('plan-hero')));
-          expect(hero.top, 0);
+          expect(hero.top, phone ? 93 : 0);
           final back = find.byTooltip('Back');
           expect(
             back,
             size.width < 840 || desktop ? findsOneWidget : findsNothing,
           );
           if (back.evaluate().isNotEmpty) {
-            expect(hero.contains(tester.getCenter(back)), isTrue);
+            expect(hero.contains(tester.getCenter(back)), !phone);
           }
           expect(find.text('Organiser'), findsOneWidget);
           expect(find.text('Ask to join'), findsOneWidget);
@@ -197,7 +196,7 @@ void main() {
 
         testWidgets('Ask to join sends the request', (tester) async {
           final rig = await _open(tester, size, _planPath);
-          final askToJoin = find.widgetWithText(AppPillButton, 'Ask to join');
+          final askToJoin = find.text('Ask to join');
           await tester.ensureVisible(askToJoin);
           await tester.pumpAndSettle();
           await tester.tap(askToJoin);

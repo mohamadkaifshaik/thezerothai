@@ -33,9 +33,8 @@ String chatPreferenceLabel(pb.ChatPreference p) => switch (p) {
 String beaconWhenText(pb.Beacon b) =>
     '${formatScheduledTime(b.startAt.toDateTime())} · ${b.durationMinutes} min';
 
-/// The privacy note of a plan's meeting point (`venue`): the create form's
-/// helper and, under the venue line, the plan page at every width (tablet
-/// plan section 3, R-inline). The proto only takes a named place.
+/// The privacy note of a plan's meeting point (`venue`) in the form and wide
+/// detail layout. The proto only takes a named place.
 const kMeetingPointNote = 'A named place, never coordinates.';
 
 /// "Riya and 2 others are going": the first of [names] and the rest of

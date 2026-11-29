@@ -464,11 +464,7 @@ void main() {
     });
   });
 
-  group('the organiser row (shared with the plan page)', () {
-    // Today's row on the plan page: the role label at its natural width at
-    // the end, the name beside the avatar, whenever the name keeps at least
-    // an avatar's width. (At 320 x2.0 the test font's square glyphs left the
-    // name 2 dp before; it now keeps 40, so that cell is not listed.)
+  group('the organiser row in Plan Detail and the preview', () {
     for (final (w, scale) in const <(double, double)>[
       (320, 1),
       (360, 1),
@@ -476,8 +472,8 @@ void main() {
       (599, 1),
       (599, 2),
     ]) {
-      testWidgets('plan page at ${w.toInt()} x$scale: the label whole, '
-          'over the name (R12, the designs\' PlanDetail)', (tester) async {
+      testWidgets('phone detail at ${w.toInt()} x$scale: the role below '
+          'the organiser name', (tester) async {
         final rig = PlansTabletRig();
         await rig.pump(
           tester,
@@ -493,8 +489,8 @@ void main() {
         );
         final name = find.text('Orla');
         expect(
-          tester.getRect(label).bottom,
-          lessThanOrEqualTo(tester.getRect(name).top),
+          tester.getRect(label).top,
+          greaterThanOrEqualTo(tester.getRect(name).bottom),
         );
         expect(tester.getRect(label).left, tester.getRect(name).left);
       });
