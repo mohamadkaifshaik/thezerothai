@@ -59,7 +59,9 @@ class AppTabBar extends StatelessWidget {
     this.style = AppTabBarStyle.classic,
     this.controller,
     this.segmented = false,
+    this.compactSegments = false,
   }) : assert(tabs.length > 0, 'a tab bar needs at least one tab'),
+       assert(!compactSegments || segmented),
        assert(
          !autoWidth || (trailing == null && fixedTrailing == null),
          'autoWidth does not lay out trailing / fixedTrailing',
@@ -73,6 +75,10 @@ class AppTabBar extends StatelessWidget {
   /// [AppTabBarStyle.classic] only (each Dz style fixes its own layout).
   final AppTabBarStyle style;
   final bool segmented;
+
+  /// Draws 40 dp segments with a gap and a raised selection on the track.
+  /// Used with [segmented].
+  final bool compactSegments;
 
   /// Drives the Dz underline while its pages animate or are swiped
   /// (`controller.animation`); null eases it on [selectedIndex] changes.
@@ -140,7 +146,13 @@ class AppTabBar extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [...items, ?trailing],
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (compactSegments && i > 0) const SizedBox(width: 6),
+            items[i],
+          ],
+          ?trailing,
+        ],
       ),
     );
     if (fixedTrailing == null) return scroller;
@@ -161,7 +173,9 @@ class AppTabBar extends StatelessWidget {
           equal: _tabsFit(
             context,
             tabs,
-            box.maxWidth - 2 * (_segmentedInset + _segmentedTrackPadding),
+            box.maxWidth -
+                2 * (_segmentedInset + _segmentedTrackPadding) -
+                (compactSegments ? 6 * (tabs.length - 1) : 0),
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontSize: _segmentedLabelSize,
               fontWeight: FontWeight.w700,
@@ -216,24 +230,28 @@ class AppTabBar extends StatelessWidget {
           horizontalPadding: equal ? 0 : padding,
           onTap: () => onChanged(i),
           segmented: segmented,
+          compactSegment: compactSegments,
         ),
     ];
     final Widget row = equal
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final item in items) Expanded(child: item),
+              for (var i = 0; i < items.length; i++) ...[
+                if (compactSegments && i > 0) const SizedBox(width: 6),
+                Expanded(child: items[i]),
+              ],
               ?trailing,
             ],
           )
         : _scrolling(items);
     final paintedRow = segmented
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               _segmentedInset,
-              12,
+              compactSegments ? 0 : 12,
               _segmentedInset,
-              4,
+              compactSegments ? 0 : 4,
             ),
             child: Material(
               borderRadius: BorderRadius.circular(22),
@@ -245,7 +263,15 @@ class AppTabBar extends StatelessWidget {
                   horizontal: _segmentedTrackPadding,
                 ),
                 child: SizedBox(
-                  height: _classicHeight(context),
+                  height: compactSegments
+                      ? math.max(
+                          AppSpacing.minTapTarget,
+                          MediaQuery.textScalerOf(context)
+                                      .scale(_segmentedLabelSize) *
+                                  1.25 +
+                              16,
+                        )
+                      : _classicHeight(context),
                   width: double.infinity,
                   child: row,
                 ),
@@ -301,6 +327,7 @@ class _TabItem extends StatelessWidget {
     required this.horizontalPadding,
     required this.onTap,
     required this.segmented,
+    required this.compactSegment,
   });
 
   final AppTab tab;
@@ -308,13 +335,16 @@ class _TabItem extends StatelessWidget {
   final double horizontalPadding;
   final VoidCallback onTap;
   final bool segmented;
+  final bool compactSegment;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final style = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      fontWeight: selected || compactSegment
+          ? FontWeight.w700
+          : FontWeight.w600,
       color: selected ? colors.onSurface : colors.onSurfaceVariant,
       fontSize: segmented ? _segmentedLabelSize : null,
     );
@@ -362,14 +392,27 @@ class _TabItem extends StatelessWidget {
               if (segmented && selected)
                 Positioned.fill(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 2,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compactSegment ? 0 : 2,
                       vertical: 4,
                     ),
                     child: Ink(
                       decoration: BoxDecoration(
-                        color: colors.surface,
+                        color:
+                            compactSegment &&
+                                theme.brightness == Brightness.light
+                            ? AppPalette.white
+                            : colors.surface,
                         borderRadius: BorderRadius.circular(18),
+                        boxShadow: compactSegment
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0x1F0D1528),
+                                  offset: Offset(0, 1),
+                                  blurRadius: 4,
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
                   ),

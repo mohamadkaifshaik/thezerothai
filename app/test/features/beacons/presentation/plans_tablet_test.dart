@@ -674,11 +674,16 @@ void main() {
         expect(
           find.descendant(
             of: summary,
-            matching: find.text('1 going · 1 request · 3 open spots'),
+            matching: find.text(
+              width < 600 ? '2/5 going' : '1 going · 1 request · 3 open spots',
+            ),
           ),
           findsOneWidget,
         );
-        expect(find.text(kPeopleListNote), findsOneWidget);
+        expect(
+          find.text(kPeopleListNote),
+          width < 600 ? findsNothing : findsOneWidget,
+        );
         expect(findPlansPane(), findsNothing);
         expectNoOverflow(tester);
       });

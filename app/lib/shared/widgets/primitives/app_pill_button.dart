@@ -29,6 +29,7 @@ enum AppButtonSize {
   regular(AppSpacing.minTapTarget),
   composeHeader(40),
   replyDock(44),
+  planRequest(44),
   large(52);
 
   const AppButtonSize(this.height);
@@ -98,27 +99,35 @@ class AppPillButton extends StatelessWidget {
     final labelColor = look.label;
     final replyDock = size == AppButtonSize.replyDock;
     final composeHeader = size == AppButtonSize.composeHeader;
-    final pillHeight = compact && !replyDock && !composeHeader
+    final planRequest = size == AppButtonSize.planRequest;
+    final pillHeight = compact && !replyDock && !composeHeader && !planRequest
         ? AppSize.pillCompact
         : size.height;
     final borderInset = look.border == null ? 0.0 : 2 * _borderWidth;
     final textStyle = theme.textTheme.labelLarge?.copyWith(
       color: labelColor,
-      fontSize: replyDock || composeHeader
+      fontSize: replyDock || composeHeader || planRequest
           ? 15
           : size == AppButtonSize.large && !compact
           ? 16
           : null,
-      fontWeight: replyDock || composeHeader ? FontWeight.w700 : null,
+      fontWeight: replyDock || composeHeader || planRequest
+          ? FontWeight.w700
+          : null,
     );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     // A compact pill is centred (and shrinks) inside its 48dp tap box, and a
     // tap anywhere in the box is the pill's (only while it is enabled); the
     // regular pill fills the width its parent gives it (forms).
-    Widget wrap({required Widget child}) => compact
+    Widget wrap({required Widget child}) => compact || planRequest
         ? _BoxTapsToPill(
             enabled: enabled,
-            child: Center(widthFactor: 1, heightFactor: 1, child: child),
+            child: planRequest
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: child,
+                  )
+                : Center(widthFactor: 1, heightFactor: 1, child: child),
           )
         : child;
     // The visual subtree is excluded from semantics and replaced by this one

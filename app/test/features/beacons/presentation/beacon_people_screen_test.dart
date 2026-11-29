@@ -113,17 +113,21 @@ void main() {
     await tester.tap(find.textContaining('Requests ·'));
     await tester.pumpAndSettle();
     expect(find.text('Cy'), findsOneWidget);
-    expect(find.text('Can I bring a friend?'), findsOneWidget);
+    expect(find.text('“Can I bring a friend?”'), findsOneWidget);
+    expect(find.text('3/4 going'), findsOneWidget);
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();
 
     expect(server.calls.where((c) => c == 'respond:accept'), hasLength(1));
     expect(find.text('Cy'), findsNothing);
+    expect(find.text('4/4 going'), findsOneWidget);
     await tester.tap(find.textContaining('Going ·'));
     await tester.pumpAndSettle();
     expect(find.text('Cy'), findsOneWidget);
-    expect(find.byType(ParticipantRow), findsNWidgets(3));
+    expect(find.text('Orla (you)'), findsOneWidget);
+    expect(find.text('Organiser'), findsOneWidget);
+    expect(find.byType(ParticipantRow), findsNWidgets(4));
   });
 
   testWidgets('Decline asks first and removes the row', (tester) async {
@@ -143,6 +147,10 @@ void main() {
     expect(server.calls.where((c) => c == 'respond:decline'), hasLength(1));
     expect(find.text('Cy'), findsNothing);
     expect(find.text('No requests yet'), findsOneWidget);
+    expect(
+      find.text('People who ask to join will show up here.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Decline and block when the block fails: the request is gone and '

@@ -460,7 +460,7 @@ void main() {
       expectMinTarget(tester, accept);
       expect(
         tester.getRect(decline).top,
-        greaterThan(tester.getRect(find.text('Can I bring a friend?')).bottom),
+        greaterThan(tester.getRect(find.text('“Can I bring a friend?”')).bottom),
       );
       // The menu keeps only Decline and block.
       await tester.tap(find.byTooltip('Request options'));

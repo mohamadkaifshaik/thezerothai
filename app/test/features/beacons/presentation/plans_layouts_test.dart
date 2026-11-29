@@ -216,11 +216,12 @@ void main() {
           );
           // The header names the plan; the tabs carry the counts.
           expect(find.text(_planTitle), findsOneWidget);
-          expect(find.text('Going · 2'), findsOneWidget);
+          final goingTab = find.text(phone ? 'Going · 3' : 'Going · 2');
+          expect(goingTab, findsOneWidget);
           expect(find.text('Requests · 1'), findsOneWidget);
           if (phone) {
             expect(find.text('Kabir'), findsOneWidget);
-            await tester.tap(find.text('Going · 2'));
+            await tester.tap(goingTab);
             await tester.pumpAndSettle();
           }
           expect(find.text('Sana'), findsOneWidget);
