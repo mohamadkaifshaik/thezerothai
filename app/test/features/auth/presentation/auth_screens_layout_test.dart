@@ -211,7 +211,10 @@ void main() {
                 ),
                 findsOneWidget,
               );
-              expect(find.byTooltip('Appearance'), findsOneWidget);
+              expect(
+                find.byTooltip('Appearance'),
+                phoneSignIn ? findsNothing : findsOneWidget,
+              );
               // What differs: footer, hero and field glyphs on wide screens.
               final wide = look != AuthLook.phone;
               expect(
@@ -232,7 +235,7 @@ void main() {
               );
               expect(
                 find.byTooltip('Help'),
-                wide ? findsNothing : findsOneWidget,
+                wide || phoneSignIn ? findsNothing : findsOneWidget,
               );
               expect(find.text('Help'), wide ? findsOneWidget : findsNothing);
               // Privacy: the footer on wide screens, the line under the
@@ -267,7 +270,14 @@ void main() {
       final lastField = tester.getRect(find.byType(TextFormField).last);
       expect(button.top, greaterThan(lastField.bottom));
       if (!signup) {
-        expect(button.top - lastField.bottom, lessThan(AppSpacing.xxl * 2));
+        expect(tester.getSize(find.byType(AppBar)).height, 77);
+        expect(lastField.height, 52);
+        expect(button.height, 54);
+        expect(
+          tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
+          50,
+        );
+        expect(button.top - lastField.bottom, 60);
         return;
       }
       final siteLinks = tester.getRect(find.byType(SiteLinksRow));
@@ -463,33 +473,54 @@ void main() {
   });
 
   for (final size in const [Size(390, 844), Size(768, 1024), Size(1440, 900)]) {
-    testWidgets('iOS ${size.width.toInt()} shows Google alone across the row', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
-        await open(tester, const SignInScreen(), size: size);
-        expect(find.bySemanticsLabel('Continue with Google'), findsOne);
-        expect(find.bySemanticsLabel('Continue with Apple'), findsNothing);
-        expect(tester.takeException(), isNull);
-        final google = tester.getRect(find.byType(OutlinedButton));
-        final submit = tester.getRect(
-          submitButton(
-            size.width < AppBreakpoints.mobile ? 'Sign in' : 'Log in',
-          ),
-        );
-        expect(google.width, moreOrLessEquals(submit.width, epsilon: 1));
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+    testWidgets(
+      'iOS ${size.width.toInt()} lays out providers without Apple enabled',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          await open(tester, const SignInScreen(), size: size);
+          final phone = size.width < AppBreakpoints.mobile;
+          expect(find.bySemanticsLabel('Continue with Google'), findsOne);
+          final apple = find.bySemanticsLabel('Continue with Apple');
+          expect(apple, phone ? findsOne : findsNothing);
+          expect(tester.takeException(), isNull);
+          final google = tester.getRect(
+            find.widgetWithText(OutlinedButton, 'Google'),
+          );
+          final submit = tester.getRect(
+            submitButton(phone ? 'Sign in' : 'Log in'),
+          );
+          if (phone) {
+            final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
+            expect(
+              tester.widget<OutlinedButton>(appleButton).onPressed,
+              isNull,
+            );
+            expect(google.width, (submit.width - 10) / 2);
+            expect(tester.getRect(appleButton).left - google.right, 10);
+          } else {
+            expect(google.width, moreOrLessEquals(submit.width, epsilon: 1));
+          }
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
   }
 
   testWidgets(
     'provider actions use existing events and Apple keeps its availability',
     (tester) async {
       await open(tester, const SignInScreen());
-      expect(find.bySemanticsLabel('Continue with Apple'), findsNothing);
+      expect(find.bySemanticsLabel('Continue with Apple'), findsOne);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Apple'),
+            )
+            .onPressed,
+        isNull,
+      );
       await tester.ensureVisible(find.text('Google'));
       await tester.tap(find.text('Google'));
       verify(() => bloc.add(const AuthGoogleSignInRequested())).called(1);
@@ -563,23 +594,17 @@ void main() {
     );
   }
 
-  for (final size in const [Size(390, 844), Size(1440, 900)]) {
-    testWidgets('${size.width.toInt()} help explains the options', (
-      tester,
-    ) async {
-      await open(tester, const SignInScreen(), size: size);
-      final help = size.width < 600
-          ? find.byTooltip('Help')
-          : find.widgetWithText(TextButton, 'Help');
-      await tester.ensureVisible(help);
-      await tester.tap(help);
-      await tester.pumpAndSettle();
-      expect(find.text('A plan starts here.'), findsOneWidget);
-      await tester.tap(find.text('Got it'));
-      await tester.pumpAndSettle();
-      expect(find.text('A plan starts here.'), findsNothing);
-    });
-  }
+  testWidgets('desktop help explains the options', (tester) async {
+    await open(tester, const SignInScreen(), size: const Size(1440, 900));
+    final help = find.widgetWithText(TextButton, 'Help');
+    await tester.ensureVisible(help);
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.text('A plan starts here.'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.text('A plan starts here.'), findsNothing);
+  });
 
   testWidgets(
     'reset uses real repository, keeps sign-in draft, and shows neutral confirmation',

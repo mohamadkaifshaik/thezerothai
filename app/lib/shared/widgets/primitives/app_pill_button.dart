@@ -30,7 +30,8 @@ enum AppButtonSize {
   composeHeader(40),
   replyDock(44),
   planRequest(44),
-  large(52);
+  large(52),
+  authSubmit(54);
 
   const AppButtonSize(this.height);
   final double height;
@@ -108,7 +109,8 @@ class AppPillButton extends StatelessWidget {
       color: labelColor,
       fontSize: replyDock || composeHeader || planRequest
           ? 15
-          : size == AppButtonSize.large && !compact
+          : (size == AppButtonSize.large || size == AppButtonSize.authSubmit) &&
+                !compact
           ? 16
           : null,
       fontWeight: replyDock || composeHeader || planRequest
@@ -254,7 +256,11 @@ class AppPillButton extends StatelessWidget {
         if (!enabled) return disabled;
         return _ButtonLook(
           fill: colors.strongPillFill,
-          label: colors.strongPillLabel,
+          label:
+              size == AppButtonSize.authSubmit &&
+                  theme.brightness == Brightness.light
+              ? AppPalette.white
+              : colors.strongPillLabel,
         );
       case AppButtonVariant.outline:
         return _ButtonLook(
