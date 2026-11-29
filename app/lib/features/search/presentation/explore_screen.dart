@@ -21,6 +21,7 @@ import '../domain/explore_tab.dart';
 import 'widgets/explore_people_section.dart';
 import 'widgets/explore_nearby_section.dart';
 import 'widgets/explore_plans_section.dart';
+import 'widgets/explore_phone_header.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../graph/presentation/widgets/who_to_follow_card.dart';
 import '../domain/search_feature_flags.dart';
@@ -34,15 +35,6 @@ import 'widgets/explore_trends_section.dart';
 import 'widgets/app_search_field.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 
-/// `/explore`: a root destination of the new shell. A
-/// sticky header (the search field and Settings, plus a tab bar only when
-/// more than Trending is on), the trends list, and the "Who to follow" card
-/// (W3's, which draws nothing unless its own flags are on). F18 tabs:
-/// Trending, Plans (public plans, with `beacons`) and People (the suggestions,
-/// with `graph` and `follow_suggestions`); a tab whose flag is off is not
-/// shown and Trending alone has no bar. `?tab=nearby` opens on Nearby. No
-/// news, sports or entertainment tabs, no "Posts for you" (F7). The
-/// "Happening nearby" hero lives in the desktop side column, not here. The route needs `search` and `ui_shell`.
 /// The height reserved for the search field in Explore's header at text scale
 /// [scaler]: the 48dp target, or the text line plus the field's padding when the
 /// text is scaled up. A pinned sliver header needs its extent up front.
@@ -52,6 +44,8 @@ double searchFieldHeightFor(TextScaler scaler) {
   return padded < AppSpacing.minTapTarget ? AppSpacing.minTapTarget : padded;
 }
 
+/// The Explore root, with a For you landing on phones where Nearby is
+/// available. Feature flags govern destinations and deep links select tabs.
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
     super.key,
@@ -220,18 +214,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (tab == ExploreTab.nearby || tab == ExploreTab.forYou) {
       nearby = _nearby ??= _makeNearby();
     }
-    // The same header as the other tab screens: the floating top bar (the
-    // search field in the title slot, Settings as the round action) and,
-    // with more than Trending, the pinned tab bar.
     final locationOn = isFeatureEnabled(context, kFeatureLocation);
+    void openSettings() => context.push(
+      locationOn ? AppRouter.exploreSettingsPath : AppRouter.settingsPath,
+    );
     final actions = [
       AppTopBarAction(
         icon: Icons.settings_outlined,
         tooltip: 'Settings',
-        // F8: with `location` on the gear opens Explore settings.
-        onPressed: () => context.push(
-          locationOn ? AppRouter.exploreSettingsPath : AppRouter.settingsPath,
-        ),
+        onPressed: openSettings,
       ),
     ];
     final tabBar = showBar
@@ -250,20 +241,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 setState(() => _tab = next);
               }
             },
-            autoWidth: true,
+            autoWidth: !showForYou,
+            style: showForYou
+                ? AppTabBarStyle.zExplore
+                : AppTabBarStyle.classic,
             semanticLabel: 'Explore',
           )
         : null;
-    final searchField = showForYou
-        ? const AppSearchField(hintText: 'Search Dzeroth', raised: true)
-        : const AppSearchField();
+    const searchField = AppSearchField();
     final header = [
-      AppTopBar.sliver(
-        titleWidget: searchField,
-        titleWidgetHeight: searchFieldHeightFor(scaler),
-        actions: actions,
-      ),
-      if (tabBar != null) AppPinnedTabBarSliver(child: tabBar),
+      if (showForYou)
+        ExplorePhoneHeader(tabs: tabBar!, onSettings: openSettings)
+      else ...[
+        AppTopBar.sliver(
+          titleWidget: searchField,
+          titleWidgetHeight: searchFieldHeightFor(scaler),
+          actions: actions,
+        ),
+        if (tabBar != null) AppPinnedTabBarSliver(child: tabBar),
+      ],
     ];
     if (tab == ExploreTab.plans ||
         tab == ExploreTab.people ||
@@ -301,19 +297,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ...header,
               if (nearby != null)
                 ExploreNearbySection(cubit: nearby, preview: true),
-              if (trends) const ExploreTrendsSection(),
-              if (tabs.contains(ExploreTab.people)) ...[
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'People to follow',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                ),
-                const ExplorePeopleSection(),
-              ],
+              if (trends) const ExploreTrendsSection(forYou: true),
+              if (tabs.contains(ExploreTab.people))
+                const ExplorePeopleSection(forYou: true),
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
               const ShellBottomInsetSliver(),
             ],
           ),
@@ -337,7 +324,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
               titleWidgetHeight: searchFieldHeightFor(scaler),
               actions: actions,
             ),
-            exploreTabBar: tabBar,
+            exploreTabBar: showForYou ? null : tabBar,
+            pinnedTopBarHeight: showForYou
+                ? ExplorePhoneHeader.heightOf(context) +
+                      MediaQuery.paddingOf(context).top
+                : 0,
             trendsOn: trends,
             postsOn: postsOn && tab != ExploreTab.media,
             mediaOn: trendingMediaOn && tab != ExploreTab.latest,

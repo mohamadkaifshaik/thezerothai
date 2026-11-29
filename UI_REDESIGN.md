@@ -23,7 +23,7 @@ The 40 phone artboards in *Social Feed Screens (1).html* show the intended layou
 | 15. New plan | `ZCreatePlan.dc.html` | `/plans/new` · CreateBeaconScreen | Existing creation form uses live activity, time, venue, capacity, details and audience. Activity grid, paired date/time controls and compact stepper styling remain open. Limits follow the Beacons service. |
 | 16. My plans | `ZMyPlans.dc.html` | `/plans/mine` · MyBeaconsScreen | Phone cards show a shared date tile, local start time, venue, a live role/status and a chevron. Existing window and role filters remain. Request-count badges need an organiser-visible count on ListMyBeacons. |
 | 17. Requests | `ZPlanRequests.dc.html` | `/plans/:id/people` · BeaconPeopleScreen | Phone tab controls, request cards, note panels and Accept styling follow the reference. Accept, decline and the overflow action use existing state and confirmation. Mutual-plan and account context need an authorised participant-context response. The summary hero remains open. |
-| 18. Explore | `ZExplore.dc.html` | `/explore` · ExploreScreen | Existing Explore renders supported areas, nearby plans, trends and people. The hero and rankings still differ. Plan counts per hashtag and community context for suggested users need service fields. |
+| 18. Explore | `ZExplore.dc.html` | `/explore` · ExploreScreen | Phone For you uses the reference search and tab header, nearby plan card, four ranked hashtags and two compact follow suggestions. See [Explore follow-ups](#explore-follow-ups) for exact-parity gaps. |
 | 19. Search results | `ZSearch.dc.html` | `/search` · SearchResultsScreen | The phone Top view uses the reference header, tabs, filter chips, People carousel, and highlighted post rows. Latest uses the same post rows. The author filter is live when enabled. Geographic filtering needs server support. |
 | 20. Notifications | `ZNotifications.dc.html` | `/notifications` · NotificationsScreen | Phone header, tabs, event tiles, unread groups, timestamps and request action follow the artboard. Authorized post excerpts and plan titles load as rows come into view. |
 | 21. Communities | `ZCommunities.dc.html` | `/communities` · CommunitiesScreen | Existing discovery, joining and creation flows are backed by the service. Directory carousels and row styling remain open. Topics and per-community new-post counts need directory metadata and user-specific read state. |
@@ -46,6 +46,13 @@ The 40 phone artboards in *Social Feed Screens (1).html* show the intended layou
 | 38. Members and mod log | `ZCommunityMembers.dc.html` | `/communities/:id/members; /communities/:id/moderation-log` · CommunityMembersScreen / CommunityModerationLogScreen | Phone member filters use segmented controls above search. Existing search is gated and scoped to member roles. Moderation log retains its own route, and the combined tab and grouped rows from the reference remain open. |
 | 39. List detail | `ZListDetail.dc.html` | `/lists/:id; /lists/:id/members` · ListDetailScreen / ListMembersScreen | Phone List hero uses the reference’s flat navy surface, rings, Inter display name and back control. Owner, visibility, pin, edit and follow data remain live. Button widths, stats and feed density still differ. |
 | 40. Calls | `ZCalls.dc.html` | `/calls` · CallsScreen | Phone Calls uses the 220 dp rings card, 72 dp icon, Inter headline and outlined Voice and Video labels. A launch alert needs a persisted enrollment preference and send-on-launch delivery, so the current unavailable state remains. |
+
+## Explore follow-ups
+
+1. **City-scoped trends.** Return rankings for a supported city and show “Trending in {city}” when those rankings are available. Keep the global “Trending” heading for the global feed.
+2. **Plan counts per hashtag.** Return counts of eligible public plans for each trending hashtag and include the available count beside the post count.
+3. **Suggestion reasons.** Return viewer-visible reasons such as a shared community or public plan activity. The preview currently uses a profile bio when available.
+4. **Follow state in the preview.** Keep a successfully followed account visible for the current visit with “Following” or “Requested” as appropriate. Preserve the shared suggestion cache’s removal and refill behavior for subsequent views.
 
 ## 390 × 844 comparison
 

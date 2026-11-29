@@ -14,6 +14,7 @@ import '../../../graph/presentation/bloc/suggestions_state.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../../core/session/user_ids.dart';
+import 'explore_phone_type.dart';
 
 /// The People tab of Explore, as a sliver: the shared "Who to follow" list
 /// ([SuggestionsCubit], at most 5, no cursor: `ListSuggestedUsers` has no
@@ -23,7 +24,9 @@ import '../../../../core/session/user_ids.dart';
 /// read as the empty state. Mount it only with `graph` and
 /// `follow_suggestions` on.
 class ExplorePeopleSection extends StatefulWidget {
-  const ExplorePeopleSection({super.key});
+  const ExplorePeopleSection({super.key, this.forYou = false});
+
+  final bool forYou;
 
   /// Loads the list for the signed-in viewer (a warm call reads memory); also
   /// the screen's pull to refresh.
@@ -60,41 +63,58 @@ class _ExplorePeopleSectionState extends State<ExplorePeopleSection> {
     final cubit = context.read<SuggestionsCubit>();
     return BlocBuilder<SuggestionsCubit, SuggestionsState>(
       builder: (context, state) {
-        final items = state.items;
-        if (items.isEmpty) {
-          return SliverToBoxAdapter(
-            child: _loaded
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                    child: AppEmptyView(
-                      icon: Icons.people_outline,
-                      title: 'No suggestions right now',
-                      subtitle: 'Check back later for people to follow.',
-                    ),
-                  )
-                : const UserListSkeleton(rows: 5),
-          );
-        }
-        return SliverList.builder(
-          itemCount: items.length,
-          itemBuilder: (context, i) {
-            final item = items[i];
-            return UserListRow(
-              // A stable key per account: each row owns its follow cubit.
-              key: ValueKey(item.user.userId),
-              followSource: FollowSource.suggestions,
-              item: item,
-              onProfileTap: item.user.userId.isEmpty
-                  ? null
-                  : () => context.push(
-                      AppRouter.profileByIdPath(item.user.userId),
-                    ),
-              showDivider: i < items.length - 1,
-              onFollowed: () => unawaited(cubit.followed(item.user.userId)),
-              onGone: () => cubit.drop(item.user.userId),
-              onDismiss: () => cubit.hide(item.user.userId),
-            );
-          },
+        final rows = _rows(context, cubit, state);
+        if (!widget.forYou) return rows;
+        return SliverMainAxisGroup(
+          slivers: [
+            const SliverToBoxAdapter(
+              child: ExplorePhoneHeading('People to follow'),
+            ),
+            rows,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _rows(
+    BuildContext context,
+    SuggestionsCubit cubit,
+    SuggestionsState state,
+  ) {
+    final forYou = widget.forYou;
+    final items = forYou ? state.items.take(2).toList() : state.items;
+    if (items.isEmpty) {
+      return SliverToBoxAdapter(
+        child: _loaded
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: AppEmptyView(
+                  icon: Icons.people_outline,
+                  title: 'No suggestions right now',
+                  subtitle: 'Check back later for people to follow.',
+                ),
+              )
+            : UserListSkeleton(rows: forYou ? 2 : 5),
+      );
+    }
+    return SliverList.builder(
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        final item = items[i];
+        return UserListRow(
+          // A stable key per account: each row owns its follow cubit.
+          key: ValueKey(item.user.userId),
+          followSource: FollowSource.suggestions,
+          item: item,
+          onProfileTap: item.user.userId.isEmpty
+              ? null
+              : () => context.push(AppRouter.profileByIdPath(item.user.userId)),
+          showDivider: !forYou && i < items.length - 1,
+          exploreSuggestion: forYou,
+          onFollowed: () => unawaited(cubit.followed(item.user.userId)),
+          onGone: () => cubit.drop(item.user.userId),
+          onDismiss: forYou ? null : () => cubit.hide(item.user.userId),
         );
       },
     );

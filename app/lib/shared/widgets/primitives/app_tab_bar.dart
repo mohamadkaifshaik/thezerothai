@@ -468,6 +468,7 @@ class _DzTabSpec {
     this.rowPadding = 0,
     this.lightUnderlineColor,
     this.lightDividerColor,
+    this.clipToInset = false,
   });
 
   static _DzTabSpec of(AppTabBarStyle style) => switch (style) {
@@ -491,6 +492,10 @@ class _DzTabSpec {
       barHeight: 4,
       gap: 10,
       tabPadding: 12,
+      rowPadding: 12,
+      clipToInset: true,
+      lightUnderlineColor: AppPalette.teal,
+      lightDividerColor: AppPalette.notificationDividerLight,
     ),
     AppTabBarStyle.zSearch => const _DzTabSpec(
       height: AppSize.dzTabRow,
@@ -547,6 +552,7 @@ class _DzTabSpec {
   final double rowPadding;
   final Color? lightUnderlineColor;
   final Color? lightDividerColor;
+  final bool clipToInset;
 
   /// The row grows when a large text scale needs it, plus the hairline.
   double heightFor(BuildContext context) {
@@ -715,10 +721,13 @@ class _DzTabBarState extends State<_DzTabBar>
     if (!spec.equal) {
       row = SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: spec.rowPadding),
+        padding: spec.clipToInset
+            ? null
+            : EdgeInsets.symmetric(horizontal: spec.rowPadding),
         child: row,
       );
-    } else {
+    }
+    if (spec.equal || spec.clipToInset) {
       row = Padding(
         padding: EdgeInsets.symmetric(horizontal: spec.rowPadding),
         child: row,

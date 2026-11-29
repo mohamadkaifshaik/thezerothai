@@ -42,6 +42,7 @@ class UserListRow extends StatelessWidget {
     this.followsViewer = false,
     this.subtitle,
     this.homeSuggestion = false,
+    this.exploreSuggestion = false,
   });
 
   /// A short line under the @handle (why the person is shown: the message
@@ -50,6 +51,9 @@ class UserListRow extends StatelessWidget {
 
   /// The compact suggestion shown at the top of the phone's Home feed.
   final bool homeSuggestion;
+
+  /// The compact For you suggestion in phone Explore.
+  final bool exploreSuggestion;
 
   /// The person follows the viewer, so the not-following button reads
   /// "Follow back" (the viewer's own Followers list). Ignored with a
@@ -131,6 +135,11 @@ class UserListRow extends StatelessWidget {
         : (user.handle.isNotEmpty
               ? '@${user.handle}'
               : (gone ? kUnavailableAccountName : '@'));
+    final bio = item.bio.trim();
+    final handle = '@${user.handle}';
+    final handleLine = exploreSuggestion && bio.isNotEmpty
+        ? '$handle · $bio'
+        : handle;
     final Widget? control = gone
         ? null
         : trailing ??
@@ -151,6 +160,7 @@ class UserListRow extends StatelessWidget {
                         source: followSource,
                         followedBy: followsViewer,
                         homeSuggestion: homeSuggestion,
+                        exploreSuggestion: exploreSuggestion,
                       )
                     : BlocListener<RelationshipCubit, RelationshipState>(
                         listenWhen: (before, after) =>
@@ -162,6 +172,7 @@ class UserListRow extends StatelessWidget {
                           source: followSource,
                           followedBy: followsViewer,
                           homeSuggestion: homeSuggestion,
+                          exploreSuggestion: exploreSuggestion,
                         ),
                       ),
               );
@@ -192,9 +203,22 @@ class UserListRow extends StatelessWidget {
                 gap: AppSpacing.sm,
                 minBodyWidth: _minNameColumnWidth,
                 lead: Padding(
-                  padding: EdgeInsetsDirectional.only(end: avatarGap),
+                  padding: EdgeInsetsDirectional.only(
+                    end: exploreSuggestion ? 12 : avatarGap,
+                  ),
                   child: ExcludeSemantics(
-                    child: AppAvatar(url: user.avatarUrl, radius: avatarRadius),
+                    child: AppAvatar(
+                      url: user.avatarUrl,
+                      radius: exploreSuggestion ? 22 : avatarRadius,
+                      name: exploreSuggestion ? name : '',
+                      fallbackFontSize: exploreSuggestion ? 16 : null,
+                      fallbackTint: exploreSuggestion
+                          ? const [
+                              Color(0xFFC2255C),
+                              AppPalette.communityAvatarBlue,
+                            ][avatarTintIndex(name, tintCount: 2)]
+                          : null,
+                    ),
                   ),
                 ),
                 body: Column(
@@ -216,7 +240,12 @@ class UserListRow extends StatelessWidget {
                                 name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall,
+                                style: exploreSuggestion
+                                    ? AppTextStyles.dzTab(
+                                        theme,
+                                        selected: true,
+                                      ).copyWith(height: 18 / 15)
+                                    : theme.textTheme.titleSmall,
                               ),
                             ),
                             if (badge) ...[
@@ -229,14 +258,21 @@ class UserListRow extends StatelessWidget {
                     ),
                     if (!gone || user.handle.isNotEmpty)
                       Text(
-                        '@${user.handle}',
+                        handleLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            )
-                            .merge(handleStyle),
+                        style: exploreSuggestion
+                            ? TextStyle(
+                                fontFamily: AppFonts.body,
+                                fontSize: 13,
+                                height: 16 / 13,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              )
+                            : theme.textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  )
+                                  .merge(handleStyle),
                       ),
                     if (subtitle != null && subtitle!.trim().isNotEmpty)
                       Padding(
@@ -253,11 +289,11 @@ class UserListRow extends StatelessWidget {
                       ),
                     // The profile bio (the server's UserListItem.bio): one or
                     // two lines, hidden when empty. Not in the design mocks.
-                    if (!homeSuggestion && item.bio.trim().isNotEmpty)
+                    if (!homeSuggestion && !exploreSuggestion && bio.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs / 2),
                         child: Text(
-                          item.bio.trim(),
+                          bio,
                           key: const ValueKey('user-row-bio'),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

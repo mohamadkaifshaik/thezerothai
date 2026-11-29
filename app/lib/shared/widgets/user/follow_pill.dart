@@ -35,6 +35,7 @@ class FollowPill extends StatefulWidget {
     this.busy = false,
     this.onDark = false,
     this.homeSuggestion = false,
+    this.exploreSuggestion = false,
     this.postDetail = false,
     this.articleReader = false,
   });
@@ -48,6 +49,7 @@ class FollowPill extends StatefulWidget {
   final String? hoverLabel;
   final bool large;
   final bool homeSuggestion;
+  final bool exploreSuggestion;
   final bool postDetail;
   final bool articleReader;
   final bool busy;
@@ -92,7 +94,7 @@ class _FollowPillState extends State<FollowPill> {
             ? AppFollowButton.darkFill
             : widget.postDetail || widget.articleReader
             ? AppPostDetail.inkLight
-            : widget.homeSuggestion
+            : widget.homeSuggestion || widget.exploreSuggestion
             ? AppPalette.navy
             : AppFollowButton.lightFill;
         ink = dark
@@ -107,7 +109,11 @@ class _FollowPillState extends State<FollowPill> {
           ink = AppFollowButton.danger;
           border = AppFollowButton.dangerBorder;
         } else {
-          fill = (widget.postDetail || widget.articleReader) && !dark
+          fill =
+              (widget.postDetail ||
+                      widget.articleReader ||
+                      widget.exploreSuggestion) &&
+                  !dark
               ? AppPalette.white
               : Colors.transparent;
           ink = widget.onDark
@@ -121,13 +127,15 @@ class _FollowPillState extends State<FollowPill> {
               ? AppPostDetail.inkLight
               : widget.postDetail
               ? AppPostDetail.controlBorderLight
+              : widget.exploreSuggestion
+              ? AppPalette.navy
               : AppFollowButton.lightBorder;
         }
     }
 
     final fontSize = widget.articleReader
         ? AppArticleReader.followTextSize
-        : widget.homeSuggestion || widget.postDetail
+        : widget.homeSuggestion || widget.postDetail || widget.exploreSuggestion
         ? 14.0
         : widget.large
         ? AppFollowButton.fontLarge
@@ -137,8 +145,12 @@ class _FollowPillState extends State<FollowPill> {
       text,
       style: theme.textTheme.labelLarge?.copyWith(
         color: ink,
-        fontFamily: widget.articleReader ? AppFonts.body : null,
-        letterSpacing: widget.articleReader ? 0 : null,
+        fontFamily: widget.articleReader || widget.exploreSuggestion
+            ? AppFonts.body
+            : null,
+        letterSpacing: widget.articleReader || widget.exploreSuggestion
+            ? 0
+            : null,
         fontSize: fontSize,
         fontWeight: FontWeight.w700,
       ),
@@ -182,6 +194,8 @@ class _FollowPillState extends State<FollowPill> {
                 ? AppArticleReader.followPadding
                 : widget.postDetail
                 ? 16
+                : widget.exploreSuggestion
+                ? 17
                 : widget.homeSuggestion
                 ? 18
                 : AppFollowButton.paddingH,
