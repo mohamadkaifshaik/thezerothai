@@ -45,7 +45,7 @@ The 40 phone artboards in *Social Feed Screens (1).html* show the intended layou
 | 37. Photo viewer | `ZPhotoViewer.dc.html` | `/post/:id/photo/:index` · PostPhotoScreen / PhotoBottomPanel | Phone gallery shows a live ‘n of total’ counter and edge arrows alongside swipe and zoom. Existing post, alt-text and engagement controls remain. The reference footer and more menu still differ. Saving an image to the device needs an attachment save action. |
 | 38. Members and mod log | `ZCommunityMembers.dc.html` | `/communities/:id/members; /communities/:id/moderation-log` · CommunityMembersScreen / CommunityModerationLogScreen | Phone member filters use segmented controls above search. Existing search is gated and scoped to member roles. Moderation log retains its own route, and the combined tab and grouped rows from the reference remain open. |
 | 39. List detail | `ZListDetail.dc.html` | `/lists/:id; /lists/:id/members` · ListDetailScreen / ListMembersScreen | Phone List hero uses the reference’s flat navy surface, rings, Inter display name and back control. Owner, visibility, pin, edit and follow data remain live. Button widths, stats and feed density still differ. |
-| 40. Calls | `ZCalls.dc.html` | `/calls` · CallsScreen | Phone Calls uses the 220 dp rings card, 72 dp icon, Inter headline and outlined Voice and Video labels. A launch alert needs a persisted enrollment preference and send-on-launch delivery, so the current unavailable state remains. |
+| 40. Calls | `ZCalls.dc.html` | `/calls` · CallsScreen | Calls and Advertise share the rings card, badge and footer layout. Calls mirrors both notification button states from the artboard with an in-memory toggle. Launch alert enrollment and delivery are pending. |
 
 ## Explore follow-ups
 
