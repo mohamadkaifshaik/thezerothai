@@ -1,9 +1,12 @@
 package apiserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +18,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -73,7 +77,7 @@ func TestKeysPermission_SharesEncryptedConversation(t *testing.T) {
 // TestNewKeysModule_RequiresConversationID: a nil conversation id function fails the wiring (keys never imports messaging,
 // so the composition root injects messaging.ConversationID).
 func TestNewKeysModule_RequiresConversationID(t *testing.T) {
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, ratelimit.NewDailyCap(2), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, nil, ratelimit.NewDailyCap(2), keysLookupCap(4, 3, func(string) bool { return false }), testKeysReauth, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil conversation id function was accepted")
 	}
 }
@@ -84,21 +88,34 @@ const testKeysReauth = 5 * time.Minute
 // TestNewKeysModule_RequiresReauthMaxAge: a zero reauth window fails the wiring (it would refuse every REMOTE removal).
 func TestNewKeysModule_RequiresReauthMaxAge(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, 0, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, 0, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a zero reauth max age was accepted")
 	}
 }
 
-// stubCutter satisfies keys.SessionCutter and keys.SessionRevoker for wiring tests that never cut.
+// stubCutter satisfies keys.SessionCutter, keys.SessionRevoker, and keys.SignInTrust for wiring tests that never cut.
 type stubCutter struct{}
 
 func (stubCutter) EndSessionsBefore(context.Context, string, time.Time) error { return nil }
 func (stubCutter) RevokeSessionsAt(context.Context, string, time.Time) error  { return nil }
+func (stubCutter) SignInMethodTrusted(context.Context) (bool, error)          { return true, nil }
 
 // stubRevokes is identity.SessionRevokes answering err.
 type stubRevokes struct{ err error }
 
 func (r stubRevokes) RevokeSessionsAt(context.Context, string, time.Time) error { return r.err }
+
+// stubSignInTrust is identity.SignInTrust answering trusted, err.
+type stubSignInTrust struct {
+	trusted bool
+	err     error
+	calls   int
+}
+
+func (s *stubSignInTrust) SignInMethodTrusted(context.Context) (bool, error) {
+	s.calls++
+	return s.trusted, s.err
+}
 
 // TestIdentityKeysSessions_MapsNoCut (H1 fix round 1): identity's "no cut to revoke for" reaches keys as its own
 // sentinel, so the removal finishes; any other C1 refusal becomes keys' no-retry refusal; every other revoke error stays a
@@ -126,9 +143,98 @@ func TestIdentityKeysSessions_MapsNoCut(t *testing.T) {
 			}
 		})
 	}
-	if _, err := newIdentityKeysSessions(nil); err == nil {
+	if _, err := newIdentityKeysSessions(nil, nil, identity.SignInQuarantineMonitor, nil); err == nil {
 		t.Error("a missing identity service was accepted")
 	}
+}
+
+func TestIdentityKeysSessions_SignInMethodTrusted(t *testing.T) {
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID:            "uid-trust-test",
+		SignInProvider: authn.SignInProviderApple,
+	})
+
+	t.Run("missing claims fails closed", func(t *testing.T) {
+		tr := &stubSignInTrust{trusted: true}
+		s := identityKeysSessions{trust: tr, quarantineOn: func(string) bool { return true }, quarantineMode: identity.SignInQuarantineEnforce}
+		ok, err := s.SignInMethodTrusted(context.Background())
+		if err != nil || ok || tr.calls != 0 {
+			t.Fatalf("got (%v, %v) calls=%d; want (false, nil) calls=0", ok, err, tr.calls)
+		}
+	})
+
+	t.Run("flag off returns true without calling trust", func(t *testing.T) {
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{trust: tr, quarantineOn: func(string) bool { return false }, quarantineMode: identity.SignInQuarantineEnforce}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || tr.calls != 0 {
+			t.Fatalf("got (%v, %v) calls=%d; want (true, nil) calls=0", ok, err, tr.calls)
+		}
+	})
+
+	t.Run("monitor mode logs WARN and returns true", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineMonitor,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || tr.calls != 1 {
+			t.Fatalf("got (%v, %v) calls=%d; want (true, nil) calls=1", ok, err, tr.calls)
+		}
+		if !strings.Contains(logs.String(), "sign_in_method_unconfirmed") || strings.Contains(logs.String(), "uid-trust-test") {
+			t.Errorf("unexpected logs: %s", logs.String())
+		}
+	})
+
+	t.Run("enforce mode logs WARN and returns false", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: false}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || ok || tr.calls != 1 {
+			t.Fatalf("got (%v, %v) calls=%d; want (false, nil) calls=1", ok, err, tr.calls)
+		}
+		if !strings.Contains(logs.String(), "sign_in_method_unconfirmed") || !strings.Contains(logs.String(), `"mode":"enforce"`) {
+			t.Errorf("unexpected logs: %s", logs.String())
+		}
+	})
+
+	t.Run("trusted caller passes without logging", func(t *testing.T) {
+		var logs bytes.Buffer
+		tr := &stubSignInTrust{trusted: true}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+			log:            slog.New(slog.NewJSONHandler(&logs, nil)),
+		}
+		ok, err := s.SignInMethodTrusted(ctx)
+		if err != nil || !ok || logs.Len() != 0 {
+			t.Fatalf("got (%v, %v) logs=%q; want (true, nil) no logs", ok, err, logs.String())
+		}
+	})
+
+	t.Run("error propagates", func(t *testing.T) {
+		boom := errors.New("backend down")
+		tr := &stubSignInTrust{err: boom}
+		s := identityKeysSessions{
+			trust:          tr,
+			quarantineOn:   func(string) bool { return true },
+			quarantineMode: identity.SignInQuarantineEnforce,
+		}
+		if _, err := s.SignInMethodTrusted(ctx); !errors.Is(err, boom) {
+			t.Fatalf("err = %v, want %v", err, boom)
+		}
+	})
 }
 
 // TestSessionRevokeCutAgeCoversMarkTTL: identity never refuses a cut a live removal mark can still carry. The limit
@@ -143,8 +249,81 @@ func TestSessionRevokeCutAgeCoversMarkTTL(t *testing.T) {
 // could not cut, keys never imports identity).
 func TestNewKeysModule_RequiresSessionCutter(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, nil, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, nil, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil session cutter was accepted")
+	}
+}
+
+// TestKeysRevokeCap (H1 review L6): KEYS_SESSION_REVOKES_PER_DAY=0 (or below) is off, a nil cap, never NewDailyCap's
+// clamp to 1; a positive value allows exactly that many revokes per uid per day.
+func TestKeysRevokeCap(t *testing.T) {
+	for _, off := range []int64{0, -1} {
+		if c := keysRevokeCap(off); c != nil {
+			t.Errorf("keysRevokeCap(%d) = %v, want nil (off)", off, c)
+		}
+	}
+	c := keysRevokeCap(2)
+	if c == nil {
+		t.Fatal("keysRevokeCap(2) = nil")
+	}
+	var allowed int
+	for range 3 {
+		if c.Allow("u") {
+			allowed++
+		}
+	}
+	if allowed != 2 {
+		t.Errorf("keysRevokeCap(2) allowed %d of 3 for one uid, want 2", allowed)
+	}
+	if !c.Allow("other") {
+		t.Error("another uid shares the counter")
+	}
+}
+
+// cappedAuditRepo is the minimal keys.Repo stub that lets RemoveDevice reach revokeSessions with a cut already done.
+type cappedAuditRepo struct{ unusedKeysRepo }
+
+func (cappedAuditRepo) MarkRemovedCut(context.Context, string, string, time.Time, bool, time.Time) (keys.MarkState, error) {
+	return keys.MarkState{CutAt: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), CutDone: true}, nil
+}
+
+func (cappedAuditRepo) Remove(context.Context, string, string) error { return nil }
+
+// TestKeysRevokeCappedLogMatchesIdentityAudit (fix round 2 R5): keys never imports identity, so this wiring test pins
+// that keys' keys_session_revoke_capped WARN line emits the exact auth_admin_op, account_job and actor values defined by
+// identity's revoke audit constants (keeping both in the same C4 log-based metric family).
+func TestKeysRevokeCappedLogMatchesIdentityAudit(t *testing.T) {
+	var logs bytes.Buffer
+	uidCap := keysRevokeCap(1)
+	if !uidCap.Allow("uid-capped") { // exhaust the per-uid backstop so the next removal logs capped
+		t.Fatal("pre-spending cap unit failed")
+	}
+	lookup := keysLookupCap(4, 3, func(string) bool { return false })
+	mod, err := newKeysModule(cappedAuditRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2),
+		lookup, testKeysReauth, stubCutter{}, uidCap, stubPush{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mod.svc.RemoveDevice(context.Background(), "uid-capped", "device-0000000001", keys.RemoveRemote); err != nil {
+		t.Fatalf("RemoveDevice: %v", err)
+	}
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logs.Bytes()), &line); err != nil {
+		t.Fatalf("parse log %q: %v", logs.String(), err)
+	}
+	if line["msg"] != "keys_session_revoke_capped" || line["level"] != "WARN" {
+		t.Fatalf("unexpected log line: %v", line)
+	}
+	for k, want := range map[string]string{
+		"auth_admin_op": identity.AuditOpRevokeSessions,
+		"account_job":   identity.AuditJobSessionCut,
+		"actor":         identity.AuditActorCaller,
+		"outcome":       "capped",
+		"cap":           "uid",
+	} {
+		if got := line[k]; got != want {
+			t.Errorf("keys_session_revoke_capped %s = %v, want %q", k, got, want)
+		}
 	}
 }
 
@@ -181,7 +360,7 @@ func (stubPush) DropPushRegistrations(context.Context, string) (int, error) { re
 // drop the lost phone's push registrations; keys never imports notifications).
 func TestNewKeysModule_RequiresPushRegistrations(t *testing.T) {
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, nil, nil); err == nil {
 		t.Fatal("a nil push registrations seam was accepted")
 	}
 }
@@ -228,7 +407,7 @@ type unusedKeysRepo struct{ keys.Repo }
 func TestKeysLookupDailyCap(t *testing.T) {
 	isNew := true
 	cap := keysLookupCap(4, 3, func(string) bool { return isNew })
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), cap, testKeysReauth, stubCutter{}, stubPush{}, nil)
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, stubMessagingPermission{}, messaging.ConversationID, ratelimit.NewDailyCap(2), cap, testKeysReauth, stubCutter{}, nil, stubPush{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,10 +452,10 @@ func TestKeysLookupDailyCap(t *testing.T) {
 func TestNewKeysModule_PerTargetClaimCapIsWired(t *testing.T) {
 	perm := stubMessagingPermission{err: messaging.ErrCannotMessage}
 	lookup := keysLookupCap(4, 3, func(string) bool { return false })
-	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, nil, lookup, testKeysReauth, stubCutter{}, stubPush{}, nil); err == nil {
+	if _, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, nil, lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil); err == nil {
 		t.Fatal("a nil per-target claim cap was accepted")
 	}
-	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, stubPush{}, nil)
+	mod, err := newKeysModule(unusedKeysRepo{}, nil, perm, messaging.ConversationID, ratelimit.NewDailyCap(2), lookup, testKeysReauth, stubCutter{}, nil, stubPush{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,6 +20,7 @@ import '../../features/notifications/domain/notification_prefs.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/location/domain/location_feature_flag.dart';
 import '../feature_flags/feature_flags.dart' show needsUpdateFor;
+import '../feature_flags/sign_in_methods_feature_flag.dart';
 import '../feature_flags/ui_shell_feature_flag.dart';
 import 'routes/location_routes.dart';
 import '../../features/onboarding/domain/handle_rules.dart' show kHandlePattern;
@@ -140,6 +141,9 @@ class AppRouter {
   // Edit profile and Change handle, behind the `profile_snapshot` flag.
   static const editProfilePath = '/settings/profile';
   static const changeHandlePath = '/settings/handle';
+
+  /// Sign-in methods linked to the account, behind `sign_in_methods`.
+  static const signInMethodsPath = '/settings/sign-in-methods';
 
   /// Push preferences (F6); Settings unless `notifications` and
   /// `notification_prefs` are on for the caller.
@@ -489,7 +493,8 @@ class AppRouter {
             _notificationsFlagRedirect(loc) ??
             _notificationPrefsFlagRedirect(loc) ??
             _messageSettingsFlagRedirect(loc) ??
-            _locationFlagRedirect(loc);
+            _locationFlagRedirect(loc) ??
+            _signInMethodsFlagRedirect(loc);
       case OnboardingStatus.error:
         // GetMe failed with nothing usable (no cached profile, or right
         // after CreateProfile): a full-screen Retry, never Home with every
@@ -540,6 +545,15 @@ class AppRouter {
       return null;
     }
     return _accountOnlyRoutes.hasMatch(loc) ? settingsPath : null;
+  }
+
+  /// `/settings/sign-in-methods` redirects to Settings unless
+  /// `sign_in_methods` is on for this caller.
+  String? _signInMethodsFlagRedirect(String loc) {
+    if (loc != signInMethodsPath) return null;
+    return _onboardingBloc.state.enabledFeatures.contains(kFeatureSignInMethods)
+        ? null
+        : settingsPath;
   }
 
   /// The four shell paths redirect Home unless `shells` is on for this caller.

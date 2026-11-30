@@ -84,6 +84,22 @@ final $typed_data.Uint8List exportFormatDescriptor = $convert.base64Decode(
     'CgxFeHBvcnRGb3JtYXQSHQoZRVhQT1JUX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhYKEkVYUE9SVF'
     '9GT1JNQVRfSlNPThABEhUKEUVYUE9SVF9GT1JNQVRfWklQEAI=');
 
+@$core.Deprecated('Use signInMethodStateDescriptor instead')
+const SignInMethodState$json = {
+  '1': 'SignInMethodState',
+  '2': [
+    {'1': 'SIGN_IN_METHOD_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'SIGN_IN_METHOD_STATE_CONFIRMED', '2': 1},
+    {'1': 'SIGN_IN_METHOD_STATE_UNCONFIRMED', '2': 2},
+  ],
+};
+
+/// Descriptor for `SignInMethodState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List signInMethodStateDescriptor = $convert.base64Decode(
+    'ChFTaWduSW5NZXRob2RTdGF0ZRIkCiBTSUdOX0lOX01FVEhPRF9TVEFURV9VTlNQRUNJRklFRB'
+    'AAEiIKHlNJR05fSU5fTUVUSE9EX1NUQVRFX0NPTkZJUk1FRBABEiQKIFNJR05fSU5fTUVUSE9E'
+    'X1NUQVRFX1VOQ09ORklSTUVEEAI=');
+
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
   '1': 'Profile',
@@ -312,6 +328,13 @@ const GetMeResponse$json = {
       '5': 9,
       '10': 'featuresNeedingUpdate'
     },
+    {
+      '1': 'sign_in_methods_need_review',
+      '3': 10,
+      '4': 1,
+      '5': 8,
+      '10': 'signInMethodsNeedReview'
+    },
   ],
 };
 
@@ -326,7 +349,8 @@ final $typed_data.Uint8List getMeResponseDescriptor = $convert.base64Decode(
     'Q291bnQSOgoZdW5yZWFkX2NvbnZlcnNhdGlvbl9jb3VudBgHIAEoA1IXdW5yZWFkQ29udmVyc2'
     'F0aW9uQ291bnQSNwoJaG9tZV90YWJzGAggAygLMhouZHplcm90aC5jb21tb24udjEuSG9tZVRh'
     'YlIIaG9tZVRhYnMSNgoXZmVhdHVyZXNfbmVlZGluZ191cGRhdGUYCSADKAlSFWZlYXR1cmVzTm'
-    'VlZGluZ1VwZGF0ZQ==');
+    'VlZGluZ1VwZGF0ZRI8ChtzaWduX2luX21ldGhvZHNfbmVlZF9yZXZpZXcYCiABKAhSF3NpZ25J'
+    'bk1ldGhvZHNOZWVkUmV2aWV3');
 
 @$core.Deprecated('Use getProfileRequestDescriptor instead')
 const GetProfileRequest$json = {
@@ -859,6 +883,149 @@ final $typed_data.Uint8List getCreatorInsightsResponseDescriptor = $convert.base
     'dIgBAUIZChdfaW1wcmVzc2lvbnNfY2hhbmdlX3BjdEIZChdfZW5nYWdlbWVudHNfY2hhbmdlX3'
     'BjdA==');
 
+@$core.Deprecated('Use signInMethodDescriptor instead')
+const SignInMethod$json = {
+  '1': 'SignInMethod',
+  '2': [
+    {'1': 'provider_id', '3': 1, '4': 1, '5': 9, '10': 'providerId'},
+    {'1': 'email', '3': 2, '4': 1, '5': 9, '10': 'email'},
+    {
+      '1': 'state',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.SignInMethodState',
+      '10': 'state'
+    },
+    {'1': 'current', '3': 4, '4': 1, '5': 8, '10': 'current'},
+    {'1': 'method_ref', '3': 5, '4': 1, '5': 9, '10': 'methodRef'},
+  ],
+};
+
+/// Descriptor for `SignInMethod`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List signInMethodDescriptor = $convert.base64Decode(
+    'CgxTaWduSW5NZXRob2QSHwoLcHJvdmlkZXJfaWQYASABKAlSCnByb3ZpZGVySWQSFAoFZW1haW'
+    'wYAiABKAlSBWVtYWlsEjwKBXN0YXRlGAMgASgOMiYuZHplcm90aC5pZGVudGl0eS52MS5TaWdu'
+    'SW5NZXRob2RTdGF0ZVIFc3RhdGUSGAoHY3VycmVudBgEIAEoCFIHY3VycmVudBIdCgptZXRob2'
+    'RfcmVmGAUgASgJUgltZXRob2RSZWY=');
+
+@$core.Deprecated('Use listSignInMethodsRequestDescriptor instead')
+const ListSignInMethodsRequest$json = {
+  '1': 'ListSignInMethodsRequest',
+  '2': [
+    {'1': 'limit', '3': 1, '4': 1, '5': 5, '10': 'limit'},
+    {'1': 'cursor', '3': 2, '4': 1, '5': 9, '10': 'cursor'},
+  ],
+};
+
+/// Descriptor for `ListSignInMethodsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSignInMethodsRequestDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0U2lnbkluTWV0aG9kc1JlcXVlc3QSFAoFbGltaXQYASABKAVSBWxpbWl0EhYKBmN1cn'
+        'NvchgCIAEoCVIGY3Vyc29y');
+
+@$core.Deprecated('Use listSignInMethodsResponseDescriptor instead')
+const ListSignInMethodsResponse$json = {
+  '1': 'ListSignInMethodsResponse',
+  '2': [
+    {
+      '1': 'methods',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.identity.v1.SignInMethod',
+      '10': 'methods'
+    },
+    {'1': 'next_cursor', '3': 2, '4': 1, '5': 9, '10': 'nextCursor'},
+  ],
+};
+
+/// Descriptor for `ListSignInMethodsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSignInMethodsResponseDescriptor = $convert.base64Decode(
+    'ChlMaXN0U2lnbkluTWV0aG9kc1Jlc3BvbnNlEjsKB21ldGhvZHMYASADKAsyIS5kemVyb3RoLm'
+    'lkZW50aXR5LnYxLlNpZ25Jbk1ldGhvZFIHbWV0aG9kcxIfCgtuZXh0X2N1cnNvchgCIAEoCVIK'
+    'bmV4dEN1cnNvcg==');
+
+@$core.Deprecated('Use confirmSignInMethodsRequestDescriptor instead')
+const ConfirmSignInMethodsRequest$json = {
+  '1': 'ConfirmSignInMethodsRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'method_refs', '3': 2, '4': 3, '5': 9, '10': 'methodRefs'},
+  ],
+};
+
+/// Descriptor for `ConfirmSignInMethodsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List confirmSignInMethodsRequestDescriptor =
+    $convert.base64Decode(
+        'ChtDb25maXJtU2lnbkluTWV0aG9kc1JlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg'
+        '5pZGVtcG90ZW5jeUtleRIfCgttZXRob2RfcmVmcxgCIAMoCVIKbWV0aG9kUmVmcw==');
+
+@$core.Deprecated('Use confirmSignInMethodsResponseDescriptor instead')
+const ConfirmSignInMethodsResponse$json = {
+  '1': 'ConfirmSignInMethodsResponse',
+  '2': [
+    {
+      '1': 'methods',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.identity.v1.SignInMethod',
+      '10': 'methods'
+    },
+  ],
+};
+
+/// Descriptor for `ConfirmSignInMethodsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List confirmSignInMethodsResponseDescriptor =
+    $convert.base64Decode(
+        'ChxDb25maXJtU2lnbkluTWV0aG9kc1Jlc3BvbnNlEjsKB21ldGhvZHMYASADKAsyIS5kemVyb3'
+        'RoLmlkZW50aXR5LnYxLlNpZ25Jbk1ldGhvZFIHbWV0aG9kcw==');
+
+@$core.Deprecated('Use removeSignInMethodRequestDescriptor instead')
+const RemoveSignInMethodRequest$json = {
+  '1': 'RemoveSignInMethodRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'method_ref', '3': 2, '4': 1, '5': 9, '10': 'methodRef'},
+  ],
+};
+
+/// Descriptor for `RemoveSignInMethodRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeSignInMethodRequestDescriptor =
+    $convert.base64Decode(
+        'ChlSZW1vdmVTaWduSW5NZXRob2RSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaW'
+        'RlbXBvdGVuY3lLZXkSHQoKbWV0aG9kX3JlZhgCIAEoCVIJbWV0aG9kUmVm');
+
+@$core.Deprecated('Use removeSignInMethodResponseDescriptor instead')
+const RemoveSignInMethodResponse$json = {
+  '1': 'RemoveSignInMethodResponse',
+  '2': [
+    {
+      '1': 'methods',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.identity.v1.SignInMethod',
+      '10': 'methods'
+    },
+    {
+      '1': 'other_sessions_ended',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'otherSessionsEnded'
+    },
+  ],
+};
+
+/// Descriptor for `RemoveSignInMethodResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeSignInMethodResponseDescriptor =
+    $convert.base64Decode(
+        'ChpSZW1vdmVTaWduSW5NZXRob2RSZXNwb25zZRI7CgdtZXRob2RzGAEgAygLMiEuZHplcm90aC'
+        '5pZGVudGl0eS52MS5TaWduSW5NZXRob2RSB21ldGhvZHMSMAoUb3RoZXJfc2Vzc2lvbnNfZW5k'
+        'ZWQYAiABKAhSEm90aGVyU2Vzc2lvbnNFbmRlZA==');
+
 const $core.Map<$core.String, $core.dynamic> IdentityServiceBase$json = {
   '1': 'IdentityService',
   '2': [
@@ -923,6 +1090,22 @@ const $core.Map<$core.String, $core.dynamic> IdentityServiceBase$json = {
       '3': '.dzeroth.identity.v1.GetCreatorInsightsResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'ListSignInMethods',
+      '2': '.dzeroth.identity.v1.ListSignInMethodsRequest',
+      '3': '.dzeroth.identity.v1.ListSignInMethodsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ConfirmSignInMethods',
+      '2': '.dzeroth.identity.v1.ConfirmSignInMethodsRequest',
+      '3': '.dzeroth.identity.v1.ConfirmSignInMethodsResponse'
+    },
+    {
+      '1': 'RemoveSignInMethod',
+      '2': '.dzeroth.identity.v1.RemoveSignInMethodRequest',
+      '3': '.dzeroth.identity.v1.RemoveSignInMethodResponse'
+    },
   ],
 };
 
@@ -964,6 +1147,19 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.identity.v1.CreatorInsightsTotals': CreatorInsightsTotals$json,
   '.dzeroth.identity.v1.CreatorInsightsDay': CreatorInsightsDay$json,
   '.dzeroth.identity.v1.CreatorTopPost': CreatorTopPost$json,
+  '.dzeroth.identity.v1.ListSignInMethodsRequest':
+      ListSignInMethodsRequest$json,
+  '.dzeroth.identity.v1.ListSignInMethodsResponse':
+      ListSignInMethodsResponse$json,
+  '.dzeroth.identity.v1.SignInMethod': SignInMethod$json,
+  '.dzeroth.identity.v1.ConfirmSignInMethodsRequest':
+      ConfirmSignInMethodsRequest$json,
+  '.dzeroth.identity.v1.ConfirmSignInMethodsResponse':
+      ConfirmSignInMethodsResponse$json,
+  '.dzeroth.identity.v1.RemoveSignInMethodRequest':
+      RemoveSignInMethodRequest$json,
+  '.dzeroth.identity.v1.RemoveSignInMethodResponse':
+      RemoveSignInMethodResponse$json,
 };
 
 /// Descriptor for `IdentityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -990,4 +1186,10 @@ final $typed_data.Uint8List identityServiceDescriptor = $convert.base64Decode(
     'Vlc3QaLS5kemVyb3RoLmlkZW50aXR5LnYxLkdldEFjY291bnRFeHBvcnRSZXNwb25zZSIDkAIB'
     'EnoKEkdldENyZWF0b3JJbnNpZ2h0cxIuLmR6ZXJvdGguaWRlbnRpdHkudjEuR2V0Q3JlYXRvck'
     'luc2lnaHRzUmVxdWVzdBovLmR6ZXJvdGguaWRlbnRpdHkudjEuR2V0Q3JlYXRvckluc2lnaHRz'
-    'UmVzcG9uc2UiA5ACAQ==');
+    'UmVzcG9uc2UiA5ACARJ3ChFMaXN0U2lnbkluTWV0aG9kcxItLmR6ZXJvdGguaWRlbnRpdHkudj'
+    'EuTGlzdFNpZ25Jbk1ldGhvZHNSZXF1ZXN0Gi4uZHplcm90aC5pZGVudGl0eS52MS5MaXN0U2ln'
+    'bkluTWV0aG9kc1Jlc3BvbnNlIgOQAgESewoUQ29uZmlybVNpZ25Jbk1ldGhvZHMSMC5kemVyb3'
+    'RoLmlkZW50aXR5LnYxLkNvbmZpcm1TaWduSW5NZXRob2RzUmVxdWVzdBoxLmR6ZXJvdGguaWRl'
+    'bnRpdHkudjEuQ29uZmlybVNpZ25Jbk1ldGhvZHNSZXNwb25zZRJ1ChJSZW1vdmVTaWduSW5NZX'
+    'Rob2QSLi5kemVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlcXVlc3QaLy5k'
+    'emVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlc3BvbnNl');

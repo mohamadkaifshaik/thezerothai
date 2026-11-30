@@ -58,6 +58,7 @@ import '../../../features/settings/presentation/encryption_settings_screen.dart'
 import '../../../features/settings/presentation/reset_encryption_screen.dart';
 import '../../../features/settings/presentation/message_settings_screen.dart';
 import '../../../features/settings/presentation/settings_screen.dart';
+import '../../../features/settings/presentation/sign_in_methods_screen.dart';
 import '../main_shell.dart';
 import '../app_router.dart';
 import '../../session/user_ids.dart';
@@ -366,6 +367,10 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
           returnToEditProfile: state.extra == AppRouter.editProfilePath,
         ),
       ),
+    ),
+    GoRoute(
+      path: AppRouter.signInMethodsPath,
+      builder: (context, state) => const AuthGate(child: SignInMethodsScreen()),
     ),
     GoRoute(
       path: AppRouter.deleteAccountPath,

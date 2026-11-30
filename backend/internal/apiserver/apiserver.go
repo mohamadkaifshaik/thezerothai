@@ -255,6 +255,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		identity.WithBlockChecker(graphSvc),
 		identity.WithProtectedAuthors(protectedAuthors, log), identity.WithFollowRequestCounter(graphSvc, log), // The pin rule and the GetMe badge
 		identity.WithSignupAuth(authAdminClient, log),
+		// Sign-in methods review & unlink (FEATURE_SIGN_IN_METHODS): idempotency + daily removal quota (10/day).
+		identity.WithSignInMethodsStore(identity.NewFirestoreSignInMethodsStore(identityRepo, idempotency.New(fsClient), quota.New(fsClient)), int64(cfg.Quota.SignInMethodRemovalsPerDay)),
 		// Warn-only sign-in identity audit in GetMe (AUTH_IDENTITY_AUDIT, default off).
 		identity.WithAuthIdentityAudit(cfg.AuthIdentityAudit, log),
 		// Fast publication follows the commit; its transactional outbox covers process loss.
@@ -657,15 +659,23 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// device_sign_out is globally off (dropping one user from an allowlist must not reopen that user's thief).
 	// identity.Service embeds SessionCuts, so this is checked at compile time (CR N4).
 	var sessionCuts identity.SessionCuts = identitySvc
+	signInBaselines, ok := identitySvc.(identity.SignInBaselineProvider)
+	if !ok {
+		return nil, nil, errors.New("sign-in quarantine: the identity service does not implement identity.SignInBaselineProvider")
+	}
 	chain := chainInterceptors(chainDeps{
 		log: log, projectID: cfg.ProjectID,
 		appCheck: appCheckVerifier, appCheckMode: authn.Mode(cfg.AppCheck),
-		idVerifier:    idVerifier,
-		profileExempt: profileExempt, allowAnonymous: cfg.AuthEmulator,
-		sessionCuts:  sessionCuts,
-		sessionCutOn: sessionCutEnforced(featureFlags),
-		rateLimit:    rlCfg,
-		degradedMode: cfg.Degraded, media: mediaProcedures(),
+		idVerifier:           idVerifier,
+		profileExempt:        profileExempt,
+		allowAnonymous:       cfg.AuthEmulator,
+		sessionCuts:          sessionCuts,
+		sessionCutOn:         sessionCutEnforced(featureFlags),
+		signInBaselines:      signInBaselines,
+		signInQuarantineOn:   func(uid string) bool { return featureFlags.Enabled(uid, identity.SignInQuarantineFlag) },
+		signInQuarantineMode: identity.SignInQuarantineMode(cfg.SignInQuarantineMode),
+		rateLimit:            rlCfg,
+		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
 		publicIDs: publicIDs,
 	})
@@ -896,11 +906,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// the same identity.SessionCuts the cut interceptor reads), then revokes the account's refresh tokens (security audit H1,
 	// identity's revoke seam, reachable only through keys_wiring.go). With the cut done, it drops the account's push
 	// registrations through the notifications repository (keys.PushRegistrations; keys never imports notifications).
-	keysSessions, err := newIdentityKeysSessions(identitySvc)
+	keysSessions, err := newIdentityKeysSessions(identitySvc, featureFlags, identity.SignInQuarantineMode(cfg.SignInQuarantineMode), log)
 	if err != nil {
 		return nil, nil, err
 	}
-	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, notifRepo, log, keys.WithClientFloor(floors))
+	// The revoke is capped per (uid, cut) at keys.RevokesPerCutPerDay (3) and backed by a per-uid IST-day backstop
+	// (KEYS_SESSION_REVOKES_PER_DAY, default 50, 0 = backstop off; H1 review L6, fix round 2). Over either cap the removal
+	// succeeds, sweeps the device and is never replayed; the cut still guards our API, while pre-cut refresh tokens stay
+	// valid at Firebase until an operator runs the manual revoke follow-up (WARN keys_session_revoke_capped).
+	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, log, keys.WithClientFloor(floors))
 	if err != nil {
 		return nil, nil, err
 	}

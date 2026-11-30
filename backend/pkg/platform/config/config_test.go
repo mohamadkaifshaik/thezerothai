@@ -102,7 +102,7 @@ func clearEnv(t *testing.T) {
 		"RATE_LIMIT_LOCATION_READ_PER_MIN", "RATE_LIMIT_LOCATION_WRITE_PER_MIN", "RATE_LIMIT_LOCATION_CLEAR_PER_MIN", "LOCATION_CONSENT_CHANGES_PER_DAY", "LOCATION_CONSENT_MIN_COPY_VERSION", "LOCATION_CONSENT_COPY_VERSION", "LOCATION_NEARBY_K_MIN",
 		"BEACONS_MAX_OPEN_PER_USER", "BEACONS_MAX_PENDING_REQUESTS", "BEACONS_MAX_OPEN_SPOTS",
 		"RATE_LIMIT_KEYS_WRITE_PER_MIN", "RATE_LIMIT_KEYS_READ_PER_MIN", "RATE_LIMIT_KEYS_CLAIM_PER_MIN", "KEYS_CLAIMS_PER_DAY", "KEYS_CLAIMS_PER_TARGET_PER_DAY",
-		"KEYS_DEVICE_LOOKUPS_PER_DAY", "KEYS_NEW_ACCOUNT_DEVICE_LOOKUPS_PER_DAY",
+		"KEYS_DEVICE_LOOKUPS_PER_DAY", "KEYS_NEW_ACCOUNT_DEVICE_LOOKUPS_PER_DAY", "KEYS_SESSION_REVOKES_PER_DAY",
 	}
 	for _, k := range keys {
 		t.Setenv(k, "")
@@ -134,8 +134,11 @@ func TestLoad_LocalDefaults(t *testing.T) {
 	if len(cfg.CursorHMACKey) == 0 {
 		t.Error("CursorHMACKey should have a local dev default")
 	}
-	if cfg.Quota.ReportsPerDay != 20 || cfg.Quota.NewAccountReportsPerDay != 5 || cfg.Quota.DMNewConversationsPerDay != 20 {
+	if cfg.Quota.ReportsPerDay != 20 || cfg.Quota.NewAccountReportsPerDay != 5 || cfg.Quota.DMNewConversationsPerDay != 20 || cfg.Quota.SignInMethodRemovalsPerDay != 10 {
 		t.Errorf("unexpected quota defaults: %+v", cfg.Quota)
+	}
+	if cfg.FeatureSignInMethods.Name != "sign_in_methods" || cfg.FeatureSignInMethods.Mode != flags.Off {
+		t.Errorf("FeatureSignInMethods = %+v, want name=sign_in_methods mode=off", cfg.FeatureSignInMethods)
 	}
 	if cfg.RateLimit.PerUserPerMinute != 60 {
 		t.Errorf("RateLimit.PerUserPerMinute = %d, want 60", cfg.RateLimit.PerUserPerMinute)

@@ -14,6 +14,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -69,8 +71,12 @@ type keysModule struct {
 // newIdentityKeysSessions): a REMOTE removal writes the cut, then revokes. One value, so the revoke can never be wired
 // to a different identity than the cut.
 //
+// revokeCap is the per-uid daily backstop on that revoke (KEYS_SESSION_REVOKES_PER_DAY, default 50; H1 review L6, fix
+// round 2; Build passes keysRevokeCap). Nil turns the backstop off (the env var at 0; keys' per-(uid, cut) cap of 3
+// always applies), so unlike the claim cap it is not required.
+//
 // serverOpts configure the handler (Build passes the app version floor, keys.WithClientFloor).
-func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, push keys.PushRegistrations, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
+func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, revokeCap *ratelimit.DailyCap, push keys.PushRegistrations, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
 	if repo == nil || perm == nil || convID == nil || claimCap == nil || chargeLookups == nil || sessions == nil || push == nil {
 		return keysModule{}, errors.New("keys: missing repository, permission, conversation id function, claim cap, lookup cap, session cutter or push registrations")
 	}
@@ -78,36 +84,60 @@ func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permissio
 		return keysModule{}, errors.New("keys: missing reauth max age")
 	}
 	svc := keys.New(keys.Deps{Repo: repo, Permission: keysPermission{m: perm}, Flags: fc, ClaimCap: claimCap, ChargeLookups: chargeLookups,
-		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, Push: push})
+		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, RevokeCap: revokeCap, Push: push, SignInTrust: sessions})
 	return keysModule{svc: svc, server: keys.NewServer(fc, svc, serverOpts...)}, nil
 }
 
-// sessionCutRevoker is what keys needs from identity: the cut write and the H1 revoke.
+// keysRevokeCap builds the per-uid daily backstop on a REMOTE removal's refresh-token revoke from
+// KEYS_SESSION_REVOKES_PER_DAY (config.RateLimitConfig.KeysSessionRevokesPerDay): nil (backstop off) at 0, so the
+// lever never becomes ratelimit.NewDailyCap's clamp to 1.
+func keysRevokeCap(perDay int64) *ratelimit.DailyCap {
+	if perDay <= 0 {
+		return nil
+	}
+	return ratelimit.NewDailyCap(perDay)
+}
+
+// sessionCutRevoker is what keys needs from identity: the cut write, the H1 revoke, and the sign-in method trust check.
 type sessionCutRevoker interface {
 	keys.SessionCutter
 	keys.SessionRevoker
+	keys.SignInTrust
 }
 
-// identityKeysSessions is keys' view of identity's session cut (identity.SessionCuts) and refresh-token revoke
-// (identity.SessionRevokes). This file is the only place outside identity that holds an identity.SessionRevokes
-// (identity's TestSessionRevokes_OnlyKeysWiring): the revoke is not on identity.Service, so no other module can reach it.
+// identityKeysSessions is keys' view of identity's session cut (identity.SessionCuts), refresh-token revoke
+// (identity.SessionRevokes), and sign-in method trust check (identity.SignInTrust). This file is the only place
+// outside identity that holds an identity.SessionRevokes (TestSessionRevokes_OnlyKeysWiring) or identity.SignInTrust
+// (TestSignInTrust_OnlyKeysWiring): neither is on identity.Service, so no other module can reach them.
 // It maps identity.ErrNoSessionCut to keys.ErrNoCutToRevoke (the removal finishes without the revoke) and every other
 // identity.ErrAuthAdminRefused to keys.ErrRevokeRefused (no inline retry, so one C1 ERROR line per attempt); keys never
 // imports identity.
 type identityKeysSessions struct {
-	cuts    identity.SessionCuts
-	revokes identity.SessionRevokes
+	cuts           identity.SessionCuts
+	revokes        identity.SessionRevokes
+	trust          identity.SignInTrust
+	quarantineOn   func(uid string) bool
+	quarantineMode identity.SignInQuarantineMode
+	log            *slog.Logger
 }
 
 var _ sessionCutRevoker = identityKeysSessions{}
 
-// newIdentityKeysSessions builds the seam from the identity service; it fails when the service has no revoke.
-func newIdentityKeysSessions(svc identity.Service) (identityKeysSessions, error) {
+// newIdentityKeysSessions builds the seam from the identity service; it fails when the service has no revoke or sign-in trust.
+func newIdentityKeysSessions(svc identity.Service, fc interface{ Enabled(uid, name string) bool }, mode identity.SignInQuarantineMode, log *slog.Logger) (identityKeysSessions, error) {
 	revokes, ok := svc.(identity.SessionRevokes)
 	if svc == nil || !ok {
 		return identityKeysSessions{}, errors.New("keys: the identity service does not implement identity.SessionRevokes")
 	}
-	return identityKeysSessions{cuts: svc, revokes: revokes}, nil
+	trust, ok := svc.(identity.SignInTrust)
+	if !ok {
+		return identityKeysSessions{}, errors.New("keys: the identity service does not implement identity.SignInTrust")
+	}
+	var qOn func(string) bool
+	if fc != nil {
+		qOn = func(uid string) bool { return fc.Enabled(uid, identity.SignInQuarantineFlag) }
+	}
+	return identityKeysSessions{cuts: svc, revokes: revokes, trust: trust, quarantineOn: qOn, quarantineMode: mode, log: log}, nil
 }
 
 func (s identityKeysSessions) EndSessionsBefore(ctx context.Context, uid string, t time.Time) error {
@@ -123,6 +153,40 @@ func (s identityKeysSessions) RevokeSessionsAt(ctx context.Context, uid string, 
 		return fmt.Errorf("%w: %w", keys.ErrRevokeRefused, err)
 	}
 	return err
+}
+
+func (s identityKeysSessions) SignInMethodTrusted(ctx context.Context) (bool, error) {
+	if s.trust == nil || s.quarantineOn == nil {
+		return true, nil
+	}
+	claims, ok := authn.ClaimsFromContext(ctx)
+	if !ok || claims.UID == "" {
+		return false, nil
+	}
+	if !s.quarantineOn(claims.UID) {
+		return true, nil
+	}
+	trusted, err := s.trust.SignInMethodTrusted(ctx)
+	if err != nil || trusted {
+		return trusted, err
+	}
+	log := s.log
+	if log == nil {
+		log = slog.Default()
+	}
+	effectiveMode := identity.SignInQuarantineMonitor
+	if s.quarantineMode == identity.SignInQuarantineEnforce {
+		effectiveMode = identity.SignInQuarantineEnforce
+	}
+	log.WarnContext(ctx, "sign_in_method_unconfirmed", append([]any{
+		"uid_hash", logger.HashUID(claims.UID),
+		"provider", claims.SignInProvider,
+		"mode", string(effectiveMode),
+	}, logger.TraceAttrs(ctx)...)...)
+	if effectiveMode == identity.SignInQuarantineEnforce {
+		return false, nil
+	}
+	return true, nil
 }
 
 func keysLookupCap(established, newAccount int64, isNew func(string) bool) func(context.Context, string, int) error {

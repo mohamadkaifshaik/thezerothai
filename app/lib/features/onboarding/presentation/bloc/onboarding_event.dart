@@ -63,3 +63,10 @@ final class OnboardingEmailVerificationDismissed extends OnboardingEvent {
 final class OnboardingFollowRequestAnswered extends OnboardingEvent {
   const OnboardingFollowRequestAnswered();
 }
+
+/// Sign-in methods were listed, confirmed, or removed in Settings: update the
+/// Settings review banner immediately without waiting for another `GetMe`.
+final class OnboardingSignInMethodsNeedReviewChanged extends OnboardingEvent {
+  const OnboardingSignInMethodsNeedReviewChanged(this.needReview);
+  final bool needReview;
+}

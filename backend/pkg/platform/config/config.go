@@ -281,6 +281,17 @@ type Config struct {
 	// on every RPC (authn.SessionCutInterceptor) enforces a stored cut unless the flag is globally off, which is the
 	// emergency lever. FEATURE_DEVICE_SIGN_OUT[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureDeviceSignOut flags.Spec
+	// FeatureSignInMethods is the flag (wire name `sign_in_methods`) gating ListSignInMethods, ConfirmSignInMethods,
+	// RemoveSignInMethod, and GetMe.sign_in_methods_need_review. FEATURE_SIGN_IN_METHODS[_ALLOWLIST|_PERCENT], default
+	// off in every environment.
+	FeatureSignInMethods flags.Spec
+	// FeatureSignInQuarantine is the flag (wire name `sign_in_quarantine`) gating identity.SignInMethodInterceptor
+	// (quarantine of unconfirmed sign-in methods after a session cut) and the keys REMOTE-removal unconfirmed-caller
+	// refusal. FEATURE_SIGN_IN_QUARANTINE[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureSignInQuarantine flags.Spec
+	// SignInQuarantineMode is SIGN_IN_QUARANTINE_MODE (default "monitor"): "monitor" logs WARN and passes, "enforce"
+	// logs WARN and refuses with FAILED_PRECONDITION + ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED. Invalid values fail startup.
+	SignInQuarantineMode SignInQuarantineMode
 	// FeaturePostViews is the flag (wire name `post_views`) gating F1 post view counts: EngagementService.RecordImpressions
 	// on for the caller, and Post.view_count on every read while it is not globally off (globally off is the kill switch:
 	// no count on any surface, the author's own included). FEATURE_POST_VIEWS[_ALLOWLIST|_PERCENT], default off in every
@@ -836,6 +847,17 @@ func Load() (Config, error) {
 		}
 		*f.dst = int64(v)
 	}
+	// The REMOTE removal's refresh-token revoke per-uid backstop (H1 review L6, fix round 2), drawn on by the keys service
+	// alongside its fixed per-(uid, cut) cap of 3. Unlike the caps above, 0 is valid and turns the per-uid backstop off:
+	// over either cap the removal still succeeds, so 0 can never lock a user out.
+	keysSessionRevokesPerDay, err := getInt("KEYS_SESSION_REVOKES_PER_DAY", 50)
+	if err != nil {
+		return Config{}, err
+	}
+	if keysSessionRevokesPerDay < 0 {
+		return Config{}, fmt.Errorf("config: KEYS_SESSION_REVOKES_PER_DAY must be >= 0 (got %d)", keysSessionRevokesPerDay)
+	}
+	rl.KeysSessionRevokesPerDay = int64(keysSessionRevokesPerDay)
 	// L-4: UpdateProfile daily call cap (limit_name "profile_update_daily"); see RateLimitConfig.ProfileUpdatesPerDay
 	// for the default's math. A cap of 0 would lock every user out of the RPC.
 	profileUpdatesPerDay, err := getInt("PROFILE_UPDATES_PER_DAY", 100)
@@ -900,9 +922,13 @@ func Load() (Config, error) {
 	if q.NewAccountDMNewConversationsPerDay, err = getInt("QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY", 5); err != nil {
 		return Config{}, err
 	}
+	if q.SignInMethodRemovalsPerDay, err = getInt("QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY", 10); err != nil {
+		return Config{}, err
+	}
 	for name, v := range map[string]int{
 		"QUOTA_DM_NEW_CONVERSATIONS_PER_DAY":             q.DMNewConversationsPerDay,
 		"QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY": q.NewAccountDMNewConversationsPerDay,
+		"QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY":          q.SignInMethodRemovalsPerDay,
 	} {
 		if v <= 0 {
 			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", name, v)
@@ -1179,6 +1205,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureSignInMethods, err := flags.LoadSpec("SIGN_IN_METHODS", "sign_in_methods", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureSignInQuarantine, err := flags.LoadSpec("SIGN_IN_QUARANTINE", "sign_in_quarantine", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	signInQuarantineMode := SignInQuarantineMode(getenv("SIGN_IN_QUARANTINE_MODE", string(SignInQuarantineMonitor)))
+	if !signInQuarantineMode.valid() {
+		return Config{}, fmt.Errorf("config: invalid SIGN_IN_QUARANTINE_MODE %q (want monitor|enforce)", signInQuarantineMode)
+	}
 	featureE2EERequired, err := flags.LoadSpec("E2EE_REQUIRED", "e2ee_required", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1418,6 +1456,9 @@ func Load() (Config, error) {
 		FeatureDMSuggestions:         featureDMSuggestions,
 		FeatureE2EEDM:                featureE2EEDM,
 		FeatureDeviceSignOut:         featureDeviceSignOut,
+		FeatureSignInMethods:         featureSignInMethods,
+		FeatureSignInQuarantine:      featureSignInQuarantine,
+		SignInQuarantineMode:         signInQuarantineMode,
 		FeatureE2EERequired:          featureE2EERequired,
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,

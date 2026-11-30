@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
@@ -62,10 +63,12 @@ import 'bloc/protect_posts_cubit.dart';
 import 'message_settings_messages.dart';
 import 'protect_posts_messages.dart';
 import 'settings_up.dart';
+import 'sign_in_methods_screen.dart' show kSignInMethodsTitle;
 import 'widgets/message_privacy_rows.dart';
 import 'widgets/protect_posts_row.dart';
 import 'widgets/scheduled_posts_row.dart';
 import 'widgets/settings_choice_row.dart';
+import 'widgets/sign_in_methods_review_banner.dart';
 import 'widgets/telemetry_consent_row.dart';
 import 'widgets/unsent_posts_row.dart';
 
@@ -357,6 +360,9 @@ class _SettingsTabletPage extends StatelessWidget {
                   bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
+                  if (category == SettingsCategory.account &&
+                      rows.signInMethodsReviewBanner != null)
+                    rows.signInMethodsReviewBanner!,
                   for (final (title, groupRows) in rows.groupsOf(category))
                     if (groupRows.isNotEmpty)
                       SettingsGroup(
@@ -688,6 +694,8 @@ class SettingsList extends StatelessWidget {
           ? EdgeInsets.fromLTRB(16, 0, 16, bottom)
           : EdgeInsets.only(bottom: bottom),
       children: [
+        if (rows.signInMethodsReviewBanner != null)
+          rows.signInMethodsReviewBanner!,
         for (final (title, rows) in rows.landingGroups(phone: phone))
           if (rows.isNotEmpty)
             SettingsGroup(
@@ -883,6 +891,8 @@ class _SettingsRows {
     required this.email,
     required this.editProfile,
     required this.changeHandle,
+    required this.signInMethods,
+    required this.signInMethodsReviewBanner,
     required this.scheduled,
     required this.appearance,
     required this.textSize,
@@ -912,6 +922,8 @@ class _SettingsRows {
   final Widget? email;
   final Widget? editProfile;
   final Widget? changeHandle;
+  final Widget? signInMethods;
+  final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
   final Widget appearance;
   final Widget? textSize;
@@ -946,6 +958,7 @@ class _SettingsRows {
       ?email,
       ?editProfile,
       ?changeHandle,
+      ?signInMethods,
       ?export,
       ?unsent,
       ?deleteAccount,
@@ -974,7 +987,7 @@ class _SettingsRows {
   List<(String?, List<Widget>)> groupsOf(SettingsCategory category) =>
       switch (category) {
         SettingsCategory.account => [
-          ('Profile', [?editProfile, ?changeHandle, ?email]),
+          ('Profile', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
           ('Data', [?export, ?unsent, ?deleteAccount]),
         ],
         _ => [(category.label, of(category))],
@@ -983,7 +996,7 @@ class _SettingsRows {
   /// Settings landing groups. The phone artboard puts session actions below
   /// the cards and gives quick access to push, dark mode and help.
   List<(String?, List<Widget>)> landingGroups({required bool phone}) => [
-    ('Your account', [?editProfile, ?changeHandle, ?email]),
+    ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
     (
       'Privacy & safety',
       [
@@ -1025,6 +1038,7 @@ class _SettingsRows {
         if (editProfile != null) 'edit profile',
         if (changeHandle != null) 'handle',
         if (email != null) 'email',
+        if (signInMethods != null) 'sign-in methods',
         if (export != null || unsent != null || deleteAccount != null)
           'your data',
       ],
@@ -1077,6 +1091,10 @@ _SettingsRows _rowsFor(
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
+  final signInMethodsEnabled = isFeatureEnabled(context, kFeatureSignInMethods);
+  final signInMethodsNeedReview = context.select(
+    (OnboardingBloc bloc) => bloc.state.signInMethodsNeedReview,
+  );
   final plansOn = isFeatureEnabled(context, kFeatureBeacons);
   // 0 without the cubit (no repository, nobody signed in).
   final unsentPosts = context.select<UnsentPostsCubit?, int>(
@@ -1202,6 +1220,23 @@ _SettingsRows _rowsFor(
             subtitle: handle.isEmpty ? null : '@$handle',
             selected: isSelected(AppRouter.changeHandlePath),
             onTap: () => open(AppRouter.changeHandlePath),
+          )
+        : null,
+    signInMethods: signInMethodsEnabled
+        ? SettingsRow(
+            icon: Icons.key_outlined,
+            title: kSignInMethodsTitle,
+            subtitle: signInMethodsNeedReview
+                ? 'Review your sign-in methods'
+                : null,
+            selected: isSelected(AppRouter.signInMethodsPath),
+            onTap: () => open(AppRouter.signInMethodsPath),
+          )
+        : null,
+    signInMethodsReviewBanner:
+        signInMethodsEnabled && signInMethodsNeedReview
+        ? SignInMethodsReviewBanner(
+            onReview: () => open(AppRouter.signInMethodsPath),
           )
         : null,
     // A full-screen page over the shell, also in master-detail and in the

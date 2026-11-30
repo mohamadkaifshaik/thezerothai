@@ -409,6 +409,13 @@ locals {
     { name = "FEATURE_DEVICE_SIGN_OUT", value = var.feature_device_sign_out },
     { name = "FEATURE_DEVICE_SIGN_OUT_ALLOWLIST", value = var.feature_device_sign_out_allowlist },
     { name = "FEATURE_DEVICE_SIGN_OUT_PERCENT", value = tostring(var.feature_device_sign_out_percent) },
+    { name = "FEATURE_SIGN_IN_METHODS", value = var.feature_sign_in_methods },
+    { name = "FEATURE_SIGN_IN_METHODS_ALLOWLIST", value = var.feature_sign_in_methods_allowlist },
+    { name = "FEATURE_SIGN_IN_METHODS_PERCENT", value = tostring(var.feature_sign_in_methods_percent) },
+    { name = "FEATURE_SIGN_IN_QUARANTINE", value = var.feature_sign_in_quarantine },
+    { name = "FEATURE_SIGN_IN_QUARANTINE_ALLOWLIST", value = var.feature_sign_in_quarantine_allowlist },
+    { name = "FEATURE_SIGN_IN_QUARANTINE_PERCENT", value = tostring(var.feature_sign_in_quarantine_percent) },
+    { name = "SIGN_IN_QUARANTINE_MODE", value = var.sign_in_quarantine_mode },
     // E2EE Plan 6: plaintext refusal and the public claim. Default off; the dev ceiling is off for both today, so
     // staging either one needs a ceiling raise first. validate-revision.sh section 2b judges the couplings.
     { name = "FEATURE_E2EE_REQUIRED", value = var.feature_e2ee_required },
