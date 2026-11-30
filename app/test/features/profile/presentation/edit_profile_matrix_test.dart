@@ -100,7 +100,7 @@ void main() {
         );
 
         await type(tester, 'Location', 'a' * 31);
-        await type(tester, 'Website', 'example.com');
+        await type(tester, 'Website', 'example');
         expect(tester.takeException(), isNull);
         for (final error in [
           'At most 30 characters.',
@@ -115,12 +115,13 @@ void main() {
 
         await type(tester, 'Location', 'Pune');
         await type(tester, 'Website', 'https://Example.com/about');
-        expect(find.text('Shows as example.com'), findsOneWidget);
-        expectInsideHorizontally(
-          tester,
-          find.text('Shows as example.com'),
-          env.size.width,
-        );
+        final hostPreview = find.text('Shows as example.com');
+        if (env.size.width < AppBreakpoints.mobile) {
+          expect(hostPreview, findsNothing);
+        } else {
+          expect(hostPreview, findsOneWidget);
+          expectInsideHorizontally(tester, hostPreview, env.size.width);
+        }
         expect(tester.widget<AppPillButton>(save()).onPressed, isNotNull);
         expect(tester.takeException(), isNull);
       },

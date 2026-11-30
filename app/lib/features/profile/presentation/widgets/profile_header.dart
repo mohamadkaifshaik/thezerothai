@@ -417,6 +417,10 @@ class _ProfileHeaderBody extends StatelessWidget {
                             if (showFollowsYou) const _FollowsYouChip(),
                           ],
                         ),
+                        if (profile.profileStatus.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          AppChip(label: profile.profileStatus),
+                        ],
                         const SizedBox(height: AppSpacing.md),
                         if (profile.bio.isNotEmpty) ...[
                           Text(profile.bio, style: theme.textTheme.bodyLarge),

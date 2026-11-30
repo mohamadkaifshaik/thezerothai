@@ -71,9 +71,10 @@ type exportProfile struct {
 	AvatarURL   string `json:"avatarUrl,omitempty"`
 	// The profile extras, omitted when absent. A legacy banner (removed feature) is in the media section
 	// (none should remain after the 2026-11-12 banner purge).
-	Location     string `json:"location,omitempty"`
-	Website      string `json:"website,omitempty"`
-	PinnedPostID string `json:"pinnedPostId,omitempty"`
+	Location      string `json:"location,omitempty"`
+	Website       string `json:"website,omitempty"`
+	ProfileStatus string `json:"profile_status,omitempty"`
+	PinnedPostID  string `json:"pinnedPostId,omitempty"`
 	// ReadReceipts (F3) is the "Read receipts" setting; omitted while off (the default).
 	ReadReceipts bool `json:"readReceipts,omitempty"`
 	// DMPolicy (F9) is who may message the account; omitted for the default.
@@ -95,7 +96,8 @@ func profileSection(p Profile) exportProfile {
 		UserID: p.UserID, PublicID: p.PublicID, Handle: p.Handle, DisplayName: p.DisplayName, Bio: p.Bio, AvatarURL: p.AvatarURL,
 		IsPrivate: p.IsPrivate, Verified: p.Verified, FollowersCount: p.FollowersCount, FollowingCount: p.FollowingCount,
 		Location: p.Location, Website: p.Website, PinnedPostID: p.PinnedPostID, ReadReceipts: p.ReadReceipts,
-		DMPolicy: string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
+		ProfileStatus: p.ProfileStatus,
+		DMPolicy:      string(p.DMPolicy), HomeTabs: exportHomeTabs(p),
 		PostsCount: p.PostsCount, CreatedAt: p.CreatedAt.UTC(),
 		SessionsValidAfter: ptrTime(p.SessionsValidAfter.UTC()),
 	}

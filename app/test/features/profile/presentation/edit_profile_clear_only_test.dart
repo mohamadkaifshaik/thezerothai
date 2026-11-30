@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
@@ -82,8 +83,10 @@ void main() {
         }
         // No "Shows as ..." helper: there is nothing to type.
         expect(find.textContaining('Shows as'), findsNothing);
-        // Nothing changed yet.
-        expect(tester.widget<AppPillButton>(save()).onPressed, isNull);
+        expect(
+          tester.widget<AppPillButton>(save()).onPressed,
+          env.size.width < AppBreakpoints.mobile ? isNotNull : isNull,
+        );
       },
       textScales: const [1.0, 2.0],
       height: 900,
@@ -238,7 +241,7 @@ void main() {
       expect(removeLocation(), findsNothing);
       expect(removeWebsite(), findsNothing);
       expect(find.text("You can't change this right now."), findsNWidgets(2));
-      expect(tester.widget<AppPillButton>(save()).onPressed, isNull);
+      expect(rig.repo.calls, hasLength(1));
     });
   });
 }

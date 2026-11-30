@@ -192,11 +192,19 @@ void main() {
       );
     });
 
-    testWidgets('data, unchanged: Save is disabled, Close leaves at once', (
+    testWidgets('unchanged phone form: Save and Close leave without writing', (
       tester,
     ) async {
       await open(tester, '/settings/profile');
-      expect(gradient(tester).onPressed, isNull);
+      expect(gradient(tester).onPressed, isNotNull);
+      await tester.tap(find.byType(AppPillButton));
+      await tester.pumpAndSettle();
+      expect(find.text('settings'), findsOneWidget);
+      verifyNever(
+        () => repo.updateProfile(idempotencyKey: any(named: 'idempotencyKey')),
+      );
+
+      await open(tester, '/settings/profile');
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.text('settings'), findsOneWidget);
@@ -230,11 +238,14 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'a' * 51);
       await tester.pump();
       expect(find.text('At most 50 characters.'), findsOneWidget);
-      expect(find.text('-1'), findsOneWidget);
+      expect(find.text('51/50'), findsOneWidget);
       expect(gradient(tester).onPressed, isNull);
 
       await tester.enterText(find.byType(TextField).first, 'Kaif');
-      await tester.enterText(find.byType(TextField).last, 'b' * 161);
+      await tester.enterText(
+        find.byKey(const ValueKey('field-Bio')),
+        'b' * 161,
+      );
       await tester.pump();
       expect(find.text('At most 160 characters.'), findsOneWidget);
       expect(gradient(tester).onPressed, isNull);
@@ -304,7 +315,7 @@ void main() {
       );
       expect(
         tester.getSemantics(find.byType(AppPillButton)),
-        isSemantics(label: 'Save', isButton: true, isEnabled: false),
+        isSemantics(label: 'Save', isButton: true, isEnabled: true),
       );
       expect(
         tester.getSemantics(find.text('Edit profile')),

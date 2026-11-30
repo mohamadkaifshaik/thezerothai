@@ -53,7 +53,9 @@ void main() {
   group('Edit profile: the header action, flag modes x widths', () {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
-        testWidgets('$mode at $w: Preview in the header', (tester) async {
+        testWidgets('$mode at $w: responsive Edit profile header', (
+          tester,
+        ) async {
           final rig = ProfileTabletRig();
           await rig.pump(
             tester,
@@ -63,7 +65,10 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           expect(find.byType(EditProfileScreen), findsOneWidget);
-          expect(_previewAction(), findsOneWidget);
+          expect(
+            _previewAction(),
+            w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+          );
           // Close and Save are there in every mode.
           expect(_close(), findsOneWidget);
           expect(find.text('Save'), findsOneWidget);
@@ -352,7 +357,7 @@ void main() {
 
   group('Edit profile: state across resizes', () {
     testWidgets('the same field and text across 839/840/1199/1200/599/600/'
-        '1024; Preview stays in the header', (tester) async {
+        '1024; Preview is available on wider screens', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 839, location: AppRouter.editProfilePath);
       await tester.enterText(_field('Display name'), 'Alice B');
@@ -369,7 +374,11 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$w');
         expect(field(), same(before), reason: '$w');
         expect(field().textEditingValue.text, 'Alice B', reason: '$w');
-        expect(_previewAction(), findsOneWidget, reason: '$w');
+        expect(
+          _previewAction(),
+          w < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+          reason: '$w',
+        );
       }
     });
 

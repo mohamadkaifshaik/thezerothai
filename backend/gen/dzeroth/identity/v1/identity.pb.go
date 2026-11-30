@@ -298,7 +298,9 @@ type Profile struct {
 	// derived from the uid or a time. With FEATURE_PUBLIC_IDS on for the caller, user_id and public_id both hold the
 	// public id; an account that has none is sent as the placeholder id "uzzzzzzzzzzzzzzzzzzzzzzzzzz" in both. With the
 	// flag off for the caller it is "" and clients use user_id. "Is this me" compares it with GetMe's profile.public_id.
-	PublicId      string `protobuf:"bytes,21,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
+	PublicId string `protobuf:"bytes,21,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
+	// Optional public status shown under the display name. Empty when unset.
+	ProfileStatus string `protobuf:"bytes,22,opt,name=profile_status,json=profileStatus,proto3" json:"profile_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -462,6 +464,13 @@ func (x *Profile) GetDmPolicy() DmPolicy {
 func (x *Profile) GetPublicId() string {
 	if x != nil {
 		return x.PublicId
+	}
+	return ""
+}
+
+func (x *Profile) GetProfileStatus() string {
+	if x != nil {
+		return x.ProfileStatus
 	}
 	return ""
 }
@@ -1106,7 +1115,9 @@ type UpdateProfileRequest struct {
 	// FEATURE_DISABLED, metadata["feature"] = "dm_policy", checked before any read); EVERYONE_REQUESTS is never gated (the
 	// undo rule). UNSPECIFIED is rejected: INVALID_ARGUMENT + VALIDATION, metadata["field"] = "dm_policy". The change
 	// reaches SendMessage on other instances within the profile cache TTL (60 s). Existing accepted conversations keep working.
-	DmPolicy      *DmPolicy `protobuf:"varint,10,opt,name=dm_policy,json=dmPolicy,proto3,enum=dzeroth.identity.v1.DmPolicy,oneof" json:"dm_policy,omitempty"`
+	DmPolicy *DmPolicy `protobuf:"varint,10,opt,name=dm_policy,json=dmPolicy,proto3,enum=dzeroth.identity.v1.DmPolicy,oneof" json:"dm_policy,omitempty"`
+	// At most 30 code points after trim and NFC, on one line. "" clears it.
+	ProfileStatus *string `protobuf:"bytes,12,opt,name=profile_status,json=profileStatus,proto3,oneof" json:"profile_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1209,6 +1220,13 @@ func (x *UpdateProfileRequest) GetDmPolicy() DmPolicy {
 		return *x.DmPolicy
 	}
 	return DmPolicy_DM_POLICY_UNSPECIFIED
+}
+
+func (x *UpdateProfileRequest) GetProfileStatus() string {
+	if x != nil && x.ProfileStatus != nil {
+		return *x.ProfileStatus
+	}
+	return ""
 }
 
 type UpdateProfileResponse struct {
@@ -2086,7 +2104,7 @@ var File_dzeroth_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x05\n" +
+	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x06\n" +
 	"\aProfile\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -2111,7 +2129,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x15subscription_verified\x18\x12 \x01(\bR\x14subscriptionVerified\x12#\n" +
 	"\rread_receipts\x18\x14 \x01(\bR\freadReceipts\x12:\n" +
 	"\tdm_policy\x18\x13 \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyR\bdmPolicy\x12!\n" +
-	"\tpublic_id\x18\x15 \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicIdJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
+	"\tpublic_id\x18\x15 \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\x12%\n" +
+	"\x0eprofile_status\x18\x16 \x01(\tR\rprofileStatusJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
 	"banner_urlR\x10banner_thumb_url\"z\n" +
 	"\x14CreateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x16\n" +
@@ -2145,7 +2164,7 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\tpublic_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x03H\x00R\bpublicIdB\b\n" +
 	"\x06target\"L\n" +
 	"\x12GetProfileResponse\x126\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\xc4\x04\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\x83\x05\n" +
 	"\x14UpdateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12\x15\n" +
@@ -2158,7 +2177,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x0epinned_post_id\x18\t \x01(\tH\x06R\fpinnedPostId\x88\x01\x01\x12(\n" +
 	"\rread_receipts\x18\v \x01(\bH\aR\freadReceipts\x88\x01\x01\x12?\n" +
 	"\tdm_policy\x18\n" +
-	" \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyH\bR\bdmPolicy\x88\x01\x01B\x0f\n" +
+	" \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyH\bR\bdmPolicy\x88\x01\x01\x12*\n" +
+	"\x0eprofile_status\x18\f \x01(\tH\tR\rprofileStatus\x88\x01\x01B\x0f\n" +
 	"\r_display_nameB\x06\n" +
 	"\x04_bioB\x12\n" +
 	"\x10_avatar_media_idB\r\n" +
@@ -2169,7 +2189,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x0f_pinned_post_idB\x10\n" +
 	"\x0e_read_receiptsB\f\n" +
 	"\n" +
-	"_dm_policyJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
+	"_dm_policyB\x11\n" +
+	"\x0f_profile_statusJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
 	"\x15UpdateProfileResponse\x126\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"]\n" +
 	"\x13ChangeHandleRequest\x12'\n" +

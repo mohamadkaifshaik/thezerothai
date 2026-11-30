@@ -62,6 +62,7 @@ class AppPillButton extends StatelessWidget {
     this.busy = false,
     this.compact = false,
     this.busySemanticsLabel,
+    this.disabledFill,
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.regular,
     this.singleLine = false,
@@ -77,6 +78,7 @@ class AppPillButton extends StatelessWidget {
   /// While [busy], announced instead of [label] as a live region ("Sending
   /// reply"); the visible text stays [label].
   final String? busySemanticsLabel;
+  final Color? disabledFill;
 
   final AppButtonVariant variant;
   final AppButtonSize size;
@@ -154,7 +156,7 @@ class AppPillButton extends StatelessWidget {
             child: Ink(
               decoration: BoxDecoration(
                 borderRadius: radius,
-                color: look.fill,
+                color: enabled ? look.fill : disabledFill ?? look.fill,
                 gradient: look.gradient,
                 boxShadow: look.shadow,
                 border: look.border == null

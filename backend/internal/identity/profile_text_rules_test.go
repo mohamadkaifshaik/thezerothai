@@ -102,6 +102,28 @@ func TestUpdateProfile_BioRules(t *testing.T) {
 	}
 }
 
+func TestUpdateProfile_ProfileStatus(t *testing.T) {
+	e := newExtrasEnv(t, extrasRegistry(flags.Off))
+	ctx := context.Background()
+	for _, bad := range []string{strings.Repeat("a", 31), "one\ntwo", "one" + cp(0x202E) + "two"} {
+		_, err := e.update(ctx, UpdateProfileParams{ProfileStatus: &bad})
+		wantValidation(t, err, "profile_status")
+	}
+	if e.repo.updateCalls != 0 {
+		t.Fatal("a rejected status reached the repository")
+	}
+	text := "  Cafe" + cp(0x301) + "  "
+	for _, edit := range []struct {
+		input *string
+		want  string
+	}{{&text, "Caf" + cp(0xE9)}, {nil, "Caf" + cp(0xE9)}, {strp(""), ""}} {
+		got, err := e.update(ctx, UpdateProfileParams{ProfileStatus: edit.input})
+		if err != nil || got.ProfileStatus != edit.want || e.repo.profiles[extrasUID].ProfileStatus != edit.want {
+			t.Fatalf("UpdateProfile status = %q, %v; want %q", got.ProfileStatus, err, edit.want)
+		}
+	}
+}
+
 func TestCreateProfile_DisplayNameRules(t *testing.T) {
 	for _, name := range []string{"Asha" + cp(0x202E) + "Rao", "Asha\nRao", "As" + cp(0x2028) + "ha", cp(0x2066) + "Asha", "Asha\xff"} {
 		svc := New(newFakeRepo(), NewCache(time.Minute), 7*24*time.Hour).(*service)

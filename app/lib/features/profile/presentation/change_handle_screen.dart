@@ -26,7 +26,9 @@ import '../../../shared/widgets/primitives/app_dialog.dart';
 /// states the 7-day cooldown, then ChangeHandle; success lands on the
 /// caller's profile under the new handle (the old one is free for others).
 class ChangeHandleScreen extends StatelessWidget {
-  const ChangeHandleScreen({super.key});
+  const ChangeHandleScreen({super.key, this.returnToEditProfile = false});
+
+  final bool returnToEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -46,15 +48,22 @@ class ChangeHandleScreen extends StatelessWidget {
             .enabledFeatures
             .contains(kFeatureHandleSuggestions),
       ),
-      child: _ChangeHandleView(currentHandle: handle),
+      child: _ChangeHandleView(
+        currentHandle: handle,
+        returnToEditProfile: returnToEditProfile,
+      ),
     );
   }
 }
 
 class _ChangeHandleView extends StatefulWidget {
-  const _ChangeHandleView({required this.currentHandle});
+  const _ChangeHandleView({
+    required this.currentHandle,
+    required this.returnToEditProfile,
+  });
 
   final String currentHandle;
+  final bool returnToEditProfile;
 
   @override
   State<_ChangeHandleView> createState() => _ChangeHandleViewState();
@@ -107,6 +116,10 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
     final saved = state.saved;
     if (state.status == ChangeHandleStatus.saved && saved != null) {
       context.read<OnboardingBloc>().add(OnboardingProfileUpdated(saved));
+      if (widget.returnToEditProfile && context.canPop()) {
+        context.pop(saved);
+        return;
+      }
       // The old /profile/<handle> URL may be stale now: land on the new one.
       context.go(AppRouter.profilePath(saved.handle));
       return;

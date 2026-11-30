@@ -358,7 +358,11 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
     ),
     GoRoute(
       path: AppRouter.changeHandlePath,
-      builder: (context, state) => const AuthGate(child: ChangeHandleScreen()),
+      builder: (context, state) => AuthGate(
+        child: ChangeHandleScreen(
+          returnToEditProfile: state.extra == AppRouter.editProfilePath,
+        ),
+      ),
     ),
     GoRoute(
       path: AppRouter.deleteAccountPath,

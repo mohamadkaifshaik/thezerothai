@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/media/data/image_picker_service.dart';
 import 'package:dzeroth/features/media/data/media_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
@@ -13,6 +14,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
 import 'package:dzeroth/features/profile/presentation/edit_profile_screen.dart';
+import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -76,6 +78,12 @@ Future<void> openEditProfile(
       GoRoute(
         path: '/settings/profile',
         builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRouter.changeHandlePath,
+        builder: (context, state) => ChangeHandleScreen(
+          returnToEditProfile: state.extra == AppRouter.editProfilePath,
+        ),
       ),
     ],
   );

@@ -46,6 +46,7 @@ class Profile extends $pb.GeneratedMessage {
     DmPolicy? dmPolicy,
     $core.bool? readReceipts,
     $core.String? publicId,
+    $core.String? profileStatus,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -68,6 +69,7 @@ class Profile extends $pb.GeneratedMessage {
     if (dmPolicy != null) result.dmPolicy = dmPolicy;
     if (readReceipts != null) result.readReceipts = readReceipts;
     if (publicId != null) result.publicId = publicId;
+    if (profileStatus != null) result.profileStatus = profileStatus;
     return result;
   }
 
@@ -106,6 +108,7 @@ class Profile extends $pb.GeneratedMessage {
         enumValues: DmPolicy.values)
     ..aOB(20, _omitFieldNames ? '' : 'readReceipts')
     ..aOS(21, _omitFieldNames ? '' : 'publicId')
+    ..aOS(22, _omitFieldNames ? '' : 'profileStatus')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -336,6 +339,16 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasPublicId() => $_has(18);
   @$pb.TagNumber(21)
   void clearPublicId() => $_clearField(21);
+
+  /// Optional public status shown under the display name. Empty when unset.
+  @$pb.TagNumber(22)
+  $core.String get profileStatus => $_getSZ(19);
+  @$pb.TagNumber(22)
+  set profileStatus($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(22)
+  $core.bool hasProfileStatus() => $_has(19);
+  @$pb.TagNumber(22)
+  void clearProfileStatus() => $_clearField(22);
 }
 
 class CreateProfileRequest extends $pb.GeneratedMessage {
@@ -1131,6 +1144,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     $core.String? pinnedPostId,
     DmPolicy? dmPolicy,
     $core.bool? readReceipts,
+    $core.String? profileStatus,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1143,6 +1157,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (pinnedPostId != null) result.pinnedPostId = pinnedPostId;
     if (dmPolicy != null) result.dmPolicy = dmPolicy;
     if (readReceipts != null) result.readReceipts = readReceipts;
+    if (profileStatus != null) result.profileStatus = profileStatus;
     return result;
   }
 
@@ -1171,6 +1186,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     ..aE<DmPolicy>(10, _omitFieldNames ? '' : 'dmPolicy',
         enumValues: DmPolicy.values)
     ..aOB(11, _omitFieldNames ? '' : 'readReceipts')
+    ..aOS(12, _omitFieldNames ? '' : 'profileStatus')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1309,6 +1325,16 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasReadReceipts() => $_has(9);
   @$pb.TagNumber(11)
   void clearReadReceipts() => $_clearField(11);
+
+  /// At most 30 code points after trim and NFC, on one line. "" clears it.
+  @$pb.TagNumber(12)
+  $core.String get profileStatus => $_getSZ(10);
+  @$pb.TagNumber(12)
+  set profileStatus($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(12)
+  $core.bool hasProfileStatus() => $_has(10);
+  @$pb.TagNumber(12)
+  void clearProfileStatus() => $_clearField(12);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {
