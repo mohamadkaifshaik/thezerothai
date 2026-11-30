@@ -200,10 +200,9 @@ void main() {
       final delete = tester.getRect(pill('Delete my account'));
       expect(delete.width, phone.width - 40);
       expect(delete.bottom, greaterThan(phone.height - 120));
-      expect(
-        tester.widget<AppPillButton>(pill('Cancel')).variant,
-        AppButtonVariant.text,
-      );
+      final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
+      expect(cancel.width, delete.width);
+      expect(cancel.top - delete.bottom, 8);
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
     });
 

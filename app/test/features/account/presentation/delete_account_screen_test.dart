@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/telemetry/telemetry_adapters.dart';
@@ -38,7 +40,6 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -78,18 +79,6 @@ Widget _inShell(Widget screen, {required bool floating}) => ResponsiveScaffold(
   floatingBar: floating,
   body: screen,
 );
-
-/// Jumps the page's list to its end: not a user scroll, so the floating bar
-/// stays up.
-Future<void> _jumpToEnd(WidgetTester tester, Finder inList) async {
-  final position = tester
-      .state<ScrollableState>(
-        find.ancestor(of: inList, matching: find.byType(Scrollable)).first,
-      )
-      .position;
-  position.jumpTo(position.maxScrollExtent);
-  await tester.pumpAndSettle();
-}
 
 Rect _pillRect(WidgetTester tester) => tester.getRect(
   find.descendant(
@@ -1003,57 +992,33 @@ void main() {
   });
 
   group('under the shell bar (bottom inset)', () {
-    Finder deleteButton() =>
-        find.widgetWithText(AppPillButton, 'Delete my account');
-
-    /// The height at which the final action ends 40 dp above the bottom
-    /// edge: inside the 78 dp of the floating bar, on a page that fits the
-    /// screen without the bar.
-    Future<double> shortHeight(WidgetTester tester) async {
-      await pump(tester, size: const Size(360, 2000), floatingBar: false);
-      return (tester.getRect(deleteButton()).bottom + 40).roundToDouble();
-    }
+    const size = Size(360, 640);
 
     testWidgets('ui_shell on: "Delete my account" ends above the pill', (
       tester,
     ) async {
-      final height = await shortHeight(tester);
-      await pump(tester, size: Size(360, height), floatingBar: true);
-      await _jumpToEnd(tester, deleteButton());
+      await pump(tester, size: size, floatingBar: true);
 
       expect(_barOpacity(tester), 1);
       final pill = _pillRect(tester);
-      expect(pill.top, height - 78);
-      expect(
-        tester.getRect(deleteButton()).bottom,
-        lessThanOrEqualTo(pill.top),
-      );
+      expect(pill.top, size.height - 78);
+      expect(tester.getRect(button()).bottom, lessThanOrEqualTo(pill.top));
     });
 
     testWidgets('ui_shell off: the docked bar takes the bottom inset', (
       tester,
     ) async {
-      final height = await shortHeight(tester);
-      await pump(tester, size: Size(360, height), floatingBar: false);
-      final before = tester.getRect(deleteButton());
-      await _jumpToEnd(tester, deleteButton());
+      await pump(tester, size: size, floatingBar: false);
 
       expect(find.byType(AppFloatingBottomBar), findsNothing);
       final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-      expect(barTop, height - 56);
+      expect(barTop, size.height - 56);
       // The page keeps its own padding: the docked bar takes the inset.
       final list = tester.widget<SingleChildScrollView>(
-        find.ancestor(
-          of: deleteButton(),
-          matching: find.byType(SingleChildScrollView),
-        ),
+        find.byType(SingleChildScrollView),
       );
-      expect(list.padding, const EdgeInsets.all(20));
-      expect(tester.getRect(deleteButton()).bottom, lessThanOrEqualTo(barTop));
-      expect(
-        tester.getRect(deleteButton()).bottom,
-        lessThanOrEqualTo(before.bottom),
-      );
+      expect(list.padding, const EdgeInsets.fromLTRB(20, 20, 20, 24));
+      expect(tester.getRect(button()).bottom, lessThanOrEqualTo(barTop));
     });
   });
   // T8e and the UX review: the readable column. As a Settings leaf on the
@@ -1118,21 +1083,58 @@ void main() {
   });
 
   group('R4 design fidelity', () {
-    testWidgets('DeleteAccount.dc.html: eyebrow, headline, data card, danger '
-        'pill', (tester) async {
+    testWidgets('screen 32 matches the phone form and fixed footer', (
+      tester,
+    ) async {
+      signInAs(password: true);
       await pump(tester, size: const Size(390, 844));
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-      expect(find.text('Leaving DZEROTH?'), findsOneWidget);
+      final icons = tester.widgetList<DzIcon>(find.byType(DzIcon));
       expect(
-        find.ancestor(
-          of: find.text('Download my data first'),
-          matching: find.byType(AppSurface),
-        ),
-        findsOneWidget,
+        icons.map((icon) => icon.data),
+        containsAll([
+          DzIcons.back,
+          DzIcons.trash,
+          DzIcons.download,
+          DzIcons.chevronRight,
+        ]),
+      );
+      expect(find.text('Leaving DZEROTH?'), findsOneWidget);
+      expect(find.text('Profile, posts, replies and articles'), findsOneWidget);
+      expect(find.text('Lists, bookmarks and followers'), findsOneWidget);
+      expect(find.text('Keep a copy before you go.'), findsOneWidget);
+      final handle = find.byKey(const ValueKey('delete-account-handle'));
+      final password = find.byKey(const ValueKey('delete-account-password'));
+      expect(tester.getSize(handle), const Size(350, 52));
+      expect(tester.getSize(password), const Size(350, 52));
+      expect(tester.getTopLeft(handle).dx, 20);
+      expect(
+        tester
+            .getBottomLeft(find.text('Type your handle (Kaif) to confirm'))
+            .dy,
+        tester.getTopLeft(handle).dy - 6,
       );
       final pill = tester.widget<AppPillButton>(button());
       expect(pill.variant, AppButtonVariant.danger);
-      expect(pill.size, AppButtonSize.large);
+      expect(enabled(tester), isFalse);
+      expect(tester.getRect(button()), const Rect.fromLTWH(20, 718, 350, 54));
+      expect(
+        tester.getRect(find.widgetWithText(TextButton, 'Cancel')),
+        const Rect.fromLTWH(20, 780, 350, 44),
+      );
+      tester.view.physicalSize = const Size(390, 640);
+      await tester.pumpAndSettle();
+      final footer = tester.getRect(button());
+      final headingY = tester.getTopLeft(find.text('Leaving DZEROTH?')).dy;
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Leaving DZEROTH?')).dy,
+        lessThan(headingY),
+      );
+      expect(tester.getRect(button()), footer);
     });
 
     testWidgets(

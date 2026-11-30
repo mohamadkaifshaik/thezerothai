@@ -13,6 +13,7 @@ import '../../../shared/widgets/primitives/app_form_page.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart'
     show AppButtonVariant;
 import '../../../shared/widgets/primitives/app_surface.dart';
+import '../../../shared/widgets/primitives/settings_phone_style.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/auth_failure.dart';
@@ -26,6 +27,7 @@ import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../data/account_repository.dart';
 import 'bloc/account_cubit.dart';
+import 'widgets/delete_account_phone.dart';
 
 /// Friendly text for a failed DeleteAccount (never the raw server message).
 String deleteAccountErrorMessage(AppException error) {
@@ -226,58 +228,93 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           // A wrong password belongs under the password field.
           final wrongPassword =
               _usesPassword && state.authFailure is AuthInvalidCredentials;
+          final phone =
+              hasProfile &&
+              MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+          final VoidCallback? cancel = working ? null : () => _cancel(context);
+          final VoidCallback? export = working
+              ? null
+              : () => context.push(AppRouter.exportDataPath);
+          final submit = enabled ? _delete : null;
+          final confirmation = _field(
+            context,
+            phone: phone,
+            key: const ValueKey('delete-account-handle'),
+            controller: _handleController,
+            label: hasProfile
+                ? 'Type your handle ($handle) to confirm'
+                : 'Type $deleteConfirmWord to confirm',
+            enabled: !working,
+            onChanged: (_) => setState(() {}),
+          );
+          final password = _usesPassword
+              ? _field(
+                  context,
+                  phone: phone,
+                  key: const ValueKey('delete-account-password'),
+                  controller: _passwordController,
+                  label: 'Enter your password to confirm',
+                  enabled: !working,
+                  password: true,
+                  error: wrongPassword
+                      ? 'Incorrect password. Try again.'
+                      : null,
+                  onChanged: (_) {
+                    _cubit.dismissMessage();
+                    setState(() {});
+                  },
+                  onSubmitted: enabled ? (_) => _delete() : null,
+                )
+              : null;
+          final message = _StatusMessage(
+            state: state,
+            hideAuthFailure: wrongPassword,
+          );
+          const retained =
+              "What remains: mentions of you in other people's posts, "
+              'and backups, which expire within 14 days.';
+          if (phone) {
+            return DeleteAccountPhone(
+              onCancel: cancel,
+              onExport: export,
+              onDelete: submit,
+              working: working,
+              confirmation: confirmation,
+              password: password,
+              retained: retained,
+              status:
+                  !wrongPassword &&
+                      (state.status == AccountStatus.failed ||
+                          state.status == AccountStatus.cancelled)
+                  ? message
+                  : null,
+            );
+          }
           return AppFormPage(
             title: 'Delete account',
-            phoneArtboard: hasProfile,
-            phoneBack: working ? null : () => _cancel(context),
-            phoneHeadlineLeading: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                Icons.delete_outline,
-                size: 26,
-                color: theme.colorScheme.onErrorContainer,
-              ),
-            ),
-            // The tablet layout with nothing to pop: up to Your account
-            // (never at `/onboarding/delete-account`: no shell there).
             leading: settingsUpButton(
               context,
               settingsUpLocation(AppRouter.deleteAccountPath),
             ),
-            // DeleteAccount.html: the danger eyebrow over the display
-            // headline.
             eyebrow: "This can't be undone".toUpperCase(),
             eyebrowColor: theme.colorScheme.error,
             headlineLead: 'Leaving DZEROTH?',
-
             primary: AppFormAction(
               label: 'Delete my account',
               variant: AppButtonVariant.danger,
               busy: working,
               busySemanticsLabel: 'Deleting account',
-              onPressed: enabled ? _delete : null,
+              onPressed: submit,
             ),
-            secondary: AppFormAction(
-              label: 'Cancel',
-              onPressed: working ? null : () => _cancel(context),
-            ),
+            secondary: AppFormAction(label: 'Cancel', onPressed: cancel),
             children: [
               const Text(
                 'This is permanent and cannot be undone. We delete your '
                 'profile, your posts and media, and your follows, blocks and '
                 'mutes.',
               ),
-              const Text(
-                "What remains: mentions of you in other people's posts, "
-                'and backups, which expire within 14 days.',
-              ),
+              const Text(retained),
               if (hasProfile)
-                // The design's card row (icon, title, chevron).
                 AppSurface(
                   padding: EdgeInsets.zero,
                   child: ClipRRect(
@@ -285,60 +322,101 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     child: SettingsRow(
                       icon: Icons.download_outlined,
                       title: 'Download my data first',
-                      subtitle:
-                          MediaQuery.sizeOf(context).width <
-                              AppBreakpoints.mobile
-                          ? 'Keep a copy before you go.'
-                          : null,
-                      onTap: working
-                          ? null
-                          : () => context.push(AppRouter.exportDataPath),
+                      onTap: export,
                     ),
                   ),
                 ),
-              TextField(
-                key: const ValueKey('delete-account-handle'),
-                controller: _handleController,
-                enabled: !working,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: !hasProfile
-                      ? 'Type $deleteConfirmWord to confirm'
-                      : 'Type your handle ($handle) to confirm',
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-              if (_usesPassword)
-                TextField(
-                  key: const ValueKey('delete-account-password'),
-                  controller: _passwordController,
-                  enabled: !working,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'Enter your password to confirm',
-                    errorText: wrongPassword
-                        ? 'Incorrect password. Try again.'
-                        : null,
-                  ),
-                  onChanged: (_) {
-                    _cubit.dismissMessage();
-                    setState(() {});
-                  },
-                  onSubmitted: (_) {
-                    if (enabled) _delete();
-                  },
-                ),
-
-              _StatusMessage(state: state, hideAuthFailure: wrongPassword),
+              confirmation,
+              ?password,
+              message,
             ],
           );
         },
       ),
+    );
+  }
+
+  Widget _field(
+    BuildContext context, {
+    required bool phone,
+    required Key key,
+    required TextEditingController controller,
+    required String label,
+    required bool enabled,
+    required ValueChanged<String> onChanged,
+    bool password = false,
+    String? error,
+    ValueChanged<String>? onSubmitted,
+  }) {
+    final dark = SettingsPhoneStyle.isDark(context);
+    final colors = Theme.of(context).colorScheme;
+    final ink = SettingsPhoneStyle.ink(context);
+    final outline = dark ? colors.outline : AppPalette.uiBorderOnLight;
+    final danger = dark ? colors.error : AppPalette.danger;
+    OutlineInputBorder border(Color color, {double width = 1}) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final field = TextField(
+      key: key,
+      controller: controller,
+      enabled: enabled,
+      obscureText: password,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: password ? TextInputAction.done : null,
+      autofillHints: password ? const [AutofillHints.password] : null,
+      style: phone
+          ? TextStyle(
+              fontFamily: AppFonts.body,
+              fontSize: 16,
+              height: 20 / 16,
+              color: ink,
+              letterSpacing: password ? 0 : 2,
+            )
+          : null,
+      decoration: phone
+          ? InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: SettingsPhoneStyle.card(context),
+              constraints: const BoxConstraints(minHeight: 52),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
+              border: border(outline),
+              enabledBorder: border(outline),
+              disabledBorder: border(outline),
+              focusedBorder: border(danger, width: 2),
+              errorBorder: border(danger),
+              focusedErrorBorder: border(danger, width: 2),
+              errorText: error,
+            )
+          : InputDecoration(labelText: label, errorText: error),
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+    );
+    if (!phone) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              color: ink,
+              fontSize: 14,
+              height: 17 / 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Semantics(label: label, child: field),
+      ],
     );
   }
 
