@@ -43,12 +43,12 @@ String avatarInitials(String name) {
 /// The fallback tint index for [name]: a stable FNV-1a hash (not
 /// `String.hashCode`, which is not stable across runs), so a person keeps
 /// their colour.
-int avatarTintIndex(String name) {
+int avatarTintIndex(String name, {int? tintCount}) {
   var h = 0x811c9dc5;
   for (final c in name.trim().toLowerCase().codeUnits) {
     h = ((h ^ c) * 0x01000193) & 0xffffffff;
   }
-  return h % AppPalette.avatarTints.length;
+  return h % (tintCount ?? AppPalette.avatarTints.length);
 }
 
 /// A user avatar: the network image when [url] is set, else the initials of

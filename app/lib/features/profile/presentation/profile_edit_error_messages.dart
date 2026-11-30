@@ -17,6 +17,8 @@ String updateProfileErrorMessage(AppException error) {
           'character.',
     ValidationException(field: 'bio') =>
       'Your bio can be at most 160 characters of plain text.',
+    ValidationException(field: 'profile_status') =>
+      'Your status can be at most $kMaxProfileStatusLength characters on one line.',
     ValidationException(field: 'location') =>
       'Your location can be at most $kMaxLocationLength characters, on one '
           'line.',

@@ -24,6 +24,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../support/fake_drafts_repository.dart';
 import '../../../support/theme_harness.dart';
 import '../../../support/scheduled_flags.dart';
+import '../../../support/scheduled_fixtures.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -94,6 +95,7 @@ void main() {
     double textScale = 1,
     bool scheduledTab = false,
     bool pickMode = false,
+    Set<String> flags = kScheduledListOnly,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -132,7 +134,7 @@ void main() {
         child: BlocProvider<AuthBloc>.value(
           value: auth,
           child: BlocProvider<OnboardingBloc>.value(
-            value: onboardingWithFlags(kScheduledListOnly),
+            value: onboardingWithFlags(flags),
             child: MaterialApp.router(
               routerConfig: router,
               theme: buildAppTheme(brightness: brightness),
@@ -186,9 +188,8 @@ void main() {
     ) async {
       seed();
       await open(tester);
-      expect(find.text('Poll'), findsOneWidget);
-      expect(find.text('3m'), findsOneWidget);
-      expect(find.text('1h'), findsOneWidget);
+      expect(find.text('Edited 3m ago'), findsOneWidget);
+      expect(find.text('Edited 1h ago · Poll'), findsOneWidget);
       final handle = tester.ensureSemantics();
       expect(
         find.bySemanticsLabel(RegExp('Lunch\\?\\. Poll\\. Edited .* ago')),
@@ -251,11 +252,11 @@ void main() {
       expect(await drafts.read('uid-1', 'old'), isNull);
     });
 
-    testWidgets('empty: our own words, no Edit button', (tester) async {
+    testWidgets('empty: centered guidance with Edit available', (tester) async {
       await open(tester);
       expect(find.text(kDraftsEmptyTitle), findsOneWidget);
       expect(find.text(kDraftsEmptyBody), findsOneWidget);
-      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Edit'), findsOneWidget);
     });
 
     testWidgets('does not call the server for the Unsent tab', (tester) async {
@@ -313,7 +314,14 @@ void main() {
         isTrue,
         reason: 'the second row is selected',
       );
-      expect(delete().onPressed, isNotNull);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Delete (1)'),
+            )
+            .onPressed,
+        isNotNull,
+      );
     });
 
     testWidgets('Select all, then Delete asks "Discard unsent posts?"', (
@@ -326,7 +334,7 @@ void main() {
       await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       expect(find.text('Deselect all'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete (2)'));
       await tester.pumpAndSettle();
       expect(find.text('Discard unsent posts?'), findsOneWidget);
       // Keep: nothing is removed.
@@ -334,7 +342,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(drafts.rows.where((d) => d.uid == 'uid-1'), hasLength(2));
       // Discard: both go, and the other account's row stays.
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete (2)'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
       await tester.pumpAndSettle();
@@ -352,7 +360,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('First thought'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete (1)'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
       await tester.pumpAndSettle();
@@ -369,7 +377,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final finder in [
         find.widgetWithText(TextButton, 'Done'),
-        find.widgetWithText(TextButton, 'Select all'),
+        find.widgetWithText(OutlinedButton, 'Select all'),
         find.widgetWithText(FilledButton, 'Delete'),
       ]) {
         final size = tester.getSize(finder);
@@ -395,21 +403,105 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('switching tabs swaps the list; Edit belongs to Unsent', (
+    testWidgets('switching tabs swaps the list and clears selection mode', (
       tester,
     ) async {
       seed();
       await open(tester);
       expect(find.text('Edit'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsNWidgets(2));
       await tester.tap(find.widgetWithText(InkWell, kDraftsTabScheduled).first);
       await tester.pumpAndSettle();
       expect(find.text('Nothing scheduled'), findsOneWidget);
-      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Edit'), findsOneWidget);
       await tester.tap(find.text(kDraftsTabUnsent));
       await tester.pumpAndSettle();
       expect(find.text('First thought'), findsOneWidget);
     });
 
+    testWidgets('Post now confirms before publishing from the Scheduled tab', (
+      tester,
+    ) async {
+      final item = scheduledPost(1, media: 1);
+      when(
+        () => posts.listScheduledPosts(
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+        ),
+      ).thenAnswer(
+        (_) async => pb.ListScheduledPostsResponse(scheduledPosts: [item]),
+      );
+      when(
+        () => posts.publishScheduledPostNow(
+          scheduledId: item.scheduledId,
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer(
+        (_) async => scheduledPost(
+          1,
+          status: pb.ScheduledPostStatus.SCHEDULED_POST_STATUS_PUBLISHED,
+        ),
+      );
+      await open(tester, scheduledTab: true, flags: kScheduledActions);
+      expect(find.text('· 1 photo'), findsOneWidget);
+      await tester.tap(find.text('Post now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Post this now?'), findsOneWidget);
+      await tester.tap(find.text('Post now').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Your post is out.'), findsOneWidget);
+      expect(find.text('Nothing scheduled'), findsOneWidget);
+    });
+
+    testWidgets('Edit selects pending posts and confirms bulk cancellation', (
+      tester,
+    ) async {
+      final first = scheduledPost(1);
+      final second = scheduledPost(2);
+      when(
+        () => posts.listScheduledPosts(
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+        ),
+      ).thenAnswer(
+        (_) async => pb.ListScheduledPostsResponse(
+          scheduledPosts: [first, second, failedScheduledPost(3)],
+        ),
+      );
+      when(
+        () => posts.cancelScheduledPost(
+          scheduledId: any(named: 'scheduledId'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer(
+        (_) async => scheduledPost(
+          1,
+          status: pb.ScheduledPostStatus.SCHEDULED_POST_STATUS_CANCELLED,
+        ),
+      );
+      await open(tester, scheduledTab: true);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancel 2 scheduled posts?'), findsOneWidget);
+      await tester.tap(find.text('Cancel posts'));
+      await tester.pumpAndSettle();
+      final removed = verify(
+        () => posts.cancelScheduledPost(
+          scheduledId: captureAny(named: 'scheduledId'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).captured;
+      expect(removed, [first.scheduledId, second.scheduledId]);
+      expect(find.text('2 scheduled posts cancelled.'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+    });
     testWidgets('the tab bar names both tabs', (tester) async {
       await open(tester);
       final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
@@ -458,8 +550,13 @@ void main() {
       );
       expect(find.text(kDraftsEmptyTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.widgetWithText(InkWell, kDraftsTabScheduled).first);
+      final scheduledTab = find
+          .widgetWithText(InkWell, kDraftsTabScheduled)
+          .first;
+      await tester.ensureVisible(scheduledTab);
+      await tester.tap(scheduledTab);
       await tester.pumpAndSettle();
+      expect(find.text('Nothing scheduled'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }, textScales: kMatrixTextScalesLarge);
   });

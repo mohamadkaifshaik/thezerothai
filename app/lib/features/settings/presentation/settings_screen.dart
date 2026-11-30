@@ -11,7 +11,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
@@ -49,9 +48,6 @@ import '../../notifications/presentation/notification_settings_screen.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
-import '../../posts/data/drafts_repository.dart';
-import '../../posts/data/unsent_posts_store.dart';
-import '../../posts/presentation/bloc/post_sender.dart';
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/presentation/bloc/unsent_posts_cubit.dart';
 import '../../profile/domain/profile_edit_feature_flag.dart';
@@ -807,28 +803,11 @@ class _SettingsRowsScope extends StatelessWidget {
     );
   }
 
-  Widget _withDrafts(BuildContext context) {
-    final list = MessagingAccessBuilder(
+  Widget _withDrafts(BuildContext context) => UnsentPostsScope(
+    child: MessagingAccessBuilder(
       builder: (context, access) => _withProtect(context, access),
-    );
-    // The count of this account's unsent posts on the device, so the
-    // delete entry shows only while there are some (and stays reachable with
-    // `drafts` off). No repository in the tree (a test harness) = no entry.
-    final drafts = context.read<DraftsRepository?>();
-    final uid = context.select((AuthBloc bloc) => bloc.state.user?.uid);
-    if (drafts == null || uid == null || uid.isEmpty) return list;
-    return BlocProvider<UnsentPostsCubit>(
-      key: ValueKey(uid),
-      create: (context) => UnsentPostsCubit(
-        repository: drafts,
-        uid: uid,
-        photos: context.read<UnsentPostsStore?>(),
-        deleteStored: context.read<PostSender?>()?.deleteUnsentPosts,
-        onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
-      ),
-      child: list,
-    );
-  }
+    ),
+  );
 
   Widget _withProtect(BuildContext context, MessagingAccess access) {
     // The protect switch's cubit exists only when the row can show, so a

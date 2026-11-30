@@ -74,12 +74,13 @@ func (r *FirestoreRepo) SetAccountStatus(ctx context.Context, uid string, from, 
 // suspend-user, and a bad pinned post is takedown-post.
 type ProfileField string
 
-// The four clearable fields. The avatar owns two stored fields (the full image and its thumbnail).
+// The avatar owns two stored fields (the full image and its thumbnail).
 const (
 	ProfileFieldWebsite  ProfileField = "website"
 	ProfileFieldLocation ProfileField = "location"
 	ProfileFieldAvatar   ProfileField = "avatar"
 	ProfileFieldBio      ProfileField = "bio"
+	ProfileFieldStatus   ProfileField = "profile_status"
 )
 
 // storedPaths are the users/{uid} field paths a ProfileField clears, in print order (the full image first).
@@ -93,22 +94,24 @@ func (f ProfileField) storedPaths() []string {
 		return []string{"avatarUrl", "avatarThumbUrl"}
 	case ProfileFieldBio:
 		return []string{"bio"}
+	case ProfileFieldStatus:
+		return []string{"profileStatus"}
 	}
 	return nil
 }
 
-// ParseProfileFields parses the comma-separated --fields list: one or more of website, location, avatar and bio. An empty list, an empty item, an unknown name or a repeated name is an error (a usage error for the caller).
+// ParseProfileFields parses the comma-separated --fields list. Empty, unknown, and repeated names are usage errors.
 // The order given is kept.
 func ParseProfileFields(list string) ([]ProfileField, error) {
 	if list == "" {
-		return nil, errors.New("--fields is required: one or more of website, location, avatar, bio")
+		return nil, errors.New("--fields is required: one or more of website, location, avatar, bio, profile_status")
 	}
 	var out []ProfileField
 	seen := map[ProfileField]bool{}
 	for _, name := range strings.Split(list, ",") {
 		f := ProfileField(name)
 		if len(f.storedPaths()) == 0 {
-			return nil, fmt.Errorf("--fields: unknown field %q (want website, location, avatar, bio)", name)
+			return nil, fmt.Errorf("--fields: unknown field %q (want website, location, avatar, bio, profile_status)", name)
 		}
 		if seen[f] {
 			return nil, fmt.Errorf("--fields: %q is repeated", name)
@@ -169,6 +172,7 @@ func (r *FirestoreRepo) ClearProfileFields(ctx context.Context, uid string, fiel
 		stored := map[string]string{
 			"website": d.Website, "location": d.Location, "bio": d.Bio,
 			"avatarUrl": d.AvatarURL, "avatarThumbUrl": d.AvatarThumbURL,
+			"profileStatus": d.ProfileStatus,
 		}
 		var updates []firestore.Update
 		for _, f := range fields {

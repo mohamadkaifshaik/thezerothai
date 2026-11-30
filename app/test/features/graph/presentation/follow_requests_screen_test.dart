@@ -10,8 +10,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/user/protected_badge.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -24,15 +24,11 @@ import '../../../support/geometry.dart';
 import '../../../support/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/theme_harness.dart';
 
-/// Accept or Decline: a pill with words from 600 dp, a round icon button
-/// (a check or a cross) on a phone.
 Finder answer(String label) => find.byWidgetPredicate(
-  (w) =>
-      (w is AppPillButton && w.label == label) ||
-      (w is IconButton &&
-          w.icon is Icon &&
-          (w.icon as Icon).icon ==
-              (label == 'Accept' ? Icons.check : Icons.close)),
+  (widget) =>
+      widget is Semantics &&
+      (widget.properties.label?.startsWith('$label follow request from ') ??
+          false),
 );
 
 class _MockGraph extends Mock implements GraphRepository {}
@@ -229,6 +225,12 @@ void main() {
     expect(find.text('@user24'), findsOneWidget); // each row once
   });
 
+  const wide = MatrixEnv(
+    brightness: Brightness.light,
+    size: Size(600, 800),
+    textScale: 1,
+  );
+
   testWidgets('Accept removes the row at once, then offers Follow back', (
     tester,
   ) async {
@@ -243,7 +245,7 @@ void main() {
         idempotencyKey: any(named: 'idempotencyKey'),
       ),
     ).thenAnswer((_) async => graph.Relationship(userId: 'u1'));
-    await open(tester);
+    await open(tester, env: wide);
 
     await tester.tap(
       find.bySemanticsLabel('Accept follow request from @user1'),
@@ -279,7 +281,7 @@ void main() {
       page([request(1)]),
     ]);
     stubRespond(state: graph.FollowState.FOLLOW_STATE_FOLLOWING);
-    await open(tester);
+    await open(tester, env: wide);
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
     expect(find.text('Accepted @user1.'), findsOneWidget);
@@ -291,7 +293,7 @@ void main() {
       page([request(1)]),
     ]);
     stubRespond();
-    await open(tester);
+    await open(tester, env: wide);
     await tester.tap(answer('Decline'));
     await tester.pumpAndSettle();
     expect(find.text('@user1'), findsNothing);
@@ -313,7 +315,7 @@ void main() {
       page([request(1)]),
     ]);
     stubRespond(error: const NetworkException('offline'));
-    await open(tester);
+    await open(tester, env: wide);
 
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
@@ -351,7 +353,7 @@ void main() {
     stubRespond(
       error: const LimitReachedException('x', quota: 'requester_following'),
     );
-    await open(tester);
+    await open(tester, env: wide);
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
     expect(find.textContaining('You can still decline'), findsOneWidget);
@@ -363,13 +365,115 @@ void main() {
       page([request(1)]),
     ]);
     stubRespond();
-    await open(tester);
+    await open(tester, env: wide);
     await tester.tap(answer('Accept'));
     await tester.pumpAndSettle();
     expect(find.text('@user1'), findsNothing);
     verifyNever(
       () => graphRepo.listFollowRequests(pageSize: 20, pageToken: 'x'),
     );
+  });
+
+  group('Screen 30 phone design', () {
+    const reference = MatrixEnv(
+      brightness: Brightness.light,
+      size: Size(390, 844),
+      textScale: 1,
+    );
+    const notice =
+        'Your posts are protected. Only people you accept can see them.';
+
+    testWidgets('shows the privacy notice, context and compact rows', (
+      tester,
+    ) async {
+      whenListen(
+        onboarding,
+        const Stream<OnboardingState>.empty(),
+        initialState: OnboardingState(
+          status: OnboardingStatus.ready,
+          profile: identity.Profile(isPrivate: true),
+          pendingFollowRequestCount: 2,
+        ),
+      );
+      stubList([
+        page([request(1)..bio = 'Profile context', request(2)]),
+      ]);
+      await open(tester, env: reference);
+
+      expect(find.text(notice), findsOneWidget);
+      expect(find.text('2 pending'), findsNothing);
+      expect(find.text('@user1 · Profile context'), findsOneWidget);
+      expect(find.text('@user2'), findsOneWidget);
+      expect(tester.getTopLeft(find.byType(ListView)).dy, 77);
+      final avatar = tester.getRect(find.byType(AppAvatar).first);
+      expect(avatar.left, 16);
+      expect(avatar.size, const Size.square(48));
+      expect(
+        tester.getTopLeft(find.byType(AppAvatar).at(1)).dy - avatar.top,
+        73,
+      );
+      expect(tester.getTopLeft(find.text('User 1')).dx, 76);
+      expect(find.byType(Divider), findsNWidgets(3));
+    });
+
+    testWidgets('keeps the notice off for a public profile', (tester) async {
+      stubList([
+        page([request(1)]),
+      ]);
+      await open(tester, env: reference);
+      expect(find.text(notice), findsNothing);
+    });
+
+    testWidgets('keeps answered rows and follows or unfollows inline', (
+      tester,
+    ) async {
+      stubList([
+        page([request(1), request(2)]),
+      ]);
+      final gate = Completer<void>();
+      stubRespond(gate: gate);
+      when(
+        () => graphRepo.follow(
+          userId: 'u1',
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer(
+        (_) async => graph.Relationship(
+          followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+        ),
+      );
+      when(
+        () => graphRepo.unfollow(
+          userId: 'u1',
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer(
+        (_) async => graph.Relationship(
+          followState: graph.FollowState.FOLLOW_STATE_NONE,
+        ),
+      );
+      await open(tester, env: reference);
+      await tester.tap(answer('Accept').first);
+      await tester.pump();
+      expect(find.text('@user1'), findsOneWidget);
+      final button = tester.widget<Semantics>(answer('Accept').first);
+      expect(button.properties.enabled, isFalse);
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      await tester.tap(answer('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text('@user2'), findsOneWidget);
+      expect(find.text('Declined'), findsOneWidget);
+
+      await tester.tap(find.text('Follow back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Following'), findsOneWidget);
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+      expect(find.text('Follow back'), findsOneWidget);
+      expectNoOverflow(tester);
+    });
   });
 
   group('R8 restyle', () {
@@ -389,7 +493,7 @@ void main() {
         page([request(1)]),
       ]);
       final semantics = tester.ensureSemantics();
-      await open(tester);
+      await open(tester, env: wide);
 
       expect(find.text('3 pending'), findsOneWidget);
       expect(
@@ -430,12 +534,14 @@ void main() {
           );
 
           expectNoOverflow(tester);
-          expect(find.text('1000 or more pending'), findsOneWidget);
+          expect(
+            find.text('1000 or more pending'),
+            width < 600 ? findsNothing : findsOneWidget,
+          );
           for (final label in ['Accept', 'Decline']) {
             final pill = answer(label);
             expectMinTarget(tester, pill);
-            // A phone's answers are icons: nothing to ellipsize.
-            if (width < 600) continue;
+            if (width < 600 && label == 'Decline') continue;
             final text = tester.renderObject<RenderParagraph>(
               find.descendant(of: pill, matching: find.text(label)),
             );
@@ -478,7 +584,7 @@ void main() {
   });
 
   group('rows follow the FollowRequests design', () {
-    for (final width in const [360.0, 599.0, 600.0, 1024.0]) {
+    for (final width in const [600.0, 1024.0]) {
       testWidgets('at ${width.toInt()}: the post gutter, 12 dp above and '
           'below, a 46 dp avatar, a 12 dp gap, no dividers', (tester) async {
         stubList([
@@ -543,9 +649,9 @@ void main() {
         useScaffold: false,
       );
       expectNoOverflow(tester);
-      final row = tester.getRect(find.byType(UserListRow).first);
+      final row = tester.getRect(find.byType(ListView));
       final avatar = tester.getRect(find.byType(AppAvatar));
-      expect(row.right - avatar.right, postCardGutter(360));
+      expect(row.right - avatar.right, 16);
     });
   });
 }

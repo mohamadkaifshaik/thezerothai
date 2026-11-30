@@ -7,6 +7,8 @@ class ArticleRecord {
   const ArticleRecord({
     required this.draft,
     required this.updatedAt,
+    this.publishedAt,
+    this.topic = '',
     this.postId = '',
     this.coverUrl = '',
     this.authorName = '',
@@ -20,6 +22,10 @@ class ArticleRecord {
   });
   final ArticleDraft draft;
   final DateTime updatedAt;
+  final DateTime? publishedAt;
+
+  /// The first author-supplied hashtag on the publication post, if any.
+  final String topic;
   final String postId;
   final String coverUrl;
   final String authorName;
@@ -55,6 +61,8 @@ class ArticleRecord {
   ArticleRecord withPublicationRefused() => ArticleRecord(
     draft: draft,
     updatedAt: updatedAt,
+    publishedAt: publishedAt,
+    topic: topic,
     postId: postId,
     coverUrl: coverUrl,
     authorName: authorName,
@@ -70,6 +78,8 @@ class ArticleRecord {
   ArticleRecord withImages(Map<String, MediaRef> images) => ArticleRecord(
     draft: draft,
     updatedAt: updatedAt,
+    publishedAt: publishedAt,
+    topic: topic,
     postId: postId,
     coverUrl: coverUrl,
     authorName: authorName,

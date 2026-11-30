@@ -182,6 +182,7 @@ class SettingsTabletRig {
     NotificationsRepository? notifications,
     PostsRepository? posts,
     LocationRepository? locationRepo,
+    Widget? draftsPage,
 
     /// Encrypted messages (Task 11): all absent by default, which is the app
     /// today (no row, no route body). With a device the Settings rows and the
@@ -254,6 +255,11 @@ class SettingsTabletRig {
     router = GoRouter(
       initialLocation: location,
       routes: [
+        if (draftsPage != null)
+          GoRoute(
+            path: AppRouter.draftsPath,
+            builder: (context, state) => draftsPage,
+          ),
         GoRoute(
           path: AppRouter.scheduledPostsPath,
           builder: (context, state) =>

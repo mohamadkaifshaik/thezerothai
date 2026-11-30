@@ -14,11 +14,6 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../../../support/app_fonts.dart';
 import '../../../support/shells_harness.dart';
 
-// Advertise from the dzeroth-mobile, tablet and desktop mocks: one coming-soon
-// page. The phone centres it over teal rings; the tablet and desktop start it
-// at the leading edge. The button is off ("Not available yet") until the
-// contact address is set, then it is "Email us".
-
 const _screenshots = bool.fromEnvironment('ADVERTISE_SCREENSHOTS');
 
 const _sizes = <String, Size>{
@@ -85,22 +80,17 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final phone = size.width < 600;
-
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('the look', (tester) async {
         await _open(tester, size);
         expect(find.byType(AdvertiseScreen), findsOneWidget);
         expect(find.text('COMING SOON'), findsOneWidget);
-        expect(find.textContaining('coming'), findsOneWidget);
-        expect(find.byType(AppRings), phone ? findsOneWidget : findsNothing);
-        final headline = tester.getRect(find.textContaining('coming'));
-        final pane = tester.getRect(find.byType(AdvertiseScreen));
-        if (phone) {
-          expect(headline.center.dx, closeTo(pane.center.dx, 1));
-        } else {
-          expect(headline.left, lessThan(pane.center.dx));
-        }
+        final title = find.text('Advertising is coming.');
+        expect(title, findsOneWidget);
+        final rings = find.byType(AppRings);
+        expect(rings, findsOneWidget);
+        expect(tester.getSize(rings).height, 220);
+        expect(tester.getRect(title).left, tester.getRect(rings).left);
         expect(tester.takeException(), isNull);
       });
 

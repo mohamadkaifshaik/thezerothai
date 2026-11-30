@@ -34,10 +34,12 @@ class AppMainColumn extends StatelessWidget {
     super.key,
     required this.child,
     this.scrollsAcrossPane = false,
+    this.showVerticalBorders = true,
   });
 
   final Widget child;
   final bool scrollsAcrossPane;
+  final bool showVerticalBorders;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +66,7 @@ class AppMainColumn extends StatelessWidget {
               constraints: box,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: tablet
+                  border: tablet || !showVerticalBorders
                       ? null
                       : Border.symmetric(vertical: BorderSide(color: border)),
                 ),

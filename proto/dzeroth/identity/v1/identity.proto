@@ -263,6 +263,8 @@ message Profile {
   // public id; an account that has none is sent as the placeholder id "uzzzzzzzzzzzzzzzzzzzzzzzzzz" in both. With the
   // flag off for the caller it is "" and clients use user_id. "Is this me" compares it with GetMe's profile.public_id.
   string public_id = 21 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_PUBLIC_ID];
+  // Optional public status shown under the display name. Empty when unset.
+  string profile_status = 22;
 }
 
 // Who may start a direct message with an account. Existing accepted conversations always keep working.
@@ -403,6 +405,8 @@ message UpdateProfileRequest {
   // undo rule). UNSPECIFIED is rejected: INVALID_ARGUMENT + VALIDATION, metadata["field"] = "dm_policy". The change
   // reaches SendMessage on other instances within the profile cache TTL (60 s). Existing accepted conversations keep working.
   optional DmPolicy dm_policy = 10;
+  // At most 30 code points after trim and NFC, on one line. "" clears it.
+  optional string profile_status = 12;
 }
 
 message UpdateProfileResponse {

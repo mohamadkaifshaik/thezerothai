@@ -20,6 +20,7 @@ class AppLabeledField extends StatelessWidget {
     required this.controller,
     required this.enabled,
     this.remaining,
+    this.inlineCounterLimit,
     this.error,
     this.helper,
     this.helperMaxLines,
@@ -39,6 +40,9 @@ class AppLabeledField extends StatelessWidget {
   final TextEditingController controller;
   final bool enabled;
   final int? remaining;
+
+  /// Shows used/limit beside the label and uses the taller outlined input.
+  final int? inlineCounterLimit;
   final String? error;
   final String? helper;
   final int? helperMaxLines;
@@ -58,23 +62,75 @@ class AppLabeledField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final left = remaining;
+    final limit = inlineCounterLimit;
+    final inline = limit != null;
+    final light = theme.brightness == Brightness.light;
+    final ink = light ? AppPalette.navy : colors.onSurface;
+    final muted = light ? AppPostDetail.mutedLight : colors.onSurfaceVariant;
+    final errorColor = light ? AppPalette.danger : colors.error;
+    final inputStyle = TextStyle(
+      fontFamily: AppFonts.body,
+      color: ink,
+      fontSize: 16,
+      height: 1.25,
+    );
+    final outline = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(
+        color: error != null
+            ? errorColor
+            : light
+            ? AppPalette.uiBorderOnLight
+            : colors.outline,
+      ),
+    );
+    final count = !inline || left == null
+        ? ''
+        : left < 0
+        ? '. Characters over the limit: ${-left}'
+        : '. Characters remaining: $left';
+    final caption = error ?? helper;
+    final labelText = Text(
+      label,
+      style: inline
+          ? inputStyle.copyWith(
+              fontSize: 14,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+            )
+          : theme.textTheme.labelMedium?.copyWith(
+              color: context.appColors.text2,
+            ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ExcludeSemantics(
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: context.appColors.text2,
-              ),
-            ),
+            child: inline
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: labelText),
+                      if (left != null)
+                        Text(
+                          '${limit - left}/$limit',
+                          style: inputStyle.copyWith(
+                            color: left < 0 ? errorColor : muted,
+                            fontSize: 12,
+                            height: 1.2,
+                          ),
+                        ),
+                    ],
+                  )
+                : labelText,
           ),
           const SizedBox(height: 6),
           Semantics(
-            label: label,
+            label: '$label$count',
             child: TextField(
               key: ValueKey('field-$label'),
               controller: controller,
@@ -88,18 +144,60 @@ class AppLabeledField extends StatelessWidget {
               autocorrect: !plainText,
               enableSuggestions: !plainText,
               onChanged: onChanged,
-              decoration: InputDecoration(
-                hintText: hint,
-                errorText: error,
-                helperText: helper,
-                helperMaxLines: helperMaxLines,
-                suffixIcon: suffixIcon,
-                counter: left == null
-                    ? null
-                    : CharacterCounter(remaining: left),
-              ),
+              style: inline ? inputStyle : null,
+              textAlignVertical: inline ? TextAlignVertical.center : null,
+              decoration: inline
+                  ? InputDecoration(
+                      isDense: true,
+                      constraints: const BoxConstraints(minHeight: 52),
+                      filled: true,
+                      fillColor: light
+                          ? AppPalette.white
+                          : colors.surfaceContainer,
+                      hintText: hint,
+                      hintStyle: inputStyle.copyWith(color: muted),
+                      suffixIcon: suffixIcon,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 16,
+                      ),
+                      border: outline,
+                      enabledBorder: outline,
+                      disabledBorder: outline,
+                      focusedBorder: outline.copyWith(
+                        borderSide: BorderSide(
+                          color: error == null ? colors.primary : errorColor,
+                          width: 2,
+                        ),
+                      ),
+                    )
+                  : InputDecoration(
+                      hintText: hint,
+                      errorText: error,
+                      helperText: helper,
+                      helperMaxLines: helperMaxLines,
+                      suffixIcon: suffixIcon,
+                      counter: left == null
+                          ? null
+                          : CharacterCounter(remaining: left),
+                    ),
             ),
           ),
+          if (inline && caption != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Semantics(
+                liveRegion: error != null,
+                child: Text(
+                  caption,
+                  style: inputStyle.copyWith(
+                    color: error == null ? muted : errorColor,
+                    fontSize: 13,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

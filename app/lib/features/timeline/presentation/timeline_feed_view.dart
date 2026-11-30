@@ -73,6 +73,7 @@ class TimelineFeedView extends StatefulWidget {
     this.retapSignal,
     this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
+    this.listReferenceStyle = false,
   });
 
   /// Fires when the viewer taps Home while Home is open (`HomeRetapSignal`).
@@ -82,6 +83,7 @@ class TimelineFeedView extends StatefulWidget {
 
   final bool homeReferenceStyle;
   final bool communityReferenceStyle;
+  final bool listReferenceStyle;
 
   /// Whether this feed is the one on screen. A feed kept alive behind another
   /// (the Home tabs) passes false: its 30 s tick and resume refresh
@@ -552,6 +554,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
               moderationControl: widget.moderationControl,
               homeReferenceStyle: widget.homeReferenceStyle,
               communityReferenceStyle: widget.communityReferenceStyle,
+              listReferenceStyle: widget.listReferenceStyle,
             );
           },
         ),

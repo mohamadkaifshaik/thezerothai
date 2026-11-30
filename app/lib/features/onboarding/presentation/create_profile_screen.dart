@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
@@ -10,12 +10,13 @@ import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../auth/presentation/widgets/verify_email_view.dart';
 import '../../media/data/image_picker_service.dart';
-import 'profile_photo_step_screen.dart' show ProfilePhotoCircle;
-import '../domain/handle_rules.dart' show HandleCheckStatus;
+import '../domain/handle_rules.dart'
+    show HandleCheckStatus, kHandleFormatMessage, kHandleTakenMessage;
 import 'bloc/onboarding_bloc.dart';
-import 'widgets/handle_suggestion_chips.dart';
 import 'bloc/onboarding_event.dart';
 import 'bloc/onboarding_state.dart';
+import 'widgets/create_profile_phone_view.dart';
+import 'widgets/handle_suggestion_chips.dart';
 
 /// Shown as [OnboardingStatus.emailVerificationRequired]'s banner when the
 /// server's error message is empty — kept friendly and specific to this
@@ -73,6 +74,20 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
     super.dispose();
   }
 
+  void _changeName(String value) =>
+      context.read<OnboardingBloc>().add(OnboardingDisplayNameChanged(value));
+
+  void _changeHandle(String value) =>
+      context.read<OnboardingBloc>().add(OnboardingHandleChanged(value));
+
+  void _chooseHandle(String handle) {
+    _handleController.value = TextEditingValue(
+      text: handle,
+      selection: TextSelection.collapsed(offset: handle.length),
+    );
+    _changeHandle(handle);
+  }
+
   @override
   Widget build(BuildContext context) {
     final onboardingStatus = context.select(
@@ -107,7 +122,33 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           ..showSnackBar(SnackBar(content: Text(error.message)));
       },
       builder: (context, state) {
-        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final submit = !picking && state.canSubmit
+            ? () => context.read<OnboardingBloc>().add(
+                const OnboardingProfileSubmitted(),
+              )
+            : null;
+        final suggestions =
+            state.handleCheckStatus == HandleCheckStatus.unavailable
+            ? state.handleSuggestions
+            : const <String>[];
+        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+          return CreateProfilePhoneView(
+            state: state,
+            displayNameController: _displayNameController,
+            handleController: _handleController,
+            onNameChanged: _changeName,
+            onHandleChanged: _changeHandle,
+            onHandleChosen: _chooseHandle,
+            suggestions: suggestions,
+            onSubmit: submit,
+            onSignOut: () => unawaited(requestSignOut(context)),
+            onPickPhoto: context.read<ImagePickerService?>() == null
+                ? null
+                : pickPhoto,
+            photo: context.read<OnboardingBloc>().pendingAvatar,
+            pickingPhoto: picking,
+          );
+        }
         final colors = Theme.of(context).colorScheme;
         final signOut = TextButton(
           onPressed: () => unawaited(requestSignOut(context)),
@@ -120,41 +161,16 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
           heroEyebrow: 'Good things start with a plan',
           heroHeadline: 'Pick a handle.\nSay ',
           heroAccent: 'hello',
-          phoneHeader: Row(
-            children: [
-              for (var step = 0; step < 3; step++)
-                Expanded(
-                  child: Container(
-                    height: 5,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      color: step == 0 ? colors.primary : colors.outlineVariant,
-                    ),
-                  ),
-                ),
-              const Text('1 of 3'),
-            ],
-          ),
-
           actions: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppPillButton(
                 label: 'Continue',
-                variant: phone
-                    ? AppButtonVariant.navy
-                    : AppButtonVariant.primary,
                 size: AppButtonSize.large,
                 busy: state.isSubmitting,
-                onPressed: !picking && state.canSubmit
-                    ? () => context.read<OnboardingBloc>().add(
-                        const OnboardingProfileSubmitted(),
-                      )
-                    : null,
+                onPressed: submit,
               ),
               const SizedBox(height: AppSpacing.sm),
-              if (phone) signOut,
               const DeleteAccountLink(),
             ],
           ),
@@ -163,34 +179,6 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             child: Center(child: signOut),
           ),
           children: [
-            if (phone)
-              Text(
-                'Pick a handle. Say who you are. You can change both later.',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            if (phone && context.read<ImagePickerService?>() != null)
-              Row(
-                children: [
-                  ProfilePhotoCircle(
-                    preview: context.read<OnboardingBloc>().pendingAvatar,
-                    busy: picking || state.isSubmitting,
-                    onTap: pickPhoto,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Add a photo',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const Text('Faces help people trust a plan.'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
             TextField(
               controller: _displayNameController,
               textInputAction: TextInputAction.next,
@@ -198,9 +186,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                 labelText: 'Display name',
                 hintText: 'Your name',
               ),
-              onChanged: (value) => context.read<OnboardingBloc>().add(
-                OnboardingDisplayNameChanged(value),
-              ),
+              onChanged: _changeName,
             ),
             TextField(
               controller: _handleController,
@@ -209,13 +195,13 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                 labelText: 'Handle',
                 prefixText: '@',
                 helperText: state.handleCheckMessage.isEmpty
-                    ? '3-20 characters: lowercase letters, numbers, underscore.'
+                    ? kHandleFormatMessage
                     : state.handleCheckMessage,
                 helperMaxLines: 2,
                 errorText:
                     state.handleCheckStatus == HandleCheckStatus.unavailable
                     ? (state.handleCheckMessage.isEmpty
-                          ? 'That handle is taken.'
+                          ? kHandleTakenMessage
                           : state.handleCheckMessage)
                     : null,
                 suffixIcon: switch (state.handleCheckStatus) {
@@ -239,25 +225,13 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                   HandleCheckStatus.idle => null,
                 },
               ),
-              onChanged: (value) => context.read<OnboardingBloc>().add(
-                OnboardingHandleChanged(value),
-              ),
+              onChanged: _changeHandle,
             ),
             // After a TAKEN answer: free handles close to it. A tap fills
             // the field and checks that handle again.
             HandleSuggestionChips(
-              handles: state.handleCheckStatus == HandleCheckStatus.unavailable
-                  ? state.handleSuggestions
-                  : const [],
-              onChosen: (handle) {
-                _handleController.value = TextEditingValue(
-                  text: handle,
-                  selection: TextSelection.collapsed(offset: handle.length),
-                );
-                context.read<OnboardingBloc>().add(
-                  OnboardingHandleChanged(handle),
-                );
-              },
+              handles: suggestions,
+              onChosen: _chooseHandle,
             ),
           ],
         );

@@ -26,6 +26,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -191,7 +192,8 @@ void main() {
   }
 
   Finder filledBookmark() => byActionIcon(Icons.bookmark);
-  Finder rows() => find.byType(PostCard);
+  Finder rows() =>
+      find.byWidgetPredicate((w) => w is PostCard || w is SavedPhoneRow);
   Finder removedSnack() => find.text('Removed from Bookmarks');
 
   group('behind the floating bar', () {
@@ -288,11 +290,7 @@ void main() {
         common.ErrorReason.ERROR_REASON_UNSPECIFIED,
       );
 
-      await tester.fling(
-        find.byType(PostCard).first,
-        const Offset(0, 400),
-        800,
-      );
+      await tester.fling(rows().first, const Offset(0, 400), 800);
       await tester.pumpAndSettle();
 
       expect(rows(), findsNWidgets(2));
@@ -308,7 +306,7 @@ void main() {
         'and the bookmark icon showing bookmarked', (tester) async {
       final handle = tester.ensureSemantics();
       server.pages[''] = () => _rows([3, 2, 1]);
-      await open(tester);
+      await open(tester, size: const Size(800, 844));
 
       expect(rows(), findsNWidgets(3));
       expect(find.text('Saved post number 3'), findsOneWidget);
@@ -330,17 +328,17 @@ void main() {
     });
 
     testWidgets(
-      'header "Bookmarks" and no tab bar while likes_list is off (W3-18)',
+      'header "Saved" and no tab bar while likes_list is off (W3-18)',
       (tester) async {
         final handle = tester.ensureSemantics();
         server.pages[''] = () => _rows([1]);
         await open(tester);
 
-        expect(find.byType(AppBackHeader), findsOneWidget);
+        expect(find.byType(SavedPhoneHeader), findsOneWidget);
         expect(
           find.descendant(
-            of: find.byType(AppBackHeader),
-            matching: find.text('Bookmarks'),
+            of: find.byType(SavedPhoneHeader),
+            matching: find.text('Saved'),
           ),
           findsOneWidget,
         );
@@ -348,7 +346,7 @@ void main() {
         // Likes tab, behind the likes_list flag).
         expect(find.byType(AppTabBar), findsNothing);
         expect(
-          tester.getSemantics(find.byType(AppBackHeader).first),
+          tester.getSemantics(find.byType(SavedPhoneHeader).first),
           isNotNull,
         );
         handle.dispose();
@@ -388,11 +386,7 @@ void main() {
       await open(tester);
       server.pages[''] = () => _rows([9]);
 
-      await tester.fling(
-        find.byType(PostCard).first,
-        const Offset(0, 400),
-        800,
-      );
+      await tester.fling(rows().first, const Offset(0, 400), 800);
       await tester.pumpAndSettle();
 
       expect(server.listTokens, ['', '']);
@@ -728,10 +722,17 @@ void main() {
 
               expect(tester.takeException(), isNull);
               expect(rows(), findsWidgets);
-              expect(find.text('Bookmarks'), findsWidgets);
+              expect(
+                find.text(width < 600 ? 'Saved' : 'Bookmarks'),
+                findsWidgets,
+              );
               expect(filledBookmark(), findsWidgets);
               // The column is capped on wide screens.
-              final header = tester.getSize(find.byType(AppBackHeader)).width;
+              final header = tester
+                  .getSize(
+                    find.byType(width < 600 ? SavedPhoneHeader : AppBackHeader),
+                  )
+                  .width;
               expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));
             },
           );

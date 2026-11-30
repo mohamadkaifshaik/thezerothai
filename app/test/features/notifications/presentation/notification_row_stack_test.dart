@@ -10,7 +10,7 @@ import '../../../support/geometry.dart';
 import '../../../support/notifications_fixtures.dart';
 import '../../../support/theme_harness.dart';
 
-/// The grouped avatar stack. The stack look is not in the design mocks.
+/// The grouped avatar stack remains on wider layouts.
 void main() {
   common.AuthorSnapshot who(String n) =>
       common.AuthorSnapshot(userId: n, handle: n, displayName: n);
@@ -44,8 +44,8 @@ void main() {
 
   final stack = find.byKey(const ValueKey('notification-avatar-stack'));
 
-  forEachThemeAndWidth('a grouped row shows up to 3 stacked avatars and the '
-      'grouped sentence', (tester, env) async {
+  forEachThemeAndWidth('a grouped row shows the grouped sentence and stacks '
+      'avatars on wider layouts', (tester, env) async {
     final semantics = tester.ensureSemantics();
     await open(
       tester,
@@ -54,8 +54,9 @@ void main() {
       actors: [who('Riya'), who('Sam'), who('Lee')],
     );
     expectNoOverflow(tester);
-    expect(stack, findsOneWidget);
-    expect(find.byType(AppAvatar), findsNWidgets(3));
+    final phone = env.size.width < AppBreakpoints.mobile;
+    expect(stack, phone ? findsNothing : findsOneWidget);
+    expect(find.byType(AppAvatar), phone ? findsNothing : findsNWidgets(3));
     expect(find.textContaining('Riya', findRichText: true), findsWidgets);
     expect(
       find.bySemanticsLabel(RegExp('Riya and 2 others liked your post.*Sam')),

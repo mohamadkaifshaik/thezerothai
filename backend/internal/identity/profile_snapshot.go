@@ -1,5 +1,5 @@
 // profile_snapshot.go is the identity side of the profile-snapshot-refresh job ("Author snapshot refresh"):
-// a profile edit that changes what posts copy about their author (display name, handle) bumps
+// a profile edit that changes what posts copy about their author (display name, handle, avatar) bumps
 // users/{uid}.snapshotVersion in the same write, and after the commit a best-effort `profile_snapshot_refresh`
 // message goes to the shared `jobs` topic. The job handler (lifecycle_jobs.go dispatch) re-reads the
 // profile and asks the posts module, through SnapshotWriter, to rewrite `author` on the newest posts.
@@ -109,8 +109,12 @@ func (l *Lifecycle) runProfileSnapshot(ctx context.Context, msg JobMessage, res 
 	case p.Status != AccountStatusActive:
 		return ack(res, "refused") // DELETING or suspended accounts are not touched
 	}
+	avatarURL := p.AvatarThumbURL
+	if avatarURL == "" {
+		avatarURL = p.AvatarURL
+	}
 	updated, err := l.snapshots.RefreshAuthor(ctx, msg.UID, SnapshotFields{
-		Handle: p.Handle, DisplayName: p.DisplayName, AvatarURL: p.AvatarURL, Verified: p.Verified,
+		Handle: p.Handle, DisplayName: p.DisplayName, AvatarURL: avatarURL, Verified: p.Verified,
 	}, p.SnapshotVersion)
 	res.updated = updated
 	if err != nil {

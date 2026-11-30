@@ -64,12 +64,14 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
   bool _fromFollowing;
 
   /// Whether the post requests carry `from_following` (the "People you
-  /// follow" filter; only Latest and Media use it).
+  /// follow" filter).
   bool get fromFollowing => _fromFollowing;
 
-  /// Whether this tab's posts follow the filter (Top and People do not).
+  /// Whether this tab requests posts through SearchPosts.
   bool get usesFollowingFilter =>
-      tab == SearchResultsTab.latest || tab == SearchResultsTab.media;
+      tab == SearchResultsTab.top ||
+      tab == SearchResultsTab.latest ||
+      tab == SearchResultsTab.media;
 
   /// Turns the filter on or off: another set of rows, so paging starts again
   /// from page 1 with the skeleton ([load]). Nothing when it is unchanged or

@@ -4,17 +4,12 @@ import 'dart:ui' as ui;
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_rings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/app_fonts.dart';
 import '../../../support/shells_harness.dart';
-
-// Calls from the dzeroth-mobile, tablet and desktop mocks: one coming-soon
-// page. The phone centres it over teal rings; the tablet and desktop start it
-// at the leading edge under a "Voice · Video" bar subtitle.
 
 const _screenshots = bool.fromEnvironment('CALLS_SCREENSHOTS');
 
@@ -53,46 +48,39 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 void main() {
-  setUpAll(() async {
-    if (_screenshots) await loadAppFonts();
-  });
+  if (_screenshots) {
+    WidgetsApp.debugAllowBannerOverride = false;
+    setUpAll(loadAppFonts);
+  }
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final phone = size.width < 600;
-
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('the look', (tester) async {
         await _open(tester, size);
         expect(find.byType(CallsScreen), findsOneWidget);
         expect(find.text('COMING SOON'), findsOneWidget);
-        final title = phone
-            ? find.text('Calls are on the way.')
-            : find.textContaining('coming');
+        final title = find.text('Calls are on the way.');
         expect(title, findsOneWidget);
-        expect(
-          find.text('Voice · Video'),
-          phone ? findsNothing : findsOneWidget,
-        );
-        // Rings behind a centred page on a phone; a leading-edge page after.
-        expect(find.byType(AppRings), phone ? findsOneWidget : findsNothing);
-        final headline = tester.getRect(title);
-        final pane = tester.getRect(find.byType(CallsScreen));
-        if (phone) {
-          expect(headline.left - pane.left, 20);
-          expect(tester.getSize(find.byType(AppRings)), const Size(350, 220));
-        } else {
-          expect(headline.left - pane.left, lessThan(pane.width / 2));
+        expect(find.text('Voice'), findsOneWidget);
+        expect(find.text('Video'), findsOneWidget);
+        final rings = find.byType(AppRings);
+        expect(rings, findsOneWidget);
+        final card = tester.getRect(rings);
+        expect(card.height, 220);
+        expect(tester.getRect(title).left, card.left);
+        if (name == 'phone') {
+          expect(card.topLeft, const Offset(20, 97));
+          expect(card.width, 350);
+          final button = tester.getRect(find.byType(TextButton));
+          expect(button.width, 350);
+          expect(button.height, greaterThanOrEqualTo(54));
+          if (_screenshots) expect(button.top, 726);
         }
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('the only button is off; Back leaves for Home', (
-        tester,
-      ) async {
+      testWidgets('Back leaves for Home', (tester) async {
         final app = await _open(tester, size);
-        final button = tester.widget<AppPillButton>(find.byType(AppPillButton));
-        expect(button.label, 'Not available yet');
-        expect(button.onPressed, isNull);
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         expect(app.path, AppRouter.homePath);
@@ -111,6 +99,11 @@ void main() {
         testWidgets('$name ${brightness.name}', (tester) async {
           await _open(tester, size, brightness: brightness);
           await _capture(tester, '$name-${brightness.name}');
+          if (name == 'phone') {
+            await tester.tap(find.text('Notify me when it’s ready'));
+            await tester.pumpAndSettle();
+            await _capture(tester, '$name-${brightness.name}-on');
+          }
         }, skip: !_screenshots);
       }
     }

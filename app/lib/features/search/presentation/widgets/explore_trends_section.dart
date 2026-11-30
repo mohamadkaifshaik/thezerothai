@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
@@ -10,6 +13,7 @@ import '../../domain/search_routes.dart';
 import '../bloc/trends_cubit.dart';
 import '../bloc/trends_state.dart';
 import 'explore_section_header.dart';
+import 'explore_phone_type.dart';
 import 'trend_row.dart';
 import 'trends_loader.dart';
 import 'trends_status_views.dart';
@@ -20,16 +24,18 @@ const kExploreTrendsMaxRows = kTrendsFetchLimit;
 /// Rows of the "Popular" list on Explore: the top five.
 const kExplorePopularRows = 5;
 
-/// The "Trending" section of Explore, as a sliver: a header with "See all >"
-/// (the full list, [AppRouter.exploreTrendingPath]) over the top
-/// [kExploreTopTrends] [TrendRow]s, or the loading, empty ("Nothing is
-/// trending yet") and failed states. Mount it only with `trends` on; needs
-/// [TrendsCubit] in scope.
+/// Ranked hashtags on Explore, including the compact phone For you preview.
+/// Mount with `trends` enabled and a [TrendsCubit] in scope.
 class ExploreTrendsSection extends StatelessWidget {
-  const ExploreTrendsSection({super.key, this.showTitle = true});
+  const ExploreTrendsSection({
+    super.key,
+    this.showTitle = true,
+    this.forYou = false,
+  });
 
   /// False under a "Trending" tab (the tab names it; no second heading).
   final bool showTitle;
+  final bool forYou;
 
   @override
   Widget build(BuildContext context) {
@@ -67,35 +73,41 @@ class ExploreTrendsSection extends StatelessWidget {
                 );
               }
           }
-          final shown = trends.take(kExplorePopularRows).toList();
+          final shown = trends.take(forYou ? 4 : kExplorePopularRows).toList();
           final latest = state.latest;
           return SliverMainAxisGroup(
             slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: AppExplorePeopleLayout.sectionGap,
-                  ),
-                  child: ExploreSectionHeader(
-                    title: 'Popular',
-                    showTitle: showTitle,
-                    onSeeAll: () => context.push(AppRouter.exploreTrendingPath),
+              if (forYou)
+                const SliverToBoxAdapter(child: ExplorePhoneHeading('Trending'))
+              else
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppExplorePeopleLayout.sectionGap,
+                    ),
+                    child: ExploreSectionHeader(
+                      title: 'Popular',
+                      showTitle: showTitle,
+                      onSeeAll: () =>
+                          context.push(AppRouter.exploreTrendingPath),
+                    ),
                   ),
                 ),
-              ),
               SliverToBoxAdapter(child: ExploreTrendsNote(state: state)),
               if (body != null)
                 SliverToBoxAdapter(child: body)
               else
                 SliverList.builder(
                   itemCount: shown.length,
-                  itemBuilder: (context, i) => exploreTrendRow(
-                    context,
-                    shown[i],
-                    last: i == shown.length - 1,
-                  ),
+                  itemBuilder: (context, i) => forYou
+                      ? _ForYouTrendRow(trend: shown[i])
+                      : exploreTrendRow(
+                          context,
+                          shown[i],
+                          last: i == shown.length - 1,
+                        ),
                 ),
-              if (body == null && latest != null)
+              if (body == null && latest != null && (!forYou || shown.isEmpty))
                 SliverToBoxAdapter(
                   child: exploreLatestRow(
                     context,
@@ -106,6 +118,90 @@ class ExploreTrendsSection extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ForYouTrendRow extends StatelessWidget {
+  const _ForYouTrendRow({required this.trend});
+
+  final Trend trend;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final count = trend.postCount.toInt();
+    final posts = count == 1
+        ? '1 post'
+        : '${NumberFormat.decimalPattern().format(count)} posts';
+    final tag = '#${trend.tag}';
+    void open() => _openTag(context, trend.tag, inExplore: false);
+    return Semantics(
+      button: true,
+      label: 'Trending number ${trend.rank}, $tag, $posts',
+      onTap: open,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '${trend.rank}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: explorePhoneText(
+                    15,
+                    18,
+                    weight: FontWeight.w800,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tag,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: explorePhoneText(
+                        16,
+                        19,
+                        weight: FontWeight.w700,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    Text(
+                      posts,
+                      style: explorePhoneText(
+                        13,
+                        17,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              DzIcon(
+                DzIcons.chevronRight,
+                size: 18,
+                strokeWidth: 2.2,
+                color: theme.brightness == Brightness.light
+                    ? AppPalette.welcomePlanSlate
+                    : colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

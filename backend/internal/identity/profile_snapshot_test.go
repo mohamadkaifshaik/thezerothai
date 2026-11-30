@@ -58,6 +58,7 @@ func TestUpdateProfile_NoSnapshotChange_NoJob(t *testing.T) {
 	e := newSnapEnv(t, true)
 	cases := map[string]UpdateProfileParams{
 		"bio only":       {IdempotencyKey: validKey, Bio: strp("hello")},
+		"status only":    {IdempotencyKey: validKey, ProfileStatus: strp("On a walk")},
 		"same name":      {IdempotencyKey: validKey, DisplayName: strp("Alice A.")},
 		"same name trim": {IdempotencyKey: validKey, DisplayName: strp("  Alice A.  ")},
 	}
@@ -71,6 +72,26 @@ func TestUpdateProfile_NoSnapshotChange_NoJob(t *testing.T) {
 				t.Fatalf("version=%d published=%d, want 0/0", got.SnapshotVersion, e.pub.count())
 			}
 		})
+	}
+}
+
+func TestUpdateProfile_AvatarRemovalRefreshesRecentPosts(t *testing.T) {
+	e := newSnapEnv(t, true)
+	p := e.repo.profiles["uid-1"]
+	p.AvatarURL, p.AvatarThumbURL = "full", "thumb"
+	e.repo.profiles["uid-1"] = p
+	params := UpdateProfileParams{IdempotencyKey: validKey, AvatarMediaID: strp("")}
+	got, err := e.svc.UpdateProfile(context.Background(), "uid-1", params)
+	if err != nil || got.AvatarURL != "" || got.AvatarThumbURL != "" || got.SnapshotVersion != 1 {
+		t.Fatalf("avatar removal = %+v, %v", got, err)
+	}
+	msg, ok := e.pub.pop()
+	if !ok || msg.SnapshotVersion != 1 {
+		t.Fatalf("published %+v ok=%v, want refresh version 1", msg, ok)
+	}
+	got, err = e.svc.UpdateProfile(context.Background(), "uid-1", params)
+	if err != nil || got.SnapshotVersion != 1 || e.pub.count() != 0 {
+		t.Fatalf("repeated removal = version %d, %v, %d publishes", got.SnapshotVersion, err, e.pub.count())
 	}
 }
 

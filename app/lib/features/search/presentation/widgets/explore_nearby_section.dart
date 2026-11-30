@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/app_card.dart';
@@ -16,6 +17,7 @@ import '../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../beacons/presentation/widgets/beacon_row.dart';
 import '../../../beacons/presentation/widgets/plan_form_fields.dart';
 import '../../../beacons/presentation/widgets/plan_skeletons.dart';
+import 'explore_phone_type.dart';
 
 const kNearbyPromptTitle = 'See plans near you';
 const kNearbyPromptBody =
@@ -27,8 +29,11 @@ const kNearbyScopeArea = 'Your area';
 String _previewTime(pb.Beacon beacon) {
   final start = beacon.startAt.toDateTime().toLocal();
   final now = DateTime.now();
+  final weekFromToday = DateTime(now.year, now.month, now.day + 7);
   final day = DateUtils.isSameDay(start, now)
       ? 'Today'
+      : start.isAfter(now) && start.isBefore(weekFromToday)
+      ? DateFormat.E().format(start)
       : DateFormat('EEE, d MMM').format(start);
   return '$day · ${formatScheduledClock(start)}';
 }
@@ -132,124 +137,7 @@ class ExploreNearbySection extends StatelessWidget {
 
   Widget _ready(BuildContext context, NearbyPlansState state) {
     final area = state.area;
-    if (preview) {
-      final theme = Theme.of(context);
-      return SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppPalette.navy,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'HAPPENING NEARBY',
-                            style: AppTextStyles.eyebrow(theme)
-                                .copyWith(color: AppPalette.mutedOnDark),
-                          ),
-                          Text(
-                            [
-                              nearbyCountText(state.count) ?? 'Plans',
-                              if (area != null) 'in ${area.name}',
-                            ].join(' '),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: AppPalette.white,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        backgroundColor: AppPalette.tealElectric,
-                        foregroundColor: AppPalette.navy,
-                      ),
-                      onPressed: () => context.push(AppRouter.plansPath),
-                      child: const Text('See plans'),
-                    ),
-                  ],
-                ),
-                if (state.items.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final item in state.items.take(2))
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Material(
-                                color: AppPalette.welcomePlanSlate,
-                                borderRadius: BorderRadius.circular(16),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(16),
-                                  onTap: () => context.push(
-                                    AppRouter.planPath(
-                                      item.view.beacon.beaconId,
-                                    ),
-                                  ),
-                                  child: SizedBox(
-                                    width: 214,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            _previewTime(item.view.beacon),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: AppPalette
-                                                      .welcomePlanMeta,
-                                                ),
-                                          ),
-                                          Text(
-                                            item.view.beacon.title,
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                                  color: AppPalette.white,
-                                                ),
-                                          ),
-                                          Text(
-                                            _spotsLeft(item.view.beacon),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color:
-                                                      AppPalette.tealElectric,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    if (preview) return SliverToBoxAdapter(child: _NearbyPreview(state: state));
     final empty = state.items.isEmpty && !state.hasMore;
     return SliverMainAxisGroup(
       slivers: [
@@ -285,6 +173,185 @@ class ExploreNearbySection extends StatelessWidget {
       ],
     );
   }
+}
+
+class _NearbyPreview extends StatelessWidget {
+  const _NearbyPreview({required this.state});
+
+  final NearbyPlansState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = nearbyCountText(state.count) ?? 'Plans';
+    final area = state.area;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: ColoredBox(
+          color: AppPalette.navy,
+          child: CustomPaint(
+            painter: const _NearbyRings(),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppTapAreaHost(
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.start,
+                      spacing: 8,
+                      overflowSpacing: 8,
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'HAPPENING NEARBY',
+                              style: explorePhoneText(
+                                12,
+                                15,
+                                weight: FontWeight.w700,
+                                color: AppPalette.mutedOnDark,
+                              ).copyWith(letterSpacing: 1.5),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              area == null ? count : '$count in ${area.name}',
+                              style: explorePhoneText(
+                                18,
+                                21,
+                                weight: FontWeight.w800,
+                                color: AppPalette.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        AppTapArea(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              backgroundColor: AppPalette.tealElectric,
+                              foregroundColor: AppPalette.navy,
+                              textStyle: explorePhoneText(
+                                14,
+                                18,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                            onPressed: () => context.push(AppRouter.plansPath),
+                            child: const Text('See plans'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (state.items.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final (index, item)
+                              in state.items.take(2).indexed) ...[
+                            if (index > 0) const SizedBox(width: 8),
+                            _NearbyPreviewPlan(beacon: item.view.beacon),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NearbyPreviewPlan extends StatelessWidget {
+  const _NearbyPreviewPlan({required this.beacon});
+
+  final pb.Beacon beacon;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(16);
+    return Material(
+      color: AppPalette.welcomePlanSlate,
+      borderRadius: shape,
+      child: InkWell(
+        borderRadius: shape,
+        onTap: () => context.push(AppRouter.planPath(beacon.beaconId)),
+        child: SizedBox(
+          width: 214,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _previewTime(beacon),
+                  style: explorePhoneText(
+                    12,
+                    15,
+                    color: AppPalette.welcomePlanMeta,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  beacon.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: explorePhoneText(
+                    14,
+                    17,
+                    weight: FontWeight.w700,
+                    color: AppPalette.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _spotsLeft(beacon),
+                  style: explorePhoneText(
+                    12,
+                    15,
+                    weight: FontWeight.w700,
+                    color: AppPalette.tealElectric,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NearbyRings extends CustomPainter {
+  const _NearbyRings();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width - 40, 40);
+    final stroke = Paint()..style = PaintingStyle.stroke;
+    for (final (radius, opacity) in [(40.0, 0.3), (70.0, 0.18), (98.0, 0.1)]) {
+      stroke.color = AppPalette.tealElectric.withValues(alpha: opacity);
+      canvas.drawCircle(center, radius, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NearbyRings oldDelegate) => false;
 }
 
 /// The "Happening nearby" card: the area, the count line, the scope switch

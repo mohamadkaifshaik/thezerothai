@@ -276,7 +276,7 @@ void main() {
       expect(c.canSave, isFalse);
       c.locationChanged('Pune');
       expect(c.canSave, isTrue);
-      c.websiteChanged('example.com');
+      c.websiteChanged('example');
       expect(c.canSave, isFalse);
       c.websiteChanged('https://example.com');
       expect(c.canSave, isTrue);

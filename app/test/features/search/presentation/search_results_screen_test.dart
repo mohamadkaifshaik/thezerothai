@@ -11,6 +11,7 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
@@ -157,7 +158,7 @@ void main() {
       await open(tester);
 
       expect(search.calls, ['posts:#go:SEARCH_TAB_TOP']);
-      expect(find.byType(PostCard), findsNWidgets(2));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(2));
       expect(find.text('Top'), findsOneWidget);
       expect(find.text('Latest'), findsOneWidget);
       expect(find.text('People'), findsOneWidget);
@@ -169,7 +170,7 @@ void main() {
       tester,
     ) async {
       search.postsResult = page([1]);
-      await open(tester);
+      await open(tester, size: const Size(768, 1024));
 
       await tester.tap(find.text(kSeeLatestLabel));
       await tester.pumpAndSettle();
@@ -223,7 +224,7 @@ void main() {
 
       expect(search.calls, isEmpty);
       expect(find.text(kSearchPostsHintTitle), findsOneWidget);
-      expect(find.byType(PostCard), findsNothing);
+      expect(find.byType(SearchResultsPhonePost), findsNothing);
     });
 
     testWidgets('a phrase still has no People call, only the same hint', (
@@ -251,7 +252,7 @@ void main() {
       await open(tester, query: 'a');
 
       expect(search.calls, ['posts:#a:SEARCH_TAB_TOP']);
-      expect(find.byType(PostCard), findsOneWidget);
+      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
     });
 
     testWidgets('a server unsupported_query answer shows the same hint', (
@@ -291,7 +292,7 @@ void main() {
 
       search.postsGate!.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(PostCard), findsOneWidget);
+      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
     });
 
     testWidgets('no posts: "No results for ..."', (tester) async {
@@ -333,7 +334,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(search.calls, hasLength(2));
-      expect(find.byType(PostCard), findsOneWidget);
+      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
     });
 
     testWidgets('a daily rate limit offers no Try again', (tester) async {
@@ -380,7 +381,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(search.postsPageTokens, [null, 't1', 't2']);
-      expect(find.byType(PostCard), findsNWidgets(4));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(4));
     });
 
     testWidgets('Latest stops when the token is empty', (tester) async {
@@ -388,7 +389,7 @@ void main() {
       await open(tester, tab: SearchResultsTab.latest);
 
       expect(search.calls, ['posts:#go:SEARCH_TAB_LATEST']);
-      expect(find.byType(PostCard), findsNWidgets(3));
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(3));
     });
 
     testWidgets('Top never pages even if a token came back', (tester) async {
@@ -424,7 +425,7 @@ void main() {
       await open(tester, tab: SearchResultsTab.latest);
       await tester.pumpAndSettle();
 
-      expect(find.byType(PostCard), findsOneWidget);
+      expect(find.byType(SearchResultsPhonePost), findsOneWidget);
       expect(find.text("Couldn't refresh the results."), findsOneWidget);
       // Automatic paging stopped: one failed try, not a loop.
       expect(search.postsPageTokens, [null, 't1']);
@@ -538,7 +539,10 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(PostCard), findsWidgets);
+        expect(
+          find.byType(env.size.width < 600 ? SearchResultsPhonePost : PostCard),
+          findsWidgets,
+        );
       },
       widths: const [360, 600, 1200],
       textScales: kMatrixTextScalesLarge,

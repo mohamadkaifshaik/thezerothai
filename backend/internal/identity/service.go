@@ -619,6 +619,13 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 	if params.Bio != nil && bioIssue(*params.Bio) {
 		return Profile{}, apierr.Validation("bio", "bio must be at most 160 characters")
 	}
+	var profileStatus string
+	if params.ProfileStatus != nil {
+		profileStatus = normalizeLocation(*params.ProfileStatus)
+		if shortProfileTextIssue(profileStatus, 30) {
+			return Profile{}, apierr.Validation("profile_status", "status must be at most 30 characters on one line, without invisible characters")
+		}
+	}
 	// The flag gate comes before the field validation and before any read, so a
 	// caller outside the cohort learns nothing about the fields and costs nothing. Only a SET is gated: the exact
 	// string "" is a clear and always passes. The test is on the raw value, before normalisation, so "   " (which
@@ -685,8 +692,7 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		return Profile{}, apierr.Validation("is_private", "private accounts are coming soon")
 	}
 
-	// A display-name edit rewrites the author snapshot on the user's posts, only while FEATURE_PROFILE_SNAPSHOT is on for
-	// the caller.
+	// Display-name and avatar edits refresh recent posts while the snapshot feature is on.
 	refresh := s.snapshotsOn(uid)
 
 	now := s.now().UTC()
@@ -707,7 +713,6 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.DisplayName != nil {
 			if name := normalizeDisplayName(*params.DisplayName); name != p.DisplayName {
 				p.DisplayName = name
-				p.SnapshotVersion++
 				snapshotChanged = true
 				changed = append(changed, "display_name")
 			}
@@ -717,6 +722,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			note("bio", bio != p.Bio)
 			p.Bio = bio
 		}
+		if params.ProfileStatus != nil {
+			note("profile_status", profileStatus != p.ProfileStatus)
+			p.ProfileStatus = profileStatus
+		}
 		if avatar != nil {
 			note("avatar", avatar.URL != p.AvatarURL || avatar.ThumbURL != p.AvatarThumbURL)
 			p.AvatarURL, p.AvatarThumbURL = avatar.URL, avatar.ThumbURL
@@ -725,6 +734,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			note("avatar", p.AvatarURL != "" || p.AvatarThumbURL != "")
 			p.AvatarURL = ""
 			p.AvatarThumbURL = ""
+		}
+		if snapshotChanged || p.AvatarURL != orig.AvatarURL || p.AvatarThumbURL != orig.AvatarThumbURL {
+			p.SnapshotVersion++
+			snapshotChanged = true
 		}
 		// The extras are plain field writes. None of them touches snapshotVersion (not in AuthorSnapshot).
 		if params.Location != nil {

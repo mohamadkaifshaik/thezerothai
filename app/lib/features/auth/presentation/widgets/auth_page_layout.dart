@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
 import '../../../../core/widgets/privacy_policy_link.dart';
@@ -88,10 +90,8 @@ typedef AuthFormFactory = Widget Function({
   required EmailPasswordFormBuilder builder,
 });
 
-/// Sign-in and sign-up page from the dzeroth-mobile, tablet and desktop
-/// SignIn / SignUp mocks: a phone page with the actions pinned to the
-/// bottom, a centred tablet column between the wordmark and footer, and the
-/// desktop hero + form split.
+/// Sign-in and sign-up use separate phone layouts, a centred tablet column
+/// between the wordmark and footer, and the desktop hero and form split.
 class AuthPageLayout extends StatelessWidget {
   const AuthPageLayout({
     super.key,
@@ -107,8 +107,8 @@ class AuthPageLayout extends StatelessWidget {
   final bool signUp;
   final AuthFormFactory form;
 
-  /// The provider buttons (Google, and Apple where available).
-  final Widget social;
+  /// The provider row uses the phone sign-in artboard's style on that screen.
+  final Widget Function({required bool phoneSignIn}) social;
 
   /// Null while a request is in flight.
   final VoidCallback? onSwitchMode;
@@ -139,7 +139,7 @@ class AuthPageLayout extends StatelessWidget {
         const AuthOrDivider()
       else
         const SizedBox(height: AppAuthLayout.actionsGap),
-      social,
+      social(phoneSignIn: false),
       const SizedBox(height: AppSpacing.sm),
       AuthSwitchLine(
         prompt: copy.switchPrompt,
@@ -249,21 +249,36 @@ class AuthPageLayout extends StatelessWidget {
 
   Widget _phoneSignIn(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
+        backgroundColor: colors.surface,
+        scrolledUnderElevation: 0,
+        shape: const RoundedRectangleBorder(),
+        toolbarHeight: 76,
+        leadingWidth: 52,
+        titleSpacing: 6,
         title: const Text('Sign in'),
-        titleTextStyle: AppTextStyles.dzTitle(theme),
-        centerTitle: false,
-        leading: IconButton(
-          tooltip: _backLabel,
-          onPressed: onBack,
-          icon: const Icon(Icons.chevron_left),
+        titleTextStyle: TextStyle(
+          fontFamily: AppFonts.body,
+          color: colors.onSurface,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.4,
         ),
-        actions: const [AuthAppearanceControl(), _HelpButton()],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
+        centerTitle: false,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8),
+          child: IconButton(
+            tooltip: _backLabel,
+            onPressed: onBack,
+            style: IconButton.styleFrom(fixedSize: const Size.square(44)),
+            icon: const DzIcon(DzIcons.back, size: 22),
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: colors.surfaceDim),
         ),
       ),
       body: SafeArea(
@@ -280,25 +295,38 @@ class AuthPageLayout extends StatelessWidget {
                   accent: copy.accent,
                   tail: ' again.',
                   size: 30,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Sign in with the email you used to join.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                    letterSpacing: -.8,
+                    color: colors.onSurface,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: 6),
+                Text(
+                  'Sign in with the email you used to join.',
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    fontSize: 15,
+                    height: 19 / 15,
+                    fontWeight: FontWeight.w400,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 22),
                 fields,
-                const SizedBox(height: AppSpacing.smd),
+                const SizedBox(height: 8),
                 submit,
-                const AuthOrDivider(),
-                social,
-                const SizedBox(height: 12),
+                const AuthOrDivider(phoneSignIn: true),
+                social(phoneSignIn: true),
+                const SizedBox(height: 10),
                 AuthSwitchLine(
                   prompt: 'New around here?',
                   action: 'Create an account',
                   onPressed: onSwitchMode,
+                  phoneSignIn: true,
                 ),
               ],
             ),
@@ -923,6 +951,7 @@ class _Headline extends StatelessWidget {
     required this.size,
     this.header = true,
     this.tail = '.',
+    this.style,
   });
 
   final String lead;
@@ -930,15 +959,18 @@ class _Headline extends StatelessWidget {
   final double size;
   final bool header;
   final String tail;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final base = theme.textTheme.displayLarge!.copyWith(
-      fontSize: size,
-      letterSpacing: AppTypeTokens.displayTracking * size,
-      color: theme.colorScheme.onSurface,
-    );
+    final base =
+        style ??
+        theme.textTheme.displayLarge!.copyWith(
+          fontSize: size,
+          letterSpacing: AppTypeTokens.displayTracking * size,
+          color: theme.colorScheme.onSurface,
+        );
     return Semantics(
       header: header,
       child: Text.rich(
@@ -960,21 +992,29 @@ class _Headline extends StatelessWidget {
 
 /// A rule with a word in the middle ("or", "or keep it classic").
 class AuthOrDivider extends StatelessWidget {
-  const AuthOrDivider({super.key, this.label = 'or'});
+  const AuthOrDivider({super.key, this.label = 'or', this.phoneSignIn = false});
 
   final String label;
+  final bool phoneSignIn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final rule = Divider(
+      height: 1,
+      thickness: phoneSignIn ? 1 : null,
+      color: phoneSignIn ? theme.colorScheme.surfaceDim : null,
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppAuthLayout.dividerGap),
+      padding: EdgeInsets.symmetric(
+        vertical: phoneSignIn ? 22 : AppAuthLayout.dividerGap,
+      ),
       // The label wraps at large text instead of overflowing; the rules keep
       // what is left.
       child: LayoutBuilder(
         builder: (context, constraints) => Row(
           children: [
-            const Expanded(child: Divider(height: 1)),
+            Expanded(child: rule),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: constraints.maxWidth * .7),
               child: Padding(
@@ -984,11 +1024,13 @@ class AuthOrDivider extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: phoneSignIn ? FontWeight.w400 : null,
+                    height: phoneSignIn ? 16 / 13 : null,
                   ),
                 ),
               ),
             ),
-            const Expanded(child: Divider(height: 1)),
+            Expanded(child: rule),
           ],
         ),
       ),
@@ -1003,29 +1045,40 @@ class AuthSwitchLine extends StatelessWidget {
     required this.prompt,
     required this.action,
     required this.onPressed,
+    this.phoneSignIn = false,
   });
 
   final String prompt;
   final String action;
   final VoidCallback? onPressed;
+  final bool phoneSignIn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final promptStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontWeight: phoneSignIn ? FontWeight.w400 : null,
+      height: phoneSignIn ? 17 / 14 : null,
+    );
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: phoneSignIn ? 4 : 0,
       children: [
-        Text(
-          prompt,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(prompt, style: promptStyle),
         TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
             foregroundColor: context.appColors.accentText,
+            padding: phoneSignIn ? EdgeInsets.zero : null,
+            minimumSize: phoneSignIn ? const Size(0, 44) : null,
+            tapTargetSize: phoneSignIn
+                ? MaterialTapTargetSize.shrinkWrap
+                : null,
+            textStyle: phoneSignIn
+                ? promptStyle?.copyWith(fontWeight: FontWeight.w700)
+                : null,
           ),
           child: Text(action),
         ),

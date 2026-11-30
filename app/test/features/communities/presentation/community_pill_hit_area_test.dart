@@ -12,17 +12,22 @@ import '../../../support/communities_tablet_rig.dart';
 /// 48 dp box (the shared `AppPillButton`), at a phone, a tablet and a desktop
 /// width, and each tap next to a neighbour still goes to the nearest control.
 ///
-/// - The Join pill of an Explore row: inline in the Explore tab at every
-///   width (the tablet layout has no side pane, so 1024 draws what 744 does).
+/// - The Join pill of an Explore row on phones and in the wide Explore tab.
 /// - Pin to Home beside Join in the community header.
 
 const _widths = <double>[360, 1024, 1440];
 
 /// The Join pill of the "Book club" Explore row.
-Finder _joinPill() => find.descendant(
-  of: find.byKey(const ValueKey('explore-78')),
-  matching: find.byType(AppPillButton),
-);
+Finder _joinPill() => find
+    .descendant(
+      of: find.byKey(const ValueKey('explore-78')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is AppPillButton ||
+            widget is Semantics && widget.properties.label == 'Join Book club',
+      ),
+    )
+    .first;
 
 /// The pill (the 36 dp `Ink`) inside [button].
 Rect _pillOf(WidgetTester tester, Finder button) =>
@@ -51,7 +56,6 @@ void main() {
             'nothing', (tester) async {
           final rig = CommunitiesTabletRig();
           await rig.pump(tester, width: width, height: 1100);
-          // R10 (F23): the directory is the Explore tab at every width.
           await showExploreTab(tester);
           await _boxInView(tester, _joinPill());
           final pill = _pillOf(tester, _joinPill());
@@ -72,7 +76,6 @@ void main() {
           'inside it joins', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, width: width, height: 1100);
-        // R10 (F23): the directory is the Explore tab at every width.
         await showExploreTab(tester);
         final box = await _boxInView(tester, _joinPill());
         final pill = _pillOf(tester, _joinPill());
@@ -99,7 +102,7 @@ void main() {
         // Just outside the box, on the row: the row opens the community.
         final outside = paneRow
             ? Offset(pill.center.dx, box.top - 1)
-            : Offset(box.left - 1, pill.top - 5);
+            : Offset(box.left - 1, pill.top + 5);
         expect(row.contains(outside), isTrue);
         await tester.tapAt(outside);
         await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
@@ -97,7 +98,7 @@ void main() {
   }
 
   Future<void> fillValid(WidgetTester tester) async {
-    await tester.enterText(field('What’s the plan?'), 'Coffee at the hall');
+    await tester.enterText(field('Title'), 'Coffee at the hall');
     await tester.enterText(field('Meeting point'), 'Food court, 2nd floor');
     await tester.pump();
   }
@@ -111,13 +112,20 @@ void main() {
     expect(find.text('Details'), findsOneWidget);
     expect(find.text('60 min'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
-    for (final label in ['Coffee', 'Free', 'Quiet', 'Public']) {
+    for (final label in ['Free', 'Quiet']) {
       final chip = tester.widget<ChoiceChip>(
         find.widgetWithText(ChoiceChip, label),
       );
       expect(chip.selected, isTrue, reason: label);
     }
-    expect(find.widgetWithText(ChoiceChip, 'Gardeners'), findsNothing);
+    for (final label in ['Coffee', 'Public']) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(
+        node.getSemanticsData().flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
+    }
+    expect(find.text('Gardeners'), findsNothing);
     expect(createEnabled(tester), isFalse);
     await fillValid(tester);
     expect(createEnabled(tester), isTrue);
@@ -128,10 +136,7 @@ void main() {
   ) async {
     await open(tester);
     await fillValid(tester);
-    await tester.enterText(
-      field('What’s the plan?'),
-      'x' * (kBeaconTitleMaxLength + 1),
-    );
+    await tester.enterText(field('Title'), 'x' * (kBeaconTitleMaxLength + 1));
     await tester.pump();
     expect(
       find.text('At most $kBeaconTitleMaxLength characters.'),
@@ -139,7 +144,7 @@ void main() {
     );
     expect(createEnabled(tester), isFalse);
 
-    await tester.enterText(field('What’s the plan?'), 'Coffee');
+    await tester.enterText(field('Title'), 'Coffee');
     await tester.enterText(
       field('Meeting point'),
       'x' * (kBeaconVenueMaxLength + 1),
@@ -183,7 +188,7 @@ void main() {
     final router = await open(tester);
     await fillValid(tester);
     await tester.enterText(field('Details'), ' Bring a book ');
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Study'));
+    await tapVisible(tester, find.widgetWithText(TextButton, 'Study'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Split evenly'));
     await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Open to chat'));
     await tapVisible(tester, find.byUiTooltip('More spots'));
@@ -236,7 +241,7 @@ void main() {
     await open(tester, communities: communities);
     await fillValid(tester);
 
-    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Gardeners'));
+    await tapVisible(tester, find.widgetWithText(TextButton, 'Gardeners'));
     await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
     await tester.pumpAndSettle();
 
@@ -306,9 +311,11 @@ void main() {
     expectNoOverflow(tester);
     final screen = tester.getRect(find.byType(Scaffold));
     for (final f in [
-      field('What’s the plan?'),
+      field('Title'),
       field('Meeting point'),
       field('Details'),
+      find.text('Who can join'),
+      find.widgetWithText(TextButton, 'Public'),
     ]) {
       expect(
         screen.contains(tester.getBottomLeft(f)),
@@ -316,6 +323,9 @@ void main() {
         reason: '${f.toString()} at ${tester.getBottomLeft(f)} in $screen',
       );
     }
+    expect(find.text('More options').hitTestable(), findsNothing);
+    expect(find.byUiTooltip('Pick a time').hitTestable(), findsOneWidget);
+    expect(find.text('0/300'), findsOneWidget);
   });
 
   testWidgets('an over-long Details stays open and visible', (tester) async {
@@ -326,9 +336,10 @@ void main() {
       'x' * (kBeaconDetailsMaxLength + 1),
     );
     await tester.pump();
-    // Collapsing is refused while the error would be hidden.
-    await tapVisible(tester, find.byKey(const ValueKey('plan-more-toggle')));
-    expect(field('Details'), findsOneWidget);
+    expect(
+      find.text('At most $kBeaconDetailsMaxLength characters.'),
+      findsOneWidget,
+    );
     expect(createEnabled(tester), isFalse);
   });
 
@@ -392,19 +403,19 @@ void main() {
 
     testWidgets('a clean form leaves without asking', (tester) async {
       final router = await openPushed(tester);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byUiTooltip('Discard plan'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsNothing);
       expect(router.state.uri.path, '/plans');
     });
 
-    testWidgets('Cancel on a dirty form asks; Keep editing stays', (
+    testWidgets('closing a dirty form asks; Keep editing stays', (
       tester,
     ) async {
       final router = await openPushed(tester);
-      await tester.enterText(field('What’s the plan?'), 'Coffee');
+      await tester.enterText(field('Title'), 'Coffee');
       await tester.pump();
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byUiTooltip('Discard plan'));
       await tester.pumpAndSettle();
       expect(find.text('Discard this plan?'), findsOneWidget);
       await tester.tap(find.text('Keep editing'));
@@ -417,7 +428,7 @@ void main() {
       tester,
     ) async {
       final router = await openPushed(tester);
-      await tester.enterText(field('What’s the plan?'), 'Coffee');
+      await tester.enterText(field('Title'), 'Coffee');
       await tester.pump();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

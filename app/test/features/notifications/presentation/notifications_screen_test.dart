@@ -4,7 +4,11 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/posts/data/posts_repository.dart';
+import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as plans;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/notifications_store.dart';
 import 'package:dzeroth/features/notifications/data/push_messaging.dart';
@@ -41,6 +45,10 @@ class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
 
 class MockGraphRepository extends Mock implements GraphRepository {}
+
+class MockPostsRepository extends Mock implements PostsRepository {}
+
+class MockBeaconsRepository extends Mock implements BeaconsRepository {}
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -93,6 +101,8 @@ void main() {
     Size size = const Size(400, 800),
     double textScale = 1,
     bool settle = true,
+    PostsRepository? postsRepo,
+    BeaconsRepository? plansRepo,
     TextDirection textDirection = TextDirection.ltr,
   }) async {
     tester.view.physicalSize = size;
@@ -148,6 +158,10 @@ void main() {
         providers: [
           RepositoryProvider<NotificationsRepository>.value(value: repo),
           RepositoryProvider<GraphRepository>.value(value: graphRepo),
+          if (postsRepo != null)
+            RepositoryProvider<PostsRepository>.value(value: postsRepo),
+          if (plansRepo != null)
+            RepositoryProvider<BeaconsRepository>.value(value: plansRepo),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
         ],
         child: MultiBlocProvider(
@@ -365,15 +379,76 @@ void main() {
       final bar = tester.getRect(find.byType(AppTabBar));
       expect(
         tester.getCenter(find.text('All')).dx,
-        closeTo(bar.left + bar.width / 4, 1),
+        closeTo(bar.left + 8 + (bar.width - 16) / 4, 1),
       );
       expect(
         tester.getCenter(find.text('Mentions')).dx,
-        closeTo(bar.left + bar.width * 3 / 4, 1),
+        closeTo(bar.right - 8 - (bar.width - 16) / 4, 1),
       );
       expect(find.bySemanticsLabel('Notifications timelines'), findsOneWidget);
       handle.dispose();
     });
+  });
+
+  testWidgets('phone shows authorized excerpts and titles and reuses reads '
+      'across filters', (tester) async {
+    const planId = '1234567890123456789';
+    final postsRepo = MockPostsRepository();
+    final plansRepo = MockBeaconsRepository();
+    when(() => postsRepo.getPost('1')).thenAnswer(
+      (_) async =>
+          posts.PostView(post: posts.Post(text: 'Thanks   for stopping by.')),
+    );
+    when(() => postsRepo.getPost('2'))
+        .thenThrow(const NotFoundException('Post unavailable'));
+    when(() => plansRepo.getBeacon(planId)).thenAnswer(
+      (_) async => plans.BeaconView(
+        beacon: plans.Beacon(title: 'Sunday morning cricket'),
+      ),
+    );
+    stubList(
+      snapshotOfNotifs([
+        notif(
+          'r',
+          type: NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST,
+          beaconId: planId,
+        ),
+        notif('a', type: NotificationType.NOTIFICATION_TYPE_REPLY, postId: '1'),
+        notif(
+          'l',
+          type: NotificationType.NOTIFICATION_TYPE_LIKE,
+          postId: '1',
+          actorCount: 4,
+        ),
+        notif(
+          'm',
+          type: NotificationType.NOTIFICATION_TYPE_MENTION,
+          postId: '2',
+        ),
+      ]),
+    );
+
+    await open(
+      tester,
+      features: const {'notifications', 'beacons', 'posts'},
+      postsRepo: postsRepo,
+      plansRepo: plansRepo,
+    );
+
+    expect(
+      find.text('Alice asked to join Sunday morning cricket'),
+      findsOneWidget,
+    );
+    expect(find.text('Alice and 3 others liked your post'), findsOneWidget);
+    expect(find.text('Thanks for stopping by.'), findsNWidgets(2));
+    expect(find.text('Alice mentioned you'), findsOneWidget);
+    await tester.tap(find.text('Mentions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thanks for stopping by.'), findsOneWidget);
+    expect(find.text('Alice mentioned you'), findsOneWidget);
+    verify(() => postsRepo.getPost('1')).called(1);
+    verify(() => postsRepo.getPost('2')).called(1);
+    verify(() => plansRepo.getBeacon(planId)).called(1);
   });
 
   testWidgets('opening marks seen and clears the badge', (tester) async {
@@ -683,7 +758,11 @@ void main() {
     stubList(snapshotOfNotifs([notif('a')], seenAt: kNotifBase));
     await open(tester);
 
-    final size = tester.getSize(find.byType(InkWell).first);
+    final rowTap = find.descendant(
+      of: find.byType(NotificationRow),
+      matching: find.byType(InkWell),
+    );
+    final size = tester.getSize(rowTap);
     expect(size.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
   });
 
@@ -766,7 +845,7 @@ void main() {
       for (final (i, label) in ['All', 'Mentions', 'Plans'].indexed) {
         expect(
           tester.getCenter(find.text(label)).dx,
-          closeTo(bar.left + bar.width * (2 * i + 1) / 6, 1),
+          closeTo(bar.left + 8 + (bar.width - 16) * (2 * i + 1) / 6, 1),
           reason: label,
         );
       }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
@@ -13,6 +14,7 @@ import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -34,6 +36,8 @@ import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
+    as communities_pb;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
@@ -107,7 +111,18 @@ class FakeListsServer {
       isEnabled: () => true,
       onUnexpectedError: (_, _) {},
     );
-    tabs = HomeTabsRepository(apiClient: api, gate: gate, epoch: epoch);
+    tabs = HomeTabsRepository(
+      apiClient: api,
+      gate: gate,
+      epoch: epoch,
+      communitiesGate: gate,
+    );
+    communities = CommunitiesRepository(
+      apiClient: api,
+      gate: gate,
+      epoch: epoch,
+      onCommunitySeen: tabs.noteCommunityInfo,
+    );
     lists = ListsRepository(
       apiClient: api,
       gate: gate,
@@ -119,6 +134,9 @@ class FakeListsServer {
   final epoch = SessionEpoch();
   late final HomeTabsRepository tabs;
   late final ListsRepository lists;
+  late final CommunitiesRepository communities;
+  List<communities_pb.Community> joined = [];
+  bool failNextHomeTabsWrite = false;
 
   /// Every call, in order, by RPC name.
   final calls = <String>[];
@@ -204,7 +222,14 @@ class FakeListsServer {
       members.removeWhere((m) => m.$1 == input.userId);
       return pb.RemoveListMemberResponse(list: header);
     }
+    if (input is communities_pb.ListMyCommunitiesRequest) {
+      return communities_pb.ListMyCommunitiesResponse(communities: joined);
+    }
     if (input is tl.SetHomeTabsRequest) {
+      if (failNextHomeTabsWrite) {
+        failNextHomeTabsWrite = false;
+        throw connect.ConnectException(connect.Code.unavailable, 'offline');
+      }
       return tl.SetHomeTabsResponse(tabs: input.tabs);
     }
     throw StateError('unexpected $procedure');
@@ -255,7 +280,10 @@ class ListsTabletRig {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: kListsTabletFlags,
+        enabledFeatures: {
+          ...kListsTabletFlags,
+          if (server.joined.isNotEmpty) 'communities',
+        },
         profile: identity.Profile(
           userId: kRigViewerId,
           handle: 'alice',
@@ -359,6 +387,9 @@ class ListsTabletRig {
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<ListsRepository>.value(value: server.lists),
+          RepositoryProvider<CommunitiesRepository>.value(
+            value: server.communities,
+          ),
           RepositoryProvider<HomeTabsRepository>.value(value: server.tabs),
           RepositoryProvider<TimelineRepository>.value(value: timeline),
           RepositoryProvider<PostsRepository>.value(value: posts),
@@ -403,7 +434,6 @@ class ListsTabletRig {
     }
   }
 }
-
 
 /// The route child (the primary pane on the tablet layout, the whole body
 /// elsewhere): the top Lists page.

@@ -12,6 +12,8 @@ import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import '../../communities/data/communities_repository.dart';
+import '../../communities/domain/communities_feature_flag.dart';
 import '../data/home_tabs_repository.dart';
 import '../data/lists_repository.dart';
 import '../domain/home_tab_entry.dart';
@@ -23,31 +25,12 @@ import 'bloc/lists_state.dart';
 import 'widgets/list_editor_sheet.dart';
 import 'widgets/list_row.dart';
 import 'widgets/lists_page_chrome.dart';
+import 'widgets/lists_phone.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell_fab.dart';
 
-/// `/lists`: the Lists the viewer pinned to Home ("Pinned", with a Manage
-/// link to Manage pinned), then "Your Lists" with a Create button, one row
-/// per list and an Edit button per row. The same page at every width; the
-/// phone and the wide mocks differ in gutters, tiles and the chevron.
-///
-/// - A List that is pinned shows under "Pinned" only (the Home tabs, live
-///   from [HomeTabsRepository]); one whose header this session has not seen
-///   is left out there (Manage pinned lists every tab).
-/// - The wide header carries the viewer's @handle (from the owner of the
-///   Lists); a phone has Back.
-/// - 1 `ListUserLists` per open; Create / Edit / Delete are one RPC each, in
-///   the editor ([showListEditor]).
-/// - Create is disabled at 20 lists, with the reason as its tooltip.
-/// - Tapping a row opens `/lists/:id` (the list detail).
-/// - The `lists` flag gates the route (the router redirects Home) and every
-///   entry point; FEATURE_DISABLED or UNIMPLEMENTED shows the calm
-///   "not available yet" state.
-/// - Not built (founder F10): the search pill.
-/// - With `list_follows`: a "Discover lists" entry (opens `/lists/discover`)
-///   and "Lists you follow" (`ListFollowedLists`, pages of 20 behind "Show
-///   more") below the viewer's own Lists; the section is hidden when it is
-///   empty, and a failure there never touches the page's own state.
+/// The phone Lists directory combines Home tab management and list browsing.
+/// Wide layouts show pinned Lists and link to the separate Manage pinned page.
+/// Discovery and followed Lists are gated by `list_follows`.
 class ListsScreen extends StatefulWidget {
   const ListsScreen({super.key});
 
@@ -72,10 +55,14 @@ class _ListsScreenState extends State<ListsScreen> {
     ),
   )..load();
 
-  Future<void> _openList(String listId) async {
+  Future<void> _openList(String listId, {bool refreshOwn = false}) async {
     await context.push(AppRouter.listPath(listId));
     // The viewer may have followed or unfollowed it over there.
-    if (mounted) _followed?.load();
+    if (!mounted) return;
+    _followed?.load();
+    if (refreshOwn && _cubit.state.lists.any((list) => list.listId == listId)) {
+      await _cubit.load(showLoading: false);
+    }
   }
 
   @override
@@ -99,7 +86,7 @@ class _ListsScreenState extends State<ListsScreen> {
       repository: _repository,
       existing: existing,
     );
-    if (outcome == null) return;
+    if (!mounted || outcome == null) return;
     final saved = outcome.list;
     if (saved != null) {
       existing == null ? _cubit.created(saved) : _cubit.updated(saved);
@@ -111,63 +98,72 @@ class _ListsScreenState extends State<ListsScreen> {
   @override
   Widget build(BuildContext context) {
     final followsOn = isFeatureEnabled(context, kFeatureListFollows);
+    final phone = isListsPhone(context);
+    final communities = phone && isFeatureEnabled(context, kFeatureCommunities)
+        ? context.read<CommunitiesRepository?>()
+        : null;
     return Scaffold(
       body: SafeArea(
-        // The floating bar overlays the page: the scroll view runs behind it
-        // and ends with the bar's inset (ShellBottomInsetSliver).
-        bottom: false,
+        bottom: phone,
         child: AppMainColumn(
           child: BlocBuilder<ListsCubit, ListsState>(
             bloc: _cubit,
             builder: (context, state) {
-              final atCap = state.atCap;
-              final canCreate = state.status == ListsStatus.ready && !atCap;
-              final phone = isListsPhone(context);
-              // Every one of the viewer's own Lists carries the viewer as its
-              // owner, so the handle needs no profile of its own.
+              final canCreate =
+                  state.status == ListsStatus.ready && !state.atCap;
+              final createTooltip = state.atCap
+                  ? 'You have $kMaxListsPerUser Lists, the most allowed. Delete one to create another.'
+                  : 'Create a new List';
               final handle = state.lists.firstOrNull?.owner.handle;
-              return ShellFab(
-                // The phone's floating button creates a List.
-                action: canCreate
-                    ? ShellFabAction(
-                        tooltip: 'Create a new List',
-                        icon: Icons.playlist_add,
-                        onPressed: _openEditor,
-                      )
-                    : null,
-                child: Column(
-                  children: [
+              return Column(
+                children: [
+                  if (phone)
+                    ListsPhoneHeader(
+                      onBack: _back,
+                      onDiscover: followsOn
+                          ? () async {
+                              await context.push(AppRouter.discoverListsPath);
+                              if (mounted) _followed?.load();
+                            }
+                          : null,
+                    )
+                  else
                     AppBackHeader(
                       title: 'Lists',
                       titleContent: ListsHeaderTitle(
                         title: 'Lists',
-                        subtitle: phone || handle == null || handle.isEmpty
+                        subtitle: handle == null || handle.isEmpty
                             ? null
                             : '@$handle',
                       ),
                       onBack: _back,
-                      // A rail destination on the wide layouts: nothing to go
-                      // back to (the mocks have no Back there).
-                      leading: phone
-                          ? null
-                          : const SizedBox(width: AppSpacing.sm),
+                      leading: const SizedBox(width: AppSpacing.sm),
                       actions: [
-                        // A phone: the floating button creates instead.
-                        if (state.status == ListsStatus.ready &&
-                            !shellFabCovers(context))
+                        if (state.status == ListsStatus.ready)
                           ListsRaisedIconButton(
-                            tooltip: atCap
-                                ? 'You have $kMaxListsPerUser Lists, the most '
-                                      'allowed. Delete one to create another.'
-                                : 'Create a new List',
+                            tooltip: createTooltip,
                             icon: Icons.playlist_add,
-                            onPressed: canCreate ? () => _openEditor() : null,
+                            onPressed: canCreate ? _openEditor : null,
                           ),
                       ],
                     ),
-                    Expanded(child: _body(context, state, followsOn)),
-                  ],
-                ),
+                  Expanded(
+                    child: phone && state.status == ListsStatus.ready
+                        ? ListsPhoneDirectory(
+                            lists: state.lists,
+                            communities: communities,
+                            onRefresh: () => _cubit.load(showLoading: false),
+                            onOpenList: (id) => _openList(id, refreshOwn: true),
+                            onEditList: _openEditor,
+                            createTooltip: createTooltip,
+                            onCreate: canCreate ? _openEditor : null,
+                            footer: followsOn
+                                ? _followSlivers(context, ListRowStyle.phone)
+                                : const [],
+                          )
+                        : _body(context, state, followsOn),
+                  ),
+                ],
               );
             },
           ),
@@ -270,12 +266,13 @@ class _ListsScreenState extends State<ListsScreen> {
   /// "Discover lists" and "Lists you follow" (the `list_follows` flag is on).
   List<Widget> _followSlivers(BuildContext context, ListRowStyle style) {
     return [
-      SliverToBoxAdapter(
-        child: _DiscoverEntry(
-          style: style,
-          onTap: () => context.push(AppRouter.discoverListsPath),
+      if (style == ListRowStyle.wide)
+        SliverToBoxAdapter(
+          child: _DiscoverEntry(
+            style: style,
+            onTap: () => context.push(AppRouter.discoverListsPath),
+          ),
         ),
-      ),
       BlocBuilder<ListFeedCubit, ListFeedState>(
         bloc: _followedCubit(),
         builder: (context, followed) {

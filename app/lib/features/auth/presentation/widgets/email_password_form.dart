@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import 'password_reset_dialog.dart';
@@ -95,8 +97,13 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     widget.onSubmit(_emailController.text.trim(), _passwordController.text);
   }
 
-  double get _gap =>
-      widget.dense ? AppAuthLayout.phoneFieldGap : AppAuthLayout.fieldGap;
+  bool get _phoneSignIn => widget.dense && !widget.confirmPassword;
+
+  double get _gap => _phoneSignIn
+      ? 14
+      : widget.dense
+      ? AppAuthLayout.phoneFieldGap
+      : AppAuthLayout.fieldGap;
 
   Widget? _icon(IconData icon) =>
       widget.fieldIcons ? Icon(icon, size: AppIconSize.md) : null;
@@ -110,13 +117,18 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
         ExcludeSemantics(
           child: Text(
             label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: AppTypeTokens.weightLabel,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: _phoneSignIn
+                ? theme.textTheme.labelMedium?.copyWith(
+                    height: 20 / 14,
+                    color: theme.colorScheme.onSurface,
+                  )
+                : theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: AppTypeTokens.weightLabel,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
           ),
         ),
-        const SizedBox(height: AppAuthLayout.fieldLabelGap),
+        SizedBox(height: _phoneSignIn ? 6 : AppAuthLayout.fieldLabelGap),
         Semantics(label: label, child: field),
       ],
     );
@@ -124,6 +136,17 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final inputStyle = _phoneSignIn
+        ? theme.textTheme.bodyLarge?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w400,
+            height: 1.25,
+          )
+        : null;
+    final inputPadding = _phoneSignIn
+        ? const EdgeInsets.symmetric(horizontal: 13, vertical: 16)
+        : null;
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -136,6 +159,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           TextFormField(
             focusNode: widget.emailFocusNode,
             controller: _emailController,
+            style: inputStyle,
             enabled: !widget.isSubmitting,
             autocorrect: false,
             keyboardType: TextInputType.emailAddress,
@@ -146,6 +170,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   ? 'Enter your email'
                   : 'you@example.com',
               prefixIcon: _icon(Icons.mail_outline),
+              contentPadding: inputPadding,
             ),
             validator: _validateEmail,
           ),
@@ -155,6 +180,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
           'Password',
           TextFormField(
             controller: _passwordController,
+            style: inputStyle,
             enabled: !widget.isSubmitting,
             autocorrect: false,
             enableSuggestions: false,
@@ -175,14 +201,24 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   ? 'At least 8 characters'
                   : null,
               prefixIcon: _icon(Icons.lock_outline),
+              contentPadding: inputPadding,
+              suffixIconConstraints: _phoneSignIn
+                  ? const BoxConstraints(minWidth: 52, minHeight: 52)
+                  : null,
               suffixIcon: IconButton(
                 tooltip: _obscure ? 'Show password' : 'Hide password',
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: AppIconSize.md,
-                ),
+                icon: _phoneSignIn && _obscure
+                    ? DzIcon(
+                        DzIcons.eye,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        size: 20,
+                      )
+                    : Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: AppIconSize.md,
+                      ),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),
@@ -190,12 +226,19 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
             onFieldSubmitted: widget.confirmPassword ? null : (_) => _submit(),
           ),
         ),
-        if (!widget.confirmPassword)
+        if (!widget.confirmPassword) ...[
+          if (_phoneSignIn) const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: context.appColors.accentText,
+                padding: _phoneSignIn ? EdgeInsets.zero : null,
+                minimumSize: _phoneSignIn ? const Size(0, 44) : null,
+                tapTargetSize: _phoneSignIn
+                    ? MaterialTapTargetSize.shrinkWrap
+                    : null,
+                textStyle: _phoneSignIn ? theme.textTheme.labelMedium : null,
               ),
               onPressed: widget.isSubmitting
                   ? null
@@ -206,6 +249,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               child: const Text('Forgot password?'),
             ),
           ),
+        ],
         if (widget.confirmPassword) ...[
           SizedBox(height: _gap),
           _field(
@@ -233,14 +277,13 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
       width: double.infinity,
       child: AppPillButton(
         label: widget.submitLabel,
-        variant: widget.dense && !widget.confirmPassword
+        variant: _phoneSignIn
             ? AppButtonVariant.navy
             : AppButtonVariant.primary,
         busy: widget.isSubmitting,
-        size: AppButtonSize.large,
+        size: _phoneSignIn ? AppButtonSize.authSubmit : AppButtonSize.large,
         onPressed:
-            widget.dense &&
-                !widget.confirmPassword &&
+            _phoneSignIn &&
                 (_validateEmail(_emailController.text) != null ||
                     _passwordController.text.isEmpty)
             ? null
@@ -260,9 +303,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
     return AutofillGroup(
       child: Form(
         key: _formKey,
-        onChanged: widget.dense && !widget.confirmPassword
-            ? () => setState(() {})
-            : null,
+        onChanged: _phoneSignIn ? () => setState(() {}) : null,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Builder(builder: (context) => builder(context, fields, submit)),
       ),

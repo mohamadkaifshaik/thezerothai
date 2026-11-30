@@ -15,11 +15,13 @@ class PostHistoryState {
   const PostHistoryState({
     this.status = PostHistoryStatus.loading,
     this.items = const [],
+    this.openedAt = const {},
     this.error,
   });
 
   final PostHistoryStatus status;
   final List<pb.PostView> items;
+  final Map<String, DateTime> openedAt;
 
   /// Set with [PostHistoryStatus.error] (the device list could not be read,
   /// or a post read failed for a reason other than "gone").
@@ -49,30 +51,47 @@ class PostHistoryCubit extends Cubit<PostHistoryState> {
   final PostHistoryRepository _history;
   final PostsRepository _posts;
   final String _uid;
+  int _loadGeneration = 0;
 
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     emit(const PostHistoryState());
     try {
-      final ids = await _history.recentPostIds(_uid);
+      final opens = await _history.recentOpens(_uid);
       final views = <pb.PostView>[];
+      final openedAt = <String, DateTime>{};
       for (
         var start = 0;
-        start < ids.length;
+        start < opens.length;
         start += kBookmarkHistoryReadConcurrency
       ) {
-        final chunk = ids.sublist(
+        if (isClosed || generation != _loadGeneration) return;
+        final chunk = opens.sublist(
           start,
-          (start + kBookmarkHistoryReadConcurrency).clamp(0, ids.length),
+          (start + kBookmarkHistoryReadConcurrency).clamp(0, opens.length),
         );
-        final results = await Future.wait(chunk.map(_readOne));
-        for (final view in results) {
-          if (view != null) views.add(view);
+        final results = await Future.wait(
+          chunk.map((row) => _readOne(row.postId)),
+        );
+        for (var index = 0; index < results.length; index++) {
+          final view = results[index];
+          if (view == null) continue;
+          views.add(view);
+          openedAt[view.post.postId] = DateTime.fromMillisecondsSinceEpoch(
+            chunk[index].openedAtMs,
+          );
         }
       }
-      if (isClosed) return;
-      emit(PostHistoryState(status: PostHistoryStatus.ready, items: views));
+      if (isClosed || generation != _loadGeneration) return;
+      emit(
+        PostHistoryState(
+          status: PostHistoryStatus.ready,
+          items: views,
+          openedAt: openedAt,
+        ),
+      );
     } on AppException catch (e) {
-      if (isClosed) return;
+      if (isClosed || generation != _loadGeneration) return;
       emit(PostHistoryState(status: PostHistoryStatus.error, error: e));
     }
   }
@@ -80,7 +99,25 @@ class PostHistoryCubit extends Cubit<PostHistoryState> {
   Future<void> clear() async {
     await _history.clear(_uid);
     if (isClosed) return;
+    _loadGeneration++;
     emit(const PostHistoryState(status: PostHistoryStatus.ready));
+  }
+
+  Future<void> remove(String postId) async {
+    await _history.remove(uid: _uid, postId: postId);
+    if (isClosed) return;
+    if (state.status == PostHistoryStatus.loading) {
+      await load();
+      return;
+    }
+    if (state.status != PostHistoryStatus.ready) return;
+    emit(
+      PostHistoryState(
+        status: PostHistoryStatus.ready,
+        items: state.items.where((item) => item.post.postId != postId).toList(),
+        openedAt: Map.of(state.openedAt)..remove(postId),
+      ),
+    );
   }
 
   /// One post, or null when it is gone or withheld (then it is also removed

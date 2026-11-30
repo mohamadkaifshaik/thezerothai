@@ -4,9 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_coming_soon_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 
 /// The address the "Email us" button writes to; `null` hides the whole
@@ -63,61 +61,41 @@ class AdvertiseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final address = kAdvertisingContactEmail;
     final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    return AppMainColumn(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppBackHeader(
-            title: title,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRouter.homePath),
-          ),
-          Expanded(
-            child: Padding(
-              // The floating bar's inset (`ui_shell`); 0 under the docked bar.
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
-              child: AppComingSoonView(
-                icon: Icons.campaign_outlined,
-                eyebrow: 'Coming soon',
-                headline: 'Advertising is',
-                accent: 'coming',
-                body:
-                    "Reach people nearby with plans they'll actually want to "
-                    'join.',
-                action: address == null
-                    ? const AppPillButton(
-                        label: 'Not available yet',
-                        onPressed: null,
-                        size: AppButtonSize.large,
-                      )
-                    : Column(
-                        crossAxisAlignment: phone
-                            ? CrossAxisAlignment.center
-                            : CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Want to talk about advertising?',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppPillButton(
-                            label: 'Email us',
-                            onPressed: () => _email(context, address),
-                            size: AppButtonSize.large,
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        ],
+    return AppComingSoonView(
+      title: title,
+      onBack: () =>
+          context.canPop() ? context.pop() : context.go(AppRouter.homePath),
+      icon: const Icon(
+        Icons.campaign_outlined,
+        size: 32,
+        color: AppPalette.navy,
       ),
+      headline: 'Advertising is coming.',
+      body: "Reach people nearby with plans they'll actually want to join.",
+      action: address == null
+          ? const AppPillButton(
+              label: 'Not available yet',
+              onPressed: null,
+              size: AppButtonSize.large,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Want to talk about advertising?',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppPillButton(
+                  label: 'Email us',
+                  onPressed: () => _email(context, address),
+                  size: AppButtonSize.large,
+                ),
+              ],
+            ),
     );
   }
 }

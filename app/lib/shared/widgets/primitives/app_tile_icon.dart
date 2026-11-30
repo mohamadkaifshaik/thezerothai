@@ -17,6 +17,9 @@ class AppTileIcon extends StatelessWidget {
     this.size = AppSpacing.xxl,
     this.destructive = false,
   }) : dzIcon = null,
+       background = null,
+       foreground = null,
+       glyphSize = AppIconSize.lg,
        radius = AppRadius.tile;
 
   /// The Dz settings-row tile: [size] 40, radius 12, the same teal tint, with
@@ -26,6 +29,9 @@ class AppTileIcon extends StatelessWidget {
     required DzIconData this.dzIcon,
     this.size = dzSize,
     this.destructive = false,
+    this.background,
+    this.foreground,
+    this.glyphSize = AppIconSize.md,
   }) : icon = null,
        radius = dzRadius;
 
@@ -41,6 +47,9 @@ class AppTileIcon extends StatelessWidget {
   final double size;
   final double radius;
   final bool destructive;
+  final Color? background;
+  final Color? foreground;
+  final double glyphSize;
 
   /// The glyph colour for [context] (also the tint's base).
   static Color glyphColor(BuildContext context, {bool destructive = false}) =>
@@ -50,21 +59,21 @@ class AppTileIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = glyphColor(context, destructive: destructive);
+    final glyph = foreground ?? glyphColor(context, destructive: destructive);
     final dz = dzIcon;
     return ExcludeSemantics(
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: glyph.withValues(alpha: tintAlpha),
+          color: background ?? glyph.withValues(alpha: tintAlpha),
           borderRadius: BorderRadius.circular(radius),
         ),
         child: dz != null
             ? Center(
-                child: DzIcon(dz, size: AppIconSize.md, color: glyph),
+                child: DzIcon(dz, size: glyphSize, color: glyph),
               )
-            : Icon(icon, size: AppIconSize.lg, color: glyph),
+            : Icon(icon, size: glyphSize, color: glyph),
       ),
     );
   }

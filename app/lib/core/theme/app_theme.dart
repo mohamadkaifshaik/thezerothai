@@ -2,6 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_page_transitions.dart';
 
+abstract final class AppFollowRequests {
+  static const noticeLight = Color(0xFFDCF4EF);
+  static const noticeInkLight = Color(0xFF2A3446);
+  static const declineBorderLight = Color(0xFF7A8392);
+  static const avatarTints = [
+    Color(0xFFC2255C),
+    Color(0xFF2B8A3E),
+    Color(0xFF8A4B00),
+    Color(0xFF354BA2),
+    Color(0xFF644398),
+  ];
+}
+
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);
@@ -1211,6 +1224,27 @@ abstract final class AppAuthPalette {
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
 /// read them; widgets read the theme, not these.
 abstract final class AppPalette {
+  static const dangerSurfaceLight = Color(0xFFFEE4E2);
+  static const warningSurfaceLight = Color(0xFFFFF4E5);
+  static const avatarPink = Color(0xFFC2255C);
+  static const avatarGreen = Color(0xFF2B8A3E);
+  static const avatarBrick = Color(0xFF9C3523);
+  static const avatarViolet = Color(0xFF6D3EB3);
+  static const avatarMagenta = Color(0xFFAA356B);
+  static const avatarTeal = Color(0xFF007A70);
+  static const white40 = Color(0x66FFFFFF);
+
+  static const searchFilterOutline = Color(0xFF7A8392);
+  static const searchAvatarTints = [
+    navy2,
+    Color(0xFF8A4B00),
+    navyDeep,
+    Color(0xFF0369A1),
+    Color(0xFF7C3AED),
+    AppPostDetail.authorInkLight,
+    AppPostDetail.actionLight,
+  ];
+
   /// The photo viewer's scrim: black at 60 %, and the same black clear (so
   /// the gradient does not pass through grey).
   static const Color photoScrim = Color(0x99000000);
@@ -1267,7 +1301,15 @@ abstract final class AppPalette {
   // are white.
   static const Color lightContainerLow = Color(0xFFFAF9F6);
   static const Color lightContainerHigh = Color(0xFFEEF1F4);
+  static const Color notificationDividerLight = Color(0xFFE6EAEE);
   static const Color notificationUnreadLight = Color(0xFFF0FAF8);
+  static const Color notificationPlanTile = Color(0xFFDCF4EF);
+  static const Color notificationLikeTile = Color(0xFFFFE4E8);
+  static const Color notificationLikeInk = Color(0xFFBE123C);
+  static const Color notificationFollowTile = Color(0xFFE2EFFB);
+  static const Color notificationFollowInk = Color(0xFF1D4ED8);
+  static const Color notificationReplyTile = Color(0xFFEEF1F4);
+  static const Color notificationReplyInk = Color(0xFF2A3446);
   static const Color areaMapLand = Color(0xFFE8F0E3);
   static const Color areaMapWater = Color(0xFFC6D0B1);
   static const Color areaMapSelection = Color(0x2912B8A6);
@@ -1429,6 +1471,10 @@ abstract final class AppDrawerGlow {
 
 /// Redesign shadows (outer parts only; Flutter has no inset shadow).
 abstract final class AppShadows {
+  static const navy10 = Color(0x1A0D1528);
+  static const navy12 = Color(0x1F0D1528);
+  static const navy5 = Color(0x0D0D1528);
+
   static const List<BoxShadow> card = [
     BoxShadow(color: Color(0x2E0D1528), offset: Offset(0, 11), blurRadius: 25),
   ];
@@ -1782,7 +1828,9 @@ abstract final class AppTextStyles {
 
   /// Screen title in a Z header (ZNotifications): Inter 24/800, -0.5.
   static TextStyle dzScreenTitleZ(ThemeData t) =>
-      _dz(t, _b, 24, FontWeight.w800, line: 30, spacing: -0.5);
+      _dz(t, _b, 24, FontWeight.w800, line: 30, spacing: -0.5).copyWith(
+        fontVariations: const [FontVariation('opsz', AppTypeTokens.opszText)],
+      );
 
   /// Back-header title of the Z screens (ZBookmarks, ZLists, ZSignIn...):
   /// Inter 22/800, -0.4.
@@ -2182,10 +2230,28 @@ abstract final class AppMessagesLayout {
   static const double pendingOpacity = 0.6;
 }
 
-/// Communities geometry per screen size (dp), from the dzeroth-mobile, tablet
-/// and desktop Communities, Community, CommunityMembers, ModLog and
-/// CreateCommunity mocks (dz.css `.card.row`, `.hero`, `.bar`). Colours come
-/// from the theme, gradients from [AppGradients].
+/// Geometry and colors of Screen 21, the phone Communities directory.
+abstract final class AppCommunitiesPhone {
+  static const headerHeight = 77.0;
+  static const cardWidth = 170.0;
+  static const cardHeight = 139.0;
+  static const inset = 14.0;
+  static const cardGap = 10.0;
+  static const sectionGap = 22.0;
+  static const tile = 44.0;
+  static const tileRadius = 14.0;
+  static const searchShadow = Color(0x1A0D1528);
+  static const tealTile = (AppThread.highlight, AppPalette.tealText);
+  static const navyTile = (AppPalette.navy, AppPalette.tealElectric);
+  static const blueTile = (Color(0xFFE2EFFB), Color(0xFF1D4ED8));
+  static const greenTile = (Color(0xFFDDF0DA), Color(0xFF2B8A3E));
+  static const amberTile = (
+    AppPalette.planOverviewLight,
+    AppPalette.amberOnLight,
+  );
+}
+
+/// Communities geometry from the directory and detail mocks.
 abstract final class AppCommunitiesLayout {
   // Directory card: the phone's 52 dp tile, the tablet / desktop's 64 dp.
   static const double cardTilePhone = 52;
@@ -2268,6 +2334,23 @@ abstract final class AppArticlesLayout {
   static const double wideTitle = 44;
   static const double toolbarPadding = 4;
   static const double toolbarGap = 2;
+}
+
+/// Geometry and light-palette details of the phone Article reader.
+abstract final class AppArticleReader {
+  static const ink = Color(0xFF0D1528);
+  static const prose = Color(0xFF2A3446);
+  static const rule = Color(0xFFE6EAEE);
+  static const double toolbarHeight = 72;
+  static const double toolbarInset = 8;
+  static const double toolbarGap = 6;
+  static const double actionSize = 44;
+  static const double progressHeight = 3;
+  static const double coverHeight = 210;
+  static const double avatarSize = 36;
+  static const double followHeight = 34;
+  static const double followPadding = 15;
+  static const double followTextSize = 13;
 }
 
 /// Account pages (Change handle, Download my data, Delete account) and the

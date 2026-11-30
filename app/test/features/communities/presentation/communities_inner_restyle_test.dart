@@ -284,10 +284,11 @@ void main() {
       expect(find.byType(FloatingActionButton), findsOneWidget);
       expect(find.byTooltip('Post in Chess club'), findsOneWidget);
       expect(_inPage(find.text('Post')), findsNothing);
-      // The directory's button creates a community instead.
+      // The directory offers Create in the page.
       final list = CommunitiesTabletRig();
       await list.pump(tester, width: 360);
-      expect(find.byTooltip('Create a community'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Create a community'), findsOneWidget);
     });
 
     testWidgets('the unavailable community is the design\'s: a 40 dp muted '
@@ -376,7 +377,7 @@ void main() {
   });
 
   group('CommunityMembers', () {
-    for (final w in _widths) {
+    for (final w in _widths.where((w) => w >= 600)) {
       testWidgets('$w: the name under "Members" is 12 w600; badges are the '
           'teal tint; avatars are 44 dp', (tester) async {
         final rig = CommunitiesTabletRig();

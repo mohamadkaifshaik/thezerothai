@@ -5,6 +5,7 @@ import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/plan_detail_phone.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_preview.dart'
     show kPlanPreviewTitle;
@@ -317,11 +318,17 @@ void main() {
         );
         expect(
           find.descendant(of: _hero, matching: find.text(kMeetingPointNote)),
+          w < 600 ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.text(w < 600 ? 'Going · 1' : 'People · 1 going'),
           findsOneWidget,
         );
-        expect(find.text('People · 1 going'), findsOneWidget);
-        expect(find.text('2 open spots left'), findsOneWidget);
-        expect(find.widgetWithText(AppPillButton, 'Edit'), findsOneWidget);
+        expect(
+          find.text(w < 600 ? '2 of 3 open' : '2 open spots left'),
+          findsOneWidget,
+        );
+        expect(find.text('Edit'), findsOneWidget);
         expect(
           find.widgetWithText(AppPillButton, 'Cancel plan'),
           findsOneWidget,
@@ -331,13 +338,13 @@ void main() {
             'You approve each request. Cancel plan asks first; people who '
             'joined get a notification.',
           ),
-          findsOneWidget,
+          w < 600 ? findsNothing : findsOneWidget,
         );
         expectMinTarget(tester, _peopleCard);
       });
     }
 
-    testWidgets('a visitor: Ask to join with the organiser\'s note; the '
+    testWidgets('a visitor: Ask to join in the footer; the '
         'People card only counts, with who may see the list', (tester) async {
       final rig = PlansTabletRig();
       rig.server.public.first.viewer = pb.ViewerState(canRequest: true);
@@ -347,8 +354,10 @@ void main() {
         width: 360,
         height: 1400,
       );
-      expect(find.widgetWithText(AppPillButton, 'Ask to join'), findsOne);
-      expect(find.text('Orla approves each request.'), findsOneWidget);
+      expect(
+        find.widgetWithText(PlanDetailPhoneButton, 'Ask to join'),
+        findsOne,
+      );
       expect(find.text(kPeopleListNote), findsOneWidget);
       // Not a way into the list: no chevron, no button.
       expect(
@@ -358,10 +367,10 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.widgetWithText(AppPillButton, 'Edit'), findsNothing);
+      expect(find.text('Edit'), findsNothing);
     });
 
-    testWidgets('going, at 2.0 on a phone: the pill goes under the name, '
+    testWidgets('going, at 2.0 on a phone: the status stays in the footer, '
         'nothing overflows, Leave plan is whole', (tester) async {
       final rig = PlansTabletRig();
       rig.server.public.first.viewer = pb.ViewerState(
@@ -377,13 +386,10 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expectNoOverflow(tester);
-      final pill = tester.getRect(find.text("You're going"));
+      final pill = tester.getRect(find.text('You’re going'));
       final name = tester.getRect(find.text('Orla'));
       expect(pill.top, greaterThanOrEqualTo(name.bottom));
-      expect(
-        find.text('Everyone going can see who else is going.'),
-        findsOneWidget,
-      );
+      expect(find.text('Leave plan'), findsOneWidget);
     });
 
     testWidgets(
@@ -460,7 +466,9 @@ void main() {
       expectMinTarget(tester, accept);
       expect(
         tester.getRect(decline).top,
-        greaterThan(tester.getRect(find.text('Can I bring a friend?')).bottom),
+        greaterThan(
+          tester.getRect(find.text('“Can I bring a friend?”')).bottom,
+        ),
       );
       // The menu keeps only Decline and block.
       await tester.tap(find.byTooltip('Request options'));
@@ -492,7 +500,7 @@ void main() {
         canLeave: true,
       );
       await rig.pump(tester, location: AppRouter.plansMinePath, width: 360);
-      expect(_inCard('My run', find.text("You're going")), findsOneWidget);
+      expect(_inCard('My run', find.text('Going')), findsOneWidget);
       expect(find.textContaining("YOU'RE"), findsNothing);
     });
   });

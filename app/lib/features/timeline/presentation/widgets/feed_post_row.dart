@@ -44,6 +44,7 @@ class FeedPostRow extends StatelessWidget {
     this.moderationControl,
     this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
+    this.listReferenceStyle = false,
   });
 
   final pb.PostView view;
@@ -66,6 +67,7 @@ class FeedPostRow extends StatelessWidget {
 
   final bool homeReferenceStyle;
   final bool communityReferenceStyle;
+  final bool listReferenceStyle;
 
   PostCard _card() => PostCard(
     view: view,
@@ -80,15 +82,17 @@ class FeedPostRow extends StatelessWidget {
     moderationControl: moderationControl,
     homeReferenceStyle: homeReferenceStyle,
     communityReferenceStyle: communityReferenceStyle,
+    listReferenceStyle: listReferenceStyle,
   );
 
   @override
   Widget build(BuildContext context) {
     final divider = Divider(
       height: 1,
-      thickness: homeReferenceStyle ? 1 : null,
+      thickness: homeReferenceStyle || listReferenceStyle ? 1 : null,
       color:
-          homeReferenceStyle && Theme.of(context).brightness == Brightness.light
+          (homeReferenceStyle || listReferenceStyle) &&
+              Theme.of(context).brightness == Brightness.light
           ? AppPalette.lightContainerHighest
           : null,
     );

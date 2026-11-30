@@ -9,5 +9,8 @@ HomeTabsRepository noPinnedTabs() {
   final tabs = _MockHomeTabs();
   when(() => tabs.tabs).thenReturn(const []);
   when(() => tabs.changes).thenAnswer((_) => const Stream.empty());
+  when(() => tabs.saving).thenReturn(false);
+  when(() => tabs.writeUnavailable).thenReturn(false);
+  when(() => tabs.isFull).thenReturn(false);
   return tabs;
 }

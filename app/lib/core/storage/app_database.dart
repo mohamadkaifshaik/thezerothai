@@ -735,6 +735,16 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Serialized payload bytes in the local message cache.
+  Future<int> cachedMessageBytes() async {
+    if (keepsNothing) return 0;
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(length(payload)), 0) AS bytes FROM message_entries',
+      readsFrom: {messageEntries},
+    ).getSingle();
+    return row.read<int>('bytes');
+  }
+
   /// The device setting [key], or null when it was never set.
   Future<String?> readSetting(String key) async {
     final row = await (select(

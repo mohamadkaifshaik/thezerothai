@@ -85,8 +85,13 @@ void main() {
             brightness: brightness,
             textScale: scale,
           );
-          expect(find.byType(AppFilterPill), findsNWidgets(2));
-          expect(find.text(kSearchFromFollowingLabel), findsOneWidget);
+          if (size.width < 600) {
+            expect(find.text(kSearchFromAnyoneLabel), findsOneWidget);
+            expect(find.text('In your area'), findsOneWidget);
+          } else {
+            expect(find.byType(AppFilterPill), findsNWidgets(2));
+            expect(find.text(kSearchFromFollowingLabel), findsOneWidget);
+          }
           expect(tester.takeException(), isNull);
         });
       }

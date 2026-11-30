@@ -18,6 +18,7 @@ import '../../../shared/format/single_line_text.dart';
 const kMaxDisplayNameLength = 50;
 const kMaxBioLength = 160;
 const kMaxLocationLength = 30;
+const kMaxProfileStatusLength = 30;
 const kMaxWebsiteLength = 100;
 
 enum DisplayNameIssue {
@@ -84,7 +85,23 @@ String normalizeBio(String raw) => unorm.nfc(raw.trim());
 /// the count the user sees is the count the server checks. `""` clears it.
 String normalizeProfileLocation(String raw) => unorm.nfc(raw.trim());
 
+String normalizeProfileStatus(String raw) => unorm.nfc(raw.trim());
+
+String? profileStatusError(String raw) {
+  final text = normalizeProfileStatus(raw);
+  if (text.runes.length > kMaxProfileStatusLength) {
+    return 'At most $kMaxProfileStatusLength characters.';
+  }
+  return switch (singleLineIssue(text)) {
+    SingleLineIssue.forbidden => 'Use one line of plain text.',
+    SingleLineIssue.invisible =>
+      'Use one line of plain text, with no invisible characters.',
+    null => null,
+  };
+}
+
 final RegExp _httpScheme = RegExp(r'^https?://', caseSensitive: false);
+final RegExp _bareWebsite = RegExp(r'^[\w-]+(?:\.[\w-]+)+(?:[/:?#]|$)');
 
 /// What is sent for a website: the trimmed text with only the scheme
 /// lower-cased, as the server stores it (the rest is kept as typed, the host
@@ -97,6 +114,12 @@ String normalizeProfileWebsite(String raw) {
       ? text
       : text.substring(0, scheme.end).toLowerCase() +
             text.substring(scheme.end);
+}
+
+/// A bare domain typed into Edit profile is an HTTPS address.
+String normalizeEditedProfileWebsite(String raw) {
+  final text = normalizeProfileWebsite(raw);
+  return _bareWebsite.hasMatch(text) ? 'https://$text' : text;
 }
 
 /// Code points left in the display name (negative once over the limit). Runes,

@@ -200,10 +200,9 @@ void main() {
       final delete = tester.getRect(pill('Delete my account'));
       expect(delete.width, phone.width - 40);
       expect(delete.bottom, greaterThan(phone.height - 120));
-      expect(
-        tester.widget<AppPillButton>(pill('Cancel')).variant,
-        AppButtonVariant.text,
-      );
+      final cancel = tester.getRect(find.widgetWithText(TextButton, 'Cancel'));
+      expect(cancel.width, delete.width);
+      expect(cancel.top - delete.bottom, 8);
       expect(find.text('Leaving DZEROTH?'), findsOneWidget);
     });
 
@@ -338,7 +337,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        final request = tester.getRect(pill('Request export'));
+        final request = tester.getRect(
+          size == phone
+              ? find.widgetWithText(FilledButton, 'Request export')
+              : pill('Request export'),
+        );
         if (size == phone) {
           expect(request.width, size.width - 40);
           expect(request.bottom, greaterThan(size.height - 120));

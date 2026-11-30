@@ -31,11 +31,12 @@ identity.Profile editProfilePreviewProfile(
   final name = normalizeDisplayName(state.displayName);
   final profile = saved.deepCopy()
     ..displayName = name.isEmpty ? saved.displayName : name
-    ..bio = normalizeBio(state.bio);
+    ..bio = normalizeBio(state.bio)
+    ..profileStatus = normalizeProfileStatus(state.profileStatus);
   if (state.extrasEnabled) {
     profile
       ..location = normalizeProfileLocation(state.location)
-      ..website = normalizeProfileWebsite(state.website);
+      ..website = normalizeEditedProfileWebsite(state.website);
   } else {
     if (state.locationRemoved) profile.location = '';
     if (state.websiteRemoved) profile.website = '';

@@ -123,7 +123,6 @@ class DraftsCubit extends Cubit<DraftsViewState> {
   }
 
   void editStarted() {
-    if (state.drafts.isEmpty) return;
     emit(state.copyWith(editing: true, selected: const {}));
   }
 

@@ -14,8 +14,10 @@ import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/articles/v1/articles.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/fake_articles_server.dart';
 import '../../../support/fake_transport.dart';
@@ -127,7 +129,9 @@ void main() {
     expect(page.nextPageToken, 'b' * 32);
   });
 
-  test('get decodes the full body and keeps the excerpt', () async {
+  test('get decodes the full body and publication metadata', () async {
+    final now = DateTime.now().toUtc();
+    final publishedAt = DateTime.utc(now.year, now.month, now.day);
     reply.complete(
       pb.GetArticleResponse(
         article: pb.Article(
@@ -137,11 +141,19 @@ void main() {
               '[{"kind":"paragraph","runs":[{"text":"Full body","marks":[]}]}]',
           excerpt: 'Full body',
         ),
+        post: posts.PostView(
+          post: posts.Post(
+            hashtags: ['design', 'plans'],
+            createdAt: Timestamp.fromDateTime(publishedAt),
+          ),
+        ),
       ),
     );
     final record = await repo.get('a' * 32);
     expect(record.draft.blocks.single.plainText, 'Full body');
     expect(record.summary, 'Full body');
+    expect(record.topic, 'design');
+    expect(record.publishedAt, publishedAt);
   });
 
   group('save', () {

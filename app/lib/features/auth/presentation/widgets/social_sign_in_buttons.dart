@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_config.dart';
 
-/// Google + Apple sign-in buttons. Apple is only shown on iOS, macOS and web
-/// per Apple's guidelines; on iOS it is additionally gated by
-/// [AppConfig.appleSignInIosEnabled] (off until Sign in with Apple is set up
-/// for iOS). There is no phone/SMS sign-in.
+/// Google + Apple sign-in buttons. Apple is available on macOS, configured
+/// web builds, and iOS builds with [AppConfig.appleSignInIosEnabled].
 class SocialSignInButtons extends StatelessWidget {
   const SocialSignInButtons({
     super.key,
@@ -18,6 +16,7 @@ class SocialSignInButtons extends StatelessWidget {
     this.stacked = false,
     this.highlightGoogle = false,
     this.welcomeStyle = false,
+    this.phoneSignIn = false,
     this.appleOnIosEnabled = AppConfig.appleSignInIosEnabled,
   });
 
@@ -30,6 +29,7 @@ class SocialSignInButtons extends StatelessWidget {
   final bool stacked;
   final bool highlightGoogle;
   final bool welcomeStyle;
+  final bool phoneSignIn;
 
   /// Defaults to [AppConfig.appleSignInIosEnabled]; overridable in tests.
   final bool appleOnIosEnabled;
@@ -37,7 +37,7 @@ class SocialSignInButtons extends StatelessWidget {
   /// Web needs an Apple Services ID (`APPLE_SERVICE_ID`), otherwise the button
   /// can only fail. Checked before the platform because on web
   /// `defaultTargetPlatform` reports the browser's OS (macOS/iOS on Apple devices).
-  bool get _showApple {
+  bool get _appleAvailable {
     if (kIsWeb) return AppConfig.appleSignInOnWebConfigured;
     return (defaultTargetPlatform == TargetPlatform.iOS && appleOnIosEnabled) ||
         defaultTargetPlatform == TargetPlatform.macOS;
@@ -45,21 +45,29 @@ class SocialSignInButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appleAvailable = _appleAvailable;
     final google = _SocialPill(
       label: stacked ? 'Continue with Google' : 'Google',
       semanticsLabel: 'Continue with Google',
       onPressed: isSubmitting ? null : onGoogleTap,
-      mark: const CustomPaint(painter: _GoogleMark()),
+      mark: phoneSignIn ? null : const CustomPaint(painter: _GoogleMark()),
       lightFill: highlightGoogle,
       welcomeStyle: welcomeStyle,
+      phoneSignIn: phoneSignIn,
     );
-    final apple = _showApple
+    final apple = appleAvailable || phoneSignIn
         ? _SocialPill(
             welcomeStyle: welcomeStyle,
+            phoneSignIn: phoneSignIn,
             label: stacked ? 'Continue with Apple' : 'Apple',
             semanticsLabel: 'Continue with Apple',
-            onPressed: isSubmitting ? null : onAppleTap,
-            mark: const Icon(Icons.apple, size: AppAuthLayout.socialMarkSize),
+            onPressed: isSubmitting || !appleAvailable ? null : onAppleTap,
+            mark: phoneSignIn
+                ? null
+                : const Icon(Icons.apple, size: AppAuthLayout.socialMarkSize),
+            unavailableReason: appleAvailable
+                ? null
+                : 'Apple sign-in is unavailable on this device',
           )
         : null;
     if (stacked) {
@@ -79,7 +87,7 @@ class SocialSignInButtons extends StatelessWidget {
       children: [
         Expanded(child: google),
         if (apple != null) ...[
-          const SizedBox(width: AppAuthLayout.socialGap),
+          SizedBox(width: phoneSignIn ? 10 : AppAuthLayout.socialGap),
           Expanded(child: apple),
         ],
       ],
@@ -97,20 +105,24 @@ class _SocialPill extends StatelessWidget {
     required this.mark,
     this.lightFill = false,
     required this.welcomeStyle,
+    required this.phoneSignIn,
+    this.unavailableReason,
   });
 
   final String label;
   final String semanticsLabel;
   final VoidCallback? onPressed;
-  final Widget mark;
+  final Widget? mark;
   final bool lightFill;
   final bool welcomeStyle;
+  final bool phoneSignIn;
+  final String? unavailableReason;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Semantics(
+    final button = Semantics(
       button: true,
       enabled: onPressed != null,
       label: semanticsLabel,
@@ -120,22 +132,36 @@ class _SocialPill extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: Size.fromHeight(
-            welcomeStyle ? 54 : AppAuthLayout.socialHeight,
+            phoneSignIn ? 50 : (welcomeStyle ? 54 : AppAuthLayout.socialHeight),
           ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           foregroundColor: lightFill ? AppPalette.navy : colors.onSurface,
+          disabledForegroundColor: phoneSignIn ? colors.onSurfaceVariant : null,
+          disabledBackgroundColor: phoneSignIn ? colors.surfaceContainer : null,
           backgroundColor: lightFill
               ? AppPalette.white
+              : phoneSignIn
+              ? colors.surfaceContainer
               : welcomeStyle
               ? AppPalette.navyDeep
               : null,
-          side: lightFill && onPressed != null
+          side: phoneSignIn
+              ? BorderSide(
+                  color: theme.brightness == Brightness.light
+                      ? AppAuthPalette.providerBorder
+                      : colors.outline,
+                )
+              : lightFill && onPressed != null
               ? BorderSide.none
               : welcomeStyle
               ? const BorderSide(color: AppPalette.uiBorderOnDark)
               : BorderSide(color: colors.outline, width: 1.5),
           shape: const StadiumBorder(),
-          textStyle: welcomeStyle
+          textStyle: phoneSignIn
+              ? theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                )
+              : welcomeStyle
               ? const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,
@@ -143,19 +169,23 @@ class _SocialPill extends StatelessWidget {
                 )
               : theme.textTheme.labelLarge,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox.square(
-              dimension: welcomeStyle ? 20 : AppAuthLayout.socialMarkSize,
-              child: mark,
-            ),
-            SizedBox(width: welcomeStyle ? 10 : AppSpacing.smd),
-            Flexible(child: Text(label, textAlign: TextAlign.center)),
-          ],
-        ),
+        child: mark == null
+            ? Text(label, textAlign: TextAlign.center)
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox.square(
+                    dimension: welcomeStyle ? 20 : AppAuthLayout.socialMarkSize,
+                    child: mark,
+                  ),
+                  SizedBox(width: welcomeStyle ? 10 : AppSpacing.smd),
+                  Flexible(child: Text(label, textAlign: TextAlign.center)),
+                ],
+              ),
       ),
     );
+    final reason = unavailableReason;
+    return reason == null ? button : Tooltip(message: reason, child: button);
   }
 }
 

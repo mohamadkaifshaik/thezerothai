@@ -9,6 +9,7 @@ class UpdateProfileCall {
     required this.idempotencyKey,
     this.displayName,
     this.bio,
+    this.profileStatus,
     this.avatarMediaId,
     this.location,
     this.website,
@@ -18,6 +19,7 @@ class UpdateProfileCall {
   final String idempotencyKey;
   final String? displayName;
   final String? bio;
+  final String? profileStatus;
   final String? avatarMediaId;
   final String? location;
   final String? website;
@@ -40,10 +42,22 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
   final List<Object?> failures = [];
 
   @override
+  Future<identity.CheckHandleAvailabilityResponse> checkHandleAvailability(
+    String handle,
+  ) async => identity.CheckHandleAvailabilityResponse(available: true);
+
+  @override
+  Future<identity.Profile> changeHandle({
+    required String idempotencyKey,
+    required String newHandle,
+  }) async => profile = profile.deepCopy()..handle = newHandle;
+
+  @override
   Future<identity.Profile> updateProfile({
     required String idempotencyKey,
     String? displayName,
     String? bio,
+    String? profileStatus,
     String? avatarMediaId,
     String? location,
     String? website,
@@ -57,6 +71,7 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
         idempotencyKey: idempotencyKey,
         displayName: displayName,
         bio: bio,
+        profileStatus: profileStatus,
         avatarMediaId: avatarMediaId,
         location: location,
         website: website,
@@ -70,6 +85,7 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     final next = profile.deepCopy();
     if (displayName != null) next.displayName = displayName;
     if (bio != null) next.bio = bio;
+    if (profileStatus != null) next.profileStatus = profileStatus;
     if (avatarMediaId != null) next.avatarThumbUrl = 'https://cdn.example/a';
     if (location != null) next.location = location;
     if (website != null) next.website = website;

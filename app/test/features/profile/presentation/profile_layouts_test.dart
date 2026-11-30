@@ -825,9 +825,7 @@ void main() {
 
   group('Edit profile', () {
     for (final MapEntry(key: look, value: width) in _looks.entries) {
-      testWidgets('$look: Close, Save and "How others see you" in the shell', (
-        tester,
-      ) async {
+      testWidgets('$look: Edit profile actions in the shell', (tester) async {
         final rig = ProfileTabletRig();
         await rig.pump(
           tester,
@@ -837,44 +835,59 @@ void main() {
         );
         expect(find.text('Save'), findsOneWidget);
         expect(find.byTooltip('Close'), findsOneWidget);
-        await tester.tap(find.byTooltip(kEditProfilePreviewTitle));
-        await tester.pumpAndSettle();
-        expect(find.byType(Dialog), findsOneWidget);
+        final preview = find.byTooltip(kEditProfilePreviewTitle);
+        if (width < AppBreakpoints.mobile) {
+          expect(preview, findsNothing);
+          expect(find.text('Handle'), findsOneWidget);
+        } else {
+          await tester.tap(preview);
+          await tester.pumpAndSettle();
+          expect(find.byType(Dialog), findsOneWidget);
+        }
       });
     }
 
     for (final MapEntry(key: look, value: width) in _looks.entries) {
-      testWidgets('$look: the avatar hangs over the flat band; Change photo '
-          'only from 600', (tester) async {
-        final rig = EditProfileRig(profile: editableProfile());
-        await openEditProfile(
-          tester,
-          rig,
-          flags: extrasFlags,
-          size: Size(width, 900),
-        );
-        final band = tester.getRect(find.byType(ProfileCoverBand));
-        final avatar = tester.getRect(find.byType(AvatarEditor));
-        expect(
-          band.height,
-          width < 600
-              ? AppExplorePeopleLayout.editBandPhone
-              : AppExplorePeopleLayout.editBandWide,
-        );
-        // Half the avatar over the band's bottom edge, the rest below it.
-        expect(avatar.top, lessThan(band.bottom));
-        expect(avatar.bottom, greaterThan(band.bottom));
-        // A phone insets the band; wider layouts run it across the column.
-        final column = tester.getRect(find.byType(ListView));
-        expect(
-          band.left - column.left,
-          width < 600 ? AppExplorePeopleLayout.editPaddingPhone : 0,
-        );
-        expect(
-          find.widgetWithText(OutlinedButton, 'Change photo'),
-          width < 600 ? findsNothing : findsOneWidget,
-        );
-      });
+      testWidgets(
+        '$look: the avatar hangs over the full-width cover; Change photo '
+        'only from 600',
+        (tester) async {
+          final rig = EditProfileRig(profile: editableProfile());
+          await openEditProfile(
+            tester,
+            rig,
+            flags: extrasFlags,
+            size: Size(width, 900),
+          );
+          final phone = width < AppBreakpoints.mobile;
+          final band = tester.getRect(
+            phone
+                ? find.byKey(const ValueKey('edit-profile-phone-cover'))
+                : find.byType(ProfileCoverBand),
+          );
+          final avatar = tester.getRect(find.byType(AvatarEditor));
+          expect(
+            band.height,
+            phone
+                ? AppExplorePeopleLayout.editBandPhone
+                : AppExplorePeopleLayout.editBandWide,
+          );
+          // Half the avatar over the band's bottom edge, the rest below it.
+          expect(avatar.top, lessThan(band.bottom));
+          expect(avatar.bottom, greaterThan(band.bottom));
+          final column = tester.getRect(find.byType(ListView));
+          expect(band.left, column.left);
+          expect(band.width, column.width);
+          if (phone) {
+            expect(avatar.size, const Size.square(88));
+            expect(avatar.center.dy, band.bottom);
+          }
+          expect(
+            find.widgetWithText(OutlinedButton, 'Change photo'),
+            phone ? findsNothing : findsOneWidget,
+          );
+        },
+      );
     }
 
     testWidgets('Save sends the edit at every width', (tester) async {
@@ -932,8 +945,10 @@ void main() {
       }
     });
 
-    testWidgets('"How others see you" opens at every width', (tester) async {
-      for (final width in _looks.values) {
+    testWidgets('"How others see you" opens on tablet and desktop', (
+      tester,
+    ) async {
+      for (final width in [_tablet, _desktop]) {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, size: Size(width, 900));
         await tester.tap(find.byTooltip(kEditProfilePreviewTitle));

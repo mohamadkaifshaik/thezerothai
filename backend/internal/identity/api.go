@@ -39,6 +39,7 @@ type Profile struct {
 	HandleLower          string
 	DisplayName          string
 	Bio                  string
+	ProfileStatus        string
 	AvatarURL            string
 	AvatarThumbURL       string
 	IsPrivate            bool
@@ -214,6 +215,7 @@ type UpdateProfileParams struct {
 	IdempotencyKey string
 	DisplayName    *string
 	Bio            *string
+	ProfileStatus  *string
 	// AvatarMediaID: "" removes the avatar; non-empty must reference a READY, caller-owned AVATAR media
 	// item (WithAvatarResolver). Without a resolver, or with FEATURE_MEDIA off for the caller, a non-empty
 	// value is rejected with ERROR_REASON_MEDIA_NOT_READY.

@@ -101,7 +101,9 @@ void main() {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
       expectNoOverflow(tester);
-      expect(find.textContaining("haven't created any Lists"), findsOneWidget);
+      final empty = find.textContaining("haven't created any Lists");
+      if (env.size.width < 600) await tester.scrollUntilVisible(empty, 160);
+      expect(empty, findsOneWidget);
       // 40dp on desktop platforms: the theme uses adaptivePlatformDensity
       // (observation O3, not a Lists defect).
       expect(
@@ -144,11 +146,17 @@ void main() {
       final create = find.byTooltip(RegExp('You have 20 Lists'));
       expect(create, findsOneWidget);
       expect(
-        tester
-            .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.playlist_add),
-            )
-            .onPressed,
+        env.size.width < 600
+            ? tester
+                  .widget<FilledButton>(
+                    find.widgetWithText(FilledButton, 'New List'),
+                  )
+                  .onPressed
+            : tester
+                  .widget<IconButton>(
+                    find.widgetWithIcon(IconButton, Icons.playlist_add),
+                  )
+                  .onPressed,
         isNull,
       );
     }, textScales: kMatrixTextScalesLarge);
@@ -157,7 +165,12 @@ void main() {
         'Cancel fit; the keyboard does not hide Save', (tester, env) async {
       listCall().thenAnswer((_) async => const ListsPage(lists: []));
       await openLists(tester, env);
-      await tester.tap(find.byTooltip('Create a new List'));
+      final create = find.byTooltip('Create a new List');
+      if (env.size.width < 600) {
+        await tester.scrollUntilVisible(create, 160);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(create);
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
       expect(find.text('Create a List'), findsOneWidget);
@@ -192,7 +205,14 @@ void main() {
         ),
       );
       await openLists(tester, env);
-      await tester.tap(find.byTooltip('Edit ${_names[2]}'));
+      if (env.size.width < 600) {
+        final row = find.text(_names[2]);
+        await tester.scrollUntilVisible(row, 160);
+        await tester.pumpAndSettle();
+        await tester.longPress(row);
+      } else {
+        await tester.tap(find.byTooltip('Edit ${_names[2]}'));
+      }
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
       await tester.ensureVisible(find.text('Delete List'));

@@ -10,6 +10,7 @@ import '../../domain/beacon_labels.dart';
 import '../beacon_icons.dart';
 import 'area_label.dart';
 import 'beacon_status_pill.dart';
+import 'my_plans_phone_card.dart';
 import 'plans_phone_card.dart';
 import 'quick_join.dart';
 
@@ -51,6 +52,9 @@ class BeaconRow extends StatelessWidget {
     this.proximity,
     this.phoneScope,
     this.onJoined,
+    this.past = false,
+    this.requestCountRevision = 0,
+    this.onRequests,
   }) : assert(phoneScope == null || onJoined != null);
 
   final pb.BeaconView view;
@@ -60,6 +64,9 @@ class BeaconRow extends StatelessWidget {
   final bool compact;
   final String? phoneScope;
   final VoidCallback? onJoined;
+  final bool past;
+  final int requestCountRevision;
+  final VoidCallback? onRequests;
 
   /// Where the plan's area sits relative to the area asked for (Explore
   /// Nearby rows): the area line reads "In your area", "Nearby: AREA" or
@@ -100,6 +107,17 @@ class BeaconRow extends StatelessWidget {
       child: child,
     );
     if (dense) return spokenAs(_dense(context, badge, when));
+    if (compact && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+      return MyPlansPhoneCard(
+        view: view,
+        viewerBadge: badge,
+        semanticLabel: spoken,
+        past: past,
+        requestCountRevision: requestCountRevision,
+        onOpen: onTap,
+        onRequests: onRequests,
+      );
+    }
     if (phoneScope case final scope?) {
       return PlansPhoneCard(
         view: view,
@@ -180,11 +198,9 @@ class BeaconRow extends StatelessWidget {
     required bool quickJoin,
   }) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final radius = BorderRadius.circular(
-      phone && compact ? 20 : AppRadius.card,
-    );
+    final radius = BorderRadius.circular(AppRadius.card);
     final gutter = phone
-        ? (compact ? AppSpacing.md : AppPlansLayout.phoneGutter)
+        ? AppPlansLayout.phoneGutter
         : AppPlansLayout.wideGutter;
     final cardPad = phone
         ? AppPlansLayout.phoneCardPad
@@ -202,8 +218,7 @@ class BeaconRow extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.all(compact ? AppSpacing.md : cardPad),
                 child: switch ((phone, compact)) {
-                  (true, true) => _phoneCompactBody(context, badge),
-                  (true, false) => _phoneBody(context, badge),
+                  (true, _) => _phoneBody(context, badge),
                   (false, true) => _compactBody(context, badge, when),
                   (false, false) => _cardBody(context, badge, when),
                 },
@@ -239,9 +254,7 @@ class BeaconRow extends StatelessWidget {
         ),
         child: phone
             ? Material(
-                color: compact
-                    ? colors.surfaceContainerLowest
-                    : colors.surfaceContainer,
+                color: colors.surfaceContainer,
                 shape: RoundedRectangleBorder(
                   borderRadius: radius,
                   side: BorderSide(color: colors.outlineVariant),
@@ -253,24 +266,20 @@ class BeaconRow extends StatelessWidget {
     );
   }
 
-  Widget _dateTile(
-    BuildContext context,
-    DateTime start, {
-    bool compact = false,
-  }) {
+  Widget _dateTile(BuildContext context, DateTime start) {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toString();
     return Container(
-      constraints: BoxConstraints(
-        minWidth: compact ? 52 : AppPlansLayout.dateTileWidth,
-        minHeight: compact ? 56 : AppPlansLayout.dateTileHeight,
+      constraints: const BoxConstraints(
+        minWidth: AppPlansLayout.dateTileWidth,
+        minHeight: AppPlansLayout.dateTileHeight,
       ),
       padding: const EdgeInsets.all(AppSpacing.xs),
       decoration: BoxDecoration(
         color: theme.brightness == Brightness.dark
             ? AppPalette.drawerTileTealDark
             : AppPalette.drawerTileTeal,
-        borderRadius: BorderRadius.circular(compact ? 14 : AppRadius.card),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -300,45 +309,6 @@ class BeaconRow extends StatelessWidget {
     );
     final venue = view.beacon.venue;
     return venue.isEmpty ? time : '$time · $venue';
-  }
-
-  Widget _phoneCompactBody(BuildContext context, String? badge) {
-    final theme = Theme.of(context);
-    final b = view.beacon;
-    final start = b.startAt.toDateTime().toLocal();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _dateTile(context, start, compact: true),
-        const SizedBox(width: AppSpacing.smd),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(b.title, style: AppTextStyles.dzButtonS(theme)),
-              const SizedBox(height: 2),
-              Text(
-                _phoneWhen(context, start),
-                style: AppTextStyles.dzMeta(theme),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  if (badge != null)
-                    AppStatusPill(label: badge, tone: AppStatusTone.info),
-                  if (b.status != pb.BeaconStatus.BEACON_STATUS_OPEN)
-                    BeaconStatusPill(status: b.status),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        const Icon(Icons.chevron_right, size: 18),
-      ],
-    );
   }
 
   Widget _phoneBody(BuildContext context, String? badge) {

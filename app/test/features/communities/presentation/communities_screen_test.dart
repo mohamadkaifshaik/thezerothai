@@ -4,6 +4,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
+import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/geometry.dart';
+import '../../../support/communities_tablet_rig.dart' show showExploreTab;
 import '../../../support/theme_harness.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
@@ -58,15 +60,6 @@ void main() {
     ).thenAnswer((_) async => CommunitiesPage(communities: all));
   }
 
-  /// R10 (F23): Explore is the second tab on phones.
-  Future<void> showExplore(WidgetTester tester) async {
-    // R10 review item 3: the tab bar may scroll; bring the tab into view.
-    await tester.ensureVisible(find.text('Explore'));
-    await tester.pump();
-    await tester.tap(find.text('Explore'));
-    await tester.pumpAndSettle();
-  }
-
   Future<void> open(WidgetTester tester, {MatrixEnv? env}) => pumpThemed(
     tester,
     RepositoryProvider<CommunitiesRepository>.value(
@@ -102,16 +95,23 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Communities'), findsOneWidget);
-      expect(find.text('My communities'), findsOneWidget);
-      expect(find.text('Explore'), findsOneWidget);
-      expect(find.text('Owner'), findsOneWidget);
-      expect(find.text('1 member'), findsOneWidget);
-      // The inert "Joined" pill is part of the row's one spoken label.
+      final phone = env.size.width < AppBreakpoints.mobile;
       expect(
-        find.bySemanticsLabel(RegExp(r'^Mine, 1 member, Owner\nJoined Mine$')),
+        find.text(phone ? 'MY COMMUNITIES' : 'My communities'),
         findsOneWidget,
       );
-      await showExplore(tester);
+      expect(find.text(phone ? 'EXPLORE' : 'Explore'), findsOneWidget);
+      expect(find.text('1 member'), findsOneWidget);
+      if (!phone) {
+        expect(find.text('Owner'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            RegExp(r'^Mine, 1 member, Owner\nJoined Mine$'),
+          ),
+          findsOneWidget,
+        );
+      }
+      await showExploreTab(tester);
       expectNoOverflow(tester);
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Banned'), findsOneWidget);
@@ -146,18 +146,64 @@ void main() {
     ).called(1);
   });
 
+  testWidgets('phone topic and search filter the loaded communities', (
+    tester,
+  ) async {
+    stubMine([_community(1, name: 'Chess club')]);
+    stubDirectory([
+      _community(2, name: 'Bengaluru Runners'),
+      _community(3, name: 'Flutter India'),
+    ]);
+    await open(tester);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Chess club'), findsOneWidget);
+    expect(find.text('Bengaluru Runners'), findsOneWidget);
+    expect(find.text('Flutter India'), findsOneWidget);
+
+    await tester.tap(find.text('Tech'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chess club'), findsOneWidget);
+    expect(find.text('Bengaluru Runners'), findsNothing);
+    expect(find.text('Flutter India'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Search communities'));
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(search, 'runners');
+    await tester.pumpAndSettle();
+    expect(find.text('Flutter India'), findsNothing);
+
+    await tester.tap(find.text('For you'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chess club'), findsNothing);
+    expect(find.text('Bengaluru Runners'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(search, findsNothing);
+    expect(find.text('Chess club'), findsOneWidget);
+    expect(find.text('Flutter India'), findsOneWidget);
+
+    verify(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+      ),
+    ).called(1);
+  });
+
   testWidgets('can_create false: no Create entry', (tester) async {
     stubMine([]);
     stubDirectory([]);
     await open(tester);
-    expect(find.byTooltip('Create a community'), findsNothing);
+    expect(find.byType(CreateCommunityCard), findsNothing);
   });
 
   testWidgets('can_create true: the Create entry shows', (tester) async {
     stubMine([], canCreate: true);
     stubDirectory([]);
     await open(tester);
-    expect(find.byTooltip('Create a community'), findsOneWidget);
+    expect(find.byType(CreateCommunityCard), findsOneWidget);
   });
 
   testWidgets('empty sections show a sentence each', (tester) async {
@@ -168,7 +214,7 @@ void main() {
       find.textContaining("haven't joined any Communities"),
       findsOneWidget,
     );
-    await showExplore(tester);
+    await showExploreTab(tester);
     expect(find.text('No Communities to explore yet.'), findsOneWidget);
   });
 
@@ -199,9 +245,8 @@ void main() {
     );
     await tester.pump();
     expect(find.bySemanticsLabel('Loading your Communities'), findsOneWidget);
-    // R10 review item 3: the tab bar may scroll; bring the tab into view.
-    await tester.ensureVisible(find.text('Explore'));
-    await tester.pump();
+    // The default test view is wide, so switch tabs without settling the
+    // skeleton animations.
     await tester.tap(find.text('Explore'));
     await tester.pump();
     expect(
@@ -231,7 +276,7 @@ void main() {
     await open(tester);
 
     expect(find.text('Mine'), findsOneWidget);
-    await showExplore(tester);
+    await showExploreTab(tester);
     expect(find.text('Found'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
@@ -251,7 +296,7 @@ void main() {
       ),
     ).thenAnswer((_) => answer.future);
     await open(tester);
-    await showExplore(tester);
+    await showExploreTab(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pump();
@@ -277,11 +322,12 @@ void main() {
       (_) async => _community(2, role: pb.CommunityRole.COMMUNITY_ROLE_MEMBER),
     );
     await open(tester);
-    await showExplore(tester);
+    await showExploreTab(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();
     expect(find.text('Joined'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mine-c2')), findsOneWidget);
   });
 
   testWidgets('a Join refused as banned says so', (tester) async {
@@ -294,7 +340,7 @@ void main() {
       ),
     ).thenThrow(CommunityForbiddenException(CommunityForbiddenReason.banned));
     await open(tester);
-    await showExplore(tester);
+    await showExploreTab(tester);
 
     await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();

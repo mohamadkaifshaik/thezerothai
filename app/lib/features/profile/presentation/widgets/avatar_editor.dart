@@ -17,9 +17,10 @@ class AvatarEditor extends StatelessWidget {
     this.onChange,
     this.busy = false,
     this.preparing = false,
+    this.phoneArtboard = false,
   });
 
-  /// The current (saved) avatar URL; empty shows the person icon.
+  /// The current (saved) avatar URL; empty shows the layout's fallback.
   final String url;
 
   /// The new, unsaved photo, if any.
@@ -33,13 +34,37 @@ class AvatarEditor extends StatelessWidget {
 
   /// The photo is being resized: also shows a spinner over the avatar.
   final bool preparing;
+  final bool phoneArtboard;
 
   static const double radius = AppSpacing.xl + AppSpacing.sm;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final avatar = AppAvatar(url: url, radius: radius, bytes: previewBytes);
+    final canvas = Theme.of(context).brightness == Brightness.light
+        ? AppThread.canvas
+        : Theme.of(context).scaffoldBackgroundColor;
+    final avatar = phoneArtboard && url.isEmpty && previewBytes == null
+        ? const CircleAvatar(
+            radius: 40,
+            backgroundColor: AppPalette.navyDeep,
+            child: Text(
+              'D0',
+              style: TextStyle(
+                fontFamily: AppFonts.body,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                fontStyle: FontStyle.italic,
+                color: AppPalette.white,
+              ),
+            ),
+          )
+        : AppAvatar(
+            url: url,
+            radius: phoneArtboard ? 40 : radius,
+            bytes: previewBytes,
+          );
+    final photo = Opacity(opacity: busy ? 0.5 : 1, child: avatar);
     final editable = onChange != null;
     final size = radius * 2;
 
@@ -50,16 +75,27 @@ class AvatarEditor extends StatelessWidget {
       enabled: editable ? !busy : null,
       excludeSemantics: true,
       onTap: editable && !busy ? onChange : null,
-      child: SizedBox(
-        width: size + AppSpacing.sm,
-        height: size + AppSpacing.sm,
+      child: SizedBox.square(
+        dimension: phoneArtboard ? 88 : size + AppSpacing.sm,
         child: InkResponse(
           onTap: editable && !busy ? onChange : null,
           radius: radius,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Opacity(opacity: busy ? 0.5 : 1, child: avatar),
+              if (phoneArtboard)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: canvas,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: photo,
+                  ),
+                )
+              else
+                photo,
               if (preparing)
                 const SizedBox.square(
                   dimension: AppIconSize.lg,
@@ -67,21 +103,35 @@ class AvatarEditor extends StatelessWidget {
                 ),
               if (editable)
                 PositionedDirectional(
-                  end: 0,
-                  bottom: 0,
+                  end: phoneArtboard ? 2 : 0,
+                  bottom: phoneArtboard ? 2 : 0,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainerHigh,
+                      color: phoneArtboard
+                          ? AppPalette.tealElectric
+                          : colors.surfaceContainerHigh,
                       shape: BoxShape.circle,
-                      border: Border.all(color: colors.outlineVariant),
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(AppSpacing.xs),
-                      child: Icon(
-                        Icons.photo_camera_outlined,
-                        size: AppIconSize.md,
+                      border: Border.all(
+                        color: phoneArtboard ? canvas : colors.outlineVariant,
+                        width: phoneArtboard ? 3 : 1,
                       ),
                     ),
+                    child: phoneArtboard
+                        ? const SizedBox.square(
+                            dimension: 38,
+                            child: Icon(
+                              Icons.photo_camera_outlined,
+                              size: 15,
+                              color: AppPalette.navy,
+                            ),
+                          )
+                        : const Padding(
+                            padding: EdgeInsets.all(AppSpacing.xs),
+                            child: Icon(
+                              Icons.photo_camera_outlined,
+                              size: AppIconSize.md,
+                            ),
+                          ),
                   ),
                 ),
             ],

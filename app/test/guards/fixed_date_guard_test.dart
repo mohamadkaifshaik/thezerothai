@@ -36,6 +36,8 @@ const Map<String, String> _allowlist = {
   'features/account/presentation/delete_account_screen_test.dart':
       'DateTime(2026) is only the mocked deleteAccount result; nothing in '
       'the delete flow compares it with DateTime.now()',
+  'features/articles/presentation/articles_screen_test.dart':
+      'the reader formats the published date as an absolute calendar label',
   'features/engagement/domain/impression_tracker_test.dart':
       'the tracker gets now: () => clock; every comparison is between fixed '
       'values',

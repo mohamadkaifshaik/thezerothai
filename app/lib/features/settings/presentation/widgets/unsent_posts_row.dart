@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../posts/data/drafts_repository.dart';
+import '../../../posts/data/unsent_posts_store.dart';
+import '../../../posts/presentation/bloc/post_sender.dart';
 import '../../../posts/presentation/bloc/unsent_posts_cubit.dart';
 import '../../../posts/presentation/widgets/draft_dialogs.dart';
 
@@ -12,6 +17,31 @@ const kUnsentPostsRowTitle = 'Delete unsent posts on this device';
 const kUnsentPostsDeleted = 'Unsent posts deleted from this device.';
 const kUnsentPostsDeleteFailed =
     "Couldn't delete your unsent posts. Try again.";
+
+class UnsentPostsScope extends StatelessWidget {
+  const UnsentPostsScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final drafts = context.read<DraftsRepository?>();
+    final uid = context.select((AuthBloc bloc) => bloc.state.user?.uid);
+    if (drafts == null || uid == null || uid.isEmpty) return child;
+    return BlocProvider<UnsentPostsCubit>(
+      key: ValueKey(uid),
+      lazy: false,
+      create: (context) => UnsentPostsCubit(
+        repository: drafts,
+        uid: uid,
+        photos: context.read<UnsentPostsStore?>(),
+        deleteStored: context.read<PostSender?>()?.deleteUnsentPosts,
+        onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+      ),
+      child: child,
+    );
+  }
+}
 
 /// "Delete unsent posts on this device" (security L-5): the way to
 /// remove the account's drafts when the `drafts` flag is off and `/drafts`
@@ -31,23 +61,29 @@ class UnsentPostsRow extends StatelessWidget {
     title: kUnsentPostsRowTitle,
     subtitle: count == 1 ? '1 unsent post' : '$count unsent posts',
     showChevron: false,
-    onTap: () => _delete(context),
+    onTap: () => confirmDeleteUnsentPosts(context),
   );
+}
 
-  Future<void> _delete(BuildContext context) async {
-    final cubit = context.read<UnsentPostsCubit>();
-    final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDiscardDraftsDialog(context, count: count);
-    if (!confirmed) return;
-    final deleted = await cubit.deleteAll();
+Future<void> confirmDeleteUnsentPosts(BuildContext context) async {
+  final cubit = context.read<UnsentPostsCubit?>();
+  final messenger = ScaffoldMessenger.of(context);
+  final count = cubit?.state ?? 0;
+  if (cubit == null || count == 0) {
     messenger
       ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            deleted ? kUnsentPostsDeleted : kUnsentPostsDeleteFailed,
-          ),
-        ),
-      );
+      ..showSnackBar(const SnackBar(content: Text('No unsent posts')));
+    return;
   }
+  final confirmed = await showDiscardDraftsDialog(context, count: count);
+  if (!confirmed || !context.mounted || cubit.isClosed) return;
+  final deleted = await cubit.deleteAll();
+  if (!context.mounted) return;
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(deleted ? kUnsentPostsDeleted : kUnsentPostsDeleteFailed),
+      ),
+    );
 }

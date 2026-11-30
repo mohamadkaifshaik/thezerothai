@@ -22,6 +22,7 @@ class EditProfileState {
   const EditProfileState({
     required this.displayName,
     required this.bio,
+    this.profileStatus = '',
     this.location = '',
     this.website = '',
     this.extrasEnabled = false,
@@ -43,6 +44,7 @@ class EditProfileState {
 
   final String displayName;
   final String bio;
+  final String profileStatus;
 
   /// The location and website as typed (not yet trimmed).
   final String location;
@@ -115,14 +117,17 @@ class EditProfileState {
 
   /// Code points left in the location after trim and NFC (negative when over).
   int get locationRemainingChars => locationRemaining(location);
-  int get websiteRemainingChars => websiteRemaining(website);
+  int get websiteRemainingChars =>
+      websiteRemaining(normalizeEditedProfileWebsite(website));
 
   LocationIssue? get locationProblem => locationIssue(location);
-  WebsiteIssue? get websiteProblem => websiteIssue(website);
+  WebsiteIssue? get websiteProblem =>
+      websiteIssue(normalizeEditedProfileWebsite(website));
 
   EditProfileState copyWith({
     String? displayName,
     String? bio,
+    String? profileStatus,
     String? location,
     String? website,
     bool? extrasEnabled,
@@ -145,6 +150,7 @@ class EditProfileState {
   }) => EditProfileState(
     displayName: displayName ?? this.displayName,
     bio: bio ?? this.bio,
+    profileStatus: profileStatus ?? this.profileStatus,
     location: location ?? this.location,
     website: website ?? this.website,
     extrasEnabled: extrasEnabled ?? this.extrasEnabled,
@@ -210,6 +216,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
          EditProfileState(
            displayName: initial.displayName,
            bio: initial.bio,
+           profileStatus: initial.profileStatus,
            location: initial.location,
            website: initial.website,
            extrasEnabled: extrasEnabled,
@@ -252,6 +259,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   // What is sent: trimmed, then NFC, as the server stores it.
   String get _name => normalizeDisplayName(state.displayName);
   String get _bio => normalizeBio(state.bio);
+  String get _profileStatus => normalizeProfileStatus(state.profileStatus);
 
   bool get isNameChanged => _name != _initial.displayName;
   bool get isBioChanged => _bio != _initial.bio;
@@ -261,12 +269,14 @@ class EditProfileCubit extends Cubit<EditProfileState> {
       ? normalizeProfileLocation(state.location) != _initial.location
       : state.locationRemoved && hasSavedLocation;
   bool get isWebsiteChanged => state.extrasEnabled
-      ? normalizeProfileWebsite(state.website) != _initial.website
+      ? normalizeEditedProfileWebsite(state.website) !=
+            normalizeEditedProfileWebsite(_initial.website)
       : state.websiteRemoved && hasSavedWebsite;
 
   bool get hasChanges =>
       isNameChanged ||
       isBioChanged ||
+      _profileStatus != _initial.profileStatus ||
       isAvatarChanged ||
       isLocationChanged ||
       isWebsiteChanged;
@@ -274,6 +284,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   bool get _valid =>
       state.displayNameProblem == null &&
       state.bioProblem == null &&
+      profileStatusError(state.profileStatus) == null &&
       (!state.extrasEnabled ||
           (state.locationProblem == null &&
               state.websiteProblem == null &&
@@ -281,12 +292,14 @@ class EditProfileCubit extends Cubit<EditProfileState> {
               !state.websiteRejected));
 
   /// Save is offered only for a valid, changed, idle form.
-  bool get canSave =>
+  bool get canSave => canSubmit && hasChanges;
+
+  /// The phone header also lets a valid, unchanged form close via Save.
+  bool get canSubmit =>
       !state.isSaving &&
       state.status != EditProfileStatus.saved &&
       !state.isPreparingAvatar &&
-      _valid &&
-      hasChanges;
+      _valid;
 
   /// Opens the picker and prepares the chosen photo for upload (resize,
   /// compress and strip metadata on the device). Nothing is sent until
@@ -412,6 +425,11 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     );
   }
 
+  void profileStatusChanged(String value) {
+    if (state.isSaving) return;
+    emit(state.copyWith(profileStatus: value, clearError: true));
+  }
+
   void websiteChanged(String value) {
     if (state.isSaving || !state.extrasEnabled) return;
     emit(
@@ -428,6 +446,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     if (!canSave) return;
     final name = isNameChanged ? _name : null;
     final bio = isBioChanged ? _bio : null;
+    final profileStatus = _profileStatus != _initial.profileStatus
+        ? _profileStatus
+        : null;
     // A typed value is read only while the extras are on. Without them the
     // only change the getters report is a removal, and a removal is "": an
     // account outside the cohort never has a non-empty location or website in
@@ -438,7 +459,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         ? (extras ? normalizeProfileLocation(state.location) : '')
         : null;
     final website = isWebsiteChanged
-        ? (extras ? normalizeProfileWebsite(state.website) : '')
+        ? (extras ? normalizeEditedProfileWebsite(state.website) : '')
         : null;
     emit(state.copyWith(status: EditProfileStatus.saving, clearError: true));
     // The picture being uploaded when a step fails, so the error is worded
@@ -460,12 +481,20 @@ class EditProfileCubit extends Cubit<EditProfileState> {
       // The key covers every field sent, the media id included: a different
       // photo is a different request body (the server answers
       // IDEMPOTENCY_KEY_REUSED), and JSON tells an absent field from "".
-      final intent = jsonEncode([name, bio, avatarId, location, website]);
+      final intent = jsonEncode([
+        name,
+        bio,
+        profileStatus,
+        avatarId,
+        location,
+        website,
+      ]);
       final key = _keys.putIfAbsent(intent, _uuid.v4);
       final profile = await _repository.updateProfile(
         idempotencyKey: key,
         displayName: name,
         bio: bio,
+        profileStatus: profileStatus,
         avatarMediaId: avatarId,
         location: location,
         website: website,

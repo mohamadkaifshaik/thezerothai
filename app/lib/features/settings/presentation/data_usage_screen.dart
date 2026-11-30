@@ -2,16 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../posts/domain/composer_draft.dart';
+import '../../posts/domain/posts_feature_flag.dart';
 import '../domain/data_usage.dart';
 import 'bloc/data_usage_cubit.dart';
 import 'data_usage_messages.dart';
 import 'settings_up.dart';
+import 'widgets/data_usage_phone.dart';
 import 'widgets/settings_choice_row.dart';
+import 'widgets/unsent_posts_row.dart';
 
 /// Settings > Data usage (`/settings/data-usage`): Data saver, High-quality
 /// images and High-quality uploads. Device-level, 0 RPCs; each choice applies
@@ -21,28 +25,30 @@ class DataUsageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+      final draftsEnabled = isFeatureEnabled(context, kFeatureDrafts);
+      final postsEnabled = isFeatureEnabled(context, kFeaturePosts);
+      final phone = DataUsagePhone(
+        onBack: () => context.canPop()
+            ? context.pop()
+            : context.go(AppRouter.settingsPath),
+        onOpenDrafts: draftsEnabled && postsEnabled
+            ? () => context.push<void>(AppRouter.draftsPath)
+            : null,
+      );
+      return draftsEnabled && postsEnabled
+          ? phone
+          : UnsentPostsScope(child: phone);
+    }
     return Scaffold(
-      appBar: phone
-          ? AppTopBar.of(
-              context,
-              style: AppTopBarStyle.back,
-              title: kDataUsageTitle,
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(AppRouter.settingsPath),
-            )
-          : AppBar(
-              // The tablet layout with nothing to pop: up to Display.
-              leading: settingsUpButton(
-                context,
-                settingsUpLocation(AppRouter.dataUsagePath),
-              ),
-              title: const Text(kDataUsageTitle),
-            ),
+      appBar: AppBar(
+        leading: settingsUpButton(
+          context,
+          settingsUpLocation(AppRouter.dataUsagePath),
+        ),
+        title: const Text(kDataUsageTitle),
+      ),
       body: SafeArea(
-        // The floating bar overlays the page: the content scrolls behind it
-        // and ends with the bar's inset.
         bottom: false,
         child: Align(
           alignment: Alignment.topCenter,
@@ -50,7 +56,7 @@ class DataUsageScreen extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: ShellGeometry.readableMaxWidth(context),
             ),
-            child: const DataUsageBody(),
+            child: const _DataUsageWideBody(),
           ),
         ),
       ),
@@ -58,9 +64,8 @@ class DataUsageScreen extends StatelessWidget {
   }
 }
 
-/// The page's content: one group of three rows and the web note.
-class DataUsageBody extends StatelessWidget {
-  const DataUsageBody({super.key});
+class _DataUsageWideBody extends StatelessWidget {
+  const _DataUsageWideBody();
 
   @override
   Widget build(BuildContext context) {
@@ -70,38 +75,23 @@ class DataUsageBody extends StatelessWidget {
     final uploads = context.select((DataUsageCubit c) => c.state.uploads);
     final loaded = context.select((DataUsageCubit c) => c.state.loaded);
     final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final saver = SettingsRow(
       icon: Icons.data_saver_on_outlined,
       title: kDataSaverTitle,
-      subtitle: phone && !dataSaver
-          ? 'Use less mobile data when you need it.'
-          : kDataSaverSubtitle,
+      subtitle: kDataSaverSubtitle,
       subtitleMaxLines: 4,
       toggled: dataSaver,
       onTap: loaded ? () => cubit.setDataSaver(!dataSaver) : null,
     );
     return ListView(
       padding: EdgeInsets.only(
-        left: phone ? AppSpacing.md : 0,
-        right: phone ? AppSpacing.md : 0,
         top: AppSpacing.md,
         bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        if (phone)
-          Theme(
-            data: dataSaver ? appDarkTheme : theme,
-            child: SettingsGroup(
-              style: SettingsGroupStyle.raised,
-              rows: [saver],
-            ),
-          ),
         SettingsGroup(
-          title: phone ? 'Image quality' : null,
-          style: phone ? SettingsGroupStyle.raised : SettingsGroupStyle.plain,
           rows: [
-            if (!phone) saver,
+            saver,
             SettingsChoiceRow<HighQualityImages>(
               icon: Icons.high_quality_outlined,
               title: kHighQualityImagesTitle,

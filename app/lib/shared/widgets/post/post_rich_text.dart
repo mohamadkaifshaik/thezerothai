@@ -16,6 +16,7 @@ class PostRichText extends StatefulWidget {
     this.maxLines,
     this.inlineShowMore = false,
     this.homeReferenceStyle = false,
+    this.highlight,
   });
 
   /// Clamp the text to this many lines with a "Show more" control when it is
@@ -27,6 +28,9 @@ class PostRichText extends StatefulWidget {
   /// with media, where the text stays at two lines and the picture follows.
   final bool inlineShowMore;
   final bool homeReferenceStyle;
+
+  /// In search results, style the portions that match the submitted query.
+  final ({Pattern pattern, Color fill, Color ink})? highlight;
 
   final String text;
   final List<pb.Mention> mentions;
@@ -110,7 +114,7 @@ class _PostRichTextState extends State<PostRichText> {
       decorationColor: accentText,
     );
 
-    final children = <InlineSpan>[
+    final parts = <TextSpan>[
       for (final span in _spans)
         switch (span.kind) {
           PostSpanKind.plain => TextSpan(text: span.text),
@@ -138,6 +142,18 @@ class _PostRichTextState extends State<PostRichText> {
           ),
         },
     ];
+    final highlight = widget.highlight;
+    final children = highlight == null
+        ? parts
+        : [
+            for (final part in parts)
+              ..._highlighted(
+                part,
+                highlight.pattern,
+                highlight.fill,
+                highlight.ink,
+              ),
+          ];
 
     final span = TextSpan(style: widget.style, children: children);
     final limit = _expanded ? null : widget.maxLines;
@@ -214,6 +230,60 @@ class _PostRichTextState extends State<PostRichText> {
         );
       },
     );
+  }
+
+  Iterable<InlineSpan> _highlighted(
+    TextSpan part,
+    Pattern pattern,
+    Color fill,
+    Color ink,
+  ) sync* {
+    final text = part.text!;
+    final matches = pattern.allMatches(text).toList();
+    if (matches.isEmpty) {
+      yield part;
+      return;
+    }
+    final marked = TextStyle(color: ink, fontWeight: FontWeight.w700);
+    TextSpan slice(int start, int end, {TextStyle? style}) => TextSpan(
+      text: text.substring(start, end),
+      style: part.style?.merge(style) ?? style,
+      recognizer: part.recognizer,
+      semanticsLabel: start == 0 && end == text.length
+          ? part.semanticsLabel
+          : null,
+    );
+    var start = 0;
+    for (final hit in matches) {
+      if (hit.start > start) yield slice(start, hit.start);
+      if (part.recognizer != null) {
+        yield slice(
+          hit.start,
+          hit.end,
+          style: marked.copyWith(backgroundColor: fill),
+        );
+      } else {
+        yield WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              hit.group(0)!,
+              textScaler: TextScaler.noScaling,
+              style:
+                  widget.style?.merge(marked).copyWith(height: 1.2) ?? marked,
+            ),
+          ),
+        );
+      }
+      start = hit.end;
+    }
+    if (start < text.length) yield slice(start, text.length);
   }
 
   Widget _homeMoreButton(bool expanded, TextStyle style) {

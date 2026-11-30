@@ -65,7 +65,7 @@ void main() {
   );
 
   forEachThemeAndWidth(
-    'a lister sees 3 faces and the going sentence',
+    'a lister sees 3 faces and the going count',
     (tester, env) async {
       server.public.add(plan(lister: true));
       goers();
@@ -73,8 +73,15 @@ void main() {
       await tester.pumpAndSettle();
       expectNoOverflow(tester);
       expect(find.byKey(const ValueKey('plan-going-faces')), findsOneWidget);
-      expect(find.text('Riya and 3 others are going'), findsOneWidget);
-      expect(find.text('People · 4 going'), findsOneWidget);
+      final phone = env.size.width < 600;
+      expect(
+        find.text('Riya and 3 others are going'),
+        phone ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(phone ? 'Going · 4' : 'People · 4 going'),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('plan-going-faces')),
@@ -102,8 +109,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(server.calls, isNot(contains('people:accepted')));
-    expect(find.byKey(const ValueKey('plan-going-faces')), findsNothing);
-    expect(find.text('People · 4 going'), findsOneWidget);
+    final stack = find.byKey(const ValueKey('plan-going-faces'));
+    expect(stack, findsOneWidget);
+    expect(
+      find.descendant(of: stack, matching: find.byType(AppAvatar)),
+      findsNothing,
+    );
+    expect(find.text('Going · 4'), findsOneWidget);
   });
 
   group('cubit', () {

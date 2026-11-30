@@ -550,6 +550,10 @@ class _ProfileHero extends StatelessWidget {
             if (showFollowsYou) const _FollowsYouChip(onDark: true),
           ],
         ),
+        if (profile.profileStatus.isNotEmpty) ...[
+          SizedBox(height: m.chipGap),
+          AppChip(label: profile.profileStatus, onDark: true),
+        ],
         if (location.isNotEmpty) ...[
           SizedBox(height: m.chipGap),
           AppChip(

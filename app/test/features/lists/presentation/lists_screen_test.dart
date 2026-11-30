@@ -83,16 +83,29 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Lists'), findsOneWidget);
-      expect(find.text('Your Lists'), findsOneWidget);
+      final phone = env.size.width < 600;
+      expect(find.text(phone ? 'YOUR LISTS' : 'Your Lists'), findsOneWidget);
       // The phone mock says "Private" in words; the wide mocks add the lock.
-      expect(find.text('Private · 3 members'), findsOneWidget);
+      final subtitle = find.text(
+        phone ? 'Your List · 3 people · Private' : 'Private · 3 members',
+      );
+      if (phone) await tester.scrollUntilVisible(subtitle, 160);
+      expect(subtitle, findsOneWidget);
       expect(
         find.byIcon(Icons.lock_outline),
         env.size.width < 600 ? findsNothing : findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Mine, 3 members, private'), findsOneWidget);
+      if (!phone) {
+        expect(
+          find.bySemanticsLabel('Mine, 3 members, private'),
+          findsOneWidget,
+        );
+      }
       expect(find.byTooltip('Create a new List'), findsOneWidget);
-      expect(find.byTooltip('Edit Mine'), findsOneWidget);
+      expect(
+        find.byTooltip('Edit Mine'),
+        phone ? findsNothing : findsOneWidget,
+      );
       semantics.dispose();
     },
     textScales: kMatrixTextScalesLarge,
@@ -118,8 +131,8 @@ void main() {
     await open(tester);
 
     expect(find.textContaining("haven't created any Lists"), findsOneWidget);
-    final create = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.playlist_add),
+    final create = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'New List'),
     );
     expect(create.onPressed, isNotNull);
   });
@@ -128,11 +141,11 @@ void main() {
     stubLists([for (var i = 1; i <= 20; i++) _list(i)]);
     await open(tester);
 
-    final create = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.playlist_add),
+    final create = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'New List'),
     );
     expect(create.onPressed, isNull);
-    expect(create.tooltip, contains('Delete one'));
+    expect(find.byTooltip(RegExp('Delete one')), findsOneWidget);
   });
 
   testWidgets('error: friendly message and Retry reloads', (tester) async {
@@ -153,7 +166,7 @@ void main() {
     expect(find.textContaining('No connection'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Your Lists'), findsOneWidget);
+    expect(find.text('YOUR LISTS'), findsOneWidget);
     expect(calls, 2);
   });
 
@@ -293,7 +306,7 @@ void main() {
       ).thenAnswer((_) async {});
       await open(tester);
 
-      await tester.tap(find.byTooltip('Edit Old'));
+      await tester.longPress(find.text('Old'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
       await tester.pump();
@@ -308,9 +321,9 @@ void main() {
           isPrivate: null,
         ),
       ).called(1);
-      expect(find.textContaining('New'), findsOneWidget);
+      expect(find.text('New'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Edit New'));
+      await tester.longPress(find.text('New'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Delete List'));
       await tester.tap(find.text('Delete List'));

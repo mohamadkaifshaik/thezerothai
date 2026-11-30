@@ -211,8 +211,11 @@ class AppRouter {
       '/communities/${Uri.encodeComponent(communityId)}';
   static String communityModerationLogPath(String communityId) =>
       '${communityPath(communityId)}/moderation-log';
-  static String communityMembersPath(String communityId) =>
-      '${communityPath(communityId)}/members';
+  static String communityMembersPath(
+    String communityId, {
+    bool showLog = false,
+  }) =>
+      '${communityPath(communityId)}/members${showLog ? '?tab=moderation-log' : ''}';
   // Plans (beacons). With `beacons` off, `/plans` shows the paused state in
   // the new shell and the pages under it redirect there (ADR-0034 section 4);
   // the legacy chrome redirects all of them Home. `/plans/new` is matched

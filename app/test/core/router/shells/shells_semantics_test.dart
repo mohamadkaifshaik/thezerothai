@@ -57,8 +57,7 @@ _Reading _read(WidgetTester tester, Finder page) {
 
 /// The accessibility contract of the four pages (plan "Non-functional
 /// targets"): a header per page title and group title, static rows read once,
-/// and the only buttons are Back, the pop-up's Close and (when the address is
-/// set) "Email us".
+/// and the expected controls for each page.
 void main() {
   for (final width in kMatrixWidths) {
     final size = Size(width, 1400);
@@ -131,18 +130,15 @@ void main() {
       expect(r.tappable, unorderedEquals(['Back', 'Email us']));
     });
 
-    shellsTest('Calls, $dp: header, Back and the off button', (tester) async {
+    shellsTest('Calls, $dp: headers, Back and the notification toggle', (
+      tester,
+    ) async {
       await pumpShellsApp(tester, location: AppRouter.callsPath, size: size);
       final r = _read(tester, find.byType(CallsScreen));
 
-      expect(
-        r.headers,
-        containsAll([
-          size.width >= AppBreakpoints.mobile ? 'Calls Voice · Video' : 'Calls',
-        ]),
-      );
-      expect(r.buttons, ['Back', 'Not available yet']);
-      expect(r.tappable, ['Back']);
+      expect(r.headers, containsAll(['Calls', 'Calls are on the way.']));
+      expect(r.buttons, ['Back', 'Notify me when it’s ready']);
+      expect(r.tappable, ['Back', 'Notify me when it’s ready']);
     });
 
     shellsTest('Premium pop-up, $dp: title header, cards once, only Close', (

@@ -43,6 +43,13 @@ void main() {
     expect(snap.sinceToken, 's');
     expect(snap.olderPageToken, 'n');
     expect(snap.conversation?.id, 'c1');
+    expect(
+      await db.cachedMessageBytes(),
+      snap.messages.fold<int>(
+        0,
+        (bytes, message) => bytes + message.writeToBuffer().length,
+      ),
+    );
 
     for (final table in [
       'conversation_entries',
@@ -146,6 +153,7 @@ void main() {
       isNull,
     );
     expect(await db.select(db.messageEntries).get(), isEmpty);
+    expect(await db.cachedMessageBytes(), 0);
     expect(await db.select(db.conversationEntries).get(), isEmpty);
     expect(await db.select(db.messagingStateEntries).get(), isEmpty);
     expect(await db.readSetting('theme'), 'dark');

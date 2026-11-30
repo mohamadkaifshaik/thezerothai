@@ -210,7 +210,11 @@ func normalizeLocation(s string) string {
 // U+2029: the header draws a location with no line limit, so one would paint a fake second line, L-2a) or bidi
 // formatting control. "" is a valid clear.
 func locationIssue(normalized string) bool {
-	if !utf8.ValidString(normalized) || utf8.RuneCountInString(normalized) > maxLocationRunes {
+	return shortProfileTextIssue(normalized, maxLocationRunes)
+}
+
+func shortProfileTextIssue(normalized string, limit int) bool {
+	if !utf8.ValidString(normalized) || utf8.RuneCountInString(normalized) > limit {
 		return true
 	}
 	return singleLineIssue(normalized)

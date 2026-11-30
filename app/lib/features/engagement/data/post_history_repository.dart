@@ -59,13 +59,18 @@ class PostHistoryRepository {
   }
 
   /// The post ids [uid] opened, newest first, at most [kBookmarkHistoryCap].
-  Future<List<String>> recentPostIds(String uid) async {
+  Future<List<String>> recentPostIds(String uid) async => [
+    for (final row in await recentOpens(uid)) row.postId,
+  ];
+
+  /// The most recent opens and their timestamps for [uid].
+  Future<List<PostHistoryRow>> recentOpens(String uid) async {
     final rows =
         await (_db.select(_db.postHistoryEntries)
               ..where((t) => t.uid.equals(uid))
               ..orderBy([(t) => OrderingTerm.desc(t.openedAtMs)]))
             .get();
-    return [for (final row in rows.take(kBookmarkHistoryCap)) row.postId];
+    return rows.take(kBookmarkHistoryCap).toList();
   }
 
   /// Removes [postId] from [uid]'s history (a post that no longer loads).

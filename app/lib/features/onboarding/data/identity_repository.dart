@@ -23,6 +23,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   required String idempotencyKey,
   String? displayName,
   String? bio,
+  String? profileStatus,
   String? avatarMediaId,
   String? location,
   String? website,
@@ -35,6 +36,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   if (avatarMediaId != null) request.avatarMediaId = avatarMediaId;
   if (displayName != null) request.displayName = displayName;
   if (bio != null) request.bio = bio;
+  if (profileStatus != null) request.profileStatus = profileStatus;
   if (location != null) request.location = location;
   if (website != null) request.website = website;
   if (pinnedPostId != null) request.pinnedPostId = pinnedPostId;
@@ -242,6 +244,7 @@ class IdentityRepository {
     required String idempotencyKey,
     String? displayName,
     String? bio,
+    String? profileStatus,
     String? avatarMediaId,
     String? location,
     String? website,
@@ -256,6 +259,7 @@ class IdentityRepository {
         idempotencyKey: idempotencyKey,
         displayName: displayName,
         bio: bio,
+        profileStatus: profileStatus,
         avatarMediaId: avatarMediaId,
         location: location,
         website: website,

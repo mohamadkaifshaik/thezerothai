@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,6 +35,16 @@ class _AreaStep extends StatefulWidget {
 }
 
 class _AreaStepState extends State<_AreaStep> {
+  // The artboard's suggestions are real catalogue entries. Resolve by ID so
+  // the catalogue still controls their labels and availability.
+  static const _suggestedIds = [
+    'in.blr.indiranagar',
+    'in.blr.koramangala',
+    'in.blr.hsr-layout',
+    'in.blr.whitefield',
+    'in.blr.jayanagar',
+  ];
+
   AreaRef? selected;
   bool saving = false;
   Future<void> save(AreaRef area) async {
@@ -71,185 +83,430 @@ class _AreaStepState extends State<_AreaStep> {
   Widget build(BuildContext context) {
     final state = context.watch<AreaPickerCubit>().state;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
+    final accent = colors.primary;
+    final outline = colors.outline;
+    final fieldFill = colors.surfaceContainerLowest;
+    final actionFill = dark ? AppPalette.pearl : AppPalette.navy;
+    final actionInk = dark ? AppPalette.navy : AppPalette.white;
     final matches = state.results;
+    final isBrowsing = state.query.trim().isEmpty;
+    final activeById = {for (final entry in matches) entry.ref.id: entry};
+    final suggested = [for (final id in _suggestedIds) ?activeById[id]];
+    final visible = isBrowsing
+        ? (suggested.isEmpty ? matches.take(5) : suggested)
+        : matches.take(30);
     final area =
         selected ??
-        (state.query.isEmpty
-            ? matches.where((e) => e.ref.type == AreaType.area).firstOrNull?.ref
+        (isBrowsing
+            ? (visible
+                          .where((entry) => entry.ref.type == AreaType.area)
+                          .firstOrNull ??
+                      visible.firstOrNull)
+                  ?.ref
             : null);
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: outline),
+    );
+
     return Scaffold(
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                  child: Row(
                     children: [
-                      for (var i = 0; i < 3; i++)
-                        Expanded(
-                          child: Container(
-                            height: 5,
-                            margin: const EdgeInsets.only(right: 6),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                      Expanded(
+                        child: Semantics(
+                          label: 'Step 3 of 3',
+                          child: Row(
+                            spacing: 6,
+                            children: [
+                              for (var i = 0; i < 3; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      color: AppPalette.teal,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                      const Text('3 of 3'),
+                      ),
+                      const SizedBox(width: 12),
+                      ExcludeSemantics(
+                        child: Text(
+                          '3 of 3',
+                          style: _areaText(13, 16, FontWeight.w600, muted),
+                        ),
+                      ),
                     ],
                   ),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        const SizedBox(height: 20),
-                        Text.rich(
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text.rich(
                           TextSpan(
                             text: 'Plans happen ',
                             children: [
                               TextSpan(
-                                text: 'nearby.',
-                                style: TextStyle(
-                                  color: theme.colorScheme.primary,
-                                ),
+                                text: 'nearby',
+                                style: TextStyle(color: accent),
                               ),
+                              const TextSpan(text: '.'),
                             ],
                           ),
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
+                          style: AppTextStyles.dzHeadlineL(theme).copyWith(
+                            fontVariations: const [FontVariation('opsz', 14)],
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Choose an area to see public plans in it and around it.',
-                        ),
-                        const SizedBox(height: 22),
-                        Semantics(
-                          label: 'Illustration of the chosen area',
-                          image: true,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: SizedBox(
-                              height: 190,
-                              child: CustomPaint(
-                                painter: const _AreaIllustration(),
-                                child: Align(
-                                  alignment: Alignment.bottomLeft,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Chip(
-                                      label: Text(
-                                        area?.name ?? 'Choose an area',
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Choose an area to see public plans in it and around it.',
+                        style: _areaText(15, 21, FontWeight.w400, muted),
+                      ),
+                      const SizedBox(height: 18),
+                      _AreaMap(areaName: area?.name ?? 'Choose an area'),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Search an area',
+                        style: _areaText(14, 17, FontWeight.w600, ink),
+                      ),
+                      const SizedBox(height: 6),
+                      Semantics(
+                        label: 'Search an area',
+                        child: TextField(
+                          onChanged: context.read<AreaPickerCubit>().search,
+                          textInputAction: TextInputAction.search,
+                          style: _areaText(16, 20, FontWeight.w400, ink),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            constraints: const BoxConstraints(minHeight: 54),
+                            filled: true,
+                            fillColor: fieldFill,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 17,
+                            ),
+                            border: searchBorder,
+                            enabledBorder: searchBorder,
+                            focusedBorder: searchBorder.copyWith(
+                              borderSide: BorderSide(color: accent, width: 2),
+                            ),
+                            hintText: 'Neighbourhood or city',
+                            hintStyle: _areaText(
+                              16,
+                              20,
+                              FontWeight.w400,
+                              muted,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 39,
+                            ),
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 15,
+                                right: 6,
                               ),
+                              child: _AreaIcon.search(muted),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                      ),
+                      const SizedBox(height: 12),
+                      if (state.load == AreaPickerLoad.loading)
+                        const LinearProgressIndicator()
+                      else if (state.error case final error?)
+                        AppErrorView(
+                          error: error,
+                          onRetry: context.read<AreaPickerCubit>().load,
+                        )
+                      else if (matches.isEmpty)
                         Text(
-                          'Search an area',
-                          style: theme.textTheme.labelLarge,
+                          'No areas found',
+                          style: _areaText(14, 17, FontWeight.w400, muted),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final entry in visible)
+                              _AreaSuggestion(
+                                name: entry.ref.name,
+                                selected: area == entry.ref,
+                                onPressed: saving
+                                    ? null
+                                    : () =>
+                                          setState(() => selected = entry.ref),
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        Semantics(
-                          label: 'Search an area',
-                          child: TextField(
-                            onChanged: context.read<AreaPickerCubit>().search,
-                            decoration: const InputDecoration(
-                              hintText: 'Neighbourhood or city',
-                              prefixIcon: Icon(Icons.search),
-                            ),
-                          ),
+                      const SizedBox(height: 18),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? colors.primaryContainer
+                              : AppThread.highlight,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 12),
-                        if (state.load == AreaPickerLoad.loading)
-                          const LinearProgressIndicator()
-                        else if (state.error case final error?)
-                          AppErrorView(
-                            error: error,
-                            onRetry: context.read<AreaPickerCubit>().load,
-                          )
-                        else if (matches.isEmpty)
-                          const Text('No areas found')
-                        else
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              for (final entry in matches.take(
-                                state.query.isEmpty ? 5 : 30,
-                              ))
-                                ChoiceChip(
-                                  showCheckmark: false,
-                                  selectedColor: theme.colorScheme.onSurface,
-                                  labelStyle: TextStyle(
-                                    color: area == entry.ref
-                                        ? theme.colorScheme.surface
-                                        : theme.colorScheme.onSurface,
-                                  ),
-                                  label: Text(entry.ref.name),
-                                  selected: area == entry.ref,
-                                  onSelected: saving
-                                      ? null
-                                      : (_) => setState(
-                                          () => selected = entry.ref,
-                                        ),
-                                ),
-                            ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                        const SizedBox(height: 22),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(
-                              alpha: 0.10,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Row(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.shield_outlined, size: 18),
-                              SizedBox(width: 10),
+                              _AreaIcon.shield(accent),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   'Dzeroth only uses the area you pick, never your exact location. Change it any time in Settings.',
+                                  style: _areaText(
+                                    13,
+                                    19,
+                                    FontWeight.w400,
+                                    dark
+                                        ? colors.onPrimaryContainer
+                                        : AppPalette.text2,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  FilledButton(
-                    onPressed: area == null || saving ? null : () => save(area),
-                    child: Text(
-                      area == null ? 'See plans' : 'See plans in ${area.name}',
-                    ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: actionFill,
+                          foregroundColor: actionInk,
+                          minimumSize: const Size(0, 54),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard,
+                          shape: const StadiumBorder(),
+                          textStyle: _areaText(16, 20, FontWeight.w700),
+                        ),
+                        onPressed: area == null || saving
+                            ? null
+                            : () => save(area),
+                        child: Text(
+                          area == null
+                              ? 'See plans'
+                              : 'See plans in ${area.name}',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: muted,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard,
+                          textStyle: _areaText(14, 17, FontWeight.w600),
+                        ),
+                        onPressed: saving
+                            ? null
+                            : () => context.go(AppRouter.homePath),
+                        child: const Text('Skip for now'),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: saving
-                        ? null
-                        : () => context.go(AppRouter.homePath),
-                    child: const Text('Skip for now'),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+TextStyle _areaText(
+  double size,
+  double line,
+  FontWeight weight, [
+  Color? color,
+]) => TextStyle(
+  fontFamily: AppFonts.body,
+  fontVariations: const [FontVariation('opsz', 14)],
+  fontSize: size,
+  fontWeight: weight,
+  height: line / size,
+  leadingDistribution: TextLeadingDistribution.even,
+  letterSpacing: 0,
+  color: color,
+);
+
+class _AreaSuggestion extends StatelessWidget {
+  const _AreaSuggestion({
+    required this.name,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String name;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final fill = selected ? colors.secondary : colors.surfaceContainerLowest;
+    final ink = selected
+        ? (colors.brightness == Brightness.light
+              ? AppPalette.white
+              : colors.onSecondary)
+        : colors.onSurface;
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ink,
+          backgroundColor: fill,
+          disabledForegroundColor: ink,
+          disabledBackgroundColor: fill,
+          side: BorderSide(color: selected ? fill : colors.outline),
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          shape: const StadiumBorder(),
+          textStyle: _areaText(14, 17, FontWeight.w600),
+        ),
+        onPressed: onPressed,
+        child: Text(name),
+      ),
+    );
+  }
+}
+
+class _AreaMap extends StatelessWidget {
+  const _AreaMap({required this.areaName});
+
+  final String areaName;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Illustration of the chosen area: $areaName',
+    image: true,
+    excludeSemantics: true,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 190,
+        child: CustomPaint(
+          painter: const _AreaIllustration(),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppPalette.white,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    areaName,
+                    style: _areaText(13, 16, FontWeight.w700, AppPalette.navy),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _AreaIcon extends StatelessWidget {
+  const _AreaIcon.search(this.color) : isSearch = true;
+  const _AreaIcon.shield(this.color) : isSearch = false;
+
+  final Color color;
+  final bool isSearch;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(isSearch ? 18 : 20),
+    painter: _AreaIconPainter(color, isSearch),
+  );
+}
+
+class _AreaIconPainter extends CustomPainter {
+  const _AreaIconPainter(this.color, this.isSearch);
+
+  final Color color;
+  final bool isSearch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    if (isSearch) {
+      canvas.drawCircle(const Offset(11, 11), 7, paint);
+      canvas.drawLine(const Offset(16.5, 16.5), const Offset(20, 20), paint);
+    } else {
+      canvas.drawPath(
+        Path()
+          ..moveTo(12, 3)
+          ..lineTo(20, 6)
+          ..lineTo(20, 12)
+          ..cubicTo(20, 17, 16.5, 20, 12, 21)
+          ..cubicTo(7.5, 20, 4, 17, 4, 12)
+          ..lineTo(4, 6)
+          ..close(),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AreaIconPainter oldDelegate) =>
+      color != oldDelegate.color || isSearch != oldDelegate.isSearch;
 }
 
 class _AreaIllustration extends CustomPainter {
@@ -289,11 +546,11 @@ class _AreaIllustration extends CustomPainter {
       ..color = AppPalette.tealText
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
-    for (var angle = 0.0; angle < 6.28; angle += 11 / 58) {
+    for (var angle = 0.0; angle < math.pi * 2; angle += 11 / 58) {
       canvas.drawArc(
         Rect.fromCircle(center: centre, radius: 58),
         angle,
-        6 / 58,
+        math.min(6 / 58, math.pi * 2 - angle),
         false,
         ring,
       );

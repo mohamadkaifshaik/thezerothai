@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/widgets/primitives/app_back_header.dart';
+import '../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../shared/widgets/primitives/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
@@ -30,7 +31,8 @@ import 'widgets/avatar_editor.dart';
 import 'widgets/edit_profile_preview.dart';
 import 'widgets/profile_cover_band.dart';
 import 'widgets/profile_edit_unavailable.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
+
+part 'widgets/edit_profile_phone.dart';
 
 /// Settings -> Edit profile (`/settings/profile`, only reachable with the
 /// `profile_snapshot` flag on): display name, bio and, with `FEATURE_MEDIA`
@@ -97,8 +99,10 @@ class _EditProfileView extends StatefulWidget {
 class _EditProfileViewState extends State<_EditProfileView> {
   late final TextEditingController _name;
   late final TextEditingController _bio;
+  late final TextEditingController _status;
   late final TextEditingController _location;
   late final TextEditingController _website;
+  identity.Profile? _handleUpdate;
 
   @override
   void initState() {
@@ -106,6 +110,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     final state = context.read<EditProfileCubit>().state;
     _name = TextEditingController(text: state.displayName);
     _bio = TextEditingController(text: state.bio);
+    _status = TextEditingController(text: state.profileStatus);
     _location = TextEditingController(text: state.location);
     _website = TextEditingController(text: state.website);
   }
@@ -114,6 +119,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
   void dispose() {
     _name.dispose();
     _bio.dispose();
+    _status.dispose();
     _location.dispose();
     _website.dispose();
     super.dispose();
@@ -121,7 +127,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
 
   void _leave(BuildContext context, {identity.Profile? saved}) {
     if (context.canPop()) {
-      context.pop(saved);
+      context.pop(saved ?? _handleUpdate);
     } else {
       // Settings, or its Your account category on the tablet layout.
       context.go(settingsLeafExitLocation(context, AppRouter.editProfilePath));
@@ -191,186 +197,132 @@ class _EditProfileViewState extends State<_EditProfileView> {
   void _openPreview(BuildContext context) => showEditProfilePreview(
     context,
     cubit: context.read<EditProfileCubit>(),
-    saved: widget.saved,
+    saved: _handleUpdate ?? widget.saved,
     showPostsCount: featureEnabledSnapshot(context, kFeaturePosts),
   );
+
+  Future<void> _openHandle(BuildContext context) async {
+    final saved = await context.push<identity.Profile>(
+      AppRouter.changeHandlePath,
+      extra: AppRouter.editProfilePath,
+    );
+    if (mounted && saved != null) setState(() => _handleUpdate = saved);
+  }
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<EditProfileCubit>();
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    final pad = wide
-        ? AppExplorePeopleLayout.editPaddingWide
-        : AppExplorePeopleLayout.editPaddingPhone;
     return BlocConsumer<EditProfileCubit, EditProfileState>(
       listener: _onState,
       builder: (context, state) {
-        final websiteHost = websiteHostPreview(state.website);
         final photoBusy = state.isPreparingAvatar || state.isSaving;
+        final avatar = AvatarEditor(
+          url: widget.avatarUrl,
+          previewBytes: state.avatarPreview,
+          busy: photoBusy,
+          preparing: state.isPreparingAvatar,
+          onChange: cubit.canChangeAvatar ? cubit.pickAvatar : null,
+          phoneArtboard: !wide,
+        );
+        final fields = _fields(cubit, state, wide: wide);
         return PopScope(
-          canPop: !cubit.hasChanges || state.status == EditProfileStatus.saved,
+          canPop:
+              state.status == EditProfileStatus.saved ||
+              (!state.isSaving && !cubit.hasChanges && _handleUpdate == null),
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
             // A save in flight cannot be discarded: leaving now would drop
             // the answer (and the profile update it carries) unseen.
             if (cubit.state.isSaving) return;
-            if (await _confirmDiscard(context) && context.mounted) {
+            if ((!cubit.hasChanges || await _confirmDiscard(context)) &&
+                context.mounted) {
               _leave(context);
             }
           },
           child: Scaffold(
+            backgroundColor:
+                !wide && Theme.of(context).brightness == Brightness.light
+                ? AppThread.canvas
+                : null,
             body: SafeArea(
-              // The floating bar overlays the page: the list scrolls behind it
-              // and ends with the bar's inset.
               bottom: false,
               child: AppMainColumn(
+                showVerticalBorders: wide,
                 child: Column(
                   children: [
-                    AppBackHeader(
-                      title: 'Edit profile',
-                      verticalPadding: wide ? AppSpacing.sm : 14,
-                      backTooltip: 'Close',
-                      backIcon: Icons.close,
-                      onBack: state.isSaving ? null : () => _close(context),
-                      actions: [
-                        IconButton(
-                          tooltip: kEditProfilePreviewTitle,
-                          icon: const Icon(Icons.visibility_outlined),
-                          onPressed: state.isSaving
-                              ? null
-                              : () => _openPreview(context),
-                        ),
-                        AppPillButton(
-                          label: 'Save',
-                          compact: !wide,
-                          variant: wide
-                              ? AppButtonVariant.primary
-                              : AppButtonVariant.navy,
-                          singleLine: true,
-                          busy: state.isSaving,
-                          busySemanticsLabel: 'Saving',
-                          onPressed: cubit.canSave ? cubit.save : null,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                    ),
+                    if (wide)
+                      AppBackHeader(
+                        title: 'Edit profile',
+                        backTooltip: 'Close',
+                        backIcon: Icons.close,
+                        onBack: state.isSaving ? null : () => _close(context),
+                        actions: [
+                          IconButton(
+                            tooltip: kEditProfilePreviewTitle,
+                            icon: const Icon(Icons.visibility_outlined),
+                            onPressed: state.isSaving
+                                ? null
+                                : () => _openPreview(context),
+                          ),
+                          AppPillButton(
+                            label: 'Save',
+                            singleLine: true,
+                            busy: state.isSaving,
+                            busySemanticsLabel: 'Saving',
+                            onPressed: cubit.canSave ? cubit.save : null,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                        ],
+                      )
+                    else
+                      _editProfilePhoneHeader(
+                        context,
+                        onClose: state.isSaving ? null : () => _close(context),
+                        onSave: !cubit.canSubmit
+                            ? null
+                            : cubit.hasChanges
+                            ? cubit.save
+                            : () => _leave(context),
+                        saving: state.isSaving,
+                      ),
                     Expanded(
                       child: ListView(
                         padding: EdgeInsets.only(
-                          bottom:
-                              AppSpacing.lg +
-                              MediaQuery.paddingOf(context).bottom,
+                          bottom: 24 + MediaQuery.paddingOf(context).bottom,
                         ),
                         children: [
-                          _PhotoBand(
-                            wide: wide,
-                            avatar: AvatarEditor(
-                              url: widget.avatarUrl,
-                              previewBytes: state.avatarPreview,
-                              busy: photoBusy,
-                              preparing: state.isPreparingAvatar,
+                          if (wide)
+                            _PhotoBand(
+                              avatar: avatar,
                               onChange: cubit.canChangeAvatar
                                   ? cubit.pickAvatar
                                   : null,
-                            ),
-                            onChange: cubit.canChangeAvatar
-                                ? cubit.pickAvatar
-                                : null,
-                            busy: photoBusy,
-                          ),
+                              busy: photoBusy,
+                            )
+                          else
+                            _editProfilePhoneCover(avatar),
                           Padding(
-                            padding: EdgeInsets.symmetric(horizontal: pad),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: wide
+                                  ? AppExplorePeopleLayout.editPaddingWide
+                                  : 16,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                AppLabeledField(
-                                  label: 'Display name',
-                                  controller: _name,
-                                  enabled: !state.isSaving,
-                                  textInputAction: TextInputAction.next,
-                                  textCapitalization: TextCapitalization.words,
-                                  helper:
-                                      'Also updates on your recent posts '
-                                      'shortly. Name changes are limited each '
-                                      'day.',
-                                  helperMaxLines: 3,
-                                  remaining: state.displayNameRemaining,
-                                  error: displayNameFieldError(
-                                    state.displayNameProblem,
-                                  ),
-                                  onChanged: cubit.displayNameChanged,
-                                ),
-                                AppLabeledField(
-                                  label: 'Bio',
-                                  controller: _bio,
-                                  enabled: !state.isSaving,
-                                  minLines: wide ? 3 : 1,
-                                  maxLines: 6,
-                                  keyboardType: TextInputType.multiline,
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  remaining: state.bioRemaining,
-                                  error: bioFieldError(state.bioProblem),
-                                  onChanged: cubit.bioChanged,
-                                ),
-                                if (state.extrasEnabled) ...[
-                                  AppLabeledField(
-                                    label: 'Location',
-                                    controller: _location,
-                                    enabled: !state.isSaving,
-                                    textInputAction: TextInputAction.next,
-                                    textCapitalization:
-                                        TextCapitalization.words,
-                                    remaining: state.locationRemainingChars,
-                                    error: state.locationRejected
-                                        ? kLocationRejectedMessage
-                                        : locationFieldError(
-                                            state.locationProblem,
-                                          ),
-                                    onChanged: cubit.locationChanged,
-                                  ),
-                                  AppLabeledField(
-                                    label: 'Website',
-                                    controller: _website,
-                                    enabled: !state.isSaving,
-                                    keyboardType: TextInputType.url,
-                                    plainText: true,
-                                    textInputAction: TextInputAction.done,
-                                    hint: 'https://example.com',
-                                    helper: websiteHost == null
+                                ...fields,
+                                if (!wide) ...[
+                                  const SizedBox(height: 18),
+                                  _editProfileHandle(
+                                    context,
+                                    (_handleUpdate ?? widget.saved).handle,
+                                    state.isSaving
                                         ? null
-                                        : 'Shows as $websiteHost',
-                                    remaining: state.websiteRemainingChars,
-                                    error: state.websiteRejected
-                                        ? kWebsiteRejectedMessage
-                                        : websiteFieldError(
-                                            state.websiteProblem,
-                                          ),
-                                    onChanged: cubit.websiteChanged,
+                                        : () => _openHandle(context),
                                   ),
-                                ] else ...[
-                                  // No `profile_extras`: a saved location or
-                                  // website is shown as it is, read-only,
-                                  // with Remove (the only change a caller
-                                  // outside the cohort may make to them).
-                                  if (cubit.hasSavedLocation)
-                                    _removableField(
-                                      state,
-                                      controller: _location,
-                                      label: 'Location',
-                                      noun: 'location',
-                                      removed: state.locationRemoved,
-                                      onRemove: cubit.removeLocation,
-                                    ),
-                                  if (cubit.hasSavedWebsite)
-                                    _removableField(
-                                      state,
-                                      controller: _website,
-                                      label: 'Website',
-                                      noun: 'website',
-                                      removed: state.websiteRemoved,
-                                      onRemove: cubit.removeWebsite,
-                                    ),
+                                  const SizedBox(height: 16),
+                                  _editProfileNotice(context),
                                 ],
                               ],
                             ),
@@ -388,23 +340,145 @@ class _EditProfileViewState extends State<_EditProfileView> {
     );
   }
 
+  List<Widget> _fields(
+    EditProfileCubit cubit,
+    EditProfileState state, {
+    required bool wide,
+  }) {
+    final websiteHost = wide
+        ? websiteHostPreview(normalizeEditedProfileWebsite(state.website))
+        : null;
+    final statusError = profileStatusError(state.profileStatus);
+    final location = state.extrasEnabled
+        ? AppLabeledField(
+            key: const ValueKey('edit-location'),
+            label: 'Location',
+            inlineCounterLimit: wide ? null : kMaxLocationLength,
+            controller: _location,
+            enabled: !state.isSaving,
+            hint: wide ? null : 'City or area',
+            textInputAction: wide ? TextInputAction.next : TextInputAction.done,
+            textCapitalization: TextCapitalization.words,
+            remaining: state.locationRemainingChars,
+            error: state.locationRejected
+                ? kLocationRejectedMessage
+                : locationFieldError(state.locationProblem),
+            onChanged: cubit.locationChanged,
+          )
+        : cubit.hasSavedLocation
+        ? _removableField(
+            state,
+            controller: _location,
+            label: 'Location',
+            inlineCounterLimit: wide ? null : kMaxLocationLength,
+            noun: 'location',
+            removed: state.locationRemoved,
+            onRemove: cubit.removeLocation,
+          )
+        : null;
+    final website = state.extrasEnabled
+        ? AppLabeledField(
+            key: const ValueKey('edit-website'),
+            label: 'Website',
+            inlineCounterLimit: wide ? null : kMaxWebsiteLength,
+            controller: _website,
+            enabled: !state.isSaving,
+            keyboardType: TextInputType.url,
+            plainText: true,
+            textInputAction: wide ? TextInputAction.done : TextInputAction.next,
+            hint: wide ? 'https://example.com' : 'https://',
+            helper: websiteHost == null ? null : 'Shows as $websiteHost',
+            remaining: wide || state.websiteProblem != null
+                ? state.websiteRemainingChars
+                : kMaxWebsiteLength - state.website.trim().runes.length,
+            error: state.websiteRejected
+                ? kWebsiteRejectedMessage
+                : websiteFieldError(state.websiteProblem),
+            onChanged: cubit.websiteChanged,
+          )
+        : cubit.hasSavedWebsite
+        ? _removableField(
+            state,
+            controller: _website,
+            label: 'Website',
+            inlineCounterLimit: wide ? null : kMaxWebsiteLength,
+            noun: 'website',
+            removed: state.websiteRemoved,
+            onRemove: cubit.removeWebsite,
+          )
+        : null;
+    return <AppLabeledField>[
+      AppLabeledField(
+        label: 'Display name',
+        inlineCounterLimit: wide ? null : kMaxDisplayNameLength,
+        controller: _name,
+        enabled: !state.isSaving,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.words,
+        hint: wide ? null : 'Your name',
+        helper: !wide
+            ? null
+            : 'Also updates on your recent posts '
+                  'shortly. Name changes are limited each '
+                  'day.',
+        helperMaxLines: 3,
+        remaining: state.displayNameRemaining,
+        error: displayNameFieldError(state.displayNameProblem),
+        onChanged: cubit.displayNameChanged,
+      ),
+      AppLabeledField(
+        label: 'Bio',
+        inlineCounterLimit: wide ? null : kMaxBioLength,
+        controller: _bio,
+        enabled: !state.isSaving,
+        minLines: wide ? 3 : 1,
+        maxLines: 6,
+        hint: wide ? null : 'A line about you',
+        keyboardType: TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        remaining: state.bioRemaining,
+        error: bioFieldError(state.bioProblem),
+        onChanged: cubit.bioChanged,
+      ),
+      AppLabeledField(
+        label: 'Status',
+        inlineCounterLimit: wide ? null : kMaxProfileStatusLength,
+        controller: _status,
+        enabled: !state.isSaving,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.sentences,
+        hint: 'What are you into right now?',
+        helper: 'Shown as a chip under your name.',
+        remaining:
+            kMaxProfileStatusLength -
+            normalizeProfileStatus(state.profileStatus).runes.length,
+        error: statusError,
+        onChanged: cubit.profileStatusChanged,
+      ),
+      if (wide) ...[?location, ?website] else ...[?website, ?location],
+    ];
+  }
+
   /// A saved location or website for a caller without `profile_extras`: the
   /// same field as the editable ones, `readOnly` (not disabled, so the
   /// 48dp close button in it keeps taking taps). After Remove it reads empty
   /// and says the value goes when the form is saved; there is no way to type
   /// a new one. [noun] is lower case, for the button's spoken label ("Remove
   /// location").
-  Widget _removableField(
+  AppLabeledField _removableField(
     EditProfileState state, {
     required TextEditingController controller,
     required String label,
     required String noun,
+    required int? inlineCounterLimit,
     required bool removed,
     required VoidCallback onRemove,
   }) {
     final canRemove = !state.removalRefused;
     return AppLabeledField(
+      key: ValueKey('edit-$noun'),
       label: label,
+      inlineCounterLimit: inlineCounterLimit,
       controller: controller,
       enabled: !state.isSaving,
       readOnly: true,
@@ -425,20 +499,14 @@ class _EditProfileViewState extends State<_EditProfileView> {
   }
 }
 
-/// The flat band with the avatar hanging over its bottom edge (the Edit
-/// profile mocks): an inset rounded card on a phone, a full-width strip from
-/// 600 dp, where "Change photo" also sits beside the avatar. The box is as
-/// tall as the band plus the avatar's lower part, so the avatar is inside it
-/// and takes taps.
+/// The full-width cover and overlapping avatar for wider layouts.
 class _PhotoBand extends StatelessWidget {
   const _PhotoBand({
-    required this.wide,
     required this.avatar,
     required this.onChange,
     required this.busy,
   });
 
-  final bool wide;
   final Widget avatar;
 
   /// Opens the photo picker; null when the photo cannot be changed (media is
@@ -453,57 +521,46 @@ class _PhotoBand extends StatelessWidget {
     // surface-coloured ring round it.
     const disc = AvatarEditor.radius * 2 + AppSpacing.sm + ring * 2;
     const overlap = AppExplorePeopleLayout.editAvatarOverlap;
-    final bandHeight = wide
-        ? AppExplorePeopleLayout.editBandWide
-        : AppExplorePeopleLayout.editBandPhone;
-    final inset = wide
-        ? AppExplorePeopleLayout.editPaddingWide
-        : AppExplorePeopleLayout.editAvatarInsetPhone;
-    final side = wide ? 0.0 : AppExplorePeopleLayout.editPaddingPhone;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(side, wide ? 0 : AppSpacing.md, side, 0),
-      child: SizedBox(
-        height: bandHeight - overlap + disc,
-        child: Stack(
-          children: [
-            SizedBox(
-              height: bandHeight,
-              width: double.infinity,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(wide ? 0 : AppRadius.card),
-                child: const ProfileCoverBand(),
+    const bandHeight = AppExplorePeopleLayout.editBandWide;
+    const inset = AppExplorePeopleLayout.editPaddingWide;
+    return SizedBox(
+      height: bandHeight - overlap + disc,
+      child: Stack(
+        children: [
+          SizedBox(
+            height: bandHeight,
+            width: double.infinity,
+            child: const ProfileCoverBand(),
+          ),
+          PositionedDirectional(
+            top: bandHeight - overlap,
+            start: inset,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(ring),
+                child: avatar,
               ),
             ),
+          ),
+          if (onChange != null)
             PositionedDirectional(
-              top: bandHeight - overlap,
-              start: inset,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  shape: BoxShape.circle,
+              start: inset + disc + AppExplorePeopleLayout.editAvatarGap,
+              bottom: AppSpacing.sm,
+              child: OutlinedButton(
+                // The theme's outlined button spans its parent; this one
+                // is the size of its label.
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, AppSpacing.minTapTarget),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(ring),
-                  child: avatar,
-                ),
+                onPressed: busy ? null : onChange,
+                child: const Text('Change photo'),
               ),
             ),
-            if (wide && onChange != null)
-              PositionedDirectional(
-                start: inset + disc + AppExplorePeopleLayout.editAvatarGap,
-                bottom: AppSpacing.sm,
-                child: OutlinedButton(
-                  // The theme's outlined button spans its parent; this one
-                  // is the size of its label.
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTapTarget),
-                  ),
-                  onPressed: busy ? null : onChange,
-                  child: const Text('Change photo'),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

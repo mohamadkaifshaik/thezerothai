@@ -128,6 +128,7 @@ class PostCard extends StatelessWidget {
     this.threadPosition,
     this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
+    this.listReferenceStyle = false,
     this.postDetailReferenceStyle = false,
     this.replyReferenceStyle = false,
     this.threadReferenceStyle = false,
@@ -137,6 +138,7 @@ class PostCard extends StatelessWidget {
 
   final bool homeReferenceStyle;
   final bool communityReferenceStyle;
+  final bool listReferenceStyle;
   final bool postDetailReferenceStyle;
   final bool replyReferenceStyle;
   final bool threadReferenceStyle;
@@ -232,6 +234,124 @@ class PostCard extends StatelessWidget {
   /// Called with the author's new relationship after Block/Unblock/Mute/
   /// Unmute succeeded (the timeline hides blocked/muted authors, D6).
   final ValueChanged<graph.Relationship>? onRelationshipChanged;
+
+  Widget _listTextRow(
+    BuildContext context,
+    common.AuthorSnapshot author,
+    String displayName,
+    String shortTime,
+    String spokenTime,
+  ) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final ink = light ? AppPalette.navy : theme.colorScheme.onSurface;
+    final muted = light
+        ? AppPalette.mutedOnLight
+        : theme.colorScheme.onSurfaceVariant;
+    final style = TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: 15,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0,
+      color: ink,
+    );
+    const tints = [
+      AppPalette.amberOnLight,
+      AppPalette.navy,
+      AppPalette.avatarViolet,
+      AppPalette.communityAvatarBlue,
+      AppPalette.avatarGreen,
+      AppPalette.avatarMagenta,
+      AppPalette.avatarTeal,
+    ];
+    final handle =
+        author.handle.isNotEmpty && displayName != '@${author.handle}'
+        ? '@${author.handle}'
+        : null;
+    final byline = [?handle, if (shortTime.isNotEmpty) shortTime].join(' · ');
+    final spokenByline = [
+      '',
+      ?handle,
+      if (spokenTime.isNotEmpty) spokenTime,
+    ].join(' ');
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppAvatar(
+            url: author.avatarUrl,
+            name: displayName,
+            fallbackTint:
+                tints[avatarTintIndex(displayName, tintCount: tints.length)],
+            fallbackFontSize: 14,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: displayName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (byline.isNotEmpty)
+                        TextSpan(
+                          text: ' $byline',
+                          style: TextStyle(color: muted),
+                          semanticsLabel: spokenByline,
+                        ),
+                    ],
+                  ),
+                  style: style.copyWith(height: 19 / 15),
+                ),
+                const SizedBox(height: 4),
+                PostRichText(
+                  text: _post.text,
+                  mentions: _post.mentions,
+                  style: style.copyWith(height: 21 / 15),
+                  onOpenLink: (uri) => _openLink(context, uri),
+                  onOpenMention: (userId, handle) =>
+                      _openProfile(context, userId),
+                  hashtagSearch: _searchOn(context),
+                  onHashtagTap:
+                      onHashtagTap ?? (tag) => _openHashtag(context, tag),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return _withImpression(
+      _PostLongPressMenu(
+        child: Stack(
+          children: [
+            row,
+            PositionedDirectional(
+              top: 12,
+              end: 16,
+              child: _PostMenu(
+                post: _post,
+                isOwn: _isOwn,
+                target: _menuTarget(),
+                graphActionsEnabled: graphActionsEnabled,
+                reportsEnabled: reportsEnabled,
+                onDelete: onDelete,
+                onRelationshipChanged: onRelationshipChanged,
+                pinControl: pinControl,
+                moderationControl: moderationControl,
+                longPressOnly: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +451,25 @@ class PostCard extends StatelessWidget {
     // posts and the viewer is the author or an approved follower.
     final protectedAuthor =
         !isRepost && _post.visibility == pb.Visibility.VISIBILITY_FOLLOWERS;
+
+    // The List's compact rows are for standalone text posts. Rich posts keep
+    // their embedded content and any controls that act on it.
+    if (listReferenceStyle &&
+        !protectedAuthor &&
+        !authorGone &&
+        (_post.kind == PostKind.POST_KIND_POST ||
+            _post.kind == PostKind.POST_KIND_UNSPECIFIED) &&
+        _post.replyToPostId.isEmpty &&
+        !_post.hasEmbedded() &&
+        !_post.hasCommunity() &&
+        !_post.hasPoll() &&
+        !_post.hasArticle() &&
+        !_post.hasBeacon() &&
+        media.isEmpty &&
+        links.isEmpty &&
+        text.isNotEmpty) {
+      return _listTextRow(context, author, displayName, shortTime, spokenTime);
+    }
 
     final asFocal = focal && !isRepost;
     // A REPOST given focal keeps the list layout but still shows it all.
@@ -1007,12 +1146,16 @@ class PostCard extends StatelessWidget {
     // The card's bounds hold the compact action row's bleed into the gutter
     // and its actions' 48 dp rings; the host routes taps there to them.
     final pressable = _PostLongPressMenu(child: AppTapAreaHost(child: padded));
+    return _withImpression(pressable, immediate: asFocal);
+  }
+
+  Widget _withImpression(Widget child, {bool immediate = false}) {
     final countedId = impressionTargetId(view);
-    if (countedId == null) return pressable;
+    if (countedId == null) return child;
     return ImpressionDetector(
       postId: countedId,
-      immediate: asFocal,
-      child: pressable,
+      immediate: immediate,
+      child: child,
     );
   }
 }

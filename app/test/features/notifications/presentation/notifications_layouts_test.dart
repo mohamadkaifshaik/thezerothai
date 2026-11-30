@@ -180,7 +180,12 @@ void main() {
         final title = tester.getRect(
           find.descendant(of: screen, matching: find.text('Notifications')),
         );
-        expect(title.center.dx, lessThan(tester.getRect(screen).center.dx));
+        final screenRect = tester.getRect(screen);
+        if (name == 'phone') {
+          expect(title.left - screenRect.left, 64);
+        } else {
+          expect(title.center.dx, lessThan(screenRect.center.dx));
+        }
         // The three tabs of the mock: All, Plans (beacons on), Mentions.
         expect(
           find.descendant(

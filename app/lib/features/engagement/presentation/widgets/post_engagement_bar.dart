@@ -239,7 +239,7 @@ class PostEngagementBar extends StatelessWidget {
         // flag, and only here, where the action row is (so `engagement` too).
         // Flag off: no BookmarksCubit is read at all.
         final actionRow = bookmarksOn && layout != PostActionBarLayout.reply
-            ? _BookmarkBinding(
+            ? PostBookmarkBinding(
                 view: view,
                 target: target,
                 builder: (saved, toggle) =>
@@ -392,8 +392,9 @@ bool _onTopRoute(BuildContext context) =>
 ///
 /// Rebuilds only when the entry of that one target changes. The toast's
 /// "View" action exists only when [BookmarksCubit.viewRoute] is set.
-class _BookmarkBinding extends StatelessWidget {
-  const _BookmarkBinding({
+class PostBookmarkBinding extends StatelessWidget {
+  const PostBookmarkBinding({
+    super.key,
     required this.view,
     required this.target,
     required this.builder,
@@ -441,10 +442,10 @@ class _BookmarkBinding extends StatelessWidget {
           if (!_onTopRoute(context)) return;
           final route = cubit.viewRoute;
           // Captured now: the card may be gone when "View" is tapped.
-          final router = GoRouter.of(context);
+          final router = GoRouter.maybeOf(context);
           // No "View" on the list it points to (it would stack a second one).
           final viewing =
-              router.routeInformationProvider.value.uri.path == route;
+              router?.routeInformationProvider.value.uri.path == route;
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
@@ -454,7 +455,11 @@ class _BookmarkBinding extends StatelessWidget {
                       ? 'Added to Bookmarks'
                       : 'Removed from Bookmarks',
                 ),
-                action: state.notice!.saved && route != null && !viewing
+                action:
+                    state.notice!.saved &&
+                        router != null &&
+                        route != null &&
+                        !viewing
                     ? SnackBarAction(
                         label: 'View',
                         onPressed: () => unawaited(router.push(route)),

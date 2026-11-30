@@ -101,7 +101,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 );
               },
             ),
-        social: SocialSignInButtons(
+        social: ({required phoneSignIn}) => SocialSignInButtons(
+          phoneSignIn: phoneSignIn,
           isSubmitting: state.isSubmitting,
           onGoogleTap: () => bloc.add(const AuthGoogleSignInRequested()),
           onAppleTap: () => bloc.add(const AuthAppleSignInRequested()),

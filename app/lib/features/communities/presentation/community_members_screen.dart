@@ -16,8 +16,8 @@ import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../../shared/format/view_count.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
 import '../../graph/presentation/bloc/user_list_state.dart';
@@ -31,6 +31,8 @@ import '../domain/community_search.dart';
 import 'bloc/community_member_search_cubit.dart';
 import 'bloc/community_moderation_cubit.dart';
 import 'communities_error_messages.dart';
+import 'community_moderation_log_screen.dart';
+import 'widgets/community_directory_phone.dart';
 import 'widgets/community_member_actions.dart';
 import 'widgets/community_row.dart';
 import 'widgets/community_search_field.dart';
@@ -55,8 +57,7 @@ const kMemberSearchInvalidHint =
 const kMemberSearchTooLongHint =
     'Search by handle: up to 15 letters, numbers or underscores.';
 
-/// The tabs of a moderator (F24): Members, Moderators, Banned. Everyone
-/// else sees Members only, with no tab bar.
+/// The member list sources. Wider layouts give each source its own tab.
 enum _Tab { members, moderators, banned }
 
 /// The polite count line over a members search's rows (review item 8).
@@ -137,7 +138,8 @@ class _ModerationLogLink extends StatelessWidget {
 ///
 /// **Moderation.** One `GetCommunity` on open gives the viewer's
 /// `viewer_role` (the only source of authority; if it fails there are simply
-/// no moderator rows). Owner and moderators then get Members / Moderators /
+/// no moderator rows). Owners and moderators get a grouped Members tab and
+/// an inline Moderation log on phones. Wider layouts have Members / Moderators /
 /// Banned tabs (F24; the MODERATORS and BANNED pages are moderator-only,
 /// each loaded when first shown) and a "more" menu per row from
 /// [communityMemberActions]: Ban and Unban, and for the owner Make and Remove
@@ -151,9 +153,14 @@ class _ModerationLogLink extends StatelessWidget {
 /// tab's list while the field holds a search. A FEATURE_DISABLED for the
 /// search (or a server without it) hides the field for this page.
 class CommunityMembersScreen extends StatefulWidget {
-  const CommunityMembersScreen({super.key, required this.communityId});
+  const CommunityMembersScreen({
+    super.key,
+    required this.communityId,
+    this.startOnLog = false,
+  });
 
   final String communityId;
+  final bool startOnLog;
 
   @override
   State<CommunityMembersScreen> createState() => _CommunityMembersScreenState();
@@ -162,7 +169,8 @@ class CommunityMembersScreen extends StatefulWidget {
 class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
   late final CommunitiesRepository _communities = context
       .read<CommunitiesRepository>();
-  late final UserListCubit _joined = UserListCubit(
+  UserListCubit? _joinedCubit;
+  UserListCubit get _joined => _joinedCubit ??= UserListCubit(
     fetchPage: _fetch(pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_JOINED),
   )..loadFirstPage();
   UserListCubit? _moderatorsCubit;
@@ -173,15 +181,22 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
   );
   late final CommunityMemberSearchCubit _search = CommunityMemberSearchCubit(
     search: ({required prefix, required filter}) async {
-      final rows = await _communities.searchMembers(
-        communityId: widget.communityId,
-        prefix: prefix,
-        filter: filter,
-      );
+      Future<List<pb.CommunityMember>> find(pb.CommunityMemberFilter filter) =>
+          _communities.searchMembers(
+            communityId: widget.communityId,
+            prefix: prefix,
+            filter: filter,
+          );
+      final rows = _phone && _viewerRole.canModerate
+          ? (await Future.wait([
+              find(filter),
+              find(pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_BANNED),
+            ])).expand((rows) => rows)
+          : await find(filter);
       for (final m in rows) {
         _roles[m.user.user.userId] = m.memberRole;
       }
-      return rows;
+      return rows.toList();
     },
   );
 
@@ -197,6 +212,9 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
 
   /// The community's name for the header's second line; empty until known.
   String _communityName = '';
+  int? _memberCount;
+  bool _phone = false;
+  late bool _showLog = widget.startOnLog;
 
   _Tab _tab = _Tab.members;
 
@@ -248,6 +266,15 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     _loadViewerRole();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    if (phone == _phone) return;
+    _phone = phone;
+    _search.setScope(_scopeOf(phone ? _Tab.members : _shownTab));
+  }
+
   Future<void> _loadViewerRole() async {
     try {
       final r = await _communities.getCommunity(widget.communityId);
@@ -255,6 +282,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       setState(() {
         _viewerRole = r.community.role;
         _communityName = r.community.name;
+        _memberCount = r.community.memberCount.toInt();
       });
     } on AppException {
       // No role, no moderator rows; the list itself reports its own errors.
@@ -266,7 +294,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     _sideColumn.dispose();
     _searchText.dispose();
     _search.close();
-    _joined.close();
+    _joinedCubit?.close();
     _moderatorsCubit?.close();
     _bannedCubit?.close();
     _moderation.close();
@@ -359,7 +387,10 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         '@$handle is no longer a moderator.',
       ),
     };
-    if (!await _confirm(title: title, body: body, action: button)) return;
+    if (!await _confirm(title: title, body: body, action: button) ||
+        _moderation.state.isBusy(userId)) {
+      return;
+    }
     final leavesList =
         action == CommunityMemberAction.ban ||
         action == CommunityMemberAction.unban;
@@ -378,7 +409,13 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _roles[userId] = result.change!.role);
+    final change = result.change!;
+    setState(() {
+      _roles[userId] = change.role;
+      if (change.community.communityId.isNotEmpty) {
+        _memberCount = change.community.memberCount.toInt();
+      }
+    });
     // The other loaded pages are stale now: a ban or unban moves a person
     // across Members, Moderators and Banned; a role change moves them in or
     // out of Moderators.
@@ -391,19 +428,29 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     if (action == CommunityMemberAction.removeModerator &&
         identical(list, _moderatorsCubit)) {
       list?.removeUser(userId);
+      if (_phone) _joined.insertFirst(item);
     }
+    if (_phone && leavesList && _search.state.active) _search.retry();
     _say(done);
   }
 
   /// The search field. Once the server said the search is off, nothing.
-  Widget _searchField() =>
+  Widget _searchField({bool filled = false}) =>
       BlocBuilder<CommunityMemberSearchCubit, MemberSearchState>(
         bloc: _search,
         buildWhen: (a, b) => a.unavailable != b.unavailable,
         builder: (context, state) => state.unavailable
             ? const SizedBox.shrink()
             : CommunitySearchField(
-                hint: kSearchMembersHint,
+                hint: filled
+                    ? switch (_memberCount) {
+                        null => 'Search members',
+                        1 => 'Search 1 member',
+                        final count =>
+                          'Search ${formatCompactCount(count)} members',
+                      }
+                    : kSearchMembersHint,
+                filled: filled,
                 label: kSearchMembersLabel,
                 helperFor: (text) =>
                     memberSearchInputOf(text) == MemberSearchInput.tooShort
@@ -432,6 +479,21 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       target: role,
       isSelf: userId == viewerUserId,
     );
+    if (_phone && _viewerRole.canModerate) {
+      return BlocBuilder<CommunityModerationCubit, CommunityModerationState>(
+        key: ValueKey(userId),
+        bloc: _moderation,
+        buildWhen: (a, b) => a.isBusy(userId) != b.isBusy(userId),
+        builder: (context, state) => CommunityDirectoryMemberRow(
+          item: item,
+          role: role,
+          isSelf: userId == viewerUserId,
+          actions: actions,
+          busy: state.isBusy(userId),
+          onAction: (action) => _act(action, item, list: list),
+        ),
+      );
+    }
     return UserListRow(
       key: ValueKey(userId),
       item: item,
@@ -554,24 +616,36 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     _Tab tab,
     String? viewerUserId,
   ) {
-    Widget rows(List<pb.CommunityMember> results, String prefix) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _MatchLine(_matchLine(tab, results.length, prefix)),
-        Expanded(
-          child: ListView.builder(
-            key: ValueKey('members-search-${tab.name}'),
-            itemCount: results.length,
-            itemBuilder: (context, i) => _row(
-              context,
-              results[i].user,
-              tab: tab,
-              viewerUserId: viewerUserId,
+    Widget rows(List<pb.CommunityMember> results, String prefix) {
+      if (_phone && _viewerRole.canModerate) {
+        final (staff, members) = _splitRoles(results.map((m) => m.user));
+        return _phoneRows(
+          viewerUserId,
+          staff: staff,
+          members: members,
+          searchPrefix: prefix,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _MatchLine(_matchLine(tab, results.length, prefix)),
+          Expanded(
+            child: ListView.builder(
+              key: ValueKey('members-search-${tab.name}'),
+              itemCount: results.length,
+              itemBuilder: (context, i) => _row(
+                context,
+                results[i].user,
+                tab: tab,
+                viewerUserId: viewerUserId,
+              ),
             ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
+
     switch (state.status) {
       case MemberSearchStatus.local:
         return _list(context, tab, viewerUserId, prefix: state.prefix);
@@ -625,6 +699,224 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     }
   }
 
+  (List<graph.UserListItem>, List<graph.UserListItem>) _splitRoles(
+    Iterable<graph.UserListItem> rows,
+  ) {
+    final staff = <graph.UserListItem>[];
+    final members = <graph.UserListItem>[];
+    for (final row in rows) {
+      final role = _roles[row.user.userId];
+      if (role == CommunityRole.owner) {
+        staff.insert(0, row);
+      } else if (role == CommunityRole.moderator) {
+        staff.add(row);
+      } else {
+        members.add(row);
+      }
+    }
+    return (staff, members);
+  }
+
+  Widget _phoneRows(
+    String? viewerUserId, {
+    required List<graph.UserListItem> staff,
+    required List<graph.UserListItem> members,
+    List<graph.UserListItem> banned = const [],
+    String? searchPrefix,
+    List<UserListCubit> lists = const [],
+  }) {
+    final isSearch = searchPrefix != null;
+    final joined = isSearch ? null : _joined;
+    final moderators = isSearch ? null : _moderators;
+    final bannedList = isSearch ? null : _banned;
+    final rows = [...members, ...banned];
+    final staffLead = staff.isEmpty ? 0 : staff.length + 1;
+    final memberLead = rows.isEmpty ? 0 : rows.length + 1;
+    final lead = isSearch ? 1 : 0;
+    final pending = lists
+        .where((cubit) => cubit.state.hasMore || cubit.state.error != null)
+        .toList();
+    final scroll = RefreshIndicator(
+      onRefresh: () async {
+        if (isSearch) {
+          _search.retry();
+        } else {
+          await Future.wait(lists.map((cubit) => cubit.loadFirstPage()));
+        }
+      },
+      child: ListView.builder(
+        key: ValueKey(
+          isSearch ? 'members-search-members' : 'community-directory-members',
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: lead + staffLead + memberLead + pending.length,
+        itemBuilder: (context, index) {
+          if (isSearch && index == 0) {
+            return _MatchLine(
+              _matchLine(
+                _Tab.members,
+                staff.length + rows.length,
+                searchPrefix,
+              ),
+            );
+          }
+          index -= lead;
+          if (index < staffLead) {
+            return index == 0
+                ? const CommunityDirectoryHeading('MODERATORS')
+                : _row(
+                    context,
+                    staff[index - 1],
+                    tab: _Tab.moderators,
+                    viewerUserId: viewerUserId,
+                    list: moderators,
+                  );
+          }
+          index -= staffLead;
+          if (index < memberLead) {
+            if (index == 0) return const CommunityDirectoryHeading('MEMBERS');
+            final item = rows[index - 1];
+            final banned = _roles[item.user.userId] == CommunityRole.banned;
+            return _row(
+              context,
+              item,
+              tab: banned ? _Tab.banned : _Tab.members,
+              viewerUserId: viewerUserId,
+              list: banned ? bannedList : joined,
+            );
+          }
+          final cubit = pending[index - memberLead];
+          final state = cubit.state;
+          final label = identical(cubit, bannedList)
+              ? 'banned members'
+              : identical(cubit, moderators)
+              ? 'moderators'
+              : 'members';
+          if (state.status == UserListStatus.loadingMore) {
+            return const Center(
+              child: CircularProgressIndicator(strokeWidth: 2),
+            );
+          }
+          return TextButton(
+            onPressed: state.error == null
+                ? cubit.loadMore
+                : cubit.loadFirstPage,
+            child: Text(
+              state.error == null
+                  ? 'Load more $label'
+                  : "Couldn't load $label. Retry",
+            ),
+          );
+        },
+      ),
+    );
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 160) {
+          for (final cubit in pending) {
+            if (cubit.state.status == UserListStatus.ready) cubit.loadMore();
+          }
+        }
+        return false;
+      },
+      child: scroll,
+    );
+  }
+
+  Widget _phoneDirectory(String? viewerUserId) =>
+      BlocBuilder<UserListCubit, UserListState>(
+        bloc: _joined,
+        builder: (context, joined) {
+          if (joined.status == UserListStatus.loading ||
+              joined.error != null && joined.items.isEmpty) {
+            return _list(context, _Tab.members, viewerUserId);
+          }
+          return BlocBuilder<UserListCubit, UserListState>(
+            bloc: _moderators,
+            builder: (context, moderators) =>
+                BlocBuilder<UserListCubit, UserListState>(
+                  bloc: _banned,
+                  builder: (context, banned) {
+                    final (loadedStaff, members) = _splitRoles(joined.items);
+                    final staffIds = {
+                      for (final row in moderators.items) row.user.userId,
+                    };
+                    final staff = [
+                      ...moderators.items.where(
+                        (row) => _roles[row.user.userId]?.canModerate ?? false,
+                      ),
+                      ...loadedStaff.where(
+                        (row) => !staffIds.contains(row.user.userId),
+                      ),
+                    ];
+                    if (staff.isEmpty &&
+                        members.isEmpty &&
+                        banned.items.isEmpty &&
+                        banned.status == UserListStatus.ready &&
+                        moderators.status == UserListStatus.ready) {
+                      return _list(context, _Tab.members, viewerUserId);
+                    }
+                    return _phoneRows(
+                      viewerUserId,
+                      staff: staff,
+                      members: members,
+                      banned: banned.items,
+                      lists: [_joined, _moderators, _banned],
+                    );
+                  },
+                ),
+          );
+        },
+      );
+
+  Widget _phoneBody(String? viewerUserId, {required bool searchOn}) {
+    final moderates = _viewerRole.canModerate;
+    final showLog = moderates && _showLog;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            CommunityDirectoryHeader(
+              name: _communityName.isEmpty ? 'Members' : _communityName,
+              onBack: _back,
+              showTabs: moderates,
+              showLog: showLog,
+              onTabChanged: (log) {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _showLog = log);
+              },
+            ),
+            if (!showLog && searchOn)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: _searchField(filled: true),
+              ),
+            Expanded(
+              child: showLog
+                  ? CommunityModerationLogScreen.embedded(
+                      communityId: widget.communityId,
+                    )
+                  : BlocBuilder<CommunityMemberSearchCubit, MemberSearchState>(
+                      bloc: _search,
+                      builder: (context, search) => searchOn && search.active
+                          ? _results(
+                              context,
+                              search,
+                              _Tab.members,
+                              viewerUserId,
+                            )
+                          : moderates
+                          ? _phoneDirectory(viewerUserId)
+                          : _list(context, _Tab.members, viewerUserId),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   final _sideColumn = ShellSideColumnLease();
 
   @override
@@ -638,7 +930,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         isFeatureEnabled(context, kFeatureCommunities) &&
         isFeatureEnabled(context, kFeatureCommunityMemberSearch);
     final theme = Theme.of(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     // Inside the desktop shell the search is the side column's (the
     // CommunityMembers mock); the controller is the page's, so the text is
     // the same wherever the field is.
@@ -651,6 +942,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         child: _searchField(),
       ),
     );
+    if (_phone) return _phoneBody(viewerUserId, searchOn: searchOn);
     return Scaffold(
       body: SafeArea(
         // The floating bar overlays the page: the scroll view runs behind it
@@ -661,7 +953,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
             children: [
               AppBackHeader(
                 title: 'Members',
-                verticalPadding: phone ? 14 : AppSpacing.sm,
+                verticalPadding: AppSpacing.sm,
                 onBack: _back,
                 // The name's line is kept from the first frame (an empty,
                 // unspoken line until GetCommunity answers), so the page does
@@ -674,9 +966,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                       'Members',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: phone
-                          ? AppTextStyles.dzTitle(theme)
-                          : theme.textTheme.titleLarge,
+                      style: theme.textTheme.titleLarge,
                     ),
                     ExcludeSemantics(
                       excluding: _communityName.isEmpty,
@@ -694,18 +984,6 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                   ],
                 ),
               ),
-              if (phone && moderates)
-                AppTabBar(
-                  segmented: true,
-                  tabs: const [
-                    AppTab(label: 'Members'),
-                    AppTab(label: 'Moderators'),
-                    AppTab(label: 'Banned'),
-                  ],
-                  selectedIndex: tab.index,
-                  semanticLabel: 'Member lists',
-                  onChanged: _selectTab,
-                ),
               if (searchOn && !searchBeside)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -716,7 +994,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                   ),
                   child: _searchField(),
                 ),
-              if (moderates && !phone)
+              if (moderates)
                 CommunityTabBar(
                   labels: const ['Members', 'Moderators', 'Banned'],
                   selectedIndex: tab.index,

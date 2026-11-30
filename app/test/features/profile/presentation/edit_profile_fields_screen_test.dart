@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/presentation/profile_edit_error_messages.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
@@ -34,6 +35,57 @@ void main() {
     await tester.enterText(field(label), text);
     await tester.pump();
   }
+
+  testWidgets('phone status validates, saves, and can be cleared', (
+    tester,
+  ) async {
+    final rig = EditProfileRig(profile: editableProfile());
+    await openEditProfile(tester, rig);
+    await type(tester, 'Status', 'a' * 31);
+    expect(find.text('31/30'), findsOneWidget);
+    expect(find.text('At most 30 characters.'), findsOneWidget);
+    expect(saveEnabled(tester), isFalse);
+
+    await type(tester, 'Status', '  On a walk  ');
+    await tester.tap(save());
+    await tester.pumpAndSettle();
+    expect(rig.repo.calls.single.profileStatus, 'On a walk');
+    expect(rig.repo.profile.profileStatus, 'On a walk');
+    expect(rig.repo.calls.single.displayName, isNull);
+    expect(rig.repo.calls.single.bio, isNull);
+
+    final reopened = EditProfileRig(profile: rig.repo.profile);
+    await openEditProfile(tester, reopened);
+    expect(find.text('On a walk'), findsOneWidget);
+    await type(tester, 'Status', '');
+    await tester.tap(save());
+    await tester.pumpAndSettle();
+    expect(reopened.repo.calls.single.profileStatus, '');
+  });
+
+  testWidgets('changing the handle from Edit profile keeps the draft', (
+    tester,
+  ) async {
+    final rig = EditProfileRig(profile: editableProfile());
+    await openEditProfile(tester, rig);
+    await type(tester, 'Status', 'On a walk');
+    await reveal(tester, find.text('Handle'));
+    await tester.tap(find.text('Handle'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'kaif_new');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(save());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('@kaif_new'), findsOneWidget);
+    expect(find.text('On a walk'), findsOneWidget);
+    expect(rig.repo.calls, isEmpty);
+    expect(saveEnabled(tester), isTrue);
+  });
 
   for (final width in kMatrixWidths) {
     final size = Size(width, 900);
@@ -73,7 +125,7 @@ void main() {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-        await type(tester, 'Website', 'example.com');
+        await type(tester, 'Website', 'example');
         expect(
           find.text(
             'Enter a web address that starts with https:// or http://.',
@@ -83,7 +135,10 @@ void main() {
         expect(saveEnabled(tester), isFalse);
 
         await type(tester, 'Website', 'https://Example.com/about');
-        expect(find.text('Shows as example.com'), findsOneWidget);
+        expect(
+          find.text('Shows as example.com'),
+          width < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+        );
         expect(saveEnabled(tester), isTrue);
 
         await type(tester, 'Website', 'https://example.com/${'a' * 100}');
@@ -91,22 +146,25 @@ void main() {
         expect(saveEnabled(tester), isFalse);
       });
 
-      testWidgets('Save sends the trimmed location and website, only those', (
-        tester,
-      ) async {
-        final rig = EditProfileRig(profile: editableProfile(location: 'Pune'));
-        await openEditProfile(tester, rig, flags: extrasFlags, size: size);
+      testWidgets(
+        'Save adds HTTPS to a bare domain and sends only that field',
+        (tester) async {
+          final rig = EditProfileRig(
+            profile: editableProfile(location: 'Pune'),
+          );
+          await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-        await type(tester, 'Website', '  https://example.com  ');
-        await tester.tap(save());
-        await tester.pumpAndSettle();
+          await type(tester, 'Website', '  example.com  ');
+          await tester.tap(save());
+          await tester.pumpAndSettle();
 
-        final call = rig.repo.calls.single;
-        expect(call.website, 'https://example.com');
-        expect(call.location, isNull);
-        expect(call.displayName, isNull);
-        expect(find.text('settings'), findsOneWidget);
-      });
+          final call = rig.repo.calls.single;
+          expect(call.website, 'https://example.com');
+          expect(call.location, isNull);
+          expect(call.displayName, isNull);
+          expect(find.text('settings'), findsOneWidget);
+        },
+      );
 
       testWidgets('clearing both sends empty strings', (tester) async {
         final rig = EditProfileRig(

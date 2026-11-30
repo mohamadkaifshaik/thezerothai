@@ -89,7 +89,9 @@ void main() {
     WidgetTester tester, {
     Set<String> features = const {'search', 'trends', 'beacons', 'location'},
     Size size = const Size(360, 800),
+    double textScale = 1,
     ExploreTab? initialTab,
+    FakeSearchRepository? search,
   }) async {
     whenListen(
       onboarding,
@@ -99,15 +101,14 @@ void main() {
         profile: identity.Profile(userId: 'me', handle: 'me'),
       ),
     );
+    final repository = search ?? FakeSearchRepository();
     await pumpThemed(
       tester,
       MultiRepositoryProvider(
         providers: [
           RepositoryProvider<GraphRepository>.value(value: _MockGraph()),
           RepositoryProvider<BeaconsRepository>.value(value: beacons),
-          RepositoryProvider<SearchRepository>.value(
-            value: FakeSearchRepository(),
-          ),
+          RepositoryProvider<SearchRepository>.value(value: repository),
           RepositoryProvider<RecentSearchesStore>.value(
             value: FakeRecentSearchesStore(),
           ),
@@ -117,13 +118,14 @@ void main() {
             BlocProvider<OnboardingBloc>.value(value: onboarding),
             BlocProvider<SuggestionsCubit>.value(value: suggestions),
             BlocProvider<TrendsCubit>(
-              create: (_) => TrendsCubit(repository: FakeSearchRepository()),
+              create: (_) => TrendsCubit(repository: repository),
             ),
           ],
           child: ExploreScreen(initialTab: initialTab),
         ),
       ),
       size: size,
+      textScale: textScale,
     );
   }
 
@@ -139,6 +141,71 @@ void main() {
     for (final t in tester.widget<AppTabBar>(find.byType(AppTabBar)).tabs)
       t.label,
   ];
+
+  testWidgets('For you lays out live plans, four ranks and two suggestions', (
+    tester,
+  ) async {
+    beacons.nearby.addAll([row(1), row(2), row(3)]);
+    beacons.nearbyCount = pb.NearbyCount(plans: 8);
+    await suggestions.close();
+    suggestions = SuggestionsCubit(
+      repository: FakeSuggestionsRepository([
+        suggestedUser(1)..bio = 'Hosts cricket plans',
+        suggestedUser(2),
+        suggestedUser(3),
+      ]),
+    );
+    final search = FakeSearchRepository()
+      ..trendsResult = TrendsResult(
+        computedAt: DateTime.now(),
+        trends: [
+          for (var rank = 1; rank <= 5; rank++)
+            searchTrend('tag$rank', 2140, rank),
+        ],
+      );
+    await open(
+      tester,
+      size: const Size(390, 844),
+      features: const {
+        'search',
+        'trends',
+        'beacons',
+        'location',
+        'graph',
+        'follow_suggestions',
+      },
+      search: search,
+    );
+
+    final field = find.byType(TextField);
+    expect(tester.getSize(field).height, 44);
+    expect(find.byTooltip('Explore settings'), findsOneWidget);
+    expect(find.text('8 plans in Alpha'), findsOneWidget);
+    expect(find.text('Plan 2'), findsOneWidget);
+    expect(find.text('Plan 3'), findsNothing);
+    expect(find.text('2,140 posts'), findsNWidgets(4));
+    expect(find.text('#tag5'), findsNothing);
+    expect(find.text('See all'), findsNothing);
+    expect(find.text('People to follow'), findsOneWidget);
+    expect(find.textContaining(' · Hosts cricket plans'), findsOneWidget);
+    expect(find.text('Follow'), findsNWidgets(2));
+  });
+
+  testWidgets('For you keeps the header pinned at large text sizes', (
+    tester,
+  ) async {
+    beacons.nearby.add(row(1));
+    await open(tester, size: const Size(320, 480), textScale: 2);
+    final search = find.byType(TextField);
+    final initial = tester.getRect(search);
+    final heading = find.text('HAPPENING NEARBY');
+    final nearbyTop = tester.getTopLeft(heading).dy;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(search), initial);
+    expect(tester.getTopLeft(heading).dy, lessThan(nearbyTop));
+    expect(tester.takeException(), isNull);
+  });
 
   group('which tabs show', () {
     test('exploreTabsFor puts Nearby after Trending', () {

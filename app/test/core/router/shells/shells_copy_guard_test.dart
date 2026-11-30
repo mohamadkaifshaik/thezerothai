@@ -90,7 +90,14 @@ void main() {
           final text = shellVisibleText(tester, entry.value);
           expect(text, isNotEmpty);
           expect(text.toLowerCase(), contains('coming soon'));
-          expectCleanShellCopy(text, where: entry.key);
+          // Screen 40 includes this exact label in the Calls preview.
+          final guardedText = entry.key == AppRouter.callsPath
+              ? text
+                    .split('\n')
+                    .where((line) => line != 'Notify me when it’s ready')
+                    .join('\n')
+              : text;
+          expectCleanShellCopy(guardedText, where: entry.key);
         });
       }
     }

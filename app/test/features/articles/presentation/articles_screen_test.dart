@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,25 +13,74 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/articles/data/rpc_articles_repository.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
+import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
+import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
+import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
+import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart'
+    as engagement;
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 
 import '../../../support/app_fonts.dart';
+import '../../../support/beacons_rig.dart' show FakeOnboardingBloc;
 import '../../../support/fake_articles_server.dart';
 import '../../../support/fake_transport.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 
 const _screenshots = bool.fromEnvironment('ARTICLE_SCREENSHOTS');
+
+class _ReaderPosts extends Fake implements PostsRepository {
+  @override
+  Future<posts.PostView> getPost(String postId) async => posts.PostView(
+    post: posts.Post(postId: postId),
+    bookmarkedByViewer: false,
+  );
+}
+
+class _ReaderGraph extends Fake implements GraphRepository {
+  @override
+  graph.Relationship? cached(String userId) => null;
+
+  @override
+  Future<Map<String, graph.Relationship>> relationshipsFor(
+    List<String> ids,
+  ) async => {
+    for (final id in ids)
+      id: graph.Relationship(
+        userId: id,
+        followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+      ),
+  };
+
+  @override
+  Future<graph.Relationship> unfollow({
+    required String userId,
+    required String idempotencyKey,
+  }) async => graph.Relationship(
+    userId: userId,
+    followState: graph.FollowState.FOLLOW_STATE_NONE,
+  );
+}
+
 String _materialIconFont() {
   final override = Platform.environment['ARTICLE_ICON_FONT'];
   if (override != null) return override;
@@ -357,6 +407,156 @@ void main() {
       await _capture(tester, boundaryKey, 'articles-reader-phone');
     }
   });
+  testWidgets(
+    'phone article lays out the cover and connects its header and byline actions',
+    (tester) async {
+      if (_screenshots) await tester.runAsync(loadAppFonts);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final boundaryKey = GlobalKey();
+      const authorId = 'article-author';
+      const articleId = 'article-design-25';
+      const postId = 'article-post';
+      final articles = _Repository()
+        ..record = ArticleRecord(
+          draft: ArticleDraft(
+            id: articleId,
+            authorId: authorId,
+            title: 'How I designed plans for small groups',
+            blocks: [
+              ArticleBlock(
+                kind: ArticleBlockKind.paragraph,
+                runs: [
+                  ArticleTextRun(
+                    text: 'Big events are easy to find. What’s hard is finding two or three people who want to do the same small thing, this week, near you.',
+                  ),
+                ],
+              ),
+              ArticleBlock(
+                kind: ArticleBlockKind.heading2,
+                runs: [ArticleTextRun(text: 'Keep it small')],
+              ),
+              ArticleBlock(
+                kind: ArticleBlockKind.paragraph,
+                runs: [
+                  ArticleTextRun(
+                    text: 'Plans cap at six people. Small groups feel safer, fill faster, and actually happen.',
+                  ),
+                ],
+              ),
+              ArticleBlock(
+                kind: ArticleBlockKind.quote,
+                runs: [
+                  ArticleTextRun(
+                    text: 'A plan is a promise to show up — design should make that promise easy to keep.',
+                  ),
+                ],
+              ),
+            ],
+          ),
+          updatedAt: DateTime(2026, 11, 25),
+          publishedAt: DateTime(2026, 11, 24),
+          topic: 'design',
+          authorName: 'Falkon1',
+          postId: postId,
+        );
+      final onboarding = FakeOnboardingBloc();
+      whenListen(
+        onboarding,
+        const Stream<OnboardingState>.empty(),
+        initialState: OnboardingState(
+          status: OnboardingStatus.ready,
+          profile: identity.Profile(userId: 'viewer'),
+          enabledFeatures: const {'bookmarks', 'graph'},
+        ),
+      );
+      final bookmarkRepository = BookmarksRepository(
+        apiClient: ApiClient.withTransport(
+          FakeTransport((procedure, input) async {
+            expect(procedure, endsWith('/AddBookmark'));
+            expect((input as engagement.AddBookmarkRequest).postId, postId);
+            return engagement.AddBookmarkResponse(
+              state: engagement.BookmarkState(postId: postId, bookmarked: true),
+            );
+          }),
+        ),
+        gate: ServiceFeatureGate(isEnabled: () => true),
+        epoch: SessionEpoch(),
+      );
+      final bookmarks = BookmarksCubit(repository: bookmarkRepository);
+      addTearDown(() async {
+        await onboarding.close();
+        await bookmarks.close();
+        await bookmarkRepository.dispose();
+      });
+      const links = ShareLinks(origin: 'https://example.test');
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<ArticlesRepository>.value(value: articles),
+            RepositoryProvider<PostsRepository>.value(value: _ReaderPosts()),
+            RepositoryProvider<GraphRepository>.value(value: _ReaderGraph()),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<OnboardingBloc>.value(value: onboarding),
+              BlocProvider<BookmarksCubit>.value(value: bookmarks),
+            ],
+            child: ShareLinksScope(
+              links: links,
+              child: RepaintBoundary(
+                key: boundaryKey,
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  theme: appLightTheme,
+                  home: const ArticlesScreen(
+                    articleId: articleId,
+                    reader: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(LinearProgressIndicator)),
+        const Rect.fromLTWH(0, 73, 390, 3),
+      );
+      expect(find.text('24 Nov 2026'), findsOneWidget);
+      expect(find.text('DESIGN · 1 MIN READ'), findsOneWidget);
+      expect(find.text('Following'), findsOneWidget);
+      await _capture(tester, boundaryKey, 'articles-reader-screen-25');
+
+      await tester.tap(find.byTooltip('Bookmark article'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove article bookmark'), findsOneWidget);
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+      expect(find.text('Follow'), findsOneWidget);
+
+      String? copiedLink;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedLink = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.tap(find.byTooltip('Share article'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy link'));
+      await tester.pumpAndSettle();
+      expect(copiedLink, 'https://example.test/articles/$articleId');
+    },
+  );
+
   testWidgets('phone reader tracks scroll progress in both directions', (
     tester,
   ) async {

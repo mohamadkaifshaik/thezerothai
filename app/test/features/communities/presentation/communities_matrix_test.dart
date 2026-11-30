@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart' show AppBreakpoints;
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
@@ -28,11 +29,13 @@ import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/post/post_moderation_control.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/communities_tablet_rig.dart' show createFormField;
+import '../../../support/communities_tablet_rig.dart'
+    show createFormField, showExploreTab;
 import '../../../support/geometry.dart';
 import '../../../support/posts_fixtures.dart';
 import '../../../support/theme_harness.dart';
@@ -139,19 +142,29 @@ void main() {
       stub();
       await open(tester, env);
       expectNoOverflow(tester);
-      expect(find.byTooltip('Create a community'), findsOneWidget);
-      // R10 (F23): Explore is the second tab.
-      // R10 review item 3: the tab bar may scroll; bring the tab into view.
-      await tester.ensureVisible(find.text('Explore'));
-      await tester.pump();
-      await tester.tap(find.text('Explore'));
-      await tester.pumpAndSettle();
+      final phone = env.size.width < AppBreakpoints.mobile;
+      expect(
+        phone
+            ? find.byType(CreateCommunityCard)
+            : find.byTooltip('Create a community'),
+        findsOneWidget,
+      );
+      final emptyExplore = find.text('No Communities to explore yet.');
+      if (phone) {
+        await tester.scrollUntilVisible(
+          emptyExplore,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+      } else {
+        await showExploreTab(tester);
+      }
       expectNoOverflow(tester);
-      expect(find.text('No Communities to explore yet.'), findsOneWidget);
+      expect(emptyExplore, findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth(
-      'both lists failed: each tab has its Retry, and fits',
+      'both lists failed: each section has its Retry, and fits',
       (tester, env) async {
         stub(
           mineError: const NetworkException('offline'),
@@ -159,13 +172,12 @@ void main() {
         );
         await open(tester, env);
         expectNoOverflow(tester);
-        // R10 (F23): one list per tab, each with its own Retry.
+        if (env.size.width < AppBreakpoints.mobile) {
+          expect(find.text('Retry'), findsNWidgets(2));
+          return;
+        }
         expect(find.text('Retry'), findsOneWidget);
-        // R10 review item 3: the tab bar may scroll; bring the tab into view.
-        await tester.ensureVisible(find.text('Explore'));
-        await tester.pump();
-        await tester.tap(find.text('Explore'));
-        await tester.pumpAndSettle();
+        await showExploreTab(tester);
         expectNoOverflow(tester);
         expect(find.text('Retry'), findsOneWidget);
       },
@@ -183,11 +195,7 @@ void main() {
       await open(tester, env);
       expectNoOverflow(tester);
       expect(find.text('Retry'), findsNothing);
-      // R10 review item 3: the tab bar may scroll; bring the tab into view.
-      await tester.ensureVisible(find.text('Explore'));
-      await tester.pump();
-      await tester.tap(find.text('Explore'));
-      await tester.pumpAndSettle();
+      if (env.size.width >= AppBreakpoints.mobile) await showExploreTab(tester);
       expectNoOverflow(tester);
       expect(find.text('Retry'), findsNothing);
     }, textScales: kMatrixTextScalesLarge);
@@ -464,9 +472,23 @@ void main() {
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
         ),
-      ).thenAnswer((_) async {
+      ).thenAnswer((invocation) async {
         if (error != null) throw error;
-        return CommunityMembersPage(members: members);
+        return CommunityMembersPage(
+          members: switch (invocation.namedArguments[#filter]) {
+            pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_MODERATORS =>
+              members
+                  .where(
+                    (member) =>
+                        member.role == pb.CommunityRole.COMMUNITY_ROLE_OWNER ||
+                        member.role ==
+                            pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
+                  )
+                  .toList(),
+            pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_BANNED => const [],
+            _ => members,
+          },
+        );
       });
     }
 
@@ -529,7 +551,7 @@ void main() {
 
     for (final name in _names.entries) {
       forEachThemeAndWidth(
-        'owner opens the member menu and the Ban confirm, ${name.key} name',
+        'owner opens the Ban confirmation, ${name.key} name',
         (tester, env) async {
           stubViewer(pb.CommunityRole.COMMUNITY_ROLE_OWNER);
           stubMembers([
@@ -538,11 +560,16 @@ void main() {
           ]);
           await open(tester, env);
           expectNoOverflow(tester);
-          await tester.tap(find.byTooltip('Moderate @member3'));
-          await tester.pumpAndSettle();
-          expectNoOverflow(tester);
-          expect(find.text('Ban from Community'), findsOneWidget);
-          await tester.tap(find.text('Ban from Community'));
+          if (env.size.width < AppBreakpoints.mobile) {
+            await tester.longPress(
+              find.widgetWithText(OutlinedButton, 'Make mod'),
+            );
+          } else {
+            await tester.tap(find.byTooltip('Moderate @member3'));
+            await tester.pumpAndSettle();
+            expectNoOverflow(tester);
+            await tester.tap(find.text('Ban from Community'));
+          }
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
           expect(find.widgetWithText(FilledButton, 'Ban'), findsOneWidget);

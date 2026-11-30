@@ -17,6 +17,8 @@ class ParticipantRow extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.footer,
+    this.phoneRequest = false,
+    this.rosterRole,
   });
 
   final pb.Participant participant;
@@ -24,18 +26,36 @@ class ParticipantRow extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
   final Widget? footer;
+  final bool phoneRequest;
+  final String? rosterRole;
+
+  static const _rosterTints = [
+    AppPalette.amberOnLight,
+    AppPalette.communityAvatarBlue,
+    AppPalette.avatarPink,
+    AppPalette.avatarGreen,
+    AppPalette.tealText,
+    AppPalette.navy2,
+    AppPalette.avatarBrick,
+    AppPalette.communityAvatarPurple,
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final phoneRequest =
-        footer != null &&
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    final phoneRoster = rosterRole != null;
+    final phoneStyle = phoneRequest || phoneRoster;
+    final light = theme.brightness == Brightness.light;
+    final divider = phoneStyle && light
+        ? AppPalette.lightContainerHighest
+        : context.appColors.hairline;
     final u = participant.user;
     final name = u.displayName.isEmpty ? u.handle : u.displayName;
+    final title = rosterRole == 'Organiser' ? '$name (you)' : name;
+    final detail = rosterRole ?? '@${u.handle}';
     final note = showNote ? participant.note : '';
-    final spoken = [name, '@${u.handle}', if (note.isNotEmpty) note].join(', ');
+    final spoken = [title, detail, if (note.isNotEmpty) note].join(', ');
     final row = Row(
       children: [
         Expanded(
@@ -51,17 +71,36 @@ class ParticipantRow extends StatelessWidget {
                   minHeight: AppSpacing.minTapTarget,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: phoneStyle ? 0 : AppSpacing.md,
+                    vertical: phoneRequest
+                        ? 0
+                        : phoneRoster
+                        ? 8
+                        : AppSpacing.sm,
                   ),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: phoneStyle
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
                     children: [
                       AppAvatar(
                         url: u.avatarUrl,
                         name: name,
-                        radius: AppSize.avatarRow / 2,
+                        radius: phoneRoster ? 20 : AppSize.avatarRow / 2,
+                        fallbackFontSize: phoneRoster
+                            ? 14
+                            : phoneRequest
+                            ? 16
+                            : null,
+                        fallbackTint: rosterRole == 'Organiser'
+                            ? AppPalette.navyDeep
+                            : phoneStyle
+                            ? _rosterTints[avatarTintIndex(
+                                name,
+                                tintCount: _rosterTints.length,
+                              )]
+                            : null,
                       ),
                       const SizedBox(width: AppSpacing.smd),
                       Expanded(
@@ -69,18 +108,33 @@ class ParticipantRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              name,
+                              title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
+                              style: phoneStyle
+                                  ? TextStyle(
+                                      fontFamily: AppFonts.body,
+                                      fontSize: 15,
+                                      height: 18 / 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.onSurface,
+                                    )
+                                  : theme.textTheme.titleSmall,
                             ),
                             Text(
-                              '@${u.handle}',
+                              detail,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: muted,
-                              ),
+                              style: phoneStyle
+                                  ? TextStyle(
+                                      fontFamily: AppFonts.body,
+                                      fontSize: 13,
+                                      height: 16 / 13,
+                                      color: muted,
+                                    )
+                                  : theme.textTheme.bodySmall?.copyWith(
+                                      color: muted,
+                                    ),
                             ),
                             if (note.isNotEmpty && !phoneRequest) ...[
                               const SizedBox(height: AppSpacing.xs),
@@ -106,49 +160,67 @@ class ParticipantRow extends StatelessWidget {
     );
     if (phoneRequest) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Material(
-          color: theme.colorScheme.surface,
+          color: light ? AppPalette.white : theme.colorScheme.surfaceContainer,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: context.appColors.hairline),
+            side: BorderSide(color: divider),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              row,
-              if (note.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                  child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                if (note.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ExcludeSemantics(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainer,
+                        color: light
+                            ? AppPalette.lightContainerHigh
+                            : theme.colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Text(note, style: theme.textTheme.bodyMedium),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Text(
+                          '“$note”',
+                          style: TextStyle(
+                            fontFamily: AppFonts.body,
+                            fontSize: 14,
+                            height: 20 / 14,
+                            color: context.appColors.text2,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: footer,
-              ),
-            ],
+                ],
+                SizedBox(height: note.isEmpty ? 8 : 10),
+                ?footer,
+              ],
+            ),
           ),
         ),
       );
     }
-    return DecoratedBox(
+    final listRow = DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.appColors.hairline)),
+        border: Border(bottom: BorderSide(color: divider)),
       ),
       child: footer == null
-          ? row
+          ? (phoneRoster
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: row,
+                  )
+                : row)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -165,5 +237,11 @@ class ParticipantRow extends StatelessWidget {
               ],
             ),
     );
+    return phoneRoster
+        ? Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: listRow,
+          )
+        : listRow;
   }
 }

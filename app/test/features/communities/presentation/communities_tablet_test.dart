@@ -43,28 +43,32 @@ void main() {
           await rig.pump(tester, width: w, flags: flags);
           expect(tester.takeException(), isNull);
 
-          expect(
-            inCommunitiesPage(find.text('My communities')),
-            findsOneWidget,
-          );
-          // R10 (F37): "Search communities" in exactly one place, above the
-          // tabs, at every width (band B draws what band A draws).
-          expect(_fieldNamed('Search communities'), findsOneWidget);
-          expect(
-            inCommunitiesPage(_fieldNamed('Search communities')),
-            findsOneWidget,
-          );
-          // R10 (F23): Explore is the second tab of the page.
-          final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
-          expect(
-            [for (final t in tabs.tabs) t.label],
-            ['My communities', 'Explore'],
-          );
-          expect(find.text('Explore communities'), findsNothing);
-          expect(
-            inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
-            findsNothing,
-          );
+          final phone = w < AppBreakpoints.mobile;
+          final field = inCommunitiesPage(_fieldNamed('Search communities'));
+          if (phone) {
+            expect(
+              inCommunitiesPage(find.text('MY COMMUNITIES')),
+              findsOneWidget,
+            );
+            expect(find.byType(AppTabBar), findsNothing);
+            expect(field, findsNothing);
+            await openCommunitiesSearch(tester);
+            expect(field, findsOneWidget);
+            await tester.tap(find.byTooltip('Close search'));
+            await tester.pumpAndSettle();
+          } else {
+            final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
+            expect(
+              [for (final t in tabs.tabs) t.label],
+              ['My communities', 'Explore'],
+            );
+            expect(field, findsOneWidget);
+            expect(find.text('Explore communities'), findsNothing);
+            expect(
+              inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
+              findsNothing,
+            );
+          }
           await showExploreTab(tester);
           expect(
             inCommunitiesPage(find.byKey(const ValueKey('explore-78'))),
@@ -414,11 +418,14 @@ void main() {
           expect(find.textContaining('Search members'), findsNothing);
           expect(_fieldNamed('Search members'), findsNothing);
           final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
+          final phone = w < AppBreakpoints.mobile;
           expect(
             [for (final t in tabs.tabs) t.label],
-            ['Members', 'Moderators', 'Banned'],
+            phone
+                ? ['Members', 'Moderation log']
+                : ['Members', 'Moderators', 'Banned'],
           );
-          expect(rig.server.count('members:'), 1);
+          expect(rig.server.count('members:'), phone ? 3 : 1);
         });
       }
     }

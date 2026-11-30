@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
@@ -47,10 +49,8 @@ import '../../../core/session/user_ids.dart';
 /// - With `list_follows` the hero shows the follower count and, on someone
 ///   else's public List, Follow / Following (one FollowList / UnfollowList).
 /// - Edit is the owner's; Pin / Unpin is saved with one `SetHomeTabs`.
-/// - The header is the mocks' navy hero ([ListDetailHeader]); a phone holds
-///   Back and the overflow menu in it, the wide layouts have a top bar above.
-///   The mocks' members preview is not built: "N Members" in the hero opens
-///   the members page at every width.
+/// - On phones the navy header stays above the scrolling feed. Wide layouts
+///   put their top bar and header in the feed's scroll view.
 class ListDetailScreen extends StatefulWidget {
   const ListDetailScreen({super.key, required this.listId});
 
@@ -164,9 +164,12 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
           ),
         ],
         child: Scaffold(
+          backgroundColor:
+              isListsPhone(context) &&
+                  Theme.of(context).brightness == Brightness.light
+              ? AppPalette.pearl
+              : null,
           body: SafeArea(
-            // The floating bar overlays the page: the scroll view runs behind it
-            // and ends with the bar's inset.
             bottom: false,
             child: BlocBuilder<ListDetailCubit, ListDetailState>(
               builder: (context, state) {
@@ -206,35 +209,83 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     header != null &&
                     canFollowList(header, viewerUserId);
                 final phone = isListsPhone(context);
-                final menu = showReport
-                    ? PopupMenuButton<String>(
+                final menu = showReport || (phone && header != null)
+                    ? PopupMenuButton<VoidCallback>(
                         tooltip: 'More options',
-                        icon: const Icon(Icons.more_horiz),
+                        icon: phone
+                            ? const DzIcon(
+                                DzIcons.more,
+                                size: 20,
+                                color: AppPalette.white,
+                              )
+                            : const Icon(Icons.more_horiz),
                         style: phone ? kListHeroIconStyle : null,
-                        onSelected: (_) => _report(),
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 'report',
-                            child: AppMenuItemRow(
-                              icon: Icons.flag_outlined,
-                              label: 'Report List',
+                        onSelected: (action) => action(),
+                        itemBuilder: (context) => [
+                          if (isOwner)
+                            PopupMenuItem(
+                              value: _edit,
+                              child: const AppMenuItemRow(
+                                icon: Icons.edit_outlined,
+                                label: 'Edit List',
+                              ),
                             ),
-                          ),
+                          if (showReport)
+                            PopupMenuItem(
+                              value: _report,
+                              child: const AppMenuItemRow(
+                                icon: Icons.flag_outlined,
+                                label: 'Report List',
+                              ),
+                            ),
+                          if (phone)
+                            PopupMenuItem(
+                              value: _togglePin,
+                              enabled:
+                                  !state.pinBusy &&
+                                  (state.pinned ||
+                                      (!state.pinFull &&
+                                          !state.pinWriteUnavailable)),
+                              child: AppMenuItemRow(
+                                icon: state.pinned
+                                    ? Icons.push_pin
+                                    : Icons.push_pin_outlined,
+                                label: state.pinned
+                                    ? 'Unpin from Home'
+                                    : 'Pin to Home',
+                              ),
+                            ),
                         ],
                       )
                     : null;
-                return TimelineFeedView(
+                final hero = ListDetailHeader(
+                  state: state,
+                  isOwner: isOwner,
+                  onMembers: _openMembers,
+                  onOwner: () =>
+                      context.push(AppRouter.profilePath(header!.owner.handle)),
+                  onTogglePin: _togglePin,
+                  onEdit: _edit,
+                  onRetry: _detail.ensureHeader,
+                  onBack: phone ? _back : null,
+                  menu: phone ? menu : null,
+                  showFollows: followsOn,
+                  canFollow: canFollow,
+                  onToggleFollow: _toggleFollow,
+                );
+                final feed = TimelineFeedView(
                   viewerUserId: viewerUserId,
                   emptyTitle: 'No posts yet',
                   emptySubtitle:
                       'Posts from people on this List will show up here.',
                   fillViewport: true,
                   showPending: false,
-                  newPostsPillTop: AppSize.headerRow + AppSpacing.sm,
+                  listReferenceStyle: phone,
+                  newPostsPillTop: phone
+                      ? AppSpacing.sm
+                      : AppSize.headerRow + AppSpacing.sm,
                   headerSlivers: [
-                    // The wide mocks' top bar; a phone has Back and the menu
-                    // inside the hero.
-                    if (!phone)
+                    if (!phone) ...[
                       SliverToBoxAdapter(
                         child: AppBackHeader(
                           title: 'List',
@@ -243,25 +294,29 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                           actions: [?menu],
                         ),
                       ),
-                    SliverToBoxAdapter(
-                      child: ListDetailHeader(
-                        state: state,
-                        isOwner: isOwner,
-                        onMembers: _openMembers,
-                        onOwner: () => context.push(
-                          AppRouter.profilePath(header!.owner.handle),
-                        ),
-                        onTogglePin: _togglePin,
-                        onEdit: _edit,
-                        onRetry: _detail.ensureHeader,
-                        onBack: phone ? _back : null,
-                        menu: phone ? menu : null,
-                        showFollows: followsOn,
-                        canFollow: canFollow,
-                        onToggleFollow: _toggleFollow,
-                      ),
-                    ),
+                      SliverToBoxAdapter(child: hero),
+                    ],
                   ],
+                );
+                if (!phone) return feed;
+                return LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Long descriptions and large text can scroll within
+                      // the header while the timeline retains visible space.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.6,
+                        ),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: hero,
+                        ),
+                      ),
+                      Expanded(child: feed),
+                    ],
+                  ),
                 );
               },
             ),

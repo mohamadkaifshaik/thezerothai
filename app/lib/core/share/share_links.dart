@@ -32,6 +32,9 @@ class ShareLinks {
   /// route, nothing else.
   String planUrl(String beaconId) => '$origin${AppRouter.planPath(beaconId)}';
 
+  String articleUrl(String articleId) =>
+      '$origin${AppRouter.articlePath(articleId)}';
+
   /// The shareable link of the profile @[handle]: [origin] plus the in-app
   /// profile route, nothing else (no id, query or token).
   String profileUrl(String handle) => '$origin${AppRouter.profilePath(handle)}';

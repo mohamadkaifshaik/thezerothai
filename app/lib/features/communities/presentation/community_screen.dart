@@ -190,8 +190,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
     super.dispose();
   }
 
-  void _openModerationLog() =>
-      context.push(AppRouter.communityModerationLogPath(widget.communityId));
+  void _openModerationLog() {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    context.push(
+      phone
+          ? AppRouter.communityMembersPath(widget.communityId, showLog: true)
+          : AppRouter.communityModerationLogPath(widget.communityId),
+    );
+  }
 
   /// The "Post" entry: the header's own rule plus the caller's flags.
   bool _canCompose(BuildContext context, CommunityDetailState state) {

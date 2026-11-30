@@ -19,14 +19,27 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
+import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
+import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../engagement/domain/bookmarks_feature_flag.dart';
+import '../../engagement/presentation/bloc/bookmarks_cubit.dart';
+import '../../engagement/presentation/widgets/post_engagement_bar.dart';
+import '../../graph/data/graph_repository.dart';
+import '../../graph/domain/graph_feature_flag.dart';
+import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../media/data/image_picker_service.dart';
 import '../../media/data/media_repository.dart';
 import '../../media/data/media_uploader.dart';
 import '../../media/domain/image_processor.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/reply_audience.dart';
 import '../../posts/presentation/post_error_messages.dart'
     show kReplyAudienceUnavailableMessage;
@@ -36,6 +49,8 @@ import 'article_text_controller.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../shared/widgets/post/post_share_menu.dart';
+import '../../../shared/widgets/user/follow_button.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
@@ -48,6 +63,7 @@ part 'articles_editor.dart';
 part 'articles_toolbar.dart';
 part 'articles_block_editors.dart';
 part 'articles_reader.dart';
+part 'articles_reader_actions.dart';
 part 'articles_blocks.dart';
 part 'articles_publish_dialog.dart';
 
@@ -367,37 +383,37 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
         if (!didPop) await _back();
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: BackButton(
-            onPressed: _saving || _busy ? null : () => unawaited(_back()),
-          ),
-          title: _headerTitle(phone: phone, read: read),
-          titleSpacing: phoneReader ? 6 : null,
-          titleTextStyle: phoneReader
-              ? Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)
-              : null,
-          actions: [
-            if (widget.reader && _record != null)
-              IconButton(
-                tooltip: 'Focus mode',
-                onPressed: () => context.go(
-                  '/articles/${_record!.draft.id}${widget.focus ? '' : '/focus'}',
+        backgroundColor: phoneReader && _lightReader(context)
+            ? AppPalette.pearl
+            : null,
+        appBar: phoneReader
+            ? _phoneReaderBar(read: read)
+            : AppBar(
+                leading: BackButton(
+                  onPressed: _saving || _busy ? null : () => unawaited(_back()),
                 ),
-                icon: Icon(
-                  widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
-                ),
+                title: _headerTitle(phone: phone, read: read),
+                actions: [
+                  if (widget.reader && _record != null)
+                    IconButton(
+                      tooltip: 'Focus mode',
+                      onPressed: () => context.go(
+                        '/articles/${_record!.draft.id}${widget.focus ? '' : '/focus'}',
+                      ),
+                      icon: Icon(
+                        widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
+                      ),
+                    ),
+                  if (widget.articleId == null)
+                    IconButton(
+                      tooltip: 'Create article',
+                      onPressed: _busy ? null : _create,
+                      icon: const Icon(Icons.edit_note),
+                    ),
+                  if (_record != null && !_record!.published)
+                    ..._draftActions(phone: phone, read: read),
+                ],
               ),
-            if (widget.articleId == null)
-              IconButton(
-                tooltip: 'Create article',
-                onPressed: _busy ? null : _create,
-                icon: const Icon(Icons.edit_note),
-              ),
-            if (_record != null && !_record!.published)
-              ..._draftActions(phone: phone, read: read),
-          ],
-        ),
         body: Column(
           children: [
             if (_conflict != null)

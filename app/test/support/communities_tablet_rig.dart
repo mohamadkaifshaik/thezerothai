@@ -505,6 +505,8 @@ class CommunitiesTabletRig {
               path: '/communities/:id/members',
               builder: (context, state) => CommunityMembersScreen(
                 communityId: state.pathParameters['id']!,
+                startOnLog:
+                    state.uri.queryParameters['tab'] == 'moderation-log',
               ),
             ),
             GoRoute(
@@ -613,8 +615,22 @@ Finder inCommunitiesPage(Finder finder) =>
 
 /// Selects the Communities page's "Explore" tab (R10, F23: phones, tablet
 /// band A and desktop; band B has no tabs) and settles.
-Future<void> showExploreTab(WidgetTester tester) =>
-    tapCommunityTab(tester, 'Explore');
+Future<void> showExploreTab(WidgetTester tester) async {
+  final heading = inCommunitiesPage(find.text('EXPLORE'));
+  if (heading.evaluate().isNotEmpty) {
+    await tester.ensureVisible(heading);
+    await tester.pumpAndSettle();
+  } else {
+    await tapCommunityTab(tester, 'Explore');
+  }
+}
+
+Future<void> openCommunitiesSearch(WidgetTester tester) async {
+  final button = inCommunitiesPage(find.byTooltip('Search communities'));
+  if (button.evaluate().isEmpty) return;
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
 
 /// Taps the tab [label] of the page's tab bar, scrolled into view first (at
 /// large text, or in a narrow window, the bar scrolls; R10 review item 3).

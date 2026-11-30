@@ -1,0 +1,196 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/router/routes/location_routes.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/location/data/location_repository.dart';
+import 'package:dzeroth/features/location/domain/location_copy.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
+import 'package:dzeroth/features/location/presentation/location_rationale_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/app_fonts.dart';
+import '../../../support/fake_location_repository.dart';
+
+class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+const _suggestions = {
+  'indiranagar': 'Indiranagar',
+  'koramangala': 'Koramangala',
+  'hsr-layout': 'HSR Layout',
+  'whitefield': 'Whitefield',
+  'jayanagar': 'Jayanagar',
+};
+
+class _OnboardingRepository extends FakeLocationRepository {
+  @override
+  Future<AreaCatalog> catalog() async => AreaCatalog(
+    version: 1,
+    areas: [
+      ...fakeCatalogEntries,
+      for (final entry in _suggestions.entries)
+        AreaEntry(
+          ref: AreaRef(
+            id: 'in.blr.${entry.key}',
+            name: entry.value,
+            type: AreaType.area,
+            cityId: 'in.blr',
+            cityName: 'Bengaluru',
+          ),
+        ),
+    ],
+  );
+}
+
+Future<GoRouter> _open(
+  WidgetTester tester,
+  FakeLocationRepository repo, {
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+}) async {
+  final auth = _Auth();
+  whenListen(
+    auth,
+    const Stream<AuthState>.empty(),
+    initialState: const AuthState(
+      status: AuthStatus.authenticated,
+      user: AppUser(uid: 'u1', emailVerified: true, isPasswordProvider: true),
+    ),
+  );
+  final router = GoRouter(
+    initialLocation: AppRouter.onboardingAreaPath,
+    routes: [
+      ...locationRootRoutes(),
+      GoRoute(
+        path: AppRouter.locationConsentPath,
+        builder: (_, _) => const LocationRationaleScreen(),
+      ),
+      for (final path in [AppRouter.homePath, AppRouter.plansPath])
+        GoRoute(
+          path: path,
+          builder: (_, _) => Scaffold(body: Text(path)),
+        ),
+    ],
+  );
+  addTearDown(router.dispose);
+  addTearDown(repo.dispose);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    RepositoryProvider<LocationRepository>.value(
+      value: repo,
+      child: BlocProvider<AuthBloc>.value(
+        value: auth,
+        child: MaterialApp.router(
+          theme: buildAppTheme(brightness: brightness),
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadAppFonts);
+
+  testWidgets('screen 13 suggestions, selected badge and fixed footer', (
+    tester,
+  ) async {
+    await _open(tester, _OnboardingRepository());
+
+    final chips = find.byType(OutlinedButton);
+    expect(
+      tester
+          .widgetList<OutlinedButton>(chips)
+          .map((b) => (b.child! as Text).data),
+      orderedEquals(_suggestions.values),
+    );
+    expect(find.text('Indiranagar'), findsNWidgets(2));
+    expect(tester.getSize(chips.first).height, 38);
+    expect(tester.getTopLeft(chips.first).dy, closeTo(449, 1));
+    expect(tester.getTopLeft(chips.at(2)).dy, closeTo(495, 1));
+    expect(
+      tester.getRect(find.byType(TextField)),
+      const Rect.fromLTWH(20, 383, 350, 54),
+    );
+    expect(
+      tester.getRect(find.byType(FilledButton)),
+      const Rect.fromLTWH(20, 722, 350, 54),
+    );
+
+    await tester.tap(find.text('Koramangala'));
+    await tester.pumpAndSettle();
+    expect(find.text('Koramangala'), findsNWidgets(2));
+    expect(find.text('See plans in Koramangala'), findsOneWidget);
+  });
+
+  testWidgets('search uses the full catalogue and saves through consent', (
+    tester,
+  ) async {
+    final repo = _OnboardingRepository();
+    final router = await _open(tester, repo);
+    final search = find.byType(TextField);
+    await tester.enterText(search, 'missing area');
+    await tester.pumpAndSettle();
+    expect(find.text('No areas found'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await tester.enterText(search, 'Bee Town');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(fakeAreaTwo.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See plans in ${fakeAreaTwo.name}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LocationRationaleScreen), findsOneWidget);
+
+    final adult = find.text(kLocationAdultTick);
+    await tester.scrollUntilVisible(adult, 200);
+    await tester.tap(adult);
+    await tester.pumpAndSettle();
+    final continueButton = find.text(kLocationContinue);
+    await tester.scrollUntilVisible(continueButton, 100);
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+    expect(repo.settings.area, fakeAreaTwo);
+    expect(repo.lastConsent?.adultConfirmed, isTrue);
+    expect(router.state.uri.path, AppRouter.plansPath);
+  });
+
+  testWidgets('Skip is reachable on a small dark screen with larger text', (
+    tester,
+  ) async {
+    final repo = FakeLocationRepository();
+    final router = await _open(
+      tester,
+      repo,
+      size: const Size(320, 568),
+      brightness: Brightness.dark,
+      textScale: 1.5,
+    );
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Skip for now'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRouter.homePath);
+    expect(repo.settings.area, isNull);
+  });
+}

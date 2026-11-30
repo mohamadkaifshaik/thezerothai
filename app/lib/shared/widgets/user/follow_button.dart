@@ -43,13 +43,17 @@ class FollowButton extends StatelessWidget {
     this.large = false,
     this.onDark = false,
     this.homeSuggestion = false,
+    this.exploreSuggestion = false,
     this.postDetail = false,
+    this.articleReader = false,
   });
 
   /// The 36dp pill of the profile header (32dp otherwise).
   final bool large;
   final bool homeSuggestion;
+  final bool exploreSuggestion;
   final bool postDetail;
+  final bool articleReader;
 
   /// Drawn as on the dark theme whatever the theme is (the navy hero).
   final bool onDark;
@@ -138,9 +142,11 @@ class FollowButton extends StatelessWidget {
             label: label,
             hoverLabel: hoverLabel,
             style: style,
-            large: large || homeSuggestion,
+            large: large || homeSuggestion || exploreSuggestion,
             homeSuggestion: homeSuggestion,
+            exploreSuggestion: exploreSuggestion,
             postDetail: postDetail,
+            articleReader: articleReader,
             onDark: onDark,
             busy: state.isUpdating,
             onPressed: onPressed,

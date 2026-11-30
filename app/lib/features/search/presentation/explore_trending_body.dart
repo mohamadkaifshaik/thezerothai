@@ -46,6 +46,7 @@ class ExploreTrendingBody extends StatefulWidget {
     required this.trendsOn,
     required this.postsOn,
     required this.mediaOn,
+    this.pinnedTopBarHeight = 0,
   });
 
   final TrendingSectionsModel model;
@@ -53,6 +54,7 @@ class ExploreTrendingBody extends StatefulWidget {
   /// Explore's floating top bar sliver (the search field and Settings), and
   /// the same bar as a box (the desktop header does not scroll).
   final Widget topBar;
+  final double pinnedTopBarHeight;
   final PreferredSizeWidget topBarBox;
 
   /// Explore's tab bar, null when Trending is the only tab.
@@ -282,7 +284,7 @@ class _ExploreTrendingBodyState extends State<ExploreTrendingBody> {
         : null;
     final PagedTrendingCubit<Object?> cubit = posts?.cubit ?? media!.cubit;
     final pinnedAbove = widget.exploreTabBar == null
-        ? 0.0
+        ? widget.pinnedTopBarHeight
         : AppTabBar.heightFor(context);
     return RefreshIndicator(
       onRefresh: () => _refresh(section),

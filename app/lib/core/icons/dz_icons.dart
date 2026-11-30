@@ -43,6 +43,16 @@ abstract final class DzIcons {
     cap: StrokeCap.round,
   );
 
+  static const notificationPlan = DzIconData([
+    DzCircleShape(12, 12, 9),
+    DzCircleShape(12, 12, 4.5),
+  ]);
+
+  static const notificationFollow = DzIconData([
+    DzCircleShape(9, 7, 4),
+    DzPathShape('M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6'),
+  ], cap: StrokeCap.round);
+
   // ---- Bottom bar ----
 
   static const home = DzIconData([

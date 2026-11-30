@@ -1,4 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
+import '../../../../core/icons/dz_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -7,6 +12,7 @@ import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
 import '../../../../shared/format/relative_time.dart';
 import '../../../lists/presentation/widgets/list_unavailable_view.dart'
     show kListOutlinedButtonStyle;
+import 'community_directory_phone.dart';
 
 /// "@mod removed a post" for one log entry. A deleted actor or target
 /// reads "Deleted account"; an action this build does not know reads
@@ -16,13 +22,20 @@ String moderationLogSentence(pb.ModerationLogEntry e) =>
 
 /// [moderationLogSentence] in pieces: each is its text and whether it is a
 /// name (drawn bold, as the design's `<b>`).
-List<(String, bool)> moderationLogSegments(pb.ModerationLogEntry e) {
+List<(String, bool)> moderationLogSegments(
+  pb.ModerationLogEntry e, {
+  bool displayName = false,
+}) {
   // No actor and not deleted: the platform acted (the `_platform` marker).
   // It reads as the platform, never as a person.
   final actor = e.actorDeleted
       ? 'Deleted account'
       : (e.hasActor()
-            ? (e.actor.handle.isNotEmpty ? '@${e.actor.handle}' : 'A moderator')
+            ? (displayName && e.actor.displayName.isNotEmpty
+                  ? e.actor.displayName
+                  : e.actor.handle.isNotEmpty
+                  ? '@${e.actor.handle}'
+                  : 'A moderator')
             : 'The platform');
   final target = e.targetDeleted
       ? 'Deleted account'
@@ -41,23 +54,23 @@ List<(String, bool)> moderationLogSegments(pb.ModerationLogEntry e) {
     ModerationLogAction.MODERATION_LOG_ACTION_BAN => [
       (actor, true),
       (' banned ', false),
-      (target, true),
+      (target, !displayName),
     ],
     ModerationLogAction.MODERATION_LOG_ACTION_UNBAN => [
       (actor, true),
       (' unbanned ', false),
-      (target, true),
+      (target, !displayName),
     ],
     ModerationLogAction.MODERATION_LOG_ACTION_MAKE_MODERATOR => [
       (actor, true),
       (' made ', false),
-      (target, true),
+      (target, !displayName),
       (' a moderator', false),
     ],
     ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MODERATOR => [
       (actor, true),
       (' removed ', false),
-      (target, true),
+      (target, !displayName),
       (' as moderator', false),
     ],
     ModerationLogAction.MODERATION_LOG_ACTION_EDIT => [
@@ -70,7 +83,7 @@ List<(String, bool)> moderationLogSegments(pb.ModerationLogEntry e) {
     ],
     ModerationLogAction.MODERATION_LOG_ACTION_OWNER_HANDOVER =>
       e.hasTarget() || e.targetDeleted
-          ? [('Ownership moved to ', false), (target, true)]
+          ? [('Ownership moved to ', false), (target, !displayName)]
           : [('The Community was archived', false)],
     _ => [('Moderation action', false)],
   };
@@ -113,6 +126,7 @@ class ModerationLogRow extends StatelessWidget {
     this.onRestore,
     this.restored = false,
     this.busy = false,
+    this.compact = false,
   });
 
   final pb.ModerationLogEntry entry;
@@ -124,9 +138,11 @@ class ModerationLogRow extends StatelessWidget {
   /// The post was restored from this screen: shows "Restored" instead.
   final bool restored;
   final bool busy;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) return _buildCompact(context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final sentence = moderationLogSentence(entry);
@@ -224,6 +240,132 @@ class ModerationLogRow extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompact(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final segments = moderationLogSegments(entry, displayName: true);
+    final at = entry.hasAt() ? entry.at.toDateTime().toLocal() : null;
+    final today = at != null && DateUtils.isSameDay(at, now.toLocal());
+    final timestamp = at == null
+        ? ''
+        : today
+        ? 'Today, ${DateFormat.jm().format(at)}'
+        : DateFormat.MMMd().format(at);
+    final (glyph, fill, ink) = switch (entry.action) {
+      ModerationLogAction.MODERATION_LOG_ACTION_HIDE => (
+        const DzIconData([DzPathShape('M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3')]),
+        AppPalette.dangerSurfaceLight,
+        AppPalette.danger,
+      ),
+      ModerationLogAction.MODERATION_LOG_ACTION_BAN => (
+        const DzIconData([
+          DzPathShape(
+            'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 18.4L18.4 5.6',
+          ),
+        ]),
+        AppPalette.dangerSurfaceLight,
+        AppPalette.danger,
+      ),
+      ModerationLogAction.MODERATION_LOG_ACTION_MAKE_MODERATOR ||
+      ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MODERATOR => (
+        DzIcons.shield,
+        AppPalette.notificationPlanTile,
+        AppPalette.tealText,
+      ),
+      ModerationLogAction.MODERATION_LOG_ACTION_RESTORE => (
+        const DzIconData([DzPathShape('M3 12a9 9 0 1 0 3-6.7M3 4v5h5')]),
+        AppPalette.lightContainerHigh,
+        AppPalette.text2,
+      ),
+      _ => (null, AppPalette.lightContainerHigh, AppPalette.text2),
+    };
+    final light = theme.brightness == Brightness.light;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: communityDirectoryRule(context)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 13),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              key: const ValueKey('moderation-log-tile'),
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: light ? fill : scheme.surfaceContainerHighest,
+              ),
+              alignment: Alignment.center,
+              child: glyph == null
+                  ? Icon(
+                      moderationLogIcon(entry.action),
+                      size: 18,
+                      color: light ? ink : scheme.onSurface,
+                    )
+                  : DzIcon(
+                      glyph,
+                      size: 18,
+                      strokeWidth: 2,
+                      color: light ? ink : scheme.onSurface,
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        for (final (text, name) in segments)
+                          TextSpan(
+                            text: text,
+                            style: name
+                                ? const TextStyle(fontWeight: FontWeight.w700)
+                                : null,
+                          ),
+                      ],
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14,
+                      height: 20 / 14,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                  if (timestamp.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      timestamp,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        height: 15 / 12,
+                        letterSpacing: 0,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (restored)
+                    Text('Restored', style: theme.textTheme.bodySmall)
+                  else if (onRestore != null)
+                    OutlinedButton(
+                      style: kListOutlinedButtonStyle,
+                      onPressed: busy ? null : onRestore,
+                      child: const Text('Restore'),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
