@@ -760,4 +760,25 @@ void main() {
       );
     });
   });
+
+  group('ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED', () {
+    test(
+      'maps FAILED_PRECONDITION + SIGN_IN_METHOD_UNCONFIRMED to '
+      'SignInMethodUnconfirmedException with fixed copy',
+      () {
+        final mapped = mapConnectError(
+          _withDetail(
+            connect.Code.failedPrecondition,
+            'raw server text',
+            common.ErrorDetail(
+              reason: common.ErrorReason.ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
+              message: 'server detail text',
+            ),
+          ),
+        );
+        expect(mapped, isA<SignInMethodUnconfirmedException>());
+        expect(mapped.message, SignInMethodUnconfirmedException.userMessage);
+      },
+    );
+  });
 }

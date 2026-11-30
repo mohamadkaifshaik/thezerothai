@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/device_sign_out_feature_flag.dart';
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -36,6 +37,7 @@ import 'settings_up.dart';
 import 'widgets/confirm_its_you.dart';
 import 'widgets/own_device_row.dart';
 import 'widgets/parked_removals_banner.dart';
+import 'widgets/post_removal_sign_in_methods_sheet.dart';
 
 /// Settings > Encrypted messages (`/settings/encryption`): the status card, this device, the other devices with
 /// Remove, the removal progress and the About lines (R4, R17, K5).
@@ -347,15 +349,22 @@ class _DevicesView extends StatelessWidget {
     if (cubit.sessionsEnded && cubit.probed == SignInProbe.alive) {
       // A check ran and found this sign-in alive: only the others were
       // signed out (F2: never assumed without a check).
-      if (!messenger.mounted) return;
-      if (outcome == RemoveOutcome.removed) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text(kDeviceRemovedSessionsEnded)),
-          );
-      } else {
-        _sayOutcome(messenger, cubit, outcome, signOutOn: false);
+      if (messenger.mounted) {
+        if (outcome == RemoveOutcome.removed) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(kDeviceRemovedSessionsEnded)),
+            );
+        } else {
+          _sayOutcome(messenger, cubit, outcome, signOutOn: false);
+        }
+      }
+      if (outcome == RemoveOutcome.removed &&
+          context != null &&
+          context.mounted &&
+          featureEnabledSnapshot(context, kFeatureSignInMethods)) {
+        await showPostRemovalSignInMethodsSheet(context);
       }
       return;
     }
@@ -399,6 +408,12 @@ class _DevicesView extends StatelessWidget {
           context.mounted &&
           featureEnabledSnapshot(context, kFeatureDeviceSignOut),
     );
+    if (outcome == RemoveOutcome.removed &&
+        context != null &&
+        context.mounted &&
+        featureEnabledSnapshot(context, kFeatureSignInMethods)) {
+      await showPostRemovalSignInMethodsSheet(context);
+    }
   }
 
   /// The removed result when this sign-in ended too: one action, not
