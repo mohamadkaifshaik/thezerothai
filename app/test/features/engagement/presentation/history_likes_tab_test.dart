@@ -1102,7 +1102,13 @@ void main() {
         const Rect.fromLTWH(0, 0, 390, 77),
       );
       expect(tester.getTopLeft(rows().first).dx, 0);
-      expect(tester.getTopLeft(rows().first).dy, 173);
+      expect(
+        tester.getRect(find.byType(SavedPhoneTabs)),
+        const Rect.fromLTWH(0, 77, 390, 64),
+      );
+      final hint = tester.getRect(find.byType(SavedPhoneHint));
+      expect(hint.top, 141);
+      expect(tester.getTopLeft(rows().first).dy, hint.bottom);
 
       if (captureSaved) {
         await tester.runAsync(() async {

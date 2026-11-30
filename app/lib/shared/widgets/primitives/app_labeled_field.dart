@@ -82,7 +82,7 @@ class AppLabeledField extends StatelessWidget {
         color: error != null
             ? errorColor
             : light
-            ? const Color(0xFF7A8392)
+            ? AppPalette.uiBorderOnLight
             : colors.outline,
       ),
     );
@@ -151,7 +151,9 @@ class AppLabeledField extends StatelessWidget {
                       isDense: true,
                       constraints: const BoxConstraints(minHeight: 52),
                       filled: true,
-                      fillColor: light ? Colors.white : colors.surfaceContainer,
+                      fillColor: light
+                          ? AppPalette.white
+                          : colors.surfaceContainer,
                       hintText: hint,
                       hintStyle: inputStyle.copyWith(color: muted),
                       suffixIcon: suffixIcon,

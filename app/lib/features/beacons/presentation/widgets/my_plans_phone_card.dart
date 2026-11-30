@@ -118,7 +118,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             'Organising' => switch (plan.activity) {
               pb.BeaconActivity.BEACON_ACTIVITY_STUDY =>
                 AppPalette.drawerTileBlue,
-              _ => const Color(0xFFDDF0DA),
+              _ => AppPalette.welcomePlanGreen,
             },
             _ => AppPalette.planOverviewLight,
           }
@@ -141,7 +141,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
     final (badgeFill, badgeInk) = switch (status) {
       'Going' when light => (AppPalette.drawerTileTeal, AppPalette.tealText),
       'Requested' when light => (
-        const Color(0xFFFFF4E5),
+        AppPalette.warningSurfaceLight,
         AppPalette.amberOnLight,
       ),
       'Past' when light => (AppPalette.lightContainerHigh, AppPalette.text2),

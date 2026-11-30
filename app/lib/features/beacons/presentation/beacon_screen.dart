@@ -766,7 +766,7 @@ class _PhoneHeaderAction extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1A0D1528),
+            color: AppShadows.navy10,
             offset: Offset(0, 1),
             blurRadius: 4,
           ),

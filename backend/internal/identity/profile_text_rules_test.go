@@ -107,7 +107,7 @@ func TestUpdateProfile_ProfileStatus(t *testing.T) {
 	ctx := context.Background()
 	for _, bad := range []string{strings.Repeat("a", 31), "one\ntwo", "one" + cp(0x202E) + "two"} {
 		_, err := e.update(ctx, UpdateProfileParams{ProfileStatus: &bad})
-		wantValidation(t, err, "profile_status")
+		_ = wantValidation(t, err, "profile_status")
 	}
 	if e.repo.updateCalls != 0 {
 		t.Fatal("a rejected status reached the repository")

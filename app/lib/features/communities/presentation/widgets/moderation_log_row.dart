@@ -260,7 +260,7 @@ class ModerationLogRow extends StatelessWidget {
     final (glyph, fill, ink) = switch (entry.action) {
       ModerationLogAction.MODERATION_LOG_ACTION_HIDE => (
         const DzIconData([DzPathShape('M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3')]),
-        const Color(0xFFFEE4E2),
+        AppPalette.dangerSurfaceLight,
         AppPalette.danger,
       ),
       ModerationLogAction.MODERATION_LOG_ACTION_BAN => (
@@ -269,7 +269,7 @@ class ModerationLogRow extends StatelessWidget {
             'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 18.4L18.4 5.6',
           ),
         ]),
-        const Color(0xFFFEE4E2),
+        AppPalette.dangerSurfaceLight,
         AppPalette.danger,
       ),
       ModerationLogAction.MODERATION_LOG_ACTION_MAKE_MODERATOR ||

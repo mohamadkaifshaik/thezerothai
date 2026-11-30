@@ -95,7 +95,7 @@ class DeleteAccountPhone extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: dark
                             ? colors.errorContainer
-                            : const Color(0xFFFEE4E2),
+                            : AppPalette.dangerSurfaceLight,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: DzIcon(DzIcons.trash, size: 26, color: danger),

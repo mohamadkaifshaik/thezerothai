@@ -30,14 +30,14 @@ class ParticipantRow extends StatelessWidget {
   final String? rosterRole;
 
   static const _rosterTints = [
-    Color(0xFF8A4B00),
+    AppPalette.amberOnLight,
     AppPalette.communityAvatarBlue,
-    Color(0xFFC2255C),
-    Color(0xFF2B8A3E),
-    Color(0xFF087066),
-    Color(0xFF1B2A44),
-    Color(0xFF9C3523),
-    Color(0xFF7C3AED),
+    AppPalette.avatarPink,
+    AppPalette.avatarGreen,
+    AppPalette.tealText,
+    AppPalette.navy2,
+    AppPalette.avatarBrick,
+    AppPalette.communityAvatarPurple,
   ];
 
   @override

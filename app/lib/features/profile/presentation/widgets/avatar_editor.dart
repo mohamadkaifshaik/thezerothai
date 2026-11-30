@@ -47,7 +47,7 @@ class AvatarEditor extends StatelessWidget {
     final avatar = phoneArtboard && url.isEmpty && previewBytes == null
         ? const CircleAvatar(
             radius: 40,
-            backgroundColor: Color(0xFF08101F),
+            backgroundColor: AppPalette.navyDeep,
             child: Text(
               'D0',
               style: TextStyle(
@@ -55,7 +55,7 @@ class AvatarEditor extends StatelessWidget {
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
                 fontStyle: FontStyle.italic,
-                color: Colors.white,
+                color: AppPalette.white,
               ),
             ),
           )

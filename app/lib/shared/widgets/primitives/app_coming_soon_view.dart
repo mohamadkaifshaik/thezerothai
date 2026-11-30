@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import 'app_main_column.dart';
 import 'app_rings.dart';
 
@@ -241,6 +242,7 @@ class AppComingSoonView extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const ShellBottomInsetSliver(),
                   ],
                 ),
               ),

@@ -583,7 +583,7 @@ class _PhoneListHero extends StatelessWidget {
             : AppPalette.mutedOnDark,
         disabledBackgroundColor: selected ? AppPalette.tealElectric : null,
         side: BorderSide(
-          color: selected ? AppPalette.tealElectric : const Color(0x66FFFFFF),
+          color: selected ? AppPalette.tealElectric : AppPalette.white40,
           width: 1,
         ),
         minimumSize: const Size(0, 44),

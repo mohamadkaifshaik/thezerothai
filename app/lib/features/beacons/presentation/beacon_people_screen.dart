@@ -7,6 +7,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
@@ -582,7 +583,7 @@ class _SummaryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: highlighted ? const Color(0xFF123B44) : AppPalette.navy2,
+      color: highlighted ? AppPalette.phoneNavSelection : AppPalette.navy2,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
@@ -747,11 +748,8 @@ class _List extends StatelessWidget {
               if (header case final header?) SliverToBoxAdapter(child: header),
               ...slivers,
               if (header != null)
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              const ShellBottomInsetSliver(),
             ],
           ),
         );

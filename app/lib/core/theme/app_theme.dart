@@ -1224,6 +1224,16 @@ abstract final class AppAuthPalette {
 /// Raw redesign colour tokens (ADR-0033). The [ColorScheme]s and [AppColors]
 /// read them; widgets read the theme, not these.
 abstract final class AppPalette {
+  static const dangerSurfaceLight = Color(0xFFFEE4E2);
+  static const warningSurfaceLight = Color(0xFFFFF4E5);
+  static const avatarPink = Color(0xFFC2255C);
+  static const avatarGreen = Color(0xFF2B8A3E);
+  static const avatarBrick = Color(0xFF9C3523);
+  static const avatarViolet = Color(0xFF6D3EB3);
+  static const avatarMagenta = Color(0xFFAA356B);
+  static const avatarTeal = Color(0xFF007A70);
+  static const white40 = Color(0x66FFFFFF);
+
   static const searchFilterOutline = Color(0xFF7A8392);
   static const searchAvatarTints = [
     navy2,
@@ -1461,6 +1471,10 @@ abstract final class AppDrawerGlow {
 
 /// Redesign shadows (outer parts only; Flutter has no inset shadow).
 abstract final class AppShadows {
+  static const navy10 = Color(0x1A0D1528);
+  static const navy12 = Color(0x1F0D1528);
+  static const navy5 = Color(0x0D0D1528);
+
   static const List<BoxShadow> card = [
     BoxShadow(color: Color(0x2E0D1528), offset: Offset(0, 11), blurRadius: 25),
   ];

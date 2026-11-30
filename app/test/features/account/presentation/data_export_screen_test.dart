@@ -22,6 +22,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -539,7 +540,7 @@ void main() {
   group('R4: the archive line (F27)', () {
     testWidgets('READY shows "Available until" from expires_at, never the '
         "link's 15 minutes", (tester) async {
-      final until = DateTime(2026, 12, 1);
+      final until = DateTime.now().add(const Duration(days: 2));
       when(() => accounts.getExport(exportId: 'exp-1')).thenAnswer(
         (_) async => AccountExport(
           exportId: 'exp-1',
@@ -556,7 +557,12 @@ void main() {
 
       expect(find.text('Your data, your copy.'), findsOneWidget);
       expect(find.text('dzeroth-export.json'), findsOneWidget);
-      expect(find.text('Ready · available until 1 Dec'), findsOneWidget);
+      expect(
+        find.text(
+          'Ready · available until ${DateFormat('d MMM').format(until)}',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('15 min'), findsNothing);
       expect(action('Download'), findsOneWidget);
     });

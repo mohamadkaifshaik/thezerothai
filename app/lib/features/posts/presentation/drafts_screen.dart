@@ -239,60 +239,71 @@ class _UnsentHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Back',
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: colors.onSurface,
+        AppFullBleed(
+          interactive: true,
+          child: Padding(
+            padding: phone
+                ? const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 8)
+                : const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.sm,
                   ),
-                  onPressed: onBack,
-                  icon: CustomPaint(
-                    size: const Size.square(22),
-                    painter: _BackChevron(
-                      colors.onSurface,
-                      Directionality.of(context),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: colors.onSurface,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: const Text(
-                      'Unsent posts',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                    onPressed: onBack,
+                    icon: CustomPaint(
+                      size: const Size.square(22),
+                      painter: _BackChevron(
+                        colors.onSurface,
+                        Directionality.of(context),
                       ),
                     ),
                   ),
-                ),
-                if (onEdit != null)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      foregroundColor: context.appColors.accentText,
-                      textStyle: const TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: const Text(
+                        'Unsent posts',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                    onPressed: onEdit,
-                    child: Text(editing ? 'Done' : 'Edit'),
                   ),
-              ],
+                  if (onEdit != null)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        foregroundColor: context.appColors.accentText,
+                        textStyle: const TextStyle(
+                          fontFamily: AppFonts.body,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: onEdit,
+                      child: Text(editing ? 'Done' : 'Edit'),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

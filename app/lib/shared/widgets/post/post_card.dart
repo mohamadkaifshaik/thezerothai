@@ -256,13 +256,13 @@ class PostCard extends StatelessWidget {
       color: ink,
     );
     const tints = [
-      Color(0xFF8A4B00),
+      AppPalette.amberOnLight,
       AppPalette.navy,
-      Color(0xFF6D3EB3),
-      Color(0xFF0369A1),
-      Color(0xFF2B8A3E),
-      Color(0xFFAA356B),
-      Color(0xFF007A70),
+      AppPalette.avatarViolet,
+      AppPalette.communityAvatarBlue,
+      AppPalette.avatarGreen,
+      AppPalette.avatarMagenta,
+      AppPalette.avatarTeal,
     ];
     final handle =
         author.handle.isNotEmpty && displayName != '@${author.handle}'

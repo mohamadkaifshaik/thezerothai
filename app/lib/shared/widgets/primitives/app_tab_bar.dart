@@ -407,7 +407,7 @@ class _TabItem extends StatelessWidget {
                         boxShadow: compactSegment
                             ? const [
                                 BoxShadow(
-                                  color: Color(0x1F0D1528),
+                                  color: AppShadows.navy12,
                                   offset: Offset(0, 1),
                                   blurRadius: 4,
                                 ),

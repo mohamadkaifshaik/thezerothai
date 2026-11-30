@@ -230,7 +230,7 @@ void main() {
       expect(line.top - _label(tester, 'Following').bottom, closeTo(12, 0.01));
     });
 
-    testWidgets('ZExplore: 4 dp as wide as the label; ZSearch pads 14', (
+    testWidgets('ZExplore and ZSearch combine row and tab padding', (
       tester,
     ) async {
       await _pump(tester, style: AppTabBarStyle.zExplore);
@@ -238,11 +238,11 @@ void main() {
       final line = _underline(tester);
       expect(line.height, 4);
       expect(line.width, closeTo(label.width, 0.01));
-      expect(label.left, 12);
+      expect(label.left, 24);
       expect(tester.getRect(find.byType(AppTabBar)).height, 46 + 1);
 
       await _pump(tester, style: AppTabBarStyle.zSearch);
-      expect(_label(tester, 'For you').left, 14);
+      expect(_label(tester, 'For you').left, 22);
     });
 
     testWidgets('ZNotifications: equal tabs, a fixed 4 x 56 bar', (

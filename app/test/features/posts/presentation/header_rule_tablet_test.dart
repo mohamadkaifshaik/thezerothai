@@ -223,7 +223,10 @@ void main() {
         await open(tester, '/drafts', width: width, flags: flags);
         expect(
           back(tester).left,
-          moreOrLessEquals(legacyColumnLeft(width) + AppSpacing.xs),
+          moreOrLessEquals(
+            legacyColumnLeft(width) +
+                (width < AppBreakpoints.mobile ? AppSpacing.sm : AppSpacing.xs),
+          ),
         );
         final edit = tester.getRect(find.widgetWithText(TextButton, 'Edit'));
         final columnRight = width < 600 ? width : (width + 600) / 2;

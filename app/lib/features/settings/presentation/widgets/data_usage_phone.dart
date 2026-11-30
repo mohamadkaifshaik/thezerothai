@@ -122,7 +122,7 @@ class DataUsagePhone extends StatelessWidget {
                 side: BorderSide(
                   color: dark
                       ? theme.colorScheme.outline
-                      : const Color(0xFFFECDD3),
+                      : AppPalette.settingsSignOutBorder,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: SettingsPhoneStyle.radius,
@@ -288,7 +288,7 @@ class _QualityRow extends StatelessWidget {
               boxShadow: [
                 if (selected && !dark)
                   const BoxShadow(
-                    color: Color(0x1F0D1528),
+                    color: AppShadows.navy12,
                     offset: Offset(0, 1),
                     blurRadius: 4,
                   ),
@@ -519,7 +519,7 @@ BoxDecoration _card(BuildContext context) => BoxDecoration(
   boxShadow: [
     if (!SettingsPhoneStyle.isDark(context))
       const BoxShadow(
-        color: Color(0x0D0D1528),
+        color: AppShadows.navy5,
         offset: Offset(0, 2),
         blurRadius: 10,
       ),

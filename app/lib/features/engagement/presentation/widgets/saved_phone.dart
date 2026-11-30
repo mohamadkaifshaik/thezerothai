@@ -8,7 +8,7 @@ import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 
 const _buttonShadow = BoxShadow(
-  color: Color(0x1A0D1528),
+  color: AppShadows.navy10,
   offset: Offset(0, 1),
   blurRadius: 4,
 );
@@ -16,9 +16,9 @@ const _buttonShadow = BoxShadow(
 const _avatarTints = [
   AppPalette.navyDeep,
   AppPalette.communityAvatarBlue,
-  Color(0xFF2B8A3E),
+  AppPalette.avatarGreen,
   AppPalette.communityAvatarPurple,
-  Color(0xFFC2255C),
+  AppPalette.avatarPink,
 ];
 
 class SavedPhoneHeader extends StatelessWidget {
@@ -130,7 +130,7 @@ class SavedPhoneTabs extends StatelessWidget {
                       boxShadow: index == selectedIndex
                           ? const [
                               BoxShadow(
-                                color: Color(0x1F0D1528),
+                                color: AppShadows.navy12,
                                 offset: Offset(0, 1),
                                 blurRadius: 4,
                               ),

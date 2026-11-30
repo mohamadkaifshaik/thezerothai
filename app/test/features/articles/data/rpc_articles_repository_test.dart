@@ -130,7 +130,8 @@ void main() {
   });
 
   test('get decodes the full body and publication metadata', () async {
-    final publishedAt = DateTime.utc(2026, 11, 24);
+    final now = DateTime.now().toUtc();
+    final publishedAt = DateTime.utc(now.year, now.month, now.day);
     reply.complete(
       pb.GetArticleResponse(
         article: pb.Article(

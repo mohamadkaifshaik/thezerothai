@@ -8,6 +8,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
@@ -72,7 +73,7 @@ class ListsPhoneHeader extends StatelessWidget {
                           shape: BoxShape.circle,
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x1A0D1528),
+                              color: AppShadows.navy10,
                               offset: Offset(0, 1),
                               blurRadius: 4,
                             ),
@@ -310,7 +311,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                                   '${community.memberCount.toInt() == 1 ? 'member' : 'members'}',
                               palette: index.isEven
                                   ? (
-                                      const Color(0xFFDCF4EF),
+                                      AppPalette.drawerTileTeal,
                                       AppPalette.tealText,
                                     )
                                   : (AppPalette.navy, AppPalette.tealElectric),
@@ -328,12 +329,12 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                                   '${list.isPrivate ? 'Private' : 'Public'}',
                               palette: list.isPrivate
                                   ? (
-                                      const Color(0xFFDDF0DA),
-                                      const Color(0xFF2B8A3E),
+                                      AppPalette.welcomePlanGreen,
+                                      AppPalette.avatarGreen,
                                     )
                                   : (
-                                      const Color(0xFFE2EFFB),
-                                      const Color(0xFF1D4ED8),
+                                      AppPalette.drawerTileBlue,
+                                      AppPalette.notificationFollowInk,
                                     ),
                               onTap: () => widget.onOpenList(list.listId),
                               onEdit: () => widget.onEditList(list),
@@ -377,6 +378,7 @@ class _ListsPhoneDirectoryState extends State<ListsPhoneDirectory> {
                   ),
                 ),
                 ...widget.footer,
+                const ShellBottomInsetSliver(),
               ],
             ),
           );

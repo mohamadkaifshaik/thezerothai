@@ -333,6 +333,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                 const SliverToBoxAdapter(
                   child: SizedBox(height: AppSpacing.lg),
                 ),
+                const ShellBottomInsetSliver(),
               ],
             ),
           ),

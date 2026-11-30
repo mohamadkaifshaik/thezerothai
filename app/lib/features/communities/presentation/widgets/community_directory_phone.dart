@@ -171,7 +171,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
     const avatarTints = [
       AppPalette.navy,
       AppPalette.communityAvatarBlue,
-      Color(0xFFC2255C),
+      AppPalette.avatarPink,
       AppPalette.communityAvatarPurple,
     ];
     final name = user.displayName.isEmpty
@@ -277,7 +277,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: light
-                            ? const Color(0xFFFEE4E2)
+                            ? AppPalette.dangerSurfaceLight
                             : scheme.errorContainer,
                         borderRadius: BorderRadius.circular(6),
                       ),

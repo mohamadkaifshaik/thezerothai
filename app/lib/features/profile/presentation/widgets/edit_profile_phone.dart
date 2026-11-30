@@ -1,6 +1,6 @@
 part of '../edit_profile_screen.dart';
 
-const _editProfileNoteInk = Color(0xFF2A3446);
+const _editProfileNoteInk = AppPalette.text2;
 
 TextStyle _editProfileText(
   double size,
@@ -100,7 +100,7 @@ Widget _editProfileHandle(
   final rule = AppPostDetail.rule(context);
   final noteInk = light ? _editProfileNoteInk : colors.onSurfaceVariant;
   return Material(
-    color: light ? Colors.white : colors.surfaceContainer,
+    color: light ? AppPalette.white : colors.surfaceContainer,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
       side: BorderSide(color: rule),

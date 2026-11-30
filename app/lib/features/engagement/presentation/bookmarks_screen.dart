@@ -381,7 +381,7 @@ class _BookmarksTabViewState extends State<_BookmarksTabView> {
         content: Text(
           'Removed from Bookmarks',
           style: widget.phone
-              ? const TextStyle(color: Colors.white, fontSize: 14)
+              ? const TextStyle(color: AppPalette.white, fontSize: 14)
               : null,
         ),
         backgroundColor: widget.phone ? AppPalette.navy : null,

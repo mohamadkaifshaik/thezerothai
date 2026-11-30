@@ -28,9 +28,11 @@ class _CallsScreenState extends State<CallsScreen> {
     final colors = theme.colorScheme;
     final ink = light ? AppPalette.navy : colors.onSurface;
     final fill = _notify
-        ? (light ? Colors.white : colors.surface)
+        ? (light ? AppPalette.white : colors.surface)
         : (light ? AppPalette.navy : colors.primary);
-    final foreground = _notify ? ink : (light ? Colors.white : colors.onPrimary);
+    final foreground = _notify
+        ? ink
+        : (light ? AppPalette.white : colors.onPrimary);
     final label = _notify ? 'You’ll be notified' : 'Notify me when it’s ready';
 
     return AppComingSoonView(

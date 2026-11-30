@@ -214,7 +214,7 @@ class UserListRow extends StatelessWidget {
                       fallbackFontSize: exploreSuggestion ? 16 : null,
                       fallbackTint: exploreSuggestion
                           ? const [
-                              Color(0xFFC2255C),
+                              AppPalette.avatarPink,
                               AppPalette.communityAvatarBlue,
                             ][avatarTintIndex(name, tintCount: 2)]
                           : null,

@@ -346,9 +346,9 @@ class _Going extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const _placeholderTints = [
-    Color(0xFFC8AFA2),
-    Color(0xFF465267),
-    Color(0xFFC6D0B1),
+    AppPalette.welcomeParticipantRose,
+    AppPalette.welcomeParticipantSlate,
+    AppPalette.welcomeParticipantSage,
   ];
 
   @override

@@ -337,7 +337,7 @@ void main() {
       expect(find.byIcon(Icons.chevron_right), findsNothing);
       expect(find.byIcon(Icons.edit_note_outlined), findsNothing);
       expect(
-        tester.getRect(find.text('2h')).top,
+        tester.getRect(find.text('Edited 2h ago')).top,
         greaterThanOrEqualTo(
           tester.getRect(find.textContaining('Coffee and a slow chat')).bottom,
         ),
@@ -345,12 +345,12 @@ void main() {
     });
 
     for (final MapEntry(key: name, value: size) in _sizes.entries.skip(1)) {
-      testWidgets('$name: each draft has its icon and a chevron', (
+      testWidgets('$name: each draft shows its edit time in a preview card', (
         tester,
       ) async {
         await open(tester, size);
-        expect(find.byIcon(Icons.chevron_right), findsNWidgets(3));
-        expect(find.byIcon(Icons.edit_note_outlined), findsNWidgets(3));
+        expect(find.textContaining('Edited '), findsNWidgets(3));
+        expect(find.byIcon(Icons.chevron_right), findsNothing);
       });
     }
 
