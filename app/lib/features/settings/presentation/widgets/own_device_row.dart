@@ -141,7 +141,7 @@ class OwnDeviceRow extends StatelessWidget {
                                                   .onSurfaceVariant,
                                       ),
                                     ),
-                                  if (pill != null) pill,
+                                  ?pill,
                                 ],
                               ),
                             ),

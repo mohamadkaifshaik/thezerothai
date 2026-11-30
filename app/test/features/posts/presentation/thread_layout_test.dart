@@ -21,7 +21,6 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/character_counter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -259,12 +258,11 @@ void main() {
           );
           expect(tester.getSize(avatar), const Size.square(36));
           expect(replyButton(tester).compact, isTrue);
-          final ring = tester.getRect(find.byType(CharacterCounter));
+          final count = tester.getRect(find.text('0/280'));
           final field = tester.getRect(find.byType(TextField));
           final reply = tester.getRect(find.byType(AppPillButton));
-          expect(ring.left, greaterThan(field.right));
-          expect(ring.right, lessThan(reply.left));
-          expect(ring.center.dy, closeTo(reply.center.dy, 0.01));
+          expect(count.top, greaterThan(field.bottom));
+          expect(count.right, lessThan(reply.right));
           expect(tester.takeException(), isNull);
         },
       );

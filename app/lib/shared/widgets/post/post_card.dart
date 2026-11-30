@@ -731,6 +731,8 @@ class PostCard extends StatelessWidget {
                         AppFocalPost.bodyLineHeightWide /
                         AppFocalPost.bodySizeWide,
                   )
+                : postDetailReferenceStyle && asFocal
+                ? AppTextStyles.dzBodyDetail(theme)
                 : asFocal
                 ? theme.textTheme.bodyLarge?.copyWith(
                     fontSize: AppFocalPost.bodySize,
@@ -742,7 +744,7 @@ class PostCard extends StatelessWidget {
                     letterSpacing: 0,
                   )
                 : replyReferenceStyle
-                ? AppTextStyles.dzBody(theme).copyWith(height: 21 / 15)
+                ? AppTextStyles.dzBodyReply(theme)
                 : homeReferenceStyle
                 ? AppTextStyles.dzBody(theme)
                 : theme.textTheme.bodyLarge,
@@ -922,7 +924,7 @@ class PostCard extends StatelessWidget {
                     style:
                         (wideFocal || postDetailReferenceStyle
                                 ? (postDetailReferenceStyle
-                                      ? theme.textTheme.bodyMedium
+                                      ? AppTextStyles.dzSubtitle(theme)
                                       : theme.textTheme.bodyLarge)
                                 : theme.textTheme.bodySmall)
                             ?.copyWith(color: muted),

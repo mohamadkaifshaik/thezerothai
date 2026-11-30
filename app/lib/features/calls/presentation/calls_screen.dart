@@ -77,7 +77,7 @@ class _CallsScreenState extends State<CallsScreen> {
           child: Text(label, textAlign: TextAlign.center),
         ),
       ),
-      note: _notify ? 'We’ll send one notification when Calls launch.' : 'The same layout works for Advertise and other features still in progress.',
+      note: _notify ? 'We’ll send one notification when Calls launch.' : null,
     );
   }
 }
