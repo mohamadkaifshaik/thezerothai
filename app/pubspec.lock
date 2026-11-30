@@ -1279,18 +1279,18 @@ packages:
     dependency: "direct main"
     description:
       name: purchases_flutter
-      sha256: e03b03475df6c3195866145bbd62c1964e4209fa78381a4ac0bdd8ccfbf9f127
+      sha256: d2f3fd34fc6ff79a44f126ca963b0cf060d5b650e1a261cc400d6803a58b7859
       url: "https://pub.dev"
     source: hosted
-    version: "11.0.6"
+    version: "12.0.0"
   purchases_ui_flutter:
     dependency: "direct main"
     description:
       name: purchases_ui_flutter
-      sha256: bfc1866e004556c9fb7c29dea4f2b8b73b43fcffe8de769461d365cb03aa4bba
+      sha256: eafbc737edeb08141bfda29ce56fbdfe7ca2860ca589938d64b7df19c8b6bbb5
       url: "https://pub.dev"
     source: hosted
-    version: "11.0.6"
+    version: "12.0.0"
   recase:
     dependency: transitive
     description:
