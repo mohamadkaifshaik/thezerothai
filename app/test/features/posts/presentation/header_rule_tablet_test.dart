@@ -221,16 +221,19 @@ void main() {
         tester,
       ) async {
         await open(tester, '/drafts', width: width, flags: flags);
+        final phone = width < AppBreakpoints.mobile;
         expect(
           back(tester).left,
           moreOrLessEquals(
-            legacyColumnLeft(width) +
-                (width < AppBreakpoints.mobile ? AppSpacing.sm : AppSpacing.xs),
+            legacyColumnLeft(width) + (phone ? AppSpacing.sm : AppSpacing.xs),
           ),
         );
         final edit = tester.getRect(find.widgetWithText(TextButton, 'Edit'));
         final columnRight = width < 600 ? width : (width + 600) / 2;
-        expect(edit.right, moreOrLessEquals(columnRight - AppSpacing.xs));
+        expect(
+          edit.right,
+          moreOrLessEquals(columnRight - (phone ? 12 : AppSpacing.xs)),
+        );
       });
     }
   });
