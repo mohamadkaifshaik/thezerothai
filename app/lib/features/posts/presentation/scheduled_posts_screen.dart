@@ -28,12 +28,14 @@ import 'post_error_messages.dart';
 import 'widgets/cancel_scheduled_dialog.dart';
 import 'widgets/edit_scheduled_post.dart';
 import 'widgets/scheduled_post_row.dart';
+import 'widgets/unsent_post_layout.dart';
 
 /// "Nothing scheduled" with its one line of guidance. Heading over a muted
 /// body, left aligned near the top, no illustration (X's empty Scheduled
 /// tab); our own wording.
 const kScheduledEmptyTitle = 'Nothing scheduled';
 const kScheduledEmptyBody = 'Schedule a post and it will show up here.';
+const _scheduledHint = 'Posts go out at their scheduled time.';
 
 /// Shown instead of the list when the server answers FEATURE_DISABLED
 /// (scheduling is switched off for everyone): same layout as the empty state,
@@ -107,7 +109,14 @@ class _ScheduledPostsView extends StatelessWidget {
 /// under its Scheduled tab. Needs a [ScheduledPostsCubit] above it; owns its
 /// one scroll view (refresh, paging, Cancel / Dismiss).
 class ScheduledPostsBody extends StatefulWidget {
-  const ScheduledPostsBody({super.key});
+  const ScheduledPostsBody({
+    super.key,
+    this.inUnsentPosts = false,
+    this.selecting = false,
+  });
+
+  final bool inUnsentPosts;
+  final bool selecting;
 
   @override
   State<ScheduledPostsBody> createState() => _ScheduledPostsBodyState();
@@ -115,6 +124,72 @@ class ScheduledPostsBody extends StatefulWidget {
 
 class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
   final ScrollController _controller = ScrollController();
+  final Set<String> _selected = {};
+  bool _cancelling = false;
+
+  @override
+  void didUpdateWidget(covariant ScheduledPostsBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.selecting) _selected.clear();
+  }
+
+  bool _pending(pb.ScheduledPost item) =>
+      item.status == ScheduledPostStatus.SCHEDULED_POST_STATUS_PENDING;
+
+  void _toggleSelection(String id) => setState(() {
+    if (!_selected.remove(id)) _selected.add(id);
+  });
+
+  Future<void> _cancelSelected(
+    ScheduledPostsCubit cubit,
+    List<pb.ScheduledPost> selected,
+  ) async {
+    final count = selected.length;
+    final confirmed = count == 1
+        ? await showCancelScheduledDialog(context)
+        : await showAppAlertConfirm(
+            context,
+            title: 'Cancel $count scheduled posts?',
+            message: 'These posts will not be sent.',
+            confirmLabel: 'Cancel posts',
+            destructive: true,
+          );
+    if (!confirmed || !mounted || !widget.selecting || _cancelling) return;
+    setState(() => _cancelling = true);
+    var cancelled = 0;
+    var alreadySent = 0;
+    AppException? error;
+    for (final item in selected) {
+      if (cubit.isClosed) break;
+      final result = await cubit.remove(item);
+      switch (result.outcome) {
+        case ScheduledRemovalOutcome.done:
+        case ScheduledRemovalOutcome.noLongerScheduled:
+          cancelled++;
+          _selected.remove(item.scheduledId);
+        case ScheduledRemovalOutcome.tooLate:
+          alreadySent++;
+          _selected.remove(item.scheduledId);
+        case ScheduledRemovalOutcome.failed:
+          error = result.error;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _cancelling = false);
+    _snack(
+      [
+        if (cancelled > 0)
+          cancelled == 1
+              ? 'Scheduled post cancelled.'
+              : '$cancelled scheduled posts cancelled.',
+        if (alreadySent > 0)
+          alreadySent == 1
+              ? 'One selected post was already sent.'
+              : '$alreadySent selected posts were already sent.',
+        if (error != null) cancelScheduledErrorMessage(error, dismiss: false),
+      ].join(' '),
+    );
+  }
 
   @override
   void initState() {
@@ -223,22 +298,59 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
     final canAct = isFeatureEnabled(context, kFeatureScheduledPosts);
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     return BlocBuilder<ScheduledPostsCubit, ScheduledPostsState>(
-      builder: (context, state) => RefreshIndicator(
-        onRefresh: cubit.refresh,
-        child: CustomScrollView(
-          controller: _controller,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            // A failed refresh sits on top; a failed next page sits at the end
-            // of the list (see _body), where the user is, unless there are no
-            // rows to put it under.
-            if (state.notice != null &&
-                (!cubit.noticeFromPaging || state.items.isEmpty))
-              SliverToBoxAdapter(child: _notice(state, cubit)),
-            ..._body(state, cubit, canAct: canAct, wide: wide),
+      builder: (context, state) {
+        final scroll = RefreshIndicator(
+          onRefresh: cubit.refresh,
+          child: CustomScrollView(
+            controller: _controller,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (widget.inUnsentPosts)
+                SliverToBoxAdapter(
+                  child: UnsentHint(
+                    canAct
+                        ? '$_scheduledHint Post now to send one early.'
+                        : _scheduledHint,
+                  ),
+                ),
+              if (state.notice != null &&
+                  (!cubit.noticeFromPaging || state.items.isEmpty))
+                SliverToBoxAdapter(child: _notice(state, cubit)),
+              ..._body(state, cubit, canAct: canAct, wide: wide),
+            ],
+          ),
+        );
+        if (!widget.inUnsentPosts) return scroll;
+        final pending = state.items.where(_pending).toList();
+        final selected = pending
+            .where((item) => _selected.contains(item.scheduledId))
+            .toList();
+        final allSelected =
+            pending.isNotEmpty && pending.length == selected.length;
+        return Column(
+          children: [
+            Expanded(child: scroll),
+            if (widget.selecting)
+              UnsentSelectionBar(
+                allSelected: allSelected,
+                count: selected.length,
+                onSelectAll: _cancelling || pending.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _selected.clear();
+                        if (!allSelected) {
+                          _selected.addAll(
+                            pending.map((item) => item.scheduledId),
+                          );
+                        }
+                      }),
+                onDelete: _cancelling
+                    ? null
+                    : () => _cancelSelected(cubit, selected),
+              ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -286,18 +398,25 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
       case ScheduledPostsStatus.ready:
       case ScheduledPostsStatus.loadingMore:
         if (state.items.isEmpty) {
-          return const [
+          return [
             SliverToBoxAdapter(
-              child: HeadlineMessage(
-                title: kScheduledEmptyTitle,
-                body: kScheduledEmptyBody,
-              ),
+              child: widget.inUnsentPosts
+                  ? const UnsentEmpty(
+                      title: kScheduledEmptyTitle,
+                      body: kScheduledEmptyBody,
+                    )
+                  : const HeadlineMessage(
+                      title: kScheduledEmptyTitle,
+                      body: kScheduledEmptyBody,
+                    ),
             ),
           ];
         }
         return [
           SliverPadding(
-            padding: wide
+            padding: widget.inUnsentPosts
+                ? EdgeInsets.zero
+                : wide
                 ? const EdgeInsets.symmetric(
                     vertical: AppScheduledLayout.wideCardGap / 2,
                   )
@@ -316,8 +435,31 @@ class _ScheduledPostsBodyState extends State<ScheduledPostsBody> {
               },
               itemBuilder: (context, index) {
                 final item = state.items[index];
+                final key = ValueKey('scheduled-${item.scheduledId}');
+                if (widget.inUnsentPosts) {
+                  final pending = _pending(item);
+                  return UnsentScheduledRow(
+                    key: key,
+                    item: item,
+                    selected: widget.selecting && pending
+                        ? _selected.contains(item.scheduledId)
+                        : null,
+                    onSelect: widget.selecting && pending && !_cancelling
+                        ? () => _toggleSelection(item.scheduledId)
+                        : null,
+                    onEdit: canAct && pending && !widget.selecting
+                        ? () => _edit(item)
+                        : null,
+                    onPostNow: canAct && pending && !_cancelling
+                        ? () => _postNow(item)
+                        : null,
+                    onDismiss: !pending && !widget.selecting
+                        ? () => _remove(item)
+                        : null,
+                  );
+                }
                 return Padding(
-                  key: ValueKey('scheduled-${item.scheduledId}'),
+                  key: key,
                   padding: EdgeInsets.only(
                     top: wide || index == 0
                         ? 0

@@ -7,10 +7,8 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
-import '../../../shared/widgets/primitives/headline_message.dart';
 import '../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../auth/presentation/bloc/auth_state.dart';
@@ -21,12 +19,10 @@ import 'bloc/scheduled_posts_cubit.dart';
 import 'scheduled_posts_screen.dart';
 import 'widgets/draft_dialogs.dart';
 import 'widgets/draft_row.dart';
+import 'widgets/unsent_post_layout.dart';
 
-/// Empty Unsent posts tab: our own words.
 const kDraftsEmptyTitle = 'No unsent posts';
-const kDraftsEmptyBody =
-    'Save a post from the composer and it will wait here, on this device, '
-    'until you send it.';
+const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
 
 /// Retention note on the Unsent tab (L-5): drafts are device-local and
 /// expire 30 days after the last edit (`kDraftExpiry`). Scheduled posts are
@@ -35,11 +31,11 @@ const kDraftsRetentionNote =
     'Unsent posts are kept on this device for 30 days after you last edit them.';
 
 /// Tab labels.
-const kDraftsTabUnsent = 'Unsent posts';
+const kDraftsTabUnsent = 'Drafts';
 const kDraftsTabScheduled = 'Scheduled';
 
 /// `/drafts`: the Unsent posts tab (drafts kept on this
-/// device, 0 RPCs) and the Scheduled tab (the list, unchanged). `/scheduled`
+/// device, 0 RPCs) and the Scheduled tab. `/scheduled`
 /// is an alias that opens the Scheduled tab while `drafts` is on.
 ///
 /// - [scheduledTab] opens on Scheduled.
@@ -111,6 +107,7 @@ class _DraftsView extends StatefulWidget {
 
 class _DraftsViewState extends State<_DraftsView> {
   late int _tab = widget.initialTab;
+  bool _editingScheduled = false;
 
   void _back() {
     if (context.canPop()) {
@@ -122,9 +119,11 @@ class _DraftsViewState extends State<_DraftsView> {
 
   void _selectTab(int index) {
     if (index == _tab) return;
-    // Edit mode belongs to the Unsent tab.
-    context.read<DraftsCubit>().editFinished();
-    setState(() => _tab = index);
+    if (_tab == 0) context.read<DraftsCubit>().editFinished();
+    setState(() {
+      _tab = index;
+      _editingScheduled = false;
+    });
   }
 
   void _open(String draftId) {
@@ -162,45 +161,49 @@ class _DraftsViewState extends State<_DraftsView> {
   Widget build(BuildContext context) {
     final unsent = _tab == 0;
     return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.light
+          ? AppPalette.pearl
+          : null,
       body: SafeArea(
         child: AppMainColumn(
+          showVerticalBorders: false,
           child: Column(
             children: [
-              BlocBuilder<DraftsCubit, DraftsViewState>(
-                buildWhen: (a, b) =>
-                    a.editing != b.editing ||
-                    a.drafts.isEmpty != b.drafts.isEmpty,
-                builder: (context, state) => AppBackHeader(
-                  title: 'Drafts',
+              if (unsent)
+                BlocBuilder<DraftsCubit, DraftsViewState>(
+                  buildWhen: (a, b) =>
+                      a.editing != b.editing || a.status != b.status,
+                  builder: (context, state) => _UnsentHeader(
+                    onBack: _back,
+                    editing: state.editing,
+                    onEdit: state.status != DraftsStatus.ready
+                        ? null
+                        : state.editing
+                        ? context.read<DraftsCubit>().editFinished
+                        : context.read<DraftsCubit>().editStarted,
+                  ),
+                )
+              else
+                _UnsentHeader(
                   onBack: _back,
-                  actions: [
-                    if (unsent && state.drafts.isNotEmpty)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(
-                            AppSpacing.minTapTarget,
-                            AppSpacing.minTapTarget,
-                          ),
-                        ),
-                        onPressed: state.editing
-                            ? context.read<DraftsCubit>().editFinished
-                            : context.read<DraftsCubit>().editStarted,
-                        child: Text(state.editing ? 'Done' : 'Edit'),
-                      ),
-                  ],
+                  editing: _editingScheduled,
+                  onEdit: () =>
+                      setState(() => _editingScheduled = !_editingScheduled),
                 ),
-              ),
-              AppTabBar(
-                segmented:
-                    MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
-                tabs: const [
-                  AppTab(label: kDraftsTabUnsent),
-                  AppTab(label: kDraftsTabScheduled),
-                ],
-                selectedIndex: _tab,
-                onChanged: _selectTab,
-                equalWidth: true,
-                semanticLabel: 'Drafts',
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: AppTabBar(
+                  segmented: true,
+                  compactSegments: true,
+                  tabs: const [
+                    AppTab(label: kDraftsTabUnsent),
+                    AppTab(label: kDraftsTabScheduled),
+                  ],
+                  selectedIndex: _tab,
+                  onChanged: _selectTab,
+                  equalWidth: true,
+                  semanticLabel: 'Unsent post types',
+                ),
               ),
               Expanded(
                 child: unsent
@@ -209,7 +212,10 @@ class _DraftsViewState extends State<_DraftsView> {
                         onOpen: _open,
                         onDelete: _deleteSelected,
                       )
-                    : const ScheduledPostsBody(),
+                    : ScheduledPostsBody(
+                        inUnsentPosts: true,
+                        selecting: _editingScheduled,
+                      ),
               ),
             ],
           ),
@@ -219,26 +225,112 @@ class _DraftsViewState extends State<_DraftsView> {
   }
 }
 
-/// The 30-day note above the list.
-class _RetentionNote extends StatelessWidget {
-  const _RetentionNote();
+class _UnsentHeader extends StatelessWidget {
+  const _UnsentHeader({
+    required this.onBack,
+    required this.editing,
+    this.onEdit,
+  });
+
+  final VoidCallback onBack;
+  final bool editing;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: Text(
-        kDraftsRetentionNote,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: colors.onSurface,
+                  ),
+                  onPressed: onBack,
+                  icon: CustomPaint(
+                    size: const Size.square(22),
+                    painter: _BackChevron(
+                      colors.onSurface,
+                      Directionality.of(context),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: const Text(
+                      'Unsent posts',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                if (onEdit != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      foregroundColor: context.appColors.accentText,
+                      textStyle: const TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: onEdit,
+                    child: Text(editing ? 'Done' : 'Edit'),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
+        AppFullBleed(
+          child: Divider(height: 1, thickness: 1, color: unsentRule(context)),
+        ),
+      ],
     );
   }
+}
+
+class _BackChevron extends CustomPainter {
+  const _BackChevron(this.color, this.direction);
+
+  final Color color;
+  final TextDirection direction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(direction == TextDirection.ltr ? 22 / 24 : -22 / 24, 22 / 24);
+    canvas.drawPath(
+      Path()
+        ..moveTo(3, -6)
+        ..lineTo(-3, 0)
+        ..lineTo(3, 6),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BackChevron oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.direction != direction;
 }
 
 class _UnsentTab extends StatelessWidget {
@@ -277,23 +369,22 @@ class _UnsentTab extends StatelessWidget {
           case DraftsStatus.ready:
             break;
         }
-        if (state.drafts.isEmpty) {
-          return const SingleChildScrollView(
-            child: HeadlineMessage(
-              title: kDraftsEmptyTitle,
-              body: kDraftsEmptyBody,
-            ),
-          );
-        }
         final clock = now();
-        final theme = Theme.of(context);
-        final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         return Column(
           children: [
             Expanded(
               child: CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(child: _RetentionNote()),
+                  const SliverToBoxAdapter(
+                    child: UnsentHint(kDraftsRetentionNote),
+                  ),
+                  if (state.drafts.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: UnsentEmpty(
+                        title: kDraftsEmptyTitle,
+                        body: kDraftsEmptyBody,
+                      ),
+                    ),
                   SliverList.builder(
                     itemCount: state.drafts.length,
                     findChildIndexCallback: (key) {
@@ -305,8 +396,8 @@ class _UnsentTab extends StatelessWidget {
                     },
                     itemBuilder: (context, index) {
                       final draft = state.drafts[index];
-                      final key = ValueKey('draft-${draft.id}');
-                      final row = DraftRow(
+                      return DraftRow(
+                        key: ValueKey('draft-${draft.id}'),
                         draft: draft,
                         now: clock,
                         editing: state.editing,
@@ -315,43 +406,16 @@ class _UnsentTab extends StatelessWidget {
                             ? cubit.toggled(draft.id)
                             : onOpen(draft.id),
                       );
-                      if (phone) {
-                        return Padding(
-                          key: key,
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                          child: Material(
-                            color: theme.colorScheme.surface,
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                              side: BorderSide(
-                                width: 1.5,
-                                color: state.selected.contains(draft.id)
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.outlineVariant,
-                              ),
-                            ),
-                            child: row,
-                          ),
-                        );
-                      }
-                      return Column(
-                        key: key,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [row, const Divider(height: 1)],
-                      );
                     },
                   ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.lg),
-                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
                 ],
               ),
             ),
             if (state.editing)
-              _EditBar(
+              UnsentSelectionBar(
                 allSelected: state.allSelected,
-                anySelected: state.selected.isNotEmpty,
+                count: state.selected.length,
                 onSelectAll: state.allSelected
                     ? cubit.clearSelection
                     : cubit.selectAll,
@@ -360,72 +424,6 @@ class _UnsentTab extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// Edit mode's bottom bar: "Select all" at the start, a red "Delete" at the
-/// end (off until something is selected). Both are 48dp targets.
-class _EditBar extends StatelessWidget {
-  const _EditBar({
-    required this.allSelected,
-    required this.anySelected,
-    required this.onSelectAll,
-    required this.onDelete,
-  });
-
-  final bool allSelected;
-  final bool anySelected;
-  final VoidCallback onSelectAll;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    const size = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Flexible(
-                child: TextButton(
-                  style: TextButton.styleFrom(minimumSize: size),
-                  onPressed: onSelectAll,
-                  child: Text(
-                    allSelected ? 'Deselect all' : 'Select all',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Flexible(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                    minimumSize: size,
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: anySelected ? onDelete : null,
-                  child: const Text(
-                    'Delete',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
