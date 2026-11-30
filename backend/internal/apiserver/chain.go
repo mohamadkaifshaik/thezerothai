@@ -5,6 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/clientinfo"
@@ -25,14 +26,19 @@ type chainDeps struct {
 	allowAnonymous bool
 	// sessionCuts and sessionCutOn feed authn.SessionCutInterceptor: identity's cached cut and "device_sign_out is not
 	// globally off" (asked per request).
-	sessionCuts   authn.SessionCutProvider
-	sessionCutOn  func() bool
-	rateLimit     ratelimit.Config
-	degradedMode  config.DegradedMode
-	media         degraded.ProcedureSet
-	accountStatus authn.AccountStatusProvider
-	restricted    []string
-	publicIDs     connect.Interceptor
+	sessionCuts  authn.SessionCutProvider
+	sessionCutOn func() bool
+	// signInBaselines, signInQuarantineOn, and signInQuarantineMode feed identity.SignInMethodInterceptor right after
+	// SessionCutInterceptor and before the rate limiter (0 extra reads: reuses the cached profile).
+	signInBaselines      identity.SignInBaselineProvider
+	signInQuarantineOn   func(uid string) bool
+	signInQuarantineMode identity.SignInQuarantineMode
+	rateLimit            ratelimit.Config
+	degradedMode         config.DegradedMode
+	media                degraded.ProcedureSet
+	accountStatus        authn.AccountStatusProvider
+	restricted           []string
+	publicIDs            connect.Interceptor
 }
 
 // sessionCutEnforced is the enforcement switch of the session cut: on unless device_sign_out is GLOBALLY off. Never "on
@@ -66,6 +72,7 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		// only against the Auth emulator.
 		authn.VerifiedIdentityInterceptor(d.profileExempt, d.allowAnonymous),
 		authn.SessionCutInterceptor(d.sessionCuts, d.sessionCutOn),
+		identity.SignInMethodInterceptor(d.signInBaselines, d.signInQuarantineOn, d.signInQuarantineMode, d.log),
 		ratelimit.Interceptor(d.rateLimit),
 		degraded.Interceptor(d.degradedMode, d.media),
 		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...)),

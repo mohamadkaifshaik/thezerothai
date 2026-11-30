@@ -285,6 +285,13 @@ type Config struct {
 	// RemoveSignInMethod, and GetMe.sign_in_methods_need_review. FEATURE_SIGN_IN_METHODS[_ALLOWLIST|_PERCENT], default
 	// off in every environment.
 	FeatureSignInMethods flags.Spec
+	// FeatureSignInQuarantine is the flag (wire name `sign_in_quarantine`) gating identity.SignInMethodInterceptor
+	// (quarantine of unconfirmed sign-in methods after a session cut) and the keys REMOTE-removal unconfirmed-caller
+	// refusal. FEATURE_SIGN_IN_QUARANTINE[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureSignInQuarantine flags.Spec
+	// SignInQuarantineMode is SIGN_IN_QUARANTINE_MODE (default "monitor"): "monitor" logs WARN and passes, "enforce"
+	// logs WARN and refuses with FAILED_PRECONDITION + ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED. Invalid values fail startup.
+	SignInQuarantineMode SignInQuarantineMode
 	// FeaturePostViews is the flag (wire name `post_views`) gating F1 post view counts: EngagementService.RecordImpressions
 	// on for the caller, and Post.view_count on every read while it is not globally off (globally off is the kill switch:
 	// no count on any surface, the author's own included). FEATURE_POST_VIEWS[_ALLOWLIST|_PERCENT], default off in every
@@ -1202,6 +1209,14 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureSignInQuarantine, err := flags.LoadSpec("SIGN_IN_QUARANTINE", "sign_in_quarantine", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	signInQuarantineMode := SignInQuarantineMode(getenv("SIGN_IN_QUARANTINE_MODE", string(SignInQuarantineMonitor)))
+	if !signInQuarantineMode.valid() {
+		return Config{}, fmt.Errorf("config: invalid SIGN_IN_QUARANTINE_MODE %q (want monitor|enforce)", signInQuarantineMode)
+	}
 	featureE2EERequired, err := flags.LoadSpec("E2EE_REQUIRED", "e2ee_required", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1442,6 +1457,8 @@ func Load() (Config, error) {
 		FeatureE2EEDM:                featureE2EEDM,
 		FeatureDeviceSignOut:         featureDeviceSignOut,
 		FeatureSignInMethods:         featureSignInMethods,
+		FeatureSignInQuarantine:      featureSignInQuarantine,
+		SignInQuarantineMode:         signInQuarantineMode,
 		FeatureE2EERequired:          featureE2EERequired,
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,

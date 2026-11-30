@@ -16,6 +16,7 @@ import (
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	messagingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
@@ -197,5 +198,151 @@ func TestChain_SessionCutRunsBeforeTheRateLimiter(t *testing.T) {
 	}
 	if cuts.calls.Load() != before {
 		t.Error("globally off still read the cut")
+	}
+}
+
+type chainBaselines struct {
+	cut   map[string]time.Time
+	base  map[string]*identity.AuthBaseline
+	calls atomic.Int64
+}
+
+func (b *chainBaselines) SignInCutAndBaseline(_ context.Context, uid string) (time.Time, *identity.AuthBaseline, error) {
+	b.calls.Add(1)
+	return b.cut[uid], b.base[uid], nil
+}
+
+// TestChain_SignInQuarantineOrder verifies through the real chainInterceptors that SignInMethodInterceptor runs
+// AFTER SessionCutInterceptor (an old pre-cut session gets SESSION_ENDED without calling SignInCutAndBaseline) and
+// BEFORE ratelimit.Interceptor (an unconfirmed post-cut session in enforce mode gets SIGN_IN_METHOD_UNCONFIRMED and
+// spends 0 units of per-minute or daily caps).
+func TestChain_SignInQuarantineOrder(t *testing.T) {
+	const (
+		uid       = "uid-chain-quarantine"
+		perMinute = 2
+		daily     = 4
+	)
+	cut := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	commit := messagingv1connect.MessagingServiceCommitConversationProcedure
+
+	cfg := defaultRateLimitCfg()
+	cfg.RateLimit.PerUserPerMinute = 1_000_000
+	cfg.RateLimit.PerIPPerMinute = 1_000_000
+	cfg.RateLimit.MessagesCommitPerUserPerMinute = perMinute
+	cfg.RateLimit.MessagesCommitsPerDay = daily
+	rl := RateLimitConfig(cfg)
+
+	cuts := &chainCuts{cut: map[string]time.Time{uid: cut}}
+	baselines := &chainBaselines{
+		cut:  map[string]time.Time{uid: cut},
+		base: map[string]*identity.AuthBaseline{uid: {V: identity.AuthBaselineVersionV2, Password: true}},
+	}
+	var qOn atomic.Bool
+	qOn.Store(true)
+
+	ics := chainInterceptors(chainDeps{
+		log: slog.New(slog.NewTextHandler(io.Discard, nil)), projectID: "demo-dzeroth-local",
+		appCheck: chainAppCheck{}, appCheckMode: authn.ModeMonitor,
+		idVerifier: chainIDVerifier{
+			"old-unconfirmed": {
+				UID: uid, SignInProvider: authn.SignInProviderApple, EmailVerified: true,
+				AuthTime:   cut.Add(-time.Hour),
+				Identities: map[string][]string{authn.SignInProviderApple: {"thief-sub"}},
+			},
+			"fresh-unconfirmed": {
+				UID: uid, SignInProvider: authn.SignInProviderApple, EmailVerified: true,
+				AuthTime:   cut.Add(time.Minute),
+				Identities: map[string][]string{authn.SignInProviderApple: {"thief-sub"}},
+			},
+			"fresh-confirmed": {
+				UID: uid, SignInProvider: authn.SignInProviderPassword, EmailVerified: true,
+				AuthTime: cut.Add(time.Minute),
+			},
+		},
+		profileExempt:        profileExemptProcedures(),
+		sessionCuts:          cuts,
+		sessionCutOn:         func() bool { return true },
+		signInBaselines:      baselines,
+		signInQuarantineOn:   func(string) bool { return qOn.Load() },
+		signInQuarantineMode: identity.SignInQuarantineEnforce,
+		rateLimit:            rl,
+		degradedMode:         config.DegradedMode(""),
+		media:                degraded.ProcedureSet{},
+		accountStatus:        chainActive{},
+		publicIDs:            passThrough,
+	})
+
+	var reached atomic.Int64
+	mux := http.NewServeMux()
+	mux.Handle(commit, connect.NewUnaryHandler(commit,
+		func(context.Context, *connect.Request[commonv1.ErrorDetail]) (*connect.Response[commonv1.ErrorDetail], error) {
+			reached.Add(1)
+			return connect.NewResponse(&commonv1.ErrorDetail{}), nil
+		}, connect.WithInterceptors(ics...)))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	invoke := func(tok string) error {
+		c := connect.NewClient[commonv1.ErrorDetail, commonv1.ErrorDetail](srv.Client(), srv.URL+commit)
+		req := connect.NewRequest(&commonv1.ErrorDetail{})
+		req.Header().Set("Authorization", "Bearer "+tok)
+		_, err := c.CallUnary(context.Background(), req)
+		return err
+	}
+	reasonOf := func(err error) commonv1.ErrorReason {
+		var ce *connect.Error
+		if !errors.As(err, &ce) {
+			return commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED
+		}
+		for _, d := range ce.Details() {
+			if v, verr := d.Value(); verr == nil {
+				if ed, ok := v.(*commonv1.ErrorDetail); ok {
+					return ed.GetReason()
+				}
+			}
+		}
+		return commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED
+	}
+
+	// 1. Pre-cut session is stopped by SessionCutInterceptor BEFORE SignInMethodInterceptor runs.
+	if err := invoke("old-unconfirmed"); connect.CodeOf(err) != connect.CodeUnauthenticated || reasonOf(err) != commonv1.ErrorReason_ERROR_REASON_SESSION_ENDED {
+		t.Fatalf("old-unconfirmed = %v, want UNAUTHENTICATED + SESSION_ENDED", err)
+	}
+	if baselines.calls.Load() != 0 {
+		t.Errorf("SignInMethodInterceptor ran before SessionCutInterceptor (%d calls)", baselines.calls.Load())
+	}
+
+	// 2. Post-cut unconfirmed session in enforce mode is refused BEFORE the rate limiter (0 cap spent).
+	for i := range 2 * daily {
+		err := invoke("fresh-unconfirmed")
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != commonv1.ErrorReason_ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED {
+			t.Fatalf("call %d fresh-unconfirmed = %v, want FAILED_PRECONDITION + SIGN_IN_METHOD_UNCONFIRMED", i+1, err)
+		}
+	}
+	if reached.Load() != 0 {
+		t.Fatalf("quarantined call reached handler %d times", reached.Load())
+	}
+	if spent := rl.DailyCaps[commit].Cap.Spent(uid); spent != 0 {
+		t.Fatalf("daily cap spent %d by quarantined calls, want 0", spent)
+	}
+
+	// 3. Confirmed post-cut session passes and still has its full per-minute bucket.
+	for i := range perMinute {
+		if err := invoke("fresh-confirmed"); err != nil {
+			t.Fatalf("fresh-confirmed call %d = %v, want pass", i+1, err)
+		}
+	}
+	if spent := rl.DailyCaps[commit].Cap.Spent(uid); spent != perMinute {
+		t.Errorf("daily cap spent %d after %d confirmed calls, want %d", spent, perMinute, perMinute)
+	}
+
+	// 4. Flag off: SignInMethodInterceptor does not call SignInCutAndBaseline.
+	qOn.Store(false)
+	beforeCalls := baselines.calls.Load()
+	// Use a fresh rate-limit bucket by calling with a fresh uid? Or just verify baselines.calls didn't increment
+	// even if rate-limited afterwards.
+	_ = invoke("fresh-unconfirmed")
+	if baselines.calls.Load() != beforeCalls {
+		t.Error("flag off still called SignInCutAndBaseline")
 	}
 }
