@@ -2048,3 +2048,70 @@ variable "feature_creator_insights_percent" {
     error_message = "feature_creator_insights_percent must be an integer 0-100."
   }
 }
+
+variable "feature_sign_in_methods" {
+  description = "FEATURE_SIGN_IN_METHODS rollout mode (wire name sign_in_methods, #1150): gates ListSignInMethods, ConfirmSignInMethods, RemoveSignInMethod and GetMe.sign_in_methods_need_review: off | allowlist | percent | on. Default off in every environment. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, prod off. Run opsctl identity auth-baseline backfill first."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_sign_in_methods)
+    error_message = "feature_sign_in_methods must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_sign_in_methods_allowlist" {
+  description = "FEATURE_SIGN_IN_METHODS_ALLOWLIST: comma-separated Firebase uids (not a secret), at most 6 under the dev ceiling. Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_sign_in_methods_percent" {
+  description = "FEATURE_SIGN_IN_METHODS_PERCENT: 0-100, only meaningful when feature_sign_in_methods = percent. The dev ceiling allows no percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_sign_in_methods_percent >= 0 && var.feature_sign_in_methods_percent <= 100 && floor(var.feature_sign_in_methods_percent) == var.feature_sign_in_methods_percent
+    error_message = "feature_sign_in_methods_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_sign_in_quarantine" {
+  description = "FEATURE_SIGN_IN_QUARANTINE rollout mode (wire name sign_in_quarantine, #1153): gates identity.SignInMethodInterceptor and unconfirmed-caller refusal on REMOTE device removal: off | allowlist | percent | on. Default off in every environment. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, prod off. Run opsctl identity auth-baseline backfill first."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_sign_in_quarantine)
+    error_message = "feature_sign_in_quarantine must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_sign_in_quarantine_allowlist" {
+  description = "FEATURE_SIGN_IN_QUARANTINE_ALLOWLIST: comma-separated Firebase uids (not a secret), at most 6 under the dev ceiling. Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_sign_in_quarantine_percent" {
+  description = "FEATURE_SIGN_IN_QUARANTINE_PERCENT: 0-100, only meaningful when feature_sign_in_quarantine = percent. The dev ceiling allows no percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_sign_in_quarantine_percent >= 0 && var.feature_sign_in_quarantine_percent <= 100 && floor(var.feature_sign_in_quarantine_percent) == var.feature_sign_in_quarantine_percent
+    error_message = "feature_sign_in_quarantine_percent must be an integer 0-100."
+  }
+}
+
+variable "sign_in_quarantine_mode" {
+  description = "SIGN_IN_QUARANTINE_MODE (#1153): monitor (log WARN and allow) | enforce (log WARN and refuse with FAILED_PRECONDITION). Default monitor."
+  type        = string
+  default     = "monitor"
+
+  validation {
+    condition     = contains(["monitor", "enforce"], var.sign_in_quarantine_mode)
+    error_message = "sign_in_quarantine_mode must be one of: monitor, enforce."
+  }
+}
