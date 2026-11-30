@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart' show VaultStatus;
@@ -42,6 +43,7 @@ import 'widgets/message_search_panel.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
+import 'widgets/phone_inbox_controls.dart';
 import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
@@ -211,6 +213,8 @@ class _ConversationsViewState extends State<ConversationsList>
   /// The in-place message search (flag `message_search`) is open: it swaps
   /// the list for results. Never in the URL; the query dies with the panel.
   bool _searching = false;
+  final _peopleSearch = TextEditingController();
+  InboxFilter _filter = InboxFilter.all;
 
   /// Whether this screen is covered by a route above it (its tickers are off).
   /// Read without subscribing: the notifier tells when it is shown again.
@@ -268,6 +272,7 @@ class _ConversationsViewState extends State<ConversationsList>
 
   @override
   void dispose() {
+    _peopleSearch.dispose();
     _tickerMode?.removeListener(_onTickerMode);
     WidgetsBinding.instance.removeObserver(this);
     _controller
@@ -331,8 +336,13 @@ class _ConversationsViewState extends State<ConversationsList>
   Widget build(BuildContext context) {
     final cubit = context.read<ConversationsCubit>();
     final searchOn = _searchOn(context);
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    void openSearch() => setState(() => _searching = true);
+    final phoneInbox =
+        _isInbox && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    void openSearch() {
+      FocusScope.of(context).unfocus();
+      setState(() => _searching = true);
+    }
+
     if (searchOn && _searching) {
       return Scaffold(
         body: SafeArea(
@@ -356,10 +366,24 @@ class _ConversationsViewState extends State<ConversationsList>
             ? ShellFabAction(
                 tooltip: kNewMessageLabel,
                 icon: Icons.mail_outline,
+                dzIcon: DzIcons.mail,
                 onPressed: widget.onNewMessage!,
               )
             : null,
         child: Scaffold(
+          backgroundColor:
+              phoneInbox && Theme.of(context).brightness == Brightness.light
+              ? AppPalette.pearl
+              : null,
+          appBar: phoneInbox
+              ? AppTopBar.of(
+                  context,
+                  title: 'Messages',
+                  style: AppTopBarStyle.screen,
+                  accountMonogram: 'D0',
+                  actions: const [MessageSettingsAction(round: true)],
+                )
+              : null,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final inset = ShellGeometry.readableInset(
@@ -399,19 +423,17 @@ class _ConversationsViewState extends State<ConversationsList>
                           controller: _controller,
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
-                            if (_isInbox)
+                            if (_isInbox && !phoneInbox)
                               AppTopBar.sliver(
                                 title: 'Messages',
                                 actions: [
-                                  if (widget.canCompose &&
-                                      MediaQuery.sizeOf(context).width >=
-                                          AppBreakpoints.mobile)
+                                  if (widget.canCompose)
                                     AppTopBarAction(
                                       icon: Icons.mail_outline,
                                       tooltip: kNewMessageLabel,
                                       onPressed: widget.onNewMessage,
                                     ),
-                                  if (searchOn && !phone)
+                                  if (searchOn)
                                     AppTopBarAction(
                                       icon: Icons.search,
                                       tooltip: kMessageSearchHint,
@@ -420,7 +442,7 @@ class _ConversationsViewState extends State<ConversationsList>
                                   const MessageSettingsAction(),
                                 ],
                               )
-                            else
+                            else if (!_isInbox)
                               _inset(
                                 inset,
                                 SliverToBoxAdapter(
@@ -430,12 +452,19 @@ class _ConversationsViewState extends State<ConversationsList>
                                   ),
                                 ),
                               ),
-                            if (searchOn && phone)
+                            if (phoneInbox)
                               _inset(
                                 inset,
                                 SliverToBoxAdapter(
-                                  child: _InboxSearchButton(
-                                    onPressed: openSearch,
+                                  child: PhoneInboxControls(
+                                    controller: _peopleSearch,
+                                    filter: _filter,
+                                    onQueryChanged: (_) => setState(() {}),
+                                    onFilterChanged: (filter) =>
+                                        setState(() => _filter = filter),
+                                    onSearchMessages: searchOn
+                                        ? openSearch
+                                        : null,
                                   ),
                                 ),
                               ),
@@ -482,6 +511,7 @@ class _ConversationsViewState extends State<ConversationsList>
                                 inset,
                                 SliverToBoxAdapter(
                                   child: _RequestsRow(
+                                    phoneInbox: phoneInbox,
                                     count: state.requestCount!,
                                     onTap:
                                         widget.onOpenRequests ??
@@ -497,6 +527,7 @@ class _ConversationsViewState extends State<ConversationsList>
                               state,
                               inset,
                               showPreviews: showPreviews,
+                              phoneInbox: phoneInbox,
                             ),
                             const ShellBottomInsetSliver(),
                           ],
@@ -533,8 +564,16 @@ class _ConversationsViewState extends State<ConversationsList>
     ConversationsState state,
     double inset, {
     required bool showPreviews,
+    required bool phoneInbox,
   }) {
-    if (!state.hasConversations) {
+    final query = _peopleSearch.text.trim().toLowerCase();
+    final filtering =
+        phoneInbox && (_filter != InboxFilter.all || query.isNotEmpty);
+    final showFilteredRows =
+        filtering &&
+        state.status == ConversationsStatus.ready &&
+        !state.refreshing;
+    if (!state.hasConversations && !showFilteredRows) {
       final Widget child;
       if (state.status == ConversationsStatus.error && state.error != null) {
         child = AppEmptyView(
@@ -569,9 +608,38 @@ class _ConversationsViewState extends State<ConversationsList>
       }
       return [_inset(inset, SliverToBoxAdapter(child: child))];
     }
-    final conversations = state.conversations;
+    final conversations = filtering
+        ? state.conversations.where((conversation) {
+            // The messaging API currently exposes direct conversations only.
+            if (_filter == InboxFilter.groups) return false;
+            if (_filter == InboxFilter.unread &&
+                conversation.unreadCount == 0) {
+              return false;
+            }
+            final peer = conversation.peer;
+            return peer.displayName.toLowerCase().contains(query) ||
+                '@${peer.handle.toLowerCase()}'.contains(query);
+          }).toList()
+        : state.conversations;
     final open = widget.onOpenConversation;
     return [
+      if (conversations.isEmpty && !state.loadingMore)
+        _inset(
+          inset,
+          SliverToBoxAdapter(
+            child: AppEmptyView(
+              icon: _filter == InboxFilter.groups
+                  ? Icons.group_outlined
+                  : Icons.search,
+              title: switch (_filter) {
+                InboxFilter.groups => 'No group conversations',
+                InboxFilter.unread when query.isEmpty =>
+                  'No unread conversations',
+                _ => 'No conversations found',
+              },
+            ),
+          ),
+        ),
       _inset(
         inset,
         SliverSemantics(
@@ -594,6 +662,7 @@ class _ConversationsViewState extends State<ConversationsList>
                 child: ConversationRow(
                   conversation: conversation,
                   now: _now,
+                  phoneInbox: phoneInbox,
                   selected: conversation.id == widget.selectedId,
                   preview: showPreviews
                       ? state.previews[conversation.id]
@@ -608,11 +677,18 @@ class _ConversationsViewState extends State<ConversationsList>
           ),
         ),
       ),
-      _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
+      _inset(
+        inset,
+        SliverToBoxAdapter(child: _footer(cubit, state, filtering: filtering)),
+      ),
     ];
   }
 
-  Widget _footer(ConversationsCubit cubit, ConversationsState state) {
+  Widget _footer(
+    ConversationsCubit cubit,
+    ConversationsState state, {
+    required bool filtering,
+  }) {
     if (state.loadingMore) {
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.md),
@@ -633,47 +709,15 @@ class _ConversationsViewState extends State<ConversationsList>
         ),
       );
     }
+    if (filtering && _filter != InboxFilter.groups && state.hasMore) {
+      return Center(
+        child: TextButton(
+          onPressed: cubit.loadMore,
+          child: const Text('Load more conversations'),
+        ),
+      );
+    }
     return const SizedBox(height: AppSpacing.lg);
-  }
-}
-
-class _InboxSearchButton extends StatelessWidget {
-  const _InboxSearchButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.smd,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          foregroundColor: colors.onSurfaceVariant,
-          backgroundColor: colors.surfaceContainer,
-          side: BorderSide(color: colors.outline),
-          shape: const StadiumBorder(),
-        ),
-        child: const Row(
-          children: [
-            ExcludeSemantics(child: Icon(Icons.search, size: AppIconSize.md)),
-            SizedBox(width: AppSpacing.sm),
-            Flexible(child: Text(kMessageSearchHint)),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -730,13 +774,22 @@ class _InboxEncryptionBanner extends StatelessWidget {
 /// a tinted rounded card with an envelope, the label, how many people want to
 /// say hello and a chevron, in one 48dp+ tap target.
 class _RequestsRow extends StatelessWidget {
-  const _RequestsRow({required this.count, required this.onTap});
+  const _RequestsRow({
+    required this.count,
+    required this.onTap,
+    required this.phoneInbox,
+  });
+
+  final bool phoneInbox;
 
   final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    if (phoneInbox) {
+      return PhoneInboxRequests(count: count, onTap: onTap);
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;

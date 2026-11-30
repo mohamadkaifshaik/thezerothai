@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
@@ -243,6 +244,21 @@ void main() {
     testWidgets('phone: the DZEROTH wordmark, no Post button', (tester) async {
       await open(tester, _sizes['phone']!);
       expect(find.text('DZEROTH'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byTooltip('Open account menu'),
+          matching: find.text('AA'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<AppFloatingBottomBar>(find.byType(AppFloatingBottomBar))
+            .destinations
+            .first
+            .floatingSelectedColor,
+        AppPalette.phoneNavSelection,
+      );
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
       expect(find.text(HomeComposerEntry.promptLabel), findsOneWidget);

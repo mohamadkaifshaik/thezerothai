@@ -66,11 +66,15 @@ Future<void> _type(WidgetTester tester, String query) async {
 }
 
 void main() {
-  final searchPill = find.widgetWithText(OutlinedButton, kMessageSearchHint);
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final searchAction = name == 'phone'
-        ? searchPill
-        : find.byTooltip(kMessageSearchHint);
+    final searchAction = find.byTooltip(kMessageSearchHint);
+    Future<void> revealSearch(WidgetTester tester) async {
+      if (name == 'phone') {
+        await tester.enterText(find.byType(TextField), 'Peer');
+        await tester.pumpAndSettle();
+      }
+    }
+
     group('$name (${size.width.toInt()} dp)', () {
       for (final search in [false, true]) {
         for (final brightness in Brightness.values) {
@@ -86,15 +90,12 @@ void main() {
                   brightness: brightness,
                   textScale: scale,
                 );
+                await revealSearch(tester);
                 if (!search) {
                   expect(searchAction, findsNothing);
                   expect(tester.takeException(), isNull);
                   return;
                 }
-                expect(
-                  searchPill,
-                  name == 'phone' ? findsOneWidget : findsNothing,
-                );
                 await tester.tap(searchAction.first);
                 await tester.pumpAndSettle();
                 expect(find.text(kMessageSearchNote), findsOneWidget);
@@ -115,6 +116,7 @@ void main() {
         tester,
       ) async {
         final rig = await _inbox(tester, size, search: true);
+        await revealSearch(tester);
         await tester.tap(searchAction.first);
         await tester.pumpAndSettle();
         await _type(tester, 'older in');

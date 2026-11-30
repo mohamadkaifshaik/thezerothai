@@ -3,7 +3,6 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_top_bar.dart';
 import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
 import 'package:dzeroth/features/home/presentation/widgets/pinned_timelines_button.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
@@ -20,6 +19,7 @@ import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -249,6 +249,7 @@ void main() {
 
   /// The screen's app bar (the one inside the page, not the shell's).
   Finder bar() => find.byType(AppBar);
+  const pinnedPhoneTabs = {_Tab.plans, _Tab.notifications, _Tab.messages};
 
   for (final brightness in Brightness.values) {
     for (final MapEntry(key: device, value: size) in _sizes.entries) {
@@ -264,7 +265,7 @@ void main() {
           final referenceHome = phone && tab == _Tab.home;
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
-          if (phone && (tab == _Tab.plans || tab == _Tab.notifications)) {
+          if (phone && pinnedPhoneTabs.contains(tab)) {
             final header = find.byType(AppTopBar);
             expect(header, findsOneWidget);
             expect(bar(), findsNothing);
@@ -360,12 +361,12 @@ void main() {
               .backgroundColor;
           if (referenceHome) {
             expect(color, Theme.of(tester.element(bar())).colorScheme.surface);
-            final monogram = find.descendant(
+            final avatar = find.descendant(
               of: bar(),
-              matching: find.byType(HomeMonogram),
+              matching: find.byType(AppAvatar),
             );
-            expect(monogram, findsOneWidget);
-            expect(tester.getSize(monogram), const Size.square(40));
+            expect(avatar, findsOneWidget);
+            expect(tester.getSize(avatar), const Size.square(40));
           } else if (phone) {
             expect(
               find.descendant(
@@ -444,12 +445,12 @@ void main() {
             reason: '${e.key.name} title',
           );
         }
-        expect(titleStyles, isNotEmpty);
+        if (!phone) expect(titleStyles, isNotEmpty);
       });
     }
   }
 
-  for (final tab in [_Tab.plans, _Tab.notifications]) {
+  for (final tab in pinnedPhoneTabs) {
     testWidgets('${tab.label}: the phone header stays visible on scroll', (
       tester,
     ) async {
@@ -480,7 +481,7 @@ void main() {
   // Hide on scroll down, back on scroll up: the floating, snapping bar. A
   // short window so every screen's content scrolls.
   for (final tab in _Tab.values) {
-    if (tab == _Tab.plans || tab == _Tab.notifications) continue;
+    if (pinnedPhoneTabs.contains(tab)) continue;
     testWidgets('${tab.label}: the header hides on scroll down and returns on '
         'scroll up', (tester) async {
       await open(tester, tab, const Size(390, 520));

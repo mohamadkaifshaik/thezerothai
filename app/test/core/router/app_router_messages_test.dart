@@ -252,7 +252,7 @@ void main() {
     expect(find.byType(ConversationsScreen), findsOneWidget);
     expect(find.text('Messages'), findsOneWidget);
     expect(find.text('hello from a'), findsOneWidget);
-    expect(find.text('2 people want to say hello'), findsOneWidget);
+    expect(find.text('Message requests'), findsOneWidget);
     verify(() => repo.refreshConversations(Folder.FOLDER_INBOX)).called(1);
   });
 
