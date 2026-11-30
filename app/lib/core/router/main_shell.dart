@@ -129,6 +129,7 @@ class MainShell extends StatelessWidget {
         label: 'Home',
         dzIcon: DzIcons.home,
         dzFilledWhenSelected: true,
+        floatingSelectedColor: AppPalette.phoneNavSelection,
       ),
     );
     final exploreTab = explore

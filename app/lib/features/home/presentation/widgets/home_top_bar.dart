@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_shell_scope.dart';
 import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'pinned_timelines_button.dart';
 
 /// The Home header row: the centred DZEROTH wordmark on a phone, the
@@ -56,6 +59,14 @@ abstract final class HomeTopBar {
     }
     final theme = Theme.of(context);
     final drawer = AppShellScope.maybeOf(context)?.openDrawer;
+    final (avatarUrl, name) = context.select((OnboardingBloc bloc) {
+      final profile = bloc.state.profile;
+      final displayName = profile?.displayName ?? '';
+      return (
+        profile?.avatarThumbUrl ?? '',
+        displayName.isEmpty ? profile?.handle ?? '' : displayName,
+      );
+    });
     final rowHeight = _rowHeight(context);
     // AppBar caps its title's text scale. Use the ambient scale for the tabs
     // so their rendered height matches the height reserved by the toolbar.
@@ -98,9 +109,15 @@ abstract final class HomeTopBar {
                           onTap: drawer,
                           containedInkWell: true,
                           customBorder: const CircleBorder(),
-                          child: const SizedBox.square(
+                          child: SizedBox.square(
                             dimension: AppSpacing.minTapTarget,
-                            child: Center(child: HomeMonogram()),
+                            child: Center(
+                              child: AppAvatar(
+                                url: avatarUrl,
+                                name: name,
+                                radius: AppSize.dzHeaderAvatar / 2,
+                              ),
+                            ),
                           ),
                         ),
                       ),
