@@ -43,6 +43,7 @@ void main() {
         for (final path in [
           AppRouter.editProfilePath,
           AppRouter.changeHandlePath,
+          AppRouter.signInMethodsPath,
           AppRouter.exportDataPath,
           AppRouter.deleteAccountPath,
           AppRouter.blockedAccountsPath,
@@ -58,6 +59,7 @@ void main() {
       {
         AppRouter.editProfilePath: SettingsCategory.account,
         AppRouter.changeHandlePath: SettingsCategory.account,
+        AppRouter.signInMethodsPath: SettingsCategory.account,
         AppRouter.exportDataPath: SettingsCategory.account,
         AppRouter.deleteAccountPath: SettingsCategory.account,
         AppRouter.blockedAccountsPath: SettingsCategory.privacy,

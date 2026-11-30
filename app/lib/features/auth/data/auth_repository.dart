@@ -134,6 +134,26 @@ class AuthRepository implements AuthTokenProvider {
     return !age.isNegative && age <= kRecentSignInWindow;
   }
 
+  /// Supported Firebase sign-in providers for Dzeroth, in deterministic order.
+  static const kSupportedSignInProviders = <String>[
+    'google.com',
+    'apple.com',
+    'password',
+  ];
+
+  /// The supported sign-in providers linked to the signed-in account, in
+  /// deterministic order (`google.com`, `apple.com`, `password`). Empty when
+  /// signed out.
+  List<String> get linkedSignInProviders {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return const [];
+    final linked = user.providerData.map((p) => p.providerId).toSet();
+    return [
+      for (final id in kSupportedSignInProviders)
+        if (linked.contains(id)) id,
+    ];
+  }
+
   /// True when [reauthenticate] would ask for the password: the same order it
   /// uses (Google, then Apple, then password), so an account with Google or
   /// Apple linked next to a password is NOT a password re-auth (its provider
@@ -390,9 +410,42 @@ class AuthRepository implements AuthTokenProvider {
       throw const AuthFailure.unknown('You are signed out.');
     }
     final providers = user.providerData.map((p) => p.providerId).toSet();
+    final String providerId;
+    if (providers.contains('google.com')) {
+      providerId = 'google.com';
+    } else if (providers.contains('apple.com')) {
+      providerId = 'apple.com';
+    } else if (providers.contains('password')) {
+      providerId = 'password';
+    } else {
+      throw const AuthFailure.unknown(
+        'This sign-in method cannot be re-confirmed.',
+      );
+    }
+    return reauthenticateWithProvider(
+      providerId,
+      promptPassword: promptPassword,
+    );
+  }
+
+  /// Re-authenticates the signed-in user with a specific [providerId]
+  /// (`google.com`, `apple.com`, or `password`), then forces an ID-token
+  /// refresh so the next API call carries a fresh `auth_time`.
+  ///
+  /// For `password`, uses [password] when supplied, otherwise calls
+  /// [promptPassword]; null or empty throws [AuthFailure.cancelled].
+  Future<ReauthResult> reauthenticateWithProvider(
+    String providerId, {
+    Future<String?> Function()? promptPassword,
+    String? password,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw const AuthFailure.unknown('You are signed out.');
+    }
     String? appleCode;
     try {
-      if (providers.contains('google.com')) {
+      if (providerId == 'google.com') {
         if (_isWeb) {
           await user.reauthenticateWithPopup(fb.GoogleAuthProvider());
         } else {
@@ -413,7 +466,7 @@ class AuthRepository implements AuthTokenProvider {
             fb.GoogleAuthProvider.credential(idToken: idToken),
           );
         }
-      } else if (providers.contains('apple.com')) {
+      } else if (providerId == 'apple.com') {
         if (_isWeb) {
           await user.reauthenticateWithPopup(fb.OAuthProvider('apple.com'));
         } else {
@@ -436,17 +489,21 @@ class AuthRepository implements AuthTokenProvider {
                 .credential(idToken: apple.identityToken, rawNonce: rawNonce),
           );
         }
-      } else if (providers.contains('password')) {
+      } else if (providerId == 'password') {
         final email = user.email;
         if (email == null) {
           throw const AuthFailure.unknown('This account has no email.');
         }
-        final password = await promptPassword();
-        if (password == null || password.isEmpty) {
+        final resolvedPassword =
+            password ?? (promptPassword != null ? await promptPassword() : null);
+        if (resolvedPassword == null || resolvedPassword.isEmpty) {
           throw const AuthFailure.cancelled();
         }
         await user.reauthenticateWithCredential(
-          fb.EmailAuthProvider.credential(email: email, password: password),
+          fb.EmailAuthProvider.credential(
+            email: email,
+            password: resolvedPassword,
+          ),
         );
       } else {
         throw const AuthFailure.unknown(

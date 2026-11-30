@@ -1,0 +1,305 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/feature_flags/sign_in_methods_feature_flag.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/settings/presentation/sign_in_methods_screen.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockIdentityRepository extends Mock implements IdentityRepository {}
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
+    implements OnboardingBloc {}
+
+identity.SignInMethod _method({
+  required String providerId,
+  String email = '',
+  required identity.SignInMethodState state,
+  bool current = false,
+  required String methodRef,
+}) => identity.SignInMethod(
+  providerId: providerId,
+  email: email,
+  state: state,
+  current: current,
+  methodRef: methodRef,
+);
+
+void main() {
+  late _MockIdentityRepository identityRepo;
+  late _MockAuthRepository authRepo;
+  late _MockOnboardingBloc onboardingBloc;
+
+  setUpAll(() {
+    registerFallbackValue(
+      const OnboardingSignInMethodsNeedReviewChanged(false),
+    );
+  });
+
+  setUp(() {
+    identityRepo = _MockIdentityRepository();
+    authRepo = _MockAuthRepository();
+    onboardingBloc = _MockOnboardingBloc();
+    when(() => onboardingBloc.add(any())).thenReturn(null);
+    when(() => authRepo.reauthUsesPassword).thenReturn(false);
+    when(() => authRepo.linkedSignInProviders).thenReturn(const ['password']);
+  });
+
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    bool flagOn = true,
+  }) async {
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {if (flagOn) kFeatureSignInMethods},
+      ),
+    );
+    await tester.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<IdentityRepository>.value(value: identityRepo),
+          RepositoryProvider<AuthRepository>.value(value: authRepo),
+        ],
+        child: BlocProvider<OnboardingBloc>.value(
+          value: onboardingBloc,
+          child: const MaterialApp(home: SignInMethodsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('flag off shows unavailable message and makes no RPC call', (
+    tester,
+  ) async {
+    await pumpScreen(tester, flagOn: false);
+
+    expect(find.text("Sign-in methods aren't available"), findsOneWidget);
+    verifyNever(() => identityRepo.listSignInMethods());
+  });
+
+  testWidgets(
+    'lists Google, Apple, and Email & password with full emails, status, and '
+    'current session indicator',
+    (tester) async {
+      when(() => identityRepo.listSignInMethods()).thenAnswer(
+        (_) async => [
+          _method(
+            providerId: 'password',
+            email: 'owner@example.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+            current: true,
+            methodRef: 'password',
+          ),
+          _method(
+            providerId: 'google.com',
+            email: 'owner.google@gmail.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+            current: false,
+            methodRef: 'google.com:abcdef1234567890',
+          ),
+          _method(
+            providerId: 'apple.com',
+            email: 'relay@privaterelay.appleid.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+            current: false,
+            methodRef: 'apple.com:1234567890abcdef',
+          ),
+        ],
+      );
+
+      await pumpScreen(tester);
+
+      expect(find.text('Email & password'), findsOneWidget);
+      expect(find.text('owner@example.com'), findsOneWidget);
+      expect(find.text('Google'), findsOneWidget);
+      expect(find.text('owner.google@gmail.com'), findsOneWidget);
+      expect(find.text('Apple'), findsOneWidget);
+      expect(find.text('relay@privaterelay.appleid.com'), findsOneWidget);
+
+      expect(find.text('Confirmed'), findsNWidgets(2));
+      expect(find.text('Unconfirmed'), findsOneWidget);
+      expect(find.text('Current session'), findsOneWidget);
+
+      // Confirm only on the 1 unconfirmed method.
+      expect(find.widgetWithText(FilledButton, 'Confirm'), findsOneWidget);
+      // Remove only on the 2 non-current methods (not on current session).
+      expect(find.widgetWithText(TextButton, 'Remove'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets('single method hides Remove button (last-method guard)', (
+    tester,
+  ) async {
+    when(() => identityRepo.listSignInMethods()).thenAnswer(
+      (_) async => [
+        _method(
+          providerId: 'google.com',
+          email: 'solo@gmail.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'google.com:1111222233334444',
+        ),
+      ],
+    );
+
+    await pumpScreen(tester);
+
+    expect(find.text('Google'), findsOneWidget);
+    expect(find.text('solo@gmail.com'), findsOneWidget);
+    expect(find.text('Current session'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Remove'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
+  });
+
+  testWidgets(
+    'confirming an unconfirmed method re-auths on REAUTH_REQUIRED and retries '
+    'with the same idempotency key',
+    (tester) async {
+      final initial = [
+        _method(
+          providerId: 'password',
+          email: 'owner@example.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'password',
+        ),
+        _method(
+          providerId: 'google.com',
+          email: 'owner@gmail.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+          current: false,
+          methodRef: 'google.com:aaaa1111bbbb2222',
+        ),
+      ];
+      final afterConfirm = [
+        initial[0],
+        _method(
+          providerId: 'google.com',
+          email: 'owner@gmail.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: false,
+          methodRef: 'google.com:aaaa1111bbbb2222',
+        ),
+      ];
+
+      when(() => identityRepo.listSignInMethods()).thenAnswer(
+        (_) async => initial,
+      );
+
+      final seenKeys = <String>[];
+      var attempts = 0;
+      when(
+        () => identityRepo.confirmSignInMethods(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          methodRefs: any(named: 'methodRefs'),
+        ),
+      ).thenAnswer((invocation) async {
+        seenKeys.add(invocation.namedArguments[#idempotencyKey] as String);
+        attempts++;
+        if (attempts == 1) {
+          throw const ReauthRequiredException('Reauth required');
+        }
+        return afterConfirm;
+      });
+
+      when(
+        () => authRepo.reauthenticateWithProvider(
+          'password',
+          promptPassword: any(named: 'promptPassword'),
+        ),
+      ).thenAnswer((_) async => const ReauthResult());
+
+      await pumpScreen(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(seenKeys, hasLength(2));
+      expect(seenKeys[0], seenKeys[1]);
+      expect(find.text('Unconfirmed'), findsNothing);
+      expect(find.text('Confirmed'), findsNWidgets(2));
+      expect(find.text('Sign-in method confirmed.'), findsOneWidget);
+      verify(
+        () => authRepo.reauthenticateWithProvider(
+          'password',
+          promptPassword: any(named: 'promptPassword'),
+        ),
+      ).called(1);
+    },
+  );
+
+  testWidgets(
+    'removing a non-current method shows sign-out-everywhere-else copy and '
+    'updates the list',
+    (tester) async {
+      final initial = [
+        _method(
+          providerId: 'password',
+          email: 'owner@example.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'password',
+        ),
+        _method(
+          providerId: 'apple.com',
+          email: 'thief@privaterelay.appleid.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+          current: false,
+          methodRef: 'apple.com:deadbeef12345678',
+        ),
+      ];
+
+      when(() => identityRepo.listSignInMethods()).thenAnswer(
+        (_) async => initial,
+      );
+      when(
+        () => identityRepo.removeSignInMethod(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          methodRef: 'apple.com:deadbeef12345678',
+        ),
+      ).thenAnswer(
+        (_) async => identity.RemoveSignInMethodResponse(
+          methods: [initial[0]],
+          otherSessionsEnded: true,
+        ),
+      );
+
+      await pumpScreen(tester);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Remove Apple?'), findsOneWidget);
+      expect(find.text(kSignInMethodRemoveMessage), findsOneWidget);
+
+      // Confirm removal in alert dialog.
+      final dialogRemove = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Remove'),
+      );
+      await tester.tap(dialogRemove);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple'), findsNothing);
+      expect(find.text('thief@privaterelay.appleid.com'), findsNothing);
+      expect(
+        find.text('Sign-in method removed. Your other devices were signed out.'),
+        findsOneWidget,
+      );
+    },
+  );
+}

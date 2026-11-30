@@ -680,3 +680,29 @@ func TestFeatureRegistry_IncludesTrendingPosts(t *testing.T) {
 		})
 	}
 }
+
+func TestFeatureRegistry_IncludesSignInQuarantine(t *testing.T) {
+	t.Setenv("FEATURE_SIGN_IN_QUARANTINE", "")
+	t.Setenv("FEATURE_SIGN_IN_QUARANTINE_ALLOWLIST", "")
+	t.Setenv("FEATURE_SIGN_IN_QUARANTINE_PERCENT", "")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	if cfg.FeatureSignInQuarantine.Name != identity.SignInQuarantineFlag {
+		t.Fatalf("config wire name %q != identity.SignInQuarantineFlag %q", cfg.FeatureSignInQuarantine.Name, identity.SignInQuarantineFlag)
+	}
+	if reg := featureRegistry(cfg); !reg.GloballyOff(identity.SignInQuarantineFlag) || reg.Enabled("uid-a", identity.SignInQuarantineFlag) {
+		t.Error("sign_in_quarantine must default globally off")
+	}
+	t.Setenv("FEATURE_SIGN_IN_QUARANTINE", "allowlist")
+	t.Setenv("FEATURE_SIGN_IN_QUARANTINE_ALLOWLIST", "uid-a")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	reg := featureRegistry(cfg)
+	if !reg.Enabled("uid-a", identity.SignInQuarantineFlag) || reg.Enabled("uid-z", identity.SignInQuarantineFlag) || reg.GloballyOff(identity.SignInQuarantineFlag) {
+		t.Error("allowlist: want on for uid-a only and not globally off")
+	}
+}

@@ -51,6 +51,7 @@ String settingsCategoryLocation(SettingsCategory category) =>
 SettingsCategory? settingsCategoryOfLeaf(String path) => switch (path) {
   '/settings/profile' ||
   '/settings/handle' ||
+  '/settings/sign-in-methods' ||
   '/settings/export' ||
   '/settings/delete-account' => SettingsCategory.account,
   '/settings/blocked' ||
