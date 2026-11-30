@@ -93,6 +93,9 @@ type Deps struct {
 	// Push is notifications' push registrations (PushRegistrations), dropped when a REMOTE removal carries a session cut;
 	// newKeysModule fails when nil. Nil here drops nothing (unit rigs).
 	Push PushRegistrations
+	// SignInTrust checks whether the caller's signing method is confirmed in the account's authBaseline before a REMOTE
+	// removal marks or cuts; nil skips the check (unit rigs).
+	SignInTrust SignInTrust
 }
 
 type service struct {
@@ -110,6 +113,7 @@ type service struct {
 	revokeCap     *ratelimit.DailyCap
 	cutCap        *ratelimit.DailyCap
 	push          PushRegistrations
+	signInTrust   SignInTrust
 }
 
 // New builds the service.
@@ -124,7 +128,7 @@ func New(d Deps) Service {
 	}
 	return &service{repo: d.Repo, now: now, perm: d.Permission, flags: d.Flags, claimCap: d.ClaimCap, chargeLookups: d.ChargeLookups,
 		convID: d.ConversationID, log: log, reauthMaxAge: d.ReauthMaxAge, sessions: d.Sessions, revoke: d.Revoke, revokeCap: d.RevokeCap,
-		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push}
+		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push, signInTrust: d.SignInTrust}
 }
 
 var _ Service = (*service)(nil)
@@ -250,6 +254,20 @@ func (s *service) RemoveDevice(ctx context.Context, uid, deviceID string, reason
 	logger.SetRequestField(ctx, fieldReason, reason.String())
 	var res RemoveResult
 	if reason == RemoveRemote {
+		if s.signInTrust != nil {
+			trusted, err := s.signInTrust.SignInMethodTrusted(ctx)
+			if err != nil {
+				return RemoveResult{}, s.mapErr(ctx, "remove", uid, err)
+			}
+			if !trusted {
+				logger.SetRequestField(ctx, fieldOutcome, outcomeRejected+"sign_in_method_unconfirmed")
+				return RemoveResult{}, apierr.New(
+					connect.CodeFailedPrecondition,
+					commonv1.ErrorReason_ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
+					"sign in with a confirmed method to remove a device",
+				)
+			}
+		}
 		now := s.now()
 		// A zero window is refused here too: authn.IsRecentSignIn with maxAge 0 still accepts an auth_time equal to now.
 		maxAge := s.reauthMaxAge
