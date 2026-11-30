@@ -109,8 +109,7 @@ List<String> encryptionHelpLines({required bool web}) => [
 // The claim (Plan 6 Task 4.A, §4.2)
 // ---------------------------------------------------------------------------------------------------------------
 //
-// COUNSEL DRAFT: quoted verbatim from Plan 6 §4.2; counsel and the owner may
-// change the words, so they live here only. Shown only while `claimVisible`
+// Owner-approved 2026-11-30 (Plan 6 §4.2). Shown only while `claimVisible`
 // holds (`claim_live` and `e2ee_required` in enabled_features, a capable
 // build, a vault that opens); the headline is never drawn without
 // [kClaimCoversLink] beside it. The words of §4.5 must never appear in lib/
@@ -348,29 +347,28 @@ const kInitDiscardedText =
 
 /// An own unsent row that no longer opens on this device (the port's
 /// `EncryptedThread.unreadableUnsent`, gate item 18), with its delete
-/// action (`deleteUnreadableUnsent`). Controller copy of 2026-11-23; the
-/// owner may edit it.
+/// action (`deleteUnreadableUnsent`). Owner-approved 2026-11-30 (#1121).
 const kUnsentUnreadableText =
     "This message couldn't be read on this device, so it won't be sent. "
     'Delete it?';
 
 /// The action under an own message that has not been delivered (the port's
-/// `discardUnsent`). NEW COPY (Plan 5b Task 14b): the owner may edit it.
+/// `discardUnsent`). Owner-approved 2026-11-30 (#1121).
 const kUnsentDiscardAction = 'Discard';
 
 /// The action of an unreadable unsent row (the port's
-/// `deleteUnreadableUnsent`); the row's text ends "Delete it?". NEW COPY
-/// (Plan 5b Task 14b): the owner may edit it.
+/// `deleteUnreadableUnsent`); the row's text ends "Delete it?".
+/// Owner-approved 2026-11-30 (#1121).
 const kUnsentUnreadableDeleteAction = 'Delete';
 
 /// After an unreadable unsent row is deleted while other own messages are
 /// still waiting: the port does not send them by itself, so the user is
-/// offered one try. NEW COPY (Plan 5b Task 14b): the owner may edit it.
+/// offered one try. Owner-approved 2026-11-30 (#1121).
 const kUnsentDeletedWaitingText =
     'Deleted. Your other messages are still waiting.';
 
 /// The action of the line above (the port's `retrySend` of the oldest waiting
-/// row). NEW COPY (Plan 5b Task 14b): the owner may edit it.
+/// row). Owner-approved 2026-11-30 (#1121).
 const kUnsentRetryWaitingAction = 'Try sending';
 
 /// The line for the port's `discardUnsent` answer (port additions, gate items
@@ -449,19 +447,19 @@ const kStateListUnverifiableBody =
 /// or the peer's device list is non-empty with no usable key package.
 const kStatePeerNoDeviceText = "They can't receive encrypted messages yet";
 
-// Plan 6 Task 1.B: `e2ee_required` (every new send is encrypted). NEW COPY:
-// the owner may edit every string of this block.
+// Plan 6 Task 1.B: `e2ee_required` (every new send is encrypted).
+// Owner-approved 2026-11-30.
 
 /// A send refused because the peer has no device that can receive encrypted
-/// messages (`SendProblem.peerHasNoDevice`): title. Owner may edit.
+/// messages (`SendProblem.peerHasNoDevice`): title.
 const kPeerCannotReceiveYetTitle = "They can't receive encrypted messages yet";
 
-/// The same: body. Owner may edit.
+/// The same: body.
 const kPeerCannotReceiveYetBody =
     "They need to update the app and open it. Your message hasn't been sent.";
 
 /// Shown instead of `kMessagesNotEncryptedText` in a thread that is not
-/// encrypted yet while `e2ee_required` is on. Owner may edit.
+/// encrypted yet while `e2ee_required` is on.
 ///
 /// Amends the plan's Task 1.B wording ("New messages here will be end-to-end
 /// encrypted once both of you are on the latest app."), security review L4:
@@ -472,8 +470,7 @@ const kRequiredNoteText =
     'once both of you are on the latest app.';
 
 /// [kRequiredNoteText] for a draft thread, which has no earlier messages to
-/// disclose (code review Minor 1): the plan's Task 1.B wording. Owner may
-/// edit.
+/// disclose (code review Minor 1): the plan's Task 1.B wording.
 const kRequiredDraftNoteText =
     'New messages here will be end-to-end encrypted once both of you are on '
     'the latest app.';
@@ -481,18 +478,17 @@ const kRequiredDraftNoteText =
 /// `e2ee_required` is on but this device may not start encryption (`e2ee_dm`
 /// off: the server's required flag is not gated by it, ruling of 2026-11-25):
 /// a conversation that is not encrypted yet gets no send at all
-/// (`SendProblem.requiredUnavailable`). Title. Owner may edit.
+/// (`SendProblem.requiredUnavailable`). Title.
 const kRequiredUnavailableTitle = 'Messages are being upgraded';
 
-/// The same: body. Owner may edit.
+/// The same: body.
 const kRequiredUnavailableBody =
     'Sending is paused while encrypted messaging finishes rolling out. Your '
     "message hasn't been sent.";
 
 /// `e2ee_required` is on and this device cannot hold a vault
 /// (`SendProblem.requiredNotOnThisDevice`, security review L5): the body
-/// under [kNotOnThisDeviceText], the existing line for such a device. Owner
-/// may edit.
+/// under [kNotOnThisDeviceText], the existing line for such a device.
 const kRequiredNotOnThisDeviceBody = "Your message hasn't been sent.";
 
 /// This device has no vault (fixed, R11).
@@ -762,7 +758,7 @@ const kDeviceRemoveFailedText =
     'conversations. In a conversation, you can still block the person or reset '
     'encryption.';
 
-// Device removal copy (lane D PR 4, removal design §4; the owner may edit).
+// Device removal copy (lane D PR 4, removal design §4; owner-approved 2026-11-30).
 // The title naming the device, the sign-out message, the keyed results and
 // the footer show only with `device_sign_out` on (a REMOTE removal then also
 // signs out every other session); the "Confirm it's you" texts show on every
@@ -805,9 +801,9 @@ const kConfirmItsYouAgainBody =
 const kDeviceRemoveReauthFailedText =
     "Couldn't confirm it's you, so the device wasn't removed. Try again.";
 
-// Parked device removals (Plan 5b Task 14b item 5; NEW COPY, the owner may
-// edit it): a removal the server answered REAUTH_REQUIRED waits for the user
-// to sign in again. Shown on the Settings page whatever device_sign_out says.
+// Parked device removals (Plan 5b Task 14b item 5; owner-approved 2026-11-30):
+// a removal the server answered REAUTH_REQUIRED waits for the user to sign in
+// again. Shown on the Settings page whatever device_sign_out says.
 
 /// The banner for [count] parked removals; its action is [kConfirmItsYouTitle].
 String parkedRemovalsText(int count) => count == 1
@@ -832,15 +828,14 @@ String parkedRemovalDropMessage(int count) => count == 1
 /// ruling 3, 2026-11-23): no "change your password too". Why: the #1097
 /// audit (H1) found that a password change alone may not sign a thief's
 /// device out, so that advice could give false comfort; the line states only
-/// what is true. Shown only with `device_sign_out` on (off today); the owner
-/// may reword it.
+/// what is true. Shown only with `device_sign_out` on; owner-approved 2026-11-30.
 ///
 /// 13b-i review I2 (controller decision, 2026-11-23): `false` means the cut
 /// was NOT made (keys.proto `other_sessions_ended`), so the removed device
 /// itself can stay signed in as well; the line never implies that removing
 /// a device signs it out. The two-seat security seat checks the wording.
 ///
-/// Branch audit L3 (controller wording, 2026-11-23; the owner may edit):
+/// Branch audit L3 (controller wording, 2026-11-23; owner-approved 2026-11-30):
 /// "sign out on it" is a step a lost or stolen device's owner cannot take,
 /// and "Removed." alone could read as cut off while the removal commits
 /// are still pending (`removalsPending`). The line is honest about both:
@@ -861,7 +856,7 @@ const kDeviceRemovedSessionsEnded =
 /// 2026-11-27, H1 options a + b; fix round 1, n1 wording). The body of
 /// [kDeviceRemovedSignInAgainTitle]'s dialog, never a snackbar; the app then
 /// signs this device out itself instead of failing later at a token refresh.
-/// The owner may reword it.
+/// Owner-approved 2026-11-30.
 const kDeviceRemovedThisDeviceToo =
     'Removed. This device was signed out too. Sign in again to keep going.';
 
