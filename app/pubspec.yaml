@@ -65,7 +65,7 @@ dependencies:
   html: ^0.15.7
   firebase_crashlytics: ^5.4.1
   firebase_analytics: ^12.6.1
-  purchases_flutter: ^11.0.4
+  purchases_flutter: ^11.0.6
   purchases_ui_flutter: ^11.0.4
   connectivity_plus: ^7.3.2
   dzmls_flutter:
