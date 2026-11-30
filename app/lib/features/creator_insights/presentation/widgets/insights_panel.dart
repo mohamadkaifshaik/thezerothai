@@ -86,7 +86,7 @@ class _WindowSelector extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: theme.brightness == Brightness.light
-              ? const Color(0xFFEFF1EB)
+              ? AppPalette.segmentedTrackLight
               : colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(22),
         ),
@@ -122,7 +122,7 @@ class _WindowSelector extends StatelessWidget {
                             ? colors.surfaceContainerLowest
                             : null,
                         elevation: days == selected ? 2 : 0,
-                        shadowColor: const Color(0x1F0D1528),
+                        shadowColor: AppShadows.navy12,
                         textStyle: theme.textTheme.bodyMedium?.copyWith(
                           letterSpacing: 0,
                           fontSize: 14,
@@ -324,7 +324,7 @@ class _DailyImpressions extends StatelessWidget {
                         color: index == days.length - 1
                             ? AppPalette.teal
                             : (theme.brightness == Brightness.light
-                                  ? const Color(0xFFC9D3DC)
+                                  ? AppPalette.avatarTintSlate
                                   : colors.outlineVariant),
                       ),
                     ),

@@ -58,7 +58,7 @@ class EncryptionSettingsScreen extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
       backgroundColor: phone && Theme.of(context).brightness == Brightness.light
-          ? const Color(0xFFFAFAFA)
+          ? AppPalette.pearl
           : null,
       appBar: phone
           ? AppTopBar.of(

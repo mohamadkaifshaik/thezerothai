@@ -104,14 +104,14 @@ class OwnDeviceRow extends StatelessWidget {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDCF4EF),
+                                color: AppPalette.drawerTileTeal,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               alignment: Alignment.center,
                               child: DzIcon(
                                 device.thisDevice ? _phoneIcon : _computerIcon,
                                 size: 20,
-                                color: const Color(0xFF087066),
+                                color: AppPalette.tealText,
                               ),
                             ),
                             const SizedBox(width: 14),
@@ -125,7 +125,7 @@ class OwnDeviceRow extends StatelessWidget {
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: light
-                                          ? const Color(0xFF0D1528)
+                                          ? AppPalette.navy
                                           : theme.colorScheme.onSurface,
                                     ),
                                   ),
@@ -135,7 +135,7 @@ class OwnDeviceRow extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: light
-                                            ? const Color(0xFF5B6475)
+                                            ? AppPalette.mutedOnLight
                                             : theme
                                                   .colorScheme
                                                   .onSurfaceVariant,
@@ -197,7 +197,7 @@ class OwnDeviceRow extends StatelessWidget {
                                 style: phone
                                     ? TextButton.styleFrom(
                                         foregroundColor: light
-                                            ? const Color(0xFF0D1528)
+                                            ? AppPalette.navy
                                             : theme.colorScheme.onSurface,
                                         minimumSize: const Size(0, 36),
                                         tapTargetSize:
@@ -206,7 +206,7 @@ class OwnDeviceRow extends StatelessWidget {
                                           horizontal: 14,
                                         ),
                                         side: const BorderSide(
-                                          color: Color(0xFF7A8392),
+                                          color: AppPalette.uiBorderOnLight,
                                           width: 1.5,
                                         ),
                                         textStyle: const TextStyle(

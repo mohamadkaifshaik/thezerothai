@@ -4,11 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../../messages/presentation/e2ee/widgets/claim_headline.dart';
-
-const _navy = Color(0xFF0D1528);
-const _teal = Color(0xFF19D3BE);
 
 class EncryptionSettingsHero extends StatelessWidget {
   const EncryptionSettingsHero({super.key});
@@ -19,7 +17,7 @@ class EncryptionSettingsHero extends StatelessWidget {
       builder: (context, claim) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Material(
-          color: _navy,
+          color: AppPalette.navy,
           borderRadius: BorderRadius.circular(24),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -43,13 +41,13 @@ class EncryptionSettingsHero extends StatelessWidget {
                           height: 44,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF123B44),
+                            color: AppPalette.phoneNavSelection,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: const DzIcon(
                             DzIcons.lock,
                             size: 22,
-                            color: _teal,
+                            color: AppPalette.tealElectric,
                           ),
                         ),
                       ),
@@ -64,7 +62,7 @@ class EncryptionSettingsHero extends StatelessWidget {
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             height: 1.2,
-                            color: Colors.white,
+                            color: AppPalette.white,
                           ),
                         ),
                       ),
@@ -76,7 +74,7 @@ class EncryptionSettingsHero extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 14,
                           height: 20 / 14,
-                          color: Color(0xFF9AA3B2),
+                          color: AppPalette.mutedOnDark,
                         ),
                       ),
                     ],
@@ -98,8 +96,16 @@ class _Rings extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final paint = Paint()..style = PaintingStyle.stroke;
-    canvas.drawCircle(center, 45, paint..color = _teal.withValues(alpha: .3));
-    canvas.drawCircle(center, 80, paint..color = _teal.withValues(alpha: .15));
+    canvas.drawCircle(
+      center,
+      45,
+      paint..color = AppPalette.tealElectric.withValues(alpha: .3),
+    );
+    canvas.drawCircle(
+      center,
+      80,
+      paint..color = AppPalette.tealElectric.withValues(alpha: .15),
+    );
   }
 
   @override
@@ -132,11 +138,11 @@ class EncryptionSettingsDeviceGroup extends StatelessWidget {
           ),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: light ? Colors.white : theme.colorScheme.surface,
+              color: light ? AppPalette.white : theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(22),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x0D0D1528),
+                  color: AppShadows.navy5,
                   offset: Offset(0, 2),
                   blurRadius: 10,
                 ),
@@ -170,7 +176,9 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(22),
       side: BorderSide(
-        color: light ? const Color(0xFFFECDD3) : theme.colorScheme.outline,
+        color: light
+            ? AppPalette.settingsSignOutBorder
+            : theme.colorScheme.outline,
       ),
     );
     return Padding(
@@ -180,7 +188,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
         children: [
           const _SectionLabel('TROUBLESHOOTING'),
           Material(
-            color: light ? Colors.white : theme.colorScheme.surface,
+            color: light ? AppPalette.white : theme.colorScheme.surface,
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -199,7 +207,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: light
-                                  ? const Color(0xFFB42318)
+                                  ? AppPalette.danger
                                   : theme.colorScheme.error,
                             ),
                           ),
@@ -215,7 +223,7 @@ class EncryptionSettingsTroubleshooting extends StatelessWidget {
                       size: 18,
                       strokeWidth: 2.2,
                       color: light
-                          ? const Color(0xFF2A3446)
+                          ? AppPalette.text2
                           : theme.colorScheme.onSurface,
                     ),
                   ],
@@ -248,7 +256,7 @@ class _SectionLabel extends StatelessWidget {
             fontWeight: FontWeight.w700,
             letterSpacing: 2.5,
             color: theme.brightness == Brightness.light
-                ? const Color(0xFF2A3446)
+                ? AppPalette.text2
                 : theme.colorScheme.onSurface,
           ),
         ),
@@ -271,7 +279,7 @@ class _DetailText extends StatelessWidget {
         fontSize: 13,
         height: 19 / 13,
         color: theme.brightness == Brightness.light
-            ? const Color(0xFF5B6475)
+            ? AppPalette.mutedOnLight
             : theme.colorScheme.onSurfaceVariant,
       ),
     );

@@ -35,7 +35,7 @@ class InsightsMetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final foreground = highlighted ? Colors.white : colors.onSurface;
+    final foreground = highlighted ? AppPalette.white : colors.onSurface;
     final muted = highlighted
         ? AppPalette.mutedOnDark
         : colors.onSurfaceVariant;
