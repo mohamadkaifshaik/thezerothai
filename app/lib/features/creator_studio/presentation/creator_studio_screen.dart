@@ -13,18 +13,14 @@ import '../../../shared/widgets/primitives/app_card.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
 import '../../creator_insights/domain/creator_insights_feature_flag.dart';
+import '../../creator_insights/presentation/widgets/insights_panel.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_state.dart';
 import 'widgets/creator_insights_group.dart';
 import 'widgets/creator_programs_group.dart';
 
-/// Creator Studio (`/creator-studio`, a shell of plan W8): an at-a-glance view
-/// of the account from the profile already in memory, plus "Coming soon" rows
-/// for insights and programs. No RPC, no repository, no refresh, no button
-/// but Back, no link out.
-///
-/// The phone is raised cards on a 20 dp page; the tablet and desktop share the
-/// flat boxes of the Settings pages.
+/// Creator analytics when enabled, with an account overview for accounts
+/// that do not have access to Creator Insights.
 class CreatorStudioScreen extends StatelessWidget {
   const CreatorStudioScreen({super.key});
 
@@ -34,12 +30,24 @@ class CreatorStudioScreen extends StatelessWidget {
       'glance.';
   static const footnote = 'Counts are as of your last refresh.';
 
+  static const insightsFootnote =
+      '$footnote Earnings and creator subscriptions are coming soon.';
+
+  static void _back(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRouter.homePath);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (isFeatureEnabled(context, kFeatureCreatorInsights)) {
+      return const _InsightsPage();
+    }
     final theme = Theme.of(context);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final insightsFirst =
-        phone && isFeatureEnabled(context, kFeatureCreatorInsights);
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -56,9 +64,7 @@ class CreatorStudioScreen extends StatelessWidget {
             title: title,
             verticalPadding: phone ? 14 : AppSpacing.sm,
             subtitle: phone ? null : 'Your account',
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppRouter.homePath),
+            onBack: () => _back(context),
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -70,21 +76,14 @@ class CreatorStudioScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (insightsFirst)
-                    Padding(
-                      padding: side,
-                      child: CreatorInsightsGroup(style: _groupStyle(phone)),
-                    )
-                  else ...[
-                    Padding(
-                      padding: side,
-                      child: _Headline(phone: phone),
-                    ),
-                    Padding(
-                      padding: side.copyWith(top: AppSpacing.sm),
-                      child: Text(intro, style: muted),
-                    ),
-                  ],
+                  Padding(
+                    padding: side,
+                    child: _Headline(phone: phone),
+                  ),
+                  Padding(
+                    padding: side.copyWith(top: AppSpacing.sm),
+                    child: Text(intro, style: muted),
+                  ),
                   BlocSelector<
                     OnboardingBloc,
                     OnboardingState,
@@ -111,8 +110,7 @@ class CreatorStudioScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!insightsFirst)
-                          CreatorInsightsGroup(style: _groupStyle(phone)),
+                        CreatorInsightsGroup(style: _groupStyle(phone)),
                         CreatorProgramsGroup(style: _groupStyle(phone)),
                       ],
                     ),
@@ -132,6 +130,96 @@ class CreatorStudioScreen extends StatelessWidget {
 
   static SettingsGroupStyle _groupStyle(bool phone) =>
       phone ? SettingsGroupStyle.raised : SettingsGroupStyle.flat;
+}
+
+class _InsightsPage extends StatelessWidget {
+  const _InsightsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AppMainColumn(
+      showVerticalBorders: false,
+      child: ColoredBox(
+        color: colors.surface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppFullBleed(
+              interactive: true,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).brightness == Brightness.light
+                          ? AppPalette.lightContainerHighest
+                          : colors.outlineVariant,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 16, 12, 17),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => CreatorStudioScreen._back(context),
+                        iconSize: 22,
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(44),
+                          minimumSize: const Size.square(44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: const Text(
+                            CreatorStudioScreen.title,
+                            style: TextStyle(
+                              fontSize: 22,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  14,
+                  16,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const InsightsPanel(),
+                    const SizedBox(height: 18),
+                    Text(
+                      CreatorStudioScreen.insightsFootnote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The eyebrow and the "Your reach." headline, "reach" in the accent colour.

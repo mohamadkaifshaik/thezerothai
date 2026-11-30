@@ -28,7 +28,7 @@ class CreatorInsightsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isFeatureEnabled(context, kFeatureCreatorInsights)) {
-      return InsightsPanel(style: style);
+      return const InsightsPanel();
     }
     return SettingsGroup(
       title: title,
