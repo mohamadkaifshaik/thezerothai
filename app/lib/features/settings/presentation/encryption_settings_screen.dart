@@ -35,6 +35,7 @@ import '../../auth/data/auth_repository.dart';
 import 'bloc/encryption_devices_cubit.dart';
 import 'settings_up.dart';
 import 'widgets/confirm_its_you.dart';
+import 'widgets/encryption_settings_mobile.dart';
 import 'widgets/own_device_row.dart';
 import 'widgets/parked_removals_banner.dart';
 import 'widgets/post_removal_sign_in_methods_sheet.dart';
@@ -56,6 +57,9 @@ class EncryptionSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
+      backgroundColor: phone && Theme.of(context).brightness == Brightness.light
+          ? const Color(0xFFFAFAFA)
+          : null,
       appBar: phone
           ? AppTopBar.of(
               context,
@@ -82,8 +86,8 @@ class EncryptionSettingsScreen extends StatelessWidget {
             ),
             child: EncryptionAccessBuilder(
               builder: (context, access) => switch (access) {
-                EncryptionAccess.full ||
-                EncryptionAccess.manage => _EncryptionPage(now: now),
+                EncryptionAccess.full || EncryptionAccess.manage =>
+                  _EncryptionPage(now: now, phone: phone),
                 EncryptionAccess.hidden ||
                 EncryptionAccess.unsupported => ListView(
                   padding:
@@ -106,7 +110,9 @@ class EncryptionSettingsScreen extends StatelessWidget {
 }
 
 class _EncryptionPage extends StatelessWidget {
-  const _EncryptionPage({this.now});
+  const _EncryptionPage({this.now, required this.phone});
+
+  final bool phone;
 
   final DateTime Function()? now;
 
@@ -149,19 +155,27 @@ class _EncryptionPage extends StatelessWidget {
                         showManageDevices: false,
                       ),
                     ),
-                  if (devices) _DevicesSection(port: port, now: now),
+                  if (phone && devices && !hasCard)
+                    const EncryptionSettingsHero(),
+                  if (devices)
+                    _DevicesSection(port: port, now: now, phone: phone),
+                  if (phone && devices && !status.offersReset)
+                    const EncryptionSettingsTroubleshooting(),
+                  if (phone && (!devices || hasCard)) const _AboutGroup(),
                 ],
               );
             },
           ),
-        const _AboutGroup(),
+        if (!phone || cubit == null) const _AboutGroup(),
       ],
     );
   }
 }
 
 class _DevicesSection extends StatelessWidget {
-  const _DevicesSection({required this.port, this.now});
+  const _DevicesSection({required this.port, this.now, required this.phone});
+
+  final bool phone;
 
   final EncryptedMessaging port;
   final DateTime Function()? now;
@@ -186,7 +200,7 @@ class _DevicesSection extends StatelessWidget {
               : auth.checkOwnRemoval(uid);
         },
       )..load(),
-      child: _DevicesView(port: port, now: now ?? DateTime.now),
+      child: _DevicesView(port: port, now: now ?? DateTime.now, phone: phone),
     );
   }
 }
@@ -237,7 +251,13 @@ class _ParkedRemovals extends StatelessWidget {
 }
 
 class _DevicesView extends StatelessWidget {
-  const _DevicesView({required this.port, required this.now});
+  const _DevicesView({
+    required this.port,
+    required this.now,
+    required this.phone,
+  });
+
+  final bool phone;
 
   final EncryptedMessaging port;
   final DateTime Function() now;
@@ -577,6 +597,31 @@ class _DevicesView extends StatelessWidget {
         ];
         final listed = list.devices.where((d) => d.inDirectory).length;
         final theme = Theme.of(context);
+        final localRow = OwnDeviceRow(
+          device:
+              thisDevice ??
+              const OwnDevice(ref: '', thisDevice: true, inDirectory: false),
+          now: at,
+          phone: phone,
+          directoryKnown: list.directoryKnown,
+        );
+        OwnDeviceRow remoteRow(OwnDevice d) => OwnDeviceRow(
+          device: d,
+          now: at,
+          phone: phone,
+          directoryKnown: list.directoryKnown,
+          removing: state.removing == d.ref,
+          // No Remove while the directory is unread, while any
+          // removal runs, or while a removal's "Confirm it's
+          // you" is open (N7: never a tap that does nothing).
+          onRemove:
+              d.inDirectory &&
+                  list.directoryKnown &&
+                  state.removing == null &&
+                  !state.confirming
+              ? () => _remove(context, cubit, d)
+              : null,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -607,89 +652,68 @@ class _DevicesView extends StatelessWidget {
                   ],
                 ),
               ),
-            const AppSectionHeader(title: kDevicesThisHeader),
-            SettingsGroup(
-              rows: [
-                OwnDeviceRow(
-                  device:
-                      thisDevice ??
-                      const OwnDevice(
-                        ref: '',
-                        thisDevice: true,
-                        inDirectory: false,
-                      ),
-                  now: at,
-                  directoryKnown: list.directoryKnown,
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                const Expanded(
-                  child: AppSectionHeader(title: kDevicesOthersHeader),
-                ),
-                if (list.directoryKnown)
-                  // Flexible: at a large text size the count wraps instead
-                  // of pushing the row past the edge.
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: AppSpacing.md,
-                      ),
-                      child: Text(
-                        devicesCount(listed),
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+            if (phone)
+              EncryptionSettingsDeviceGroup(
+                count: list.directoryKnown ? listed : null,
+                showRemovalNote:
+                    others.any((d) => d.inDirectory) && list.directoryKnown,
+                rows: [localRow, for (final d in others) remoteRow(d)],
+              )
+            else ...[
+              const AppSectionHeader(title: kDevicesThisHeader),
+              SettingsGroup(rows: [localRow]),
+              Row(
+                children: [
+                  const Expanded(
+                    child: AppSectionHeader(title: kDevicesOthersHeader),
+                  ),
+                  if (list.directoryKnown)
+                    // Flexible: at a large text size the count wraps instead
+                    // of pushing the row past the edge.
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: AppSpacing.md,
+                        ),
+                        child: Text(
+                          devicesCount(listed),
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            SettingsGroup(
-              rows: [
-                if (others.isEmpty)
-                  const SettingsRow(
-                    icon: Icons.devices_other_outlined,
-                    title: kDevicesNoOthers,
-                  )
-                else
-                  for (final d in others)
-                    OwnDeviceRow(
-                      device: d,
-                      now: at,
-                      directoryKnown: list.directoryKnown,
-                      removing: state.removing == d.ref,
-                      // No Remove while the directory is unread, while any
-                      // removal runs, or while a removal's "Confirm it's
-                      // you" is open (N7: never a tap that does nothing).
-                      onRemove:
-                          d.inDirectory &&
-                              list.directoryKnown &&
-                              state.removing == null &&
-                              !state.confirming
-                          ? () => _remove(context, cubit, d)
-                          : null,
-                    ),
-              ],
-            ),
-            if (others.isNotEmpty &&
-                isFeatureEnabled(context, kFeatureDeviceSignOut))
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  0,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Text(
-                  kDevicesUnrecognisedFooter,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                ],
               ),
+              SettingsGroup(
+                rows: [
+                  if (others.isEmpty)
+                    const SettingsRow(
+                      icon: Icons.devices_other_outlined,
+                      title: kDevicesNoOthers,
+                    )
+                  else
+                    for (final d in others) remoteRow(d),
+                ],
+              ),
+              if (others.isNotEmpty &&
+                  isFeatureEnabled(context, kFeatureDeviceSignOut))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: Text(
+                    kDevicesUnrecognisedFooter,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
             if (state.removalsPending > 0)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
