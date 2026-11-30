@@ -701,6 +701,34 @@ variable "feature_ui_shell_percent" {
   }
 }
 
+variable "feature_ui_tablet" {
+  description = "FEATURE_UI_TABLET rollout mode for the tablet shell at 600-1199 dp (client-only; needs ui_shell on to have any effect): off | allowlist | percent | on. Default off; ramp deliberately."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_ui_tablet)
+    error_message = "feature_ui_tablet must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_ui_tablet_allowlist" {
+  description = "FEATURE_UI_TABLET_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_ui_tablet_percent" {
+  description = "FEATURE_UI_TABLET_PERCENT: 0-100, only meaningful when feature_ui_tablet = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_ui_tablet_percent >= 0 && var.feature_ui_tablet_percent <= 100 && floor(var.feature_ui_tablet_percent) == var.feature_ui_tablet_percent
+    error_message = "feature_ui_tablet_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_shells" {
   description = "FEATURE_SHELLS rollout mode for the W8 coming-soon pages (client-only; Creator tools, Premium, Advertise, Calls and their entries): off | allowlist | percent | on. Default off; ramp deliberately."
   type        = string
@@ -968,6 +996,90 @@ variable "feature_trends_percent" {
   validation {
     condition     = var.feature_trends_percent >= 0 && var.feature_trends_percent <= 100 && floor(var.feature_trends_percent) == var.feature_trends_percent
     error_message = "feature_trends_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_trending_media" {
+  description = "FEATURE_TRENDING_MEDIA rollout mode for the Trending page's global media feed (ExploreMedia; gates it per caller, after search; never ramps ahead of search): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_trending_media)
+    error_message = "feature_trending_media must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_trending_media_allowlist" {
+  description = "FEATURE_TRENDING_MEDIA_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_trending_media_percent" {
+  description = "FEATURE_TRENDING_MEDIA_PERCENT: 0-100, only meaningful when feature_trending_media = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_trending_media_percent >= 0 && var.feature_trending_media_percent <= 100 && floor(var.feature_trending_media_percent) == var.feature_trending_media_percent
+    error_message = "feature_trending_media_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_trending_posts" {
+  description = "FEATURE_TRENDING_POSTS rollout mode for the Trending page's global newest-posts feed (ExplorePosts; gates it per caller, after search; never ramps ahead of search): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_trending_posts)
+    error_message = "feature_trending_posts must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_trending_posts_allowlist" {
+  description = "FEATURE_TRENDING_POSTS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_trending_posts_percent" {
+  description = "FEATURE_TRENDING_POSTS_PERCENT: 0-100, only meaningful when feature_trending_posts = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_trending_posts_percent >= 0 && var.feature_trending_posts_percent <= 100 && floor(var.feature_trending_posts_percent) == var.feature_trending_posts_percent
+    error_message = "feature_trending_posts_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_public_ids" {
+  description = "FEATURE_PUBLIC_IDS rollout mode for opaque public user ids: off | allowlist | percent | on. Default off. Before leaving off, run `opsctl backfill-public-ids` in this environment."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_public_ids)
+    error_message = "feature_public_ids must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_public_ids_allowlist" {
+  description = "FEATURE_PUBLIC_IDS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_public_ids_percent" {
+  description = "FEATURE_PUBLIC_IDS_PERCENT: 0-100, only meaningful when feature_public_ids = percent. Do not use percent mode for this flag."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_public_ids_percent >= 0 && var.feature_public_ids_percent <= 100 && floor(var.feature_public_ids_percent) == var.feature_public_ids_percent
+    error_message = "feature_public_ids_percent must be an integer 0-100."
   }
 }
 
@@ -1382,6 +1494,246 @@ variable "feature_dm_post_share_percent" {
   validation {
     condition     = var.feature_dm_post_share_percent >= 0 && var.feature_dm_post_share_percent <= 100 && floor(var.feature_dm_post_share_percent) == var.feature_dm_post_share_percent
     error_message = "feature_dm_post_share_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_dm_share_check" {
+  description = "FEATURE_DM_SHARE_CHECK rollout mode for MessagingService.CheckPostShare: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_dm_share_check)
+    error_message = "feature_dm_share_check must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_dm_share_check_allowlist" {
+  description = "FEATURE_DM_SHARE_CHECK_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_dm_share_check_percent" {
+  description = "FEATURE_DM_SHARE_CHECK_PERCENT: 0-100, only meaningful when feature_dm_share_check = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_dm_share_check_percent >= 0 && var.feature_dm_share_check_percent <= 100 && floor(var.feature_dm_share_check_percent) == var.feature_dm_share_check_percent
+    error_message = "feature_dm_share_check_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_e2ee_dm" {
+  description = "FEATURE_E2EE_DM rollout mode for end-to-end encrypted direct messages: off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_e2ee_dm)
+    error_message = "feature_e2ee_dm must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_e2ee_dm_allowlist" {
+  description = "FEATURE_E2EE_DM_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_e2ee_dm_percent" {
+  description = "FEATURE_E2EE_DM_PERCENT: 0-100, only meaningful when feature_e2ee_dm = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_e2ee_dm_percent >= 0 && var.feature_e2ee_dm_percent <= 100 && floor(var.feature_e2ee_dm_percent) == var.feature_e2ee_dm_percent
+    error_message = "feature_e2ee_dm_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_device_sign_out" {
+  description = "FEATURE_DEVICE_SIGN_OUT rollout mode for the session cut (security audit H2): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_device_sign_out)
+    error_message = "feature_device_sign_out must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_device_sign_out_allowlist" {
+  description = "FEATURE_DEVICE_SIGN_OUT_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_device_sign_out_percent" {
+  description = "FEATURE_DEVICE_SIGN_OUT_PERCENT: 0-100, only meaningful when feature_device_sign_out = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_device_sign_out_percent >= 0 && var.feature_device_sign_out_percent <= 100 && floor(var.feature_device_sign_out_percent) == var.feature_device_sign_out_percent
+    error_message = "feature_device_sign_out_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_sign_in_methods" {
+  description = "FEATURE_SIGN_IN_METHODS rollout mode (wire name sign_in_methods, #1150): off | allowlist | percent | on. Default off. Run opsctl identity auth-baseline backfill first."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_sign_in_methods)
+    error_message = "feature_sign_in_methods must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_sign_in_methods_allowlist" {
+  description = "FEATURE_SIGN_IN_METHODS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_sign_in_methods_percent" {
+  description = "FEATURE_SIGN_IN_METHODS_PERCENT: 0-100, only meaningful when feature_sign_in_methods = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_sign_in_methods_percent >= 0 && var.feature_sign_in_methods_percent <= 100 && floor(var.feature_sign_in_methods_percent) == var.feature_sign_in_methods_percent
+    error_message = "feature_sign_in_methods_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_sign_in_quarantine" {
+  description = "FEATURE_SIGN_IN_QUARANTINE rollout mode (wire name sign_in_quarantine, #1153): off | allowlist | percent | on. Default off. Run opsctl identity auth-baseline backfill first."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_sign_in_quarantine)
+    error_message = "feature_sign_in_quarantine must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_sign_in_quarantine_allowlist" {
+  description = "FEATURE_SIGN_IN_QUARANTINE_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_sign_in_quarantine_percent" {
+  description = "FEATURE_SIGN_IN_QUARANTINE_PERCENT: 0-100, only meaningful when feature_sign_in_quarantine = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_sign_in_quarantine_percent >= 0 && var.feature_sign_in_quarantine_percent <= 100 && floor(var.feature_sign_in_quarantine_percent) == var.feature_sign_in_quarantine_percent
+    error_message = "feature_sign_in_quarantine_percent must be an integer 0-100."
+  }
+}
+
+variable "sign_in_quarantine_mode" {
+  description = "SIGN_IN_QUARANTINE_MODE (#1153): monitor (log WARN and allow) | enforce (log WARN and refuse with FAILED_PRECONDITION). Default monitor."
+  type        = string
+  default     = "monitor"
+
+  validation {
+    condition     = contains(["monitor", "enforce"], var.sign_in_quarantine_mode)
+    error_message = "sign_in_quarantine_mode must be one of: monitor, enforce."
+  }
+}
+
+variable "feature_e2ee_required" {
+  description = "FEATURE_E2EE_REQUIRED rollout mode (wire name e2ee_required, E2EE Plan 6 section 1.1): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_e2ee_required)
+    error_message = "feature_e2ee_required must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_e2ee_required_allowlist" {
+  description = "FEATURE_E2EE_REQUIRED_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_e2ee_required_percent" {
+  description = "FEATURE_E2EE_REQUIRED_PERCENT: 0-100, only meaningful when feature_e2ee_required = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_e2ee_required_percent >= 0 && var.feature_e2ee_required_percent <= 100 && floor(var.feature_e2ee_required_percent) == var.feature_e2ee_required_percent
+    error_message = "feature_e2ee_required_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_e2ee_claim" {
+  description = "FEATURE_E2EE_CLAIM rollout mode (wire name claim_live, E2EE Plan 6 section 4.7): off | allowlist | percent | on. Default off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_e2ee_claim)
+    error_message = "feature_e2ee_claim must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_e2ee_claim_allowlist" {
+  description = "FEATURE_E2EE_CLAIM_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_e2ee_claim_percent" {
+  description = "FEATURE_E2EE_CLAIM_PERCENT: 0-100, only meaningful when feature_e2ee_claim = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_e2ee_claim_percent >= 0 && var.feature_e2ee_claim_percent <= 100 && floor(var.feature_e2ee_claim_percent) == var.feature_e2ee_claim_percent
+    error_message = "feature_e2ee_claim_percent must be an integer 0-100."
+  }
+}
+
+variable "client_floor_android" {
+  description = "CLIENT_FLOOR_ANDROID (E2EE Plan 6 section 3.1): integer 0..1000; default 0 = no floor."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.client_floor_android >= 0 && var.client_floor_android <= 1000 && floor(var.client_floor_android) == var.client_floor_android
+    error_message = "client_floor_android must be an integer 0-1000."
+  }
+}
+
+variable "client_floor_web" {
+  description = "CLIENT_FLOOR_WEB (E2EE Plan 6 section 3.1): integer 0..1000; default 0 = no floor."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.client_floor_web >= 0 && var.client_floor_web <= 1000 && floor(var.client_floor_web) == var.client_floor_web
+    error_message = "client_floor_web must be an integer 0-1000."
+  }
+}
+
+variable "client_floor_ios" {
+  description = "CLIENT_FLOOR_IOS (E2EE Plan 6 section 3.1): integer 0..1000; default 0 = no floor (iOS deferred)."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.client_floor_ios >= 0 && var.client_floor_ios <= 1000 && floor(var.client_floor_ios) == var.client_floor_ios
+    error_message = "client_floor_ios must be an integer 0-1000."
   }
 }
 

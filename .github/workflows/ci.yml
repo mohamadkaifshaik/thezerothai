@@ -18,7 +18,7 @@ name: CI
 # The MLS core (crypto/, Rust) has its own group: `crypto` (fmt, clippy, tests, cargo-deny, wasm build and browser test)
 # is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) is required for affected changes.
 # `android-build` (group `android`: the Android debug build on Linux, which compiles the Rust binding with cargo-ndk) is counted.
-# `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is advisory for now: no summary job needs it.
+# `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is counted by `make test-int (Firebase emulators)`.
 # About 24 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
 
 on:
@@ -627,19 +627,20 @@ jobs:
   # plus the internal/ 70% coverage gate, which only means something over all shards together.
   emulator-integration:
     name: make test-int (Firebase emulators)
-    needs: [changes, test-int-shard]
+    needs: [changes, test-int-shard, e2ee-smoke]
     if: always() # as make-ci above: fail, never skip, when a shard did not succeed; skipped shards pass only if `changes` said so
     runs-on: ubuntu-latest
     steps:
-      - name: Every test-int shard succeeded
+      - name: Every test-int shard and the e2ee smoke succeeded
         id: shards
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           jq -e '.changes.result == "success" and
-            .["test-int-shard"].result == (if .changes.outputs.int == "false" then "skipped" else "success" end)' <<<"$NEEDS" >/dev/null || {
-            echo "::error::make test-int failed: a shard did not succeed (see its job log)"
+            .["test-int-shard"].result == (if .changes.outputs.int == "false" then "skipped" else "success" end) and
+            .["e2ee-smoke"].result == (if .changes.outputs.e2ee_smoke == "false" then "skipped" else "success" end)' <<<"$NEEDS" >/dev/null || {
+            echo "::error::make test-int failed: a shard or the e2ee smoke did not succeed (see its job log)"
             exit 1
           }
           echo "run=$(jq -r '.changes.outputs.int != "false"' <<<"$NEEDS")" >>"$GITHUB_OUTPUT"
@@ -676,9 +677,7 @@ jobs:
   # two users, three devices, the real API binary on the Firebase emulators, the fake MLS engine on each device. Emulators
   # only: project demo-dzeroth-local, no secrets, no id-token, the workflow's read-only `contents` permission. Runs for the
   # `e2ee_smoke` group (scripts/ci/changed-groups.sh: messaging, keys and their dependencies on both sides; shared paths
-  # such as the Makefile and scripts/ run it too). ADVISORY: no summary job needs it yet, so a red run is visible on the
-  # pull request but does not block merging; it becomes part of `make test-int (Firebase emulators)` once it has been
-  # green and stable for two weeks (docs/superpowers/plans/2026-11-27-e2ee-smoke-ci-proposal.md).
+  # such as the Makefile and scripts/ run it too). Counted by `make test-int (Firebase emulators)`.
   e2ee-smoke:
     name: e2ee smoke (two users, three devices, real API on the emulators)
     needs: [changes]
