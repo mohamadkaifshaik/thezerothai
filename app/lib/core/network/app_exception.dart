@@ -329,6 +329,21 @@ final class SessionEndedException extends AppException {
       'Sign in again to continue.';
 }
 
+/// The account has a session cut (a device removal or a removed sign-in
+/// method), and this session signed in with a method the account has not
+/// confirmed (FAILED_PRECONDITION + `ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED`).
+/// The text is fixed and carries no identifiers; never show the server's, and
+/// never auto-sign-out in a loop.
+final class SignInMethodUnconfirmedException extends AppException {
+  const SignInMethodUnconfirmedException() : super(userMessage);
+
+  /// The only text ever shown for this error.
+  static const userMessage =
+      'You removed a device, so this account only accepts the sign-in methods '
+      'you have confirmed. Sign in with a confirmed method and confirm this '
+      'one in Settings.';
+}
+
 /// Why a role-gated community action was refused (PERMISSION_DENIED +
 /// FORBIDDEN; the server's `metadata["reason"]`).
 enum CommunityForbiddenReason {

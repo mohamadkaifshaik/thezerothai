@@ -66,6 +66,15 @@ abstract class OnboardingState with _$OnboardingState {
     // DeleteAccount answers ACCOUNT_RESTRICTED, including GetMe.
     // Cleared by the next successful GetMe.
     @Default(false) bool accountRestricted,
+    // `GetMe.sign_in_methods_need_review`: true when this session's token
+    // shows a sign-in method that the account has not confirmed yet (always
+    // false with `sign_in_methods` off). Drives the Settings review banner.
+    @Default(false) bool signInMethodsNeedReview,
+    // The account has a session cut and this session signed in with a method
+    // the account has not confirmed (`ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED`).
+    // AuthGate shows `SignInMethodUnconfirmedView` (no auto-sign-out loop).
+    // Cleared by the next successful GetMe or sign-out.
+    @Default(false) bool signInMethodUnconfirmed,
     // The last GetMe failed while a cached profile kept the app usable: the
     // shell shows a non-blocking "couldn't refresh" banner with Retry. The
     // flags stay whatever this session loaded (none on a cold start; flags

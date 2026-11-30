@@ -334,6 +334,53 @@ class IdentityRepository {
     }
   }
 
+  /// Lists the sign-in methods linked to the caller's account that can sign in
+  /// to Dzeroth (`google.com`, `apple.com`, `password`). Behind
+  /// `FEATURE_SIGN_IN_METHODS`.
+  Future<List<identity.SignInMethod>> listSignInMethods() {
+    return guardApiCall(() async {
+      final response = await _apiClient.identity.listSignInMethods(
+        identity.ListSignInMethodsRequest(),
+      );
+      return response.methods;
+    });
+  }
+
+  /// Marks the given [methodRefs] as confirmed. Requires a recent sign-in
+  /// (`REAUTH_REQUIRED` otherwise) with an already-confirmed method
+  /// (`SIGN_IN_METHOD_UNCONFIRMED` otherwise).
+  Future<List<identity.SignInMethod>> confirmSignInMethods({
+    required String idempotencyKey,
+    required List<String> methodRefs,
+  }) {
+    return guardApiCall(() async {
+      final response = await _apiClient.identity.confirmSignInMethods(
+        identity.ConfirmSignInMethodsRequest(
+          idempotencyKey: idempotencyKey,
+          methodRefs: methodRefs,
+        ),
+      );
+      return response.methods;
+    });
+  }
+
+  /// Unlinks [methodRef] from the account and ends every other session.
+  /// Requires a recent sign-in with a confirmed method; refuses the current
+  /// session's method and the account's last sign-in method.
+  Future<identity.RemoveSignInMethodResponse> removeSignInMethod({
+    required String idempotencyKey,
+    required String methodRef,
+  }) {
+    return guardApiCall(
+      () => _apiClient.identity.removeSignInMethod(
+        identity.RemoveSignInMethodRequest(
+          idempotencyKey: idempotencyKey,
+          methodRef: methodRef,
+        ),
+      ),
+    );
+  }
+
   /// Converts a cached row back into the generated [identity.Profile] type,
   /// so callers can render cache and network results the same way.
   identity.Profile profileFromCache(CachedProfile cached) {

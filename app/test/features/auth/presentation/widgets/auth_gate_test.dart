@@ -1,9 +1,11 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_gate.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -124,4 +126,33 @@ void main() {
     expect(find.text('protected child'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'an unconfirmed sign-in method sees SignInMethodUnconfirmedView with no '
+    'auto-sign-out loop',
+    (tester) async {
+      whenListen(
+        onboardingBloc,
+        const Stream<OnboardingState>.empty(),
+        initialState: const OnboardingState(
+          status: OnboardingStatus.ready,
+          signInMethodUnconfirmed: true,
+        ),
+      );
+
+      await tester.pumpWidget(wrap());
+
+      expect(find.byType(SignInMethodUnconfirmedView), findsOneWidget);
+      expect(
+        find.text(SignInMethodUnconfirmedException.userMessage),
+        findsOneWidget,
+      );
+      expect(find.text('protected child'), findsNothing);
+      // No auto-sign-out until the user explicitly taps Sign out.
+      verifyNever(() => authBloc.add(const AuthSignOutRequested()));
+
+      await tester.tap(find.text('Sign out'));
+      verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
+    },
+  );
 }
