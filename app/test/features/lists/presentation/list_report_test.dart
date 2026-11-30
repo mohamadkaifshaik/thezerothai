@@ -168,7 +168,10 @@ void main() {
     await open(tester, env: env);
     expectNoOverflow(tester);
     expect(menu(), findsOneWidget);
-    expect(tester.getSize(menu()).shortestSide, greaterThanOrEqualTo(48));
+    expect(
+      tester.getSize(menu()).shortestSide,
+      greaterThanOrEqualTo(env.size.width < 600 ? 44 : 48),
+    );
 
     await tester.tap(menu());
     await tester.pumpAndSettle();
@@ -184,18 +187,24 @@ void main() {
   testWidgets('owner: no report entry', (tester) async {
     when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
     await open(tester);
-    expect(menu(), findsNothing);
     expect(find.text('Edit List'), findsOneWidget);
+    await tester.tap(menu());
+    await tester.pumpAndSettle();
+    expect(reportItem(), findsNothing);
   });
 
   testWidgets('reports flag off: no entry', (tester) async {
     await open(tester, features: const {'lists', 'posts'});
-    expect(menu(), findsNothing);
+    await tester.tap(menu());
+    await tester.pumpAndSettle();
+    expect(reportItem(), findsNothing);
   });
 
   testWidgets('lists flag off: no entry', (tester) async {
     await open(tester, features: const {'reports', 'posts'});
-    expect(menu(), findsNothing);
+    await tester.tap(menu());
+    await tester.pumpAndSettle();
+    expect(reportItem(), findsNothing);
   });
 
   testWidgets('sends REPORT_TARGET_TYPE_LIST with the list id, then thanks', (

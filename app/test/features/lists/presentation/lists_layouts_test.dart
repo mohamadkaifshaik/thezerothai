@@ -221,7 +221,14 @@ void main() {
       testWidgets('ListDetail: the look', (tester) async {
         await _open(tester, _Screen.detail, size);
         expect(find.byKey(const ValueKey('list-hero')), findsOneWidget);
-        expect(find.text('LIST · PUBLIC'), findsOneWidget);
+        expect(
+          find.text(
+            phone
+                ? 'People I like to read By @alice · Public'
+                : 'LIST · PUBLIC',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Friends', findRichText: true), findsOneWidget);
         expect(find.text('3 Members', findRichText: true), findsOneWidget);
         // A phone holds Back in the hero; the wide mocks have a top bar.
@@ -240,7 +247,9 @@ void main() {
         tester,
       ) async {
         var rig = await _open(tester, _Screen.detail, size);
-        await tester.tap(find.text('Unpin from Home'));
+        await tester.tap(
+          find.text(phone ? 'Pinned to Home' : 'Unpin from Home'),
+        );
         await tester.pumpAndSettle();
         expect(rig.server.count('SetHomeTabs'), 1);
 

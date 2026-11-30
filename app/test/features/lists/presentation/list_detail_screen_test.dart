@@ -15,6 +15,7 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,7 @@ pb.ListInfo _header({
   String ownerId = 'owner',
   bool isPrivate = false,
   int members = 3,
+  int followers = 61,
   String description = 'People I like to read',
 }) => pb.ListInfo(
   listId: '77',
@@ -42,6 +44,7 @@ pb.ListInfo _header({
   description: description,
   isPrivate: isPrivate,
   memberCount: members,
+  followerCount: followers,
   owner: common.AuthorSnapshot(
     userId: ownerId,
     handle: 'olivia',
@@ -101,7 +104,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'viewer', handle: 'me'),
-        enabledFeatures: const {'lists', 'posts'},
+        enabledFeatures: const {'lists', 'posts', 'list_follows'},
       ),
     );
   });
@@ -135,14 +138,25 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Friends', findRichText: true), findsOneWidget);
-      expect(find.text('LIST · PUBLIC'), findsOneWidget);
-      expect(find.text('People I like to read'), findsOneWidget);
-      expect(find.text('Olivia'), findsOneWidget);
+      if (env.size.width < 600) {
+        const metadata = 'People I like to read By @olivia · Public';
+        expect(find.text(metadata), findsOneWidget);
+        expect(find.bySemanticsLabel(metadata), findsOneWidget);
+        expect(find.text('Olivia'), findsNothing);
+      } else {
+        expect(find.text('LIST · PUBLIC'), findsOneWidget);
+        expect(find.text('People I like to read'), findsOneWidget);
+        expect(find.text('Olivia'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('List by Olivia, @olivia'),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('61 Followers', findRichText: true), findsOneWidget);
       expect(find.text('3 Members', findRichText: true), findsOneWidget);
       expect(find.text('Pin to Home'), findsOneWidget);
       expect(find.text('Edit List'), findsNothing);
       expect(find.text('No posts yet'), findsOneWidget);
-      expect(find.bySemanticsLabel('List by Olivia, @olivia'), findsOneWidget);
       semantics.dispose();
     },
     textScales: kMatrixTextScalesLarge,
@@ -157,7 +171,14 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Edit List'), findsOneWidget);
-      expect(find.text('LIST · PRIVATE'), findsOneWidget);
+      expect(
+        find.text(
+          env.size.width < 600
+              ? 'People I like to read By @olivia · Private'
+              : 'LIST · PRIVATE',
+        ),
+        findsOneWidget,
+      );
     },
     widths: const [360, 1200],
     textScales: kMatrixTextScalesLarge,
@@ -170,6 +191,55 @@ void main() {
     verify(() => timeline.refresh(feed)).called(1);
     verifyNever(() => lists.getList(any()));
   });
+
+  testWidgets(
+    'phone uses equal pills and scrolls compact rows beneath the hero',
+    (tester) async {
+      when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
+      when(() => timeline.refresh(feed)).thenAnswer(
+        (_) async => snapshotOf([for (var id = 30; id >= 1; id--) id]),
+      );
+      await open(
+        tester,
+        env: const MatrixEnv(
+          brightness: Brightness.light,
+          size: Size(390, 844),
+          textScale: 1,
+        ),
+      );
+
+      final hero = find.byKey(const ValueKey('list-hero'));
+      final pin = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Pin to Home'),
+      );
+      final edit = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Edit List'),
+      );
+      expect(pin.size, const Size(174, 44));
+      expect(edit.size, pin.size);
+      expect(edit.left - pin.right, 10);
+
+      final first = find.byKey(const ValueKey('row-0000000000000000030'));
+      final avatar = find.descendant(
+        of: first,
+        matching: find.byType(AppAvatar),
+      );
+      final body = find.text('post 30', findRichText: true);
+      final heroRect = tester.getRect(hero);
+      expect(tester.getRect(avatar).size, const Size.square(40));
+      expect(tester.getTopLeft(avatar), Offset(16, heroRect.bottom + 12));
+      expect(tester.getTopLeft(body).dx, 68);
+      expect(
+        find.descendant(of: first, matching: find.byTooltip('More options')),
+        findsNothing,
+      );
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(hero), heroRect);
+      expect(first.hitTestable(), findsNothing);
+    },
+  );
 
   testWidgets('no header yet: one GetList brings it', (tester) async {
     when(() => lists.header('77')).thenReturn(null);
@@ -202,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => tabs.pin(HomeTabKind.list, '77', title: 'Friends')).called(1);
-    expect(find.text('Unpin from Home'), findsOneWidget);
+    expect(find.text('Pinned to Home'), findsOneWidget);
   });
 
   testWidgets('5 pinned: Pin is disabled with the hint', (tester) async {

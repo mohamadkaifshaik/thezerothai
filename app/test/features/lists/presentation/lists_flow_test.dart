@@ -191,6 +191,10 @@ void main() {
           builder: (_, s) => ListMembersScreen(listId: s.pathParameters['id']!),
         ),
         GoRoute(
+          path: '/post/:id',
+          builder: (_, _) => const Scaffold(body: Text('Post detail stub')),
+        ),
+        GoRoute(
           path: '/profile-stub',
           builder: (context, _) => Scaffold(
             body: Center(
@@ -289,7 +293,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(homeTabWrites, hasLength(1));
     expect(homeTabWrites.single.tabs.single.id, 'L1');
-    expect(find.text('Unpin from Home'), findsOneWidget);
+    expect(find.text('Pinned to Home'), findsOneWidget);
+
+    await tester.tap(find.text('post 11'));
+    await tester.pumpAndSettle();
+    expect(find.text('Post detail stub'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
 
     // 4. Members page.
     await tester.tap(find.text('1 Member', findRichText: true));
@@ -310,7 +320,7 @@ void main() {
     // 6. Back to the List page and Unpin: the tab is gone, Following shows.
     router.go('/lists/L1');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Unpin from Home'));
+    await tester.tap(find.text('Pinned to Home'));
     await tester.pumpAndSettle();
     expect(homeTabWrites, hasLength(2));
     expect(homeTabWrites.last.tabs, isEmpty);
