@@ -5,7 +5,6 @@ import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
-import 'package:dzeroth/features/onboarding/domain/handle_rules.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -328,8 +327,7 @@ void main() {
 
   group('Change handle', () {
     Finder pill(String label) => find.widgetWithText(AppPillButton, label);
-    AppPillButton action(WidgetTester tester) =>
-        tester.widget(pill('Change handle'));
+    AppPillButton action(WidgetTester tester) => tester.widget(pill('Save'));
     AppPillButton cancelPill(WidgetTester tester) =>
         tester.widget(pill('Cancel'));
 
@@ -337,22 +335,35 @@ void main() {
       tester,
     ) async {
       await open(tester, '/settings/handle');
-      expect(find.text('Current handle'), findsOneWidget);
+      expect(find.text('CURRENT'), findsOneWidget);
       expect(find.text('@kaif'), findsOneWidget);
+      final intro = find.text('People find and mention you by it.');
+      final field = find.byType(TextField);
+      final warning = find.textContaining('once every 7 days');
       expect(find.text('Pick a new handle.'), findsOneWidget);
+      expect(
+        tester.getTopLeft(intro).dy,
+        lessThan(tester.getTopLeft(find.text('CURRENT')).dy),
+      );
+      expect(
+        tester.getTopLeft(field).dy,
+        lessThan(tester.getTopLeft(warning).dy),
+      );
+      expect(tester.getBottomRight(pill('Save')), const Offset(370, 822));
+      expect(tester.getSize(pill('Save')), const Size(170, 52));
       expect(action(tester).size, AppButtonSize.large);
       expect(find.textContaining('once every 7 days'), findsOneWidget);
-      expect(find.text(kHandleFormatMessage), findsOneWidget);
+      expect(find.text('3–15 letters, numbers or underscores'), findsOneWidget);
       expect(action(tester).onPressed, isNull);
     });
 
-    testWidgets('validation text is unchanged: too short is rejected locally '
+    testWidgets('too short is rejected locally '
         'with the format message and no request', (tester) async {
       await open(tester, '/settings/handle');
       await tester.enterText(find.byType(TextField), 'ab');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.text(kHandleFormatMessage), findsOneWidget);
+      expect(find.text('3–15 letters, numbers or underscores'), findsOneWidget);
       expect(action(tester).onPressed, isNull);
       verifyNever(() => repo.checkHandleAvailability(any()));
     });
@@ -366,14 +377,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Handle is available'), findsOneWidget);
+      expect(find.text('Handle is available'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
       expect(action(tester).onPressed, isNotNull);
 
       stubCheck(false);
       await tester.enterText(find.byType(TextField), 'taken_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.text('That handle is taken.'), findsOneWidget);
-      expect(find.bySemanticsLabel('Handle is not available'), findsOneWidget);
+      expect(find.text('Handle is not available'), findsOneWidget);
       expect(action(tester).onPressed, isNull);
       handle.dispose();
     });
@@ -393,7 +405,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'new_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await tester.tap(pill('Change handle'));
+      await tester.tap(pill('Save'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
       // Let the confirmation close; the spinner never settles, so frames
@@ -428,7 +440,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'new_one');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await tester.tap(pill('Change handle'));
+      await tester.tap(pill('Save'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
       await tester.pumpAndSettle();

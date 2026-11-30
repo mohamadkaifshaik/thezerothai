@@ -76,7 +76,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'kaif_new');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Change handle'));
+    await tester.tap(save());
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Change handle'));
     await tester.pumpAndSettle();
