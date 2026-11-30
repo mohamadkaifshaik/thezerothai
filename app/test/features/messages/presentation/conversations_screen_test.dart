@@ -211,7 +211,7 @@ void main() {
       stub(cached: [conv('a', snippet: 'hi')]);
       await open(tester);
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
 
@@ -220,9 +220,7 @@ void main() {
   });
 
   group('rows', () {
-    testWidgets('an unread row is bold, has the dot and says "unread"', (
-      tester,
-    ) async {
+    testWidgets('an unread row shows and announces the count', (tester) async {
       final handle = tester.ensureSemantics();
       stub(
         cached: [
@@ -233,21 +231,52 @@ void main() {
 
       await open(tester);
 
-      expect(find.byKey(ConversationRow.unreadDotKey), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('new one')).style?.fontWeight,
-        FontWeight.w700,
+        FontWeight.w600,
       );
       expect(find.text('You: old one'), findsOneWidget);
       expect(
         tester.getSemantics(find.byKey(const ValueKey('conversation-a'))).label,
-        contains('unread'),
+        contains('3 unread'),
       );
       expect(
         tester.getSemantics(find.byKey(const ValueKey('conversation-b'))).label,
         isNot(contains('unread')),
       );
       handle.dispose();
+    });
+
+    testWidgets('phone filters compose with conversation name search', (
+      tester,
+    ) async {
+      stub(
+        cached: [
+          conv('a', snippet: 'first', unread: 3),
+          conv('b', snippet: 'second'),
+        ],
+      );
+      await open(tester, size: const Size(390, 844));
+      final search = find.byType(TextField);
+      expect(tester.getSize(search), const Size(358, 46));
+      await tester.tap(find.text('Unread'));
+      await tester.pumpAndSettle();
+      expect(find.text('first'), findsOneWidget);
+      expect(find.text('second'), findsNothing);
+
+      await tester.enterText(search, 'no match');
+      await tester.pumpAndSettle();
+      expect(find.text('No conversations found'), findsOneWidget);
+      expect(find.text('first'), findsNothing);
+
+      await tester.enterText(search, '');
+      await tester.tap(find.text('Groups'));
+      await tester.pumpAndSettle();
+      expect(find.text('No group conversations'), findsOneWidget);
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(find.text('second'), findsOneWidget);
     });
 
     testWidgets('the rows are the items of one list', (tester) async {
@@ -310,7 +339,7 @@ void main() {
 
       await open(tester);
 
-      expect(find.text('2 people want to say hello'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
       await tester.tap(find.text('Message requests'));
       await tester.pumpAndSettle();
 
@@ -347,7 +376,7 @@ void main() {
 
       await open(tester);
 
-      expect(find.text('4 people want to say hello'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
       expect(find.text('Welcome to your inbox'), findsOneWidget);
     });
   });
@@ -400,9 +429,9 @@ void main() {
   });
 
   group('New message action', () {
-    ShellFabAction? offered(WidgetTester tester) => ShellFabScope.maybeOf(
-      tester.element(find.byType(ConversationsScreen)),
-    )!.actionAt('/');
+    ShellFabAction? offered(WidgetTester tester) =>
+        ShellFabScope.maybeOf(tester.element(find.byType(ConversationsScreen)))!
+            .actionAt('/');
 
     testWidgets('the inbox offers no floating button until /messages/new '
         'exists (W7-17)', (tester) async {
@@ -430,11 +459,7 @@ void main() {
     testWidgets('Requests offers none', (tester) async {
       stub(cached: [conv('a', snippet: 'one')]);
 
-      await open(
-        tester,
-        folder: Folder.FOLDER_REQUESTS,
-        onNewMessage: () {},
-      );
+      await open(tester, folder: Folder.FOLDER_REQUESTS, onNewMessage: () {});
 
       expect(offered(tester), isNull);
     });
@@ -657,7 +682,7 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(find.text('2 people want to say hello'), findsOneWidget);
+        expect(find.text('Message requests'), findsOneWidget);
         expect(find.byType(ConversationRow), findsNWidgets(3));
         // The main column never grows past 600dp, also at 1200 (no
         // master-detail in v1).

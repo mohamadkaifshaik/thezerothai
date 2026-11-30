@@ -25,7 +25,7 @@ void main() {
   ) async {
     await rig.pump(tester);
     expect(find.byType(ConversationsScreen), findsOneWidget);
-    expect(find.text('1 person wants to say hello'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
 
     await tester.tap(find.text('Message requests'));
     await tester.pumpAndSettle();

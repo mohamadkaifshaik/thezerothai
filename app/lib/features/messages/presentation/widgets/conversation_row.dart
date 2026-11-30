@@ -10,6 +10,7 @@ import '../../../../shared/widgets/primitives/app_badge.dart' show AppUnreadDot;
 import '../../domain/e2ee/encrypted_messaging.dart'
     show ConversationPreview, PreviewKind;
 import '../e2ee/encryption_copy.dart';
+import 'phone_inbox_controls.dart' show InboxCountBadge;
 
 /// Text shown for a last message that has no text (tombstones).
 const kConversationDeletedSnippet = 'Message deleted';
@@ -87,13 +88,10 @@ bool _isBareLink(String text) {
   return t.isEmpty || (!t.contains(RegExp(r'\s')) && t.startsWith('http'));
 }
 
-/// One conversation in the inbox, presentational (dzeroth-mobile
-/// Conversations, dz.css `.row`): a 50dp avatar, the bold name with the
-/// relative time at the end of its line, the snippet under it, and the glowing
-/// dot of an unread conversation at the far end.
+/// One conversation with an avatar, name, relative time and preview.
+/// The phone inbox shows a numeric unread badge beside the preview.
 ///
-/// - Unread: a bold snippet, the dot and "unread" in the spoken label (never
-///   colour alone).
+/// - Unread: an emphasized preview, an indicator, and "unread" in the spoken label.
 /// - [pb.Conversation.silent]: a muted-bell marker.
 /// - The row is one reader stop ("Name, @handle, snippet, 5 minutes ago,
 ///   unread, muted"). The inbox wraps it in a `listItem` semantics node
@@ -109,11 +107,20 @@ class ConversationRow extends StatelessWidget {
     required this.now,
     this.onTap,
     this.selected = false,
+    this.phoneInbox = false,
     this.preview,
     this.knownEncrypted = false,
   });
 
   final pb.Conversation conversation;
+  final bool phoneInbox;
+
+  static const _inboxAvatarTints = [
+    Color(0xFF7C3AED),
+    Color(0xFF0369A1),
+    AppPalette.navy,
+    AppPalette.tealText,
+  ];
 
   /// The port's preview of an encrypted row (memory only, never cached).
   final ConversationPreview? preview;
@@ -169,11 +176,20 @@ class ConversationRow extends StatelessWidget {
       if (peer.displayName.isNotEmpty && handle.isNotEmpty) handle,
       if (snippet.isNotEmpty) snippet,
       if (spokenTime.isNotEmpty) spokenTime,
-      if (unread) 'unread',
+      if (unread) phoneInbox ? '${conversation.unreadCount} unread' : 'unread',
       if (silent) 'muted',
     ].join(', ');
+    final lightInbox = phoneInbox && theme.brightness == Brightness.light;
+    final ink = lightInbox ? AppPalette.navy : colors.onSurface;
+    final secondary = lightInbox
+        ? AppPalette.mutedOnLight
+        : colors.onSurfaceVariant;
     final muted = theme.textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
+      color: phoneInbox && unread ? context.appColors.accentText : secondary,
+      fontSize: phoneInbox ? 13 : null,
+      fontWeight: phoneInbox
+          ? (unread ? FontWeight.w700 : FontWeight.w500)
+          : null,
     );
     final gutter = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
         ? AppMessagesLayout.phoneGutter
@@ -185,30 +201,47 @@ class ConversationRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: AppSize.listRow),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: gutter,
-            vertical: AppMessagesLayout.rowPaddingV,
+            horizontal: phoneInbox ? 16 : gutter,
+            vertical: phoneInbox ? 10 : AppMessagesLayout.rowPaddingV,
           ),
           child: Row(
             children: [
               AppAvatar(
                 url: peer.avatarUrl,
-                radius: AppMessagesLayout.avatar / 2,
+                radius: phoneInbox ? 26 : AppMessagesLayout.avatar / 2,
+                fallbackFontSize: phoneInbox ? 17 : null,
+                fallbackTint: phoneInbox
+                    ? _inboxAvatarTints[avatarTintIndex(
+                        name,
+                        tintCount: _inboxAvatarTints.length,
+                      )]
+                    : null,
                 name: name,
               ),
-              const SizedBox(width: AppMessagesLayout.rowGap),
+              SizedBox(width: phoneInbox ? 14 : AppMessagesLayout.rowGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
+                      crossAxisAlignment: phoneInbox
+                          ? CrossAxisAlignment.baseline
+                          : CrossAxisAlignment.center,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
                         Expanded(
                           child: Text(
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall,
+                            style: phoneInbox
+                                ? theme.textTheme.bodyLarge?.copyWith(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: ink,
+                                  )
+                                : theme.textTheme.titleSmall,
                           ),
                         ),
                         if (shortTime.isNotEmpty) ...[
@@ -217,7 +250,8 @@ class ConversationRow extends StatelessWidget {
                         ],
                       ],
                     ),
-                    if (snippet.isNotEmpty || silent)
+                    if (phoneInbox) const SizedBox(height: 2),
+                    if (snippet.isNotEmpty || silent || (phoneInbox && unread))
                       Row(
                         children: [
                           Expanded(
@@ -226,13 +260,25 @@ class ConversationRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: unread
-                                    ? colors.onSurface
-                                    : colors.onSurfaceVariant,
-                                fontWeight: unread ? FontWeight.w700 : null,
+                                color: unread ? ink : secondary,
+                                fontSize: phoneInbox ? 14 : null,
+                                fontWeight: unread
+                                    ? (phoneInbox
+                                          ? FontWeight.w600
+                                          : FontWeight.w700)
+                                    : (phoneInbox ? FontWeight.w400 : null),
                               ),
                             ),
                           ),
+                          if (phoneInbox && unread) ...[
+                            const SizedBox(width: 8),
+                            InboxCountBadge(
+                              count: conversation.unreadCount.toInt(),
+                              size: 20,
+                              fill: AppPalette.tealText,
+                              ink: AppPalette.white,
+                            ),
+                          ],
                           if (silent) ...[
                             const SizedBox(width: AppSpacing.sm),
                             Icon(
@@ -247,7 +293,7 @@ class ConversationRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (unread) ...[
+              if (unread && !phoneInbox) ...[
                 const SizedBox(width: AppSpacing.sm),
                 // Not by colour alone: the bold snippet and the spoken
                 // "unread" say it too.

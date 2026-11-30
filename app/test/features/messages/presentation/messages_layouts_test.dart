@@ -57,11 +57,15 @@ Future<MessagingFlowRig> _open(
   _Screen screen, {
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  bool referenceChrome = false,
 }) async {
   final rig = MessagingFlowRig(
     // A suite-wide timestamp can age past "1m" before the desktop case runs.
     server: tabletServer(now: DateTime.now().toUtc()),
-    flags: kMessagesTabletFlags,
+    flags: {
+      ...kMessagesTabletFlags,
+      if (referenceChrome) ...{'search', 'notifications', 'read_receipts'},
+    },
   );
   await rig.pump(
     tester,
@@ -92,15 +96,18 @@ void main() {
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('inbox: the look', (tester) async {
         await _open(tester, size, _Screen.inbox);
-        // The title leads from the left; the requests card says who wants
-        // to say hello; a row has no handle, a 50 dp avatar and a right-hand
-        // time.
-        expect(find.text('2 people want to say hello'), findsOneWidget);
+        expect(
+          find.text(phone ? '2' : '2 people want to say hello'),
+          findsOneWidget,
+        );
         final list = find.byType(ConversationsList);
         final title = tester.getRect(
           find.descendant(of: list, matching: find.text('Messages')),
         );
-        expect(title.center.dx, lessThan(tester.getRect(list).center.dx));
+        expect(
+          title.left,
+          phone ? 64 : lessThan(tester.getRect(list).center.dx),
+        );
         final row = conversationRow(inboxId(1));
         expect(
           find.descendant(of: row, matching: find.text('@peer1')),
@@ -109,7 +116,7 @@ void main() {
         final avatar = tester.getRect(
           find.descendant(of: row, matching: find.byType(CircleAvatar)).first,
         );
-        expect(avatar.width, 50);
+        expect(avatar.width, phone ? 52 : 50);
         final time = tester.getRect(
           find.descendant(of: row, matching: find.text('1m')),
         );
@@ -253,7 +260,13 @@ void main() {
           testWidgets('${screen.name} $name ${brightness.name}', (
             tester,
           ) async {
-            await _open(tester, size, screen, brightness: brightness);
+            await _open(
+              tester,
+              size,
+              screen,
+              brightness: brightness,
+              referenceChrome: name == 'phone' && screen == _Screen.inbox,
+            );
             await _capture(tester, '${screen.name}-$name-${brightness.name}');
           }, skip: !_screenshots);
         }

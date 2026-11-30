@@ -175,6 +175,7 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.mail,
               label: 'Messages',
               dzIcon: DzIcons.mail,
+              floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
         : null;
@@ -449,6 +450,8 @@ class MainShell extends StatelessWidget {
             selectedIcon: t.destination.selectedIcon,
             label: t.destination.label,
             badgeCount: unreadMessages,
+            dzIcon: t.destination.dzIcon,
+            floatingSelectedColor: t.destination.floatingSelectedColor,
             badgeLabel: unreadBadgeLabel(unreadMessages),
             badgeSemanticLabel: unreadMessages == 1
                 ? '1 unread conversation'
@@ -603,8 +606,10 @@ class MainShell extends StatelessWidget {
         hideBottomBarOnScroll:
             !pinnedCommunitySelected &&
             !(newShell &&
-                (_shellTopLocation(context) ?? location) ==
-                    AppRouter.plansPath),
+                const {
+                  AppRouter.plansPath,
+                  AppRouter.messagesPath,
+                }.contains(_shellTopLocation(context) ?? location)),
         showBottomBar: const {
           AppRouter.homePath,
           AppRouter.explorePath,
