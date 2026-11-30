@@ -42,7 +42,7 @@ class PhoneInboxControls extends StatelessWidget {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(22),
       borderSide: BorderSide(
-        color: light ? const Color(0xFFE6EAEE) : colors.outline,
+        color: light ? AppPalette.lightContainerHighest : colors.outline,
       ),
     );
     final searchMessages = controller.text.trim().isEmpty
@@ -163,7 +163,7 @@ class PhoneInboxRequests extends StatelessWidget {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: light
-                    ? const Color(0xFFDCF4EF)
+                    ? AppPalette.drawerTileTeal
                     : theme.colorScheme.surfaceContainerHigh,
                 child: DzIcon(
                   DzIcons.personAdd,

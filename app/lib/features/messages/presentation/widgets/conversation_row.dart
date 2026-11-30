@@ -116,8 +116,8 @@ class ConversationRow extends StatelessWidget {
   final bool phoneInbox;
 
   static const _inboxAvatarTints = [
-    Color(0xFF7C3AED),
-    Color(0xFF0369A1),
+    AppPalette.communityAvatarPurple,
+    AppPalette.communityAvatarBlue,
     AppPalette.navy,
     AppPalette.tealText,
   ];
