@@ -2,6 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_page_transitions.dart';
 
+abstract final class AppFollowRequests {
+  static const noticeLight = Color(0xFFDCF4EF);
+  static const noticeInkLight = Color(0xFF2A3446);
+  static const declineBorderLight = Color(0xFF7A8392);
+  static const avatarTints = [
+    Color(0xFFC2255C),
+    Color(0xFF2B8A3E),
+    Color(0xFF8A4B00),
+    Color(0xFF354BA2),
+    Color(0xFF644398),
+  ];
+}
+
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);

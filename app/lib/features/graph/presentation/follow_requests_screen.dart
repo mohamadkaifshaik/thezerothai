@@ -5,14 +5,17 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_drawer.dart' show followRequestBadgeSpoken;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/widgets/post/post_card.dart' show postCardGutterOf;
+import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../shared/widgets/user/protected_badge.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../data/graph_repository.dart';
@@ -22,15 +25,21 @@ import 'graph_error_messages.dart';
 import 'widgets/paged_user_list.dart';
 import 'widgets/user_list_row.dart';
 
+part 'widgets/follow_requests_phone.dart';
+
+typedef _RequestKey = (String, DateTime);
+typedef _Answer = ({bool accepted, graph.FollowState? followState});
+
+enum _RequestAction { accept, decline, followBack, unfollow }
+
 /// `/follow-requests`: the people who asked to follow a protected
 /// account, newest first, 20 per page, each with Accept and Decline.
 ///
 /// - One `ListFollowRequests` per open and one `RespondToFollowRequest` per
 ///   tap; the badge count comes from `GetMe`, not from here.
-/// - The row leaves at the tap and comes back, with a message, if the call
-///   fails. There is no undo (founder answer B3): the server has none.
-/// - After an Accept the snackbar offers "Follow back" when the caller does
-///   not follow the requester yet.
+/// - Phones show the answer and follow-back action inline. Wider layouts
+///   remove answered rows and report the outcome in a snackbar.
+/// - A failed answer restores the pending actions and displays the error.
 /// - Never flag-gated for a protected caller (the undo rule). FEATURE_DISABLED
 ///   or UNIMPLEMENTED shows a calm "not available" state; the repository then
 ///   sends no request for 10 minutes.
@@ -49,9 +58,15 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     fetchPage: _graph.listFollowRequests,
   )..loadFirstPage();
 
-  /// One idempotency key per (requester, answer), reused when the same answer
-  /// is retried after a failure and dropped once the server took it.
-  final Map<String, String> _keys = {};
+  /// Reuses the idempotency key for retries of the same action on one request.
+  final Map<(_RequestKey, _RequestAction), String> _keys = {};
+  final Map<_RequestKey, _Answer> _answers = {};
+  final Set<_RequestKey> _followingBack = {};
+
+  bool get _phone => MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+
+  _RequestKey _requestKey(graph.UserListItem item) =>
+      (item.user.userId, item.since.toDateTime());
 
   @override
   void dispose() {
@@ -63,7 +78,7 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRouter.homePath);
+      context.go(_phone ? AppRouter.notificationsPath : AppRouter.homePath);
     }
   }
 
@@ -75,10 +90,14 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
 
   Future<void> _respond(graph.UserListItem item, {required bool accept}) async {
     final userId = item.user.userId;
-    final removed = _cubit.removeUser(userId);
-    if (removed == null) return;
-    final (removedItem, index) = removed;
-    final keyName = '$userId:$accept';
+    final request = _requestKey(item);
+    if (_answers.containsKey(request)) return;
+    final phone = _phone;
+    setState(() => _answers[request] = (accepted: accept, followState: null));
+    final keyName = (
+      request,
+      accept ? _RequestAction.accept : _RequestAction.decline,
+    );
     final key = _keys[keyName] ??= _uuid.v4();
     final onboarding = context.read<OnboardingBloc>();
     try {
@@ -90,11 +109,15 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
       _keys.remove(keyName);
       onboarding.add(const OnboardingFollowRequestAnswered());
       if (!mounted) return;
+      setState(() {
+        _answers[request] = (
+          accepted: accept,
+          followState: relationship.followState,
+        );
+      });
+      if (phone) return;
       final handle = item.user.handle;
-      final followsAlready =
-          relationship.followState ==
-              graph.FollowState.FOLLOW_STATE_FOLLOWING ||
-          relationship.followState == graph.FollowState.FOLLOW_STATE_REQUESTED;
+      final followsAlready = _hasFollow(relationship.followState);
       if (accept && !followsAlready) {
         _say(
           '@$handle can now see your posts.',
@@ -107,8 +130,8 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
         _say(accept ? 'Accepted @$handle.' : 'Declined @$handle.');
       }
     } on AppException catch (e) {
-      _cubit.restoreItem(removedItem, index);
       if (!mounted) return;
+      setState(() => _answers.remove(request));
       _say(followRequestErrorMessage(e, handle: item.user.handle));
     }
   }
@@ -122,17 +145,53 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
     }
   }
 
+  Future<void> _toggleFollowBack(_RequestKey request, _Answer answer) async {
+    if (!_followingBack.add(request)) return;
+    setState(() {});
+    final (userId, _) = request;
+    final following = _hasFollow(answer.followState);
+    final keyName = (
+      request,
+      following ? _RequestAction.unfollow : _RequestAction.followBack,
+    );
+    final key = _keys[keyName] ??= _uuid.v4();
+    try {
+      final relationship = following
+          ? await _graph.unfollow(userId: userId, idempotencyKey: key)
+          : await _graph.follow(userId: userId, idempotencyKey: key);
+      _keys.remove(keyName);
+      if (!mounted) return;
+      _answers[request] = (
+        accepted: true,
+        followState: relationship.followState,
+      );
+    } on AppException catch (e) {
+      if (mounted) _say(relationshipErrorMessage(e));
+    } finally {
+      _followingBack.remove(request);
+      if (mounted) setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final phone = _phone;
+    final showNotice =
+        phone &&
+        context.select(
+          (OnboardingBloc bloc) => bloc.state.profile?.isPrivate == true,
+        );
     return Scaffold(
       body: SafeArea(
-        // The floating bar overlays the page: the scroll view runs behind
-        // it and ends with the bar's inset.
-        bottom: false,
+        bottom: phone,
         child: AppMainColumn(
+          showVerticalBorders: !phone,
           child: Column(
             children: [
-              _Header(onBack: _back),
+              if (phone)
+                _PhoneHeader(onBack: _back)
+              else
+                _Header(onBack: _back),
               Expanded(
                 child: BlocBuilder<UserListCubit, UserListState>(
                   bloc: _cubit,
@@ -155,24 +214,11 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
                       cubit: _cubit,
                       emptyMessage: 'No follow requests',
                       emptyIcon: Icons.person_add_alt_outlined,
-                      rowBuilder: (context, item) => UserListRow(
-                        key: ValueKey(item.user.userId),
-                        item: item,
-                        // The FollowRequests design's rows: the post gutter
-                        // and 12 dp padding, a 46 dp avatar and a 12 dp gap,
-                        // a 13 sp handle, no dividers.
-                        avatarRadius: 23,
-                        avatarGap: AppSpacing.smd,
-                        horizontalInset: postCardGutterOf(context),
-                        verticalInset: AppSpacing.smd,
-                        showDivider: false,
-                        handleStyle: Theme.of(context).textTheme.bodySmall,
-                        trailing: _AnswerButtons(
-                          handle: item.user.handle,
-                          onAccept: () => _respond(item, accept: true),
-                          onDecline: () => _respond(item, accept: false),
-                        ),
-                      ),
+                      header: showNotice ? const _PrivacyNotice() : null,
+                      itemFilter: phone
+                          ? null
+                          : (item) => !_answers.containsKey(_requestKey(item)),
+                      rowBuilder: phone ? _phoneRow : _wideRow,
                     );
                   },
                 ),
@@ -183,7 +229,42 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
       ),
     );
   }
+
+  Widget _phoneRow(BuildContext context, graph.UserListItem item) {
+    final request = _requestKey(item);
+    final answer = _answers[request];
+    return _PhoneRequestRow(
+      key: ValueKey(request),
+      item: item,
+      answer: answer,
+      onAccept: () => _respond(item, accept: true),
+      onDecline: () => _respond(item, accept: false),
+      onFollowBack: answer == null || _followingBack.contains(request)
+          ? null
+          : () => _toggleFollowBack(request, answer),
+    );
+  }
+
+  Widget _wideRow(BuildContext context, graph.UserListItem item) => UserListRow(
+    key: ValueKey(item.user.userId),
+    item: item,
+    avatarRadius: 23,
+    avatarGap: AppSpacing.smd,
+    horizontalInset: postCardGutterOf(context),
+    verticalInset: AppSpacing.smd,
+    showDivider: false,
+    handleStyle: Theme.of(context).textTheme.bodySmall,
+    trailing: _AnswerButtons(
+      handle: item.user.handle,
+      onAccept: () => _respond(item, accept: true),
+      onDecline: () => _respond(item, accept: false),
+    ),
+  );
 }
+
+bool _hasFollow(graph.FollowState? state) =>
+    state == graph.FollowState.FOLLOW_STATE_FOLLOWING ||
+    state == graph.FollowState.FOLLOW_STATE_REQUESTED;
 
 /// The page header (dz.css `.bar` with `.sub`): "Follow requests" and,
 /// while there are any, "N pending" from `GetMe` under it (0 RPCs). Spoken
@@ -206,12 +287,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Decline and Accept. From 600 dp they are pills with words (dz.css
-/// `.btn.sm.outline` / `.btn.sm.primary`: compact 36 dp pills inside 48 dp
-/// targets); on a phone, round 40 dp icon buttons (the dzeroth-mobile mock),
-/// with the same spoken labels. The row measures this at its natural width and moves it under
-/// the name when the name column would get too narrow, so it never pushes
-/// the name out at a large text scale; the labels wrap, never ellipsize.
+/// Labeled request actions in the tablet and desktop list.
 class _AnswerButtons extends StatelessWidget {
   const _AnswerButtons({
     required this.handle,
@@ -229,26 +305,6 @@ class _AnswerButtons extends StatelessWidget {
     // screen: at a large text scale the two buttons stack instead of running
     // off the row.
     final width = MediaQuery.sizeOf(context).width;
-    if (width < AppBreakpoints.mobile) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _RoundAnswer(
-            label: 'Decline follow request from @$handle',
-            icon: Icons.close,
-            accept: false,
-            onPressed: onDecline,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          _RoundAnswer(
-            label: 'Accept follow request from @$handle',
-            icon: Icons.check,
-            accept: true,
-            onPressed: onAccept,
-          ),
-        ],
-      );
-    }
     final maxWidth = width - 2 * AppSpacing.md;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
@@ -282,66 +338,6 @@ class _AnswerButtons extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// One phone answer: an outlined circle (Decline) or the teal gradient circle
-/// with its glow (Accept), [AppExplorePeopleLayout.answerButton] across in a
-/// 48 dp target. The [label] is what a screen reader says, as for the pills.
-class _RoundAnswer extends StatelessWidget {
-  const _RoundAnswer({
-    required this.label,
-    required this.icon,
-    required this.accept,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool accept;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    const size = Size.square(AppExplorePeopleLayout.answerButton);
-    final button = IconButton(
-      icon: Icon(icon),
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        fixedSize: size,
-        minimumSize: size,
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.padded,
-        shape: CircleBorder(
-          side: accept
-              ? BorderSide.none
-              : BorderSide(
-                  color: colors.uiBorder,
-                  width: AppExplorePeopleLayout.answerBorder,
-                ),
-        ),
-        foregroundColor: accept
-            ? colors.primaryFillLabel
-            : Theme.of(context).colorScheme.onSurface,
-      ),
-    );
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      onTap: onPressed,
-      child: accept
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: colors.primaryFillGradient,
-                boxShadow: AppShadows.primaryGlow,
-              ),
-              child: button,
-            )
-          : button,
     );
   }
 }

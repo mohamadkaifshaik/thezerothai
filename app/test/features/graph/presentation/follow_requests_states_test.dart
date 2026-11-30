@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -17,15 +18,11 @@ import '../../../support/geometry.dart';
 import '../../../support/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/theme_harness.dart';
 
-/// Accept or Decline: a pill with words from 600 dp, a round icon button
-/// (a check or a cross) on a phone.
 Finder answer(String label) => find.byWidgetPredicate(
-  (w) =>
-      (w is AppPillButton && w.label == label) ||
-      (w is IconButton &&
-          w.icon is Icon &&
-          (w.icon as Icon).icon ==
-              (label == 'Accept' ? Icons.check : Icons.close)),
+  (widget) =>
+      widget is Semantics &&
+      (widget.properties.label?.startsWith('$label follow request from ') ??
+          false),
 );
 
 class _MockGraph extends Mock implements GraphRepository {}
@@ -206,8 +203,8 @@ void main() {
     }, textScales: kMatrixTextScalesLarge);
   });
 
-  group('the answer and its snackbar', () {
-    forEachThemeAndWidth('Accept: the snackbar offers a 48dp Follow back', (
+  group('after answering', () {
+    forEachThemeAndWidth('Accept: offers a 48dp Follow back action', (
       tester,
       env,
     ) async {
@@ -217,27 +214,19 @@ void main() {
 
       await tester.tap(accept.first);
       await tester.pumpAndSettle();
-      // The SnackBar action is not flexible and the Ahem test font is 1 em
-      // per glyph (report O-1): "Follow back" at 28 dp per glyph overflows a
-      // 360 dp snackbar here but not with a real font. Only that cell may
-      // report the overflow; every other cell must be clean.
-      final ahem = env.size.width == 360 && env.textScale == 2.0;
-      final thrown = tester.takeException();
-      if (ahem) {
-        expect(thrown == null || '$thrown'.contains('overflowed'), isTrue);
-      } else {
-        expect(thrown, isNull);
-      }
-      expect(find.text('@user1'), findsNothing);
-      final said = find.text('@user1 can now see your posts.');
-      expect(said, findsOneWidget);
-      final action = find.widgetWithText(TextButton, 'Follow back');
+      expectNoOverflow(tester);
+      final phone = env.size.width < AppBreakpoints.mobile;
+      expect(find.text('@user1'), phone ? findsOneWidget : findsNothing);
+      final action = phone
+          ? find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == 'Follow back @user1',
+            )
+          : find.widgetWithText(TextButton, 'Follow back');
       expect(action, findsOneWidget);
       expectMinTarget(tester, action, reason: 'Follow back');
-      if (!ahem) {
-        expectInsideHorizontally(tester, action, env.size.width);
-        expectInsideHorizontally(tester, said, env.size.width);
-      }
+      expectInsideHorizontally(tester, action, env.size.width);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('a failed answer says so and the row returns', (
@@ -298,7 +287,7 @@ void main() {
       await open(tester, phone);
       await tester.tap(accept);
       await tester.pumpAndSettle();
-      expect(find.text('Accepted @user1.'), findsOneWidget);
+      expect(find.text('Requested'), findsOneWidget);
       expect(find.text('Follow back'), findsNothing);
     });
   });

@@ -22,9 +22,8 @@ import '../../../support/suggestions_fixtures.dart' show suggestedUser;
 
 // Follow requests, Followers / Following and Blocked / Muted from the
 // dzeroth-mobile, tablet and desktop mocks: one set of actions, three looks.
-// A phone answers a request with round icons and the wide layouts with
-// Decline / Accept pills; the desktop side column is the shell's, so the
-// pages put nothing in it.
+// A phone shows the request outcome inline. Desktop uses the shell's
+// side column.
 
 const _screenshots = bool.fromEnvironment('EXPLORE_PEOPLE_SCREENSHOTS');
 
@@ -149,12 +148,10 @@ Future<ContextPaneRig> _open(
 Finder _answer(String label) => find.descendant(
   of: find.byType(FollowRequestsScreen),
   matching: find.byWidgetPredicate(
-    (w) =>
-        (w is AppPillButton && w.label == label) ||
-        (w is IconButton &&
-            w.icon is Icon &&
-            (w.icon as Icon).icon ==
-                (label == 'Accept' ? Icons.check : Icons.close)),
+    (widget) =>
+        widget is Semantics &&
+        (widget.properties.label?.startsWith('$label follow request from ') ??
+            false),
   ),
 );
 
@@ -167,24 +164,17 @@ void main() {
     final phone = size.width < 600;
     final desktop = size.width >= 1200;
     group('$name (${size.width.toInt()} dp)', () {
-      testWidgets('Follow requests: pending count under the title, round '
-          'answers on a phone and pills from 600 dp; Accept answers', (
+      testWidgets('Follow requests: pending controls and accepted state', (
         tester,
       ) async {
         await _open(tester, _pages['follow-requests']!, size);
-        expect(find.text('3 pending'), findsOneWidget);
+        expect(find.text('3 pending'), phone ? findsNothing : findsOneWidget);
+        expect(find.text('Accept'), findsNWidgets(3));
         expect(_answer('Accept'), findsNWidgets(3));
         expect(_answer('Decline'), findsNWidgets(3));
         expect(
           find.widgetWithText(AppPillButton, 'Accept'),
           phone ? findsNothing : findsNWidgets(3),
-        );
-        expect(
-          find.descendant(
-            of: find.byType(FollowRequestsScreen),
-            matching: find.byIcon(Icons.check),
-          ),
-          phone ? findsNWidgets(3) : findsNothing,
         );
         await tester.tap(_answer('Accept').first);
         await tester.pumpAndSettle();
@@ -200,8 +190,9 @@ void main() {
             of: find.byType(FollowRequestsScreen),
             matching: find.text('User 1'),
           ),
-          findsNothing,
+          phone ? findsOneWidget : findsNothing,
         );
+        if (phone) expect(find.text('Following'), findsOneWidget);
         // The side column is the shell's: the page adds nothing to it.
         expect(
           find.byType(AppSideColumn),
