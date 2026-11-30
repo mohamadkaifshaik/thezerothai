@@ -1,4 +1,3 @@
-import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -11,24 +10,14 @@ import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/app_skeleton.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import '../bloc/creator_insights_cubit.dart';
 import '../bloc/creator_insights_state.dart';
 import 'insights_metric_tile.dart';
 
-/// Creator Studio's Insights group with the flag on: the window selector,
-/// three metric tiles and the top posts. Owns its cubit (one
-/// `GetCreatorInsights` on open, again on a window switch or a retry).
-///
-/// The phone stacks the tiles in raised cards; the tablet and desktop put the
-/// three side by side in flat boxes. Same data and actions on all three.
 class InsightsPanel extends StatelessWidget {
-  const InsightsPanel({super.key, required this.style});
-
-  final SettingsGroupStyle style;
+  const InsightsPanel({super.key});
 
   static const title = 'Insights';
   static const emptyTitle = 'Not enough data yet';
@@ -42,74 +31,41 @@ class InsightsPanel extends StatelessWidget {
       create: (context) => CreatorInsightsCubit(
         repository: context.read<CreatorInsightsRepository>(),
       )..load(),
-      child: _PanelBody(style: style),
+      child: const _PanelBody(),
     );
   }
 }
 
 class _PanelBody extends StatelessWidget {
-  const _PanelBody({required this.style});
-
-  final SettingsGroupStyle style;
+  const _PanelBody();
 
   @override
   Widget build(BuildContext context) {
-    final wide = style != SettingsGroupStyle.raised;
     final cubit = context.read<CreatorInsightsCubit>();
     return BlocBuilder<CreatorInsightsCubit, CreatorInsightsState>(
-      builder: (context, state) {
-        final side = wide
-            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
-            : EdgeInsets.zero;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: side.copyWith(
-                top: wide ? AppSettingsLayout.flatLabelTop : 0,
-                bottom: AppSpacing.sm,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        InsightsPanel.title.toUpperCase(),
-                        style: AppTextStyles.eyebrow(Theme.of(context)),
-                      ),
-                    ),
-                  ),
-                  _WindowSelector(
-                    selected: state.windowDays,
-                    onSelected: cubit.selectWindow,
-                  ),
-                ],
-              ),
+      builder: (context, state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _WindowSelector(
+            selected: state.windowDays,
+            onSelected: cubit.selectWindow,
+          ),
+          const SizedBox(height: 14),
+          switch (state) {
+            CreatorInsightsLoading() => const _Loading(),
+            CreatorInsightsEmpty() => const AppEmptyView(
+              icon: Icons.insights_outlined,
+              title: InsightsPanel.emptyTitle,
+              subtitle: InsightsPanel.emptySubtitle,
             ),
-            Padding(
-              padding: side.copyWith(bottom: AppSettingsLayout.groupGap),
-              child: switch (state) {
-                CreatorInsightsLoading() => const _Loading(),
-                CreatorInsightsEmpty() => const AppEmptyView(
-                  icon: Icons.insights_outlined,
-                  title: InsightsPanel.emptyTitle,
-                  subtitle: InsightsPanel.emptySubtitle,
-                ),
-                CreatorInsightsError(:final error) => AppErrorView(
-                  error: error,
-                  onRetry: cubit.load,
-                ),
-                CreatorInsightsReady(:final data) => _Ready(
-                  data: data,
-                  wide: wide,
-                  style: style,
-                ),
-              },
+            CreatorInsightsError(:final error) => AppErrorView(
+              error: error,
+              onRetry: cubit.load,
             ),
-          ],
-        );
-      },
+            CreatorInsightsReady(:final data) => _Ready(data: data),
+          },
+        ],
+      ),
     );
   }
 }
@@ -122,16 +78,73 @@ class _WindowSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<int>(
-      key: const ValueKey('insights-window'),
-      showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
-      segments: [
-        for (final days in kInsightsWindows)
-          ButtonSegment(value: days, label: Text('$days days')),
-      ],
-      selected: {selected},
-      onSelectionChanged: (set) => onSelected(set.first),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      container: true,
+      label: 'Time range',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.brightness == Brightness.light
+              ? AppPalette.segmentedTrackLight
+              : colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            key: const ValueKey('insights-window'),
+            spacing: 6,
+            children: [
+              for (final days in [...kInsightsWindows, 90])
+                Expanded(
+                  child: Semantics(
+                    selected: days == selected,
+                    child: TextButton(
+                      onPressed: kInsightsWindows.contains(days)
+                          ? () => onSelected(days)
+                          : null,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        disabledForegroundColor: colors.onSurfaceVariant,
+                        foregroundColor: days == selected
+                            ? colors.onSurface
+                            : colors.onSurfaceVariant,
+                        backgroundColor: days == selected
+                            ? colors.surfaceContainerLowest
+                            : null,
+                        elevation: days == selected ? 2 : 0,
+                        shadowColor: AppShadows.navy12,
+                        textStyle: theme.textTheme.bodyMedium?.copyWith(
+                          letterSpacing: 0,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: days == 90
+                          ? const Tooltip(
+                              message: '90-day insights are unavailable',
+                              child: Text(
+                                '90 days',
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : Text('$days days', textAlign: TextAlign.center),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -157,98 +170,93 @@ class _Loading extends StatelessWidget {
 }
 
 class _Ready extends StatelessWidget {
-  const _Ready({required this.data, required this.wide, required this.style});
+  const _Ready({required this.data});
 
   final pb.GetCreatorInsightsResponse data;
-  final bool wide;
-  final SettingsGroupStyle style;
-
-  static int _n(Int64 v) => v.toInt();
 
   @override
   Widget build(BuildContext context) {
-    final days = data.days;
-    final net =
-        _n(data.current.followersGained) - _n(data.current.followersLost);
+    final followerChange =
+        data.current.followersGained - data.previous.followersGained;
     final tiles = [
       InsightsMetricTile(
         key: const ValueKey('insight-impressions'),
         label: 'Impressions',
-        value: formatCompactCount(_n(data.current.impressions)),
-        series: [for (final d in days) _n(d.impressions)],
-        changePct: data.hasImpressionsChangePct()
-            ? data.impressionsChangePct
+        value: formatCompactCount(data.current.impressions.toInt()),
+        change: data.hasImpressionsChangePct()
+            ? formatChangePct(data.impressionsChangePct)
             : null,
-        wide: wide,
-        highlighted: !wide,
+        decreased: data.impressionsChangePct < 0,
+        highlighted: true,
       ),
       InsightsMetricTile(
         key: const ValueKey('insight-engagements'),
         label: 'Engagements',
-        value: formatCompactCount(_n(data.current.engagements)),
-        series: [for (final d in days) _n(d.engagements)],
-        changePct: data.hasEngagementsChangePct()
-            ? data.engagementsChangePct
+        value: formatCompactCount(data.current.engagements.toInt()),
+        change: data.hasEngagementsChangePct()
+            ? formatChangePct(data.engagementsChangePct)
             : null,
-        wide: wide,
+        decreased: data.engagementsChangePct < 0,
+      ),
+      const InsightsMetricTile(
+        label: 'Profile visits',
+        value: '—',
+        unavailable: true,
       ),
       InsightsMetricTile(
         key: const ValueKey('insight-followers'),
-        label: 'Followers gained',
-        value: net > 0
-            ? '+${formatCompactCount(net)}'
-            : formatCompactCount(net),
-        series: [
-          for (final d in days) _n(d.followersGained) - _n(d.followersLost),
-        ],
-        caption:
-            '${_n(data.current.followersGained)} gained, '
-            '${_n(data.current.followersLost)} lost',
-        wide: wide,
+        label: 'New followers',
+        value: formatCompactCount(data.current.followersGained.toInt()),
+        change: followerChange == 0
+            ? null
+            : followerChange > 0
+            ? '+$followerChange'
+            : '$followerChange',
+        decreased: followerChange < 0,
       ),
     ];
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (wide)
+        for (var index = 0; index < tiles.length; index += 2) ...[
+          if (index > 0) const SizedBox(height: 10),
           IntrinsicHeight(
             child: Row(
+              spacing: 10,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < tiles.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppStudioLayout.statGap),
-                  Expanded(child: tiles[i]),
-                ],
-              ],
-            ),
-          )
-        else ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: tiles[0]),
-                const SizedBox(width: AppStudioLayout.statGap),
-                Expanded(child: tiles[1]),
+                Expanded(child: tiles[index]),
+                Expanded(child: tiles[index + 1]),
               ],
             ),
           ),
-          const SizedBox(height: AppStudioLayout.statGap),
-          tiles[2],
-          if (days.isNotEmpty) ...[
-            const SizedBox(height: AppStudioLayout.statGap),
-            _DailyImpressions(
-              days: days.skip(days.length > 7 ? days.length - 7 : 0).toList(),
-            ),
-          ],
+        ],
+        if (data.days.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _DailyImpressions(
+            days: data.days.reversed.take(7).toList().reversed.toList(),
+          ),
         ],
         if (data.topPosts.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          SettingsGroup(
-            title: 'Top posts',
-            style: style,
-            rows: [for (final p in data.topPosts) _TopPostRow(post: p)],
+          const SizedBox(height: 18),
+          Semantics(
+            header: true,
+            child: Text(
+              'TOP POSTS',
+              style: TextStyle(
+                fontSize: 13,
+                letterSpacing: 1,
+                fontWeight: FontWeight.w700,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
           ),
+          const SizedBox(height: 8),
+          for (final (index, post) in data.topPosts.indexed) ...[
+            if (index > 0) const SizedBox(height: 8),
+            _TopPostRow(post: post, rank: index + 1),
+          ],
         ],
       ],
     );
@@ -268,38 +276,63 @@ class _DailyImpressions extends StatelessWidget {
     final dateFormat = DateFormat.E(locale);
     final values = days.map((day) => day.impressions.toInt()).toList();
     final peak = values.fold<int>(1, (max, value) => value > max ? value : max);
-    return AppSurface(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Daily impressions',
-              style: AppTextStyles.dzButtonS(theme),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final (index, day) in days.indexed)
+    return _OutlinedCard(
+      radius: 20,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 Expanded(
-                  child: _dayBar(
-                    context,
-                    date: DateTime.tryParse(day.date),
-                    dateFormat: dateFormat,
-                    value: values[index],
-                    peak: peak,
-                    color: index == days.length - 1
-                        ? colors.primary
-                        : colors.outlineVariant,
+                  child: Semantics(
+                    header: true,
+                    child: const Text(
+                      'Impressions',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
-            ],
-          ),
-        ],
+                Text(
+                  'Daily',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 110),
+              child: Row(
+                spacing: 6,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final (index, day) in days.indexed)
+                    Expanded(
+                      child: _dayBar(
+                        context,
+                        date: DateTime.tryParse(day.date),
+                        dateFormat: dateFormat,
+                        value: values[index],
+                        peak: peak,
+                        color: index == days.length - 1
+                            ? AppPalette.teal
+                            : (theme.brightness == Brightness.light
+                                  ? AppPalette.avatarTintSlate
+                                  : colors.outlineVariant),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -317,53 +350,110 @@ class _DailyImpressions extends StatelessWidget {
       container: true,
       label: '$day, ${viewsSemanticsLabel(value)}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(6),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(6),
+                bottom: Radius.circular(2),
               ),
-              child: SizedBox(height: 2.0 + 86.0 * (value / peak).clamp(0, 1)),
             ),
-            const SizedBox(height: 4),
-            Text(
-              day.characters.firstOrNull ?? '',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall,
+            child: SizedBox(height: 2.0 + 90.0 * (value / peak).clamp(0, 1)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            day.characters.firstOrNull ?? '',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _TopPostRow extends StatelessWidget {
-  const _TopPostRow({required this.post});
+  const _TopPostRow({required this.post, required this.rank});
 
   final pb.CreatorTopPost post;
+  final int rank;
 
   @override
   Widget build(BuildContext context) {
     final views = post.viewCount.toInt();
-    final likes = post.likeCount.toInt();
-    final replies = post.replyCount.toInt();
-    return SettingsRow(
-      key: ValueKey('insight-top-${post.postId}'),
-      icon: Icons.trending_up,
-      title: post.text.isEmpty ? 'Media post' : post.text,
-      subtitle:
-          '${viewsSemanticsLabel(views)} · '
-          '${formatCompactCount(likes)} ${likes == 1 ? 'like' : 'likes'} · '
-          '${formatCompactCount(replies)} '
-          '${replies == 1 ? 'reply' : 'replies'}',
-      onTap: () => context.push(AppRouter.postPath(post.postId)),
+    return _OutlinedCard(
+      radius: 18,
+      child: InkWell(
+        key: ValueKey('insight-top-${post.postId}'),
+        onTap: () => context.push(AppRouter.postPath(post.postId)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            spacing: 12,
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '$rank',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: context.appColors.accentText,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  post.text.isEmpty ? 'Media post' : post.text,
+                  style: const TextStyle(fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                formatCompactCount(views),
+                semanticsLabel: viewsSemanticsLabel(views),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OutlinedCard extends StatelessWidget {
+  const _OutlinedCard({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: theme.brightness == Brightness.light
+              ? AppPalette.lightContainerHighest
+              : colors.outlineVariant,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 }

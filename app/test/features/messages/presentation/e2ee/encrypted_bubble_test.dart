@@ -79,7 +79,7 @@ void main() {
   testWidgets('mine decides the side', (tester) async {
     await pumpThemed(tester, _bubble(_entry(mine: true)));
     expect(_side(tester, 'm1'), Alignment.centerRight);
-    expect(_decoration(tester, 'm1').gradient, isNotNull);
+    expect(_decoration(tester, 'm1').color, AppPalette.navy);
 
     await pumpThemed(tester, _bubble(_entry(mine: false)));
     expect(_side(tester, 'm1'), Alignment.centerLeft);

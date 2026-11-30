@@ -67,9 +67,7 @@ class _FocalAuthorLines extends StatelessWidget {
             '@$handle',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: AppTextStyles.dzSubtitle(theme),
           ),
       ],
     );

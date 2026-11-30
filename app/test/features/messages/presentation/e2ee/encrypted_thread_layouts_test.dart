@@ -5,6 +5,7 @@ import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_encryption_note.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_state_notice.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -67,7 +68,7 @@ void main() {
     testWidgets('the note row is centred at $width dp', (tester) async {
       await pumpAt(tester, width);
       expect(tester.takeException(), isNull);
-      // The whole note (lock and text), not just the text.
+      // Measure the notice container, including its padding.
       final note = tester.getRect(find.byType(ConversationEncryptionNote));
       final list = tester.getRect(find.byType(CustomScrollView));
       expect(
@@ -77,6 +78,9 @@ void main() {
       );
       expect(note.left, greaterThanOrEqualTo(list.left));
       expect(note.right, lessThanOrEqualTo(list.right));
+      expect(note.top - list.top, closeTo(16, 1));
+      final header = tester.getRect(find.byType(AppBackHeader));
+      expect(list.top, closeTo(header.bottom, 1));
     });
   }
 

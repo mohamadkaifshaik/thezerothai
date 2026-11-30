@@ -37,7 +37,6 @@ import '../../../features/notifications/presentation/notification_settings_scree
 import '../../../features/notifications/presentation/notifications_screen.dart';
 import '../../../features/search/presentation/bloc/explore_media_cubit.dart';
 import '../../../features/search/presentation/explore_media_screen.dart';
-import '../../../features/search/domain/explore_tab.dart';
 import '../../../features/search/domain/search_routes.dart';
 import '../../../features/search/presentation/explore_screen.dart';
 import '../../../features/search/presentation/explore_trending_screen.dart';
@@ -86,9 +85,7 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       builder: (context, state) => AuthGate(
         child: ExploreScreen(
           // `?tab=nearby` (the side column's "Happening nearby" card).
-          initialTab: state.uri.queryParameters['tab'] == 'nearby'
-              ? ExploreTab.nearby
-              : null,
+          openNearby: state.uri.queryParameters['tab'] == 'nearby',
           // `?tag=go`: Trending filtered to a hashtag. An in-app navigation
           // to the same link carries a new `extra`, so it applies again.
           initialTag: exploreTagOfLink(state.uri.queryParameters['tag']),

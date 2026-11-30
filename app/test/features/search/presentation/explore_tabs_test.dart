@@ -1,26 +1,21 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
-import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
-import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/beacons_fixtures.dart';
 import '../../../support/fake_beacons_server.dart';
 import '../../../support/fake_search_repository.dart';
 import '../../../support/search_field_rig.dart';
@@ -32,7 +27,6 @@ class _MockGraph extends Mock implements GraphRepository {}
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
-/// F18: Explore's Plans and People tabs, each behind its own flag.
 void main() {
   late FakeSuggestionsRepository suggestions;
   late SuggestionsCubit cubit;
@@ -102,167 +96,37 @@ void main() {
       t.label,
   ];
 
-  group('which tabs show', () {
-    test('exploreTabsFor and resolveExploreTab', () {
-      List<ExploreTab> tabs(bool p, bool u) =>
-          exploreTabsFor(plans: p, people: u);
-      expect(tabs(false, false), [ExploreTab.trending]);
-      expect(showsExploreTabBar(tabs(false, false)), isFalse);
-      expect(showsExploreTabBar(tabs(true, false)), isTrue);
-      expect(tabs(true, true), [
-        ExploreTab.trending,
-        ExploreTab.plans,
-        ExploreTab.people,
-      ]);
-      expect(
-        resolveExploreTab(ExploreTab.plans, [ExploreTab.trending]),
-        ExploreTab.trending,
-      );
-    });
-
-    testWidgets('both flags: Trending, Plans, People', (tester) async {
-      await open(tester);
-      expect(tabLabels(tester), ['Trending', 'Plans', 'People']);
-      expect(find.text('Nearby'), findsNothing);
-    });
-
-    testWidgets('beacons only: no People', (tester) async {
-      await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(tabLabels(tester), ['Trending', 'Plans']);
-    });
-
-    testWidgets('suggestions only: no Plans', (tester) async {
-      await open(
-        tester,
-        features: const {'search', 'trends', 'graph', 'follow_suggestions'},
-      );
-      expect(tabLabels(tester), ['Trending', 'People']);
-    });
-
-    testWidgets('follow_suggestions without graph: no People', (tester) async {
-      await open(
-        tester,
-        features: const {'search', 'trends', 'follow_suggestions'},
-      );
-      expect(find.byType(AppTabBar), findsNothing);
-    });
-
-    testWidgets('neither: no bar (the old look) and no calls', (tester) async {
-      await open(tester, features: const {'search', 'trends'});
-      expect(find.byType(AppTabBar), findsNothing);
-      expect(beacons.calls, isEmpty);
-      expect(suggestions.calls, 0);
-    });
+  testWidgets('only the five Explore tabs appear with discovery enabled', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      features: const {
+        'search',
+        'trends',
+        'graph',
+        'follow_suggestions',
+        'beacons',
+        'location',
+        'trending_posts',
+        'trending_media',
+        'communities',
+        'lists',
+      },
+    );
+    expect(tabLabels(tester), [
+      'For you',
+      'Trending',
+      'Latest',
+      'Media',
+      'Communities',
+    ]);
+    expect(beacons.calls, ['nearby']);
   });
 
-  group('Plans tab', () {
-    testWidgets('opening Explore sends no ListBeacons', (tester) async {
-      await open(tester);
-      expect(beacons.calls, isEmpty);
-    });
-
-    testWidgets('empty state', (tester) async {
-      await open(tester);
-      await tester.ensureVisible(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(find.text('No public plans yet'), findsOneWidget);
-      expect(beacons.calls, ['list:']);
-    });
-
-    testWidgets('loads rows and pages with Load more', (tester) async {
-      final start = DateTime.now().add(const Duration(days: 1));
-      for (var i = 0; i < 25; i++) {
-        beacons.public.add(
-          beaconView(startAt: start, id: '${1000 + i}', title: 'Plan $i'),
-        );
-      }
-      await open(tester);
-      await tester.ensureVisible(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(find.byType(BeaconRow), findsWidgets);
-      await tester.dragUntilVisible(
-        find.text('Load more'),
-        find.byType(CustomScrollView),
-        const Offset(0, -300),
-      );
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Load more'));
-      await tester.pumpAndSettle();
-      expect(beacons.calls, ['list:', 'list:']);
-      await tester.dragUntilVisible(
-        find.text('Plan 24'),
-        find.byType(CustomScrollView),
-        const Offset(0, -300),
-      );
-      expect(find.text('Load more'), findsNothing);
-    });
-
-    testWidgets('pull to refresh asks again', (tester) async {
-      await open(tester);
-      await tester.ensureVisible(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.fling(
-        find.byType(CustomScrollView),
-        const Offset(0, 400),
-        1000,
-      );
-      await tester.pumpAndSettle();
-      expect(beacons.calls.length, 2);
-    });
-
-    testWidgets('back to Trending keeps the list, no second load', (
-      tester,
-    ) async {
-      await open(tester);
-      await tester.ensureVisible(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Trending'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Trending'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Plans'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(beacons.calls, ['list:']);
-    });
-  });
-
-  group('People tab', () {
-    testWidgets('shows all five suggestions with follow buttons', (
-      tester,
-    ) async {
-      await open(tester);
-      await tester.ensureVisible(find.text('People'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('People'));
-      await tester.pumpAndSettle();
-      expect(find.byType(UserListRow), findsNWidgets(5));
-      expect(find.widgetWithText(FollowPill, 'Follow'), findsWidgets);
-    });
-
-    testWidgets('empty state when nothing is suggested', (tester) async {
-      suggestions.rows = [];
-      await open(tester);
-      await tester.ensureVisible(find.text('People'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('People'));
-      await tester.pumpAndSettle();
-      expect(find.text('No suggestions right now'), findsOneWidget);
-    });
-
-    testWidgets('desktop width keeps the tab', (tester) async {
-      await open(tester, size: const Size(1200, 900));
-      expect(tabLabels(tester), ['Trending', 'Plans', 'People']);
-    });
+  testWidgets('plans and suggestions do not create tabs', (tester) async {
+    await open(tester);
+    expect(find.byType(AppTabBar), findsNothing);
+    expect(beacons.calls, isEmpty);
   });
 }

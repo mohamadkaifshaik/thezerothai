@@ -88,7 +88,7 @@ void main() {
           expect(inline, findsOneWidget);
           expect(
             tester.getTopLeft(find.text('Who to follow')).dy,
-            greaterThan(tester.getTopLeft(find.text('Trending')).dy),
+            greaterThan(tester.getTopLeft(find.text('Popular')).dy),
           );
         }
         expect(rig.suggestionCalls, 1);

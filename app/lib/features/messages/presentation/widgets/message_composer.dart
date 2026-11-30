@@ -17,6 +17,7 @@ import '../../domain/e2ee/encrypted_messaging.dart' show SendProblem;
 import '../../domain/messaging_feature_gate.dart';
 import '../e2ee/encryption_error_messages.dart';
 import '../bloc/message_composer_cubit.dart';
+import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
 import '../thread_screen.dart' show ThreadReadOnlyLine, kMessagingReadOnlyText;
 import 'messaging_access_builder.dart';
@@ -149,6 +150,10 @@ class _MessageComposerState extends State<MessageComposer> {
   Widget _composer(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final encrypted = context.select(
+      (ThreadCubit? thread) => thread?.state.encrypted ?? false,
+    );
     final cubit = context.read<MessageComposerCubit>();
     return BlocListener<MessageComposerCubit, MessageComposerState>(
       listenWhen: (a, b) => b.draft.text.isEmpty && a.draft.text.isNotEmpty,
@@ -165,11 +170,14 @@ class _MessageComposerState extends State<MessageComposer> {
           final error = state.error;
           final wide =
               MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-          final height = wide
-              ? AppMessagesLayout.composerWide
-              : AppMessagesLayout.composerPhone;
+          final height = wide ? AppMessagesLayout.composerWide : 44.0;
           return DecoratedBox(
-            decoration: BoxDecoration(color: colors.surface),
+            decoration: BoxDecoration(
+              color: light ? AppThread.canvas : colors.surface,
+              border: Border(
+                top: BorderSide(color: AppPostDetail.rule(context)),
+              ),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -187,12 +195,7 @@ class _MessageComposerState extends State<MessageComposer> {
                     vaultBlocked: state.refusedVaultBlocked,
                   ),
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(
-                    AppSpacing.md,
-                    AppMessagesLayout.composerGap,
-                    AppSpacing.md,
-                    AppMessagesLayout.composerGap,
-                  ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 14),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -217,11 +220,22 @@ class _MessageComposerState extends State<MessageComposer> {
                                   kComposerInputCap,
                                 ),
                               ],
-                              style: theme.textTheme.bodyLarge,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 15,
+                              ),
                               decoration: InputDecoration(
-                                hintText: 'Message',
+                                hintText: encrypted
+                                    ? 'Encrypted message'
+                                    : 'Message',
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
                                 hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                                  color: colors.onSurfaceVariant,
+                                  color: light
+                                      ? AppPostDetail.mutedLight
+                                      : colors.onSurfaceVariant,
+                                  fontSize: 15,
                                 ),
                                 filled: false,
                                 border: InputBorder.none,
@@ -234,7 +248,7 @@ class _MessageComposerState extends State<MessageComposer> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: AppMessagesLayout.composerGap),
+                      const SizedBox(width: 8),
                       _SendButton(
                         size: height,
                         onPressed: state.canSend ? _submit : null,
@@ -364,7 +378,12 @@ class _Pill extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       decoration: BoxDecoration(
         color: fill,
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        border: Border.all(
+          color: theme.brightness == Brightness.light
+              ? AppFollowRequests.declineBorderLight
+              : theme.colorScheme.outlineVariant,
+          width: 1.5,
+        ),
         borderRadius: BorderRadius.circular(minHeight / 2),
       ),
       child: child,
@@ -372,8 +391,7 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Send: the brand-gradient circle with its glow while there is something to
-/// send, the disabled filled button otherwise.
+/// The circular Send action and its enabled and disabled colors.
 class _SendButton extends StatelessWidget {
   const _SendButton({required this.size, required this.onPressed});
 
@@ -384,20 +402,31 @@ class _SendButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final enabled = onPressed != null;
+    final light = Theme.of(context).brightness == Brightness.light;
     final button = IconButton.filled(
       key: MessageComposer.sendKey,
       tooltip: 'Send message',
       onPressed: onPressed,
-      style: enabled
+      style: light
+          ? IconButton.styleFrom(
+              backgroundColor: AppPalette.tealElectric,
+              foregroundColor: AppPalette.navy,
+              disabledBackgroundColor: AppPostDetail.ruleLight,
+              disabledForegroundColor: AppPostDetail.mutedLight,
+              minimumSize: Size.square(size),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            )
+          : enabled
           ? IconButton.styleFrom(
               backgroundColor: Colors.transparent,
               foregroundColor: colors.primaryFillLabel,
             )
           : null,
       constraints: BoxConstraints.tightFor(width: size, height: size),
-      icon: const Icon(Icons.send, size: AppIconSize.md),
+      icon: const Icon(Icons.arrow_forward, size: 20),
     );
-    if (!enabled) return button;
+    if (light || !enabled) return button;
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: const CircleBorder(),

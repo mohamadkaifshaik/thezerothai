@@ -1005,6 +1005,9 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     required EncryptionStatusCubit? statusCubit,
   }) {
     return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.light
+          ? AppThread.canvas
+          : null,
       body: SafeArea(
         child: AppMainColumn(
           child: MultiBlocListener(
@@ -1137,7 +1140,9 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     return AppBackHeader(
       title: name,
       onBack: _back,
-      titleContent: ThreadPeerHeader(peer: peer),
+      verticalPadding: state.encrypted ? 5.5 : AppSpacing.sm,
+      dividerColor: AppPostDetail.rule(context),
+      titleContent: ThreadPeerHeader(peer: peer, encrypted: state.encrypted),
       actions: [
         if (state.status == ThreadStatus.ready && _searchEnabled)
           IconButton(
@@ -1357,6 +1362,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     ];
     final indexOfKey = {for (var i = 0; i < keys.length; i++) keys[i]: i};
     return Stack(
+      alignment: Alignment.topCenter,
       children: [
         // Taps and scrolls start with a pointer down: the thread stays hot.
         Listener(
@@ -1364,6 +1370,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
           onPointerDown: (_) => cubit.noteInput(),
           onPointerSignal: (_) => cubit.noteInput(),
           child: CustomScrollView(
+            shrinkWrap: state.encrypted,
             reverse: true,
             controller: _controller,
             slivers: [
@@ -1500,10 +1507,14 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        EncryptionNoteItem() => const _CentredRow(
-                          child: ConversationEncryptionNote(
-                            encrypted: true,
-                            textAlign: TextAlign.center,
+                        EncryptionNoteItem() => const Padding(
+                          padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
+                          child: Center(
+                            child: ConversationEncryptionNote(
+                              encrypted: true,
+                              chatBanner: true,
+                              textAlign: TextAlign.center,
+                            ),
                           ),
                         ),
                         PlaintextBoundaryItem() => const _CentredRow(
@@ -1593,7 +1604,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
         ),
       );
     }
-    return const SizedBox(height: AppSpacing.md);
+    return SizedBox(height: state.encrypted ? 12 : AppSpacing.md);
   }
 
   /// The bottom of a ready thread: the read-only line, or the request area
@@ -1869,7 +1880,13 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
 /// Avatar, name and handle in the header; one button to the profile. Public
 /// since then: the draft thread draws the same header.
 class ThreadPeerHeader extends StatelessWidget {
-  const ThreadPeerHeader({super.key, required this.peer});
+  const ThreadPeerHeader({
+    super.key,
+    required this.peer,
+    this.encrypted = false,
+  });
+
+  final bool encrypted;
 
   final common.AuthorSnapshot peer;
 
@@ -1881,7 +1898,10 @@ class ThreadPeerHeader extends StatelessWidget {
     final canOpen = peer.handle.isNotEmpty;
     final label = [
       name,
-      if (hasName && peer.handle.isNotEmpty) '@${peer.handle}',
+      if (encrypted)
+        'End-to-end encrypted'
+      else if (hasName && peer.handle.isNotEmpty)
+        '@${peer.handle}',
       if (canOpen) 'View profile',
     ].join(', ');
     final content = ConstrainedBox(
@@ -1890,10 +1910,12 @@ class ThreadPeerHeader extends StatelessWidget {
         children: [
           AppAvatar(
             url: peer.avatarUrl,
-            radius: AppMessagesLayout.headerAvatar / 2,
+            radius: encrypted ? 20 : AppMessagesLayout.headerAvatar / 2,
+            fallbackTint: encrypted ? AppPalette.communityAvatarBlue : null,
+            fallbackFontSize: encrypted ? 14 : null,
             name: name,
           ),
-          const SizedBox(width: AppSpacing.smd),
+          SizedBox(width: encrypted ? 8 : AppSpacing.smd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1903,9 +1925,37 @@ class ThreadPeerHeader extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
+                  style: encrypted
+                      ? theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        )
+                      : theme.textTheme.titleMedium,
                 ),
-                if (hasName && peer.handle.isNotEmpty)
+                if (encrypted)
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 12,
+                        color: context.appColors.accentText,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'End-to-end encrypted',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.appColors.accentText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (hasName && peer.handle.isNotEmpty)
                   Text(
                     '@${peer.handle}',
                     maxLines: 1,
@@ -1965,7 +2015,7 @@ class _InfoMenu extends StatelessWidget {
     return PopupMenuButton<_MenuAction>(
       tooltip: 'Conversation info',
       enabled: enabled,
-      icon: const Icon(Icons.info_outline),
+      icon: const Icon(Icons.info_outline, size: 22),
       onSelected: onSelected,
       itemBuilder: (context) => [
         if (showEncryption)
@@ -2048,7 +2098,7 @@ class _InfoSheetButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: kConversationInfoLabel,
-      icon: const Icon(Icons.info_outline),
+      icon: const Icon(Icons.info_outline, size: 22),
       onPressed: enabled ? () => unawaited(_open(context)) : null,
     );
   }
@@ -2063,7 +2113,7 @@ class _DaySeparator extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Center(
         child: Text(
           label,

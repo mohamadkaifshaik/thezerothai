@@ -168,6 +168,7 @@ class EncryptedInboxRig {
     double textScale = 1,
     TextDirection textDirection = TextDirection.ltr,
     bool settle = true,
+    Widget? body,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -189,9 +190,14 @@ class EncryptedInboxRig {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => ShellFabHost(
-            child: ConversationsScreen(folder: folder, onNewMessage: () {}),
-          ),
+          builder: (context, state) => body == null
+              ? ShellFabHost(
+                  child: ConversationsScreen(
+                    folder: folder,
+                    onNewMessage: () {},
+                  ),
+                )
+              : Scaffold(body: body),
         ),
         GoRoute(
           path: '/messages',

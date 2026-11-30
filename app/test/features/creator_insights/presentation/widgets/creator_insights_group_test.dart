@@ -7,12 +7,10 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
-import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_sparkline.dart';
-import 'package:dzeroth/features/creator_studio/presentation/widgets/creator_insights_group.dart';
+import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
-import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,20 +49,12 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
       enabledFeatures: {if (flag) kFeatureCreatorInsights},
     ),
   );
-  final phone = size.width < AppBreakpoints.mobile;
   final router = GoRouter(
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => Scaffold(
-          body: SingleChildScrollView(
-            child: CreatorInsightsGroup(
-              style: phone
-                  ? SettingsGroupStyle.raised
-                  : SettingsGroupStyle.flat,
-            ),
-          ),
-        ),
+        builder: (context, state) =>
+            const Scaffold(body: CreatorStudioScreen()),
       ),
       GoRoute(
         path: '/post/:id',
@@ -83,6 +73,7 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
       child: RepositoryProvider<CreatorInsightsRepository>.value(
         value: repo,
         child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
           theme: buildAppTheme(brightness: Brightness.light),
           routerConfig: router,
         ),
@@ -103,30 +94,34 @@ void main() {
     tester,
   ) async {
     final (repo, _) = await _pump(tester, flag: false);
-    expect(find.text('Coming soon'), findsNWidgets(4));
+    expect(find.text('Coming soon'), findsNWidgets(6));
     expect(find.byType(InsightsMetricTile), findsNothing);
     verifyNever(() => repo.load(windowDays: any(named: 'windowDays')));
   });
 
   for (final e in _sizes.entries) {
-    testWidgets('flag on renders three tiles and top posts on ${e.key}', (
+    testWidgets('flag on renders the analytics dashboard on ${e.key}', (
       tester,
     ) async {
       final (repo, _) = await _pump(tester, size: e.value);
-      final phone = e.value.width < AppBreakpoints.mobile;
       expect(find.text('Coming soon'), findsNothing);
-      expect(find.byType(InsightsMetricTile), findsNWidgets(3));
-      expect(
-        find.byType(InsightsSparkline),
-        phone ? findsNothing : findsNWidgets(3),
-      );
-      expect(
-        find.text('Daily impressions'),
-        phone ? findsOneWidget : findsNothing,
-      );
+      expect(find.byType(InsightsMetricTile), findsNWidgets(4));
+      expect(find.text('Daily'), findsOneWidget);
       expect(find.text('1.2K'), findsOneWidget);
-      expect(find.text(phone ? '+13%' : '+13% vs previous'), findsNWidgets(2));
-      expect(find.text('+7'), findsOneWidget);
+      expect(find.text('+13%'), findsNWidgets(2));
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('Profile visits'), findsOneWidget);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('TOP POSTS'), findsOneWidget);
+      expect(find.text(CreatorStudioScreen.insightsFootnote), findsOneWidget);
+      final impressions = tester.getRect(
+        find.byKey(const ValueKey('insight-impressions')),
+      );
+      final engagements = tester.getRect(
+        find.byKey(const ValueKey('insight-engagements')),
+      );
+      expect(impressions.top, engagements.top);
+      expect(impressions.right + 10, closeTo(engagements.left, 0.01));
       expect(find.text('My best post'), findsOneWidget);
       expect(tester.takeException(), isNull);
       verify(() => repo.load(windowDays: 28)).called(1);
@@ -157,8 +152,20 @@ void main() {
     await tester.tap(find.text('7 days'));
     await tester.pump();
     await tester.pump();
-    expect(find.byType(InsightsMetricTile), findsNWidgets(3));
-    expect(find.byKey(const ValueKey('insight-change')), findsNothing);
+    expect(find.byType(InsightsMetricTile), findsNWidgets(4));
+    expect(find.text('+13%'), findsNothing);
+  });
+
+  testWidgets('90 days is disabled while the API supports up to 28 days', (
+    tester,
+  ) async {
+    final (repo, _) = await _pump(tester);
+    final button = find.ancestor(
+      of: find.text('90 days'),
+      matching: find.byType(TextButton),
+    );
+    expect(tester.widget<TextButton>(button).onPressed, isNull);
+    verifyNever(() => repo.load(windowDays: 90));
   });
 
   testWidgets('switching to 7 days reloads', (tester) async {
@@ -193,7 +200,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pump();
     await tester.pump();
-    expect(find.byType(InsightsMetricTile), findsNWidgets(3));
+    expect(find.byType(InsightsMetricTile), findsNWidgets(4));
   });
 
   testWidgets('tapping a top post opens it', (tester) async {

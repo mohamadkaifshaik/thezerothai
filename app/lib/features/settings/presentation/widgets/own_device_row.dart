@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_status_pill.dart';
@@ -21,6 +23,10 @@ import '../../../messages/presentation/e2ee/encryption_copy.dart';
 /// Remove is a separate 48 dp button, shown when [onRemove] is set; [removing] swaps it for a progress indicator
 /// (a disabled, non-announcing node under the same label).
 class OwnDeviceRow extends StatelessWidget {
+  static const _phoneIcon = DzIconData([DzPathShape('M7 2h10v20H7zM11 18h2')]);
+  static const _computerIcon = DzIconData([
+    DzPathShape('M4 5h16v10H4zM2 19h20'),
+  ]);
   const OwnDeviceRow({
     super.key,
     required this.device,
@@ -28,6 +34,7 @@ class OwnDeviceRow extends StatelessWidget {
     this.directoryKnown = true,
     this.onRemove,
     this.removing = false,
+    this.phone = false,
   });
 
   final OwnDevice device;
@@ -35,6 +42,7 @@ class OwnDeviceRow extends StatelessWidget {
   final bool directoryKnown;
   final VoidCallback? onRemove;
   final bool removing;
+  final bool phone;
 
   static String _date(DateTime at) => DateFormat.yMMMd().format(at.toLocal());
 
@@ -73,80 +81,166 @@ class OwnDeviceRow extends StatelessWidget {
         : null;
     final canRemove = onRemove != null || removing;
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: SettingsRow(
-                icon: device.thisDevice
-                    ? Icons.smartphone_outlined
-                    : Icons.devices_other_outlined,
-                title: title,
-                subtitle: subtitle,
-                subtitleMaxLines: null,
-                value: pill,
-              ),
-            ),
-            if (canRemove)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                child: removing
-                    ? Semantics(
-                        container: true,
-                        button: true,
-                        enabled: false,
-                        label: deviceRemoveLabel(date),
-                        excludeSemantics: true,
-                        child: const SizedBox(
-                          width: AppSpacing.minTapTarget,
-                          height: AppSpacing.minTapTarget,
-                          child: Center(
-                            child: SizedBox(
-                              width: SettingsRow.busySize,
-                              height: SettingsRow.busySize,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+    final light = theme.brightness == Brightness.light;
+    final icon = device.thisDevice
+        ? Icons.smartphone_outlined
+        : Icons.devices_other_outlined;
+    return Padding(
+      padding: phone
+          ? const EdgeInsets.fromLTRB(14, 8, 14, 8)
+          : EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: phone ? 48 : 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: phone
+                      ? Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppPalette.drawerTileTeal,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              alignment: Alignment.center,
+                              child: DzIcon(
+                                device.thisDevice ? _phoneIcon : _computerIcon,
+                                size: 20,
+                                color: AppPalette.tealText,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: light
+                                          ? AppPalette.navy
+                                          : theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (subtitle != null)
+                                    Text(
+                                      subtitle,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: light
+                                            ? AppPalette.mutedOnLight
+                                            : theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ?pill,
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : SettingsRow(
+                          icon: icon,
+                          title: title,
+                          subtitle: subtitle,
+                          subtitleMaxLines: null,
+                          value: pill,
+                        ),
+                ),
+                if (canRemove)
+                  Padding(
+                    padding: phone
+                        ? const EdgeInsetsDirectional.only(start: 14)
+                        : const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                    child: removing
+                        ? Semantics(
+                            container: true,
+                            button: true,
+                            enabled: false,
+                            label: deviceRemoveLabel(date),
+                            excludeSemantics: true,
+                            child: const SizedBox(
+                              width: AppSpacing.minTapTarget,
+                              height: AppSpacing.minTapTarget,
+                              child: Center(
+                                child: SizedBox(
+                                  width: SettingsRow.busySize,
+                                  height: SettingsRow.busySize,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Semantics(
+                            container: true,
+                            button: true,
+                            label: deviceRemoveLabel(date),
+                            excludeSemantics: true,
+                            onTap: onRemove,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minWidth: AppSpacing.minTapTarget,
+                                minHeight: phone ? 0 : AppSpacing.minTapTarget,
+                              ),
+                              child: TextButton(
+                                onPressed: onRemove,
+                                style: phone
+                                    ? TextButton.styleFrom(
+                                        foregroundColor: light
+                                            ? AppPalette.navy
+                                            : theme.colorScheme.onSurface,
+                                        minimumSize: const Size(0, 36),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                        ),
+                                        side: const BorderSide(
+                                          color: AppPalette.uiBorderOnLight,
+                                          width: 1.5,
+                                        ),
+                                        textStyle: const TextStyle(
+                                          fontFamily: AppFonts.body,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      )
+                                    : null,
+                                child: const Text(kDeviceRemoveAction),
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : Semantics(
-                        container: true,
-                        button: true,
-                        label: deviceRemoveLabel(date),
-                        excludeSemantics: true,
-                        onTap: onRemove,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minWidth: AppSpacing.minTapTarget,
-                            minHeight: AppSpacing.minTapTarget,
-                          ),
-                          child: TextButton(
-                            onPressed: onRemove,
-                            child: const Text(kDeviceRemoveAction),
-                          ),
-                        ),
-                      ),
-              ),
-          ],
-        ),
-        if (unlisted)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: Text(
-              kDeviceUnlistedNote,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+                  ),
+              ],
             ),
           ),
-      ],
+          if (unlisted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Text(
+                kDeviceUnlistedNote,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -243,7 +243,7 @@ void main() {
       final following = find.text('Following');
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
-      expect(tester.getTopLeft(following).dx, closeTo(20, 0.1));
+      expect(tester.getTopLeft(following).dx, closeTo(24, 0.1));
 
       await tester.drag(feed, const Offset(0, -620));
       await tester.pumpAndSettle();

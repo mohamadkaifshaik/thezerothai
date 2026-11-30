@@ -169,7 +169,7 @@ void main() {
   );
 
   for (final width in kRedesignWidths) {
-    testWidgets('bubbles keep the width fraction at $width', (tester) async {
+    testWidgets('bubbles are capped at 270 dp at $width', (tester) async {
       await pumpThemed(
         tester,
         MessageBubble.encrypted(
@@ -183,12 +183,7 @@ void main() {
         size: Size(width, 800),
       );
       final box = tester.getSize(find.byKey(const ValueKey('bubble-w')));
-      expect(
-        box.width,
-        lessThanOrEqualTo(
-          (width - 2 * AppSpacing.md) * kBubbleMaxWidthFraction + 0.5,
-        ),
-      );
+      expect(box.width, lessThanOrEqualTo(270));
     });
 
     testWidgets('a system line is at most the bubble column at $width', (

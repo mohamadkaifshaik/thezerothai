@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
@@ -35,7 +37,6 @@ import 'bloc/messages_badge_cubit.dart';
 import 'e2ee/encryption_access_builder.dart';
 import 'e2ee/encryption_status.dart';
 import 'e2ee/encryption_status_banner.dart';
-import 'e2ee/widgets/claim_headline.dart';
 import 'messaging_error_messages.dart';
 import 'messages_list_detail.dart';
 import 'widgets/conversation_row.dart';
@@ -48,6 +49,19 @@ import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/shell_fab.dart';
+
+final _kAndroidPlayListingUri = Uri.parse(
+  'https://play.google.com/store/apps/details?id=com.dzeroth.dzeroth',
+);
+
+void _openAndroidPlayListing() {
+  unawaited(
+    launchUrl(
+      _kAndroidPlayListingUri,
+      mode: LaunchMode.externalApplication,
+    ).catchError((Object _) => false, test: (e) => e is PlatformException),
+  );
+}
 
 /// `/messages` and `/messages/requests`: the inbox.
 ///
@@ -91,10 +105,7 @@ class ConversationsScreen extends StatelessWidget {
       // bar as the inbox in each shell and at each width.
       return Scaffold(
         appBar: AppTopBar.of(context, title: 'Messages'),
-        // TODO(play-listing-link): pass `onUpdate` (open the Play listing) on
-        // Android once the owner gives the link; until then the Update button
-        // is left out.
-        body: const MessagingUpdateRequired(),
+        body: const MessagingUpdateRequired(onUpdate: _openAndroidPlayListing),
       );
     }
     // `readOnly` (messaging off for this caller only) keeps the list,
@@ -490,20 +501,6 @@ class _ConversationsViewState extends State<ConversationsList>
                                 inset,
                                 const SliverToBoxAdapter(
                                   child: _InboxEncryptionBanner(),
-                                ),
-                              ),
-                            // The claim headline with its "What this covers"
-                            // link (Plan 6 Task 4.A, INBOX only): zero height
-                            // unless `claimVisible` holds.
-                            if (_isInbox)
-                              _inset(
-                                inset,
-                                const SliverToBoxAdapter(
-                                  child: ClaimHeadline(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md,
-                                    ),
-                                  ),
                                 ),
                               ),
                             if (_isInbox && (state.requestCount ?? 0) > 0)

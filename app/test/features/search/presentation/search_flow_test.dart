@@ -219,7 +219,7 @@ void main() {
 
         // Explore: the trends list and W3's card, one GetTrends so far.
         expect(path(), '/explore');
-        expect(find.text('Trending'), findsOneWidget);
+        expect(find.text('Popular'), findsOneWidget);
         expect(find.text('#launch'), findsOneWidget);
         expect(find.text('Who to follow'), findsOneWidget);
         expect(trendsCalls(), hasLength(1));
@@ -294,7 +294,7 @@ void main() {
 
       appRouter.router.go('/explore');
       await tester.pumpAndSettle();
-      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('Popular'), findsOneWidget);
       expect(find.text("Talked about today"), findsNothing);
       expect(
         find.byType(AppSearchField),
@@ -359,13 +359,7 @@ void main() {
                 expect(find.text('Trending'), findsNothing);
               } else {
                 expect(path(), '/explore');
-                // The "Trending" tab shows with People (follow_suggestions);
-                // with `trends` on its heading is folded into the tab. With
-                // no tab bar the section's own title is "Popular".
-                expect(
-                  find.text(f ? 'Trending' : 'Popular'),
-                  t || f ? findsOneWidget : findsNothing,
-                );
+                expect(find.text('Popular'), t ? findsOneWidget : findsNothing);
                 expect(
                   find.byType(ExploreTrendsSection),
                   t ? findsOneWidget : findsNothing,
