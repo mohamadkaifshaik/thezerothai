@@ -10,8 +10,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/format/scheduled_time.dart';
 import '../../../shared/widgets/primitives/app_form_page.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart'
-    show AppButtonVariant;
 import '../../../shared/widgets/primitives/app_surface.dart';
 import '../../../shared/widgets/primitives/app_tile_icon.dart';
 import '../../auth/data/auth_repository.dart';
@@ -22,6 +20,7 @@ import '../data/account_repository.dart';
 import 'account_feature_flags.dart';
 import 'bloc/account_cubit.dart';
 import 'bloc/data_export_cubit.dart';
+import 'widgets/data_export_phone.dart';
 import 'widgets/password_prompt_dialog.dart';
 
 /// Settings -> Download my data (`/settings/export`, only reachable with the
@@ -96,22 +95,31 @@ class _DataExportScreenState extends State<DataExportScreen> {
     return BlocBuilder<DataExportCubit, DataExportState>(
       bloc: _export,
       builder: (context, state) {
-        final (lead, accent) = phone
-            ? ('Your data, ', 'your copy')
-            : _headline(state);
-        final status = _status(context, state);
         final zipOn = isExportZipEnabled(context);
-        final (primary, secondary) = _actions(
-          state,
-          zipOn: zipOn,
-          phone: phone,
-        );
+        if (phone) {
+          final request = zipOn ? _requestZip : _request;
+          return DataExportPhone(
+            state: state,
+            zipEnabled: zipOn,
+            onBack: () => context.canPop()
+                ? context.pop()
+                : context.go(AppRouter.settingsPath),
+            onRequest: request,
+            onDownload: _download,
+            onResume: _export.resume,
+            failure: state.phase == DataExportPhase.failed
+                ? _failure(state, request: request)
+                : null,
+            onRetry: state.jobFailed || state.error != null
+                ? null
+                : (_export.canResume ? _export.resume : request),
+          );
+        }
+        final (lead, accent) = _headline(state);
+        final status = _status(context, state);
+        final (primary, secondary) = _actions(state, zipOn: zipOn);
         return AppFormPage(
           title: 'Download my data',
-          phoneArtboard: true,
-          phoneBack: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRouter.settingsPath),
           // The tablet layout with nothing to pop: up to Your account.
           leading: settingsUpButton(
             context,
@@ -133,7 +141,6 @@ class _DataExportScreenState extends State<DataExportScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (phone) _ExportProgress(phase: state.phase),
             if (state.phase == DataExportPhase.ready || status != null)
               AppSurface(
                 child: Column(
@@ -180,14 +187,9 @@ class _DataExportScreenState extends State<DataExportScreen> {
   (AppFormAction?, AppFormAction?) _actions(
     DataExportState state, {
     required bool zipOn,
-    required bool phone,
   }) => switch (state.phase) {
     DataExportPhase.idle => (
-      AppFormAction(
-        label: 'Request export',
-        onPressed: _request,
-        variant: phone ? AppButtonVariant.navy : AppButtonVariant.primary,
-      ),
+      AppFormAction(label: 'Request export', onPressed: _request),
       zipOn
           ? AppFormAction(label: 'Download as ZIP', onPressed: _requestZip)
           : null,
@@ -282,11 +284,11 @@ class _DataExportScreenState extends State<DataExportScreen> {
           child: const Text('This export has expired.'),
         );
       case DataExportPhase.failed:
-        return _failure(state);
+        return _failure(state, request: _request);
     }
   }
 
-  Widget _failure(DataExportState state) {
+  Widget _failure(DataExportState state, {required VoidCallback request}) {
     final error = state.error;
     if (state.jobFailed) {
       return Semantics(
@@ -299,118 +301,13 @@ class _DataExportScreenState extends State<DataExportScreen> {
     if (error != null) {
       return AppErrorView(
         error: error,
-        onRetry: _export.canResume ? _export.resume : _request,
+        onRetry: _export.canResume ? _export.resume : request,
       );
     }
     return Semantics(
       liveRegion: true,
       child: Text(
         state.authFailure?.message ?? 'Something went wrong. Please try again.',
-      ),
-    );
-  }
-}
-
-class _ExportProgress extends StatelessWidget {
-  const _ExportProgress({required this.phase});
-
-  final DataExportPhase phase;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final current = switch (phase) {
-      DataExportPhase.waiting || DataExportPhase.checkBackLater => 1,
-      DataExportPhase.ready => 2,
-      _ => 0,
-    };
-    final steps = [
-      ('Request', 'Request a copy of your account data.'),
-      ('Preparation', 'This page updates by itself.'),
-      ('Download your export', 'Save your export when it is ready.'),
-    ];
-    return Semantics(
-      container: true,
-      label: 'Export progress',
-      child: Column(
-        children: [
-          for (final (index, (title, description)) in steps.indexed)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Column(
-                    children: [
-                      Container(
-                        width: 30,
-                        height: 30,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: index < current
-                              ? colors.primary
-                              : index == current
-                              ? colors.inverseSurface
-                              : colors.surface,
-                          border: index > current
-                              ? Border.all(color: colors.outline, width: 2)
-                              : null,
-                        ),
-                        child: ExcludeSemantics(
-                          child: index < current
-                              ? Icon(
-                                  Icons.check,
-                                  size: 16,
-                                  color: colors.onPrimary,
-                                )
-                              : Text(
-                                  '${index + 1}',
-                                  style: AppTextStyles.dzMeta(theme).copyWith(
-                                    color: index == current
-                                        ? colors.onInverseSurface
-                                        : colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                        ),
-                      ),
-                      if (index + 1 < steps.length)
-                        Expanded(
-                          child: SizedBox(
-                            width: 2,
-                            child: ColoredBox(
-                              color: index < current
-                                  ? colors.primary
-                                  : colors.outlineVariant,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 16),
-                      child: Semantics(
-                        selected: index == current,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, style: AppTextStyles.dzButtonS(theme)),
-                            Text(
-                              description,
-                              style: AppTextStyles.dzMeta(theme),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

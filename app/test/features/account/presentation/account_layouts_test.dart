@@ -338,7 +338,11 @@ void main() {
           ),
           findsOneWidget,
         );
-        final request = tester.getRect(pill('Request export'));
+        final request = tester.getRect(
+          size == phone
+              ? find.widgetWithText(FilledButton, 'Request export')
+              : pill('Request export'),
+        );
         if (size == phone) {
           expect(request.width, size.width - 40);
           expect(request.bottom, greaterThan(size.height - 120));

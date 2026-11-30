@@ -129,6 +129,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
+    double height = 900,
     double width = 400,
     double textScale = 1,
     bool use24Hour = false,
@@ -140,7 +141,7 @@ void main() {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(enabledFeatures: flags),
     );
-    tester.view.physicalSize = Size(width, 900);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -163,8 +164,14 @@ void main() {
     await tester.pump();
   }
 
+  Finder action(String label) => find.byWidgetPredicate(
+    (widget) => widget is FilledButton
+        ? widget.child is Text && (widget.child as Text).data == label
+        : widget is AppPillButton && widget.label == label,
+  );
+
   Future<void> tapRequest(WidgetTester tester) async {
-    await tester.tap(find.text('Request export'));
+    await tester.tap(action('Request export'));
     await tester.pump();
     await tester.pump();
   }
@@ -175,7 +182,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Download my data'), findsOneWidget);
-    expect(find.text('Request export'), findsOneWidget);
+    expect(action('Request export'), findsOneWidget);
     verifyNever(
       () =>
           accounts.requestExport(idempotencyKey: any(named: 'idempotencyKey')),
@@ -196,18 +203,18 @@ void main() {
 
     await tapRequest(tester);
     expect(find.textContaining('Preparing your export'), findsOneWidget);
-    expect(find.text('Download'), findsNothing);
+    expect(action('Download'), findsNothing);
 
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
-    expect(find.text('Download'), findsNothing);
+    expect(action('Download'), findsNothing);
     await tester.pump(const Duration(seconds: 15));
     await tester.pump();
 
-    expect(find.text('Download'), findsOneWidget);
+    expect(action('Download'), findsOneWidget);
     expect(polls, 2);
 
-    await tester.tap(find.text('Download'));
+    await tester.tap(action('Download'));
     await tester.pump();
     await tester.pump();
     expect(launcher.launched, [_downloadUrl]);
@@ -290,7 +297,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
 
-    expect(find.text('Download'), findsOneWidget);
+    expect(action('Download'), findsOneWidget);
     verifyNever(
       () =>
           accounts.requestExport(idempotencyKey: any(named: 'idempotencyKey')),
@@ -331,9 +338,9 @@ void main() {
 
   testWidgets('2x text scale has no overflow', (tester) async {
     await pump(tester, textScale: 2);
-    await tester.scrollUntilVisible(find.text('Request export'), 100);
+    await tester.scrollUntilVisible(action('Request export'), 100);
 
-    expect(find.text('Request export'), findsOneWidget);
+    expect(action('Request export'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -383,7 +390,7 @@ void main() {
 
     await tapRequest(tester);
 
-    expect(find.text('Request export'), findsOneWidget);
+    expect(action('Request export'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('went wrong'), findsNothing);
@@ -397,8 +404,8 @@ void main() {
     ).thenAnswer((_) async => const ReauthResult());
     await tapRequest(tester);
 
-    expect(find.text('Request export'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(action('Request export'), findsNothing);
+    expect(tester.widget<FilledButton>(action('Preparing…')).onPressed, isNull);
     verify(
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).called(2);
@@ -441,7 +448,7 @@ void main() {
   testWidgets('wide layout has no overflow', (tester) async {
     await pump(tester, width: 1400);
 
-    expect(find.text('Request export'), findsOneWidget);
+    expect(action('Request export'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -460,13 +467,13 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pump();
 
-    expect(find.text('Download'), findsOneWidget);
+    expect(action('Download'), findsOneWidget);
     expect(find.textContaining('confirm it'), findsOneWidget);
     verify(
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).called(1); // the request's own
 
-    await tester.tap(find.text('Download'));
+    await tester.tap(action('Download'));
     await tester.pump();
     await tester.pump();
 
@@ -488,11 +495,11 @@ void main() {
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).thenAnswer((_) async => throw const AuthFailure.cancelled());
 
-    await tester.tap(find.text('Download'));
+    await tester.tap(action('Download'));
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Download'), findsOneWidget);
+    expect(action('Download'), findsOneWidget);
     expect(launcher.launched, isEmpty);
   });
 
@@ -508,7 +515,7 @@ void main() {
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).thenAnswer((_) async => throw const AuthFailure.invalidCredentials());
 
-    await tester.tap(find.text('Download'));
+    await tester.tap(action('Download'));
     await tester.pump();
     await tester.pump();
 
@@ -522,7 +529,7 @@ void main() {
     await tester.pump();
     await tester.pump(Duration.zero);
     await tester.pump();
-    expect(find.text('Download'), findsOneWidget);
+    expect(action('Download'), findsOneWidget);
     verify(
       () =>
           accounts.requestExport(idempotencyKey: any(named: 'idempotencyKey')),
@@ -532,7 +539,7 @@ void main() {
   group('R4: the archive line (F27)', () {
     testWidgets('READY shows "Available until" from expires_at, never the '
         "link's 15 minutes", (tester) async {
-      final until = DateTime.now().toUtc().add(const Duration(days: 7));
+      final until = DateTime(2026, 12, 1);
       when(() => accounts.getExport(exportId: 'exp-1')).thenAnswer(
         (_) async => AccountExport(
           exportId: 'exp-1',
@@ -548,13 +555,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('Your data, your copy.'), findsOneWidget);
-      expect(find.text('Your data export'), findsOneWidget);
-      expect(
-        find.text('Ready · Available until ${formatScheduledTime(until)}'),
-        findsOneWidget,
-      );
+      expect(find.text('dzeroth-export.json'), findsOneWidget);
+      expect(find.text('Ready · available until 1 Dec'), findsOneWidget);
       expect(find.textContaining('15 min'), findsNothing);
-      expect(find.text('Download'), findsOneWidget);
+      expect(action('Download'), findsOneWidget);
     });
 
     testWidgets('the time follows the device 24-hour setting', (tester) async {
@@ -567,7 +571,7 @@ void main() {
           expiresAt: until,
         ),
       );
-      await pump(tester, use24Hour: true);
+      await pump(tester, width: 800, use24Hour: true);
       await tapRequest(tester);
       await tester.pump(const Duration(seconds: 10));
       await tester.pump();
@@ -590,16 +594,19 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pump();
       expect(find.text('Ready'), findsOneWidget);
-      expect(find.textContaining('Available until'), findsNothing);
+      expect(
+        find.textContaining(RegExp('available until', caseSensitive: false)),
+        findsNothing,
+      );
     });
 
     testWidgets('idle and waiting draw no archive line', (tester) async {
       await pump(tester);
       expect(find.text('Your data, your copy.'), findsOneWidget);
-      expect(find.text('Your data export'), findsNothing);
+      expect(find.text('dzeroth-export.json'), findsNothing);
       await tapRequest(tester);
       expect(find.textContaining('Preparing your export'), findsOneWidget);
-      expect(find.text('Your data export'), findsNothing);
+      expect(find.text('dzeroth-export.json'), findsNothing);
     });
 
     for (final (width, scale) in [(360.0, 2.0), (600.0, 2.0), (1024.0, 1.0)]) {
@@ -616,51 +623,81 @@ void main() {
         );
         await pump(tester, width: width, textScale: scale);
         // Large text pushes the button below the fold.
-        await tester.scrollUntilVisible(find.text('Request export'), 200);
-        await tester.ensureVisible(find.text('Request export'));
+        await tester.scrollUntilVisible(action('Request export'), 200);
+        await tester.ensureVisible(action('Request export'));
         await tester.pump();
         await tapRequest(tester);
         await tester.pump(const Duration(seconds: 10));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('Available until'), findsOneWidget);
+        expect(
+          find.textContaining(RegExp('available until', caseSensitive: false)),
+          findsOneWidget,
+        );
       });
     }
   });
 
-  group('R4 design fidelity (DataExport.dc.html)', () {
-    testWidgets('idle: the request is the large navy pill', (tester) async {
-      await pump(tester);
-      final pill = tester.widget<AppPillButton>(
-        find.widgetWithText(AppPillButton, 'Request export'),
-      );
-      expect(pill.variant, AppButtonVariant.navy);
-      expect(pill.size, AppButtonSize.large);
-      expect(find.bySemanticsLabel('Export progress'), findsOneWidget);
-    });
+  testWidgets('screen 31 pins one 54dp action through the ZIP flow', (
+    tester,
+  ) async {
+    when(
+      () => accounts.requestExport(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        zip: true,
+      ),
+    ).thenAnswer(
+      (_) async => const AccountExport(
+        exportId: 'exp-1',
+        status: ExportStatus.EXPORT_STATUS_PENDING,
+        isZip: true,
+      ),
+    );
+    when(() => accounts.getExport(exportId: 'exp-1')).thenAnswer(
+      (_) async => const AccountExport(
+        exportId: 'exp-1',
+        status: ExportStatus.EXPORT_STATUS_READY,
+        isZip: true,
+        downloadUrl: _downloadUrl,
+      ),
+    );
+    await pump(tester, width: 390, height: 844, flags: const {'export_zip'});
 
-    testWidgets('ready: Download is the large gradient pill', (tester) async {
-      when(() => accounts.getExport(exportId: 'exp-1')).thenAnswer(
-        (_) async =>
-            _export(ExportStatus.EXPORT_STATUS_READY, url: _downloadUrl),
-      );
-      await pump(tester);
-      await tapRequest(tester);
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pump();
-      final pill = tester.widget<AppPillButton>(
-        find.widgetWithText(AppPillButton, 'Download'),
-      );
-      expect(pill.variant, AppButtonVariant.primary);
-      expect(pill.size, AppButtonSize.large);
-    });
+    void expectFooter(String label, Color color) {
+      final finder = action(label);
+      final pill = tester.widget<FilledButton>(finder);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(tester.getRect(finder), const Rect.fromLTWH(20, 770, 350, 54));
+      final states = pill.onPressed == null
+          ? {WidgetState.disabled}
+          : <WidgetState>{};
+      expect(pill.style?.backgroundColor?.resolve(states), color);
+    }
+
+    expectFooter('Request export', AppPalette.navy);
+    expect(find.bySemanticsLabel('Export progress'), findsOneWidget);
+    expect(
+      find.textContaining('Encrypted messages are not included'),
+      findsOneWidget,
+    );
+    await tapRequest(tester);
+    expectFooter('Preparing…', AppPalette.lightContainerHighest);
+    expect(tester.widget<FilledButton>(action('Preparing…')).onPressed, isNull);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expectFooter('Download as ZIP', AppPalette.navy);
+    expect(find.text('dzeroth-export.zip'), findsOneWidget);
+    await tester.tap(action('Download as ZIP'));
+    await tester.pump();
+    expect(launcher.launched, [_downloadUrl]);
   });
 
   group('export_zip flag', () {
     testWidgets('off: no Download as ZIP option', (tester) async {
       await pump(tester);
       expect(find.text('Download as ZIP'), findsNothing);
-      expect(find.text('Request export'), findsOneWidget);
+      expect(action('Request export'), findsOneWidget);
     });
 
     for (final width in [400.0, 800.0, 1400.0]) {
@@ -668,7 +705,7 @@ void main() {
         for (final dark in [false, true]) {
           testWidgets(
             'on at ${width.toInt()} x$scale ${dark ? 'dark' : 'light'}: '
-            'offers the ZIP option with no overflow',
+            'offers ZIP with no overflow',
             (tester) async {
               await pump(
                 tester,
@@ -677,7 +714,13 @@ void main() {
                 dark: dark,
                 flags: const {'export_zip'},
               );
-              expect(find.text('Download as ZIP'), findsOneWidget);
+              if (width < AppBreakpoints.mobile) {
+                expect(action('Request export'), findsOneWidget);
+                expect(find.textContaining('one ZIP file'), findsOneWidget);
+                expect(find.text('Download as ZIP'), findsNothing);
+              } else {
+                expect(action('Download as ZIP'), findsOneWidget);
+              }
               expect(tester.takeException(), isNull);
             },
           );
@@ -685,11 +728,11 @@ void main() {
       }
     }
 
-    testWidgets('on: the ZIP tap asks for the archive format', (tester) async {
+    testWidgets('phone: Request export asks for ZIP when enabled', (
+      tester,
+    ) async {
       await pump(tester, flags: const {'export_zip'});
-      await tester.tap(find.text('Download as ZIP'));
-      await tester.pump();
-      await tester.pump();
+      await tapRequest(tester);
       verify(
         () => accounts.requestExport(
           idempotencyKey: any(named: 'idempotencyKey'),
@@ -704,10 +747,10 @@ void main() {
       );
     });
 
-    testWidgets('on: Request export still sends the JSON default', (
+    testWidgets('wide: Request export still sends the JSON default', (
       tester,
     ) async {
-      await pump(tester, flags: const {'export_zip'});
+      await pump(tester, width: 800, flags: const {'export_zip'});
       await tapRequest(tester);
       verify(
         () => accounts.requestExport(

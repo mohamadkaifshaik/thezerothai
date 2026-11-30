@@ -29,18 +29,24 @@ void main() {
     expect(at, isNull);
   });
 
-  test('requestExport returns id and status', () async {
-    final repo = build(
-      (procedure, input) async => identity.RequestAccountExportResponse(
+  test('requestExport returns the format accepted by the server', () async {
+    final repo = build((procedure, input) async {
+      expect(
+        (input as identity.RequestAccountExportRequest).format,
+        identity.ExportFormat.EXPORT_FORMAT_ZIP,
+      );
+      return identity.RequestAccountExportResponse(
         exportId: 'e1',
         status: identity.ExportStatus.EXPORT_STATUS_PENDING,
-      ),
-    );
+        format: identity.ExportFormat.EXPORT_FORMAT_JSON,
+      );
+    });
 
-    final export = await repo.requestExport(idempotencyKey: 'k2');
+    final export = await repo.requestExport(idempotencyKey: 'k2', zip: true);
 
     expect(export.exportId, 'e1');
     expect(export.status, identity.ExportStatus.EXPORT_STATUS_PENDING);
+    expect(export.isZip, isFalse);
     expect(export.downloadUrl, isNull);
   });
 
@@ -50,12 +56,14 @@ void main() {
         exportId: 'e1',
         status: identity.ExportStatus.EXPORT_STATUS_READY,
         downloadUrl: 'https://example.invalid/x',
+        format: identity.ExportFormat.EXPORT_FORMAT_ZIP,
       ),
     );
 
     final export = await repo.getExport(exportId: 'e1');
 
     expect(export.status, identity.ExportStatus.EXPORT_STATUS_READY);
+    expect(export.isZip, isTrue);
     expect(export.downloadUrl, 'https://example.invalid/x');
     expect(export.toString(), isNot(contains('example.invalid')));
   });

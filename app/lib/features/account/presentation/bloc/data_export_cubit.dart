@@ -84,6 +84,8 @@ class DataExportState {
       other is DataExportState &&
       other.phase == phase &&
       other.export?.exportId == export?.exportId &&
+      other.export?.isZip == export?.isZip &&
+      other.export?.expiresAt == export?.expiresAt &&
       other.export?.downloadUrl == export?.downloadUrl &&
       other.error == error &&
       other.authFailure == authFailure &&
@@ -95,6 +97,8 @@ class DataExportState {
   int get hashCode => Object.hash(
     phase,
     export?.exportId,
+    export?.isZip,
+    export?.expiresAt,
     export?.downloadUrl,
     error,
     authFailure,
@@ -341,6 +345,9 @@ class DataExportCubit extends Cubit<DataExportState> {
         _urlFetchedAt = _parse(export.downloadUrl) == null ? null : _clock();
         emit(DataExportState(phase: DataExportPhase.ready, export: export));
         return;
+      }
+      if (state.export?.isZip != export.isZip) {
+        emit(DataExportState(phase: DataExportPhase.waiting, export: export));
       }
     } on NotFoundException {
       await _forget();

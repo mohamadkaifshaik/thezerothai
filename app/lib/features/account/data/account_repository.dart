@@ -49,7 +49,11 @@ class AccountRepository {
         ),
       ),
     );
-    return AccountExport(exportId: response.exportId, status: response.status);
+    return AccountExport(
+      exportId: response.exportId,
+      status: response.status,
+      isZip: response.format == identity.ExportFormat.EXPORT_FORMAT_ZIP,
+    );
   }
 
   /// Polls one export. NOT_FOUND (unknown or expired id) surfaces as
@@ -64,6 +68,7 @@ class AccountRepository {
     return AccountExport(
       exportId: response.exportId,
       status: response.status,
+      isZip: response.format == identity.ExportFormat.EXPORT_FORMAT_ZIP,
       downloadUrl: response.downloadUrl.isEmpty ? null : response.downloadUrl,
       downloadUrlExpiresAt: response.hasDownloadUrlExpiresAt()
           ? response.downloadUrlExpiresAt.toDateTime()
@@ -80,6 +85,7 @@ class AccountExport {
   const AccountExport({
     required this.exportId,
     required this.status,
+    this.isZip = false,
     this.downloadUrl,
     this.downloadUrlExpiresAt,
     this.expiresAt,
@@ -87,6 +93,9 @@ class AccountExport {
 
   final String exportId;
   final identity.ExportStatus status;
+
+  /// The format accepted by the server, including when it reuses a saved job.
+  final bool isZip;
 
   /// Signed, short-lived. Never log it.
   final String? downloadUrl;
