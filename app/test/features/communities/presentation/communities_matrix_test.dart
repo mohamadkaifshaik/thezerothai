@@ -472,9 +472,23 @@ void main() {
           pageSize: any(named: 'pageSize'),
           pageToken: any(named: 'pageToken'),
         ),
-      ).thenAnswer((_) async {
+      ).thenAnswer((invocation) async {
         if (error != null) throw error;
-        return CommunityMembersPage(members: members);
+        return CommunityMembersPage(
+          members: switch (invocation.namedArguments[#filter]) {
+            pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_MODERATORS =>
+              members
+                  .where(
+                    (member) =>
+                        member.role == pb.CommunityRole.COMMUNITY_ROLE_OWNER ||
+                        member.role ==
+                            pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
+                  )
+                  .toList(),
+            pb.CommunityMemberFilter.COMMUNITY_MEMBER_FILTER_BANNED => const [],
+            _ => members,
+          },
+        );
       });
     }
 
@@ -537,7 +551,7 @@ void main() {
 
     for (final name in _names.entries) {
       forEachThemeAndWidth(
-        'owner opens the member menu and the Ban confirm, ${name.key} name',
+        'owner opens the Ban confirmation, ${name.key} name',
         (tester, env) async {
           stubViewer(pb.CommunityRole.COMMUNITY_ROLE_OWNER);
           stubMembers([
@@ -546,11 +560,16 @@ void main() {
           ]);
           await open(tester, env);
           expectNoOverflow(tester);
-          await tester.tap(find.byTooltip('Moderate @member3'));
-          await tester.pumpAndSettle();
-          expectNoOverflow(tester);
-          expect(find.text('Ban from Community'), findsOneWidget);
-          await tester.tap(find.text('Ban from Community'));
+          if (env.size.width < AppBreakpoints.mobile) {
+            await tester.longPress(
+              find.widgetWithText(OutlinedButton, 'Make mod'),
+            );
+          } else {
+            await tester.tap(find.byTooltip('Moderate @member3'));
+            await tester.pumpAndSettle();
+            expectNoOverflow(tester);
+            await tester.tap(find.text('Ban from Community'));
+          }
           await tester.pumpAndSettle();
           expectNoOverflow(tester);
           expect(find.widgetWithText(FilledButton, 'Ban'), findsOneWidget);

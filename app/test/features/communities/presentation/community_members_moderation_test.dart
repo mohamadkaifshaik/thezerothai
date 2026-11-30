@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/domain/community_role.dart';
@@ -129,7 +130,11 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester, {MatrixEnv? env}) => pumpThemed(
+  Future<void> open(
+    WidgetTester tester, {
+    MatrixEnv? env,
+    Size size = const Size(700, 800),
+  }) => pumpThemed(
     tester,
     MultiRepositoryProvider(
       providers: [
@@ -142,7 +147,7 @@ void main() {
       ),
     ),
     brightness: env?.brightness ?? Brightness.light,
-    size: env?.size ?? const Size(360, 800),
+    size: env?.size ?? size,
     textScale: env?.textScale ?? 1.0,
     useScaffold: false,
   );
@@ -371,16 +376,92 @@ void main() {
     expect(find.text('Unbanned @member9.'), findsOneWidget);
   });
 
-  forEachThemeAndWidth('owner view with menus fits', (tester, env) async {
+  forEachThemeAndWidth('owner moderation controls fit', (tester, env) async {
     stubViewer(owner);
     stubLists(
       joined: [_member(1, owner), _member(2, moderator), _member(3, plain)],
     );
     await open(tester, env: env);
     expectNoOverflow(tester);
-    expect(find.byTooltip('Moderate @member3'), findsOneWidget);
-    expect(find.text('Banned'), findsOneWidget);
+    if (env.size.width < AppBreakpoints.mobile) {
+      expect(find.text('Make mod'), findsOneWidget);
+      expect(find.text('Remove mod'), findsOneWidget);
+      expect(find.text('MODERATORS'), findsOneWidget);
+      expect(find.text('Moderation log'), findsOneWidget);
+    } else {
+      expect(find.byTooltip('Moderate @member3'), findsOneWidget);
+      expect(find.text('Banned'), findsOneWidget);
+    }
   }, textScales: kMatrixTextScalesLarge);
+
+  group('phone directory', () {
+    Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+
+    testWidgets('groups the owner, moderators, members and banned accounts', (
+      tester,
+    ) async {
+      stubViewer(owner);
+      stubLists(
+        joined: [_member(3, plain), _member(2, moderator)],
+        moderators: [
+          pb.CommunityMember(
+            role: owner,
+            user: graph.UserListItem(
+              user: common.AuthorSnapshot(
+                userId: 'viewer',
+                handle: 'me',
+                displayName: 'Community owner',
+              ),
+            ),
+          ),
+          _member(2, moderator),
+        ],
+        bannedList: [_member(9, banned)],
+      );
+      await open(tester, size: const Size(390, 844));
+      expect(find.text('MODERATORS'), findsOneWidget);
+      expect(find.text('@me · Admin'), findsOneWidget);
+      expect(button('You'), findsOneWidget);
+      expect(find.text('Member 2'), findsOneWidget);
+      expect(find.text('@member2 · Moderator'), findsOneWidget);
+      expect(button('Remove mod'), findsOneWidget);
+      expect(find.text('MEMBERS'), findsOneWidget);
+      expect(button('Make mod'), findsOneWidget);
+      expect(find.text('Banned'), findsOneWidget);
+      expect(button('Unban'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Community owner')).dy,
+        lessThan(tester.getTopLeft(find.text('MEMBERS')).dy),
+      );
+    });
+
+    testWidgets('inline controls confirm moderation actions', (tester) async {
+      stubViewer(owner);
+      stubLists(
+        joined: [_member(3, plain)],
+        moderators: [],
+        bannedList: [_member(9, banned)],
+      );
+      stubSetRole(role: pb.CommunityRole.COMMUNITY_ROLE_NONE);
+      await open(tester, size: const Size(390, 844));
+      await tester.longPress(button('Make mod'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ban @member3?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Make mod'));
+      await tester.pumpAndSettle();
+      expect(find.text('Make @member3 a moderator?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Unban'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Unban'));
+      await tester.pumpAndSettle();
+      expect(find.text('Member 9'), findsNothing);
+      expect(find.text('Unbanned @member9.'), findsOneWidget);
+    });
+  });
 
   group('R10: the other tabs and the search follow an action', () {
     /// The [filter] pages asked for since the last count (verify marks

@@ -29,9 +29,11 @@ final _communityPath = AppRouter.communityPath(kRigCommunityId);
 const _communitiesHint = 'Search communities';
 const _membersHint = 'Search members by handle';
 
-Finder _field(String hint) => find.byWidgetPredicate(
-  (w) => w is TextField && w.decoration?.hintText == hint,
-);
+Finder _field(String hint) => find.byWidgetPredicate((w) {
+  if (w is! TextField) return false;
+  final prompt = w.decoration?.hintText ?? '';
+  return prompt == hint || hint == _membersHint && prompt == 'Search 5 members';
+});
 
 Future<void> _typeMembers(WidgetTester tester, String text) async {
   await tester.enterText(_field(_membersHint), text);
@@ -104,7 +106,7 @@ void main() {
             textScale: scale,
           );
           final labels = tabLabels(tester);
-          expect(labels, hasLength(3));
+          expect(labels, hasLength(2));
           for (final p in labels) {
             expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
           }
@@ -139,7 +141,7 @@ void main() {
       expect(rig.server.count('search:'), 0);
     });
 
-    testWidgets('5. the hint names the handle; the spoken name stays '
+    testWidgets('5. the hint shows the member count; the spoken name stays '
         '"Search members"; one character shows the helper', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = CommunitiesTabletRig();
@@ -149,7 +151,7 @@ void main() {
         width: 360,
         flags: _searchFlags,
       );
-      expect(_field(_membersHint), findsOneWidget);
+      expect(_field('Search 5 members'), findsOneWidget);
       expect(
         tester.getSemantics(_field(_membersHint)).label,
         startsWith('Search members'),
@@ -170,7 +172,7 @@ void main() {
       await rig.pump(
         tester,
         location: _membersPath,
-        width: 360,
+        width: 700,
         flags: _searchFlags,
       );
       await tapCommunityTab(tester, 'Banned');
@@ -190,7 +192,7 @@ void main() {
       await rig.pump(
         tester,
         location: _membersPath,
-        width: 360,
+        width: 700,
         flags: _searchFlags,
       );
       await tapCommunityTab(tester, 'Moderators');
@@ -365,7 +367,7 @@ void main() {
       final listTop = tester.getRect(find.text('Member 1')).top;
       hold.complete();
       await tester.pumpAndSettle();
-      expect(tester.getRect(find.text('Members').first).top, before);
+      expect(tester.getRect(find.text('Chess club')).top, before);
       expect(tester.getRect(find.text('Member 1')).top, listTop);
       expect(inCommunitiesPage(find.text('Chess club')), findsOneWidget);
     });

@@ -418,11 +418,14 @@ void main() {
           expect(find.textContaining('Search members'), findsNothing);
           expect(_fieldNamed('Search members'), findsNothing);
           final tabs = tester.widget<AppTabBar>(find.byType(AppTabBar));
+          final phone = w < AppBreakpoints.mobile;
           expect(
             [for (final t in tabs.tabs) t.label],
-            ['Members', 'Moderators', 'Banned'],
+            phone
+                ? ['Members', 'Moderation log']
+                : ['Members', 'Moderators', 'Banned'],
           );
-          expect(rig.server.count('members:'), 1);
+          expect(rig.server.count('members:'), phone ? 3 : 1);
         });
       }
     }

@@ -207,7 +207,10 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
     GoRoute(
       path: '/communities/:id/members',
       builder: (context, state) => AuthGate(
-        child: CommunityMembersScreen(communityId: state.pathParameters['id']!),
+        child: CommunityMembersScreen(
+          communityId: state.pathParameters['id']!,
+          startOnLog: state.uri.queryParameters['tab'] == 'moderation-log',
+        ),
       ),
     ),
     GoRoute(

@@ -41,9 +41,12 @@ final _membersPath = AppRouter.communityMembersPath(kRigCommunityId);
 final _communityPath = AppRouter.communityPath(kRigCommunityId);
 
 /// A text field whose hint is [text].
-Finder _field(String text) => find.byWidgetPredicate(
-  (w) => w is TextField && w.decoration?.hintText == text,
-);
+Finder _field(String text) => find.byWidgetPredicate((w) {
+  if (w is! TextField) return false;
+  final prompt = w.decoration?.hintText ?? '';
+  return prompt == text ||
+      text == kSearchMembersHint && prompt == 'Search 5 members';
+});
 
 /// Types [text] in the field named [hint] and lets the 300 ms debounce
 /// and the answer through.
@@ -434,7 +437,7 @@ void main() {
     ) async {
       final rig = CommunitiesTabletRig();
       rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-      await rig.pump(tester, location: _membersPath, width: 360);
+      await rig.pump(tester, location: _membersPath, width: 700);
       expect(
         rig.server.count(
           'members:$kRigCommunityId:'
@@ -481,14 +484,11 @@ void main() {
       expect(rig.server.count('members:'), 1);
     });
 
-    testWidgets('the header names the community under "Members"', (
-      tester,
-    ) async {
+    testWidgets('the phone header is the community name', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _membersPath, width: 360);
-      final title = tester.getRect(find.text('Members'));
-      final name = tester.getRect(inCommunitiesPage(find.text('Chess club')));
-      expect(name.top, greaterThanOrEqualTo(title.bottom));
+      expect(inCommunitiesPage(find.text('Chess club')), findsOneWidget);
+      expect(find.text('Members'), findsNothing);
     });
   });
 
@@ -545,6 +545,8 @@ void main() {
             await tester.pumpAndSettle();
             expect(rig.server.calls.where((c) => c.startsWith('search:')), [
               'search:$kRigCommunityId:mem:COMMUNITY_MEMBER_FILTER_JOINED',
+              if (w < AppBreakpoints.mobile)
+                'search:$kRigCommunityId:mem:COMMUNITY_MEMBER_FILTER_BANNED',
             ]);
             expect(inCommunitiesPage(find.text('Member 1')), findsOneWidget);
             expect(inCommunitiesPage(find.text('Olivia')), findsNothing);
@@ -617,7 +619,7 @@ void main() {
       await rig.pump(
         tester,
         location: _membersPath,
-        width: 360,
+        width: 700,
         flags: _searchFlags,
       );
       await tapCommunityTab(tester, 'Moderators');

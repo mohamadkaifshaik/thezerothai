@@ -505,6 +505,8 @@ class CommunitiesTabletRig {
               path: '/communities/:id/members',
               builder: (context, state) => CommunityMembersScreen(
                 communityId: state.pathParameters['id']!,
+                startOnLog:
+                    state.uri.queryParameters['tab'] == 'moderation-log',
               ),
             ),
             GoRoute(

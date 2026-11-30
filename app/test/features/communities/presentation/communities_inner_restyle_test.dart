@@ -377,7 +377,7 @@ void main() {
   });
 
   group('CommunityMembers', () {
-    for (final w in _widths) {
+    for (final w in _widths.where((w) => w >= 600)) {
       testWidgets('$w: the name under "Members" is 12 w600; badges are the '
           'teal tint; avatars are 44 dp', (tester) async {
         final rig = CommunitiesTabletRig();

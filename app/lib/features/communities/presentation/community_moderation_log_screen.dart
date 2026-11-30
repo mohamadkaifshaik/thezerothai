@@ -1,7 +1,9 @@
 import '../../../core/widgets/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,9 +32,16 @@ class CommunityModerationLogScreen extends StatefulWidget {
     super.key,
     required this.communityId,
     this.now,
-  });
+  }) : _embedded = false;
+
+  const CommunityModerationLogScreen.embedded({
+    super.key,
+    required this.communityId,
+    this.now,
+  }) : _embedded = true;
 
   final String communityId;
+  final bool _embedded;
 
   /// Reference time of the relative times; the clock when null (tests pass one).
   final DateTime? now;
@@ -63,7 +72,7 @@ class _CommunityModerationLogScreenState
   @override
   void initState() {
     super.initState();
-    _loadName();
+    if (!widget._embedded) _loadName();
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
@@ -169,15 +178,33 @@ class _CommunityModerationLogScreenState
     final now = widget.now ?? DateTime.now();
     final footer =
         state.status == ModerationLogStatus.loadingMore || state.loadMoreFailed;
-    final lead = aboutInline ? 1 : 0;
+    final embedded = widget._embedded;
+    final lead = aboutInline || embedded ? 1 : 0;
     return RefreshIndicator(
       onRefresh: _log.load,
       child: ListView.builder(
         controller: _scroll,
+        padding: embedded ? const EdgeInsets.fromLTRB(16, 0, 16, 20) : null,
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: lead + state.entries.length + (footer ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < lead) {
+            if (embedded) {
+              final theme = Theme.of(context);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                child: Text(
+                  'Removed posts, bans and role changes are listed here. '
+                  'Owners and moderators can see this log.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    height: 19 / 13,
+                    letterSpacing: 0,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              );
+            }
             return const ModerationLogAbout(
               key: ValueKey('moderation-log-about'),
               margin: EdgeInsets.fromLTRB(
@@ -212,6 +239,7 @@ class _CommunityModerationLogScreenState
             builder: (context, mod) => ModerationLogRow(
               key: ValueKey('log-${entry.seq}'),
               entry: entry,
+              compact: embedded,
               now: now,
               restored: state.isRestored(entry),
               busy: mod.isBusy(entry.postId),
@@ -229,6 +257,12 @@ class _CommunityModerationLogScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (widget._embedded) {
+      return BlocBuilder<CommunityModerationLogCubit, ModerationLogState>(
+        bloc: _log,
+        builder: (context, state) => _body(state, aboutInline: false),
+      );
+    }
     // "About this log" is the desktop mock's side box; the desktop side
     // column is the shell's, so it leads the log instead.
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
