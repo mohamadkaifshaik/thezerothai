@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../../../core/network/network_type_service.dart';
 import '../../../../core/storage/app_database.dart';
+import '../../data/device_storage_usage.dart';
 import '../../domain/data_usage.dart';
 import 'data_usage_state.dart';
 
@@ -34,7 +35,7 @@ class DatabaseDataUsageStore implements DataUsageStore {
 /// connection type from a [NetworkTypeService]. 0 RPCs; a storage failure
 /// never breaks the app (the choice then applies for the session only).
 class DataUsageCubit extends Cubit<DataUsageState> {
-  DataUsageCubit(this._store, this._network)
+  DataUsageCubit(this._store, this._network, {this.deviceStorage})
     : super(DataUsageState(metered: _network.metered)) {
     _sub = _network.meteredChanges.listen((metered) {
       if (!isClosed) emit(state.copyWith(metered: metered));
@@ -43,6 +44,7 @@ class DataUsageCubit extends Cubit<DataUsageState> {
 
   final DataUsageStore _store;
   final NetworkTypeService _network;
+  final DeviceStorageUsage? deviceStorage;
   late final StreamSubscription<bool> _sub;
   static final _log = Logger('DataUsageCubit');
 

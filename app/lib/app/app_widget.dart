@@ -91,6 +91,7 @@ import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/push_opt_in_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../features/onboarding/data/identity_repository.dart';
+import '../features/settings/data/device_storage_usage.dart';
 import '../features/settings/data/own_privacy_store.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -542,6 +543,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final DataUsageCubit _dataUsage = DataUsageCubit(
     DatabaseDataUsageStore(widget.database),
     _networkType,
+    deviceStorage: DeviceStorageUsage(widget.database.cachedMessageBytes),
   );
   // The caller's read receipts and DM policy as the server last answered
   // (F3, F9): fed by every GetMe, reset with the account session.

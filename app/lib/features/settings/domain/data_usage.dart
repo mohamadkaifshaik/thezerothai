@@ -22,7 +22,8 @@ enum HighQualityImages {
 /// When photos are uploaded at the high-quality size (High-quality uploads).
 enum HighQualityUploads {
   mobileAndWifi('mobile_and_wifi', 'Mobile data & Wi-Fi'),
-  wifiOnly('wifi_only', 'Wi-Fi only');
+  wifiOnly('wifi_only', 'Wi-Fi only'),
+  smaller('smaller', 'Smaller');
 
   const HighQualityUploads(this.id, this.label);
 
@@ -54,8 +55,7 @@ bool feedMayLoadFullImage({
   };
 }
 
-/// The size a post photo is processed at right now: high unless uploads are
-/// "Wi-Fi only" and the connection is metered.
+/// The size a post photo is processed at on the current connection.
 ImageQuality uploadQualityFor({
   required HighQualityUploads uploads,
   required bool metered,
@@ -63,4 +63,5 @@ ImageQuality uploadQualityFor({
   HighQualityUploads.mobileAndWifi => ImageQuality.high,
   HighQualityUploads.wifiOnly =>
     metered ? ImageQuality.standard : ImageQuality.high,
+  HighQualityUploads.smaller => ImageQuality.standard,
 };

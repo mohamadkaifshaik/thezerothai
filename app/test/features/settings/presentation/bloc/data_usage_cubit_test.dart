@@ -120,6 +120,10 @@ void main() {
       expect(cubit.state.uploadQuality, ImageQuality.high);
       network.setMetered(true);
       expect(cubit.state.uploadQuality, ImageQuality.standard);
+
+      await cubit.setUploads(HighQualityUploads.smaller);
+      network.setMetered(false);
+      expect(cubit.state.uploadQuality, ImageQuality.standard);
     });
   });
 }
