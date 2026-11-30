@@ -32,7 +32,7 @@ abstract final class HomeTopBar {
   );
 
   static double _tabHeight(BuildContext context) =>
-      AppTabBar.heightFor(context, style: AppTabBarStyle.dzFeed);
+      AppTabBar.heightFor(context, style: AppTabBarStyle.zExplore);
 
   /// Where the "N new posts" pill sits below both header rows.
   static double belowHeaders(BuildContext context) => useReference(context)

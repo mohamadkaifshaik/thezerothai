@@ -14,10 +14,12 @@ class ConversationEncryptionNote extends StatelessWidget {
     super.key,
     required this.encrypted,
     this.textAlign,
+    this.chatBanner = false,
     this.onLearnMore,
   });
 
   final bool encrypted;
+  final bool chatBanner;
   final TextAlign? textAlign;
 
   /// Opens the explanation panel; null hides the link.
@@ -31,6 +33,27 @@ class ConversationEncryptionNote extends StatelessWidget {
     if (!encrypted) return NotEncryptedNote(textAlign: textAlign);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    if (chatBanner) {
+      final light = theme.brightness == Brightness.light;
+      return Container(
+        constraints: const BoxConstraints(maxWidth: 280),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: light
+              ? AppFollowRequests.noticeLight
+              : theme.colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          kEncryptedNoteText,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            color: light ? AppFollowRequests.noticeInkLight : muted,
+          ),
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

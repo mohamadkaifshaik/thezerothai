@@ -64,7 +64,7 @@ class HomeScreen extends StatelessWidget {
           tabBar: AppTabBar(
             autoWidth: true,
             style: HomeTopBar.useReference(context)
-                ? AppTabBarStyle.dzFeed
+                ? AppTabBarStyle.zExplore
                 : AppTabBarStyle.classic,
             semanticLabel: 'Home timelines',
             selectedIndex: 0,

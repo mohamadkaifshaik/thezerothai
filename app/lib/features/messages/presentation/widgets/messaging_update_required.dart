@@ -10,8 +10,8 @@ import '../messaging_update_copy.dart';
 ///
 /// One prompt per platform ([MessagingUpdateKind]):
 /// - Android: "Update the app to keep messaging" with an Update button when
-///   [onUpdate] is given. No store link is known to the app yet, so the shell
-///   passes none and the button is left out (no invented URL).
+///   [onUpdate] is given (the shell passes it to open the Play listing for
+///   `com.dzeroth.dzeroth`; omitting [onUpdate] leaves the button out).
 /// - Web: "A new version is available" with Reload ([onReload], by default a
 ///   real page reload).
 /// - iOS: "Messages aren't available on iPhone yet", no action.

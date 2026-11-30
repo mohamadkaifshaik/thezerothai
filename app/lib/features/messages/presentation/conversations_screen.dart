@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
@@ -49,6 +51,17 @@ import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/shell_fab.dart';
 
+final _kAndroidPlayListingUri = Uri.parse(
+  'https://play.google.com/store/apps/details?id=com.dzeroth.dzeroth',
+);
+
+void _openAndroidPlayListing() {
+  unawaited(
+    launchUrl(_kAndroidPlayListingUri, mode: LaunchMode.externalApplication)
+        .catchError((Object _) => false, test: (e) => e is PlatformException),
+  );
+}
+
 /// `/messages` and `/messages/requests`: the inbox.
 ///
 /// One screen, two folders: [Folder.FOLDER_INBOX] (title "Messages", the
@@ -91,10 +104,7 @@ class ConversationsScreen extends StatelessWidget {
       // bar as the inbox in each shell and at each width.
       return Scaffold(
         appBar: AppTopBar.of(context, title: 'Messages'),
-        // TODO(play-listing-link): pass `onUpdate` (open the Play listing) on
-        // Android once the owner gives the link; until then the Update button
-        // is left out.
-        body: const MessagingUpdateRequired(),
+        body: const MessagingUpdateRequired(onUpdate: _openAndroidPlayListing),
       );
     }
     // `readOnly` (messaging off for this caller only) keeps the list,

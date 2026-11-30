@@ -118,7 +118,7 @@ void main() {
 
   group('look', () {
     testWidgets(
-      'own is on the brand gradient with navy text; the peer is on the light bubble',
+      'light chat has navy outgoing bubbles and white incoming bubbles',
       (tester) async {
         await pumpThemed(
           tester,
@@ -137,15 +137,15 @@ void main() {
                     )
                     .decoration
                 as BoxDecoration;
-        expect(look(1).gradient, AppGradients.primaryButton);
-        expect(look(2).gradient, AppGradients.lightBubble);
+        expect(look(1).color, AppPalette.navy);
+        expect(look(2).color, AppPalette.white);
         final mine = tester.widget<Text>(
           find.descendant(
             of: find.byKey(ValueKey('bubble-${hexId(1)}')),
             matching: find.byType(Text),
           ),
         );
-        expect(mine.textSpan!.style?.color, AppPalette.navy);
+        expect(mine.textSpan!.style?.color, AppPalette.white);
       },
     );
 

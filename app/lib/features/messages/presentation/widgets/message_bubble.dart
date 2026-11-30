@@ -120,9 +120,7 @@ BorderRadiusGeometry messageBubbleShape({
   );
 }
 
-/// The fill of a bubble: the caller's own on the brand gradient with its glow,
-/// the peer's on the light bubble gradient (the raised surface on dark), a
-/// tombstone on the raised surface with a hairline.
+/// The chat bubble fill, with a raised surface and hairline for tombstones.
 BoxDecoration messageBubbleDecoration(
   BuildContext context, {
   required bool own,
@@ -137,6 +135,13 @@ BoxDecoration messageBubbleDecoration(
       border: Border.all(color: colors.outlineVariant),
     );
   }
+  final light = Theme.of(context).brightness == Brightness.light;
+  if (light) {
+    return BoxDecoration(
+      color: own ? AppPalette.navy : AppPalette.white,
+      borderRadius: shape,
+    );
+  }
   if (own) {
     return BoxDecoration(
       gradient: context.appColors.primaryFillGradient,
@@ -144,29 +149,25 @@ BoxDecoration messageBubbleDecoration(
       boxShadow: AppMessagesLayout.mineShadow,
     );
   }
-  final light = Theme.of(context).brightness == Brightness.light;
-  return BoxDecoration(
-    color: light ? null : colors.surfaceContainerHigh,
-    gradient: light ? AppGradients.lightBubble : null,
-    borderRadius: shape,
-    boxShadow: light ? AppMessagesLayout.theirsShadow : null,
-  );
+  return BoxDecoration(color: colors.surfaceContainerHigh, borderRadius: shape);
 }
 
 /// The text colour on a bubble made by [messageBubbleDecoration].
 Color messageBubbleForeground(BuildContext context, {required bool own}) => own
-    ? context.appColors.primaryFillLabel
+    ? (Theme.of(context).brightness == Brightness.light
+          ? AppPalette.white
+          : context.appColors.primaryFillLabel)
     : Theme.of(context).colorScheme.onSurface;
 
 /// One message of a conversation, presentational.
 ///
-/// - The caller's own messages sit at the end on the brand gradient with navy
-///   text; the peer's at the start on the light bubble (the raised surface on
-///   dark). Tombstones are italic and muted on the raised surface with a 1dp
+/// - The caller's messages sit at the end and the peer's at the start.
+///   Light mode uses flat navy and white bubbles. Tombstones are italic and
+///   muted on the raised surface with a 1dp
 ///   border. [seenAt] adds "Seen 8:02 PM" under the caller's newest message the
 ///   peer has read.
 /// - [lastOfGroup] puts the time under the bubble and gives the bubble its
-///   small "tail" corner; [firstOfGroup] adds the gap above the group.
+///   small "tail" corner.
 /// - Links come from [parsePostText] link spans only. Mentions and hashtags
 ///   stay plain text: a conversation has no mention list, and a `#tag` is not
 ///   a navigation target here.
@@ -330,10 +331,7 @@ class MessageBubble extends StatelessWidget {
           ? decoration.copyWith(border: Border.all(color: colors.error))
           : decoration,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppMessagesLayout.bubblePaddingH,
-          vertical: AppMessagesLayout.bubblePaddingV,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: tombstone
             ? Text(
                 text,
@@ -350,7 +348,12 @@ class MessageBubble extends StatelessWidget {
                         text: text,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: foreground,
-                          fontWeight: onAccent ? FontWeight.w600 : null,
+                          fontSize: 15,
+                          height: 1.4,
+                          fontWeight:
+                              onAccent && theme.brightness == Brightness.dark
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                         ),
                         linkColor: linkColor,
                         linksEnabled: linksEnabled,
@@ -415,11 +418,7 @@ class MessageBubble extends StatelessWidget {
     }
 
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: AppSpacing.md,
-        end: AppSpacing.md,
-        top: firstOfGroup ? AppSpacing.sm : AppSpacing.xs,
-      ),
+      padding: const EdgeInsetsDirectional.only(start: 14, end: 14, top: 6),
       child: Align(
         alignment: own
             ? AlignmentDirectional.centerEnd
@@ -428,7 +427,7 @@ class MessageBubble extends StatelessWidget {
           builder: (context, constraints) {
             return ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth * kBubbleMaxWidthFraction,
+                maxWidth: constraints.maxWidth.clamp(0.0, 270.0).toDouble(),
               ),
               child: Column(
                 crossAxisAlignment: own
@@ -471,7 +470,7 @@ class MessageBubble extends StatelessWidget {
                   if (status.isEmpty &&
                       (seenAt != null || (lastOfGroup && clock.isNotEmpty)))
                     Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      padding: const EdgeInsets.only(top: 2),
                       // The peer's time is already in the bubble's label.
                       child: ExcludeSemantics(
                         excluding: !own,
@@ -481,6 +480,7 @@ class MessageBubble extends StatelessWidget {
                               : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
                           key: timeKey,
                           style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
                             color: colors.onSurfaceVariant,
                           ),
                         ),
