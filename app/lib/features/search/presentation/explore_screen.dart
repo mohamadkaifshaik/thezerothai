@@ -10,17 +10,14 @@ import '../../../core/widgets/app_top_bar.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import '../../beacons/presentation/bloc/beacons_cubit.dart';
 import '../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 
 import '../../communities/domain/communities_feature_flag.dart';
-import '../../lists/domain/lists_feature_flag.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../domain/explore_tab.dart';
 import 'widgets/explore_people_section.dart';
 import 'widgets/explore_nearby_section.dart';
-import 'widgets/explore_plans_section.dart';
 import 'widgets/explore_phone_header.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../graph/presentation/widgets/who_to_follow_card.dart';
@@ -50,6 +47,7 @@ class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
     super.key,
     this.initialTab,
+    this.openNearby = false,
     this.initialTag,
     this.linkKey,
   });
@@ -67,6 +65,9 @@ class ExploreScreen extends StatefulWidget {
   /// Trending on first open. Falls back to Trending if the tab is not offered.
   final ExploreTab? initialTab;
 
+  /// Opens the full nearby list from a direct link.
+  final bool openNearby;
+
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
@@ -82,12 +83,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// session of the screen.
   TrendingSectionsModel? _trending;
 
-  /// The Plans tab's public list, made when the tab is first opened (opening
-  /// Explore sends no ListBeacons) and kept for the session of the screen.
-  BeaconsCubit? _plans;
-
-  /// The Nearby tab's list, made when the tab is first opened. When the
-  /// server says Nearby is off (FEATURE_DISABLED) the tab is hidden.
+  /// Shared by the For you preview and the dedicated Nearby link.
   NearbyPlansCubit? _nearby;
   StreamSubscription<NearbyPlansState>? _nearbySub;
   bool _nearbyOff = false;
@@ -153,7 +149,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void dispose() {
     _trending?.dispose();
     _media?.close();
-    _plans?.close();
     _nearbySub?.cancel();
     _nearby?.close();
     super.dispose();
@@ -176,44 +171,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
             repository: context.read<SearchRepository>(),
           )
         : null;
-    final sections = exploreTabsFor(
-      nearby:
-          !_nearbyOff &&
-          isFeatureEnabled(context, kFeatureLocation) &&
-          isFeatureEnabled(context, kFeatureBeacons),
-      plans: isFeatureEnabled(context, kFeatureBeacons),
-      people: isFollowSuggestionsEnabled(context),
-    );
+    final nearbyAvailable =
+        !_nearbyOff &&
+        isFeatureEnabled(context, kFeatureLocation) &&
+        isFeatureEnabled(context, kFeatureBeacons);
+    final nearbyLink = widget.openNearby && nearbyAvailable;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // The For you feed includes the Nearby preview. Keep the Trending
-    // landing and its controls when Nearby is unavailable.
-    final showForYou = phone && sections.contains(ExploreTab.nearby);
-    final extraTabs = [
+    final showForYou = phone && nearbyAvailable && !widget.openNearby;
+    final tabs = [
+      if (showForYou) ExploreTab.forYou,
+      ExploreTab.trending,
       if (showForYou && postsOn) ExploreTab.latest,
       if (showForYou && trendingMediaOn) ExploreTab.media,
       if (showForYou && isFeatureEnabled(context, kFeatureCommunities))
         ExploreTab.communities,
-      if (showForYou && isFeatureEnabled(context, kFeatureLists))
-        ExploreTab.lists,
-    ];
-    final tabs = [
-      if (showForYou) ExploreTab.forYou,
-      ExploreTab.trending,
-      ...extraTabs,
-      ...sections.skip(1),
     ];
     final tab = resolveExploreTab(_tab, tabs);
-    final showBar = showsExploreTabBar(tabs);
-    BeaconsCubit? plans;
-    if (tab == ExploreTab.plans) {
-      plans = _plans ??= BeaconsCubit(
-        repository: context.read<BeaconsRepository>(),
-      )..load();
-    }
-    NearbyPlansCubit? nearby;
-    if (tab == ExploreTab.nearby || tab == ExploreTab.forYou) {
-      nearby = _nearby ??= _makeNearby();
-    }
+    final showBar = tabs.length > 1;
+    final nearby = nearbyLink || tab == ExploreTab.forYou
+        ? _nearby ??= _makeNearby()
+        : null;
     final locationOn = isFeatureEnabled(context, kFeatureLocation);
     void openSettings() => context.push(
       locationOn ? AppRouter.exploreSettingsPath : AppRouter.settingsPath,
@@ -231,12 +208,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             selectedIndex: tabs.indexOf(tab),
             onChanged: (i) {
               final next = tabs[i];
-              if (next == ExploreTab.communities || next == ExploreTab.lists) {
-                context.push(
-                  next == ExploreTab.communities
-                      ? AppRouter.communitiesPath
-                      : AppRouter.listsPath,
-                );
+              if (next == ExploreTab.communities) {
+                context.push(AppRouter.communitiesPath);
               } else {
                 setState(() => _tab = next);
               }
@@ -261,27 +234,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (tabBar != null) AppPinnedTabBarSliver(child: tabBar),
       ],
     ];
-    if (tab == ExploreTab.plans ||
-        tab == ExploreTab.people ||
-        tab == ExploreTab.nearby) {
+    if (nearbyLink && nearby != null) {
       return Scaffold(
         body: _ClosesSuggestionsOnScroll(
           child: RefreshIndicator(
-            onRefresh: () => switch (tab) {
-              ExploreTab.plans => plans!.load(),
-              ExploreTab.nearby => nearby!.load(),
-              _ => ExplorePeopleSection.reload(context),
-            },
+            onRefresh: nearby.load,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 ...header,
-                if (tab == ExploreTab.plans)
-                  ExplorePlansSection(cubit: plans!)
-                else if (tab == ExploreTab.nearby)
-                  ExploreNearbySection(cubit: nearby!)
-                else
-                  const ExplorePeopleSection(),
+                ExploreNearbySection(cubit: nearby),
                 const ShellBottomInsetSliver(),
               ],
             ),
@@ -298,7 +260,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               if (nearby != null)
                 ExploreNearbySection(cubit: nearby, preview: true),
               if (trends) const ExploreTrendsSection(forYou: true),
-              if (tabs.contains(ExploreTab.people))
+              if (isFollowSuggestionsEnabled(context))
                 const ExplorePeopleSection(forYou: true),
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
               const ShellBottomInsetSliver(),

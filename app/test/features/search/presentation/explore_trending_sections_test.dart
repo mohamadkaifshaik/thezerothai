@@ -68,7 +68,6 @@ Future<ContextPaneRig> _open(
   ExploreRetapSignal? retap,
   ValueNotifier<(String?, Object?)>? link,
   double textScale = 1,
-  bool beacons = false,
 }) async {
   useFailingImageCache();
   final rig = ContextPaneRig(search: repo ?? _repo());
@@ -78,7 +77,7 @@ Future<ContextPaneRig> _open(
     width: width,
     height: height,
     textScale: textScale,
-    flags: {..._base, ...extra, if (beacons) 'beacons'}.difference(remove),
+    flags: {..._base, ...extra}.difference(remove),
     wrap: (app) => RepositoryProvider<BeaconsRepository>.value(
       value: FakeBeaconsServer(),
       child: retap == null
@@ -365,7 +364,7 @@ void main() {
   });
 
   group('scroll', () {
-    testWidgets('both bars stay pinned and a switch keeps each offset', (
+    testWidgets('the section bar stays pinned and a switch keeps each offset', (
       tester,
     ) async {
       final repo = _repo()
@@ -386,10 +385,7 @@ void main() {
       final controller = tester.widget<CustomScrollView>(scroll).controller!;
       final postsOffset = controller.offset;
       expect(postsOffset, greaterThan(500));
-      // Both pinned bars are on screen, one under the other.
-      final explore = tester.getRect(find.text('Trending'));
       final sections = tester.getRect(find.text('Posts'));
-      expect(explore.top, lessThan(sections.top));
       expect(sections.top, lessThan(120));
       await tester.tap(find.text('Media'));
       await tester.pumpAndSettle();
@@ -446,36 +442,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_chip('tag1'), findsNothing);
       expect(find.text('#tag1'), findsOneWidget);
-    });
-  });
-
-  group('Explore tabs', () {
-    testWidgets('away and back keeps the section and the filter and asks '
-        'nothing', (tester) async {
-      final repo = _repo();
-      await _open(tester, repo: repo, beacons: true);
-      await tester.tap(find.text('Media'));
-      await tester.pumpAndSettle();
-      await tester.tap(_chip('tag3'));
-      await tester.pumpAndSettle();
-      final calls = repo.calls.length;
-      await tester.tap(find.text('Plans'));
-      await tester.pumpAndSettle();
-      expect(_chip('tag3'), findsNothing);
-      await tester.tap(find.text('Trending'));
-      await tester.pumpAndSettle();
-      expect(_selected(tester, 'tag3'), isTrue);
-      expect(
-        tester
-            .widgetList<AppTabBar>(find.byType(AppTabBar))
-            .firstWhere((b) => b.semanticLabel == 'Trending sections')
-            .selectedIndex,
-        1,
-      );
-      expect(
-        repo.calls.skip(calls).where((c) => !c.startsWith('trends')),
-        isEmpty,
-      );
     });
   });
 
