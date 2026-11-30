@@ -21,7 +21,6 @@ class CharacterCounter extends StatelessWidget {
     required this.remaining,
     this.limit,
     this.compactFraction = false,
-    this.textStyle,
   }) : ringOf = null,
        ringSize = 0,
        showNumber = true;
@@ -35,8 +34,7 @@ class CharacterCounter extends StatelessWidget {
     this.ringSize = AppSize.counterRing,
     this.showNumber = true,
   }) : limit = null,
-       compactFraction = false,
-       textStyle = null;
+       compactFraction = false;
 
   final int remaining;
 
@@ -45,8 +43,6 @@ class CharacterCounter extends StatelessWidget {
 
   /// The mobile post composer's smaller `used/limit` format.
   final bool compactFraction;
-
-  final TextStyle? textStyle;
 
   /// The limit the ring measures against; null draws no ring.
   final int? ringOf;
@@ -77,13 +73,11 @@ class CharacterCounter extends StatelessWidget {
         : theme.colorScheme.onSurfaceVariant;
     final text = Text(
       shown,
-      style:
-          (textStyle ??
-                  theme.textTheme.labelLarge?.copyWith(
-                    fontSize: compactFraction ? 13 : null,
-                    fontWeight: compactFraction ? FontWeight.w600 : null,
-                  ))
-              ?.copyWith(color: color),
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: color,
+        fontSize: compactFraction ? 13 : null,
+        fontWeight: compactFraction ? FontWeight.w600 : null,
+      ),
     );
     final max = ringOf;
     return Semantics(

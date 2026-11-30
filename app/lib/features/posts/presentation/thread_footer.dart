@@ -228,7 +228,7 @@ class _ReplyComposerState extends State<_ReplyComposer> {
           context.read<OnboardingBloc>().state.profile,
         );
         final avatarUrl = viewer.avatarUrl;
-        // Phones use the design's 15 sp regular prompt. Wider: X's inline prompt,
+        // Phones: the design's 15 sp / 500 prompt. Wider: X's inline prompt,
         // the 20 dp title size at regular weight.
         final textStyle = compact
             ? AppTextStyles.dzBody(theme)
@@ -294,7 +294,14 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(child: field),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    CharacterCounter.ring(
+                      remaining: state.draft.remaining,
+                      ringOf: state.draft.maxCodePoints,
+                      ringSize: 20,
+                      showNumber: false,
+                    ),
+                    const SizedBox(width: 8),
                     AppPillButton(
                       label: 'Reply',
                       compact: true,
@@ -309,23 +316,9 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 46,
-                    end: 64,
-                    top: 4,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(start: 46),
                   child: Row(
-                    children: [
-                      Expanded(
-                        child: DraftProblemHint(problem: state.draft.problem),
-                      ),
-                      CharacterCounter(
-                        remaining: state.draft.remaining,
-                        limit: state.draft.maxCodePoints,
-                        compactFraction: true,
-                        textStyle: AppTextStyles.dzFootnote(theme),
-                      ),
-                    ],
+                    children: [DraftProblemHint(problem: state.draft.problem)],
                   ),
                 ),
               ],

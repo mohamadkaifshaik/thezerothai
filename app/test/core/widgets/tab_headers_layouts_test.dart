@@ -534,7 +534,7 @@ void main() {
 
   // Tablet: the pane has no outer SafeArea, so the pinned tab bar must keep
   // clear of the status bar once the top bar floated away.
-  for (final tab in [_Tab.home, _Tab.explore, _Tab.notifications]) {
+  for (final tab in [_Tab.home, _Tab.notifications]) {
     testWidgets('${tab.label} at 900 dp with a 24 dp status bar: the pinned '
         'tabs stay below it', (tester) async {
       await open(

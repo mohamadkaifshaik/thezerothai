@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
 import 'package:dzeroth/features/messages/presentation/draft_thread_screen.dart';
@@ -191,7 +192,7 @@ void main() {
         expect(rig.stack.last, startsWith('/messages/'));
       });
 
-      testWidgets('conversation: the brand bubble, the pill and Send', (
+      testWidgets('conversation: the navy bubble, the pill and Send', (
         tester,
       ) async {
         final rig = await _open(tester, size, _Screen.chat);
@@ -202,9 +203,9 @@ void main() {
         );
         final bubble = tester.widget<DecoratedBox>(mine);
         expect(
-          (bubble.decoration as BoxDecoration).gradient,
-          isNotNull,
-          reason: 'the caller\'s bubble is on the brand gradient',
+          (bubble.decoration as BoxDecoration).color,
+          AppPalette.navy,
+          reason: 'the sender uses the navy bubble on the light canvas',
         );
         final field = tester.getRect(find.byKey(MessageComposer.fieldKey));
         expect(field.height, greaterThan(0));
