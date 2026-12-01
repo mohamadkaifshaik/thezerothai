@@ -98,7 +98,6 @@ class WelcomeScreen extends StatelessWidget {
 }
 
 const _navy = AppPalette.navy;
-const _ink = AppPalette.navyDeep;
 const _teal = AppPalette.tealElectric;
 const _muted = AppPalette.welcomeBody;
 const _outline = BorderSide(color: AppPalette.uiBorderOnDark);
@@ -307,37 +306,13 @@ class _WelcomeWordmark extends StatelessWidget {
   const _WelcomeWordmark();
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _ink,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppPalette.welcomeMarkBorder),
-        ),
-        child: const Text(
-          'D0',
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            fontStyle: FontStyle.italic,
-          ),
-        ),
-      ),
-      const SizedBox(width: 10),
-      const Text(
-        'DZEROTH',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 5,
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => const Text(
+    'DZEROTH',
+    style: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 5,
+    ),
   );
 }
 

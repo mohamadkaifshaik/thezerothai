@@ -193,10 +193,11 @@ void main() {
       expect(find.text('Privacy Policy'), findsOneWidget);
       expect(find.text('Find your people ↗'), findsNothing);
 
-      final mark = tester.getRect(find.text('D0'));
+      expect(find.text('D0'), findsNothing);
+      final wordmark = tester.getRect(find.text('DZEROTH'));
       final headline = tester.getRect(heroHeadline());
-      expect(mark.left, greaterThanOrEqualTo(24));
-      expect(mark.bottom, lessThan(headline.top));
+      expect(wordmark.left, greaterThanOrEqualTo(24));
+      expect(wordmark.bottom, lessThan(headline.top));
       // The actions are pinned to the bottom of the page.
       final last = tester.getRect(find.text('Privacy Policy'));
       expect(last.bottom, greaterThan(phone.height - 100));
