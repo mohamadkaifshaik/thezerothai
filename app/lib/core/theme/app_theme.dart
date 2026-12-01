@@ -87,6 +87,47 @@ abstract final class AppThread {
   static const double railWidth = 2;
 }
 
+/// Colors and dimensions of the phone reply page (screen 42).
+abstract final class AppReplyPage {
+  static const double headerHeight = 60;
+  static const double closeTarget = 44;
+  static const double titleSize = 20;
+  static const double sendHeight = 40;
+  static const double bodyTop = 14;
+  static const double bodyGutter = 16;
+  static const double columnGap = 12;
+  static const double metaSize = 15;
+  static const double targetLine = 21;
+  static const int targetMaxLines = 4;
+  static const double replyingToSize = 13;
+  static const double fieldSize = 17;
+  static const double fieldLine = 25;
+  static const double fieldMinHeight = 120;
+  static const double photoHeight = 180;
+  static const double photoRadius = 16;
+  static const double removeTarget = 40;
+  static const double removeDot = 28;
+  static const double altHeight = 28;
+  static const double altSize = 12;
+  static const double toolTarget = 44;
+  static const double toolIcon = 22;
+  static const double counterSize = 13;
+  static const double sheetRadius = 32;
+  static const double actionHeight = 52;
+
+  /// The rail from the answered post down to the viewer's avatar.
+  static const Color rail = Color(0xFFC9D3DC);
+
+  /// The "+ ALT" chip's fill (navy-deep at 80 %).
+  static const Color altFill = Color(0xCC08101F);
+
+  /// The "Discard reply?" sheet's outlined button.
+  static const Color keepBorder = Color(0xFF7A8392);
+
+  /// The answered post's text.
+  static const Color targetInk = Color(0xFF2A3446);
+}
+
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
 /// a raw size outside this file.
 ///

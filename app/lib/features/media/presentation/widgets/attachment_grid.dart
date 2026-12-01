@@ -30,11 +30,16 @@ class AttachmentGrid extends StatelessWidget {
     super.key,
     this.enabled = true,
     this.mobilePost = false,
+    this.replyPhone = false,
   });
 
   /// False while the post is being sent (no remove / describe).
   final bool enabled;
   final bool mobilePost;
+
+  /// The phone reply page (screen 42): a lone photo fills the width, 180 dp
+  /// high, with the dark remove and "+ ALT" chips.
+  final bool replyPhone;
 
   /// Tile edge: 2 x 48dp targets plus a gutter, so the remove and alt text
   /// buttons keep full-size targets inside the tile.
@@ -46,15 +51,19 @@ class AttachmentGrid extends StatelessWidget {
       buildWhen: (a, b) => !identical(a.items, b.items),
       builder: (context, state) {
         if (state.isEmpty) return const SizedBox.shrink();
-        final row = SizedBox(
-          height: mobilePost ? 150 : tileSize,
+        Widget rowOf(double? tileWidth) => SizedBox(
+          height: replyPhone
+              ? AppReplyPage.photoHeight
+              : mobilePost
+              ? 150
+              : tileSize,
           // Long-press and drag a tile to reorder; Move left / Move right are
           // also semantics actions on every tile. The order is the post's
           // media order.
           child: ReorderableListView.builder(
             scrollDirection: Axis.horizontal,
             buildDefaultDragHandles: false,
-            padding: mobilePost
+            padding: mobilePost || replyPhone
                 ? EdgeInsets.zero
                 : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             itemCount: state.items.length,
@@ -76,26 +85,42 @@ class AttachmentGrid extends StatelessWidget {
                     state.items.length > 1 &&
                     item.status != AttachmentStatus.uploading,
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+                  padding: EdgeInsetsDirectional.only(
+                    end: replyPhone && index == state.items.length - 1
+                        ? 0
+                        : AppSpacing.sm,
+                  ),
                   child: AttachmentTile(
                     attachment: item,
                     position: index + 1,
                     total: state.items.length,
                     enabled: enabled,
                     mobilePost: mobilePost,
+                    replyPhone: replyPhone,
+                    width: tileWidth,
                   ),
                 ),
               );
             },
           ),
         );
-        return Column(
+        Widget column(double? tileWidth) => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row,
+            rowOf(tileWidth),
             UnusualPhotoNotice(items: state.items, enabled: enabled),
           ],
+        );
+        if (!replyPhone) return column(null);
+        // A lone photo fills the column; several scroll, each a little
+        // narrower than it so the next one shows.
+        return LayoutBuilder(
+          builder: (context, constraints) => column(
+            state.items.length == 1
+                ? constraints.maxWidth
+                : constraints.maxWidth * 0.6,
+          ),
         );
       },
     );
@@ -111,6 +136,8 @@ class AttachmentTile extends StatefulWidget {
     required this.total,
     required this.enabled,
     this.mobilePost = false,
+    this.replyPhone = false,
+    this.width,
   });
 
   final Attachment attachment;
@@ -118,6 +145,12 @@ class AttachmentTile extends StatefulWidget {
   final int total;
   final bool enabled;
   final bool mobilePost;
+
+  /// The phone reply page's look (see [AttachmentGrid.replyPhone]).
+  final bool replyPhone;
+
+  /// The tile's width when the grid sets it (the reply page).
+  final double? width;
 
   @override
   State<AttachmentTile> createState() => _AttachmentTileState();
@@ -270,10 +303,24 @@ class _AttachmentTileState extends State<AttachmentTile> {
     final busy =
         attachment.status == AttachmentStatus.processing ||
         attachment.status == AttachmentStatus.uploading;
+    final replyPhone = widget.replyPhone;
     final mobilePhoto =
-        widget.mobilePost && attachment.kind != AttachmentKind.video;
-    final tileWidth = widget.mobilePost ? 120.0 : AttachmentGrid.tileSize;
-    final radius = BorderRadius.circular(widget.mobilePost ? 12 : AppRadius.md);
+        (widget.mobilePost || replyPhone) &&
+        attachment.kind != AttachmentKind.video;
+    final tileWidth =
+        widget.width ?? (widget.mobilePost ? 120.0 : AttachmentGrid.tileSize);
+    final tileHeight = replyPhone
+        ? AppReplyPage.photoHeight
+        : widget.mobilePost
+        ? 150.0
+        : AttachmentGrid.tileSize;
+    final radius = BorderRadius.circular(
+      replyPhone
+          ? AppReplyPage.photoRadius
+          : widget.mobilePost
+          ? 12
+          : AppRadius.md,
+    );
 
     return Semantics(
       container: true,
@@ -283,7 +330,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
       customSemanticsActions: _moveActions(context),
       child: SizedBox(
         width: tileWidth,
-        height: widget.mobilePost ? 150 : AttachmentGrid.tileSize,
+        height: tileHeight,
         child: ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
@@ -338,8 +385,16 @@ class _AttachmentTileState extends State<AttachmentTile> {
                     ),
                   ),
                 PositionedDirectional(
-                  top: mobilePhoto ? 2 : 0,
-                  end: mobilePhoto ? 2 : 0,
+                  top: replyPhone
+                      ? AppSpacing.xs
+                      : mobilePhoto
+                      ? 2
+                      : 0,
+                  end: replyPhone
+                      ? AppSpacing.xs
+                      : mobilePhoto
+                      ? 2
+                      : 0,
                   child: IconButton(
                     tooltip: attachment.kind == AttachmentKind.video
                         ? 'Remove video'
@@ -347,14 +402,16 @@ class _AttachmentTileState extends State<AttachmentTile> {
                         ? 'Remove GIF'
                         : 'Remove photo $position',
                     icon: mobilePhoto
-                        ? const DecoratedBox(
+                        ? DecoratedBox(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppPalette.attachmentCountScrim,
+                              color: replyPhone
+                                  ? AppReplyPage.altFill
+                                  : AppPalette.attachmentCountScrim,
                             ),
                             child: Padding(
-                              padding: EdgeInsets.all(7),
-                              child: DzIcon(
+                              padding: EdgeInsets.all(replyPhone ? 8 : 7),
+                              child: const DzIcon(
                                 DzIcons.close,
                                 size: 12,
                                 color: AppPalette.white,
@@ -368,7 +425,9 @@ class _AttachmentTileState extends State<AttachmentTile> {
                           ? Colors.transparent
                           : colors.surface.withValues(alpha: 0.7),
                       minimumSize: Size.square(
-                        mobilePhoto ? 40 : AppSpacing.minTapTarget,
+                        mobilePhoto
+                            ? AppReplyPage.removeTarget
+                            : AppSpacing.minTapTarget,
                       ),
                       padding: mobilePhoto ? EdgeInsets.zero : null,
                       tapTargetSize: mobilePhoto
@@ -513,22 +572,45 @@ class _AttachmentTileState extends State<AttachmentTile> {
                 else if (attachment.image != null && !busy)
                   PositionedDirectional(
                     bottom: 0,
-                    start: 0,
+                    start: replyPhone ? AppSpacing.sm : 0,
                     child: TextButton(
                       focusNode: _altFocus,
                       onPressed: enabled && !_uploading
                           ? () => _describe(context)
                           : null,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(
-                          AppSpacing.minTapTarget,
-                          AppSpacing.minTapTarget,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        backgroundColor: colors.surface.withValues(alpha: 0.7),
-                      ),
+                      style: replyPhone
+                          // Screen 42: a 28 dp dark pill (its tap box is
+                          // still the full 48 dp).
+                          ? TextButton.styleFrom(
+                              minimumSize: const Size(
+                                0,
+                                AppReplyPage.altHeight,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              backgroundColor: AppReplyPage.altFill,
+                              foregroundColor: AppPalette.white,
+                              disabledForegroundColor: AppPalette.white
+                                  .withValues(alpha: 0.6),
+                              shape: const StadiumBorder(),
+                              textStyle: const TextStyle(
+                                fontSize: AppReplyPage.altSize,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : TextButton.styleFrom(
+                              minimumSize: const Size(
+                                AppSpacing.minTapTarget,
+                                AppSpacing.minTapTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              backgroundColor: colors.surface.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
                       child: Text(
                         attachment.altText.isEmpty ? '+ ALT' : 'ALT',
                         semanticsLabel:
