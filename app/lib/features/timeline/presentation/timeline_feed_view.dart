@@ -24,6 +24,7 @@ import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../settings/presentation/bloc/data_usage_cubit.dart';
+import '../data/timeline_store.dart' show TimelineEntry;
 import 'bloc/timeline_cubit.dart';
 import 'bloc/timeline_state.dart';
 import 'timeline_error_messages.dart';
@@ -68,6 +69,7 @@ class TimelineFeedView extends StatefulWidget {
     this.pinControl,
     this.moderationControl,
     this.hideEmptyState = false,
+    this.entriesSliverBuilder,
     this.unavailableView,
     this.active = true,
     this.retapSignal,
@@ -154,6 +156,17 @@ class TimelineFeedView extends StatefulWidget {
   /// Show nothing instead of the empty state: the profile's Posts tab when
   /// its only post is the one in the Pinned row above.
   final bool hideEmptyState;
+
+  /// Draws the rows as this sliver instead of the post list (the phone
+  /// profile's Media grid). Given the visible entries and the pane's width;
+  /// null from it keeps the list. The states, paging and refresh around the
+  /// rows stay the feed view's own.
+  final Widget? Function(
+    BuildContext context,
+    List<TimelineEntry> entries,
+    double paneWidth,
+  )?
+  entriesSliverBuilder;
 
   @override
   State<TimelineFeedView> createState() => _TimelineFeedViewState();
@@ -412,6 +425,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                   cubit,
                   state,
                   inset,
+                  constraints.maxWidth,
                   graphEnabled,
                   reportsEnabled,
                   engagementEnabled,
@@ -477,6 +491,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     TimelineCubit cubit,
     TimelineState state,
     double inset,
+    double paneWidth,
     bool graphEnabled,
     bool reportsEnabled,
     bool engagementEnabled,
@@ -518,6 +533,17 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
       return [_inset(inset, SliverToBoxAdapter(child: child))];
     }
     final entries = state.entries;
+    final custom = widget.entriesSliverBuilder?.call(
+      context,
+      entries,
+      paneWidth,
+    );
+    if (custom != null) {
+      return [
+        _inset(inset, custom),
+        _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
+      ];
+    }
     return [
       _inset(
         inset,

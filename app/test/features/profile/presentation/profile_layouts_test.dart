@@ -127,13 +127,17 @@ void main() {
           );
 
           expect(_hero, findsOneWidget);
+          // The phone band (design screen 6) puts the location in the meta
+          // line under the bio; the wide hero puts it under the handle.
+          final phone = width < 600;
           final tops = [
             for (final text in [
               'DZEROTH',
               'Alice A',
               '@alice',
+              if (phone) 'Bio of Alice A.',
               'Mumbai, India',
-              'Bio of Alice A.',
+              if (!phone) 'Bio of Alice A.',
             ])
               tester
                   .getTopLeft(
@@ -143,15 +147,25 @@ void main() {
           ];
           expect(tops.first, lessThan(tops[1]), reason: 'wordmark first');
           expect(tops[1], lessThan(tops[2]), reason: 'name before handle');
-          expect(tops[2], lessThan(tops[3]), reason: 'handle before location');
-          expect(tops[4], greaterThan(tops[1]), reason: 'bio under the name');
+          expect(tops[2], lessThan(tops[3]), reason: 'handle before the rest');
+          if (phone) {
+            expect(tops[3], lessThan(tops[4]), reason: 'bio before location');
+          } else {
+            expect(tops[4], greaterThan(tops[1]), reason: 'bio under the name');
+          }
 
           // Posts | Followers | Following, left to right.
-          final xs = [
-            for (final l in ['Posts', 'Followers', 'Following'])
-              tester.getCenter(_statLabel(l)).dx,
+          // (The phone's counts wrap in the wide test font: row, then column.)
+          final order = [
+            for (final l in ['posts', 'followers', 'following'])
+              tester.getTopLeft(heroStat(l)),
           ];
-          expect([...xs]..sort(), xs);
+          final reading = [...order]
+            ..sort((a, b) {
+              final rows = a.dy.compareTo(b.dy);
+              return rows != 0 ? rows : a.dx.compareTo(b.dx);
+            });
+          expect(reading, order);
           expect(_statLabel('Posts'), findsOneWidget);
 
           expect(
@@ -168,7 +182,7 @@ void main() {
           handle.dispose();
         });
 
-        testWidgets('the avatar image is ${width < 600 ? 72 : 88}dp', (
+        testWidgets('the avatar image is ${width < 600 ? 56 : 88}dp', (
           tester,
         ) async {
           final rig = ProfileTabletRig();
@@ -181,15 +195,12 @@ void main() {
 
           expect(
             _avatarSize(tester),
-            width < 600
-                ? AppProfileLayout.phoneAvatar
-                : AppProfileLayout.wideAvatar,
+            width < 600 ? AppProfilePhone.avatar : AppProfileLayout.wideAvatar,
           );
         });
 
-        testWidgets('the hero is navy in both brightness modes', (
-          tester,
-        ) async {
+        testWidgets('the hero is navy in both brightness modes (phone: the '
+            'page surface band)', (tester) async {
           final rig = ProfileTabletRig();
           await rig.pump(
             tester,
@@ -201,13 +212,18 @@ void main() {
           final name = tester.widget<Text>(
             find.descendant(of: _hero, matching: find.text('Alice A')),
           );
+          if (width < 600) {
+            final scheme = Theme.of(tester.element(_hero)).colorScheme;
+            expect(name.style?.color, scheme.onSurface);
+            expect(name.style?.fontSize, AppProfilePhone.nameSize);
+            expect(name.style?.fontWeight, FontWeight.w700);
+            final band =
+                tester.widget<DecoratedBox>(_hero).decoration as BoxDecoration;
+            expect(band.color, scheme.surface);
+            return;
+          }
           expect(name.style?.color, AppPalette.pearl);
-          expect(
-            name.style?.fontSize,
-            width < 600
-                ? AppProfileLayout.phoneNameSize
-                : AppProfileLayout.wideNameSize,
-          );
+          expect(name.style?.fontSize, AppProfileLayout.wideNameSize);
         });
 
         testWidgets('tabs follow the hero, Posts selected, with a Pinned-free '
@@ -668,8 +684,9 @@ void main() {
   group('ink and contrast in the hero', () {
     testWidgets('the stats and the website link have a Material over the '
         'gradient, with pearl ink', (tester) async {
+      // The navy hero: tablet and desktop (the phone band is light).
       final rig = ProfileTabletRig();
-      await rig.pump(tester, width: _phone, flags: _fullFlags);
+      await rig.pump(tester, width: _tablet, flags: _fullFlags);
 
       final material = tester.widget<Material>(
         find
@@ -712,7 +729,7 @@ void main() {
       await rig.pump(
         tester,
         location: '/profile/$kRigOtherHandle',
-        width: _phone,
+        width: _tablet,
         flags: _fullFlags,
       );
       // Follow is the x.com pill, 36dp and pale on the navy hero.
@@ -756,8 +773,15 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
+        final phone = width < 600;
         for (final label in ['Posts', 'Followers', 'Following']) {
-          final text = find.descendant(of: _hero, matching: find.text(label));
+          // The phone band draws "number label" as one line of rich text.
+          final text = phone
+              ? find.descendant(
+                  of: heroStat(label.toLowerCase()),
+                  matching: find.byType(RichText),
+                )
+              : find.descendant(of: _hero, matching: find.text(label));
           expect(text, findsOneWidget, reason: label);
           expect(
             tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
@@ -767,7 +791,12 @@ void main() {
           expectInsideHorizontally(tester, text, width);
         }
         expect(
-          find.descendant(of: _hero, matching: find.text('1.23M')),
+          phone
+              ? find.descendant(
+                  of: heroStat('followers'),
+                  matching: find.textContaining('1.23M', findRichText: true),
+                )
+              : find.descendant(of: _hero, matching: find.text('1.23M')),
           findsOneWidget,
         );
         expect(find.bySemanticsLabel('1234567 Followers'), findsOneWidget);
@@ -789,11 +818,17 @@ void main() {
       await rig.pump(tester, width: _phone, flags: _fullFlags);
 
       expect(
-        find.descendant(of: _hero, matching: find.text('1.23M')),
+        find.descendant(
+          of: heroStat('followers'),
+          matching: find.textContaining('1.23M', findRichText: true),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: _hero, matching: find.text('34')),
+        find.descendant(
+          of: heroStat('following'),
+          matching: find.textContaining('34', findRichText: true),
+        ),
         findsOneWidget,
       );
     });

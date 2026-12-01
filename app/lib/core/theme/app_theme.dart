@@ -2769,3 +2769,47 @@ abstract final class AppPremiumPhone {
   static const Color ink = AppPalette.white;
   static const Color onAccent = AppPalette.navy;
 }
+
+/// The phone Profile header (design screen 6): a white band with the wordmark
+/// and round icon buttons, the 56 dp avatar beside the name, bio, counts and
+/// two 36 dp pills. Colours come from the theme except the two the design
+/// fixes (the status ink and the outline pill's border).
+abstract final class AppProfilePhone {
+  static const double padH = 16;
+  static const double padTop = 10;
+  static const double padBottom = 12;
+  static const double iconButton = 36;
+  static const double iconGap = 6;
+  static const double wordmarkSize = 13;
+  static const double wordmarkTracking = 3;
+  static const double identityTop = 8;
+  static const double avatar = 56;
+  static const double avatarGap = 12;
+  static const double nameSize = 16;
+  static const double nameGap = 6;
+  static const double statusSize = 12;
+  static const double handleSize = 13;
+  static const double bioTop = 8;
+  static const double bioSize = 14;
+  static const double bioHeight = 20 / 14;
+  static const double metaTop = 6;
+  static const double metaSize = 12;
+  static const double metaGap = 12;
+  static const double countsTop = 2;
+  static const double countsSize = 13;
+  static const double countsGap = 16;
+  static const double actionsTop = 4;
+  static const double buttonHeight = 36;
+  static const double buttonGap = 8;
+  static const double buttonSize = 13;
+
+  /// The status label's ink (`#19A394`).
+  static const Color statusInk = Color(0xFF19A394);
+
+  /// The outline pill's border on a light page (`#CBD5E1`).
+  static const Color outlineLight = Color(0xFFCBD5E1);
+
+  /// Media tab grid: three columns, 2 dp apart and around.
+  static const int mediaColumns = 3;
+  static const double mediaGap = 2;
+}
