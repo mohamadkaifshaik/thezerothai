@@ -17,6 +17,12 @@ const kNotificationTypeFollowAccepted = 'follow_accepted';
 /// no notification row, and its FCM data carries `conversationId` only.
 const kNotificationTypeMessage = 'message';
 
+/// Wire values of silent data-only messaging nudges (`CommitConversation` /
+/// Welcome creation and `MarkConversationRead`). They never show a banner or
+/// bump the unread badge; they wake the open thread / MLS sync pipeline.
+const kNotificationTypeMessageSync = 'message_sync';
+const kNotificationTypeMessageRead = 'message_read';
+
 /// Wire values of the four plan types (`NOTIFICATION_TYPE_BEACON_REQUEST`,
 /// `..._BEACON_ACCEPTED`, `..._BEACON_CANCELLED`, `..._BEACON_UPDATED`). Each
 /// names a beacon (`beaconId` in the row and in the push data), never a post.
@@ -53,7 +59,9 @@ String? notificationLocation({
     // never falls through to the post or profile cases.
     return isBeaconId(beaconId) ? AppRouter.planPath(beaconId) : null;
   }
-  if (type == kNotificationTypeMessage) {
+  if (type == kNotificationTypeMessage ||
+      type == kNotificationTypeMessageSync ||
+      type == kNotificationTypeMessageRead) {
     // The raw id is checked before any path is built, so an encoded id
     // (`%61...`) is dropped, not decoded into something that matches.
     return isConversationId(conversationId)

@@ -43,6 +43,15 @@ class PushMessage {
   /// A direct-message push (push-only: no notification row).
   bool get isMessage => type == kNotificationTypeMessage;
 
+  /// A silent MLS commit/welcome sync nudge.
+  bool get isMessageSync => type == kNotificationTypeMessageSync;
+
+  /// A silent read-receipt ("Seen") nudge.
+  bool get isMessageRead => type == kNotificationTypeMessageRead;
+
+  /// Any direct-message push or silent messaging nudge (message, sync, read).
+  bool get isMessagingNudge => isMessage || isMessageSync || isMessageRead;
+
   /// App location to open on tap (see [notificationLocation]).
   String? get location => notificationLocation(
     type: type,
@@ -65,11 +74,10 @@ class PushMessage {
   }
 }
 
-/// The push platform surface, behind an interface so tests (and the web
-/// build) never touch platform channels. Web push is out of scope:
-/// [supported] is false there and nothing else is called.
+/// The push platform surface, behind an interface so tests never touch
+/// platform channels. Supports iOS, Android, and Web (FCM Web Push).
 abstract class PushMessaging {
-  /// iOS and Android only.
+  /// iOS, Android, and Web (when enabled).
   bool get supported;
 
   /// The platform reported to RegisterDevice; unspecified when unsupported.
@@ -102,11 +110,17 @@ abstract class PushMessaging {
 
 /// [PushMessaging] over `firebase_messaging`.
 class FirebasePushMessaging implements PushMessaging {
-  FirebasePushMessaging({FirebaseMessaging? messaging, this.enabled = true})
-    : _messaging = messaging;
+  FirebasePushMessaging({
+    FirebaseMessaging? messaging,
+    this.enabled = true,
+    this.webVapidKey = '',
+  }) : _messaging = messaging;
 
   /// FCM has no local emulator. Disable it for the local demo project.
   final bool enabled;
+
+  /// Optional Web Push VAPID public key (`--dart-define=FIREBASE_WEB_VAPID_KEY=...`).
+  final String webVapidKey;
 
   FirebaseMessaging? _messaging;
   FirebaseMessaging get _m => _messaging ??= FirebaseMessaging.instance;
@@ -114,13 +128,13 @@ class FirebasePushMessaging implements PushMessaging {
   @override
   bool get supported =>
       enabled &&
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.iOS ||
+      (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
 
   @override
   DevicePlatform get platform {
-    if (kIsWeb) return DevicePlatform.DEVICE_PLATFORM_UNSPECIFIED;
+    if (kIsWeb) return DevicePlatform.DEVICE_PLATFORM_WEB;
     return switch (defaultTargetPlatform) {
       TargetPlatform.iOS => DevicePlatform.DEVICE_PLATFORM_IOS,
       TargetPlatform.android => DevicePlatform.DEVICE_PLATFORM_ANDROID,
@@ -147,11 +161,21 @@ class FirebasePushMessaging implements PushMessaging {
   @override
   Future<String?> token() async {
     try {
+      if (kIsWeb) {
+        return await _m.getToken(
+          vapidKey: webVapidKey.isEmpty ? null : webVapidKey,
+        );
+      }
       return await _m.getToken();
     } on FirebaseException catch (error) {
       // iOS has no APNs token yet (simulator, push not provisioned, first
-      // launch): an expected "not available", not a bug to report.
-      if (error.code == 'apns-token-not-set') return null;
+      // launch), or web has no VAPID/service worker yet: an expected "not
+      // available", not a bug to report.
+      if (error.code == 'apns-token-not-set' ||
+          error.code == 'failed-service-worker-registration' ||
+          error.code == 'unsupported-browser') {
+        return null;
+      }
       rethrow;
     }
   }

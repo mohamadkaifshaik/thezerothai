@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/mls_derivations.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
 Uint8List _hex(String s) {
@@ -248,5 +249,53 @@ void main() {
   test('DecodedContent keeps Object.toString', () {
     final d = decodeMessageContentLenient(_hex('0a0161'));
     expect(d.toString(), startsWith("Instance of 'DecodedContent'"));
+  });
+
+  test('encodes and leniently decodes reply, reaction, edit, and delete', () {
+    final key = _key();
+    final replyBytes = encodeMessageContent(
+      text: 'Sounds good!',
+      reportKey: key,
+      replyToMessageId: 'msg-123',
+    );
+    final reply = decodeMessageContentLenient(replyBytes);
+    expect(reply.wireOk, isTrue);
+    expect(reply.text, 'Sounds good!');
+    expect(reply.replyToMessageId, 'msg-123');
+    expect(reply.reaction, isNull);
+
+    final reactBytes = encodeMessageContent(
+      text: '',
+      reportKey: key,
+      reaction: pb.MessageReaction(
+        targetMessageId: 'msg-123',
+        emoji: '👍',
+        remove: false,
+      ),
+    );
+    final react = decodeMessageContentLenient(reactBytes);
+    expect(react.wireOk, isTrue);
+    expect(react.reaction?.targetMessageId, 'msg-123');
+    expect(react.reaction?.emoji, '👍');
+    expect(react.reaction?.remove, isFalse);
+
+    final editBytes = encodeMessageContent(
+      text: '',
+      reportKey: key,
+      edit: pb.MessageEdit(targetMessageId: 'msg-123', newText: 'Updated!'),
+    );
+    final edit = decodeMessageContentLenient(editBytes);
+    expect(edit.wireOk, isTrue);
+    expect(edit.edit?.targetMessageId, 'msg-123');
+    expect(edit.edit?.newText, 'Updated!');
+
+    final delBytes = encodeMessageContent(
+      text: '',
+      reportKey: key,
+      delete: pb.MessageDelete(targetMessageId: 'msg-123'),
+    );
+    final del = decodeMessageContentLenient(delBytes);
+    expect(del.wireOk, isTrue);
+    expect(del.delete?.targetMessageId, 'msg-123');
   });
 }

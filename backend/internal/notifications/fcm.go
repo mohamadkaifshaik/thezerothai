@@ -124,13 +124,59 @@ func NewFCMSender(app *firebase.App) *FCMSender {
 
 var _ PushSender = (*FCMSender)(nil)
 
-// buildMessage is the FCM message for one push. The collapse key, Android tag and apns-collapse-id are the
-// notification TYPE, never the unique notification id (N-2): a burst of pushes of one type replaces itself on the
-// device instead of stacking one banner per row. The id stays in `data` so the app can deep-link.
+// buildMessage is the FCM message for one push.
+//   - Direct messages (TypeMessage): high-priority Android + APNs ("high" / "10") + WebPush ("Urgency: high"),
+//     dedicated "messages" Android channel, and per-conversation collapse ("conv:<conversationId>") so different chats
+//     never overwrite each other.
+//   - Silent messaging nudges (TypeMessageSync, TypeMessageRead): data-only (no visible Notification banner), high
+//     priority on Android/Web, background content-available on APNs, collapsed per conversation.
+//   - Other social types: normal priority, "social" channel, collapsed by notification type (N-2).
 func buildMessage(token string, p Push) *messaging.Message {
-	title, body := pushText(p.Type)
 	ttl := fcmTTL
 	collapse := string(p.Type)
+	if p.Type.pushOnly() && p.ConversationID != "" {
+		switch p.Type {
+		case TypeMessage:
+			collapse = "conv:" + p.ConversationID
+		case TypeMessageSync:
+			collapse = "sync:" + p.ConversationID
+		case TypeMessageRead:
+			collapse = "read:" + p.ConversationID
+		}
+	}
+	if p.Type.silentPush() {
+		return &messaging.Message{
+			Token: token, //nolint:staticcheck // SA1019: the client stores the FCM registration token (getToken()), which Token addresses; Fid is the installation id, a different identifier
+			Data:  map[string]string{"type": string(p.Type), "conversationId": p.ConversationID},
+			Android: &messaging.AndroidConfig{
+				Priority: "high", TTL: &ttl, CollapseKey: collapse,
+			},
+			APNS: &messaging.APNSConfig{
+				Headers: map[string]string{
+					"apns-push-type":   "background",
+					"apns-priority":    "5",
+					"apns-collapse-id": truncate(collapse, 64),
+				},
+				Payload: &messaging.APNSPayload{Aps: &messaging.Aps{ContentAvailable: true}},
+			},
+			Webpush: &messaging.WebpushConfig{
+				Headers: map[string]string{"Urgency": "high", "TTL": "86400"},
+			},
+		}
+	}
+	if p.Type == TypeMessage && p.Platform == PlatformAndroid {
+		// Android direct-message push is data-only so FirebaseMessaging.onBackgroundMessage always wakes to fetch,
+		// decrypt via the local SecureVault + NativeCryptoEngine, and render a native MessagingStyle notification
+		// (falling back to a generic "New message" alert if the vault is unavailable or offline).
+		return &messaging.Message{
+			Token: token, //nolint:staticcheck // SA1019: see buildMessage
+			Data:  map[string]string{"type": string(p.Type), "conversationId": p.ConversationID},
+			Android: &messaging.AndroidConfig{
+				Priority: "high", TTL: &ttl, CollapseKey: collapse,
+			},
+		}
+	}
+	title, body := pushText(p.Type)
 	notificationID, actorID := p.NotificationID, p.ActorID
 	if p.PublicIDs {
 		// FEATURE_PUBLIC_IDS on for the recipient: the actor is named by public id only. No public id = no actorId key
@@ -154,17 +200,34 @@ func buildMessage(token string, p Push) *messaging.Message {
 	if p.PublicIDs && actorID == "" {
 		delete(data, "actorId")
 	}
+	androidPriority, channelID, apnsPriority := "normal", "social", "5"
+	var apnsPayload *messaging.APNSPayload
+	var webpush *messaging.WebpushConfig
+	if p.Type == TypeMessage {
+		androidPriority, channelID, apnsPriority = "high", "messages", "10"
+		apnsPayload = &messaging.APNSPayload{
+			Aps: &messaging.Aps{
+				MutableContent: true,
+				ThreadID:       p.ConversationID,
+			},
+		}
+		webpush = &messaging.WebpushConfig{
+			Headers: map[string]string{"Urgency": "high", "TTL": "86400"},
+		}
+	}
 	return &messaging.Message{
 		Token:        token, //nolint:staticcheck // SA1019: the client stores the FCM registration token (getToken()), which Token addresses; Fid is the installation id, a different identifier
 		Notification: &messaging.Notification{Title: title, Body: body},
 		Data:         data,
 		Android: &messaging.AndroidConfig{
-			Priority: "normal", TTL: &ttl, CollapseKey: collapse,
-			Notification: &messaging.AndroidNotification{ChannelID: "social", Tag: collapse},
+			Priority: androidPriority, TTL: &ttl, CollapseKey: collapse,
+			Notification: &messaging.AndroidNotification{ChannelID: channelID, Tag: collapse},
 		},
 		APNS: &messaging.APNSConfig{
-			Headers: map[string]string{"apns-priority": "5", "apns-collapse-id": truncate(collapse, 64)},
+			Headers: map[string]string{"apns-priority": apnsPriority, "apns-collapse-id": truncate(collapse, 64)},
+			Payload: apnsPayload,
 		},
+		Webpush: webpush,
 	}
 }
 

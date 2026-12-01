@@ -56,7 +56,7 @@ func validateEvent(e Event) string {
 		return "invalid_recipients"
 	case e.Type.needsPost() && !ids.ValidPostID(e.PostID):
 		return "invalid_post"
-	case e.Type == TypeMessage && !validConversationID(e.ConversationID):
+	case e.Type.pushOnly() && !validConversationID(e.ConversationID):
 		return "invalid_conversation"
 	case e.Type.needsBeacon() && !ids.ValidBeaconID(e.BeaconID):
 		return "invalid_beacon"
@@ -229,8 +229,8 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 	recipients := make([]string, 0, len(e.RecipientIDs))
 	seen := map[string]bool{}
 	for _, r := range e.RecipientIDs {
-		if r == e.ActorID || seen[r] {
-			continue // self-actions never notify
+		if (r == e.ActorID && !e.Type.allowsSelfRecipient()) || seen[r] {
+			continue // self-actions never notify (except self-device sync nudges)
 		}
 		seen[r] = true
 		if !recipientFlagsOn(f.d.Flags, r, e.Type) {
@@ -273,6 +273,11 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 	for _, r := range recipients {
 		if _, ok := profiles[r]; !ok {
 			out.Dropped++ // recipient is gone, suspended or being deleted: never write into their subtree
+			continue
+		}
+		if r == e.ActorID && e.Type.pushOnly() {
+			// Self-device sync nudge (e.g., CommitConversation adding another own device): skip graph block/mute check.
+			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID}})
 			continue
 		}
 		snap, err := f.d.Social.Snapshot(ctx, r)
@@ -430,7 +435,11 @@ func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned i
 		return 0, 0
 	}
 	for _, d := range devices {
-		err := f.d.Sender.Send(ctx, d.Token, p)
+		dp := p
+		if p.Type == TypeMessage {
+			dp.Platform = d.Platform
+		}
+		err := f.d.Sender.Send(ctx, d.Token, dp)
 		switch {
 		case err == nil:
 			pushed++

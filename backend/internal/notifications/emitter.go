@@ -21,7 +21,7 @@ func prepare(e Event, fl FlagChecker, now time.Time) (Event, bool) {
 	out.RecipientIDs = make([]string, 0, len(e.RecipientIDs))
 	seen := map[string]bool{}
 	for _, r := range e.RecipientIDs {
-		if r == "" || r == e.ActorID || seen[r] {
+		if r == "" || (r == e.ActorID && !e.Type.allowsSelfRecipient()) || seen[r] {
 			continue
 		}
 		seen[r] = true
@@ -48,7 +48,7 @@ func recipientFlagsOn(fl FlagChecker, uid string, t Type) bool {
 	if !fl.Enabled(uid, FlagName) {
 		return false
 	}
-	return t != TypeMessage || fl.Enabled(uid, MessagingFlagName)
+	return !t.pushOnly() || fl.Enabled(uid, MessagingFlagName)
 }
 
 // RecipientCap is the per-actor daily cap on notification recipients (security audit N-1). Every

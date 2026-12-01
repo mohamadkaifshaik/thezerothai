@@ -337,13 +337,91 @@ const MessageContent$json = {
     {'1': 'text', '3': 1, '4': 1, '5': 9, '10': 'text'},
     {'1': 'shared_post_id', '3': 2, '4': 1, '5': 9, '10': 'sharedPostId'},
     {'1': 'report_key', '3': 3, '4': 1, '5': 12, '10': 'reportKey'},
+    {
+      '1': 'reply_to_message_id',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'replyToMessageId'
+    },
+    {
+      '1': 'reaction',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessageReaction',
+      '10': 'reaction'
+    },
+    {
+      '1': 'edit',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessageEdit',
+      '10': 'edit'
+    },
+    {
+      '1': 'delete',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessageDelete',
+      '10': 'delete'
+    },
   ],
 };
 
 /// Descriptor for `MessageContent`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List messageContentDescriptor = $convert.base64Decode(
     'Cg5NZXNzYWdlQ29udGVudBISCgR0ZXh0GAEgASgJUgR0ZXh0EiQKDnNoYXJlZF9wb3N0X2lkGA'
-    'IgASgJUgxzaGFyZWRQb3N0SWQSHQoKcmVwb3J0X2tleRgDIAEoDFIJcmVwb3J0S2V5');
+    'IgASgJUgxzaGFyZWRQb3N0SWQSHQoKcmVwb3J0X2tleRgDIAEoDFIJcmVwb3J0S2V5Ei0KE3Jl'
+    'cGx5X3RvX21lc3NhZ2VfaWQYBCABKAlSEHJlcGx5VG9NZXNzYWdlSWQSQQoIcmVhY3Rpb24YBS'
+    'ABKAsyJS5kemVyb3RoLm1lc3NhZ2luZy52MS5NZXNzYWdlUmVhY3Rpb25SCHJlYWN0aW9uEjUK'
+    'BGVkaXQYBiABKAsyIS5kemVyb3RoLm1lc3NhZ2luZy52MS5NZXNzYWdlRWRpdFIEZWRpdBI7Cg'
+    'ZkZWxldGUYByABKAsyIy5kemVyb3RoLm1lc3NhZ2luZy52MS5NZXNzYWdlRGVsZXRlUgZkZWxl'
+    'dGU=');
+
+@$core.Deprecated('Use messageReactionDescriptor instead')
+const MessageReaction$json = {
+  '1': 'MessageReaction',
+  '2': [
+    {'1': 'target_message_id', '3': 1, '4': 1, '5': 9, '10': 'targetMessageId'},
+    {'1': 'emoji', '3': 2, '4': 1, '5': 9, '10': 'emoji'},
+    {'1': 'remove', '3': 3, '4': 1, '5': 8, '10': 'remove'},
+  ],
+};
+
+/// Descriptor for `MessageReaction`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageReactionDescriptor = $convert.base64Decode(
+    'Cg9NZXNzYWdlUmVhY3Rpb24SKgoRdGFyZ2V0X21lc3NhZ2VfaWQYASABKAlSD3RhcmdldE1lc3'
+    'NhZ2VJZBIUCgVlbW9qaRgCIAEoCVIFZW1vamkSFgoGcmVtb3ZlGAMgASgIUgZyZW1vdmU=');
+
+@$core.Deprecated('Use messageEditDescriptor instead')
+const MessageEdit$json = {
+  '1': 'MessageEdit',
+  '2': [
+    {'1': 'target_message_id', '3': 1, '4': 1, '5': 9, '10': 'targetMessageId'},
+    {'1': 'new_text', '3': 2, '4': 1, '5': 9, '10': 'newText'},
+  ],
+};
+
+/// Descriptor for `MessageEdit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageEditDescriptor = $convert.base64Decode(
+    'CgtNZXNzYWdlRWRpdBIqChF0YXJnZXRfbWVzc2FnZV9pZBgBIAEoCVIPdGFyZ2V0TWVzc2FnZU'
+    'lkEhkKCG5ld190ZXh0GAIgASgJUgduZXdUZXh0');
+
+@$core.Deprecated('Use messageDeleteDescriptor instead')
+const MessageDelete$json = {
+  '1': 'MessageDelete',
+  '2': [
+    {'1': 'target_message_id', '3': 1, '4': 1, '5': 9, '10': 'targetMessageId'},
+  ],
+};
+
+/// Descriptor for `MessageDelete`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messageDeleteDescriptor = $convert.base64Decode(
+    'Cg1NZXNzYWdlRGVsZXRlEioKEXRhcmdldF9tZXNzYWdlX2lkGAEgASgJUg90YXJnZXRNZXNzYW'
+    'dlSWQ=');
 
 @$core.Deprecated('Use sendMessageRequestDescriptor instead')
 const SendMessageRequest$json = {

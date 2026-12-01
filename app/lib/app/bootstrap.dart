@@ -7,6 +7,7 @@ import '../features/premium/data/server_subscription_repository.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ import '../core/crypto/crypto_engine.dart';
 import '../core/crypto/crypto_engine_factory.dart';
 import '../core/crypto/guarded_crypto_engine.dart';
 import '../core/network/api_client.dart';
+import '../core/network/network_type_service.dart';
 import '../core/vault/vault_cipher.dart';
 import '../core/vault/vault_markers.dart';
 import '../core/vault/vault_open.dart' as vault_open;
@@ -79,6 +81,7 @@ import '../features/messages/data/messaging_store.dart';
 import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
 import '../features/search/data/search_repository.dart';
+import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
@@ -651,8 +654,14 @@ Future<void> bootstrap() async {
     gate: reportsGate,
   );
   final unreadBadgeCubit = UnreadBadgeCubit();
+  if (!kIsWeb && !config.useEmulators) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
   pushCubit = PushCubit(
-    messaging: FirebasePushMessaging(enabled: !config.useEmulators),
+    messaging: FirebasePushMessaging(
+      enabled: !config.useEmulators,
+      webVapidKey: const String.fromEnvironment('FIREBASE_WEB_VAPID_KEY'),
+    ),
     repository: notificationsRepository,
     onUnexpectedError: reportUnexpectedError,
   );
@@ -704,6 +713,7 @@ Future<void> bootstrap() async {
     database: database,
     onUnexpectedError: reportUnexpectedError,
   );
+  final networkTypeService = ConnectivityNetworkTypeService();
   final pipeline = e2eePipeline;
   if (pipeline != null) {
     vaultSession.addVaultReadyHook(pipeline.onVaultReady);
@@ -723,6 +733,11 @@ Future<void> bootstrap() async {
       states: pushCubit.stream,
       initial: pushCubit.state,
       onPush: pipeline.onPush,
+    );
+    // Auto-drain offline encrypted outbox rows whenever connectivity returns.
+    forwardConnectivityReconnect(
+      onlineChanges: networkTypeService.onlineChanges,
+      onReconnect: pipeline.onReconnect,
     );
   }
 
@@ -815,6 +830,7 @@ Future<void> bootstrap() async {
       creatorInsightsRepository: creatorInsightsRepository,
       locationRepository: locationRepository,
       pushCubit: pushCubit,
+      networkTypeService: networkTypeService,
       telemetryConsent: telemetryConsent,
       unreadBadgeCubit: unreadBadgeCubit,
       servicePausedCubit: servicePaused,

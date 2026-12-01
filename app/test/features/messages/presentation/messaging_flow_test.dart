@@ -150,7 +150,8 @@ void main() {
 
     // Control: while the thread is open it does poll.
     final opened = server.messageListCalls;
-    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(server.messageListCalls, greaterThan(opened));
 
     // The thread is open; sign out. The router leaves it for sign-in.

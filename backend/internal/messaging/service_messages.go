@@ -447,6 +447,15 @@ func (s *service) MarkRead(ctx context.Context, uid string, req *messagingv1.Mar
 	if found && s.d.Badge != nil {
 		s.d.Badge.Forget(uid)
 	}
+	if found && receipt && s.d.Events != nil {
+		if conv, ok := s.convs.Get(id); ok && conv.State == stateAccepted && len(conv.Participants) == 2 {
+			if peer := peerOf(conv.Participants, uid); peer != "" {
+				s.d.Events.ConversationRead(ctx, MessageEvent{
+					ActorUID: uid, RecipientUID: peer, ConversationID: id, At: s.d.Now(),
+				})
+			}
+		}
+	}
 	return &messagingv1.MarkConversationReadResponse{}, nil
 }
 

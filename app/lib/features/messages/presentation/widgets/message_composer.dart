@@ -91,10 +91,9 @@ class _MessageComposerState extends State<MessageComposer> {
     final cubit = context.read<MessageComposerCubit>();
     if (!cubit.state.canSend) return;
     final sending = cubit.send();
-    // With the encrypted port the text stays until the port answers; the
-    // listener in [_composer] clears the field when the cubit empties the
-    // draft.
-    if (!cubit.hasPort) _controller.clear();
+    // Clear immediately for instant optimistic feedback; if an encrypted send
+    // is refused, the listener in [_composer] restores the draft text.
+    _controller.clear();
     unawaited(sending);
   }
 
@@ -156,9 +155,20 @@ class _MessageComposerState extends State<MessageComposer> {
     );
     final cubit = context.read<MessageComposerCubit>();
     return BlocListener<MessageComposerCubit, MessageComposerState>(
-      listenWhen: (a, b) => b.draft.text.isEmpty && a.draft.text.isNotEmpty,
+      listenWhen: (a, b) =>
+          (b.draft.text.isEmpty && a.draft.text.isNotEmpty) ||
+          (b.draft.text.isNotEmpty &&
+              a.draft.text.isEmpty &&
+              _controller.text.isEmpty),
       listener: (context, state) {
-        if (_controller.text.isNotEmpty) _controller.clear();
+        if (state.draft.text.isEmpty) {
+          if (_controller.text.isNotEmpty) _controller.clear();
+        } else if (_controller.text.isEmpty) {
+          _controller.value = TextEditingValue(
+            text: state.draft.text,
+            selection: TextSelection.collapsed(offset: state.draft.text.length),
+          );
+        }
       },
       child: BlocBuilder<MessageComposerCubit, MessageComposerState>(
         builder: (context, state) {

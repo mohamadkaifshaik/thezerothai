@@ -215,6 +215,8 @@ func platformFromProto(p notificationsv1.DevicePlatform) Platform {
 		return PlatformIOS
 	case notificationsv1.DevicePlatform_DEVICE_PLATFORM_ANDROID:
 		return PlatformAndroid
+	case notificationsv1.DevicePlatform_DEVICE_PLATFORM_WEB:
+		return PlatformWeb
 	}
 	return ""
 }

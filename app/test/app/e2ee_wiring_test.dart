@@ -286,4 +286,24 @@ void main() {
       'port (Task 13b ruling 1)', () {
     expect(encryptedMessagingOver(null), isNull);
   });
+
+  test('forwardConnectivityReconnect fires only when online becomes true', () async {
+    final controller = StreamController<bool>.broadcast();
+    addTearDown(controller.close);
+    var calls = 0;
+    final sub = forwardConnectivityReconnect(
+      onlineChanges: controller.stream,
+      onReconnect: () => calls++,
+    );
+    addTearDown(sub.cancel);
+
+    controller
+      ..add(false)
+      ..add(true)
+      ..add(false)
+      ..add(true);
+    await pumpEventQueue();
+
+    expect(calls, 2);
+  });
 }

@@ -56,6 +56,15 @@
         <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
         <!-- ADR-0032 C7: no Google page documents this key; kept, but it is not a control. -->
         <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
+        <!-- Handles Mark-as-Read and RemoteInput Inline-Reply actions from MessagingStyle notifications. -->
+        <receiver
+            android:name=".MessageNotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.dzeroth.dzeroth.ACTION_MARK_READ" />
+                <action android:name="com.dzeroth.dzeroth.ACTION_INLINE_REPLY" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

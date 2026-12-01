@@ -115,13 +115,13 @@ void main() {
     expect(o.port.calls, contains('watchThread'));
   });
 
-  testWidgets('a pending send keeps the draft\'s normal sending state until '
-      'it answers', (tester) async {
+  testWidgets('a pending send clears the field optimistically and disables '
+      'send until it answers', (tester) async {
     final o = await open(tester);
     final hold = Completer<void>();
     o.port.holdSend = hold;
     await typeAndSend(tester, 'hello');
-    expect(fieldText(tester), 'hello');
+    expect(fieldText(tester), isEmpty);
     expect(
       tester.widget<IconButton>(find.byKey(MessageComposer.sendKey)).onPressed,
       isNull,

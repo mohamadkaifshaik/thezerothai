@@ -259,7 +259,7 @@ class _ConversationsViewState extends State<ConversationsList>
     // After the frame: the notifier fires while the tree is being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(context.read<ConversationsCubit>().refreshIfStale());
+      unawaited(context.read<ConversationsCubit>().refreshOnPush());
     });
   }
 
@@ -278,7 +278,7 @@ class _ConversationsViewState extends State<ConversationsList>
         context.read<MessagesBadgeCubit>().isOpen(conversationId)) {
       return;
     }
-    unawaited(context.read<ConversationsCubit>().refreshIfStale());
+    unawaited(context.read<ConversationsCubit>().refreshOnPush());
   }
 
   @override

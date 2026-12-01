@@ -32,8 +32,8 @@ func TestLoad_MessagingDefaults(t *testing.T) {
 	if got := cfg.RateLimit.MessagesCommitsPerConversationPerDay; got != 20 {
 		t.Errorf("MessagesCommitsPerConversationPerDay = %d, want 20", got)
 	}
-	if m := cfg.Messaging; m.NewAccountSendsPerDay != 50 || m.RequestMaxUnanswered != 3 || m.PushesPerRecipientPerHour != 20 || m.ConversationCacheEntries != 5000 {
-		t.Errorf("messaging config = %+v, want 50/3/20/5000", m)
+	if m := cfg.Messaging; m.NewAccountSendsPerDay != 50 || m.RequestMaxUnanswered != 3 || m.PushesPerRecipientPerHour != 200 || m.ConversationCacheEntries != 5000 {
+		t.Errorf("messaging config = %+v, want 50/3/200/5000", m)
 	}
 	if cfg.FeatureMessaging.Name != "messaging" || cfg.FeatureMessaging.Mode != flags.Off {
 		t.Errorf("FeatureMessaging = %+v, want name messaging, mode off", cfg.FeatureMessaging)

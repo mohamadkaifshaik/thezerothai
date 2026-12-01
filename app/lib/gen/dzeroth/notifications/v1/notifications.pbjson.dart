@@ -60,13 +60,15 @@ const DevicePlatform$json = {
     {'1': 'DEVICE_PLATFORM_UNSPECIFIED', '2': 0},
     {'1': 'DEVICE_PLATFORM_IOS', '2': 1},
     {'1': 'DEVICE_PLATFORM_ANDROID', '2': 2},
+    {'1': 'DEVICE_PLATFORM_WEB', '2': 3},
   ],
 };
 
 /// Descriptor for `DevicePlatform`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List devicePlatformDescriptor = $convert.base64Decode(
     'Cg5EZXZpY2VQbGF0Zm9ybRIfChtERVZJQ0VfUExBVEZPUk1fVU5TUEVDSUZJRUQQABIXChNERV'
-    'ZJQ0VfUExBVEZPUk1fSU9TEAESGwoXREVWSUNFX1BMQVRGT1JNX0FORFJPSUQQAg==');
+    'ZJQ0VfUExBVEZPUk1fSU9TEAESGwoXREVWSUNFX1BMQVRGT1JNX0FORFJPSUQQAhIXChNERVZJ'
+    'Q0VfUExBVEZPUk1fV0VCEAM=');
 
 @$core.Deprecated('Use notificationDescriptor instead')
 const Notification$json = {

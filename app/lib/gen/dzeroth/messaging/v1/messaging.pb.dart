@@ -675,11 +675,19 @@ class MessageContent extends $pb.GeneratedMessage {
     $core.String? text,
     $core.String? sharedPostId,
     $core.List<$core.int>? reportKey,
+    $core.String? replyToMessageId,
+    MessageReaction? reaction,
+    MessageEdit? edit,
+    MessageDelete? delete,
   }) {
     final result = MessageContent._();
     if (text != null) result.text = text;
     if (sharedPostId != null) result.sharedPostId = sharedPostId;
     if (reportKey != null) result.reportKey = reportKey;
+    if (replyToMessageId != null) result.replyToMessageId = replyToMessageId;
+    if (reaction != null) result.reaction = reaction;
+    if (edit != null) result.edit = edit;
+    if (delete != null) result.delete = delete;
     return result;
   }
 
@@ -701,6 +709,13 @@ class MessageContent extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'sharedPostId')
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'reportKey', $pb.PbFieldType.OY)
+    ..aOS(4, _omitFieldNames ? '' : 'replyToMessageId')
+    ..aOM<MessageReaction>(5, _omitFieldNames ? '' : 'reaction',
+        subBuilder: MessageReaction.$_createMessage)
+    ..aOM<MessageEdit>(6, _omitFieldNames ? '' : 'edit',
+        subBuilder: MessageEdit.$_createMessage)
+    ..aOM<MessageDelete>(7, _omitFieldNames ? '' : 'delete',
+        subBuilder: MessageDelete.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -757,6 +772,268 @@ class MessageContent extends $pb.GeneratedMessage {
   $core.bool hasReportKey() => $_has(2);
   @$pb.TagNumber(3)
   void clearReportKey() => $_clearField(3);
+
+  /// Optional: message id this message replies to (in-thread quote/reply), or empty.
+  @$pb.TagNumber(4)
+  $core.String get replyToMessageId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set replyToMessageId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReplyToMessageId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReplyToMessageId() => $_clearField(4);
+
+  /// Optional: emoji reaction to another message in this conversation.
+  @$pb.TagNumber(5)
+  MessageReaction get reaction => $_getN(4);
+  @$pb.TagNumber(5)
+  set reaction(MessageReaction value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasReaction() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearReaction() => $_clearField(5);
+  @$pb.TagNumber(5)
+  MessageReaction ensureReaction() => $_ensure(4);
+
+  /// Optional: edited replacement text for a previously sent message.
+  @$pb.TagNumber(6)
+  MessageEdit get edit => $_getN(5);
+  @$pb.TagNumber(6)
+  set edit(MessageEdit value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasEdit() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearEdit() => $_clearField(6);
+  @$pb.TagNumber(6)
+  MessageEdit ensureEdit() => $_ensure(5);
+
+  /// Optional: delete-for-everyone tombstone for a previously sent message.
+  @$pb.TagNumber(7)
+  MessageDelete get delete => $_getN(6);
+  @$pb.TagNumber(7)
+  set delete(MessageDelete value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDelete() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDelete() => $_clearField(7);
+  @$pb.TagNumber(7)
+  MessageDelete ensureDelete() => $_ensure(6);
+}
+
+class MessageReaction extends $pb.GeneratedMessage {
+  factory MessageReaction({
+    $core.String? targetMessageId,
+    $core.String? emoji,
+    $core.bool? remove,
+  }) {
+    final result = MessageReaction._();
+    if (targetMessageId != null) result.targetMessageId = targetMessageId;
+    if (emoji != null) result.emoji = emoji;
+    if (remove != null) result.remove = remove;
+    return result;
+  }
+
+  MessageReaction._();
+
+  factory MessageReaction.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageReaction()..mergeFromBuffer(data, registry);
+  factory MessageReaction.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageReaction()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageReaction',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageReaction.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetMessageId')
+    ..aOS(2, _omitFieldNames ? '' : 'emoji')
+    ..aOB(3, _omitFieldNames ? '' : 'remove')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageReaction clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageReaction copyWith(void Function(MessageReaction) updates) =>
+      super.copyWith((message) => updates(message as MessageReaction))
+          as MessageReaction;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageReaction() / MessageReaction.new instead')
+  static MessageReaction create() => MessageReaction._();
+  static $pb.GeneratedMessage $_createMessage() => MessageReaction._();
+  @$core.override
+  MessageReaction createEmptyInstance() => MessageReaction._();
+  @$core.pragma('dart2js:noInline')
+  static MessageReaction getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageReaction>(
+          MessageReaction.$_createMessage);
+  static MessageReaction? _defaultInstance;
+
+  /// Target message id within the same conversation.
+  @$pb.TagNumber(1)
+  $core.String get targetMessageId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetMessageId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetMessageId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetMessageId() => $_clearField(1);
+
+  /// Single emoji grapheme cluster (e.g. "👍").
+  @$pb.TagNumber(2)
+  $core.String get emoji => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set emoji($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEmoji() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEmoji() => $_clearField(2);
+
+  /// True to remove a previously added reaction.
+  @$pb.TagNumber(3)
+  $core.bool get remove => $_getBF(2);
+  @$pb.TagNumber(3)
+  set remove($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemove() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemove() => $_clearField(3);
+}
+
+class MessageEdit extends $pb.GeneratedMessage {
+  factory MessageEdit({
+    $core.String? targetMessageId,
+    $core.String? newText,
+  }) {
+    final result = MessageEdit._();
+    if (targetMessageId != null) result.targetMessageId = targetMessageId;
+    if (newText != null) result.newText = newText;
+    return result;
+  }
+
+  MessageEdit._();
+
+  factory MessageEdit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageEdit()..mergeFromBuffer(data, registry);
+  factory MessageEdit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageEdit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageEdit',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageEdit.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetMessageId')
+    ..aOS(2, _omitFieldNames ? '' : 'newText')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageEdit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageEdit copyWith(void Function(MessageEdit) updates) =>
+      super.copyWith((message) => updates(message as MessageEdit))
+          as MessageEdit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageEdit() / MessageEdit.new instead')
+  static MessageEdit create() => MessageEdit._();
+  static $pb.GeneratedMessage $_createMessage() => MessageEdit._();
+  @$core.override
+  MessageEdit createEmptyInstance() => MessageEdit._();
+  @$core.pragma('dart2js:noInline')
+  static MessageEdit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageEdit>(
+          MessageEdit.$_createMessage);
+  static MessageEdit? _defaultInstance;
+
+  /// Target message id within the same conversation.
+  @$pb.TagNumber(1)
+  $core.String get targetMessageId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetMessageId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetMessageId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetMessageId() => $_clearField(1);
+
+  /// Replacement text (same grammar as MessageContent.text).
+  @$pb.TagNumber(2)
+  $core.String get newText => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set newText($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNewText() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNewText() => $_clearField(2);
+}
+
+class MessageDelete extends $pb.GeneratedMessage {
+  factory MessageDelete({
+    $core.String? targetMessageId,
+  }) {
+    final result = MessageDelete._();
+    if (targetMessageId != null) result.targetMessageId = targetMessageId;
+    return result;
+  }
+
+  MessageDelete._();
+
+  factory MessageDelete.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageDelete()..mergeFromBuffer(data, registry);
+  factory MessageDelete.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageDelete()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageDelete',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageDelete.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetMessageId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageDelete clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageDelete copyWith(void Function(MessageDelete) updates) =>
+      super.copyWith((message) => updates(message as MessageDelete))
+          as MessageDelete;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageDelete() / MessageDelete.new instead')
+  static MessageDelete create() => MessageDelete._();
+  static $pb.GeneratedMessage $_createMessage() => MessageDelete._();
+  @$core.override
+  MessageDelete createEmptyInstance() => MessageDelete._();
+  @$core.pragma('dart2js:noInline')
+  static MessageDelete getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageDelete>(
+          MessageDelete.$_createMessage);
+  static MessageDelete? _defaultInstance;
+
+  /// Target message id within the same conversation to tombstone locally.
+  @$pb.TagNumber(1)
+  $core.String get targetMessageId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetMessageId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetMessageId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetMessageId() => $_clearField(1);
 }
 
 enum SendMessageRequest_Target { conversationId, recipientUserId, notSet }

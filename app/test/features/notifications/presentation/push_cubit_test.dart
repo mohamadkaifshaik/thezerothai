@@ -592,18 +592,47 @@ void main() {
     });
 
     test(
-      'iOS gets no message push yet: registered, but threads keep 15 s',
+      'iOS and Web get high-priority message push: registered covers threads',
       () async {
-        messaging
-          ..currentPermission = PushPermission.granted
-          ..platform = DevicePlatform.DEVICE_PLATFORM_IOS;
-        final cubit = build();
+        for (final platform in [
+          DevicePlatform.DEVICE_PLATFORM_IOS,
+          DevicePlatform.DEVICE_PLATFORM_WEB,
+        ]) {
+          messaging
+            ..currentPermission = PushPermission.granted
+            ..platform = platform;
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await cubit.start();
+
+          expect(cubit.state.registered, isTrue);
+          expect(cubit.pushCoversThreads, isTrue);
+        }
+      },
+    );
+
+    test(
+      'silent message_sync and message_read nudges bump messagePushes without calling onMessagePush',
+      () async {
+        const convId = '0123456789abcdef0123456789abcdef';
+        var badgeCalls = 0;
+        messaging.currentPermission = PushPermission.granted;
+        final cubit = build()..onMessagePush = (_) => badgeCalls++;
         addTearDown(cubit.close);
 
         await cubit.start();
+        messaging.foreground
+          ..add(const PushMessage(type: 'message_sync', conversationId: convId))
+          ..add(
+            const PushMessage(type: 'message_read', conversationId: convId),
+          );
+        await pumpEventQueue();
 
-        expect(cubit.state.registered, isTrue);
-        expect(cubit.pushCoversThreads, isFalse);
+        expect(badgeCalls, 0);
+        expect(cubit.state.messagePushes, 2);
+        expect(cubit.state.lastMessageConversationId, convId);
+        expect(cubit.state.received, 0);
       },
     );
 

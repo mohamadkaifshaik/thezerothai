@@ -79,7 +79,7 @@ void main() {
   }
 
   test(
-    'open does not pull; the first poll is 15 s later and is one request',
+    'open does not pull; the first poll is 4 s later (adaptive burst) and is one request',
     () {
       fakeAsync((async) {
         final (cubit, poller, _) = build(async);
@@ -88,7 +88,7 @@ void main() {
 
         expect(polls, 0);
         expect(poller.isRunning, isTrue);
-        elapse(async, const Duration(seconds: 14));
+        elapse(async, const Duration(seconds: 3));
         expect(polls, 0);
         elapse(async, const Duration(seconds: 1));
         expect(polls, 1);
@@ -148,7 +148,7 @@ void main() {
       expect(polls, stopped);
 
       cubit.noteInput();
-      elapse(async, const Duration(seconds: 15));
+      elapse(async, const Duration(seconds: 4));
       expect(polls, stopped + 1);
       cubit.close();
     });

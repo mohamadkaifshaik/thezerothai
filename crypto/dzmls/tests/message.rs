@@ -364,24 +364,42 @@ fn stale_epoch_message_after_commit_is_wrong_epoch() {
     let mut carol = device(3);
     let s = group_of(&alice, &mut [&mut bob], &gid(1));
     let m = dzmls::encrypt(&alice.state, &s[0], b"epoch one").unwrap();
-    let c = dzmls::commit_change(&alice.state, &m.group_state, &[kp(&mut carol)], &[]).unwrap();
-    let a2 = dzmls::confirm_commit(&alice.state, &c.group_state).unwrap();
+    let m_old = dzmls::encrypt(&alice.state, &m.group_state, b"too old later").unwrap();
+    let c = dzmls::commit_change(&alice.state, &m_old.group_state, &[kp(&mut carol)], &[]).unwrap();
+    let mut a = dzmls::confirm_commit(&alice.state, &c.group_state).unwrap();
     let p = dzmls::process(&bob.state, &s[1], &c.commit).unwrap();
     assert_eq!(commit(&p).0, 2);
+    // In-flight application messages within MAX_PAST_EPOCHS (3) still decrypt cleanly.
+    let decrypted = dzmls::process(&bob.state, &p.group_state, &m.ciphertext).unwrap();
+    assert_eq!(message(&decrypted).0, b"epoch one");
+    // A replayed commit is still rejected as wrong_epoch.
     assert_eq!(
-        code(dzmls::process(&bob.state, &p.group_state, &m.ciphertext)),
-        "wrong_epoch"
-    );
-    // A replayed commit is also from an epoch bob has left.
-    assert_eq!(
-        code(dzmls::process(&bob.state, &p.group_state, &c.commit)),
+        code(dzmls::process(
+            &bob.state,
+            &decrypted.group_state,
+            &c.commit
+        )),
         "wrong_epoch"
     );
     // A message from an epoch bob has not reached yet is wrong_epoch too.
-    let ahead = dzmls::encrypt(&alice.state, &a2, b"epoch two").unwrap();
+    let ahead = dzmls::encrypt(&alice.state, &a, b"epoch two").unwrap();
     assert_eq!(ahead.epoch, 2);
     assert_eq!(
         code(dzmls::process(&bob.state, &s[1], &ahead.ciphertext)),
+        "wrong_epoch"
+    );
+    // Advancing 3 more epochs (to epoch 5, 4 epochs ahead of m_old) evicts epoch 1 secrets.
+    let mut b = decrypted.group_state;
+    a = ahead.group_state;
+    for _ in 0..3 {
+        let su = dzmls::self_update(&alice.state, &a).unwrap();
+        a = dzmls::confirm_commit(&alice.state, &su.group_state).unwrap();
+        let pb = dzmls::process(&bob.state, &b, &su.commit).unwrap();
+        b = pb.group_state;
+    }
+    assert_eq!(dzmls::describe(&b).unwrap().epoch, 5);
+    assert_eq!(
+        code(dzmls::process(&bob.state, &b, &m_old.ciphertext)),
         "wrong_epoch"
     );
 }

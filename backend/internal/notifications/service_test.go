@@ -240,7 +240,8 @@ func TestRegisterDevice(t *testing.T) {
 		{"huge token", func(d *DeviceInput) { d.Token = strings.Repeat("a", MaxFCMTokenBytes+1) }, "fcm_token"},
 		{"token with whitespace", func(d *DeviceInput) { d.Token = "a b" }, "fcm_token"},
 		{"token with a control char", func(d *DeviceInput) { d.Token = "a\x00b" }, "fcm_token"},
-		{"web platform is out of scope", func(d *DeviceInput) { d.Platform = "web" }, "platform"},
+		{"web platform ok", func(d *DeviceInput) { d.Platform = PlatformWeb }, ""},
+		{"unknown platform", func(d *DeviceInput) { d.Platform = "desktop" }, "platform"},
 		{"unspecified platform", func(d *DeviceInput) { d.Platform = "" }, "platform"},
 	}
 	for _, tt := range tests {

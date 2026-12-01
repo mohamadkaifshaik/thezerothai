@@ -389,24 +389,29 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('push not registered (not started): 15 s', (tester) async {
+    testWidgets('push not registered (not started): adaptive burst 4 s', (
+      tester,
+    ) async {
       expect(rig.push.pushCoversThreads, isFalse);
       await openThread(tester, pollerBuilder: _timerBuilder(repo, rig));
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
 
-    testWidgets('iOS: 15 s even with the device registered', (tester) async {
+    testWidgets('iOS with device registered: 30 s hot interval', (
+      tester,
+    ) async {
       final ios = MessagingShellRig(
         platform: DevicePlatform.DEVICE_PLATFORM_IOS,
       );
       await ios.start();
       expect(ios.push.state.registered, isTrue);
-      expect(ios.push.pushCoversThreads, isFalse);
+      expect(ios.push.pushCoversThreads, isTrue);
       await openThread(tester, pollerBuilder: _timerBuilder(repo, ios));
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 16)), 0);
+      expect(await pollsAfter(tester, const Duration(seconds: 15)), 1);
       await leave(tester);
     });
 
@@ -436,16 +441,18 @@ void main() {
     });
 
     // F-2: only a push that can reach the thread buys the slower interval.
-    testWidgets('a muted conversation polls at 15 s', (tester) async {
+    testWidgets('a muted conversation polls at adaptive burst 4 s', (
+      tester,
+    ) async {
       thread(threadConv(silent: true));
       await rig.start();
       await openDefault(tester);
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
 
-    testWidgets('a request (Message requests folder) polls at 15 s', (
+    testWidgets('a request (Message requests folder) polls at 4 s', (
       tester,
     ) async {
       thread(
@@ -457,36 +464,36 @@ void main() {
       await rig.start();
       await openDefault(tester);
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
 
-    testWidgets('a request the caller sent (state REQUEST) polls at 15 s', (
+    testWidgets('a request the caller sent (state REQUEST) polls at 4 s', (
       tester,
     ) async {
       thread(threadConv(state: ConversationState.CONVERSATION_STATE_REQUEST));
       await rig.start();
       await openDefault(tester);
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
 
-    testWidgets('the notifications flag off polls at 15 s', (tester) async {
+    testWidgets('the notifications flag off polls at 4 s', (tester) async {
       features = const {'messaging', 'graph'};
       await rig.start();
       await openDefault(tester);
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
 
-    testWidgets('a header that is not known yet polls at 15 s', (tester) async {
+    testWidgets('a header that is not known yet polls at 4 s', (tester) async {
       thread(null);
       await rig.start();
       await openDefault(tester);
 
-      expect(await pollsAfter(tester, const Duration(seconds: 16)), 1);
+      expect(await pollsAfter(tester, const Duration(seconds: 5)), 1);
       await leave(tester);
     });
   });

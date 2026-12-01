@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Shared App Group with Runner for accessing the encrypted SQLite vault. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.dzeroth.dzeroth</string>
+	</array>
+	<!-- Shared Keychain access group for reading the vault data key while locked (after first unlock). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.dzeroth.dzeroth.vault</string>
+	</array>
+</dict>
+</plist>

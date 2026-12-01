@@ -68,6 +68,12 @@ const (
 	// TypeMessage is the push-only direct-message type: one generic FCM push
 	// to the recipient, no users/{uid}/notifications row, no badge move, never listed. It names a conversation, not a post.
 	TypeMessage Type = "message"
+	// TypeMessageSync is a silent data-only FCM nudge emitted on CommitConversation / Welcome creation so other devices
+	// catch up and process Welcomes immediately. No visible banner, no row, no badge move.
+	TypeMessageSync Type = "message_sync"
+	// TypeMessageRead is a silent data-only FCM nudge emitted on MarkConversationRead (when read receipts are on) so the
+	// peer's open thread refreshes "Seen" live. No visible banner, no row, no badge move.
+	TypeMessageRead Type = "message_read"
 	// TypeBeaconRequest goes to a beacon's organiser when someone asks to join; TypeBeaconAccepted to the requester when
 	// the organiser accepts; TypeBeaconCancelled to each accepted participant when the organiser cancels;
 	// TypeBeaconUpdated to each accepted participant when the organiser changes the start, duration or cost (F28, one
@@ -87,7 +93,8 @@ const MessagingFlagName = "messaging"
 // allTypes is every known type: the one list Valid reads and the wire-id guard test walks, so a new type cannot skip
 // the decision of how its row id goes on the wire.
 var allTypes = []Type{
-	TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted, TypeMessage,
+	TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
+	TypeMessage, TypeMessageSync, TypeMessageRead,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 }
 
@@ -149,7 +156,7 @@ func WireNotificationID(storedID string, t Type, actorPublicID string) string {
 
 // needsPost reports whether events of type t must name a post.
 func (t Type) needsPost() bool {
-	return !t.needsBeacon() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted && t != TypeMessage
+	return !t.needsBeacon() && !t.pushOnly() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
 }
 
 // needsBeacon reports whether events of type t must name a beacon (and never a post).
@@ -158,7 +165,20 @@ func (t Type) needsBeacon() bool {
 }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
-func (t Type) pushOnly() bool { return t == TypeMessage }
+func (t Type) pushOnly() bool {
+	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead
+}
+
+// silentPush reports whether events of type t are data-only nudges with no visible OS notification banner.
+func (t Type) silentPush() bool {
+	return t == TypeMessageSync || t == TypeMessageRead
+}
+
+// allowsSelfRecipient reports whether events of type t may target the actor's own other devices (e.g., an MLS
+// commit/welcome adding one of the caller's own devices).
+func (t Type) allowsSelfRecipient() bool {
+	return t == TypeMessageSync
+}
 
 // postBearing reports whether a row of type t exposes a post of the actor to the recipient, so an actor the recipient
 // may not see must not produce it. Like is excluded by design (the actor liked the recipient's own
@@ -171,12 +191,13 @@ func (t Type) postBearing() bool {
 	return false
 }
 
-// Platform is a device platform. Web push is out of scope.
+// Platform is a device platform.
 type Platform string
 
 const (
 	PlatformIOS     Platform = "ios"
 	PlatformAndroid Platform = "android"
+	PlatformWeb     Platform = "web"
 )
 
 // Event is what a producer reports: Actor did Type to each recipient (about PostID, except follows).
@@ -265,6 +286,10 @@ type Push struct {
 	PublicIDs bool
 	// ActorPublicID is the actor's public id from the profile the delivery already loaded ("" = none).
 	ActorPublicID string
+	// Platform is the target device's platform (set per device by Fanout.push). Used by FCMSender to tailor
+	// TypeMessage delivery: Android gets a high-priority data-only wake for local decryption, while iOS gets
+	// mutable-content: 1 for NotificationServiceExtension.
+	Platform Platform
 }
 
 // ErrTokenUnregistered is returned by PushSender.Send when FCM says the token is no longer valid: the device is
