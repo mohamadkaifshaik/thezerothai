@@ -10,10 +10,13 @@ import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
 import '../../domain/e2ee/encrypted_messaging.dart';
 
-/// Automatic refreshes (resume, a push) happen at most this often
-/// (auto-refresh at most every 60 s). Opening the
-/// screen and a pull-to-refresh always refresh.
+/// Automatic refreshes on app resume happen at most this often (60 s).
+/// Opening the screen and a pull-to-refresh always refresh.
 const kConversationsRefreshInterval = Duration(seconds: 60);
+
+/// Incoming message pushes bypass the 60 s resume throttle and use this short
+/// debounce instead, so the inbox reorders and updates previews immediately.
+const kConversationsPushDebounce = Duration(seconds: 2);
 
 enum ConversationsStatus {
   /// Nothing cached yet and the first fetch is running.
@@ -186,8 +189,9 @@ class ConversationsCubit extends Cubit<ConversationsState> {
   StreamSubscription<void>? _changes;
 
   /// A push or resume arrived while a refresh was in flight: the answer may
-  /// predate it, so one more (throttled) refresh follows.
+  /// predate it, so one more refresh follows.
   bool _trailing = false;
+  bool _trailingPush = false;
 
   bool get _isInbox => folder == Folder.FOLDER_INBOX;
 
@@ -263,12 +267,42 @@ class ConversationsCubit extends Cubit<ConversationsState> {
     await _refresh();
   }
 
+  /// An incoming message push: bypasses the 60 s resume throttle and uses a
+  /// short [kConversationsPushDebounce] (2 s) so the inbox updates immediately.
+  Future<void> refreshOnPush() async {
+    if (isClosed || state.loadingMore) return;
+    if (state.refreshing) {
+      _trailing = true;
+      _trailingPush = true;
+      return;
+    }
+    if (_repository.rateLimitedFor() != null) return;
+    final last = _lastAttempt;
+    if (last != null) {
+      final since = _now().difference(last);
+      if (since < kConversationsPushDebounce) {
+        // Replace any slower 60 s resume timer with the short push debounce.
+        _pendingRefresh?.cancel();
+        _pendingRefresh = Timer(kConversationsPushDebounce - since, () {
+          _pendingRefresh = null;
+          unawaited(refreshOnPush());
+        });
+        return;
+      }
+    }
+    _pendingRefresh?.cancel();
+    _pendingRefresh = null;
+    await _refresh();
+  }
+
   Future<void> _refresh() async {
     if (isClosed || state.refreshing) return;
     await _refreshNow();
     if (_trailing && !isClosed) {
+      final wasPush = _trailingPush;
       _trailing = false;
-      unawaited(refreshIfStale());
+      _trailingPush = false;
+      unawaited(wasPush ? refreshOnPush() : refreshIfStale());
     }
   }
 

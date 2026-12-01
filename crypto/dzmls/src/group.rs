@@ -32,10 +32,14 @@ use crate::{CIPHERSUITE, MAX_WIRE_LEN};
 const OUT_OF_ORDER_TOLERANCE: u32 = 50;
 const MAXIMUM_FORWARD_DISTANCE: u32 = 1000;
 
+/// Number of past epochs kept for decrypting in-flight application messages that raced a concurrent commit.
+pub(crate) const MAX_PAST_EPOCHS: usize = 3;
+
 /// The one OpenMLS group configuration, used to create groups and (through its join part) to join them, so creator
-/// and joiners run identical settings. `past_epoch_deletion_policy` and padding stay at OpenMLS's defaults
-/// (`MaxEpochs(0)`, none; dzmls pads plaintext itself). The creator's leaf gets the same five-year lifetime as a key
-/// package ([`crate::LIFETIME_SECONDS`]), since OpenMLS checks it whenever someone joins.
+/// and joiners run identical settings. `max_past_epochs` keeps the last 3 epochs' message secrets so in-flight
+/// messages during a concurrent commit still decrypt cleanly; padding stays at none (dzmls pads plaintext itself).
+/// The creator's leaf gets the same five-year lifetime as a key package ([`crate::LIFETIME_SECONDS`]), since OpenMLS
+/// checks it whenever someone joins.
 fn create_config() -> MlsGroupCreateConfig {
     MlsGroupCreateConfig::builder()
         .ciphersuite(CIPHERSUITE)
@@ -43,6 +47,7 @@ fn create_config() -> MlsGroupCreateConfig {
         .lifetime(device::lifetime())
         .wire_format_policy(PURE_CIPHERTEXT_WIRE_FORMAT_POLICY)
         .use_ratchet_tree_extension(true)
+        .max_past_epochs(MAX_PAST_EPOCHS)
         .sender_ratchet_configuration(SenderRatchetConfiguration::new(
             OUT_OF_ORDER_TOLERANCE,
             MAXIMUM_FORWARD_DISTANCE,
@@ -679,7 +684,7 @@ mod tests {
         assert_eq!(join.padding_size(), 0);
         assert_eq!(config.ciphersuite(), CIPHERSUITE);
         assert!(config.use_ratchet_tree_extension());
-        assert_eq!(config.max_past_epochs(), Some(0));
+        assert_eq!(config.max_past_epochs(), Some(MAX_PAST_EPOCHS));
 
         let alice = device(1);
         let mut bob = device(2);

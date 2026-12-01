@@ -122,6 +122,7 @@ enum DevicePlatform {
   DEVICE_PLATFORM_UNSPECIFIED = 0;
   DEVICE_PLATFORM_IOS = 1;
   DEVICE_PLATFORM_ANDROID = 2;
+  DEVICE_PLATFORM_WEB = 3;
 }
 
 message Notification {

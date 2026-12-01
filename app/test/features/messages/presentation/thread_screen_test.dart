@@ -465,7 +465,7 @@ void main() {
           monotonic: () => elapsed,
         ),
       );
-      await advance(const Duration(seconds: 15));
+      await advance(const Duration(seconds: 4));
       verify(() => repo.pollThread(kThreadId)).called(1);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

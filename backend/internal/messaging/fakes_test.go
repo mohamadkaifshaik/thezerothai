@@ -731,14 +731,28 @@ func (f *fakeProfiles) Forget(uids ...string) {
 }
 
 type recEvents struct {
-	mu  sync.Mutex
-	got []MessageEvent
+	mu     sync.Mutex
+	got    []MessageEvent
+	synced []SyncEvent
+	reads  []MessageEvent
 }
 
 func (r *recEvents) MessageSent(_ context.Context, e MessageEvent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.got = append(r.got, e)
+}
+
+func (r *recEvents) ConversationSynced(_ context.Context, e SyncEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.synced = append(r.synced, e)
+}
+
+func (r *recEvents) ConversationRead(_ context.Context, e MessageEvent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reads = append(r.reads, e)
 }
 
 type recBadge struct {

@@ -41,8 +41,8 @@ func TestDeliver_MessageIsPushOnly(t *testing.T) {
 	if r.repo.creates != 0 || len(r.repo.rows) != 0 || len(r.dir.forgottenUnread) != 0 {
 		t.Errorf("a message wrote a row or moved the badge: creates=%d rows=%v unread=%v", r.repo.creates, r.repo.rows, r.dir.forgottenUnread)
 	}
-	if got := r.sender.sent[0].Push; got != (Push{Type: TypeMessage, ConversationID: convA}) {
-		t.Errorf("push = %+v, want type and conversation only", got)
+	if got := r.sender.sent[0].Push; got != (Push{Type: TypeMessage, ConversationID: convA, Platform: PlatformAndroid}) {
+		t.Errorf("push = %+v, want type, conversation and platform", got)
 	}
 	// ListNotifications never sees one: there is no row to list.
 	rows, err := r.repo.List(context.Background(), "bob", ListQuery{Limit: 50})
@@ -158,13 +158,78 @@ func TestMessagePushPayload(t *testing.T) {
 	if m.Notification.Title != "New message" || m.Notification.Body != "You have a new message" {
 		t.Errorf("notification = %+v", m.Notification)
 	}
-	if m.Android.CollapseKey != "message" || m.Android.Notification.Tag != "message" || m.APNS.Headers["apns-collapse-id"] != "message" {
-		t.Errorf("collapse = %q / %q / %q", m.Android.CollapseKey, m.Android.Notification.Tag, m.APNS.Headers["apns-collapse-id"])
+	wantCollapse := "conv:" + convA
+	if m.Android.Priority != "high" || m.Android.Notification.ChannelID != "messages" {
+		t.Errorf("android priority/channel = %q / %q, want high / messages", m.Android.Priority, m.Android.Notification.ChannelID)
+	}
+	if m.APNS.Headers["apns-priority"] != "10" {
+		t.Errorf("apns-priority = %q, want 10", m.APNS.Headers["apns-priority"])
+	}
+	if m.Webpush == nil || m.Webpush.Headers["Urgency"] != "high" {
+		t.Errorf("webpush = %+v, want Urgency=high", m.Webpush)
+	}
+	if m.APNS.Payload == nil || m.APNS.Payload.Aps == nil || !m.APNS.Payload.Aps.MutableContent || m.APNS.Payload.Aps.ThreadID != convA {
+		t.Errorf("apns mutable-content/thread-id = %+v", m.APNS.Payload)
+	}
+	// Android direct-message pushes are data-only so onBackgroundMessage wakes for local decryption.
+	am := buildMessage("tok", Push{Type: TypeMessage, ConversationID: convA, Platform: PlatformAndroid})
+	if am.Notification != nil {
+		t.Errorf("android TypeMessage must be data-only (nil Notification), got %+v", am.Notification)
+	}
+	if am.Android.Priority != "high" || am.Android.CollapseKey != wantCollapse || am.Data["conversationId"] != convA {
+		t.Errorf("android data-only message = %+v", am)
+	}
+	if m.Android.CollapseKey != wantCollapse || m.Android.Notification.Tag != wantCollapse || m.APNS.Headers["apns-collapse-id"] != wantCollapse {
+		t.Errorf("collapse = %q / %q / %q, want %q", m.Android.CollapseKey, m.Android.Notification.Tag, m.APNS.Headers["apns-collapse-id"], wantCollapse)
 	}
 	golden, err := json.Marshal(m.Data)
 	mustNoErr(t, err)
 	if string(golden) != `{"conversationId":"`+convA+`","type":"message"}` {
 		t.Errorf("data golden = %s", golden)
+	}
+}
+
+func TestSilentMessageNudgePayloads(t *testing.T) {
+	for _, tc := range []struct {
+		ty           Type
+		wantCollapse string
+	}{
+		{TypeMessageSync, "sync:" + convA},
+		{TypeMessageRead, "read:" + convA},
+	} {
+		t.Run(string(tc.ty), func(t *testing.T) {
+			m := buildMessage("tok", Push{Type: tc.ty, ConversationID: convA})
+			if m.Notification != nil {
+				t.Errorf("silent nudge must have nil Notification, got %+v", m.Notification)
+			}
+			if m.Data["type"] != string(tc.ty) || m.Data["conversationId"] != convA {
+				t.Errorf("data = %v", m.Data)
+			}
+			if m.Android.Priority != "high" || m.Android.CollapseKey != tc.wantCollapse || m.Android.Notification != nil {
+				t.Errorf("android = %+v", m.Android)
+			}
+			if m.APNS.Headers["apns-push-type"] != "background" || m.APNS.Headers["apns-priority"] != "5" || m.APNS.Headers["apns-collapse-id"] != tc.wantCollapse {
+				t.Errorf("apns headers = %v", m.APNS.Headers)
+			}
+			if m.APNS.Payload == nil || m.APNS.Payload.Aps == nil || !m.APNS.Payload.Aps.ContentAvailable {
+				t.Errorf("apns content-available not set: %+v", m.APNS.Payload)
+			}
+			if m.Webpush == nil || m.Webpush.Headers["Urgency"] != "high" {
+				t.Errorf("webpush = %+v", m.Webpush)
+			}
+		})
+	}
+}
+
+func TestMessageSync_AllowsSelfRecipient(t *testing.T) {
+	r := newRig(t, bothOn("alice", "bob"))
+	r.addDevice("alice", "dev-a", "tok-a")
+	r.addDevice("bob", "dev-b", "tok-b")
+	ev := Event{Type: TypeMessageSync, ActorID: "alice", RecipientIDs: []string{"bob", "alice"}, ConversationID: convA, At: t0}
+	out, err := r.f.Deliver(context.Background(), ev)
+	mustNoErr(t, err)
+	if out.Pushed != 2 {
+		t.Fatalf("pushed = %d, want 2 (peer + self other devices)", out.Pushed)
 	}
 }
 

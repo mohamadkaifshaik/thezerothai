@@ -152,6 +152,7 @@ const (
 	DevicePlatform_DEVICE_PLATFORM_UNSPECIFIED DevicePlatform = 0
 	DevicePlatform_DEVICE_PLATFORM_IOS         DevicePlatform = 1
 	DevicePlatform_DEVICE_PLATFORM_ANDROID     DevicePlatform = 2
+	DevicePlatform_DEVICE_PLATFORM_WEB         DevicePlatform = 3
 )
 
 // Enum value maps for DevicePlatform.
@@ -160,11 +161,13 @@ var (
 		0: "DEVICE_PLATFORM_UNSPECIFIED",
 		1: "DEVICE_PLATFORM_IOS",
 		2: "DEVICE_PLATFORM_ANDROID",
+		3: "DEVICE_PLATFORM_WEB",
 	}
 	DevicePlatform_value = map[string]int32{
 		"DEVICE_PLATFORM_UNSPECIFIED": 0,
 		"DEVICE_PLATFORM_IOS":         1,
 		"DEVICE_PLATFORM_ANDROID":     2,
+		"DEVICE_PLATFORM_WEB":         3,
 	}
 )
 
@@ -1069,11 +1072,12 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x12%\n" +
 	"!NOTIFICATION_TYPE_BEACON_ACCEPTED\x10\v\x12&\n" +
 	"\"NOTIFICATION_TYPE_BEACON_CANCELLED\x10\f\x12$\n" +
-	" NOTIFICATION_TYPE_BEACON_UPDATED\x10\r*g\n" +
+	" NOTIFICATION_TYPE_BEACON_UPDATED\x10\r*\x80\x01\n" +
 	"\x0eDevicePlatform\x12\x1f\n" +
 	"\x1bDEVICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEVICE_PLATFORM_IOS\x10\x01\x12\x1b\n" +
-	"\x17DEVICE_PLATFORM_ANDROID\x10\x022\xb2\x06\n" +
+	"\x17DEVICE_PLATFORM_ANDROID\x10\x02\x12\x17\n" +
+	"\x13DEVICE_PLATFORM_WEB\x10\x032\xb2\x06\n" +
 	"\x13NotificationService\x12\x81\x01\n" +
 	"\x11ListNotifications\x122.dzeroth.notifications.v1.ListNotificationsRequest\x1a3.dzeroth.notifications.v1.ListNotificationsResponse\"\x03\x90\x02\x01\x12\x88\x01\n" +
 	"\x15MarkNotificationsSeen\x126.dzeroth.notifications.v1.MarkNotificationsSeenRequest\x1a7.dzeroth.notifications.v1.MarkNotificationsSeenResponse\x12s\n" +

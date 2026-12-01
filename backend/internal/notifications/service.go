@@ -597,8 +597,8 @@ func (s *service) RegisterDevice(ctx context.Context, uid string, in DeviceInput
 	if err := validateToken(in.Token); err != nil {
 		return err
 	}
-	if in.Platform != PlatformIOS && in.Platform != PlatformAndroid {
-		return apierr.Validation("platform", "platform must be ios or android")
+	if in.Platform != PlatformIOS && in.Platform != PlatformAndroid && in.Platform != PlatformWeb {
+		return apierr.Validation("platform", "platform must be ios, android or web")
 	}
 	if err := s.checkSessionCut(ctx, uid); err != nil {
 		return err

@@ -19,6 +19,7 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
+import 'package:dzeroth/shared/widgets/primitives/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -270,10 +271,10 @@ void main() {
         find.bySemanticsLabel('Loading notification settings'),
         findsOneWidget,
       );
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(SettingsPhoneSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
-      expect(find.byType(Switch), findsNWidgets(3));
+      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(3));
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -292,9 +293,9 @@ void main() {
         flags: {...kSettingsTabletFlags, ..._prefsFlags},
         notifications: notifications,
       );
-      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(SettingsPhoneSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
-      expect(find.byType(Switch), findsNWidgets(3));
+      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(3));
     });
 
     testWidgets('a switch shows the server value while saving and after a '

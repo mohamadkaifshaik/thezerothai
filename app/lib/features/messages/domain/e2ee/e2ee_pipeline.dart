@@ -875,6 +875,66 @@ class E2eePipeline {
     }
   }
 
+  /// Connectivity returned after an offline period: automatically resume any
+  /// provisional starts and drain every conversation with unsent outbox rows
+  /// (both stage-`plain` and stage-`encrypted`), so users never have to tap
+  /// "Not sent. Tap to retry" after a transient drop.
+  void onReconnect() {
+    final parts = _parts;
+    if (_disposed || _paused || parts == null || !started || !parts.live) {
+      return;
+    }
+    if (_deviceKeys.stopsPipeline) return;
+    _inRoot(() async {
+      const p = BudgetPriority.live;
+      try {
+        await parts.starter.resumeProvisional(priority: p);
+      } on StateError {
+        return;
+      } catch (_, stack) {
+        _onUnexpectedError?.call(
+          const E2eePipelineError('reconnect.resumeProvisional'),
+          stack,
+        );
+      }
+      if (_disposed || _paused || !identical(_parts, parts) || !parts.live) {
+        return;
+      }
+      final ids = <String>{};
+      try {
+        final read = await parts.vault.outbox();
+        for (final item in read.items) {
+          final id = item.conversationId;
+          if (id == null || item.init != null) continue;
+          ids.add(id);
+        }
+      } on StateError {
+        return;
+      } catch (_, stack) {
+        _onUnexpectedError?.call(
+          const E2eePipelineError('reconnect.outbox'),
+          stack,
+        );
+        return;
+      }
+      for (final id in ids) {
+        if (_disposed || _paused || !identical(_parts, parts) || !parts.live) {
+          return;
+        }
+        try {
+          await parts.sender.drain(id, priority: p);
+        } on StateError {
+          return;
+        } catch (_, stack) {
+          _onUnexpectedError?.call(
+            const E2eePipelineError('reconnect.drain'),
+            stack,
+          );
+        }
+      }
+    });
+  }
+
   /// The app went to the background (gate items 39, 40).
   void onAppPaused() {
     _paused = true;

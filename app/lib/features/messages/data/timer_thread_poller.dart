@@ -5,7 +5,22 @@ import '../../../core/network/rate_limit_hold.dart';
 import '../domain/thread_poller.dart';
 
 /// Poll cadence of an open thread.
-const Duration kThreadHotInterval = Duration(seconds: 15);
+///
+/// With push coverage: 30 s while hot (within 2 min), 45 s while warm, stops at 5 min.
+/// Without push coverage (adaptive burst fallback):
+/// - 0–30 s after input or a new message: 4 s (active back-and-forth)
+/// - 30–90 s: 10 s
+/// - 90–180 s: 30 s
+/// - 180–300 s: 60 s
+/// - >= 300 s (5 min): stops.
+const Duration kThreadBurstInterval = Duration(seconds: 4);
+const Duration kThreadBurstWindow = Duration(seconds: 30);
+const Duration kThreadCoolInterval = Duration(seconds: 10);
+const Duration kThreadCoolWindow = Duration(seconds: 90);
+const Duration kThreadWarmFallbackInterval = Duration(seconds: 30);
+const Duration kThreadWarmFallbackWindow = Duration(seconds: 180);
+const Duration kThreadIdleTailInterval = Duration(seconds: 60);
+const Duration kThreadHotInterval = kThreadBurstInterval;
 const Duration kThreadHotIntervalWithPush = Duration(seconds: 30);
 const Duration kThreadWarmInterval = Duration(seconds: 45);
 const Duration kThreadHotWindow = Duration(minutes: 2);
@@ -63,11 +78,20 @@ class TimerThreadPoller implements ThreadPoller {
   @override
   bool get isRunning => _started && !_stoppedIdle && !_disposed;
 
-  Duration get _hotInterval => (pushCoverage?.call() ?? pushRegistered)
-      ? kThreadHotIntervalWithPush
-      : kThreadHotInterval;
+  bool get _hasPushCoverage => pushCoverage?.call() ?? pushRegistered;
 
-  bool get _isHot => _elapsed() - _lastActivity < kThreadHotWindow;
+  Duration _nextDelay() {
+    final idle = _elapsed() - _lastActivity;
+    if (_hasPushCoverage) {
+      return idle < kThreadHotWindow
+          ? kThreadHotIntervalWithPush
+          : kThreadWarmInterval;
+    }
+    if (idle < kThreadBurstWindow) return kThreadBurstInterval;
+    if (idle < kThreadCoolWindow) return kThreadCoolInterval;
+    if (idle < kThreadWarmFallbackWindow) return kThreadWarmFallbackInterval;
+    return kThreadIdleTailInterval;
+  }
 
   @override
   void start() {
@@ -95,9 +119,9 @@ class TimerThreadPoller implements ThreadPoller {
       _schedule();
       return;
     }
-    // Shorten a pending warm wait; never push a due poll later.
+    // Shorten a pending slower wait; never push a due poll later.
     final due = _due;
-    if (due != null && due > _elapsed() + _hotInterval) _schedule();
+    if (due != null && due > _elapsed() + _nextDelay()) _schedule();
   }
 
   @override
@@ -148,7 +172,7 @@ class TimerThreadPoller implements ThreadPoller {
     if (_disposed || !_started || !_visible || _stoppedIdle || _inFlight) {
       return;
     }
-    var delay = _isHot ? _hotInterval : kThreadWarmInterval;
+    var delay = _nextDelay();
     final held = _holdLeft();
     if (held != null && held > delay) delay = held;
     _due = _elapsed() + delay;

@@ -95,6 +95,16 @@ func (s *service) Commit(ctx context.Context, uid string, req *messagingv1.Commi
 	if res.Conv.State != "" && len(res.Conv.Participants) == 2 {
 		s.putConv(id, res.Conv)
 	}
+	if !res.Retry && s.d.Events != nil && res.Conv.State == stateAccepted && len(res.Conv.Participants) == 2 {
+		if peer == "" {
+			peer = peerOf(res.Conv.Participants, uid)
+		}
+		if peer != "" {
+			s.d.Events.ConversationSynced(ctx, SyncEvent{
+				ActorUID: uid, RecipientUIDs: []string{peer, uid}, ConversationID: id, At: s.d.Now(),
+			})
+		}
+	}
 	return &messagingv1.CommitConversationResponse{MlsGeneration: wirePair(res.Conv.MlsGen), MlsEpoch: wirePair(res.Conv.MlsEpoch)}, nil
 }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icon_data.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// The light palette of the phone Settings artboard, with theme colors in
@@ -99,7 +100,9 @@ class SettingsPhoneIconTile extends StatelessWidget {
             : AppPalette.drawerTileTeal,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: path == null
+      child: icon == Icons.delete_forever_outlined
+          ? DzIcon(DzIcons.trash, size: 20, color: tint)
+          : path == null
           ? Icon(icon, size: 20, color: tint)
           : DzIcon(
               DzIconData([DzPathShape(path)], cap: StrokeCap.round),

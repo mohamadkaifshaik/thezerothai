@@ -142,7 +142,8 @@ void main() {
     o.port.nextSendOutcome = const SendOutcome(SendOutcomeKind.notEncrypted);
     await typeAndSend(tester, 'hello');
     expect(o.rig.server.sends, isEmpty);
-    expect(fieldText(tester), 'hello');
+    expect(fieldText(tester), isEmpty);
+    expect(find.text('hello'), findsOneWidget);
     expect(find.byType(DraftThreadScreen), findsOneWidget);
   });
 

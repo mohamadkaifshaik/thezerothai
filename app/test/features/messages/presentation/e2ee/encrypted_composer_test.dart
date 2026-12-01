@@ -105,9 +105,8 @@ void main() {
       expect(cubit.state.error, isNull);
     });
 
-    test('while send is pending (holdSend) the composer is in its normal '
-        'sending state, a second send sends nothing more and the text stays '
-        'in the field', () async {
+    test('while send is pending (holdSend) the composer clears optimistically '
+        'with a sending row and a second send sends nothing more', () async {
       final hold = Completer<void>();
       port.holdSend = hold;
       final cubit = make();
@@ -116,14 +115,15 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.isSending, isTrue);
       expect(cubit.state.canSend, isFalse);
-      expect(cubit.state.draft.text, 'hello');
-      expect(cubit.state.outgoing, isEmpty);
+      expect(cubit.state.draft.text, isEmpty);
+      expect(cubit.state.outgoing.single.status, OutgoingStatus.sending);
       await cubit.send();
       expect(port.sent, hasLength(1));
       hold.complete();
       await first;
       expect(cubit.state.isSending, isFalse);
       expect(cubit.state.draft.text, isEmpty);
+      expect(cubit.state.outgoing, isEmpty);
     });
 
     test('notEncrypted calls sendMessage with the same id as idempotency '
@@ -583,13 +583,13 @@ void main() {
         .controller!
         .text;
 
-    testWidgets('while send is pending the text stays in the field, the button '
+    testWidgets('while send is pending the field clears optimistically, the button '
         'is its sending look and a second tap sends nothing', (tester) async {
       final o = await open(tester);
       final hold = Completer<void>();
       o.port.holdSend = hold;
       await typeAndSend(tester, 'hello');
-      expect(fieldText(tester), 'hello');
+      expect(fieldText(tester), isEmpty);
       expect(
         tester
             .widget<IconButton>(find.byKey(MessageComposer.sendKey))

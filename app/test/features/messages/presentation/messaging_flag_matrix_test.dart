@@ -145,20 +145,21 @@ void main() {
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
 
-      // Push covers the thread only with the notifications flag (Android,
-      // registered): 30 s, else 15 s. At 16 s the 15 s poller has polled once.
+      // Push covers the thread only with the notifications flag (registered):
+      // 30 s, else adaptive burst fallback (4 s for 0–30 s). At 5 s the
+      // fallback poller has polled once while the 30 s poller has not.
       final polled = server.messageListCalls;
-      await tester.pump(const Duration(seconds: 16));
+      await tester.pump(const Duration(seconds: 5));
       expect(
         server.messageListCalls - polled,
-        notifications ? 0 : 1,
-        reason: notifications ? 'hot interval 30 s' : 'hot interval 15 s',
+        notifications ? 0 : greaterThanOrEqualTo(1),
+        reason: notifications ? 'hot interval 30 s' : 'adaptive burst 4 s',
       );
-      await tester.pump(const Duration(seconds: 16));
+      await tester.pump(const Duration(seconds: 26));
       expect(
         server.messageListCalls - polled,
-        notifications ? 1 : 2,
-        reason: 'by 32 s: polls at 30 s, or at 15 s and 30 s',
+        notifications ? 1 : greaterThanOrEqualTo(2),
+        reason: 'by 31 s: 1 poll at 30 s with push, or multiple burst polls without',
       );
 
       // --- the picker ------------------------------------------------------

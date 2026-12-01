@@ -319,8 +319,21 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     emit(
       state.copyWith(
         sendPending: true,
+        // Instant optimistic clear + local "Sending…" bubble on tap; restored
+        // below if the port immediately refuses or throws.
+        draft: retried == null && state.draft.text == text
+            ? analyzePostDraft('')
+            : null,
         outgoing: retried == null
-            ? null
+            ? [
+                for (final m in state.outgoing)
+                  if (m.localId != key) m,
+                OutgoingMessage(
+                  localId: key,
+                  text: text,
+                  status: OutgoingStatus.sending,
+                ),
+              ]
             : _replace(
                 key,
                 retried.copyWith(
@@ -345,7 +358,12 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
       emit(
         state.copyWith(
           sendPending: false,
-          outgoing: retried == null ? null : _replace(key, retried),
+          draft: retried == null && state.draft.text.isEmpty
+              ? analyzePostDraft(text)
+              : null,
+          outgoing: retried == null
+              ? _replace(key, null)
+              : _replace(key, retried),
           error: error is ArgumentError
               ? const ValidationException('That message cannot be sent.')
               : const UnknownApiException('Something went wrong.'),
@@ -393,16 +411,13 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         if (created != null) conversationKnown(created);
       case SendOutcomeKind.notEncrypted:
         // Plan 6 Task 1.B: the port never answers this under required; if
-        // it did, nothing goes out in plaintext and a retried row stays as
-        // it was.
+        // it did, nothing goes out in plaintext and the optimistic/retried
+        // row becomes failed via `_refuseUnderRequired`.
         if (_plaintextRefused(key, retried: retried)) return;
         emit(state.copyWith(sendPending: false));
-        if (retried != null) {
-          // The row is already sending, in its place: today's delivery.
-          await _deliver(key, text);
-        } else {
-          await _sendPlain(key, text);
-        }
+        // Both retried and optimistic new rows are already in `outgoing` as
+        // `sending`: deliver directly.
+        await _deliver(key, text);
       case SendOutcomeKind.refused:
         final error = outcome.error;
         if (retried != null && error is CannotMessageException) {
@@ -412,8 +427,11 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         emit(
           state.copyWith(
             sendPending: false,
+            draft: retried == null && state.draft.text.isEmpty
+                ? analyzePostDraft(text)
+                : null,
             outgoing: retried == null
-                ? null
+                ? _replace(key, null)
                 : _replace(
                     key,
                     error is CannotMessageException ? null : retried,

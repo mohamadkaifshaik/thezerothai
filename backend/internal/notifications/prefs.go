@@ -57,7 +57,7 @@ func GroupOf(t Type) Group {
 		return GroupLikesReposts
 	case TypeFollow, TypeFollowRequest, TypeFollowAccepted:
 		return GroupFollowers
-	case TypeMessage:
+	case TypeMessage, TypeMessageSync, TypeMessageRead:
 		return GroupMessages
 	}
 	return ""

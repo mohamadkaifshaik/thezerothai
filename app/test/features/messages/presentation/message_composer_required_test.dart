@@ -97,7 +97,12 @@ void main() {
         cubit.textChanged('two');
         await cubit.send();
         expect(repo.sendKeys, hasLength(1));
-        expect(cubit.state.draft.text, 'two');
+        if (withPort) {
+          expect(cubit.state.outgoing.single.status, OutgoingStatus.failed);
+          expect(cubit.state.outgoing.single.text, 'two');
+        } else {
+          expect(cubit.state.draft.text, 'two');
+        }
         expect(cubit.state.refusedProblem, expectedProblem);
       });
 

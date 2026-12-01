@@ -837,6 +837,35 @@ message MessageContent {
   // 32 fresh random bytes per message. They make the commitment hiding (the server cannot confirm a guessed text
   // against it). Never stored by the server, also not from a report.
   bytes report_key = 3;
+  // Optional: message id this message replies to (in-thread quote/reply), or empty.
+  string reply_to_message_id = 4;
+  // Optional: emoji reaction to another message in this conversation.
+  MessageReaction reaction = 5;
+  // Optional: edited replacement text for a previously sent message.
+  MessageEdit edit = 6;
+  // Optional: delete-for-everyone tombstone for a previously sent message.
+  MessageDelete delete = 7;
+}
+
+message MessageReaction {
+  // Target message id within the same conversation.
+  string target_message_id = 1;
+  // Single emoji grapheme cluster (e.g. "👍").
+  string emoji = 2;
+  // True to remove a previously added reaction.
+  bool remove = 3;
+}
+
+message MessageEdit {
+  // Target message id within the same conversation.
+  string target_message_id = 1;
+  // Replacement text (same grammar as MessageContent.text).
+  string new_text = 2;
+}
+
+message MessageDelete {
+  // Target message id within the same conversation to tombstone locally.
+  string target_message_id = 1;
 }
 
 message SendMessageRequest {

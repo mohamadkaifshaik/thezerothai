@@ -144,11 +144,22 @@ type MessageEvent struct {
 	At             time.Time
 }
 
+// SyncEvent describes an MLS commit or welcome for the silent push seam. RecipientUIDs holds the peer (and the actor
+// so the actor's other devices catch up too).
+type SyncEvent struct {
+	ActorUID       string
+	RecipientUIDs  []string
+	ConversationID string
+	At             time.Time
+}
+
 // Events is messaging's outbound seam (the "Events" rule): called after the commit of a send whose recipient side is
-// accepted and not silent, never for a request, a muted sender or a replay. The composition root adapts it to
-// notifications.Emitter. Best effort: it never fails the send.
+// accepted and not silent, never for a request, a muted sender or a replay, plus silent nudges on MLS commits/welcomes
+// and read receipts. The composition root adapts it to notifications.Emitter. Best effort: it never fails the call.
 type Events interface {
 	MessageSent(ctx context.Context, e MessageEvent)
+	ConversationSynced(ctx context.Context, e SyncEvent)
+	ConversationRead(ctx context.Context, e MessageEvent)
 }
 
 // BadgeCache is the seam to the unread-conversation badge cache: Forget evicts the cached

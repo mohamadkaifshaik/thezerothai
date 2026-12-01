@@ -5,13 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/headline_message.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../../shared/widgets/primitives/settings_phone_style.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
@@ -20,9 +22,12 @@ import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../data/notifications_repository.dart';
+import '../data/push_messaging.dart';
 import '../domain/notification_prefs.dart';
 import '../domain/notifications_feature_flag.dart';
 import 'bloc/notification_prefs_cubit.dart';
+import 'bloc/push_cubit.dart';
+import 'bloc/push_opt_in_cubit.dart';
 import 'notification_settings_messages.dart';
 
 /// Whether the push preferences can be used: `notifications` and
@@ -49,9 +54,66 @@ class NotificationSettingsScreen extends StatelessWidget {
         child: NotificationSettingsBody(phoneArtboard: phone),
       ),
     );
+    final ink = SettingsPhoneStyle.ink(context);
+    final background = SettingsPhoneStyle.background(context);
     return Scaffold(
+      backgroundColor: phone ? background : null,
       appBar: phone
-          ? null
+          ? AppBar(
+              toolbarHeight:
+                  77 +
+                  (MediaQuery.textScalerOf(context).scale(22) - 22)
+                      .clamp(0.0, double.infinity),
+              automaticallyImplyLeading: false,
+              backgroundColor: background,
+              foregroundColor: ink,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              centerTitle: false,
+              leadingWidth: 52,
+              titleSpacing: 6,
+              shape: Border(
+                bottom: BorderSide(
+                  color: SettingsPhoneStyle.isDark(context)
+                      ? Theme.of(context).colorScheme.outlineVariant
+                      : AppPalette.lightContainerHighest,
+                ),
+              ),
+              leading: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
+                child: Center(
+                  child: IconButton(
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
+                    ),
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
+                    icon: DzIcon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? DzIcons.chevronRight
+                          : DzIcons.back,
+                      size: 22,
+                      strokeWidth: 2,
+                      color: ink,
+                    ),
+                    onPressed: () => context.canPop()
+                        ? context.pop()
+                        : context.go(AppRouter.notificationsPath),
+                  ),
+                ),
+              ),
+              title: const Text(
+                'Notifications',
+                style: TextStyle(
+                  fontFamily: AppFonts.body,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            )
           : AppBar(
               // The tablet layout with nothing to pop: up to Notifications.
               leading: settingsUpButton(
@@ -64,20 +126,7 @@ class NotificationSettingsScreen extends StatelessWidget {
         // The floating bar overlays the page: the content scrolls behind it and
         // ends with the bar's inset.
         bottom: false,
-        child: phone
-            ? Column(
-                children: [
-                  AppBackHeader(
-                    title: 'Notifications',
-                    verticalPadding: 14,
-                    onBack: () => context.canPop()
-                        ? context.pop()
-                        : context.go(AppRouter.notificationsPath),
-                  ),
-                  Expanded(child: body),
-                ],
-              )
-            : body,
+        child: body,
       ),
     );
   }
@@ -160,7 +209,7 @@ class NotificationSettingsBody extends StatelessWidget {
     ];
     final padding = EdgeInsets.fromLTRB(
       phoneArtboard ? AppSpacing.md : 0,
-      AppSpacing.md,
+      phoneArtboard ? 0 : AppSpacing.md,
       phoneArtboard ? AppSpacing.md : 0,
       AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
     );
@@ -210,7 +259,7 @@ class NotificationSettingsBody extends StatelessWidget {
             groups.where((g) => g == NotificationPrefsGroup.plans).toList(),
           ),
           (
-            'Activity',
+            'Posts & People',
             groups
                 .where(
                   (g) =>
@@ -227,12 +276,13 @@ class NotificationSettingsBody extends StatelessWidget {
         return ListView(
           padding: padding,
           children: [
+            if (phoneArtboard) const _DevicePermissionBanner(),
             if (phoneArtboard)
               for (final (title, section) in sections)
                 if (section.isNotEmpty)
                   SettingsGroup(
                     title: title,
-                    style: SettingsGroupStyle.raised,
+                    style: SettingsGroupStyle.phone,
                     rows: section.map(row).toList(),
                   ),
             if (!phoneArtboard)
@@ -240,7 +290,7 @@ class NotificationSettingsBody extends StatelessWidget {
                 title: kPushNotificationsHeader,
                 rows: groups.map(row).toList(),
               ),
-            const _Note(),
+            if (!phoneArtboard) const _Note(),
           ],
         );
     }
@@ -253,6 +303,93 @@ class NotificationSettingsBody extends StatelessWidget {
     NotificationPrefsGroup.followers => Icons.person_add_alt,
     NotificationPrefsGroup.messages => Icons.mail_outline,
   };
+}
+
+class _DevicePermissionBanner extends StatelessWidget {
+  const _DevicePermissionBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final push = context.select<PushCubit?, PushState?>(
+      (cubit) => cubit?.state,
+    );
+    if (push == null ||
+        !push.supported ||
+        !push.permissionKnown ||
+        push.permission == PushPermission.granted) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final dark = SettingsPhoneStyle.isDark(context);
+    final ink = SettingsPhoneStyle.ink(context);
+    final canRequest = push.permission == PushPermission.notDetermined;
+    final optIn = context.read<PushOptInCubit?>();
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: dark
+            ? theme.colorScheme.surfaceContainerHigh
+            : AppPalette.warningSurfaceLight,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DzIcon(
+            DzIcons.bellOff,
+            size: 22,
+            strokeWidth: 2,
+            color: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Notifications are off in your device settings',
+                  style: SettingsPhoneStyle.title(context)
+                      .copyWith(fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Turn them on to hear about plan requests and replies.',
+                  style: SettingsPhoneStyle.subtitle(context).copyWith(
+                    fontSize: 13,
+                    color: dark
+                        ? theme.colorScheme.onSurfaceVariant
+                        : AppPalette.settingsSectionInk,
+                  ),
+                ),
+                if (canRequest) ...[
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      backgroundColor: ink,
+                      foregroundColor: SettingsPhoneStyle.background(context),
+                      textStyle: const TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: push.canPrompt
+                        ? (optIn?.turnOn ?? context.read<PushCubit>().enable)
+                        : null,
+                    child: const Text('Turn on'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Note extends StatelessWidget {

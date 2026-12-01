@@ -27,6 +27,20 @@ func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEve
 	})
 }
 
+func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {
+	n.slot.emit(ctx, notifications.Event{
+		Type: notifications.TypeMessageSync, ActorID: e.ActorUID, RecipientIDs: e.RecipientUIDs,
+		ConversationID: e.ConversationID, At: e.At,
+	})
+}
+
+func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.MessageEvent) {
+	n.slot.emit(ctx, notifications.Event{
+		Type: notifications.TypeMessageRead, ActorID: e.ActorUID, RecipientIDs: []string{e.RecipientUID},
+		ConversationID: e.ConversationID, At: e.At,
+	})
+}
+
 // postShareCheck implements messaging.PostShareCheck over posts.Engagement (shares design D3): the GetPost rules
 // (Viewable; a REPOST id is checked on itself and on its original), then the card's rule on the original (ViewableMany:
 // a block either way, so a caller who blocked the author, or a QUOTE's embedded author, gets the same NOT_FOUND as for

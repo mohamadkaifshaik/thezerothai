@@ -58,15 +58,15 @@ void main() {
       });
     });
 
-    test('false overrides pushRegistered: 15 s', () {
+    test('false overrides pushRegistered: adaptive burst (4 s)', () {
       fakeAsync((async) {
         final h = _Harness(
           async,
           pushRegistered: true,
           pushCoverage: () => false,
         )..poller.start();
-        h.elapse(const Duration(seconds: 50));
-        expect(h.pulls.map((d) => d.inSeconds), [15, 30, 45]);
+        h.elapse(const Duration(seconds: 13));
+        expect(h.pulls.map((d) => d.inSeconds), [4, 8, 12]);
         h.poller.dispose();
       });
     });
@@ -80,9 +80,9 @@ void main() {
 
         covered = false;
         h.elapse(const Duration(seconds: 50));
-        // The wait armed at 30 s used the old answer (60 s); the next ones
-        // follow the new one.
-        expect(h.pulls.map((d) => d.inSeconds), [30, 60, 75]);
+        // The wait armed at 30 s used the old answer (60 s); at 60 s idle is
+        // in the cool window (30–90 s => 10 s), so pulls happen at 70 and 80.
+        expect(h.pulls.map((d) => d.inSeconds), [30, 60, 70, 80]);
         h.poller.dispose();
       });
     });
@@ -97,27 +97,49 @@ void main() {
     });
   });
 
-  test('schedule is 15 s while hot, 45 s while warm, then stops at 5 min', () {
-    fakeAsync((async) {
-      final h = _Harness(async)..poller.start();
-      h.elapse(const Duration(minutes: 10));
-      final secs = h.pulls.map((d) => d.inSeconds).toList();
-      expect(secs, [15, 30, 45, 60, 75, 90, 105, 120, 165, 210, 255]);
-      expect(h.poller.isRunning, isFalse);
-      h.poller.dispose();
-    });
-  });
+  test(
+    'adaptive burst schedule: 4 s (0-30 s), 10 s (30-90 s), 30 s (90-180 s), 60 s (180-300 s), then stops at 5 min',
+    () {
+      fakeAsync((async) {
+        final h = _Harness(async)..poller.start();
+        h.elapse(const Duration(minutes: 10));
+        final secs = h.pulls.map((d) => d.inSeconds).toList();
+        expect(secs, [
+          4,
+          8,
+          12,
+          16,
+          20,
+          24,
+          28,
+          32,
+          42,
+          52,
+          62,
+          72,
+          82,
+          92,
+          122,
+          152,
+          182,
+          242,
+        ]);
+        expect(h.poller.isRunning, isFalse);
+        h.poller.dispose();
+      });
+    },
+  );
 
-  test('a new message keeps the thread hot and defers the stop', () {
+  test('a new message resets to burst cadence (4 s) and defers the stop', () {
     fakeAsync((async) {
       final h = _Harness(async);
       var n = 0;
-      h.nextResult = () => PollResult(newMessages: ++n == 8); // at 120 s
+      h.nextResult = () => PollResult(newMessages: ++n == 8); // at 32 s
       h.poller.start();
-      h.elapse(const Duration(seconds: 120));
+      h.elapse(const Duration(seconds: 32));
       expect(h.pulls.length, 8);
-      h.elapse(const Duration(seconds: 16));
-      expect(h.pulls.last.inSeconds, 135); // still 15 s apart
+      h.elapse(const Duration(seconds: 5));
+      expect(h.pulls.last.inSeconds, 36); // back to 4 s burst
       h.poller.dispose();
     });
   });
@@ -184,11 +206,11 @@ void main() {
           retryAfter: Duration(minutes: 1),
         );
         h.poller.start();
-        h.elapse(const Duration(seconds: 15));
+        h.elapse(const Duration(seconds: 4));
         expect(h.pulls, hasLength(1));
         expect(h.hold.check(), isNotNull);
         h.elapse(const Duration(seconds: 59));
-        expect(h.pulls, hasLength(1)); // held until 75 s
+        expect(h.pulls, hasLength(1)); // held until 64 s
         h.nextResult = null;
         h.elapse(const Duration(seconds: 2));
         expect(h.pulls, hasLength(2));
@@ -200,15 +222,15 @@ void main() {
   test('a push or a resume pulls immediately', () {
     fakeAsync((async) {
       final h = _Harness(async)..poller.start();
-      h.elapse(const Duration(seconds: 5));
+      h.elapse(const Duration(seconds: 2));
       h.poller.onPush();
       h.async.flushMicrotasks();
-      expect(h.pulls, [const Duration(seconds: 5)]);
-      h.elapse(const Duration(seconds: 2));
+      expect(h.pulls, [const Duration(seconds: 2)]);
+      h.elapse(const Duration(seconds: 1));
       h.poller.setVisible(false);
       h.poller.setVisible(true);
       h.async.flushMicrotasks();
-      expect(h.pulls.last.inSeconds, 7);
+      expect(h.pulls.last.inSeconds, 3);
       expect(h.pulls, hasLength(2));
       h.poller.dispose();
     });
@@ -233,7 +255,7 @@ void main() {
       final before = h.pulls.length;
       h.poller.noteInput();
       expect(h.poller.isRunning, isTrue);
-      h.elapse(const Duration(seconds: 15));
+      h.elapse(const Duration(seconds: 4));
       expect(h.pulls.length, before + 1);
       h.poller.dispose();
     });
@@ -243,7 +265,7 @@ void main() {
     fakeAsync((async) {
       final h = _Harness(async)..poller.start();
       h.gate = Completer<PollResult>();
-      h.elapse(const Duration(seconds: 15));
+      h.elapse(const Duration(seconds: 4));
       expect(h.pulls, hasLength(1));
       h.poller.onPush();
       h.poller.onPush();
@@ -292,7 +314,7 @@ void main() {
         monotonic: () => async.elapsed,
         onError: (e, _) => errors.add(e),
       )..start();
-      async.elapse(const Duration(seconds: 31));
+      async.elapse(const Duration(seconds: 9));
       async.flushMicrotasks();
       expect(calls, 2);
       expect(errors, hasLength(2));

@@ -316,7 +316,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Audience:  notifAudience,
 		Prefs:     notifPrefs,
 		PushLimit: notifications.NewPushLimiter(int(cfg.RateLimit.NotificationPushesPerRecipientPerHour)),
-		// The push-only message type has its own bucket (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR, 20).
+		// The push-only message types have their own bucket (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR, 200).
 		MessagePushLimit: notifications.NewPushLimiter(cfg.Messaging.PushesPerRecipientPerHour),
 	})
 	switch cfg.NotificationsDelivery {

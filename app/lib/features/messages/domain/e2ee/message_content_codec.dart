@@ -12,12 +12,17 @@ const int _maxGroupDepth = 10001;
 const int _maxFieldNumber = 536870911; // 2^29 - 1
 const int _maxLength = 2147483647; // 2^31 - 1
 
-/// pb.MessageContent(text, sharedPostId, reportKey).writeToBuffer(). ArgumentError when reportKey is not 32 bytes or
-/// the result exceeds 4096 bytes. These exact bytes are encrypted, committed to and stored.
+/// pb.MessageContent(text, sharedPostId, reportKey, replyToMessageId, reaction, edit, delete).writeToBuffer().
+/// ArgumentError when reportKey is not 32 bytes or the result exceeds 4096 bytes.
+/// These exact bytes are encrypted, committed to and stored.
 Uint8List encodeMessageContent({
   required String text,
   String sharedPostId = '',
   required Uint8List reportKey,
+  String replyToMessageId = '',
+  pb.MessageReaction? reaction,
+  pb.MessageEdit? edit,
+  pb.MessageDelete? delete,
 }) {
   if (reportKey.length != kReportKeyBytes) {
     throw ArgumentError.value(
@@ -26,11 +31,16 @@ Uint8List encodeMessageContent({
       'must be $kReportKeyBytes bytes',
     );
   }
-  final bytes = pb.MessageContent(
+  final msg = pb.MessageContent(
     text: text,
     sharedPostId: sharedPostId,
     reportKey: reportKey,
-  ).writeToBuffer();
+    replyToMessageId: replyToMessageId,
+    reaction: reaction,
+    edit: edit,
+    delete: delete,
+  );
+  final bytes = msg.writeToBuffer();
   if (bytes.length > kMaxMessageContentBytes) {
     throw ArgumentError.value(
       bytes.length,
@@ -41,24 +51,61 @@ Uint8List encodeMessageContent({
   return bytes;
 }
 
+class DecodedReaction {
+  const DecodedReaction({
+    required this.targetMessageId,
+    required this.emoji,
+    this.remove = false,
+  });
+
+  final String targetMessageId;
+  final String emoji;
+  final bool remove;
+}
+
+class DecodedEdit {
+  const DecodedEdit({required this.targetMessageId, required this.newText});
+
+  final String targetMessageId;
+  final String newText;
+}
+
+class DecodedDelete {
+  const DecodedDelete({required this.targetMessageId});
+
+  final String targetMessageId;
+}
+
 class DecodedContent {
   const DecodedContent({
     required this.text,
     required this.sharedPostId,
     required this.reportKey,
     required this.wireOk,
+    this.replyToMessageId = '',
+    this.reaction,
+    this.edit,
+    this.delete,
   });
 
   const DecodedContent._malformed()
     : text = '',
       sharedPostId = '',
       reportKey = null,
-      wireOk = false;
+      wireOk = false,
+      replyToMessageId = '',
+      reaction = null,
+      edit = null,
+      delete = null;
 
   final String text;
   final String sharedPostId;
   final Uint8List? reportKey;
   final bool wireOk;
+  final String replyToMessageId;
+  final DecodedReaction? reaction;
+  final DecodedEdit? edit;
+  final DecodedDelete? delete;
 }
 
 class _Malformed implements Exception {
@@ -177,25 +224,130 @@ int _skipGroup(Uint8List b, int num, int pos) {
   return pos;
 }
 
+DecodedReaction? _decodeReaction(Uint8List b) {
+  Uint8List? target;
+  Uint8List? emoji;
+  var remove = false;
+  var pos = 0;
+  while (pos < b.length) {
+    final (num, type, next) = _readTag(b, pos);
+    pos = next;
+    if (type == 2 && (num == 1 || num == 2)) {
+      final (start, len) = _readLength(b, pos);
+      final value = Uint8List.fromList(b.sublist(start, start + len));
+      if (num == 1) {
+        target = value;
+      } else {
+        emoji = value;
+      }
+      pos = start + len;
+    } else if (type == 0 && num == 3) {
+      final v = _readVarint(b, pos);
+      remove = v.lo != 0 || v.hi != 0;
+      pos = v.next;
+    } else if (type == 3) {
+      pos = _skipGroup(b, num, pos);
+    } else if (type == 4) {
+      throw const _Malformed();
+    } else {
+      pos = _skipScalar(b, type, pos);
+    }
+  }
+  final targetId = target == null ? '' : goUtf8Lossy(target);
+  final emojiText = emoji == null ? '' : goUtf8Lossy(emoji);
+  if (targetId.isEmpty && emojiText.isEmpty && !remove) return null;
+  return DecodedReaction(
+    targetMessageId: targetId,
+    emoji: emojiText,
+    remove: remove,
+  );
+}
+
+DecodedEdit? _decodeEdit(Uint8List b) {
+  Uint8List? target;
+  Uint8List? newText;
+  var pos = 0;
+  while (pos < b.length) {
+    final (num, type, next) = _readTag(b, pos);
+    pos = next;
+    if (type == 2 && (num == 1 || num == 2)) {
+      final (start, len) = _readLength(b, pos);
+      final value = Uint8List.fromList(b.sublist(start, start + len));
+      if (num == 1) {
+        target = value;
+      } else {
+        newText = value;
+      }
+      pos = start + len;
+    } else if (type == 3) {
+      pos = _skipGroup(b, num, pos);
+    } else if (type == 4) {
+      throw const _Malformed();
+    } else {
+      pos = _skipScalar(b, type, pos);
+    }
+  }
+  final targetId = target == null ? '' : goUtf8Lossy(target);
+  final text = newText == null ? '' : goUtf8Lossy(newText);
+  if (targetId.isEmpty && text.isEmpty) return null;
+  return DecodedEdit(targetMessageId: targetId, newText: text);
+}
+
+DecodedDelete? _decodeDelete(Uint8List b) {
+  Uint8List? target;
+  var pos = 0;
+  while (pos < b.length) {
+    final (num, type, next) = _readTag(b, pos);
+    pos = next;
+    if (type == 2 && num == 1) {
+      final (start, len) = _readLength(b, pos);
+      target = Uint8List.fromList(b.sublist(start, start + len));
+      pos = start + len;
+    } else if (type == 3) {
+      pos = _skipGroup(b, num, pos);
+    } else if (type == 4) {
+      throw const _Malformed();
+    } else {
+      pos = _skipScalar(b, type, pos);
+    }
+  }
+  final targetId = target == null ? '' : goUtf8Lossy(target);
+  if (targetId.isEmpty) return null;
+  return DecodedDelete(targetMessageId: targetId);
+}
+
 /// Never throws (catches every Error and Exception). wireOk false => text and sharedPostId are '' and reportKey null.
 DecodedContent decodeMessageContentLenient(Uint8List bytes) {
   try {
     Uint8List? text;
     Uint8List? shared;
     Uint8List? key;
+    Uint8List? replyTo;
+    Uint8List? reactionBytes;
+    Uint8List? editBytes;
+    Uint8List? deleteBytes;
     var pos = 0;
     while (pos < bytes.length) {
       final (num, type, next) = _readTag(bytes, pos);
       pos = next;
-      if (type == 2 && (num == 1 || num == 2 || num == 3)) {
+      if (type == 2 && (num >= 1 && num <= 7)) {
         final (start, len) = _readLength(bytes, pos);
         final value = Uint8List.fromList(bytes.sublist(start, start + len));
-        if (num == 1) {
-          text = value;
-        } else if (num == 2) {
-          shared = value;
-        } else {
-          key = value;
+        switch (num) {
+          case 1:
+            text = value;
+          case 2:
+            shared = value;
+          case 3:
+            key = value;
+          case 4:
+            replyTo = value;
+          case 5:
+            reactionBytes = value;
+          case 6:
+            editBytes = value;
+          case 7:
+            deleteBytes = value;
         }
         pos = start + len;
       } else if (type == 3) {
@@ -211,6 +363,10 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
       sharedPostId: shared == null ? '' : goUtf8Lossy(shared),
       reportKey: key,
       wireOk: true,
+      replyToMessageId: replyTo == null ? '' : goUtf8Lossy(replyTo),
+      reaction: reactionBytes == null ? null : _decodeReaction(reactionBytes),
+      edit: editBytes == null ? null : _decodeEdit(editBytes),
+      delete: deleteBytes == null ? null : _decodeDelete(deleteBytes),
     );
   } catch (_) {
     return const DecodedContent._malformed();

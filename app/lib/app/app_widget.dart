@@ -76,6 +76,7 @@ import '../features/messages/domain/e2ee/encryption_device.dart';
 import '../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/messages/presentation/bloc/conversations_session.dart';
+import '../features/messages/presentation/widgets/foreground_message_banner.dart';
 import '../features/messages/presentation/e2ee/encryption_status.dart';
 import '../features/settings/presentation/reset_encryption_screen.dart'
     show ResetEncryptionHolder;
@@ -634,7 +635,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         _lastUnread = 0;
         _lastUnreadConversations = 0;
       })
-      ..register('push', () => unawaited(widget.pushCubit.stop()))
+      ..register('push', () {
+        _foregroundMessageBanner.value = null;
+        unawaited(widget.pushCubit.stop());
+      })
       // Encryption (fix round D): what the previous account's session left in
       // memory, so the next one starts clean. The device's "unavailable for
       // long", the reset run's unseen outcome and the status's dismissals.
@@ -780,11 +784,17 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     widget.unreadBadgeCubit.increment();
   }
 
+  final ValueNotifier<ForegroundMessageAlert?> _foregroundMessageBanner =
+      ValueNotifier<ForegroundMessageAlert?>(null);
+  int _foregroundBannerSeq = 0;
+
   /// A direct-message push arrived in the foreground: the Messages
   /// badge counts the conversation unless that thread is open (it polls
   /// instead), a request (requests never count, D10) or one the cached Inbox
   /// row already shows unread (the seed or the last Inbox load counted it).
-  /// Reads the local cache only (0 extra reads). Never the notifications badge.
+  /// Also shows a tappable top banner when the user is viewing another screen
+  /// or another conversation. Reads the local cache only (0 extra reads).
+  /// Never the notifications badge.
   Future<void> _onMessagePush(String conversationId) async {
     if (!widget.onboardingBloc.state.enabledFeatures.contains(
       kFeatureMessaging,
@@ -806,6 +816,16 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       conversationId,
       cachedUnread: cached != null && cached.unreadCount > 0,
     );
+    if (!_messagesBadge.isOpen(conversationId)) {
+      final senderName = cached != null && cached.hasPeer()
+          ? cached.peer.displayName
+          : '';
+      _foregroundMessageBanner.value = ForegroundMessageAlert(
+        conversationId: conversationId,
+        id: ++_foregroundBannerSeq,
+        senderName: senderName,
+      );
+    }
   }
 
   void _onOnboarding(OnboardingState state) {
@@ -928,6 +948,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _textSize.close();
     _dataUsage.close();
     _undoSend.close();
+    _foregroundMessageBanner.dispose();
     if (widget.networkTypeService == null) _networkType.dispose();
     if (widget.ownPrivacyStore == null) _ownPrivacy.dispose();
     _pushOptIn.close();
@@ -1104,8 +1125,21 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                         child: AppTextSizeScope(
                           child: _PausedOverlay(
                             // Same tree at every width and flag state.
-                            child: TabletRouteSnackBars(
-                              child: child ?? const SizedBox.shrink(),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                TabletRouteSnackBars(
+                                  child: child ?? const SizedBox.shrink(),
+                                ),
+                                ForegroundMessageBanner(
+                                  alert: _foregroundMessageBanner,
+                                  onOpen: (convId) => _appRouter.router.push(
+                                    AppRouter.messagePath(convId),
+                                  ),
+                                  onDismiss: () =>
+                                      _foregroundMessageBanner.value = null,
+                                ),
+                              ],
                             ),
                           ),
                         ),

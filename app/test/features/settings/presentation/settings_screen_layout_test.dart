@@ -1,4 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/icons/dz_icon.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -633,10 +635,12 @@ void main() {
       find.widgetWithText(OutlinedButton, 'Log out'),
     );
     expect(logout.style?.foregroundColor?.resolve({}), error);
-    final icon = tester.widget<Icon>(
+    final icon = tester.widget<DzIcon>(
       find.descendant(
         of: find.widgetWithText(InkWell, 'Delete account'),
-        matching: find.byIcon(Icons.delete_forever_outlined),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is DzIcon && widget.data == DzIcons.trash,
+        ),
       ),
     );
     expect(icon.color, error);

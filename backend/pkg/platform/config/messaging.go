@@ -12,8 +12,8 @@ type MessagingConfig struct {
 	// RequestMaxUnanswered is the most messages a sender may leave unanswered in a REQUEST conversation
 	// (MESSAGES_REQUEST_MAX_UNANSWERED, default 3), enforced exactly in the send transaction.
 	RequestMaxUnanswered int
-	// PushesPerRecipientPerHour caps message pushes to one recipient (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR, default 20;
-	// per instance, 60/h with 3). Messages are still stored; only the FCM send is skipped.
+	// PushesPerRecipientPerHour caps message pushes to one recipient (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR, default 200;
+	// per instance, 600/h with 3). Messages are still stored; only the FCM send is skipped.
 	PushesPerRecipientPerHour int
 	// ConversationCacheEntries is the size of the per-instance conversation cache (CACHE_MESSAGING_CONVERSATION_ENTRIES,
 	// default 5,000).
@@ -26,7 +26,7 @@ func loadMessaging() (MessagingConfig, error) {
 	err := loadPositiveInts([]positiveInt{
 		{&c.NewAccountSendsPerDay, "MESSAGES_NEW_ACCOUNT_SENDS_PER_DAY", 50},
 		{&c.RequestMaxUnanswered, "MESSAGES_REQUEST_MAX_UNANSWERED", 3},
-		{&c.PushesPerRecipientPerHour, "MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR", 20},
+		{&c.PushesPerRecipientPerHour, "MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR", 200},
 		{&c.ConversationCacheEntries, "CACHE_MESSAGING_CONVERSATION_ENTRIES", 5000},
 	})
 	return c, err

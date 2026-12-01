@@ -16,17 +16,24 @@ import java.io.OutputStream
 
 class MainActivity : FlutterFragmentActivity() {
     private var vaultKeyChannel: VaultKeyChannel? = null
+    private var messageNotificationChannel: MessageNotificationChannel? = null
     private var galleryChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createSocialChannel()
+        createMessagesChannel()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine) // registers the plugins
         vaultKeyChannel?.dispose()
         vaultKeyChannel = VaultKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        messageNotificationChannel?.dispose()
+        messageNotificationChannel = MessageNotificationChannel(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
         galleryChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "dzeroth/photo_gallery",
@@ -79,6 +86,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         vaultKeyChannel?.dispose()
         vaultKeyChannel = null
+        messageNotificationChannel?.dispose()
+        messageNotificationChannel = null
         galleryChannel?.setMethodCallHandler(null)
         galleryChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -128,6 +137,23 @@ class MainActivity : FlutterFragmentActivity() {
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = "Follows, replies, likes, mentions and reposts"
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    /**
+     * High-importance channel for direct-message pushes (fcm.go ChannelID "messages").
+     * Separate from "social" so messages get heads-up alerts and sound immediately.
+     */
+    private fun createMessagesChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            "messages",
+            "Messages",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Direct messages"
         }
         manager.createNotificationChannel(channel)
     }

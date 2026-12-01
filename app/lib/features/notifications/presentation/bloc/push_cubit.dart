@@ -128,12 +128,14 @@ class PushCubit extends Cubit<PushState> {
   void Function(String conversationId)? onMessagePush;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
-  /// Android with a registered device: the server pushes each message, so a
-  /// visible thread may poll at the slower hot interval.
-  /// iOS gets no message push yet.
+  /// Any registered platform (Android, iOS, Web): the server pushes each
+  /// message at high priority, so a visible thread may poll at the slower hot
+  /// interval while relying on instant FCM nudges.
   bool get pushCoversThreads =>
       state.registered &&
-      _messaging.platform == DevicePlatform.DEVICE_PLATFORM_ANDROID;
+      (_messaging.platform == DevicePlatform.DEVICE_PLATFORM_ANDROID ||
+          _messaging.platform == DevicePlatform.DEVICE_PLATFORM_IOS ||
+          _messaging.platform == DevicePlatform.DEVICE_PLATFORM_WEB);
 
   final List<StreamSubscription<Object?>> _subs = [];
   bool _started = false;
@@ -206,11 +208,16 @@ class PushCubit extends Cubit<PushState> {
 
   void _onForegroundMessage(PushMessage message) {
     if (isClosed) return;
-    if (message.isMessage) {
-      // A direct message: its own badge and its own nudge. A push
-      // without a well-formed conversation id names nothing; drop it.
+    if (message.isMessagingNudge) {
+      // A direct message or silent sync/read nudge: its own nudge stream. A
+      // push without a well-formed conversation id names nothing; drop it.
       if (message.location == null) return;
-      onMessagePush?.call(message.conversationId);
+      // Only a real new message bumps the Messages unread badge; silent
+      // commit/welcome/read nudges wake the thread/MLS sync without touching
+      // the badge.
+      if (message.isMessage) {
+        onMessagePush?.call(message.conversationId);
+      }
       emit(
         state.copyWith(
           messagePushes: state.messagePushes + 1,

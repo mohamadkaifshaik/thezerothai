@@ -118,15 +118,18 @@ class DevicePlatform extends $pb.ProtobufEnum {
       DevicePlatform._(1, _omitEnumNames ? '' : 'DEVICE_PLATFORM_IOS');
   static const DevicePlatform DEVICE_PLATFORM_ANDROID =
       DevicePlatform._(2, _omitEnumNames ? '' : 'DEVICE_PLATFORM_ANDROID');
+  static const DevicePlatform DEVICE_PLATFORM_WEB =
+      DevicePlatform._(3, _omitEnumNames ? '' : 'DEVICE_PLATFORM_WEB');
 
   static const $core.List<DevicePlatform> values = <DevicePlatform>[
     DEVICE_PLATFORM_UNSPECIFIED,
     DEVICE_PLATFORM_IOS,
     DEVICE_PLATFORM_ANDROID,
+    DEVICE_PLATFORM_WEB,
   ];
 
   static final $core.List<DevicePlatform?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static DevicePlatform? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

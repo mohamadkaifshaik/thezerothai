@@ -164,19 +164,21 @@ pub fn process(
                 return Err(evicted());
             }
             let epoch = group.epoch().as_u64();
-            if wire_epoch != epoch {
+            if wire_epoch > epoch {
                 return Err(MlsError::new(
                     ErrorCode::WrongEpoch,
-                    if wire_epoch < epoch {
-                        "message is from an earlier epoch"
-                    } else {
-                        "message is from a later epoch"
-                    },
+                    "message is from a later epoch",
+                ));
+            }
+            if epoch - wire_epoch > crate::group::MAX_PAST_EPOCHS as u64 {
+                return Err(MlsError::new(
+                    ErrorCode::WrongEpoch,
+                    "message is from an earlier epoch",
                 ));
             }
             let processed = group
                 .process_message(provider, message)
-                .map_err(map_process_error)?;
+                .map_err(|e| map_process_error(e, wire_epoch < epoch))?;
             let sender_device_id = processed.credential().serialized_content().to_vec();
             let sender = processed.sender().clone();
             match processed.into_content() {
@@ -367,7 +369,7 @@ fn evicted() -> MlsError {
 
 /// Maps OpenMLS processing failures to stable codes. The epoch and eviction checks in [`process`] run first, so the
 /// epoch and eviction arms here are backstops.
-fn map_process_error<E>(e: ProcessMessageError<E>) -> MlsError {
+fn map_process_error<E>(e: ProcessMessageError<E>, past_epoch: bool) -> MlsError {
     match e {
         ProcessMessageError::LibraryError(_) | ProcessMessageError::StorageError(_) => {
             MlsError::internal("processing the message failed")
@@ -382,6 +384,10 @@ fn map_process_error<E>(e: ProcessMessageError<E>) -> MlsError {
             )) => MlsError::new(
                 ErrorCode::Duplicate,
                 "message generation was already consumed",
+            ),
+            ValidationError::UnableToDecrypt(_) if past_epoch => MlsError::new(
+                ErrorCode::WrongEpoch,
+                "message is from an unavailable past epoch",
             ),
             ValidationError::LibraryError(_) => MlsError::internal("processing the message failed"),
             _ => MlsError::bad_input("message failed validation"),

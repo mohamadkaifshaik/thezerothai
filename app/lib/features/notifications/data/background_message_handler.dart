@@ -1,0 +1,81 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../messages/domain/conversation_id.dart';
+import 'local_message_notifier.dart';
+import 'push_messaging.dart';
+
+/// Decrypted sender name and preview text resolved locally for a background
+/// direct-message push. Never logged.
+@immutable
+class DecryptedPushPreview {
+  const DecryptedPushPreview({
+    this.senderName = '',
+    this.preview = '',
+    this.timestampMs,
+  });
+
+  final String senderName;
+  final String preview;
+  final int? timestampMs;
+}
+
+/// Top-level FCM background message handler registered via
+/// `FirebaseMessaging.onBackgroundMessage`.
+///
+/// On Android, `TypeMessage` pushes arrive data-only (`Notification == null`)
+/// so this isolate wakes to resolve sender/preview from the local vault and
+/// post a native `MessagingStyle` notification with per-chat stacking,
+/// Mark-as-Read, and Inline-Reply actions. Silent `message_sync` and
+/// `message_read` nudges never display a banner.
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (_) {
+    // Firebase may already be initialized or unavailable in test/emulator runs.
+  }
+  await handleBackgroundMessageData(
+    message.data,
+    notifier: const MethodChannelLocalMessageNotifier(),
+  );
+}
+
+/// Pure, testable core of [firebaseMessagingBackgroundHandler].
+///
+/// - Drops non-`message` pushes (including silent `message_sync` / `message_read`)
+///   and malformed conversation IDs.
+/// - Invokes [decryptPreview] with a bounded [timeout] so a locked or slow
+///   vault never blocks notification delivery; falls back to generic copy
+///   ("New message") on timeout or error.
+Future<void> handleBackgroundMessageData(
+  Map<String, dynamic> data, {
+  required LocalMessageNotifier notifier,
+  Future<DecryptedPushPreview?> Function(String conversationId)? decryptPreview,
+  Duration timeout = const Duration(seconds: 6),
+}) async {
+  final msg = PushMessage.fromData(data);
+  // Only visible direct-message pushes show an OS notification.
+  if (!msg.isMessage) return;
+  if (!isConversationId(msg.conversationId)) return;
+
+  DecryptedPushPreview? resolved;
+  if (decryptPreview != null) {
+    try {
+      resolved = await decryptPreview(msg.conversationId).timeout(timeout);
+    } catch (_) {
+      resolved = null;
+    }
+  }
+  await notifier.showMessage(
+    conversationId: msg.conversationId,
+    senderName: resolved?.senderName ?? '',
+    preview: resolved?.preview ?? '',
+    timestampMs: resolved?.timestampMs,
+  );
+}

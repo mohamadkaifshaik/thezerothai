@@ -171,6 +171,15 @@ StreamSubscription<PushState> forwardMessagePushes({
   });
 }
 
+/// Triggers [onReconnect] whenever connectivity transitions back online, so
+/// queued encrypted outbox messages drain automatically without manual retry.
+StreamSubscription<bool> forwardConnectivityReconnect({
+  required Stream<bool> onlineChanges,
+  required void Function() onReconnect,
+}) => onlineChanges.listen((online) {
+  if (online) onReconnect();
+});
+
 /// Plan 5a Task 13 (gate item 9): `public_ids` is KNOWN off for the
 /// signed-in account: a ready state whose flags this session's GetMe
 /// answered, without the flag. Not answered yet is not off. The "known"
