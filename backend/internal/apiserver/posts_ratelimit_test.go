@@ -30,7 +30,7 @@ func TestPostsBuckets_AreWiredAtTheADR0010Rates(t *testing.T) {
 		proc string
 		n    int
 	}{
-		{"home timeline 6/min", timelinev1connect.TimelineServiceGetHomeTimelineProcedure, 6},
+		{"home timeline 15/min", timelinev1connect.TimelineServiceGetHomeTimelineProcedure, 15},
 		{"user timeline 30/min", timelinev1connect.TimelineServiceGetUserTimelineProcedure, 30},
 		{"create post 10/min", postsv1connect.PostServiceCreatePostProcedure, 10},
 		{"delete post 20/min", postsv1connect.PostServiceDeletePostProcedure, 20},

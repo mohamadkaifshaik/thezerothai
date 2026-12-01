@@ -47,17 +47,39 @@ class PostsRepository {
   final RateLimitHold _hold;
 
   final StreamController<String> _removed = StreamController.broadcast();
+  final StreamController<String> _replied = StreamController.broadcast();
 
   /// Ids of posts that left every cached feed (deleted by the caller, or
   /// NOT_FOUND on open). A screen that is still mounted under another one
   /// (Home under a profile or a post) hides them at once, with no refetch.
   Stream<String> get removedPosts => _removed.stream;
 
+  /// Parent post ids that received a newly published reply in this session so
+  /// every mounted card increments its reply count without a feed refresh.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate.
+  Stream<String>? get repliedPostIds => _replied.stream;
+
   /// Whether the posts sub-feature [name] (`replies`, `quotes`, `media`) is
   /// usable right now (the coarse flag is on and no FEATURE_DISABLED answer
   /// has hidden it). Lets the composer skip uploads a CreatePost would
   /// refuse.
   bool subFeatureEnabled(String name) => _gate.subFeatureEnabled(name);
+
+  /// Lightweight cache-first batch fetch of live counters for up to 30 posts.
+  /// Returns an empty list when [postIds] is empty or while rate-limited.
+  Future<List<pb.PostCounters>> getPostCounters(List<String> postIds) async {
+    if (postIds.isEmpty) return const [];
+    if (_hold.check() != null) return const [];
+    final unique = postIds.where((id) => id.isNotEmpty).toSet().take(30).toList();
+    if (unique.isEmpty) return const [];
+    final response = await _gate.run(
+      () => _apiClient.posts.getPostCounters(
+        pb.GetPostCountersRequest(postIds: unique),
+      ),
+    );
+    return response.counters;
+  }
 
   /// Creates a post. [idempotencyKey] must be reused when retrying the same
   /// post (the server replays the stored result). [replyPolicy] stays
@@ -119,7 +141,10 @@ class PostsRepository {
     final authorId = view.post.author.userId;
     // Replies never appear in Home or the Posts tab; skip until a replies
     // slice decides how to show them.
-    if (view.post.replyToPostId.isNotEmpty) return view;
+    if (view.post.replyToPostId.isNotEmpty) {
+      if (!_replied.isClosed) _replied.add(view.post.replyToPostId);
+      return view;
+    }
     await _store.insertOwnPost(
       view,
       session: session,

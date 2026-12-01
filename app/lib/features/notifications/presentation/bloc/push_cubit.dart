@@ -123,6 +123,10 @@ class PushCubit extends Cubit<PushState> {
   /// knows whether the notifications list is already open.
   VoidCallback? onForeground;
 
+  /// Called with the foreground social [PushMessage] so `AppWidget` can show
+  /// an in-app activity banner with deep-link navigation.
+  void Function(PushMessage message)? onSocialPush;
+
   /// Called with the conversation id for a foreground direct-message push (the
   /// Messages badge). Set by `AppWidget`.
   void Function(String conversationId)? onMessagePush;
@@ -227,6 +231,7 @@ class PushCubit extends Cubit<PushState> {
       return;
     }
     onForeground?.call();
+    onSocialPush?.call(message);
     emit(state.copyWith(received: state.received + 1));
   }
 

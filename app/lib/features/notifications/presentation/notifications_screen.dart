@@ -322,7 +322,7 @@ class _NotificationsViewState extends State<_NotificationsView>
         BlocListener<PushCubit, PushState>(
           // An FCM nudge while the screen is open: one throttled refresh.
           listenWhen: (a, b) => b.received > a.received,
-          listener: (context, _) => unawaited(cubit.refreshIfStale()),
+          listener: (context, _) => cubit.refreshOnPush(),
         ),
         BlocListener<NotificationsCubit, NotificationsState>(
           // F14 (`graph` on): once a page has landed, one batched ask for

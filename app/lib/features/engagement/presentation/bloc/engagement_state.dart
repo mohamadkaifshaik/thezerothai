@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import '../../domain/engagement_entry.dart';
 
 /// Which action failed (picks the wording of the snackbar). `bookmark` /
@@ -31,17 +32,35 @@ class EngagementFailure {
 /// codegen), like `TimelineState`.
 @immutable
 class EngagementState {
-  const EngagementState({this.entries = const {}, this.failure});
+  const EngagementState({
+    this.entries = const {},
+    this.replyDeltas = const {},
+    this.liveCounters = const {},
+    this.failure,
+  });
 
   final Map<String, EngagementEntry> entries;
+
+  /// Per-post reply-count adjustments applied this session before the
+  /// underlying feed refreshes with authoritative server counts.
+  final Map<String, int> replyDeltas;
+
+  /// Latest server-confirmed counters fetched via `GetPostCounters`, keyed by
+  /// post id. Applied onto non-busy cards so counts stay fresh without full
+  /// timeline refetches.
+  final Map<String, posts_pb.PostCounters> liveCounters;
   final EngagementFailure? failure;
 
   EngagementState copyWith({
     Map<String, EngagementEntry>? entries,
+    Map<String, int>? replyDeltas,
+    Map<String, posts_pb.PostCounters>? liveCounters,
     EngagementFailure? failure,
     bool clearFailure = false,
   }) => EngagementState(
     entries: entries ?? this.entries,
+    replyDeltas: replyDeltas ?? this.replyDeltas,
+    liveCounters: liveCounters ?? this.liveCounters,
     failure: clearFailure ? null : (failure ?? this.failure),
   );
 }

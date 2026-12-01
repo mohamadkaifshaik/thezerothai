@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -37,10 +39,17 @@ class RelationshipCubit extends Cubit<RelationshipState> {
     Uuid? uuid,
   }) : _graphRepository = graphRepository,
        _uuid = uuid ?? const Uuid(),
-       super(RelationshipState(relationship: initial));
+       super(RelationshipState(relationship: initial)) {
+    _changesSub = relationshipChangesOf(_graphRepository)?.listen((change) {
+      if (isClosed || change.userId != userId || state.isUpdating) return;
+      if (state.relationship == change.relationship) return;
+      emit(state.copyWith(relationship: change.relationship, error: null));
+    });
+  }
 
   final GraphRepository _graphRepository;
   final String userId;
+  StreamSubscription<RelationshipChange>? _changesSub;
 
   /// The target is a protected account (`Profile.is_private`): Follow shows
   /// REQUESTED at once instead of FOLLOWING. Lists cannot know it (the row has
@@ -150,5 +159,11 @@ class RelationshipCubit extends Cubit<RelationshipState> {
         ),
       );
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _changesSub?.cancel();
+    return super.close();
   }
 }

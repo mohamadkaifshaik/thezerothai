@@ -10,6 +10,8 @@ import '../../../core/widgets/home_retap_signal.dart';
 import '../../../core/widgets/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../communities/data/communities_repository.dart';
+import '../../engagement/presentation/bloc/engagement_cubit.dart';
+import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/widgets/who_to_follow_card.dart';
 import '../../lists/data/home_tabs_repository.dart';
 import '../../lists/data/lists_repository.dart';
@@ -123,12 +125,30 @@ class _FollowingFeed extends StatelessWidget {
         isFeatureEnabled(context, kFeatureUiShell);
     final referenceStyle = HomeTopBar.useReference(context);
     return BlocProvider<TimelineCubit>(
-      create: (context) => TimelineCubit(
-        feed: const FeedKey.home(),
-        timeline: context.read<TimelineRepository>(),
-        posts: context.read<PostsRepository>(),
-        viewerUserId: viewerUserId,
-      )..load(),
+      create: (context) {
+        GraphRepository? graphRepo;
+        try {
+          graphRepo = context.read<GraphRepository>();
+        } on Object {
+          graphRepo = null;
+        }
+        EngagementCubit? engagementCubit;
+        try {
+          engagementCubit = context.read<EngagementCubit>();
+        } on Object {
+          engagementCubit = null;
+        }
+        return TimelineCubit(
+          feed: const FeedKey.home(),
+          timeline: context.read<TimelineRepository>(),
+          posts: context.read<PostsRepository>(),
+          viewerUserId: viewerUserId,
+          engagement: engagementCubit,
+          relationshipChanges: graphRepo == null
+              ? null
+              : relationshipChangesOf(graphRepo),
+        )..load();
+      },
       child: MultiBlocListener(
         listeners: [
           BlocListener<PendingPostsCubit, List<PendingPost>>(

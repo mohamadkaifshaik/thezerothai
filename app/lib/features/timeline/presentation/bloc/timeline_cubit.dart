@@ -9,6 +9,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import '../../../engagement/domain/engagement_entry.dart';
 import '../../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../../engagement/presentation/bloc/engagement_state.dart';
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../../posts/data/posts_repository.dart';
 import '../../data/timeline_repository.dart';
 import '../../data/timeline_store.dart';
@@ -48,10 +49,12 @@ class TimelineCubit extends Cubit<TimelineState> {
     this.viewerUserId,
     this.onPostDeleted,
     EngagementCubit? engagement,
+    Stream<RelationshipChange>? relationshipChanges,
     Uuid? uuid,
   }) : _feed = feed,
        _timeline = timeline,
        _posts = posts,
+       _engagement = engagement,
        _uuid = uuid ?? const Uuid(),
        super(const TimelineState()) {
     _removedSub = _posts.removedPosts.listen((postId) {
@@ -59,11 +62,20 @@ class TimelineCubit extends Cubit<TimelineState> {
       _emitVisible();
     });
     _engagementSub = engagement?.stream.listen(_onEngagement);
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      if (change.relationship.blocking || change.relationship.muting) {
+        hideAuthor(change.userId);
+      } else {
+        restoreAuthor(change.userId);
+      }
+    });
   }
 
   final FeedKey _feed;
   final TimelineRepository _timeline;
   final PostsRepository _posts;
+  final EngagementCubit? _engagement;
   final Uuid _uuid;
 
   /// The signed-in user: their own posts are never held behind the pill. It
@@ -77,6 +89,7 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   late final StreamSubscription<String> _removedSub;
   StreamSubscription<EngagementState>? _engagementSub;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
 
   TimelineSnapshot _snapshot = const TimelineSnapshot();
   // Only feeds subscribed to engagement build this index. The viewer can
@@ -151,6 +164,7 @@ class TimelineCubit extends Cubit<TimelineState> {
       final snapshot = await _timeline.refresh(_feed);
       if (isClosed) return;
       if (userInitiated) _held.clear();
+      _engagement?.clearReplyDeltasFor(_postIds(snapshot));
       _apply(snapshot, holdNew: !userInitiated && hadPosts);
       emit(
         state.copyWith(
@@ -502,6 +516,7 @@ class TimelineCubit extends Cubit<TimelineState> {
   Future<void> close() async {
     await _removedSub.cancel();
     await _engagementSub?.cancel();
+    await _relationshipSub?.cancel();
     return super.close();
   }
 }

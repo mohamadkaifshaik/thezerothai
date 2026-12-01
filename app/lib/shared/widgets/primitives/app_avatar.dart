@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../media/media_cache_key.dart';
 
 /// The avatar size presets (ADR-0033); diameters come from [AppSize].
 enum AppAvatarSize {
@@ -190,7 +191,10 @@ class _AppAvatarState extends State<AppAvatar> {
           )
         : showNetwork
         ? ResizeImage(
-            CachedNetworkImageProvider(url),
+            CachedNetworkImageProvider(
+              url,
+              cacheKey: stableMediaCacheKey(url),
+            ),
             width: pixels,
             height: pixels,
             policy: ResizeImagePolicy.fit,

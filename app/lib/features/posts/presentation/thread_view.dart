@@ -1,9 +1,52 @@
 part of 'thread_screen.dart';
 
-class _ThreadView extends StatelessWidget {
+class _ThreadView extends StatefulWidget {
   const _ThreadView({required this.fallbackBuilder});
 
   final WidgetBuilder fallbackBuilder;
+
+  @override
+  State<_ThreadView> createState() => _ThreadViewState();
+}
+
+class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
+  late final LiveThreadPoller _poller;
+  StreamSubscription<PushState>? _pushSub;
+  int _lastPushReceived = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _poller = LiveThreadPoller(
+      onPoll: () => context.read<ThreadCubit>().silentRefresh(),
+    )..setVisible(true);
+    try {
+      final push = context.read<PushCubit>();
+      _lastPushReceived = push.state.received;
+      _pushSub = push.stream.listen((state) {
+        if (state.received > _lastPushReceived) {
+          _lastPushReceived = state.received;
+          _poller.onPush();
+        }
+      });
+    } on Object {
+      // Standalone widget tests may mount ThreadScreen without PushCubit.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _poller.setVisible(state == AppLifecycleState.resumed);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_pushSub?.cancel());
+    _poller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +92,7 @@ class _ThreadView extends StatelessWidget {
             final created = state.created;
             if (state.status == ComposerStatus.posted && created != null) {
               thread.replyPosted(created);
+              _poller.onReplyPosted();
               // Cleared here, where it is always mounted, so a sent reply
               // never comes back as a draft (the field clears itself).
               context.read<ComposerCubit>().textChanged('');
@@ -84,7 +128,7 @@ class _ThreadView extends StatelessWidget {
         buildWhen: (before, after) => before.status != after.status,
         builder: (context, state) {
           if (state.status == ThreadStatus.disabled) {
-            return fallbackBuilder(context);
+            return widget.fallbackBuilder(context);
           }
           // The header lists the posts of a self-thread; it follows the
           // loaded chain, not only the status.

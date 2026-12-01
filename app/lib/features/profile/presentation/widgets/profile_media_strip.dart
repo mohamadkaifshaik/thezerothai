@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/context_pane.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
+import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
 import '../../../media/domain/media_feature_flag.dart' show kMaxPostImages;
 import '../../../media/domain/processed_image.dart' show kGifContentType;
@@ -247,6 +248,7 @@ class _MediaTile extends StatelessWidget {
                       .ceil();
               return CachedNetworkImage(
                 imageUrl: media.thumbUrl,
+                cacheKey: stableMediaCacheKey(media.thumbUrl),
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,

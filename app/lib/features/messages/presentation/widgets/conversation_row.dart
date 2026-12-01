@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_badge.dart' show AppUnreadDot;
+import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/encrypted_messaging.dart'
     show ConversationPreview, PreviewKind;
 import '../e2ee/encryption_copy.dart';
@@ -146,7 +147,10 @@ class ConversationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final peer = conversation.peer;
+    final peer = applyUserSummaryOverlay(
+      conversation.peer,
+      watchUserSummary(context, conversation.peer.userId),
+    );
     // FU1 review nit (#1133): a peer with no handle (a deleted or inactive
     // account) never reads as a bare "@", seen or spoken: the name falls
     // back to [kUnavailableAccountName] and the label carries no handle. An

@@ -28,6 +28,7 @@ import '../domain/notifications_feature_flag.dart';
 import 'bloc/notification_prefs_cubit.dart';
 import 'bloc/push_cubit.dart';
 import 'bloc/push_opt_in_cubit.dart';
+import 'bloc/social_previews_cubit.dart';
 import 'notification_settings_messages.dart';
 
 /// Whether the push preferences can be used: `notifications` and
@@ -290,6 +291,7 @@ class NotificationSettingsBody extends StatelessWidget {
                 title: kPushNotificationsHeader,
                 rows: groups.map(row).toList(),
               ),
+            _SocialPreviewsSection(phoneArtboard: phoneArtboard),
             if (!phoneArtboard) const _Note(),
           ],
         );
@@ -303,6 +305,40 @@ class NotificationSettingsBody extends StatelessWidget {
     NotificationPrefsGroup.followers => Icons.person_add_alt,
     NotificationPrefsGroup.messages => Icons.mail_outline,
   };
+}
+
+class _SocialPreviewsSection extends StatelessWidget {
+  const _SocialPreviewsSection({required this.phoneArtboard});
+
+  final bool phoneArtboard;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = maybeReadSocialPreviewsCubit(context);
+    if (cubit == null) return const SizedBox.shrink();
+    return BlocBuilder<SocialPreviewsCubit, bool>(
+      builder: (context, enabled) {
+        final rows = [
+          SettingsRow(
+            icon: phoneArtboard ? null : Icons.visibility_outlined,
+            title: 'Show activity previews',
+            subtitle:
+                'Show names and actions on social banners. Encrypted direct messages always stay private.',
+            subtitleMaxLines: null,
+            toggled: enabled,
+            onTap: () => unawaited(cubit.setEnabled(!enabled)),
+          ),
+        ];
+        return phoneArtboard
+            ? SettingsGroup(
+                title: 'Privacy',
+                style: SettingsGroupStyle.phone,
+                rows: rows,
+              )
+            : SettingsGroup(title: 'Privacy', rows: rows);
+      },
+    );
+  }
 }
 
 class _DevicePermissionBanner extends StatelessWidget {

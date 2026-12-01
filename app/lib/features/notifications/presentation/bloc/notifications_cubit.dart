@@ -12,6 +12,11 @@ import 'unread_badge_cubit.dart';
 /// Automatic refreshes happen at most this often (section 7).
 const kNotificationsRefreshInterval = Duration(seconds: 60);
 
+/// Trailing debounce applied when a foreground social push nudges an already
+/// open Notifications screen: bypasses the 60 s resume throttle while
+/// coalescing push bursts into a single refresh.
+const kNotificationsPushDebounce = Duration(seconds: 2);
+
 enum NotificationsStatus {
   /// Nothing cached yet and the first fetch is running.
   loading,
@@ -127,6 +132,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   bool _highlightSet = false;
   bool _marking = false;
   Timer? _pendingRefresh;
+  Timer? _pushDebounce;
 
   /// Opens the screen: cache first, then (throttled) one refresh.
   Future<void> load() async {
@@ -177,6 +183,23 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       return;
     }
     await _refresh();
+  }
+
+  /// A foreground social FCM push arrived while the Notifications screen is
+  /// open: bypasses the 60 s resume throttle with a short trailing debounce
+  /// ([kNotificationsPushDebounce]) so bursts coalesce into one fresh pull.
+  void refreshOnPush() {
+    if (isClosed || state.loadingMore) return;
+    if (_repository.rateLimitedFor() != null) return;
+    _pendingRefresh?.cancel();
+    _pendingRefresh = null;
+    _pushDebounce?.cancel();
+    _pushDebounce = Timer(kNotificationsPushDebounce, () {
+      _pushDebounce = null;
+      if (isClosed || state.refreshing || state.loadingMore) return;
+      if (_repository.rateLimitedFor() != null) return;
+      unawaited(_refresh());
+    });
   }
 
   Future<void> _refresh() async {
@@ -311,6 +334,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   @override
   Future<void> close() {
     _pendingRefresh?.cancel();
+    _pushDebounce?.cancel();
     return super.close();
   }
 }

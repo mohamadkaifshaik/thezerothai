@@ -228,7 +228,10 @@ class AppTabBar extends StatelessWidget {
           tab: tabs[i],
           selected: i == selectedIndex,
           horizontalPadding: equal ? 0 : padding,
-          onTap: () => onChanged(i),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onChanged(i);
+          },
           segmented: segmented,
           compactSegment: compactSegments,
         ),
@@ -719,11 +722,17 @@ class _DzTabBarState extends State<_DzTabBar>
         selected: selected,
         inMutuallyExclusiveGroup: true,
         label: tab.label,
-        onTap: () => widget.onChanged(i),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onChanged(i);
+        },
         excludeSemantics: true,
         child: InkWell(
           key: _cellKeys[i],
-          onTap: () => widget.onChanged(i),
+          onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onChanged(i);
+        },
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: spec.tabPadding),
             // The label sits on the underline's gap at the bottom of the

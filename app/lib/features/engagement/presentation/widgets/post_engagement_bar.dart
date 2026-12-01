@@ -163,10 +163,34 @@ class PostEngagementBar extends StatelessWidget {
         cubit.failureShown();
       },
       buildWhen: (before, after) =>
-          before.entries[target] != after.entries[target],
+          before.entries[target] != after.entries[target] ||
+          before.replyDeltas[target] != after.replyDeltas[target] ||
+          before.liveCounters[target] != after.liveCounters[target],
       builder: (context, state) {
         final entry = state.entries[target];
-        final current = entry != null && entry.matches(view) ? entry : shown;
+        final hasActiveEntry = entry != null && entry.matches(view);
+        final current = hasActiveEntry ? entry : shown;
+        final live = state.liveCounters[target];
+        final baseReplyCount = live != null
+            ? live.replyCount.toInt()
+            : view.post.replyCount.toInt();
+        final rawReplies = baseReplyCount + (state.replyDeltas[target] ?? 0);
+        final effectiveReplyCount = rawReplies < 0 ? 0 : rawReplies;
+        final effectiveLikeCount = hasActiveEntry
+            ? (current.likeCount ?? 0)
+            : (live != null
+                  ? live.likeCount.toInt()
+                  : (current.likeCount ?? 0));
+        final effectiveRepostCount = hasActiveEntry
+            ? (current.repostCount ?? 0)
+            : (live != null
+                  ? live.repostCount.toInt()
+                  : (current.repostCount ?? 0));
+        final effectiveShareCount = hasActiveEntry
+            ? (current.shareCount ?? 0)
+            : (live != null
+                  ? live.shareCount.toInt()
+                  : (current.shareCount ?? 0));
         Widget bar({
           bool bookmarked = false,
           VoidCallback? onBookmark,
@@ -178,10 +202,10 @@ class PostEngagementBar extends StatelessWidget {
           showCounts: showCounts && !showFocalSummary,
           iconSize: iconSize,
           replyDisabledHint: replyBlocked ? replyNotAllowedHint(view) : null,
-          replyCount: view.post.replyCount.toInt(),
-          repostCount: current.repostCount ?? 0,
-          likeCount: current.likeCount ?? 0,
-          shareCount: shareCountOn ? (current.shareCount ?? 0) : 0,
+          replyCount: effectiveReplyCount,
+          repostCount: effectiveRepostCount,
+          likeCount: effectiveLikeCount,
+          shareCount: shareCountOn ? effectiveShareCount : 0,
           viewCount: views,
           liked: current.liked,
           reposted: current.reposted,
@@ -247,10 +271,10 @@ class PostEngagementBar extends StatelessWidget {
               )
             : bar();
         if (!showFocalSummary) return actionRow;
-        final replyCount = view.post.replyCount.toInt();
-        final repostCount = current.repostCount ?? 0;
-        final likeCount = current.likeCount ?? 0;
-        final shareCount = current.shareCount ?? 0;
+        final replyCount = effectiveReplyCount;
+        final repostCount = effectiveRepostCount;
+        final likeCount = effectiveLikeCount;
+        final shareCount = effectiveShareCount;
         final theme = Theme.of(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -646,7 +646,7 @@ func Load() (Config, error) {
 	if rl.PerUserPerMinute, err = getInt("RATE_LIMIT_PER_USER_PER_MIN", 60); err != nil {
 		return Config{}, err
 	}
-	if rl.TimelinePerUserPerMinute, err = getInt("RATE_LIMIT_TIMELINE_PER_MIN", 6); err != nil {
+	if rl.TimelinePerUserPerMinute, err = getInt("RATE_LIMIT_TIMELINE_PER_MIN", 15); err != nil {
 		return Config{}, err
 	}
 	// R-N8 (2026-09-28 readiness review): raised from 10 to 20/min.
@@ -878,17 +878,23 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	rl.NotificationRecipientsPerNewActorPerDay = int64(notifRecipientsNew)
-	notifPushes, err := getInt("NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR", 10)
+	notifPushes, err := getInt("NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR", 20)
 	if err != nil {
 		return Config{}, err
 	}
 	rl.NotificationPushesPerRecipientPerHour = int64(notifPushes)
+	notifDirectPushes, err := getInt("NOTIFICATION_DIRECT_PUSHES_PER_RECIPIENT_PER_HOUR", 60)
+	if err != nil {
+		return Config{}, err
+	}
+	rl.NotificationDirectPushesPerRecipientPerHour = int64(notifDirectPushes)
 	// m3: a zero/negative cap would lock every uid out after one call (NewDailyCap clamps it to 1), so it is
 	// a startup error, not a way to "disable" a cap.
 	for name, v := range map[string]int{
-		"NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY":     notifRecipients,
-		"NOTIFICATION_RECIPIENTS_PER_NEW_ACTOR_PER_DAY": notifRecipientsNew,
-		"NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR":    notifPushes,
+		"NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY":         notifRecipients,
+		"NOTIFICATION_RECIPIENTS_PER_NEW_ACTOR_PER_DAY":     notifRecipientsNew,
+		"NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR":        notifPushes,
+		"NOTIFICATION_DIRECT_PUSHES_PER_RECIPIENT_PER_HOUR": notifDirectPushes,
 	} {
 		if v <= 0 {
 			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", name, v)

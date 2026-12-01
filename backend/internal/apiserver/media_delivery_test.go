@@ -18,7 +18,7 @@ func TestMediaDeliverySignsOnlyAuthorizedFields(t *testing.T) {
 	var calls int
 	d := newMediaDelivery(base, func(_ context.Context, object string, ttl time.Duration) (string, error) {
 		calls++
-		if object != key || ttl != 5*time.Minute {
+		if object != key || ttl != mediaSignedURLTTL {
 			t.Fatalf("unexpected signing request %q %s", object, ttl)
 		}
 		return "signed", nil

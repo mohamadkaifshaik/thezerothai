@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 
 import '../../../core/network/api_client.dart';
@@ -56,6 +58,34 @@ class ProfileRelationship {
   final bool? followedBy;
 }
 
+/// A confirmed relationship mutation broadcast to every mounted cubit in the
+/// session so follow buttons, follower/following counts, and timelines stay in
+/// sync across screens with 0 extra RPCs.
+class RelationshipChange {
+  const RelationshipChange({
+    required this.userId,
+    required this.relationship,
+    required this.followDelta,
+  });
+
+  final String userId;
+  final graph.Relationship relationship;
+
+  /// `+1` when transitioning into `FOLLOWING`, `-1` when leaving `FOLLOWING`
+  /// (including via `block`), `0` otherwise.
+  final int followDelta;
+}
+
+/// Safely reads [GraphRepository.relationshipChanges], returning `null` for
+/// test `Fake` implementations that do not override it.
+Stream<RelationshipChange>? relationshipChangesOf(GraphRepository repo) {
+  try {
+    return repo.relationshipChanges;
+  } on UnimplementedError {
+    return null;
+  }
+}
+
 /// Talks to `GraphService` and keeps a session-lifetime relationship cache,
 /// so the client never re-asks "does the caller follow/block/mute this
 /// user?" for an id it already knows this session (cost-first
@@ -82,6 +112,16 @@ class GraphRepository {
   final DateTime Function() _now;
 
   final Map<String, graph.Relationship> _relationships = {};
+
+  final StreamController<RelationshipChange> _relationshipChanges =
+      StreamController<RelationshipChange>.broadcast();
+
+  /// Broadcast stream of confirmed relationship mutations in this session.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate; real
+  /// [GraphRepository] instances always return a live broadcast stream.
+  Stream<RelationshipChange>? get relationshipChanges =>
+      _relationshipChanges.stream;
 
   /// `followed_by` answers of `GetProfileRelationship`, with when they came.
   final Map<String, (bool, DateTime)> _followedBy = {};
@@ -115,6 +155,27 @@ class GraphRepository {
     if (relationship.userId.isEmpty) return;
     if (!_database.sessionEpoch.allowsCache(epoch)) return;
     _relationships[relationship.userId] = relationship;
+  }
+
+  void _recordMutation(graph.Relationship relationship, int epoch) {
+    if (relationship.userId.isEmpty) return;
+    if (!_database.sessionEpoch.allowsCache(epoch)) return;
+    final wasFollowing =
+        _relationships[relationship.userId]?.followState ==
+        graph.FollowState.FOLLOW_STATE_FOLLOWING;
+    final isFollowing =
+        relationship.followState == graph.FollowState.FOLLOW_STATE_FOLLOWING;
+    final followDelta = (isFollowing ? 1 : 0) - (wasFollowing ? 1 : 0);
+    _relationships[relationship.userId] = relationship;
+    if (!_relationshipChanges.isClosed) {
+      _relationshipChanges.add(
+        RelationshipChange(
+          userId: relationship.userId,
+          relationship: relationship,
+          followDelta: followDelta,
+        ),
+      );
+    }
   }
 
   /// Primes the cache from a list row's `relationship` field:
@@ -254,7 +315,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     // A protected account answers REQUESTED: nothing is followed
     // yet, so the local following set (what Home and the lists trust) must not
     // gain the account until an accept turns it into FOLLOWING.
@@ -277,7 +338,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     await _database.removeFollowing(userId, epoch: epoch);
     return relationship;
   }
@@ -293,7 +354,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     // Block always cuts both follow directions: drop it from
     // the local following cache too so a warm start never shows "Following"
     // for someone the caller just blocked, and they no longer follow back.
@@ -315,7 +376,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     return relationship;
   }
 
@@ -330,7 +391,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     return relationship;
   }
 
@@ -345,7 +406,7 @@ class GraphRepository {
       ),
     );
     final relationship = _withUserId(response.relationship, userId);
-    _cache(relationship, epoch);
+    _recordMutation(relationship, epoch);
     return relationship;
   }
 

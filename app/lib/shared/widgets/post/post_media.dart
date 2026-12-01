@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../media/media_cache_key.dart';
 import '../../../features/posts/data/posts_repository.dart';
 import '../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
@@ -71,12 +72,17 @@ part 'post_community_gallery.dart';
 /// wide end is unchanged (50:1 is unknown).
 const double kMinTrustedAspect = 1 / 200;
 
+/// Shared-element `Hero` tag matching a post media tile to `PostPhotoScreen`.
+String postPhotoHeroTag(String postId, int index) =>
+    'post-photo-$postId-$index';
+
 class PostMedia extends StatelessWidget {
   const PostMedia({
     super.key,
     required this.media,
     this.postId,
     this.useFullImage = false,
+    this.enableHero = false,
     this.onOpenImage,
     this.showPageIndicator = false,
     this.insetStart = 0,
@@ -110,6 +116,11 @@ class PostMedia extends StatelessWidget {
 
   /// Show the full-size `url` (detail view). Lists leave this false.
   final bool useFullImage;
+
+  /// Wraps photo tiles in a shared-element [Hero] to `PostPhotoScreen` when
+  /// [postId] is set and reduced motion is off. Callers leave this false on
+  /// reposts so two copies of the same post never share a tag.
+  final bool enableHero;
 
   /// The aspect ratio of one item's frame: its stored size clamped to 9:16
   /// .. 3:1, or 4:5 when the size is unknown (refs stored before sizes were
@@ -258,31 +269,45 @@ class PostMedia extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final column = constraints.maxWidth - insetStart - insetEnd;
-        Widget tile(int index, Size size, double radius) => SizedBox.fromSize(
-          size: size,
-          // The hairline is drawn over the picture so it adds nothing to the
-          // frame's size.
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: homeReferenceStyle
-                  ? null
-                  : Border.all(color: colors.outlineVariant),
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
+        Widget tile(int index, Size size, double radius) {
+          final rawChild = reserveOnly
+              ? ColoredBox(color: colors.surfaceContainerHigh)
+              : _MediaTile(
+                  media: items[index],
+                  useFullImage: useFullImage,
+                  onOpen: open(index),
+                  communityReferenceStyle: communityReferenceStyle,
+                );
+          final id = postId;
+          final child =
+              enableHero &&
+                  !reserveOnly &&
+                  !reduceMotion &&
+                  id != null &&
+                  id.isNotEmpty &&
+                  items[index].contentType != kVideoContentType
+              ? Hero(tag: postPhotoHeroTag(id, index), child: rawChild)
+              : rawChild;
+          return SizedBox.fromSize(
+            size: size,
+            // The hairline is drawn over the picture so it adds nothing to the
+            // frame's size.
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: homeReferenceStyle
+                    ? null
+                    : Border.all(color: colors.outlineVariant),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: child,
+              ),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: reserveOnly
-                  ? ColoredBox(color: colors.surfaceContainerHigh)
-                  : _MediaTile(
-                      media: items[index],
-                      useFullImage: useFullImage,
-                      onOpen: open(index),
-                      communityReferenceStyle: communityReferenceStyle,
-                    ),
-            ),
-          ),
-        );
+          );
+        }
         if (items.length == 1) {
           final video =
               communityReferenceStyle &&
@@ -870,6 +895,7 @@ Widget _cached(
     color: colors.surfaceContainerHigh,
     child: CachedNetworkImage(
       imageUrl: url,
+      cacheKey: stableMediaCacheKey(url),
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       fit: BoxFit.cover,

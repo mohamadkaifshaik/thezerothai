@@ -86,12 +86,16 @@ import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../features/moderation/data/moderation_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
+import '../features/notifications/data/push_messaging.dart' show PushMessage;
 import '../features/notifications/data/push_opt_in_store.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/push_opt_in_cubit.dart';
+import '../features/notifications/presentation/bloc/social_previews_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../features/onboarding/data/identity_repository.dart';
+import '../features/onboarding/presentation/bloc/onboarding_event.dart';
+import '../features/profile/presentation/bloc/user_summary_cubit.dart';
 import '../features/settings/data/device_storage_usage.dart';
 import '../features/settings/data/own_privacy_store.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -356,6 +360,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     repository: widget.bookmarksRepository,
     viewRoute: AppRouter.bookmarksPath,
   );
+  // Session-wide live identity overlay (avatars, display names, handles)
+  // applied onto frozen AuthorSnapshots across feeds, notifications, and DMs.
+  final UserSummaryCubit _userSummaries = UserSummaryCubit();
   // The session's "Who to follow" rows: one list for the Home card and
   // the desktop right column; sign-out forgets it.
   late final SuggestionsCubit _suggestions = SuggestionsCubit(
@@ -541,6 +548,11 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final UndoSendCubit _undoSend = UndoSendCubit(
     DatabaseDataUsageStore(widget.database),
   );
+  // Social activity previews (device level, on by default; E2EE DMs always
+  // remain strictly private).
+  late final SocialPreviewsCubit _socialPreviews = SocialPreviewsCubit(
+    DatabaseSocialPreviewsStore(widget.database),
+  );
   late final DataUsageCubit _dataUsage = DataUsageCubit(
     DatabaseDataUsageStore(widget.database),
     _networkType,
@@ -567,6 +579,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   );
   late final StreamSubscription<OnboardingState> _onboardingSub;
   StreamSubscription<void>? _publicIdsSub;
+  StreamSubscription<RelationshipChange>? _relationshipChangesSub;
+  StreamSubscription<String>? _repliedPostsSub;
 
   /// The id of the profile that was showing when the account last changed
   /// (null once the onboarding state was reset): it is never taken for the new
@@ -611,6 +625,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       })
       ..register('polls', () => _polls?.reset())
       ..register('bookmarks', _bookmarks.reset, idBearing: true)
+      ..register('user summaries', _userSummaries.reset, idBearing: true)
       ..register('suggestions', _suggestions.reset, idBearing: true)
       ..register('trends', () => _trends?.reset())
       ..register('graph', widget.graphRepository.clearCache, idBearing: true)
@@ -696,6 +711,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     unawaited(_textSize.load());
     unawaited(_dataUsage.load());
     unawaited(_undoSend.load());
+    unawaited(_socialPreviews.load());
     if (widget.ownPrivacyStore == null) {
       feedOwnPrivacyStore(
         _ownPrivacy,
@@ -737,6 +753,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _screenViews = ScreenViewTracker(_appRouter.router, widget.usage);
     widget.pushCubit.onOpen = (location) => _appRouter.router.push(location);
     widget.pushCubit.onForeground = _onForegroundPush;
+    widget.pushCubit.onSocialPush = _onSocialPush;
     widget.pushCubit.onMessagePush = _onMessagePush;
     // Every fresh GetMe (a new flag-set instance) seeds the badge, and
     // starts push once the notifications flag is on. Never a GetMe of its
@@ -745,6 +762,21 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _publicIdsSub = widget.publicIdTransition?.wiped.listen(
       (_) => _onPublicIdsFlipped(),
     );
+    _relationshipChangesSub = relationshipChangesOf(widget.graphRepository)
+        ?.listen((change) {
+          if (change.followDelta != 0) {
+            widget.onboardingBloc.add(
+              OnboardingFollowingCountAdjusted(change.followDelta),
+            );
+          }
+        });
+    try {
+      _repliedPostsSub = widget.postsRepository.repliedPostIds?.listen(
+        (parentPostId) => _engagement.adjustReplyCount(parentPostId, 1),
+      );
+    } on UnimplementedError {
+      _repliedPostsSub = null;
+    }
     _onOnboarding(widget.onboardingBloc.state);
     // Plan 5b Task 14: only with a device (a tree without the wiring has
     // nothing to refresh and subscribes to nothing).
@@ -782,6 +814,111 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final path = _appRouter.router.routeInformationProvider.value.uri.path;
     if (path == AppRouter.notificationsPath) return;
     widget.unreadBadgeCubit.increment();
+  }
+
+  /// Shows a tappable in-app activity banner for foreground social pushes
+  /// unless the user is already viewing Notifications or that exact target.
+  /// Reads only local `_userSummaries` cache (0 extra RPCs). Respects the
+  /// device-level [_socialPreviews] privacy toggle.
+  void _onSocialPush(PushMessage message) {
+    final path = _appRouter.router.routeInformationProvider.value.uri.path;
+    final route = message.location ?? AppRouter.notificationsPath;
+    if (path == AppRouter.notificationsPath || path == route) return;
+    final showPreviews = _socialPreviews.state;
+    final (String title, String subtitle, IconData icon) = showPreviews
+        ? _describeSocialPush(message)
+        : (
+            'New notification',
+            'Tap to view',
+            Icons.notifications_none_rounded,
+          );
+    _foregroundMessageBanner.value = ForegroundMessageAlert(
+      id: ++_foregroundBannerSeq,
+      title: title,
+      subtitle: subtitle,
+      route: route,
+      icon: icon,
+    );
+  }
+
+  (String, String, IconData) _describeSocialPush(PushMessage message) {
+    final actor = _userSummaries.state[message.actorId];
+    final actorName = actor != null && actor.displayName.trim().isNotEmpty
+        ? actor.displayName.trim()
+        : (actor != null && actor.handle.isNotEmpty ? '@${actor.handle}' : '');
+    final (String fallbackTitle, String action, IconData icon) =
+        switch (message.type) {
+          'reply' => (
+            'New reply',
+            'Replied to your post',
+            Icons.chat_bubble_outline_rounded,
+          ),
+          'mention' => (
+            'New mention',
+            'Mentioned you in a post',
+            Icons.alternate_email_rounded,
+          ),
+          'quote' => (
+            'New quote',
+            'Quoted your post',
+            Icons.format_quote_rounded,
+          ),
+          'like' => (
+            'New like',
+            'Liked your post',
+            Icons.favorite_border_rounded,
+          ),
+          'repost' => (
+            'New repost',
+            'Reposted your post',
+            Icons.repeat_rounded,
+          ),
+          'follow' => (
+            'New follower',
+            'Started following you',
+            Icons.person_add_alt_1_outlined,
+          ),
+          'follow_request' => (
+            'New follow request',
+            'Requested to follow you',
+            Icons.person_add_outlined,
+          ),
+          'follow_accepted' => (
+            'Follow request accepted',
+            'Accepted your follow request',
+            Icons.check_circle_outline_rounded,
+          ),
+          'beacon_request' => (
+            'New join request',
+            'Asked to join your plan',
+            Icons.event_outlined,
+          ),
+          'beacon_accepted' => (
+            'Request accepted',
+            'Accepted your plan request',
+            Icons.event_available_outlined,
+          ),
+          'beacon_cancelled' => (
+            'Plan cancelled',
+            'A plan you joined was cancelled',
+            Icons.event_busy_outlined,
+          ),
+          'beacon_updated' => (
+            'Plan updated',
+            'A plan you joined was updated',
+            Icons.event_note_outlined,
+          ),
+          _ => (
+            'New notification',
+            'Tap to view',
+            Icons.notifications_none_rounded,
+          ),
+        };
+    return (
+      actorName.isNotEmpty ? actorName : fallbackTitle,
+      action,
+      icon,
+    );
   }
 
   final ValueNotifier<ForegroundMessageAlert?> _foregroundMessageBanner =
@@ -858,6 +995,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final apiUserId = state.myUserId;
     final shown = state.profile?.userId;
     if (shown == null) _previousAccountProfile = null;
+    if (state.profile case final profile? when shown != _previousAccountProfile) {
+      _userSummaries.putProfile(profile);
+    }
     // Onboarding starts only after the session cache/epoch has been claimed.
     // Defence against the auth notification race: the old check compared the
     // profile id with the Firebase uid, which only holds with the flag off. In
@@ -926,6 +1066,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _authSub.cancel();
     _onboardingSub.cancel();
     _publicIdsSub?.cancel();
+    _relationshipChangesSub?.cancel();
+    _repliedPostsSub?.cancel();
     _e2eeFlagSub?.cancel();
     widget.encryptionDevice?.vaultStatus.removeListener(_onVaultStatus);
     widget.e2eeFlagApplied?.removeListener(_encryptionAccessMayHaveChanged);
@@ -936,6 +1078,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _engagement.close();
     _polls?.close();
     _bookmarks.close();
+    _userSummaries.close();
     _suggestions.close();
     _trends?.close();
     _plans?.dispose();
@@ -948,6 +1091,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _textSize.close();
     _dataUsage.close();
     _undoSend.close();
+    _socialPreviews.close();
     _foregroundMessageBanner.dispose();
     if (widget.networkTypeService == null) _networkType.dispose();
     if (widget.ownPrivacyStore == null) _ownPrivacy.dispose();
@@ -1068,6 +1212,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           BlocProvider.value(value: _engagement),
           if (_polls case final polls?) BlocProvider.value(value: polls),
           BlocProvider.value(value: _bookmarks),
+          BlocProvider.value(value: _userSummaries),
           BlocProvider.value(value: _suggestions),
           if (_trends case final trends?) BlocProvider.value(value: trends),
           BlocProvider.value(value: widget.pushCubit),
@@ -1078,6 +1223,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           BlocProvider.value(value: _messagesBadge),
           BlocProvider.value(value: _themeMode),
           BlocProvider.value(value: _textSize),
+          BlocProvider.value(value: _socialPreviews),
           BlocProvider.value(value: _dataUsage),
           BlocProvider.value(value: _undoSend),
           BlocProvider.value(value: _servicePaused),
@@ -1136,6 +1282,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                                   onOpen: (convId) => _appRouter.router.push(
                                     AppRouter.messagePath(convId),
                                   ),
+                                  onOpenRoute: (route) =>
+                                      _appRouter.router.push(route),
                                   onDismiss: () =>
                                       _foregroundMessageBanner.value = null,
                                 ),

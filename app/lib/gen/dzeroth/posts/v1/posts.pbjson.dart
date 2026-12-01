@@ -1097,6 +1097,62 @@ final $typed_data.Uint8List updateScheduledPostResponseDescriptor =
         'ChtVcGRhdGVTY2hlZHVsZWRQb3N0UmVzcG9uc2USRgoOc2NoZWR1bGVkX3Bvc3QYASABKAsyHy'
         '5kemVyb3RoLnBvc3RzLnYxLlNjaGVkdWxlZFBvc3RSDXNjaGVkdWxlZFBvc3Q=');
 
+@$core.Deprecated('Use getPostCountersRequestDescriptor instead')
+const GetPostCountersRequest$json = {
+  '1': 'GetPostCountersRequest',
+  '2': [
+    {'1': 'post_ids', '3': 1, '4': 3, '5': 9, '10': 'postIds'},
+  ],
+};
+
+/// Descriptor for `GetPostCountersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getPostCountersRequestDescriptor =
+    $convert.base64Decode(
+        'ChZHZXRQb3N0Q291bnRlcnNSZXF1ZXN0EhkKCHBvc3RfaWRzGAEgAygJUgdwb3N0SWRz');
+
+@$core.Deprecated('Use postCountersDescriptor instead')
+const PostCounters$json = {
+  '1': 'PostCounters',
+  '2': [
+    {'1': 'post_id', '3': 1, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'like_count', '3': 2, '4': 1, '5': 3, '10': 'likeCount'},
+    {'1': 'repost_count', '3': 3, '4': 1, '5': 3, '10': 'repostCount'},
+    {'1': 'reply_count', '3': 4, '4': 1, '5': 3, '10': 'replyCount'},
+    {'1': 'quote_count', '3': 5, '4': 1, '5': 3, '10': 'quoteCount'},
+    {'1': 'share_count', '3': 6, '4': 1, '5': 3, '10': 'shareCount'},
+    {'1': 'view_count', '3': 7, '4': 1, '5': 3, '10': 'viewCount'},
+  ],
+};
+
+/// Descriptor for `PostCounters`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List postCountersDescriptor = $convert.base64Decode(
+    'CgxQb3N0Q291bnRlcnMSFwoHcG9zdF9pZBgBIAEoCVIGcG9zdElkEh0KCmxpa2VfY291bnQYAi'
+    'ABKANSCWxpa2VDb3VudBIhCgxyZXBvc3RfY291bnQYAyABKANSC3JlcG9zdENvdW50Eh8KC3Jl'
+    'cGx5X2NvdW50GAQgASgDUgpyZXBseUNvdW50Eh8KC3F1b3RlX2NvdW50GAUgASgDUgpxdW90ZU'
+    'NvdW50Eh8KC3NoYXJlX2NvdW50GAYgASgDUgpzaGFyZUNvdW50Eh0KCnZpZXdfY291bnQYByAB'
+    'KANSCXZpZXdDb3VudA==');
+
+@$core.Deprecated('Use getPostCountersResponseDescriptor instead')
+const GetPostCountersResponse$json = {
+  '1': 'GetPostCountersResponse',
+  '2': [
+    {
+      '1': 'counters',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostCounters',
+      '10': 'counters'
+    },
+  ],
+};
+
+/// Descriptor for `GetPostCountersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getPostCountersResponseDescriptor =
+    $convert.base64Decode(
+        'ChdHZXRQb3N0Q291bnRlcnNSZXNwb25zZRI6Cghjb3VudGVycxgBIAMoCzIeLmR6ZXJvdGgucG'
+        '9zdHMudjEuUG9zdENvdW50ZXJzUghjb3VudGVycw==');
+
 const $core.Map<$core.String, $core.dynamic> PostServiceBase$json = {
   '1': 'PostService',
   '2': [
@@ -1148,6 +1204,12 @@ const $core.Map<$core.String, $core.dynamic> PostServiceBase$json = {
       '2': '.dzeroth.posts.v1.UpdateScheduledPostRequest',
       '3': '.dzeroth.posts.v1.UpdateScheduledPostResponse'
     },
+    {
+      '1': 'GetPostCounters',
+      '2': '.dzeroth.posts.v1.GetPostCountersRequest',
+      '3': '.dzeroth.posts.v1.GetPostCountersResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -1193,6 +1255,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       UpdateScheduledPostRequest$json,
   '.dzeroth.posts.v1.UpdateScheduledPostResponse':
       UpdateScheduledPostResponse$json,
+  '.dzeroth.posts.v1.GetPostCountersRequest': GetPostCountersRequest$json,
+  '.dzeroth.posts.v1.GetPostCountersResponse': GetPostCountersResponse$json,
+  '.dzeroth.posts.v1.PostCounters': PostCounters$json,
 };
 
 /// Descriptor for `PostService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1213,4 +1278,6 @@ final $typed_data.Uint8List postServiceDescriptor = $convert.base64Decode(
     '93EjAuZHplcm90aC5wb3N0cy52MS5QdWJsaXNoU2NoZWR1bGVkUG9zdE5vd1JlcXVlc3QaMS5k'
     'emVyb3RoLnBvc3RzLnYxLlB1Ymxpc2hTY2hlZHVsZWRQb3N0Tm93UmVzcG9uc2UScgoTVXBkYX'
     'RlU2NoZWR1bGVkUG9zdBIsLmR6ZXJvdGgucG9zdHMudjEuVXBkYXRlU2NoZWR1bGVkUG9zdFJl'
-    'cXVlc3QaLS5kemVyb3RoLnBvc3RzLnYxLlVwZGF0ZVNjaGVkdWxlZFBvc3RSZXNwb25zZQ==');
+    'cXVlc3QaLS5kemVyb3RoLnBvc3RzLnYxLlVwZGF0ZVNjaGVkdWxlZFBvc3RSZXNwb25zZRJrCg'
+    '9HZXRQb3N0Q291bnRlcnMSKC5kemVyb3RoLnBvc3RzLnYxLkdldFBvc3RDb3VudGVyc1JlcXVl'
+    'c3QaKS5kemVyb3RoLnBvc3RzLnYxLkdldFBvc3RDb3VudGVyc1Jlc3BvbnNlIgOQAgE=');

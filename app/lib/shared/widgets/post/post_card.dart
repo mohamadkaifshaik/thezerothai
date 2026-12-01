@@ -9,6 +9,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import 'article_preview_card.dart';
+import 'double_tap_like_overlay.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import '../../../core/widgets/app_tap_area.dart';
 import '../../../features/beacons/presentation/widgets/post_beacon_embed.dart';
 import '../../../features/communities/domain/communities_feature_flag.dart';
 import '../../../features/communities/presentation/communities_error_messages.dart';
+import '../../../features/profile/presentation/bloc/user_summary_cubit.dart';
 import '../../../features/engagement/domain/engagement_entry.dart';
 import '../../../features/engagement/domain/impression_target.dart';
 import '../../../features/engagement/presentation/widgets/impression_detector.dart';
@@ -406,8 +408,13 @@ class PostCard extends StatelessWidget {
               ),
       );
     }
-    // A REPOST shows the original it points to (its frozen snapshot).
-    final author = isRepost ? embedded!.author : _post.author;
+    // A REPOST shows the original it points to (its frozen snapshot), overlaid
+    // with any fresher profile summary seen this session (e.g. avatar edits).
+    final rawAuthor = isRepost ? embedded!.author : _post.author;
+    final author = applyUserSummaryOverlay(
+      rawAuthor,
+      watchUserSummary(context, rawAuthor.userId),
+    );
     final text = isRepost ? embedded!.text : _post.text;
     final media = isRepost ? embedded!.media : _post.media;
     final showsMedia =
@@ -496,25 +503,50 @@ class PostCard extends StatelessWidget {
         !asFocal &&
         !indentBody &&
         windowWidth < AppBreakpoints.mobile;
-    Widget mediaRow(double insetStart, double insetEnd) => PostMedia(
-      postId: isRepost ? embedded!.postId : _post.postId,
-      media: media,
-      useFullImage: fullContent,
-      homeReferenceStyle: homeReferenceStyle,
-      communityReferenceStyle: communityReferenceStyle,
-      showPageIndicator:
-          homeReferenceStyle ||
-          PostMedia.hasNoText(text) ||
-          (!isRepost && _post.hasCommunity()),
-      insetStart: insetStart,
-      insetEnd: insetEnd,
-      onOpenImage: (index) => context.push(
-        AppRouter.postPhotoPath(
-          isRepost ? embedded!.postId : _post.postId,
-          index + 1,
+    Widget mediaRow(double insetStart, double insetEnd) {
+      final mediaWidget = PostMedia(
+        postId: isRepost ? embedded!.postId : _post.postId,
+        media: media,
+        useFullImage: fullContent,
+        enableHero: !isRepost && !asFocal,
+        homeReferenceStyle: homeReferenceStyle,
+        communityReferenceStyle: communityReferenceStyle,
+        showPageIndicator:
+            homeReferenceStyle ||
+            PostMedia.hasNoText(text) ||
+            (!isRepost && _post.hasCommunity()),
+        insetStart: insetStart,
+        insetEnd: insetEnd,
+        onOpenImage: (index) => context.push(
+          AppRouter.postPhotoPath(
+            isRepost ? embedded!.postId : _post.postId,
+            index + 1,
+          ),
         ),
-      ),
-    );
+      );
+      if (!engagementEnabled) return mediaWidget;
+      EngagementCubit? engagementCubit;
+      try {
+        engagementCubit = context.read<EngagementCubit>();
+      } on Object {
+        engagementCubit = null;
+      }
+      if (engagementCubit == null) return mediaWidget;
+      final cubit = engagementCubit;
+      return DoubleTapLikeOverlay(
+        onDoubleTapLike: () {
+          final target = engagementTargetId(_post);
+          final entry = cubit.state.entries[target];
+          final shown = EngagementEntry.fromView(view);
+          final currentlyLiked =
+              entry != null && entry.matches(view) ? entry.liked : shown.liked;
+          if (!currentlyLiked) {
+            unawaited(cubit.setLiked(target, liked: true, shown: shown));
+          }
+        },
+        child: mediaWidget,
+      );
+    }
     // The opened post's tablet and desktop header: the 56 dp avatar and
     // 21 sp text (the PostDetail designs). An
     // opened reply keeps the 42 dp avatar, so the thread rail from its parent

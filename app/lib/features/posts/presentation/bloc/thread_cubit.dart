@@ -290,6 +290,44 @@ class ThreadCubit extends Cubit<ThreadState> {
     await _fetchFirst(keepOnError: true);
   }
 
+  /// Quiet background refresh for [LiveThreadPoller] and foreground reply
+  /// nudges. Never shows a blocking error or clobbers already-paginated
+  /// replies; returns `true` when at least one new reply arrived.
+  Future<bool> silentRefresh() async {
+    if (isClosed || state.status != ThreadStatus.ready || state.loadingMore) {
+      return false;
+    }
+    try {
+      final response = await _repository.getThread(_postId);
+      if (isClosed || state.status != ThreadStatus.ready) return false;
+      final existingIds = {for (final r in state.replies) r.post.postId};
+      final incoming = response.replies;
+      final hadNewReplies = incoming.any(
+        (r) => !existingIds.contains(r.post.postId),
+      );
+      // Keep the fresh first page at the front and preserve any older replies
+      // the user already paged beyond page 1.
+      final incomingIds = {for (final r in incoming) r.post.postId};
+      final tail = [
+        for (final r in state.replies)
+          if (!incomingIds.contains(r.post.postId)) r,
+      ];
+      _localReplies.removeWhere(incomingIds.contains);
+      emit(
+        _fromResponse(response).copyWith(
+          replies: [...incoming, ...tail],
+          nextPageToken: state.nextPageToken.isNotEmpty
+              ? state.nextPageToken
+              : response.nextPageToken,
+          clearRefreshError: true,
+        ),
+      );
+      return hadNewReplies;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _fetchFirst({required bool keepOnError}) async {
     try {
       final response = await _repository.getThread(_postId);

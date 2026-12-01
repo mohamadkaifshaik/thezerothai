@@ -50,6 +50,7 @@ import 'bloc/pinned_post_state.dart';
 import 'bloc/post_pin_cubit.dart';
 import 'bloc/profile_cubit.dart';
 import 'bloc/profile_state.dart';
+import 'bloc/user_summary_cubit.dart';
 import 'widgets/pinned_post_section.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/profile_media_strip.dart';
@@ -86,14 +87,18 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<ProfileCubit>(
       key: ValueKey('profile-cubit-${userId ?? handle}'),
-      create: (context) => ProfileCubit(
-        identityRepository: context.read<IdentityRepository>(),
-        graphRepository: context.read<GraphRepository>(),
-        handle: handle,
-        userId: userId,
-        graphEnabled: graphEnabledSnapshot(context),
-        ownUserId: context.read<OnboardingBloc>().state.myUserId,
-      )..load(),
+      create: (context) {
+        final summaries = maybeReadUserSummaryCubit(context);
+        return ProfileCubit(
+          identityRepository: context.read<IdentityRepository>(),
+          graphRepository: context.read<GraphRepository>(),
+          handle: handle,
+          userId: userId,
+          graphEnabled: graphEnabledSnapshot(context),
+          ownUserId: context.read<OnboardingBloc>().state.myUserId,
+          onProfileLoaded: summaries?.putProfile,
+        )..load();
+      },
       child: _ProfileView(
         requestedUserId: userId,
         urlSync: urlSync,

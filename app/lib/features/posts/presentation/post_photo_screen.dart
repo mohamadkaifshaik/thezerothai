@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/media/media_cache_key.dart';
+import '../../../shared/widgets/post/post_media.dart' show postPhotoHeroTag;
 import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -595,11 +597,16 @@ class _PhotoViewerState extends State<_PhotoViewer> {
       return item.thumbUrl.isEmpty ||
               VideoLabel.warnings(item.videoLabels).isNotEmpty
           ? const SizedBox.expand()
-          : CachedNetworkImage(imageUrl: item.thumbUrl, fit: BoxFit.contain);
+          : CachedNetworkImage(
+              imageUrl: item.thumbUrl,
+              cacheKey: stableMediaCacheKey(item.thumbUrl),
+              fit: BoxFit.contain,
+            );
     }
     // Opening a viewer must not silently start an animated GIF.
     final url = item.contentType == kGifContentType ? item.thumbUrl : item.url;
-    final picture = url.isEmpty
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final rawPicture = url.isEmpty
         ? const Center(
             child: Icon(
               Icons.broken_image_outlined,
@@ -608,6 +615,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
           )
         : CachedNetworkImage(
             imageUrl: url,
+            cacheKey: stableMediaCacheKey(url),
             fit: BoxFit.contain,
             placeholder: (_, _) =>
                 const Center(child: CircularProgressIndicator()),
@@ -618,6 +626,10 @@ class _PhotoViewerState extends State<_PhotoViewer> {
               ),
             ),
           );
+    final heroPostId = widget.view.post.postId;
+    final picture = !reduceMotion && heroPostId.isNotEmpty
+        ? Hero(tag: postPhotoHeroTag(heroPostId, i), child: rawPicture)
+        : rawPicture;
     return Semantics(
       image: true,
       label: item.altText.isEmpty

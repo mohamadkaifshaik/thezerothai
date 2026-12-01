@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:stream_transform/stream_transform.dart';
 import 'package:uuid/uuid.dart';
@@ -86,6 +87,18 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     on<OnboardingSignInMethodsNeedReviewChanged>((event, emit) {
       if (state.signInMethodsNeedReview == event.needReview) return;
       emit(state.copyWith(signInMethodsNeedReview: event.needReview));
+    });
+    on<OnboardingFollowingCountAdjusted>((event, emit) {
+      final profile = state.profile;
+      if (profile == null || event.delta == 0) return;
+      final next = profile.followingCount + Int64(event.delta);
+      emit(
+        state.copyWith(
+          profile: profile.copyWith(
+            (p) => p.followingCount = next < Int64.ZERO ? Int64.ZERO : next,
+          ),
+        ),
+      );
     });
     on<OnboardingEmailVerificationDismissed>((event, emit) {
       emit(
