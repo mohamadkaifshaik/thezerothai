@@ -2063,9 +2063,39 @@ abstract final class AppPostsLayout {
   static const double photoScrimTopHeight = 120;
   static const double photoScrimBottomHeight = 220;
 
-  /// A page dot and the selected page's elongated dot (phone viewer).
-  static const double photoDot = 6;
-  static const double photoDotSelected = 18;
+  /// The phone viewer (screen 37): the header bar's padding (`10px 8px`)
+  /// over [AppPalette.photoScrim], the position label's size, and the
+  /// footer's padding (`10px 16px 18px`).
+  static const double photoHeaderPadV = 10;
+  static const double photoHeaderPadH = AppSpacing.sm;
+  static const double photoHeaderLabel = 15;
+  static const double photoFooterPadTop = 10;
+  static const double photoFooterPadH = AppSpacing.md;
+  static const double photoFooterPadBottom = 18;
+
+  /// The phone footer's author avatar, its "Name · caption" text and the gap
+  /// above the action row.
+  static const double photoFooterAvatar = 32;
+  static const double photoFooterText = 14;
+  static const double photoFooterActionsGap = AppSpacing.sm;
+
+  /// Follow and ALT sit beside the caption up to this text scale and from
+  /// this screen width; past either they move to a line under it.
+  static const double photoFooterInlineMaxScale = 1.3;
+  static const double photoFooterInlineMinWidth = 360;
+
+  /// The ALT chip (30 tall, 1.5 white border, radius 8, 12/800) and the alt
+  /// text card above the row (navy, radius 12, 14/20).
+  static const double photoAltChipHeight = 30;
+  static const double photoAltChipBorder = 1.5;
+  static const double photoAltChipRadius = AppRadius.sm;
+  static const double photoAltChipText = 12;
+  static const double photoAltChipPadH = 10;
+  static const double photoAltCardRadius = AppRadius.md;
+  static const double photoAltCardText = 14;
+  static const double photoAltCardPadV = 10;
+  static const double photoAltCardPadH = AppSpacing.smd;
+  static const Color photoAltCard = AppPalette.navy2;
 
   /// The stage's bottom inset when the action row sits under the photo.
   static const double photoActionsInset = 150;

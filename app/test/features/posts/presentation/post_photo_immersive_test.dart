@@ -229,7 +229,6 @@ void main() {
       expect(rect.height, closeTo(390 * 900 / 1600, 0.01));
       // Centred in the area above the bottom panel, never under it.
       expect(rect.bottom, lessThanOrEqualTo(panelTop(tester) + 0.5));
-      // (The page dots above the panel are cleared too.)
       expect(rect.center.dy, lessThanOrEqualTo(panelTop(tester) / 2));
       expect(rect.center.dy, greaterThan(panelTop(tester) / 2 - 24));
       expect(rect.top, greaterThan(50));
@@ -402,13 +401,16 @@ void main() {
       final handle = tester.ensureSemantics();
       await open(tester);
       expect(labelOf(tester, 'Close media'), contains('Close media'));
-      expect(labelOf(tester, 'Post your reply'), contains('Post your reply'));
+      // The phone footer and header (screen 37).
+      expect(labelOf(tester, 'Open profile of'), contains('Open profile of'));
+      expect(labelOf(tester, 'More options'), contains('More options'));
       await tapPicture(tester);
       expect(labelOf(tester, 'Close media'), isNot(contains('Close media')));
       expect(
-        labelOf(tester, 'Post your reply'),
-        isNot(contains('Post your reply')),
+        labelOf(tester, 'Open profile of'),
+        isNot(contains('Open profile of')),
       );
+      expect(labelOf(tester, 'More options'), isNot(contains('More options')));
       handle.dispose();
     });
 
@@ -485,7 +487,9 @@ void main() {
       expect(find.text('2 of 2'), findsOneWidget);
       expect(find.byTooltip('Next image'), findsNothing);
       expect(find.byTooltip('Previous image'), findsOneWidget);
-      expect(find.text('Post your reply'), findsOneWidget);
+      // The phone footer (screen 37) stays after the page turn.
+      expect(find.byType(PhotoBottomPanel), findsOneWidget);
+      expect(find.text('Post your reply'), findsNothing);
     });
 
     testWidgets('a tablet band A has the arrows and the bottom panel', (

@@ -200,10 +200,13 @@ void main() {
         final tablet = tabletMode && width >= 600 && width < 1200;
         final wide = tablet ? width >= 840 : width >= 1000;
         final paneWidth = tablet ? math.min(380.0, width * .4) : 380.0;
+        // A phone (screen 37) keeps View post in its More options menu.
         final control = wide
             ? 'Hide post'
             : tablet
             ? 'Show post'
+            : width < 600
+            ? 'More options'
             : 'View post';
         testWidgets('$mode at ${width.toInt()}: '
             '${wide ? 'pane ${paneWidth.toStringAsFixed(0)}' : control}', (
@@ -259,9 +262,13 @@ void main() {
     }
   });
 
-  testWidgets('a phone: "View post" pushes the post, as today', (tester) async {
+  testWidgets('a phone: "View post" (in More options) pushes the post', (
+    tester,
+  ) async {
     final router = await open(tester, width: 390, height: 844);
-    await tester.tap(find.byTooltip('View post'));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View post'));
     await tester.pumpAndSettle();
     expect(find.text('Post page'), findsOneWidget);
     expect(router.state.uri.path, AppRouter.postPath(postId(1)));

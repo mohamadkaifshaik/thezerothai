@@ -43,7 +43,11 @@ class PostActions {
 }
 
 /// Selects the action colours used on cards and on the dark media panel.
-enum PostActionBarStyle { feed, photoViewer }
+///
+/// * [photoViewer]: the dark media panel (grey idle glyphs).
+/// * [photoViewerPhone]: the phone photo viewer (screen 37): the same
+///   active colours with white idle glyphs on the black footer.
+enum PostActionBarStyle { feed, photoViewer, photoViewerPhone }
 
 /// How the actions sit in the row. The order is the artboards' on every
 /// width: reply, repost, like, save, share (then the views stat).
@@ -144,12 +148,14 @@ class PostActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final viewer = style == PostActionBarStyle.photoViewer;
+    final viewer = style != PostActionBarStyle.feed;
     final spread = layout == PostActionBarLayout.spread;
     final reply = layout == PostActionBarLayout.reply;
     final thread = layout == PostActionBarLayout.thread;
     final light = Theme.of(context).brightness == Brightness.light;
-    final idle = viewer
+    final idle = style == PostActionBarStyle.photoViewerPhone
+        ? AppColors.onPhotoBackground
+        : viewer
         ? AppPhotoPanel.muted
         : (reply || thread || postDetailReferenceStyle) && light
         ? AppPostDetail.actionLight

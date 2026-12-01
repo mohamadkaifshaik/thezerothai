@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/widgets/app_tap_area.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -51,18 +55,33 @@ bool photoRepliesAllowed(BuildContext context, pb.PostView view) =>
 /// dark theme whatever the app's.
 ///
 /// [engagement] is the `engagement` flag: without it there is no action row.
+///
+/// [phone] picks the phone viewer's footer (screen 37) instead: a flat
+/// scrim, "Name · caption" beside a 32 dp avatar with Follow and the ALT
+/// chip ([altText] of the photo shown; the chip shows it in a card above the
+/// row), and white action glyphs without counts. The reply bar's starts move
+/// to the header's [PhotoMoreMenu] there.
 class PhotoBottomPanel extends StatelessWidget {
   const PhotoBottomPanel({
     super.key,
     required this.view,
     required this.engagement,
+    this.phone = false,
+    this.altText = '',
   });
 
   final pb.PostView view;
   final bool engagement;
+  final bool phone;
+
+  /// The alt text of the photo on screen; empty draws no ALT chip.
+  final String altText;
 
   @override
   Widget build(BuildContext context) {
+    if (phone) {
+      return _PhonePanel(view: view, engagement: engagement, altText: altText);
+    }
     final post = view.post;
     final replies = photoRepliesAllowed(context, view);
     return Theme(
@@ -295,10 +314,22 @@ class _FollowControlState extends State<_FollowControl> {
 
 /// The post text, white 15/20, clamped to two lines with "Show more" (which
 /// expands it in place). Nothing is drawn for empty text (the caller checks).
+///
+/// The phone footer passes [lead] (the author's name and badge, drawn before
+/// the text on the same lines), the sizes of its widget spans
+/// ([leadPlaceholders], for measuring) and its own [fontSize].
 class _ClampedText extends StatefulWidget {
-  const _ClampedText({required this.text});
+  const _ClampedText({
+    required this.text,
+    this.lead = const [],
+    this.leadPlaceholders = const [],
+    this.fontSize = 15,
+  });
 
   final String text;
+  final List<InlineSpan> lead;
+  final List<PlaceholderDimensions> leadPlaceholders;
+  final double fontSize;
 
   @override
   State<_ClampedText> createState() => _ClampedTextState();
@@ -311,18 +342,42 @@ class _ClampedTextState extends State<_ClampedText> {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: 15,
-      height: 20 / 15,
+      fontSize: widget.fontSize,
+      height: 20 / widget.fontSize,
       color: AppColors.onPhotoBackground,
     );
+    final lead = widget.lead;
+    final span = TextSpan(
+      style: style,
+      children: [
+        ...lead,
+        TextSpan(text: widget.text),
+      ],
+    );
+    Widget text({int? maxLines}) => lead.isEmpty
+        ? Text(
+            widget.text,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+            style: style,
+          )
+        : Text.rich(
+            span,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+          );
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: lead.isEmpty ? TextSpan(text: widget.text, style: style) : span,
           maxLines: _lines,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
+        );
+        if (widget.leadPlaceholders.isNotEmpty) {
+          painter.setPlaceholderDimensions(widget.leadPlaceholders);
+        }
+        painter.layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         painter.dispose();
         return Column(
@@ -336,16 +391,9 @@ class _ClampedTextState extends State<_ClampedText> {
                           MediaQuery.sizeOf(context).height *
                           kPhotoCaptionMaxFraction,
                     ),
-                    child: SingleChildScrollView(
-                      child: Text(widget.text, style: style),
-                    ),
+                    child: SingleChildScrollView(child: text()),
                   )
-                : Text(
-                    widget.text,
-                    maxLines: _lines,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
+                : text(maxLines: _lines),
             if (overflows && !_expanded)
               InkWell(
                 onTap: () => setState(() => _expanded = true),
@@ -457,6 +505,405 @@ class _ReplyBar extends StatelessWidget {
         if (gif) icon(Icons.gif_box_outlined, 'Add GIF', ReplyStart.gif),
         icon(Icons.emoji_emotions_outlined, 'Add emoji', ReplyStart.emoji),
       ],
+    );
+  }
+}
+
+/// Whether [author]'s profile can be opened (a known, available user).
+bool _canOpenProfile(common.AuthorSnapshot author) =>
+    author.userId.isNotEmpty && !isUnavailableUserId(author.userId);
+
+/// Follow is offered with `graph` on, for another available author.
+bool _showsFollow(BuildContext context, common.AuthorSnapshot author) =>
+    isFeatureEnabled(context, kFeatureGraph) &&
+    _canOpenProfile(author) &&
+    author.userId != context.read<OnboardingBloc>().state.myUserId;
+
+/// The phone viewer's footer (screen 37 "Photo viewer"): black at 60 %,
+/// padding 10/16/18. On top, while ALT is on, the photo's alt text in a navy
+/// card; then the 32 dp avatar, "**Name** · caption" (two lines, "Show
+/// more" opens the rest), Follow and the ALT chip; then reply, repost,
+/// like, save and share spread evenly as white glyphs without counts. Taps
+/// on the avatar or the name open the profile. It keeps the panel's 60 %
+/// cap and scrolls inside it.
+class _PhonePanel extends StatefulWidget {
+  const _PhonePanel({
+    required this.view,
+    required this.engagement,
+    required this.altText,
+  });
+
+  final pb.PostView view;
+  final bool engagement;
+  final String altText;
+
+  @override
+  State<_PhonePanel> createState() => _PhonePanelState();
+}
+
+class _PhonePanelState extends State<_PhonePanel> {
+  final _nameTap = TapGestureRecognizer();
+
+  /// ALT is on: the alt text card shows (for every photo that has one, as
+  /// the pages turn).
+  bool _altShown = false;
+
+  @override
+  void dispose() {
+    _nameTap.dispose();
+    super.dispose();
+  }
+
+  void _openProfile() {
+    final author = widget.view.post.author;
+    if (!_canOpenProfile(author)) return;
+    context.push(AppRouter.profileByIdPath(author.userId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final post = widget.view.post;
+    final author = post.author;
+    final name = author.displayName.isEmpty
+        ? '@${author.handle}'
+        : author.displayName;
+    final canOpen = _canOpenProfile(author);
+    _nameTap.onTap = canOpen ? _openProfile : null;
+    final alt = widget.altText.trim();
+    final altShown = _altShown && alt.isNotEmpty;
+    final caption = post.text.trim();
+    const badge = AppIconSize.sm;
+    final trailing = <Widget>[
+      if (_showsFollow(context, author)) _FollowControl(author: author),
+      if (alt.isNotEmpty)
+        _AltChip(
+          shown: altShown,
+          onPressed: () => setState(() => _altShown = !_altShown),
+        ),
+    ];
+    // Follow and ALT stay beside the caption while the text is near its
+    // design size on a phone of usual width; otherwise they get a line of
+    // their own (see below).
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(AppPostsLayout.photoFooterText) /
+        AppPostsLayout.photoFooterText;
+    final stacked =
+        trailing.isNotEmpty &&
+        (textScale > AppPostsLayout.photoFooterInlineMaxScale ||
+            MediaQuery.sizeOf(context).width <
+                AppPostsLayout.photoFooterInlineMinWidth);
+    return Theme(
+      data: appDarkTheme,
+      child: ColoredBox(
+        color: AppPalette.photoScrim,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppPostsLayout.photoFooterPadH,
+            AppPostsLayout.photoFooterPadTop,
+            AppPostsLayout.photoFooterPadH,
+            AppPostsLayout.photoFooterPadBottom,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.max(
+                0,
+                MediaQuery.sizeOf(context).height * kPhotoPanelMaxFraction -
+                    AppPostsLayout.photoFooterPadTop -
+                    AppPostsLayout.photoFooterPadBottom,
+              ),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (altShown) ...[
+                    _AltCard(text: alt),
+                    const SizedBox(height: AppPostsLayout.photoAltCardPadV),
+                  ],
+                  Row(
+                    children: [
+                      // Drawn 32 dp (the design), tapped as 48 dp.
+                      AppTapArea(
+                        child: Semantics(
+                          link: canOpen,
+                          label: 'Open profile of $name',
+                          excludeSemantics: true,
+                          onTap: canOpen ? _openProfile : null,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: canOpen ? _openProfile : null,
+                            child: AppAvatar(
+                              url: author.avatarUrl,
+                              name: author.displayName,
+                              radius: AppPostsLayout.photoFooterAvatar / 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: _ClampedText(
+                          fontSize: AppPostsLayout.photoFooterText,
+                          text: caption.isEmpty ? '' : ' · $caption',
+                          lead: [
+                            TextSpan(
+                              text: name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                              recognizer: canOpen ? _nameTap : null,
+                            ),
+                            if (author.verified)
+                              const WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    start: AppSpacing.xs,
+                                  ),
+                                  child: Icon(
+                                    Icons.verified,
+                                    size: badge,
+                                    color: AppPhotoPanel.verified,
+                                    semanticLabel: 'Verified',
+                                  ),
+                                ),
+                              ),
+                          ],
+                          leadPlaceholders: [
+                            if (author.verified)
+                              const PlaceholderDimensions(
+                                size: Size(badge + AppSpacing.xs, badge),
+                                alignment: PlaceholderAlignment.middle,
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (!stacked)
+                        for (final control in trailing) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          control,
+                        ],
+                    ],
+                  ),
+                  // Large text or a narrow screen: Follow and ALT move under
+                  // the caption, at the end, so the caption keeps its width.
+                  if (stacked && trailing.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: trailing,
+                      ),
+                    ),
+                  ],
+                  if (widget.engagement) ...[
+                    const SizedBox(
+                      height: AppPostsLayout.photoFooterActionsGap,
+                    ),
+                    PostEngagementBar(
+                      view: widget.view,
+                      style: PostActionBarStyle.photoViewerPhone,
+                      layout: PostActionBarLayout.spread,
+                      iconSize: AppPhotoPanel.actionIcon,
+                      showCounts: false,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "ALT": a white-outlined chip that shows or hides the photo's alt text
+/// (announced as a toggle, like the design's `aria-pressed`). A faint wash
+/// marks it on. Its tap area is 48 dp.
+class _AltChip extends StatelessWidget {
+  const _AltChip({required this.shown, required this.onPressed});
+
+  final bool shown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppPostsLayout.photoAltChipRadius);
+    return AppTapArea(
+      child: Semantics(
+        button: true,
+        toggled: shown,
+        label: 'Alt text',
+        excludeSemantics: true,
+        onTap: onPressed,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('photo-alt-chip'),
+            onTap: onPressed,
+            borderRadius: radius,
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: AppPostsLayout.photoAltChipHeight,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppPostsLayout.photoAltChipPadH,
+              ),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: shown
+                    ? AppColors.onPhotoBackground.withValues(
+                        alpha: AppPostsLayout.photoButtonTint,
+                      )
+                    : null,
+                border: Border.all(
+                  color: AppColors.onPhotoBackground,
+                  width: AppPostsLayout.photoAltChipBorder,
+                ),
+                borderRadius: radius,
+              ),
+              child: const Text(
+                'ALT',
+                style: TextStyle(
+                  fontSize: AppPostsLayout.photoAltChipText,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onPhotoBackground,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Alt text: …" in a navy card above the footer row (14/20, white).
+class _AltCard extends StatelessWidget {
+  const _AltCard({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: DecoratedBox(
+      key: const ValueKey('photo-alt-card'),
+      decoration: BoxDecoration(
+        color: AppPostsLayout.photoAltCard,
+        borderRadius: BorderRadius.circular(AppPostsLayout.photoAltCardRadius),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppPostsLayout.photoAltCardPadH,
+          vertical: AppPostsLayout.photoAltCardPadV,
+        ),
+        child: Text(
+          'Alt text: $text',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontSize: AppPostsLayout.photoAltCardText,
+            height: 20 / AppPostsLayout.photoAltCardText,
+            color: AppColors.onPhotoBackground,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The phone viewer's "More options" (screen 37's … button in the header).
+/// It holds what the phone footer has no room for: View post, and the reply
+/// bar's starts (Reply when there is no action row; reply with a photo, a
+/// GIF or an emoji), each behind the same flags as before.
+class PhotoMoreMenu extends StatelessWidget {
+  const PhotoMoreMenu({
+    super.key,
+    required this.view,
+    required this.engagement,
+    required this.onViewPost,
+  });
+
+  final pb.PostView view;
+
+  /// The `engagement` flag: with it the footer's action row has Reply.
+  final bool engagement;
+  final VoidCallback onViewPost;
+
+  @override
+  Widget build(BuildContext context) {
+    final postId = view.post.postId;
+    final replies = photoRepliesAllowed(context, view);
+    var photo = false;
+    var gif = false;
+    if (replies) {
+      final posts = context.read<PostsRepository>();
+      final pickers = ReplyPickers(
+        mediaFlag: isFeatureEnabled(context, kFeatureMedia),
+        gifFlag: isFeatureEnabled(context, kFeatureGif),
+        mediaSub: posts.subFeatureEnabled(kPostsSubFeatureMedia),
+        gifSub: posts.subFeatureEnabled(kFeatureGif),
+      );
+      photo = pickers.photo;
+      gif = pickers.gif;
+    }
+    void reply(ReplyStart start) =>
+        context.push(AppRouter.composeReplyPath(postId, start: start));
+    final entries = <(String, Widget, VoidCallback)>[
+      ('View post', const Icon(Icons.open_in_new), onViewPost),
+      if (replies && !engagement)
+        ('Reply', const DzIcon(DzIcons.reply), () => reply(ReplyStart.text)),
+      if (photo)
+        (
+          'Reply with a photo',
+          const Icon(Icons.image_outlined),
+          () => reply(ReplyStart.photo),
+        ),
+      if (gif)
+        (
+          'Reply with a GIF',
+          const Icon(Icons.gif_box_outlined),
+          () => reply(ReplyStart.gif),
+        ),
+      if (replies)
+        (
+          'Reply with an emoji',
+          const Icon(Icons.emoji_emotions_outlined),
+          () => reply(ReplyStart.emoji),
+        ),
+    ];
+    return Theme(
+      data: appDarkTheme,
+      child: PopupMenuButton<int>(
+        tooltip: 'More options',
+        onSelected: (i) => entries[i].$3(),
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(AppPostsLayout.photoButton),
+          foregroundColor: AppColors.onPhotoBackground,
+        ),
+        icon: const DzIcon(
+          DzIcons.more,
+          size: AppIconSize.md,
+          color: AppColors.onPhotoBackground,
+        ),
+        itemBuilder: (_) => [
+          for (var i = 0; i < entries.length; i++)
+            PopupMenuItem<int>(
+              value: i,
+              child: Row(
+                children: [
+                  entries[i].$2,
+                  const SizedBox(width: AppSpacing.smd),
+                  Flexible(child: Text(entries[i].$1)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
