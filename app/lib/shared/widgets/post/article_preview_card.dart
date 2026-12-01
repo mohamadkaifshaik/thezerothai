@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../media/media_cache_key.dart';
 
 /// A bounded feed snapshot; full content is fetched only in the reader.
 ///
@@ -116,6 +117,7 @@ class _Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CachedNetworkImage(
     imageUrl: url,
+    cacheKey: stableMediaCacheKey(url),
     fit: BoxFit.cover,
     alignment: Alignment.center,
     placeholder: (_, _) => const ArticleCoverFallback(),

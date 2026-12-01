@@ -143,6 +143,13 @@ func buildMessage(token string, p Push) *messaging.Message {
 		case TypeMessageRead:
 			collapse = "read:" + p.ConversationID
 		}
+	} else if p.Type.directSocial() {
+		switch {
+		case p.Type.needsPost() && p.PostID != "":
+			collapse = "post:" + p.PostID
+		case p.Type.needsBeacon() && p.BeaconID != "":
+			collapse = "beacon:" + p.BeaconID
+		}
 	}
 	if p.Type.silentPush() {
 		return &messaging.Message{
@@ -203,7 +210,8 @@ func buildMessage(token string, p Push) *messaging.Message {
 	androidPriority, channelID, apnsPriority := "normal", "social", "5"
 	var apnsPayload *messaging.APNSPayload
 	var webpush *messaging.WebpushConfig
-	if p.Type == TypeMessage {
+	switch {
+	case p.Type == TypeMessage:
 		androidPriority, channelID, apnsPriority = "high", "messages", "10"
 		apnsPayload = &messaging.APNSPayload{
 			Aps: &messaging.Aps{
@@ -211,6 +219,11 @@ func buildMessage(token string, p Push) *messaging.Message {
 				ThreadID:       p.ConversationID,
 			},
 		}
+		webpush = &messaging.WebpushConfig{
+			Headers: map[string]string{"Urgency": "high", "TTL": "86400"},
+		}
+	case p.Type.directSocial():
+		androidPriority, channelID, apnsPriority = "high", "social_direct", "10"
 		webpush = &messaging.WebpushConfig{
 			Headers: map[string]string{"Urgency": "high", "TTL": "86400"},
 		}

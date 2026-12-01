@@ -34,6 +34,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                         : thumbUrl.isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: thumbUrl,
+                            cacheKey: stableMediaCacheKey(thumbUrl),
                             fit: BoxFit.contain,
                             errorWidget: (_, _, _) =>
                                 const Icon(Icons.broken_image_outlined),

@@ -70,3 +70,10 @@ final class OnboardingSignInMethodsNeedReviewChanged extends OnboardingEvent {
   const OnboardingSignInMethodsNeedReviewChanged(this.needReview);
   final bool needReview;
 }
+
+/// The caller followed or unfollowed someone: adjust own `followingCount`
+/// locally without spending a `GetMe` RPC.
+final class OnboardingFollowingCountAdjusted extends OnboardingEvent {
+  const OnboardingFollowingCountAdjusted(this.delta);
+  final int delta;
+}

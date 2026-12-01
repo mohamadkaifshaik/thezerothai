@@ -71,10 +71,10 @@ func TestLoad_Notifications(t *testing.T) {
 		clearEnv(t)
 		cfg, err := Load()
 		rl := cfg.RateLimit
-		if err != nil || rl.NotificationRecipientsPerActorPerDay != 200 || rl.NotificationRecipientsPerNewActorPerDay != 50 || rl.NotificationPushesPerRecipientPerHour != 10 {
-			t.Fatalf("caps = %d/%d/%d, err = %v", rl.NotificationRecipientsPerActorPerDay, rl.NotificationRecipientsPerNewActorPerDay, rl.NotificationPushesPerRecipientPerHour, err)
+		if err != nil || rl.NotificationRecipientsPerActorPerDay != 200 || rl.NotificationRecipientsPerNewActorPerDay != 50 || rl.NotificationPushesPerRecipientPerHour != 20 || rl.NotificationDirectPushesPerRecipientPerHour != 60 {
+			t.Fatalf("caps = %d/%d/%d/%d, err = %v", rl.NotificationRecipientsPerActorPerDay, rl.NotificationRecipientsPerNewActorPerDay, rl.NotificationPushesPerRecipientPerHour, rl.NotificationDirectPushesPerRecipientPerHour, err)
 		}
-		for _, name := range []string{"NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY", "NOTIFICATION_RECIPIENTS_PER_NEW_ACTOR_PER_DAY", "NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR"} {
+		for _, name := range []string{"NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY", "NOTIFICATION_RECIPIENTS_PER_NEW_ACTOR_PER_DAY", "NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR", "NOTIFICATION_DIRECT_PUSHES_PER_RECIPIENT_PER_HOUR"} {
 			clearEnv(t)
 			t.Setenv(name, "0")
 			if _, err := Load(); err == nil {

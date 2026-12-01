@@ -137,8 +137,19 @@ func TestBuildMessageCollapsesByTypeAndKeepsID(t *testing.T) {
 		t.Run(string(ty), func(t *testing.T) {
 			t.Parallel()
 			m := buildMessage("tok", Push{Type: ty, NotificationID: "like_" + postA + "_2026101012", PostID: postA, ActorID: "alice"})
-			if m.Android.CollapseKey != string(ty) || m.Android.Notification.Tag != string(ty) || m.APNS.Headers["apns-collapse-id"] != string(ty) {
-				t.Errorf("collapse = %q / %q / %q, want %q", m.Android.CollapseKey, m.Android.Notification.Tag, m.APNS.Headers["apns-collapse-id"], ty)
+			wantCollapse := string(ty)
+			if ty.directSocial() && ty.needsPost() {
+				wantCollapse = "post:" + postA
+			}
+			if m.Android.CollapseKey != wantCollapse || m.Android.Notification.Tag != wantCollapse || m.APNS.Headers["apns-collapse-id"] != wantCollapse {
+				t.Errorf("collapse = %q / %q / %q, want %q", m.Android.CollapseKey, m.Android.Notification.Tag, m.APNS.Headers["apns-collapse-id"], wantCollapse)
+			}
+			wantChannel := "social"
+			if ty.directSocial() {
+				wantChannel = "social_direct"
+			}
+			if m.Android.Notification.ChannelID != wantChannel {
+				t.Errorf("channel = %q, want %q", m.Android.Notification.ChannelID, wantChannel)
 			}
 			if m.Data["notificationId"] != "like_"+postA+"_2026101012" || m.Data["type"] != string(ty) {
 				t.Errorf("data = %v", m.Data)

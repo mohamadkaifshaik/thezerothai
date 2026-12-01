@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
+import '../../../../shared/media/media_cache_key.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../domain/article.dart';
 
@@ -58,6 +59,7 @@ class ArticleImageBlock extends StatelessWidget {
                 ),
                 child: CachedNetworkImage(
                   imageUrl: thumb,
+                  cacheKey: stableMediaCacheKey(thumb),
                   fit: BoxFit.cover,
                   placeholder: (_, _) =>
                       ColoredBox(color: colors.surfaceContainerHigh),
@@ -199,6 +201,7 @@ class _ArticleImageViewer extends StatelessWidget {
                                 )
                               : CachedNetworkImage(
                                   imageUrl: url,
+                                  cacheKey: stableMediaCacheKey(url),
                                   fit: BoxFit.contain,
                                   placeholder: (_, _) =>
                                       const CircularProgressIndicator(),

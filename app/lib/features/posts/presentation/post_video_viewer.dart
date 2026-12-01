@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../shared/media/media_cache_key.dart';
 import '../../../shared/widgets/post/post_video.dart';
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../media/domain/processed_image.dart';
@@ -111,7 +112,11 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final sensitive = VideoLabel.warnings(media.videoLabels).isNotEmpty;
     final poster = media.thumbUrl.isEmpty
         ? const ColoredBox(color: AppColors.photoBackground)
-        : CachedNetworkImage(imageUrl: media.thumbUrl, fit: BoxFit.contain);
+        : CachedNetworkImage(
+            imageUrl: media.thumbUrl,
+            cacheKey: stableMediaCacheKey(media.thumbUrl),
+            fit: BoxFit.contain,
+          );
     return Column(
       children: [
         Expanded(

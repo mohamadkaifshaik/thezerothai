@@ -380,4 +380,24 @@ extension type PostServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+  /// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+  /// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+  Future<dzerothpostsv1posts.GetPostCountersResponse> getPostCounters(
+    dzerothpostsv1posts.GetPostCountersRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.PostService.getPostCounters,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

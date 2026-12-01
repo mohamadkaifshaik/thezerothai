@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -428,15 +431,35 @@ class _ActionButtonState extends State<_ActionButton>
     ),
   ]).animate(_pop);
   bool _pressed = false;
+  int _lastCount = 0;
+  bool _countIncreased = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastCount = widget.count ?? 0;
+  }
 
   @override
   void didUpdateWidget(_ActionButton old) {
     super.didUpdateWidget(old);
+    final nextCount = widget.count ?? 0;
+    if (nextCount != _lastCount) {
+      _countIncreased = nextCount >= _lastCount;
+      _lastCount = nextCount;
+    }
     if (widget.active &&
         !old.active &&
         !MediaQuery.disableAnimationsOf(context)) {
       _pop.forward(from: 0);
     }
+  }
+
+  void _handleTap() {
+    final cb = widget.onPressed;
+    if (cb == null) return;
+    unawaited(HapticFeedback.lightImpact());
+    cb();
   }
 
   @override
@@ -465,7 +488,7 @@ class _ActionButtonState extends State<_ActionButton>
       excludeSemantics: true,
       onTap: widget.onPressed,
       child: InkResponse(
-        onTap: widget.onPressed,
+        onTap: widget.onPressed == null ? null : _handleTap,
         onHighlightChanged: (down) {
           if (down != _pressed) setState(() => _pressed = down);
         },
@@ -516,18 +539,47 @@ class _ActionButtonState extends State<_ActionButton>
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
-                            _compact.format(shown),
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            softWrap: false,
-                            style: AppTextStyles.dzCount(theme).copyWith(
-                              color: color,
-                              fontWeight: widget.countWeight,
-                              fontFeatures: widget.threadCountStyle
-                                  ? const []
-                                  : null,
-                              height: widget.threadCountStyle ? 16 / 13 : null,
+                          child: AnimatedSwitcher(
+                            duration: reduce
+                                ? Duration.zero
+                                : const Duration(milliseconds: 180),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              if (reduce) return child;
+                              final dy = _countIncreased ? 0.35 : -0.35;
+                              final incoming =
+                                  child.key == ValueKey<int>(shown);
+                              final offset = Tween<Offset>(
+                                begin: Offset(0, incoming ? dy : -dy),
+                                end: Offset.zero,
+                              ).animate(animation);
+                              return ClipRect(
+                                child: SlideTransition(
+                                  position: offset,
+                                  child: FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              _compact.format(shown),
+                              key: ValueKey<int>(shown),
+                              maxLines: 1,
+                              overflow: TextOverflow.fade,
+                              softWrap: false,
+                              style: AppTextStyles.dzCount(theme).copyWith(
+                                color: color,
+                                fontWeight: widget.countWeight,
+                                fontFeatures: widget.threadCountStyle
+                                    ? const []
+                                    : null,
+                                height: widget.threadCountStyle
+                                    ? 16 / 13
+                                    : null,
+                              ),
                             ),
                           ),
                         ),

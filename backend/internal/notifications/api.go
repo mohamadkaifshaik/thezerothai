@@ -101,6 +101,19 @@ var allTypes = []Type{
 // Valid reports whether t is a known type.
 func (t Type) Valid() bool { return slices.Contains(allTypes, t) }
 
+// directSocial reports whether t is a high-intent direct social notification
+// (replies, mentions, quotes, follow requests/accepts, plan updates) that gets
+// its own higher push budget, high-priority delivery, and per-subject collapse
+// so engagement bursts (likes/reposts/follows) can never starve conversations.
+func (t Type) directSocial() bool {
+	switch t {
+	case TypeReply, TypeMention, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
+		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated:
+		return true
+	}
+	return false
+}
+
 // ActorKeyedID reports whether the stored row id of type t ends in the actor's uid as its last "_" segment
 // (follow_<uid>, follow_request_<uid>, follow_accepted_<uid>, repost_<postId>_<uid>, beacon_request_<beaconId>_<uid>).
 // A uid never contains "_", so that segment is exactly the uid.

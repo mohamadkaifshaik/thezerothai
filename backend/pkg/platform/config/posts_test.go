@@ -104,7 +104,7 @@ func TestLoad_PostsRateLimitDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 	rl := cfg.RateLimit
-	if rl.TimelinePerUserPerMinute != 6 || rl.UserTimelinePerMinute != 30 || rl.PostCreatePerMinute != 10 || rl.PostDeletePerMinute != 20 {
+	if rl.TimelinePerUserPerMinute != 15 || rl.UserTimelinePerMinute != 30 || rl.PostCreatePerMinute != 10 || rl.PostDeletePerMinute != 20 {
 		t.Errorf("defaults home/user/create/delete = %d/%d/%d/%d, want 6/30/10/20",
 			rl.TimelinePerUserPerMinute, rl.UserTimelinePerMinute, rl.PostCreatePerMinute, rl.PostDeletePerMinute)
 	}

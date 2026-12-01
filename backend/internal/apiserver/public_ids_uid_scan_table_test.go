@@ -618,6 +618,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 			func(w *uidScanWorld, v uidScanView) proto.Message { return &postsv1.GetPostRequest{PostId: w.AMention} },
 			func(w *uidScanWorld, v uidScanView) proto.Message { return &postsv1.GetPostRequest{PostId: w.APoll} },
 		}},
+		postsv1connect.PostServiceGetPostCountersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &postsv1.GetPostCountersRequest{PostIds: []string{w.AQuote, w.FPost}}
+		}},
 		postsv1connect.PostServiceGetThreadProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &postsv1.GetThreadRequest{PostId: w.FPost, PageSize: 20}
 		}},

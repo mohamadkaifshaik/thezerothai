@@ -302,10 +302,14 @@ type RateLimitConfig struct {
 	// Quota.NewAccountWindow (NOTIFICATION_RECIPIENTS_PER_NEW_ACTOR_PER_DAY, default 50).
 	NotificationRecipientsPerActorPerDay    int64
 	NotificationRecipientsPerNewActorPerDay int64
-	// NotificationPushesPerRecipientPerHour is the inbound push limit per recipient (security audit N-2; a
-	// ratelimit.Limiter, burst = the value), env NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR, default 10. Rows are
-	// still written; only the FCM send is skipped.
+	// NotificationPushesPerRecipientPerHour is the inbound push limit per recipient for engagement social types
+	// (like/repost/follow), env NOTIFICATION_PUSHES_PER_RECIPIENT_PER_HOUR, default 20. Rows are still written;
+	// only the FCM send is skipped.
 	NotificationPushesPerRecipientPerHour int64
+	// NotificationDirectPushesPerRecipientPerHour is the separate inbound push limit per recipient for high-intent
+	// direct social types (reply/mention/quote/follow_request/follow_accepted/beacon_*), env
+	// NOTIFICATION_DIRECT_PUSHES_PER_RECIPIENT_PER_HOUR, default 60.
+	NotificationDirectPushesPerRecipientPerHour int64
 }
 
 // QuotaConfig holds the daily per-user quotas kept against spam (persisted in quotas/{uid}) and the bookmarks cap.

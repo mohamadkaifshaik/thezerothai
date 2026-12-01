@@ -295,4 +295,15 @@ abstract final class PostService {
     dzerothpostsv1posts.UpdateScheduledPostRequest.new,
     dzerothpostsv1posts.UpdateScheduledPostResponse.new,
   );
+
+  /// Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+  /// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+  /// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+  static const getPostCounters = connect.Spec(
+    '/$name/GetPostCounters',
+    connect.StreamType.unary,
+    dzerothpostsv1posts.GetPostCountersRequest.new,
+    dzerothpostsv1posts.GetPostCountersResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
 }

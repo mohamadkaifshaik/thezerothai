@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -149,7 +152,12 @@ class FollowButton extends StatelessWidget {
             articleReader: articleReader,
             onDark: onDark,
             busy: state.isUpdating,
-            onPressed: onPressed,
+            onPressed: onPressed == null
+                ? null
+                : () {
+                    unawaited(HapticFeedback.selectionClick());
+                    onPressed!();
+                  },
           ),
         );
       },

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../media/domain/video_edit.dart';
@@ -37,6 +38,7 @@ class ExploreMediaTileView extends StatelessWidget {
                       .ceil();
               return CachedNetworkImage(
                 imageUrl: media.thumbUrl,
+                cacheKey: stableMediaCacheKey(media.thumbUrl),
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,

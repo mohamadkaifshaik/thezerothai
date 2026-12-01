@@ -34,8 +34,13 @@ type mediaDelivery struct {
 	cache  *cache.LRU[string, string]
 }
 
+const (
+	mediaSignedURLTTL   = 30 * time.Minute
+	mediaSignedCacheTTL = 25 * time.Minute
+)
+
 func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error)) *mediaDelivery {
-	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](2048, 4*time.Minute)}
+	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](2048, mediaSignedCacheTTL)}
 }
 
 func walkMedia(m protoreflect.Message, visit func(protoreflect.Message, protoreflect.FieldDescriptor, string)) {
@@ -94,7 +99,7 @@ func (d *mediaDelivery) interceptor() connect.UnaryInterceptorFunc {
 					signed, ok := d.cache.Get(name)
 					if !ok {
 						var err error
-						signed, err = d.sign(ctx, name, 5*time.Minute)
+						signed, err = d.sign(ctx, name, mediaSignedURLTTL)
 						if err != nil {
 							return err
 						}

@@ -3,41 +3,59 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A foreground direct-message alert shown at the top of the screen when a push
-/// arrives for a conversation the user is not currently viewing.
+/// A foreground alert shown at the top of the screen when a direct-message or
+/// social push arrives for content the user is not currently viewing.
 @immutable
 class ForegroundMessageAlert {
   const ForegroundMessageAlert({
-    required this.conversationId,
+    this.conversationId = '',
     required this.id,
     this.senderName = '',
+    this.title,
+    this.subtitle,
+    this.route,
+    this.icon,
   });
 
   final String conversationId;
 
-  /// Monotonic id so two consecutive pushes for the same conversation still
-  /// reset the auto-dismiss timer.
+  /// Monotonic id so two consecutive pushes for the same target still reset
+  /// the auto-dismiss timer.
   final int id;
 
-  /// Cached peer display name, or empty when unknown (falls back to generic copy).
+  /// Cached peer display name for DMs, or empty when unknown.
   final String senderName;
+
+  /// Optional custom title (used by social activity alerts).
+  final String? title;
+
+  /// Optional custom subtitle (used by social activity alerts).
+  final String? subtitle;
+
+  /// Optional deep-link route (used by social activity alerts).
+  final String? route;
+
+  /// Optional leading icon (defaults to chat bubble for DMs).
+  final IconData? icon;
 }
 
-/// WhatsApp-style tappable top banner for foreground direct-message pushes.
+/// Tappable top banner for foreground direct-message and social pushes.
 ///
 /// Auto-dismisses after [autoDismissAfter] and supports swipe-up or close tap.
-/// Never carries unencrypted message text.
+/// Never carries unencrypted direct-message text.
 class ForegroundMessageBanner extends StatefulWidget {
   const ForegroundMessageBanner({
     super.key,
     required this.alert,
     required this.onOpen,
+    this.onOpenRoute,
     required this.onDismiss,
     this.autoDismissAfter = const Duration(seconds: 4),
   });
 
   final ValueListenable<ForegroundMessageAlert?> alert;
   final void Function(String conversationId) onOpen;
+  final void Function(String route)? onOpenRoute;
   final VoidCallback onDismiss;
   final Duration autoDismissAfter;
 
@@ -94,12 +112,16 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
     if (current == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final title = current.senderName.trim().isNotEmpty
-        ? current.senderName.trim()
-        : 'New message';
-    final subtitle = current.senderName.trim().isNotEmpty
-        ? 'New message'
-        : 'Tap to open conversation';
+    final title =
+        current.title ??
+        (current.senderName.trim().isNotEmpty
+            ? current.senderName.trim()
+            : 'New message');
+    final subtitle =
+        current.subtitle ??
+        (current.senderName.trim().isNotEmpty
+            ? 'New message'
+            : 'Tap to open conversation');
 
     return Positioned(
       top: 0,
@@ -125,9 +147,16 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                   child: InkWell(
                     key: const ValueKey('foreground-message-banner'),
                     onTap: () {
+                      final route = current.route;
                       final convId = current.conversationId;
                       widget.onDismiss();
-                      widget.onOpen(convId);
+                      if (route != null &&
+                          route.isNotEmpty &&
+                          widget.onOpenRoute != null) {
+                        widget.onOpenRoute!(route);
+                      } else if (convId.isNotEmpty) {
+                        widget.onOpen(convId);
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -140,8 +169,8 @@ class _ForegroundMessageBannerState extends State<ForegroundMessageBanner> {
                             radius: 18,
                             backgroundColor: colors.primaryContainer,
                             foregroundColor: colors.onPrimaryContainer,
-                            child: const Icon(
-                              Icons.chat_bubble_outline_rounded,
+                            child: Icon(
+                              current.icon ?? Icons.chat_bubble_outline_rounded,
                               size: 18,
                             ),
                           ),

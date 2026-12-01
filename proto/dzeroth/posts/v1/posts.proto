@@ -259,6 +259,13 @@ service PostService {
   // NOT_FOUND. Idempotent by state: an edit whose values already equal the stored ones writes nothing and returns the
   // item. idempotency_key is format-validated but not stored. Shares the CreatePost rate-limit bucket.
   rpc UpdateScheduledPost(UpdateScheduledPostRequest) returns (UpdateScheduledPostResponse);
+
+  // Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+  // Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+  // No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+  rpc GetPostCounters(GetPostCountersRequest) returns (GetPostCountersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 enum PostKind {
@@ -744,4 +751,23 @@ message UpdateScheduledPostRequest {
 message UpdateScheduledPostResponse {
   // The item after the edit (PENDING, with its text and media).
   ScheduledPost scheduled_post = 1;
+}
+
+message GetPostCountersRequest {
+  // Up to 30 distinct 19-digit post ids; malformed ids or >30 ids return VALIDATION.
+  repeated string post_ids = 1;
+}
+
+message PostCounters {
+  string post_id = 1;
+  int64 like_count = 2;
+  int64 repost_count = 3;
+  int64 reply_count = 4;
+  int64 quote_count = 5;
+  int64 share_count = 6;
+  int64 view_count = 7;
+}
+
+message GetPostCountersResponse {
+  repeated PostCounters counters = 1;
 }

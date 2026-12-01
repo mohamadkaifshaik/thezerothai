@@ -22,7 +22,7 @@ import (
 func defaultRateLimitCfg() config.Config {
 	cfg := config.Config{}
 	// Per-minute buckets (the config.Load defaults).
-	cfg.RateLimit.TimelinePerUserPerMinute = 6
+	cfg.RateLimit.TimelinePerUserPerMinute = 15
 	cfg.RateLimit.UserTimelinePerMinute = 30
 	cfg.RateLimit.PostCreatePerMinute = 10
 	cfg.RateLimit.PostDeletePerMinute = 20

@@ -141,9 +141,14 @@ type FanoutDeps struct {
 	// Audience decides whether a recipient may see the actor of a post-bearing event. Nil disables the
 	// check (tests, and a build where the protected set is not wired).
 	Audience AudienceChecker
-	// PushLimit is the per-recipient inbound push token bucket (N-2; NewPushLimiter builds the shipped one). Nil
-	// means unlimited. A throttled push still has its row written; only the FCM send is skipped.
+	// PushLimit is the per-recipient inbound push token bucket for engagement social types (like/repost/follow;
+	// NewPushLimiter builds the shipped one). Nil means unlimited. A throttled push still has its row written;
+	// only the FCM send is skipped.
 	PushLimit *ratelimit.Limiter
+	// DirectPushLimit is the per-recipient inbound push token bucket for high-intent direct social types
+	// (reply/mention/quote/follow_request/follow_accepted/beacon_*), separate from PushLimit so engagement bursts
+	// cannot starve replies or mentions. When nil, falls back to PushLimit. Keyed uid|direct.
+	DirectPushLimit *ratelimit.Limiter
 	// MessagePushLimit is the push-only message type's own per-recipient bucket (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR),
 	// separate from PushLimit so a chatty thread cannot starve follow or reply pushes and vice versa.
 	// Nil means unlimited. Keyed uid|message.
@@ -172,6 +177,9 @@ func NewPushLimiter(perHour int) *ratelimit.Limiter {
 
 // messageLimitKey is the key of a recipient in the message bucket (uid|message).
 func messageLimitKey(uid string) string { return uid + "|" + string(TypeMessage) }
+
+// directLimitKey is the key of a recipient in the direct social bucket (uid|direct).
+func directLimitKey(uid string) string { return uid + "|direct" }
 
 // Fanout turns one event into rows and pushes. It is both the Pub/Sub push handler and, in local dev, called inline.
 type Fanout struct {
@@ -373,6 +381,11 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 					out.Throttled++
 					continue
 				}
+			}
+		} else if pd.p.Type.directSocial() && f.d.DirectPushLimit != nil {
+			if ok, _ := f.d.DirectPushLimit.Allow(directLimitKey(pd.uid)); !ok {
+				out.Throttled++
+				continue
 			}
 		} else if f.d.PushLimit != nil {
 			if ok, _ := f.d.PushLimit.Allow(pd.uid); !ok {

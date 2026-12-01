@@ -146,7 +146,8 @@ locals {
     { name = "TIMELINE_TOKEN_TTL", value = "720h" },
     { name = "CACHE_POSTS_ENTRIES", value = "20000" },
     { name = "CACHE_AUTHOR_RECENT_ENTRIES", value = "1000" },
-    { name = "RATE_LIMIT_TIMELINE_PER_MIN", value = "6" },
+    { name = "RATE_LIMIT_TIMELINE_PER_MIN", value = "15" },
+    { name = "HOT_COUNTER_THRESHOLD", value = "50" },
     { name = "RATE_LIMIT_USER_TIMELINE_PER_MIN", value = "30" },
     { name = "RATE_LIMIT_POST_CREATE_PER_MIN", value = "10" },
     { name = "RATE_LIMIT_POST_DELETE_PER_MIN", value = "20" },
@@ -278,7 +279,7 @@ locals {
     { name = "QUOTA_DM_NEW_CONVERSATIONS_PER_DAY", value = "20" },
     { name = "QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY", value = "5" },
     { name = "MESSAGES_REQUEST_MAX_UNANSWERED", value = "3" },
-    { name = "MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR", value = "20" },
+    { name = "MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR", value = "200" },
     { name = "CACHE_MESSAGING_CONVERSATION_ENTRIES", value = "5000" },
     # FEATURE_LISTS and the list limits as explicit config (rule 11), each equal to its backend/pkg/platform/config
     # default. Inert while FEATURE_LISTS is off. Nothing here is applied by the build ticket (plans a targeted dev apply; prod waits for

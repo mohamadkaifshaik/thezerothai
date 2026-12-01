@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -22,20 +24,27 @@ class ProfileCubit extends Cubit<ProfileState> {
     String? userId,
     required bool graphEnabled,
     required String? ownUserId,
+    void Function(identity.Profile)? onProfileLoaded,
   }) : _identityRepository = identityRepository,
        _graphRepository = graphRepository,
        _handle = handle,
        _userId = userId,
        _graphEnabled = graphEnabled,
        _ownUserId = ownUserId,
+       _onProfileLoaded = onProfileLoaded,
        assert(
          (handle == null) != (userId == null),
          'ProfileCubit takes exactly one of handle or userId',
        ),
-       super(const ProfileState());
+       super(const ProfileState()) {
+    _relationshipSub = relationshipChangesOf(_graphRepository)?.listen(
+      _onRelationshipChange,
+    );
+  }
 
   final IdentityRepository _identityRepository;
   final GraphRepository _graphRepository;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
   final String? _handle;
   final String? _userId;
 
@@ -44,6 +53,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   String? get requestedHandle => _handle;
   final bool _graphEnabled;
   final String? _ownUserId;
+  final void Function(identity.Profile)? _onProfileLoaded;
 
   Future<void> load() async {
     // A link to an account that is gone (the tombstone id) is the same as any
@@ -76,6 +86,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         }
       }
 
+      _onProfileLoaded?.call(profile);
       emit(
         ProfileState(
           status: ProfileStatus.ready,
@@ -132,6 +143,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   /// unless it is the profile this cubit shows.
   void profileUpdated(identity.Profile updated) {
     if (state.profile?.userId != updated.userId) return;
+    _onProfileLoaded?.call(updated);
     emit(state.copyWith(profile: updated));
   }
 
@@ -146,5 +158,46 @@ class ProfileCubit extends Cubit<ProfileState> {
         followedBy: relationship.blocking ? false : state.followedBy,
       ),
     );
+  }
+
+  void _onRelationshipChange(RelationshipChange change) {
+    if (isClosed) return;
+    final profile = state.profile;
+    if (profile == null) return;
+    if (change.userId == profile.userId) {
+      var updatedProfile = profile;
+      if (change.followDelta != 0) {
+        final nextFollowers = profile.followersCount + Int64(change.followDelta);
+        updatedProfile = profile.copyWith(
+          (p) => p.followersCount =
+              nextFollowers < Int64.ZERO ? Int64.ZERO : nextFollowers,
+        );
+      }
+      emit(
+        state.copyWith(
+          profile: updatedProfile,
+          relationship: change.relationship,
+          followedBy: change.relationship.blocking ? false : state.followedBy,
+        ),
+      );
+      return;
+    }
+    if (state.isOwnProfile && change.followDelta != 0) {
+      final nextFollowing = profile.followingCount + Int64(change.followDelta);
+      emit(
+        state.copyWith(
+          profile: profile.copyWith(
+            (p) => p.followingCount =
+                nextFollowing < Int64.ZERO ? Int64.ZERO : nextFollowing,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _relationshipSub?.cancel();
+    return super.close();
   }
 }

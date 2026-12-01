@@ -61,6 +61,9 @@ const (
 	// PostServiceUpdateScheduledPostProcedure is the fully-qualified name of the PostService's
 	// UpdateScheduledPost RPC.
 	PostServiceUpdateScheduledPostProcedure = "/dzeroth.posts.v1.PostService/UpdateScheduledPost"
+	// PostServiceGetPostCountersProcedure is the fully-qualified name of the PostService's
+	// GetPostCounters RPC.
+	PostServiceGetPostCountersProcedure = "/dzeroth.posts.v1.PostService/GetPostCounters"
 )
 
 // PostServiceClient is a client for the dzeroth.posts.v1.PostService service.
@@ -296,6 +299,10 @@ type PostServiceClient interface {
 	// NOT_FOUND. Idempotent by state: an edit whose values already equal the stored ones writes nothing and returns the
 	// item. idempotency_key is format-validated but not stored. Shares the CreatePost rate-limit bucket.
 	UpdateScheduledPost(context.Context, *connect.Request[v1.UpdateScheduledPostRequest]) (*connect.Response[v1.UpdateScheduledPostResponse], error)
+	// Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+	// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+	// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+	GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error)
 }
 
 // NewPostServiceClient constructs a client for the dzeroth.posts.v1.PostService service. By
@@ -366,6 +373,13 @@ func NewPostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(postServiceMethods.ByName("UpdateScheduledPost")),
 			connect.WithClientOptions(opts...),
 		),
+		getPostCounters: connect.NewClient[v1.GetPostCountersRequest, v1.GetPostCountersResponse](
+			httpClient,
+			baseURL+PostServiceGetPostCountersProcedure,
+			connect.WithSchema(postServiceMethods.ByName("GetPostCounters")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -380,6 +394,7 @@ type postServiceClient struct {
 	cancelScheduledPost     *connect.Client[v1.CancelScheduledPostRequest, v1.CancelScheduledPostResponse]
 	publishScheduledPostNow *connect.Client[v1.PublishScheduledPostNowRequest, v1.PublishScheduledPostNowResponse]
 	updateScheduledPost     *connect.Client[v1.UpdateScheduledPostRequest, v1.UpdateScheduledPostResponse]
+	getPostCounters         *connect.Client[v1.GetPostCountersRequest, v1.GetPostCountersResponse]
 }
 
 // CreatePost calls dzeroth.posts.v1.PostService.CreatePost.
@@ -425,6 +440,11 @@ func (c *postServiceClient) PublishScheduledPostNow(ctx context.Context, req *co
 // UpdateScheduledPost calls dzeroth.posts.v1.PostService.UpdateScheduledPost.
 func (c *postServiceClient) UpdateScheduledPost(ctx context.Context, req *connect.Request[v1.UpdateScheduledPostRequest]) (*connect.Response[v1.UpdateScheduledPostResponse], error) {
 	return c.updateScheduledPost.CallUnary(ctx, req)
+}
+
+// GetPostCounters calls dzeroth.posts.v1.PostService.GetPostCounters.
+func (c *postServiceClient) GetPostCounters(ctx context.Context, req *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error) {
+	return c.getPostCounters.CallUnary(ctx, req)
 }
 
 // PostServiceHandler is an implementation of the dzeroth.posts.v1.PostService service.
@@ -660,6 +680,10 @@ type PostServiceHandler interface {
 	// NOT_FOUND. Idempotent by state: an edit whose values already equal the stored ones writes nothing and returns the
 	// item. idempotency_key is format-validated but not stored. Shares the CreatePost rate-limit bucket.
 	UpdateScheduledPost(context.Context, *connect.Request[v1.UpdateScheduledPostRequest]) (*connect.Response[v1.UpdateScheduledPostResponse], error)
+	// Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+	// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+	// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+	GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error)
 }
 
 // NewPostServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -726,6 +750,13 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(postServiceMethods.ByName("UpdateScheduledPost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	postServiceGetPostCountersHandler := connect.NewUnaryHandler(
+		PostServiceGetPostCountersProcedure,
+		svc.GetPostCounters,
+		connect.WithSchema(postServiceMethods.ByName("GetPostCounters")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.posts.v1.PostService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PostServiceCreatePostProcedure:
@@ -746,6 +777,8 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 			postServicePublishScheduledPostNowHandler.ServeHTTP(w, r)
 		case PostServiceUpdateScheduledPostProcedure:
 			postServiceUpdateScheduledPostHandler.ServeHTTP(w, r)
+		case PostServiceGetPostCountersProcedure:
+			postServiceGetPostCountersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -789,4 +822,8 @@ func (UnimplementedPostServiceHandler) PublishScheduledPostNow(context.Context, 
 
 func (UnimplementedPostServiceHandler) UpdateScheduledPost(context.Context, *connect.Request[v1.UpdateScheduledPostRequest]) (*connect.Response[v1.UpdateScheduledPostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.UpdateScheduledPost is not implemented"))
+}
+
+func (UnimplementedPostServiceHandler) GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.GetPostCounters is not implemented"))
 }

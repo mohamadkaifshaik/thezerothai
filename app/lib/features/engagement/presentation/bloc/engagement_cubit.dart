@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/engagement/v1/engagement.pb.dart' as pb;
 import '../../../../gen/dzeroth/engagement/v1/engagement.pbenum.dart'
     show ShareChannel;
+import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import '../../data/engagement_repository.dart';
 import '../../domain/engagement_entry.dart';
 import 'engagement_state.dart';
@@ -120,6 +121,71 @@ class EngagementCubit extends Cubit<EngagementState> {
       shareCount: result.shareCount.toInt(),
     );
     _publish(postId);
+  }
+
+  /// Adjusts the displayed reply count of [postId] by [delta] (`+1` when a
+  /// reply is published, `-1` when a reply is deleted) across every mounted
+  /// card without waiting for a feed refresh.
+  void adjustReplyCount(String postId, int delta) {
+    if (isClosed || postId.isEmpty || delta == 0) return;
+    final next = Map<String, int>.of(state.replyDeltas);
+    final updated = (next[postId] ?? 0) + delta;
+    if (updated == 0) {
+      next.remove(postId);
+    } else {
+      next[postId] = updated;
+    }
+    emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
+  }
+
+  /// Drops session reply deltas for [postIds] whose counts were just refreshed
+  /// from the server, preventing double-counting after a feed reload.
+  void clearReplyDeltasFor(Iterable<String> postIds) {
+    if (isClosed || state.replyDeltas.isEmpty) return;
+    Map<String, int>? next;
+    for (final id in postIds) {
+      if (state.replyDeltas.containsKey(id)) {
+        next ??= Map<String, int>.of(state.replyDeltas);
+        next.remove(id);
+      }
+    }
+    if (next == null) return;
+    emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
+  }
+
+  /// Merges a batch of server counters from `GetPostCounters` into
+  /// [EngagementState.liveCounters] and clears superseded local reply deltas.
+  /// Never overwrites in-flight optimistic like/repost mutations.
+  void applyLiveCounters(Iterable<posts_pb.PostCounters> counters) {
+    if (isClosed) return;
+    Map<String, posts_pb.PostCounters>? nextLive;
+    Map<String, int>? nextReplyDeltas;
+    for (final c in counters) {
+      if (c.postId.isEmpty) continue;
+      final existing = state.liveCounters[c.postId];
+      if (existing == null ||
+          existing.likeCount != c.likeCount ||
+          existing.repostCount != c.repostCount ||
+          existing.replyCount != c.replyCount ||
+          existing.shareCount != c.shareCount ||
+          existing.viewCount != c.viewCount) {
+        nextLive ??= Map<String, posts_pb.PostCounters>.of(state.liveCounters);
+        nextLive[c.postId] = c;
+      }
+      if (state.replyDeltas.containsKey(c.postId)) {
+        nextReplyDeltas ??= Map<String, int>.of(state.replyDeltas);
+        nextReplyDeltas.remove(c.postId);
+      }
+    }
+    if (nextLive == null && nextReplyDeltas == null) return;
+    emit(
+      state.copyWith(
+        liveCounters: nextLive == null ? null : Map.unmodifiable(nextLive),
+        replyDeltas: nextReplyDeltas == null
+            ? null
+            : Map.unmodifiable(nextReplyDeltas),
+      ),
+    );
   }
 
   /// The failure was shown; clears it.

@@ -19,6 +19,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -379,4 +380,63 @@ const GifFlagName = "gif"
 // gifEnabled is the FEATURE_GIF decision for uid (off when no checker is wired).
 func (s *Server) gifEnabled(uid string) bool {
 	return s.flags != nil && s.flags.Enabled(uid, GifFlagName)
+}
+
+// maxPostCountersBatch bounds one GetPostCounters request (at most one viewport of posts).
+const maxPostCountersBatch = 30
+
+// GetPostCounters returns live engagement counters for up to 30 visible posts, served cache-first from the
+// 60 s posts LRU with no media URL signing or author hydration. Missing, deleted, hidden, blocked,
+// protected-inaccessible, or repost ids are silently omitted.
+func (s *Server) GetPostCounters(ctx context.Context, req *connect.Request[postsv1.GetPostCountersRequest]) (*connect.Response[postsv1.GetPostCountersResponse], error) {
+	if err := GuardFeature(ctx, s.flags); err != nil {
+		return nil, err
+	}
+	uid, _ := authn.UIDFromContext(ctx)
+	rawIDs := req.Msg.GetPostIds()
+	if len(rawIDs) == 0 {
+		return connect.NewResponse(&postsv1.GetPostCountersResponse{}), nil
+	}
+	if len(rawIDs) > maxPostCountersBatch {
+		return nil, apierr.Validation("post_ids", "at most 30 post ids per request")
+	}
+	seen := make(map[string]struct{}, len(rawIDs))
+	uniqueIDs := make([]string, 0, len(rawIDs))
+	for _, id := range rawIDs {
+		if !ids.ValidPostID(id) {
+			return nil, apierr.Validation("post_ids", "invalid post id")
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	eng, ok := s.svc.(Engagement)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnimplemented, nil)
+	}
+	ctx, cancel := context.WithTimeout(ctx, readDeadline)
+	defer cancel()
+	visible, err := eng.ViewableMany(ctx, uid, uniqueIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*postsv1.PostCounters, 0, len(visible))
+	for _, id := range uniqueIDs {
+		p, ok := visible[id]
+		if !ok {
+			continue
+		}
+		out = append(out, &postsv1.PostCounters{
+			PostId:      p.ID,
+			LikeCount:   p.LikeCount,
+			RepostCount: p.RepostCount,
+			ReplyCount:  p.ReplyCount,
+			QuoteCount:  p.QuoteCount,
+			ShareCount:  p.ShareCount,
+			ViewCount:   p.ViewCount,
+		})
+	}
+	return connect.NewResponse(&postsv1.GetPostCountersResponse{Counters: out}), nil
 }

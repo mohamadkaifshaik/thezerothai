@@ -11,6 +11,7 @@ import '../../../../shared/widgets/post/post_card.dart' show postCardGutterOf;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_badge.dart';
 import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/notification_location.dart';
 
 /// "Alice followed you", "Alice and 2 others liked your post": the action
@@ -116,7 +117,14 @@ class NotificationRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final actor = notification.actor;
+    final actor = applyUserSummaryOverlay(
+      notification.actor,
+      watchUserSummary(context, notification.actor.userId),
+    );
+    final actors = [
+      for (final a in notification.actors)
+        applyUserSummaryOverlay(a, watchUserSummary(context, a.userId)),
+    ];
     final name = actor.displayName.isEmpty
         ? '@${actor.handle}'
         : actor.displayName;
@@ -212,7 +220,7 @@ class NotificationRow extends StatelessWidget {
                                     maxVisible: 3,
                                     total: notification.actors.length,
                                     items: [
-                                      for (final a in notification.actors)
+                                      for (final a in actors)
                                         AppAvatarStackItem(
                                           url: a.avatarUrl,
                                           name: a.displayName.isEmpty

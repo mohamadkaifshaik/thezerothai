@@ -3185,6 +3185,246 @@ class UpdateScheduledPostResponse extends $pb.GeneratedMessage {
   ScheduledPost ensureScheduledPost() => $_ensure(0);
 }
 
+class GetPostCountersRequest extends $pb.GeneratedMessage {
+  factory GetPostCountersRequest({
+    $core.Iterable<$core.String>? postIds,
+  }) {
+    final result = GetPostCountersRequest._();
+    if (postIds != null) result.postIds.addAll(postIds);
+    return result;
+  }
+
+  GetPostCountersRequest._();
+
+  factory GetPostCountersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPostCountersRequest()..mergeFromBuffer(data, registry);
+  factory GetPostCountersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPostCountersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetPostCountersRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: GetPostCountersRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'postIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPostCountersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPostCountersRequest copyWith(
+          void Function(GetPostCountersRequest) updates) =>
+      super.copyWith((message) => updates(message as GetPostCountersRequest))
+          as GetPostCountersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetPostCountersRequest() / GetPostCountersRequest.new instead')
+  static GetPostCountersRequest create() => GetPostCountersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetPostCountersRequest._();
+  @$core.override
+  GetPostCountersRequest createEmptyInstance() => GetPostCountersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetPostCountersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetPostCountersRequest>(
+          GetPostCountersRequest.$_createMessage);
+  static GetPostCountersRequest? _defaultInstance;
+
+  /// Up to 30 distinct 19-digit post ids; malformed ids or >30 ids return VALIDATION.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get postIds => $_getList(0);
+}
+
+class PostCounters extends $pb.GeneratedMessage {
+  factory PostCounters({
+    $core.String? postId,
+    $fixnum.Int64? likeCount,
+    $fixnum.Int64? repostCount,
+    $fixnum.Int64? replyCount,
+    $fixnum.Int64? quoteCount,
+    $fixnum.Int64? shareCount,
+    $fixnum.Int64? viewCount,
+  }) {
+    final result = PostCounters._();
+    if (postId != null) result.postId = postId;
+    if (likeCount != null) result.likeCount = likeCount;
+    if (repostCount != null) result.repostCount = repostCount;
+    if (replyCount != null) result.replyCount = replyCount;
+    if (quoteCount != null) result.quoteCount = quoteCount;
+    if (shareCount != null) result.shareCount = shareCount;
+    if (viewCount != null) result.viewCount = viewCount;
+    return result;
+  }
+
+  PostCounters._();
+
+  factory PostCounters.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PostCounters()..mergeFromBuffer(data, registry);
+  factory PostCounters.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PostCounters()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PostCounters',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: PostCounters.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'postId')
+    ..aInt64(2, _omitFieldNames ? '' : 'likeCount')
+    ..aInt64(3, _omitFieldNames ? '' : 'repostCount')
+    ..aInt64(4, _omitFieldNames ? '' : 'replyCount')
+    ..aInt64(5, _omitFieldNames ? '' : 'quoteCount')
+    ..aInt64(6, _omitFieldNames ? '' : 'shareCount')
+    ..aInt64(7, _omitFieldNames ? '' : 'viewCount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PostCounters clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PostCounters copyWith(void Function(PostCounters) updates) =>
+      super.copyWith((message) => updates(message as PostCounters))
+          as PostCounters;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PostCounters() / PostCounters.new instead')
+  static PostCounters create() => PostCounters._();
+  static $pb.GeneratedMessage $_createMessage() => PostCounters._();
+  @$core.override
+  PostCounters createEmptyInstance() => PostCounters._();
+  @$core.pragma('dart2js:noInline')
+  static PostCounters getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PostCounters>(
+          PostCounters.$_createMessage);
+  static PostCounters? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get postId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set postId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPostId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPostId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get likeCount => $_getI64(1);
+  @$pb.TagNumber(2)
+  set likeCount($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLikeCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLikeCount() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get repostCount => $_getI64(2);
+  @$pb.TagNumber(3)
+  set repostCount($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRepostCount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRepostCount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get replyCount => $_getI64(3);
+  @$pb.TagNumber(4)
+  set replyCount($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReplyCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReplyCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get quoteCount => $_getI64(4);
+  @$pb.TagNumber(5)
+  set quoteCount($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasQuoteCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearQuoteCount() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get shareCount => $_getI64(5);
+  @$pb.TagNumber(6)
+  set shareCount($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasShareCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearShareCount() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get viewCount => $_getI64(6);
+  @$pb.TagNumber(7)
+  set viewCount($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasViewCount() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearViewCount() => $_clearField(7);
+}
+
+class GetPostCountersResponse extends $pb.GeneratedMessage {
+  factory GetPostCountersResponse({
+    $core.Iterable<PostCounters>? counters,
+  }) {
+    final result = GetPostCountersResponse._();
+    if (counters != null) result.counters.addAll(counters);
+    return result;
+  }
+
+  GetPostCountersResponse._();
+
+  factory GetPostCountersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPostCountersResponse()..mergeFromBuffer(data, registry);
+  factory GetPostCountersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPostCountersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetPostCountersResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: GetPostCountersResponse.$_createMessage)
+    ..pPM<PostCounters>(1, _omitFieldNames ? '' : 'counters',
+        subBuilder: PostCounters.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPostCountersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPostCountersResponse copyWith(
+          void Function(GetPostCountersResponse) updates) =>
+      super.copyWith((message) => updates(message as GetPostCountersResponse))
+          as GetPostCountersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetPostCountersResponse() / GetPostCountersResponse.new instead')
+  static GetPostCountersResponse create() => GetPostCountersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetPostCountersResponse._();
+  @$core.override
+  GetPostCountersResponse createEmptyInstance() => GetPostCountersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetPostCountersResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetPostCountersResponse>(
+          GetPostCountersResponse.$_createMessage);
+  static GetPostCountersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<PostCounters> get counters => $_getList(0);
+}
+
 class PostServiceApi {
   final $pb.RpcClient _client;
 
@@ -3459,6 +3699,14 @@ class PostServiceApi {
           $pb.ClientContext? ctx, UpdateScheduledPostRequest request) =>
       _client.invoke<UpdateScheduledPostResponse>(ctx, 'PostService',
           'UpdateScheduledPost', request, UpdateScheduledPostResponse());
+
+  /// Lightweight cache-first batch lookup of live engagement counters for up to 30 visible posts.
+  /// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
+  /// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
+  $async.Future<GetPostCountersResponse> getPostCounters(
+          $pb.ClientContext? ctx, GetPostCountersRequest request) =>
+      _client.invoke<GetPostCountersResponse>(ctx, 'PostService',
+          'GetPostCounters', request, GetPostCountersResponse());
 }
 
 const $core.bool _omitFieldNames =
