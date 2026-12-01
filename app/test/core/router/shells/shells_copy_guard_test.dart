@@ -120,8 +120,14 @@ void main() {
         app.router.router.push(AppRouter.premiumPath, extra: kShellPushExtra);
         await tester.pumpAndSettle();
         final text = shellVisibleText(tester, find.byType(PremiumDialog));
-        expect(text, contains('₹99/month'));
-        expect(text, contains('No subscription needed'));
+        if (width < 600) {
+          // The phone Plus page: one price, the Free plan in its subtitle.
+          expect(text, contains('₹99 / month'));
+          expect(text, contains('Free plan:'));
+        } else {
+          expect(text, contains('₹99/month'));
+          expect(text, contains('No subscription needed'));
+        }
         expectCleanShellCopy(
           text,
           allowPlanAmounts: true,

@@ -109,7 +109,9 @@ void main() {
         tester,
         BlocProvider.value(value: cubit, child: const PremiumDialog()),
       );
-      final buy = find.text('Get Plus · localized-store-price/month');
+      // Phone width: the price sits in the Plus card, the button says Get Plus.
+      expect(find.textContaining('localized-store-price'), findsOneWidget);
+      final buy = find.text('Get Plus');
       await tester.ensureVisible(buy);
       await tester.tap(buy);
       await tester.pumpAndSettle();

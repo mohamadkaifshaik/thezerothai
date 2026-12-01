@@ -2705,3 +2705,67 @@ abstract final class AppScheduledLayout {
   /// The clock glyph sits on the time line's cap height.
   static const double iconTop = 2;
 }
+
+/// The phone Plus page (design screen 27): a full navy page with teal rings
+/// at the top-right, a 56 dp header with the close X, and a Plus card.
+abstract final class AppPremiumPhone {
+  static const double headerHeight = 56;
+  static const double headerPadH = AppSpacing.sm;
+  static const double closeTarget = 44;
+  static const double closeIcon = 22;
+  static const double closeStroke = 2;
+
+  /// Body padding `0 20 20`.
+  static const double bodyPadH = 20;
+  static const double bodyPadBottom = 20;
+
+  /// Rings: radius and stroke alpha, centred this far in and down from the
+  /// page's top-right corner.
+  static const List<(double, double)> rings = [
+    (90, .25),
+    (150, .14),
+    (205, .08),
+  ];
+  static const Offset ringsFromTopEnd = Offset(60, 60);
+
+  static const double eyebrowSize = 13;
+  static const double eyebrowSpacing = 2;
+  static const double titleSize = 32;
+  static const double titleHeight = 37 / 32;
+  static const double titleSpacing = -0.8;
+  static const double subtitleSize = 15;
+  static const double subtitleGap = AppSpacing.sm;
+  static const double cardTop = 18;
+
+  /// The price card: radius 24, a 1.5 teal border and 18 dp padding.
+  static const double cardRadius = 24;
+  static const double cardBorder = 1.5;
+  static const double cardPad = 18;
+  static const double priceSize = 30;
+  static const double periodSize = 14;
+  static const double noteSize = 12;
+  static const double perksTop = 14;
+  static const double perkGap = 10;
+  static const double perkSize = 15;
+  static const double perkHeight = 21 / 15;
+  static const double perkIcon = 20;
+  static const double perkIconStroke = 2.6;
+
+  /// The Get Plus pill.
+  static const double buttonTop = 16;
+  static const double buttonHeight = 54;
+  static const double buttonRadius = 27;
+  static const double buttonSize = 16;
+
+  /// The footer: 12 / 18 text, 10 dp under the button.
+  static const double footerTop = 10;
+  static const double footerSize = 12;
+  static const double footerHeight = 18 / 12;
+
+  static const Color page = AppPalette.navy;
+  static const Color card = AppPalette.navy2;
+  static const Color accent = AppPalette.tealElectric;
+  static const Color muted = AppPalette.mutedOnDark;
+  static const Color ink = AppPalette.white;
+  static const Color onAccent = AppPalette.navy;
+}
