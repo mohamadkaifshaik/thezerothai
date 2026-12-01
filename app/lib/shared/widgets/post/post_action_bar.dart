@@ -63,7 +63,18 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerPhone }
 /// * [distributed]: tablet and desktop rows (their earlier spacing): 48 dp
 ///   boxes, the first at the leading edge, the last at the trailing edge,
 ///   the free space shared between them.
-enum PostActionBarLayout { compact, spread, distributed, reply, thread }
+///
+/// [reply] is the X-style reply row (reply and like, no counts);
+/// [threadReply] is the phone thread's reply row (screen 41): the same two
+/// actions with their counts.
+enum PostActionBarLayout {
+  compact,
+  spread,
+  distributed,
+  reply,
+  thread,
+  threadReply,
+}
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
@@ -150,7 +161,8 @@ class PostActionBar extends StatelessWidget {
     final colors = context.appColors;
     final viewer = style != PostActionBarStyle.feed;
     final spread = layout == PostActionBarLayout.spread;
-    final reply = layout == PostActionBarLayout.reply;
+    final threadReply = layout == PostActionBarLayout.threadReply;
+    final reply = layout == PostActionBarLayout.reply || threadReply;
     final thread = layout == PostActionBarLayout.thread;
     final light = Theme.of(context).brightness == Brightness.light;
     final idle = style == PostActionBarStyle.photoViewerPhone
@@ -182,8 +194,8 @@ class PostActionBar extends StatelessWidget {
           idleColor: idle,
           countWeight: weight,
           label: 'Reply',
-          count: reply ? null : shown(replyCount),
-          threadCountStyle: thread,
+          count: reply && !threadReply ? null : shown(replyCount),
+          threadCountStyle: thread || threadReply,
           onPressed: actions.onReply,
           disabledHint: actions.onReply == null ? replyDisabledHint : null,
         ),
@@ -217,12 +229,12 @@ class PostActionBar extends StatelessWidget {
           countWeight: weight,
           label: liked ? 'Unlike' : 'Like',
           count: shown(likeCount),
-          threadCountStyle: thread,
+          threadCountStyle: thread || threadReply,
           active: liked,
           fillsWhenActive: true,
           activeColor: viewer
               ? AppPhotoPanel.liked
-              : thread && light
+              : (thread || threadReply) && light
               ? AppThread.liked
               : colors.like,
           onPressed: actions.onLike,

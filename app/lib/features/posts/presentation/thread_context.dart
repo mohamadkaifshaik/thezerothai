@@ -133,7 +133,7 @@ class _OpenPostHighlight extends StatelessWidget {
       return ColoredBox(
         key: const ValueKey('open-post-highlight'),
         color: lightThread
-            ? AppThread.highlight
+            ? AppThread.openPost
             : theme.colorScheme.primary.withValues(alpha: AppOpacity.rowTint),
         child: child,
       );

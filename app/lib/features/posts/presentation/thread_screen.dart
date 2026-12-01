@@ -1,7 +1,6 @@
 import 'post_subscription_policy.dart';
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -60,6 +59,7 @@ import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 part 'thread_context.dart';
 part 'thread_footer.dart';
 part 'thread_list.dart';
+part 'thread_replies_phone.dart';
 part 'thread_view.dart';
 
 /// `/post/:id` with FEATURE_REPLIES on: the post, its parent/root context
@@ -105,8 +105,8 @@ class PostPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final thread = threadLength > 0;
-    final title = thread ? 'Thread' : 'Post';
-    final handle = authorHandle;
+    // [authorHandle] stays for callers; screen 41 names no author here.
+    const title = 'Post';
     if (!thread) {
       return AppBackHeader(
         title: title,
@@ -128,7 +128,7 @@ class PostPageHeader extends StatelessWidget {
               .copyWith(color: ink, letterSpacing: 0),
         ),
         Text(
-          '$threadLength posts${handle == null || handle.isEmpty ? '' : ' by @$handle'}',
+          'Thread · $threadLength posts',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.dzMeta(theme).copyWith(
@@ -143,7 +143,7 @@ class PostPageHeader extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(

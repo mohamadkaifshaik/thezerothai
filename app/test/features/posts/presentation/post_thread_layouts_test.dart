@@ -98,9 +98,11 @@ void main() {
         flags: {...kThreadShellFlags, kFeatureBookmarks},
         shareLinks: const ShareLinks(origin: 'https://example.test'),
       );
-      final extend = find.text('Add to thread');
+      // The reply box under the chain replaces "Add to thread": the author
+      // extends the thread through it.
+      final extend = _entry;
       expect(extend, findsOneWidget);
-      expect(_entry, findsNothing);
+      expect(find.text('Add to thread'), findsNothing);
       final avatar = find.descendant(
         of: _card(1),
         matching: find.byType(AppAvatar),
@@ -115,8 +117,12 @@ void main() {
             tester.getTopLeft(_card(1)).dx,
         68,
       );
-      expect(tester.widget<ColoredBox>(_highlight).color, AppThread.highlight);
-      expect(tester.getTopLeft(extend).dx - tester.getTopLeft(_card(1)).dx, 68);
+      expect(tester.widget<ColoredBox>(_highlight).color, AppThread.openPost);
+      // 16 gutter + 36 avatar + 12 gap + 1.5 border + 16 pill padding.
+      expect(
+        tester.getTopLeft(extend).dx - tester.getTopLeft(_card(1)).dx,
+        81.5,
+      );
       for (final (label, x) in [('Bookmark', 286.0), ('Share', 330.0)]) {
         final action = find.descendant(
           of: _card(1),
@@ -142,12 +148,7 @@ void main() {
         final rig = ThreadShellRig(thread: _withOthers());
         await rig.pump(tester, open: postId(1), size: size);
         expect(tester.takeException(), isNull);
-        expect(
-          size.width < AppBreakpoints.mobile
-              ? find.textContaining('4 posts by @')
-              : find.text('Thread · 4 posts'),
-          findsOneWidget,
-        );
+        expect(find.text('Thread · 4 posts'), findsOneWidget);
         expect(find.text('Add to thread'), findsNothing);
         // Four equal cards: none is the large open-post card.
         for (var n = 1; n <= 4; n++) {
@@ -184,7 +185,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         if (size.width < AppBreakpoints.mobile) {
-          expect(_entry, findsNothing);
           await tester.ensureVisible(_card(1));
           await tester.pumpAndSettle();
           await tester.tap(
@@ -213,12 +213,7 @@ void main() {
       ) async {
         final rig = ThreadShellRig();
         await rig.pump(tester, open: postId(3), size: size);
-        expect(
-          size.width < AppBreakpoints.mobile
-              ? find.textContaining('4 posts by @')
-              : find.text('Thread · 4 posts'),
-          findsOneWidget,
-        );
+        expect(find.text('Thread · 4 posts'), findsOneWidget);
         for (var n = 1; n <= 4; n++) {
           expect(_card(n), findsOneWidget, reason: 'post $n');
           expect(_cardOf(tester, n).focal, isFalse, reason: 'post $n');
@@ -230,7 +225,7 @@ void main() {
         await tester.ensureVisible(_card(4));
         await tester.pumpAndSettle();
         if (size.width < AppBreakpoints.mobile) {
-          expect(_entry, findsNothing);
+          expect(_entry, findsOneWidget);
         } else {
           expect(
             tester.getRect(_entry).top,

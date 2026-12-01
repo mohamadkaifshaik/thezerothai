@@ -50,6 +50,37 @@ abstract final class AppThread {
   static const addBorder = Color(0xFF9AA3B2);
   static const liked = Color(0xFFE11D48);
 
+  // Screen 41 (thread with replies).
+  /// The opened post's tint.
+  static const openPost = Color(0xFFE6F0EF);
+
+  /// The "Author" tag's fill (its ink is [AppPalette.tealText]).
+  static const authorFill = Color(0xFFDCF4EF);
+
+  /// A reply the viewer just sent.
+  static const ownReply = Color(0xFFF0FAF8);
+
+  /// The thin rail beside replies to a reply.
+  static const nestedRail = Color(0xFFE6EAEE);
+
+  /// The short line before "Show N more replies".
+  static const moreLine = Color(0xFFC9D3DC);
+
+  /// The "On: ..." chip behind a reply to an earlier post.
+  static const contextChip = Color(0xFFEEF1F4);
+
+  /// The reply box's pill border.
+  static const replyBoxBorder = Color(0xFF9AA3B2);
+
+  static const double nestedAvatar = 32;
+  static const double nestedIndent = 52;
+  static const double moreIndent = 68;
+  static const double moreHeight = 44;
+  static const double replyBoxAvatar = 36;
+  static const double replyBoxPill = 42;
+  static const double replyBoxBorderWidth = 1.5;
+  static const double statusDot = 7;
+
   static const double avatar = 40;
   static const double rowTop = 14;
   static const double railGap = 4;

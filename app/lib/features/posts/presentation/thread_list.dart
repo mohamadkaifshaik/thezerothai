@@ -85,6 +85,11 @@ class _ThreadList extends StatefulWidget {
 class _ThreadListState extends State<_ThreadList> {
   bool _topReplies = false;
 
+  /// Phone thread: top-level replies whose folded replies are open, and the
+  /// replies the viewer sent from here (tinted, "Sent").
+  final _expanded = <String>{};
+  final _sent = <String>{};
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ThreadCubit>();
@@ -202,6 +207,9 @@ class _ThreadListState extends State<_ThreadList> {
           );
           if (created != null && !cubit.isClosed) {
             cubit.replyPosted(created);
+            if (mounted && phoneThread) {
+              setState(() => _sent.add(created.post.postId));
+            }
           }
         }
 
@@ -371,8 +379,14 @@ class _ThreadListState extends State<_ThreadList> {
                             ),
                           ),
                         ),
-                      if (canExtend && phoneThread)
-                        _AddToThreadRow(onTap: () => unawaited(replyTo(last)))
+                      // The box answers the last post, for the author
+                      // (extending the thread) and everyone else alike.
+                      if (phoneThread)
+                        if (widget.replyInComposer &&
+                            !replyKnownNotAllowed(last))
+                          _ThreadReplyBox(onTap: () => unawaited(replyTo(last)))
+                        else
+                          Divider(height: 1, color: AppPostDetail.rule(context))
                       else if (canExtend)
                         Padding(
                           padding: EdgeInsets.symmetric(
@@ -395,86 +409,114 @@ class _ThreadListState extends State<_ThreadList> {
                           onToggle: () =>
                               setState(() => _topReplies = !_topReplies),
                         )
-                      else if (!postAndReplies &&
-                          (!phoneThread || (!canExtend && replies.isNotEmpty)))
-                        Divider(
-                          height: 1,
-                          color: phoneThread
-                              ? AppPostDetail.rule(context)
-                              : null,
-                        ),
+                      else if (phoneThread)
+                        if (replies.isNotEmpty || state.hasMore)
+                          _ThreadRepliesHeading(
+                            count: replies.length,
+                            more: state.hasMore,
+                          )
+                        else
+                          const SizedBox.shrink()
+                      else if (!postAndReplies)
+                        const Divider(height: 1),
                     ],
                   ),
                 ),
-                SliverList.builder(
-                  itemCount: replies.length,
-                  findChildIndexCallback: (key) {
-                    if (key is! ValueKey<String>) return null;
-                    final i = replies.indexWhere(
-                      (r) => 'reply-${r.post.postId}' == key.value,
-                    );
-                    return i < 0 ? null : i;
-                  },
-                  itemBuilder: (context, index) {
-                    final view = replies[index];
-                    final before =
-                        !postAndReplies &&
-                        index > 0 &&
-                        view.post.replyToPostId ==
-                            replies[index - 1].post.postId;
-                    final after =
-                        !postAndReplies &&
-                        index + 1 < replies.length &&
-                        replies[index + 1].post.replyToPostId ==
-                            view.post.postId;
-                    return Column(
-                      key: ValueKey('reply-${view.post.postId}'),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!before &&
-                            view.post.replyToPostId != focal.post.postId &&
-                            view.post.replyToHandle.isNotEmpty)
-                          _ReplyingTo(
-                            handle: view.post.replyToHandle,
-                            indented: after,
-                          ),
-                        InkWell(
-                          onTap: () => context.push(
-                            AppRouter.postPath(view.post.postId),
-                          ),
-                          child: ConversationRow(
-                            connectBefore: before,
-                            connectAfter: after,
-                            child: PostCard(
-                              indentBody: postAndReplies || before || after,
-                              replyReferenceStyle: postAndReplies,
-                              view: view,
-                              threadAuthor:
-                                  rootAuthorId != null &&
-                                  rootAuthorId.isNotEmpty &&
-                                  view.post.author.userId == rootAuthorId,
-                              viewerUserId: viewerUserId,
-                              graphActionsEnabled: graphEnabled,
-                              reportsEnabled: reportsEnabled,
-                              engagementEnabled: engagementEnabled,
-                              moderationControl: replyModeration,
-                              onDelete: cubit.deletePost,
-                              onRelationshipChanged: onRelationship,
-                              onReply: () => replyTo(view),
+                if (phoneThread)
+                  _phoneReplies(
+                    entries: _threadReplyEntries(
+                      replies: replies,
+                      chain: _threadChain([
+                        ?state.root,
+                        ?state.parent,
+                        focal,
+                        ...tail,
+                      ]),
+                      mine: _sent,
+                      expanded: _expanded,
+                    ),
+                    sent: _sent,
+                    onMore: (id) => setState(() => _expanded.add(id)),
+                    rootAuthorId: rootAuthorId,
+                    viewerUserId: viewerUserId,
+                    graphEnabled: graphEnabled,
+                    reportsEnabled: reportsEnabled,
+                    engagementEnabled: engagementEnabled,
+                    moderation: replyModeration,
+                    onDelete: cubit.deletePost,
+                    onRelationship: onRelationship,
+                    onReply: replyTo,
+                  )
+                else
+                  SliverList.builder(
+                    itemCount: replies.length,
+                    findChildIndexCallback: (key) {
+                      if (key is! ValueKey<String>) return null;
+                      final i = replies.indexWhere(
+                        (r) => 'reply-${r.post.postId}' == key.value,
+                      );
+                      return i < 0 ? null : i;
+                    },
+                    itemBuilder: (context, index) {
+                      final view = replies[index];
+                      final before =
+                          !postAndReplies &&
+                          index > 0 &&
+                          view.post.replyToPostId ==
+                              replies[index - 1].post.postId;
+                      final after =
+                          !postAndReplies &&
+                          index + 1 < replies.length &&
+                          replies[index + 1].post.replyToPostId ==
+                              view.post.postId;
+                      return Column(
+                        key: ValueKey('reply-${view.post.postId}'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!before &&
+                              view.post.replyToPostId != focal.post.postId &&
+                              view.post.replyToHandle.isNotEmpty)
+                            _ReplyingTo(
+                              handle: view.post.replyToHandle,
+                              indented: after,
+                            ),
+                          InkWell(
+                            onTap: () => context.push(
+                              AppRouter.postPath(view.post.postId),
+                            ),
+                            child: ConversationRow(
+                              connectBefore: before,
+                              connectAfter: after,
+                              child: PostCard(
+                                indentBody: postAndReplies || before || after,
+                                replyReferenceStyle: postAndReplies,
+                                view: view,
+                                threadAuthor:
+                                    rootAuthorId != null &&
+                                    rootAuthorId.isNotEmpty &&
+                                    view.post.author.userId == rootAuthorId,
+                                viewerUserId: viewerUserId,
+                                graphActionsEnabled: graphEnabled,
+                                reportsEnabled: reportsEnabled,
+                                engagementEnabled: engagementEnabled,
+                                moderationControl: replyModeration,
+                                onDelete: cubit.deletePost,
+                                onRelationshipChanged: onRelationship,
+                                onReply: () => replyTo(view),
+                              ),
                             ),
                           ),
-                        ),
-                        if (!after)
-                          Divider(
-                            height: 1,
-                            color: postAndReplies
-                                ? AppPostDetail.rule(context)
-                                : null,
-                          ),
-                      ],
-                    );
-                  },
-                ),
+                          if (!after)
+                            Divider(
+                              height: 1,
+                              color: postAndReplies
+                                  ? AppPostDetail.rule(context)
+                                  : null,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 SliverToBoxAdapter(
                   child: _Footer(
                     state: state,
@@ -490,6 +532,50 @@ class _ThreadListState extends State<_ThreadList> {
       },
     );
   }
+}
+
+/// The phone thread's reply rows (screen 41).
+Widget _phoneReplies({
+  required List<_ReplyEntry> entries,
+  required Set<String> sent,
+  required ValueChanged<String> onMore,
+  required String? rootAuthorId,
+  required String? viewerUserId,
+  required bool graphEnabled,
+  required bool reportsEnabled,
+  required bool engagementEnabled,
+  required PostModerationControl? moderation,
+  required Future<void> Function(String postId) onDelete,
+  required ValueChanged<graph.Relationship> onRelationship,
+  required Future<void> Function(pb.PostView view) onReply,
+}) {
+  return SliverList.builder(
+    itemCount: entries.length,
+    itemBuilder: (context, index) => switch (entries[index]) {
+      _ReplyLine(:final view) && final line => _ThreadReplyTile(
+        key: ValueKey('reply-${view.post.postId}'),
+        line: line,
+        sent: sent.contains(view.post.postId),
+        threadAuthor:
+            rootAuthorId != null &&
+            rootAuthorId.isNotEmpty &&
+            view.post.author.userId == rootAuthorId,
+        viewerUserId: viewerUserId,
+        graphEnabled: graphEnabled,
+        reportsEnabled: reportsEnabled,
+        engagementEnabled: engagementEnabled,
+        moderation: moderation,
+        onDelete: onDelete,
+        onRelationship: onRelationship,
+        onReply: () => unawaited(onReply(view)),
+      ),
+      _MoreReplies(:final topId, :final hidden) => _ShowMoreReplies(
+        key: ValueKey('more-$topId'),
+        hidden: hidden,
+        onTap: () => onMore(topId),
+      ),
+    },
+  );
 }
 
 class _RepliesHeading extends StatelessWidget {
