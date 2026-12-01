@@ -115,7 +115,7 @@ class ProfileMediaStrip extends StatelessWidget {
           children: [
             _TileGrid(
               count: tiles.length,
-              tile: (i) => _MediaTile(
+              tile: (i) => ProfileMediaThumb(
                 key: ValueKey(
                   'profile-media-${tiles[i].postId}-${tiles[i].index}',
                 ),
@@ -225,11 +225,19 @@ class _TileGrid extends StatelessWidget {
 
 /// One square thumbnail (cropped to fill), a button that opens the image.
 /// Only the thumbnail is fetched; a GIF shows its still with the badge.
-class _MediaTile extends StatelessWidget {
-  const _MediaTile({super.key, required this.media, required this.onOpen});
+class ProfileMediaThumb extends StatelessWidget {
+  const ProfileMediaThumb({
+    super.key,
+    required this.media,
+    required this.onOpen,
+    this.radius = AppRadius.md,
+  });
 
   final common.MediaRef media;
   final VoidCallback onOpen;
+
+  /// Corner radius; the phone Media grid draws square tiles (0).
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -275,7 +283,7 @@ class _MediaTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onOpen,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(radius),
         child: ColoredBox(
           color: colors.surfaceContainerHigh,
           child: Stack(

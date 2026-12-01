@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'bloc/subscription_cubit.dart';
+import 'premium_phone.dart';
+import 'subscription_view.dart';
 import '../domain/subscription_models.dart';
 
 import '../../../core/router/page_below.dart';
@@ -34,6 +35,12 @@ class PremiumDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+      return Dialog.fullscreen(
+        backgroundColor: AppPremiumPhone.page,
+        child: PremiumPhonePage(cubit: context.read<SubscriptionCubit?>()),
+      );
+    }
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,9 +93,6 @@ class PremiumDialog extends StatelessWidget {
         ),
       ],
     );
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
-      return Dialog.fullscreen(child: SafeArea(child: body));
-    }
     return Dialog(
       insetPadding:
           host?.dialogInsets(context, maxWidth: AppLayout.mainColumnMaxWidth) ??
@@ -118,42 +122,12 @@ class _SubscriptionActions extends StatelessWidget {
   ) => BlocBuilder<SubscriptionCubit, SubscriptionState>(
     bloc: cubit,
     builder: (context, state) {
-      final busy =
-          state.phase == SubscriptionPhase.purchasing ||
-          state.phase == SubscriptionPhase.loading;
-      final tier = state.access?.effectiveTier(DateTime.now());
-      final native =
-          !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
-      final hasStoreUi = native && cubit.hasStoreUi;
-      final canBuy =
-          hasStoreUi &&
-          state.phase == SubscriptionPhase.ready &&
-          state.offerings.length == 1 &&
-          state.access?.purchasesAvailable == true &&
-          tier == SubscriptionTier.free;
-      final message = switch (state.phase) {
-        SubscriptionPhase.signedOut => 'Sign in to view your subscription.',
-        SubscriptionPhase.loading => 'Loading subscription…',
-        SubscriptionPhase.purchasing =>
-          'Complete the subscription action in the store.',
-        SubscriptionPhase.verifying =>
-          'Checking your subscription. Refresh in a moment.',
-        SubscriptionPhase.pending => 'Payment is pending approval.',
-        SubscriptionPhase.unavailable =>
-          'Subscription status is unavailable. Please try again.',
-        SubscriptionPhase.ready => switch (tier) {
-          SubscriptionTier.premium ||
-          SubscriptionTier.plus => 'Your Plus subscription is active.',
-          _ =>
-            state.access?.purchasesAvailable == true
-                ? (hasStoreUi && state.offerings.length != 1
-                      ? 'You are on Free. A monthly Plus offer is currently unavailable.'
-                      : 'You are on the Free plan.')
-                : 'New subscriptions are currently unavailable.',
-        },
-      };
+      final view = SubscriptionView.of(cubit, state);
+      final busy = view.busy;
+      final tier = view.tier;
+      final hasStoreUi = view.hasStoreUi;
+      final canBuy = view.canBuy;
+      final message = view.message;
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

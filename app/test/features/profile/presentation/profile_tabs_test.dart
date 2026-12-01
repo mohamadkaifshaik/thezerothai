@@ -166,10 +166,11 @@ void main() {
       find.descendant(of: find.byType(AppTabBar), matching: find.text(label));
 
   Future<void> selectTab(WidgetTester tester, String label) async {
-    await Scrollable.of(
+    // The phone bar has equal tabs and no scroller.
+    await Scrollable.maybeOf(
       tester.element(tab(label)),
       axis: Axis.horizontal,
-    ).position.ensureVisible(tester.renderObject(tab(label)));
+    )?.position.ensureVisible(tester.renderObject(tab(label)));
     await tester.pumpAndSettle();
     await tester.tap(tab(label));
   }
@@ -301,7 +302,8 @@ void main() {
     );
 
     forEachThemeAndWidth(
-      'all four tabs share a horizontally scrollable row without overflow',
+      'all four tabs fit the row without overflow (phone: equal tabs; '
+      'wider: a scrollable row)',
       (tester, env) async {
         arrange();
         await open(
@@ -316,13 +318,23 @@ void main() {
           tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
           isFalse,
         );
+        // The phone's equal tabs; at a large text scale the labels do not fit
+        // their share and the scrolling bar takes over (none is cut).
+        final style = tester.widget<AppTabBar>(find.byType(AppTabBar)).style;
+        final phone = style == AppTabBarStyle.dzProfile;
+        if (env.size.width >= 600) expect(phone, isFalse);
         expect(
           find.descendant(
             of: find.byType(AppTabBar),
             matching: find.byType(SingleChildScrollView),
           ),
-          findsOneWidget,
+          phone ? findsNothing : findsOneWidget,
         );
+        if (phone) {
+          for (final label in ['Posts', 'Reposts', 'Media', 'Articles']) {
+            expect(tab(label).hitTestable(), findsOneWidget);
+          }
+        }
         expect(tester.takeException(), isNull);
       },
     );
@@ -362,6 +374,8 @@ void main() {
     ) async {
       arrange();
       await open(tester, size: const Size(360, 800));
+      // The test font is wide: the labels do not fit their share, so the
+      // scrolling bar is in use (see profile_phone_test for the equal tabs).
       final strip = find.descendant(
         of: find.byType(AppTabBar),
         matching: find.byType(SingleChildScrollView),

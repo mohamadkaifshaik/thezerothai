@@ -136,6 +136,10 @@ class ThreadShellRig {
   final posts = MockThreadPosts();
   late GoRouter router;
 
+  /// When set, the reply route shows a "Send reply" button that pops with it
+  /// (what the real composer returns after a send).
+  pb.PostView? replyResult;
+
   pb.GetThreadResponse _answer(String id) {
     final at = thread.indexWhere((v) => v.post.postId == id);
     final focal = thread[at];
@@ -236,7 +240,16 @@ class ThreadShellRig {
             GoRoute(
               path: '/compose/reply/:id',
               builder: (context, state) => Scaffold(
-                body: Text('Reply target ${state.pathParameters['id']}'),
+                body: Column(
+                  children: [
+                    Text('Reply target ${state.pathParameters['id']}'),
+                    if (replyResult case final result?)
+                      TextButton(
+                        onPressed: () => context.pop(result),
+                        child: const Text('Send reply'),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],

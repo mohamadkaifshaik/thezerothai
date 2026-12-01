@@ -461,7 +461,13 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byKey(PremiumDialog.titleKey), findsOneWidget);
-            expect(find.text('Compare plans'), findsOneWidget);
+            // Phone: the Plus page (screen 27); wider: the plan comparison.
+            expect(
+              find.text(
+                width < 600 ? 'More plans.\nLess noise.' : 'Compare plans',
+              ),
+              findsOneWidget,
+            );
             expect(find.byTooltip('Close'), findsOneWidget);
             // Close is the only button.
             expect(
@@ -481,16 +487,20 @@ void main() {
             final target = tester.getSemantics(find.byTooltip('Close')).rect;
             expect(target.width, greaterThanOrEqualTo(48));
             expect(target.height, greaterThanOrEqualTo(48));
-            final dialog = tester.getRect(
-              find.descendant(
-                of: find.byType(PremiumDialog),
-                matching: find.byType(Divider),
-              ),
-            );
             if (width < 600) {
-              expect(dialog.width, width, reason: 'full screen');
+              expect(
+                tester.getSize(find.byType(Dialog)).width,
+                width,
+                reason: 'full screen',
+              );
               expect(tester.getSize(find.byType(Dialog)).height, 800);
             } else {
+              final dialog = tester.getRect(
+                find.descendant(
+                  of: find.byType(PremiumDialog),
+                  matching: find.byType(Divider),
+                ),
+              );
               expect(dialog.width, lessThanOrEqualTo(600));
               expect(dialog.center.dx, closeTo(width / 2, 1));
             }
@@ -508,7 +518,8 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(PremiumDialog.titleKey)),
         matchesSemantics(
-          label: 'Subscriptions',
+          // The phone Plus page's headline (screen 27) is the header.
+          label: 'More plans.\nLess noise.',
           isHeader: true,
           // The screen-reader / keyboard focus starts on the title.
           isFocusable: true,

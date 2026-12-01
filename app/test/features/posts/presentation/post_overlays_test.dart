@@ -217,7 +217,8 @@ void main() {
     );
   });
 
-  for (final width in const [360.0, 600.0]) {
+  // 360 dp is the phone page (screen 42): reply_composer_phone_test.dart.
+  for (final width in const [600.0]) {
     testWidgets(
       'reply at $width: "Replying to" starts at the post body, the '
       'viewer avatar sits in the avatar column, the parent knows the viewer',

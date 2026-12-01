@@ -84,8 +84,13 @@ class _AuthorLine extends StatelessWidget {
     this.replyReferenceStyle = false,
     this.threadReferenceStyle = false,
     this.threadAuthor = false,
+    this.threadReply = false,
     this.protected = false,
   });
+
+  /// A reply in the phone thread (screen 41): the "Author" tag in the
+  /// design's teal pair.
+  final bool threadReply;
 
   final String displayName;
   final String? handle;
@@ -139,17 +144,21 @@ class _AuthorLine extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
               color: theme.brightness == Brightness.light
-                  ? AppPostDetail.authorFillLight
+                  ? (threadReply
+                        ? AppThread.authorFill
+                        : AppPostDetail.authorFillLight)
                   : theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(threadReply ? 5 : 4),
             ),
             child: Text(
               'Author',
               style: AppTextStyles.dzMeta(theme).copyWith(
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: threadReply ? FontWeight.w800 : FontWeight.w700,
                 color: theme.brightness == Brightness.light
-                    ? AppPostDetail.authorInkLight
+                    ? (threadReply
+                          ? AppPalette.tealText
+                          : AppPostDetail.authorInkLight)
                     : theme.colorScheme.onPrimaryContainer,
               ),
             ),

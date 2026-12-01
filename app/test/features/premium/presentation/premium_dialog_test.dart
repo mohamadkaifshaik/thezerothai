@@ -75,9 +75,17 @@ void main() {
               textScale: scale,
             );
 
-            expect(find.text('Compare plans'), findsOneWidget);
-            expect(find.text('No subscription needed'), findsOneWidget);
-            expect(find.text('₹99/month'), findsOneWidget);
+            if (width < 600) {
+              // Phone (screen 27): one Plus card under the Free-plan line.
+              expect(find.text('More plans.\nLess noise.'), findsOneWidget);
+              expect(find.text('DZEROTH PLUS'), findsOneWidget);
+              expect(find.textContaining('₹99 / month'), findsOneWidget);
+              expect(find.text('Compare plans'), findsNothing);
+            } else {
+              expect(find.text('Compare plans'), findsOneWidget);
+              expect(find.text('No subscription needed'), findsOneWidget);
+              expect(find.text('₹99/month'), findsOneWidget);
+            }
             expect(find.textContaining('15,000'), findsOneWidget);
             expect(find.textContaining('280 characters'), findsOneWidget);
             expectNoOverflow(tester);

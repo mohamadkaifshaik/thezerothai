@@ -134,8 +134,14 @@ void main() {
         of: find.byType(AppTabBar),
         matching: find.byType(Scrollable),
       );
-      expect(scroller, findsOneWidget);
+      // The phone's equal tabs have no scroller; where the labels do not fit
+      // their share (a large text scale) the scrolling bar takes over.
+      final equalTabs =
+          tester.widget<AppTabBar>(find.byType(AppTabBar)).style ==
+          AppTabBarStyle.dzProfile;
+      expect(scroller, equalTabs ? findsNothing : findsOneWidget);
       if (env.size.width == 360 && env.textScale == 2.0) {
+        expect(equalTabs, isFalse);
         expect(
           tester.state<ScrollableState>(scroller).position.maxScrollExtent,
           greaterThan(0),
@@ -145,6 +151,7 @@ void main() {
         await rig.revealTab(tester, label);
         expect(tester.takeException(), isNull, reason: label);
         expectInsideHorizontally(tester, tab(label), env.size.width);
+        // The Dz bar's cells are full-height; target is the whole cell.
         expectMinTarget(
           tester,
           find.ancestor(of: tab(label), matching: find.byType(InkWell)).first,

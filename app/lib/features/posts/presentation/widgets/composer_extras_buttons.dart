@@ -13,6 +13,7 @@ class ComposerGifButton extends StatelessWidget {
     required this.block,
     required this.enabled,
     this.onPressed,
+    this.icon,
   });
 
   final ComposerBlock block;
@@ -21,11 +22,14 @@ class ComposerGifButton extends StatelessWidget {
   final bool enabled;
   final VoidCallback? onPressed;
 
+  /// Replaces the default glyph (the phone reply page's bordered "GIF").
+  final Widget? icon;
+
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: block.gifTooltip,
-      icon: const Icon(Icons.gif_box_outlined),
+      icon: icon ?? const Icon(Icons.gif_box_outlined),
       onPressed: enabled && block == ComposerBlock.none ? onPressed : null,
     );
   }

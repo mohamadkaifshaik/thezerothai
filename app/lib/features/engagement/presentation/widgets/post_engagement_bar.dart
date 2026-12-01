@@ -262,7 +262,10 @@ class PostEngagementBar extends StatelessWidget {
         // Bookmarks: the icon exists only with the `bookmarks`
         // flag, and only here, where the action row is (so `engagement` too).
         // Flag off: no BookmarksCubit is read at all.
-        final actionRow = bookmarksOn && layout != PostActionBarLayout.reply
+        final actionRow =
+            bookmarksOn &&
+                layout != PostActionBarLayout.reply &&
+                layout != PostActionBarLayout.threadReply
             ? PostBookmarkBinding(
                 view: view,
                 target: target,

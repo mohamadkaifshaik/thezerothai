@@ -97,16 +97,22 @@ class _HeroMetrics {
 
 /// A round pearl-tinted icon button of the hero's top row.
 class _HeroButtonLook {
-  const _HeroButtonLook(this.size);
+  const _HeroButtonLook(this.size, {this.lightInk});
 
   final double size;
 
-  Color get color => AppPalette.pearl;
+  /// The phone header's white band: bare round buttons in this ink, no fill
+  /// and no border. Null is the navy hero's pearl look.
+  final Color? lightInk;
+
+  Color get color => lightInk ?? AppPalette.pearl;
 
   ButtonStyle get iconStyle => IconButton.styleFrom(
-    backgroundColor: AppProfileLayout.onDarkFill,
-    foregroundColor: AppPalette.pearl,
-    side: const BorderSide(color: AppProfileLayout.onDarkBorder),
+    backgroundColor: lightInk == null ? AppProfileLayout.onDarkFill : null,
+    foregroundColor: color,
+    side: lightInk == null
+        ? const BorderSide(color: AppProfileLayout.onDarkBorder)
+        : null,
     minimumSize: Size.square(size),
     fixedSize: Size.square(size),
     padding: EdgeInsets.zero,
@@ -169,14 +175,18 @@ class _ProfileHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => _build(
-      context,
-      _HeroMetrics.forWidth(
-        constraints.hasBoundedWidth
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width,
-      ),
-    ),
+    builder: (context, constraints) {
+      final width = constraints.hasBoundedWidth
+          ? constraints.maxWidth
+          : MediaQuery.sizeOf(context).width;
+      // A phone (window < 600): the white band of design screen 6. A pane
+      // under 600 on a tablet keeps the hero's own phone metrics.
+      if (width < AppBreakpoints.mobile &&
+          MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+        return _ProfilePhoneHeader(hero: this);
+      }
+      return _build(context, _HeroMetrics.forWidth(width));
+    },
   );
 
   Widget _build(BuildContext context, _HeroMetrics m) {

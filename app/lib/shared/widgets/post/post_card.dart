@@ -134,9 +134,29 @@ class PostCard extends StatelessWidget {
     this.postDetailReferenceStyle = false,
     this.replyReferenceStyle = false,
     this.threadReferenceStyle = false,
+    this.threadReplyStyle = false,
+    this.nestedReply = false,
+    this.replyLead,
+    this.replyStatus,
   });
 
   final pb.PostView view;
+
+  /// A reply in the phone thread (screen 41), used with
+  /// [replyReferenceStyle] and [indentBody]: reply and like with counts, the
+  /// design's "Author" tag. Phones only; wider windows ignore it.
+  final bool threadReplyStyle;
+
+  /// A reply to a reply: the 32 dp avatar of the indented rows.
+  final bool nestedReply;
+
+  /// Under the author line, above the text ("Replying to", "On: ...").
+  /// Only with [indentBody].
+  final Widget? replyLead;
+
+  /// Between the text and the actions (the "Sending..." / "Sent" line). Only
+  /// with [indentBody].
+  final Widget? replyStatus;
 
   final bool homeReferenceStyle;
   final bool communityReferenceStyle;
@@ -538,8 +558,9 @@ class PostCard extends StatelessWidget {
           final target = engagementTargetId(_post);
           final entry = cubit.state.entries[target];
           final shown = EngagementEntry.fromView(view);
-          final currentlyLiked =
-              entry != null && entry.matches(view) ? entry.liked : shown.liked;
+          final currentlyLiked = entry != null && entry.matches(view)
+              ? entry.liked
+              : shown.liked;
           if (!currentlyLiked) {
             unawaited(cubit.setLiked(target, liked: true, shown: shown));
           }
@@ -547,6 +568,7 @@ class PostCard extends StatelessWidget {
         child: mediaWidget,
       );
     }
+
     // The opened post's tablet and desktop header: the 56 dp avatar and
     // 21 sp text (the PostDetail designs). An
     // opened reply keeps the 42 dp avatar, so the thread rail from its parent
@@ -562,6 +584,8 @@ class PostCard extends StatelessWidget {
     final avatarSize = largeAvatar ? AppAvatarSize.lg : AppAvatarSize.post;
     final avatarBox = threadReferenceStyle
         ? AppThread.avatar
+        : nestedReply && replyReferenceStyle
+        ? AppThread.nestedAvatar
         : homeReferenceStyle || replyReferenceStyle
         ? 40.0
         : largeAvatar
@@ -651,6 +675,7 @@ class PostCard extends StatelessWidget {
                     homeReferenceStyle: homeReferenceStyle,
                     replyReferenceStyle: replyReferenceStyle,
                     threadAuthor: replyReferenceStyle && threadAuthor,
+                    threadReply: threadReplyStyle,
                     threadReferenceStyle: threadReferenceStyle,
                   ),
           ),
@@ -867,6 +892,8 @@ class PostCard extends StatelessWidget {
         ? PostActionBarLayout.thread
         : windowWidth >= AppBreakpoints.mobile
         ? PostActionBarLayout.distributed
+        : replyReferenceStyle && threadReplyStyle
+        ? PostActionBarLayout.threadReply
         : replyReferenceStyle
         ? PostActionBarLayout.reply
         : asFocal
@@ -1028,7 +1055,7 @@ class PostCard extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [header, ...content, tail],
+                children: [header, ?replyLead, ...content, ?replyStatus, tail],
               ),
             ),
           ],
@@ -1136,6 +1163,8 @@ class PostCard extends StatelessWidget {
             ? AppThread.rowTop
             : postDetailReferenceStyle
             ? 14
+            : nestedReply && replyReferenceStyle
+            ? 6
             : replyReferenceStyle || homeReferenceStyle
             ? 12
             : dense && contextLabel == null

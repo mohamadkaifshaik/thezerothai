@@ -10,12 +10,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/close_routes_above.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/telemetry/usage_reporter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/post/conversation_row.dart';
 import '../../../shared/widgets/post/post_card.dart';
 import '../../../shared/widgets/primitives/app_avatar.dart';
@@ -33,6 +36,7 @@ import '../../media/presentation/widgets/attachment_grid.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/posts_repository.dart';
 import '../domain/composer_attachment_rules.dart' show kFeatureGif;
+import '../domain/post_text_parser.dart';
 import '../domain/post_text_rules.dart';
 import '../domain/posts_feature_flag.dart';
 import '../domain/reply_audience.dart';
@@ -48,6 +52,9 @@ import 'widgets/draft_problem_hint.dart';
 import 'widgets/loaded_post.dart';
 import '../../../shared/widgets/primitives/submit_shortcut.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../shared/widgets/primitives/app_sheet.dart';
+
+part 'reply_composer_phone.dart';
 
 class ReplyComposerScreen extends StatelessWidget {
   const ReplyComposerScreen({
@@ -200,6 +207,10 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   /// editor moving between full screen and a dialog on a resize.
   final _text = TextEditingController();
 
+  /// The field's identity across the phone page and the dialogs, so a resize
+  /// keeps its focus, caret and text.
+  final _fieldKey = GlobalKey(debugLabel: 'reply-field');
+
   @override
   void initState() {
     super.initState();
@@ -255,23 +266,26 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     if (_asking || state.isSubmitting) return;
     if (state.draft.text.isNotEmpty || state.hasAttachments) {
       _asking = true;
-      final discard = await showAppMaterialDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Discard reply?'),
-          content: const Text('Your reply will be lost.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep editing'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Discard'),
-            ),
-          ],
-        ),
-      );
+      // The phone page (screen 42) asks in a bottom sheet.
+      final discard = _replyPhoneLayout(context)
+          ? await _askDiscardSheet(context)
+          : await showAppMaterialDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Discard reply?'),
+                content: const Text('Your reply will be lost.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Keep editing'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Discard'),
+                  ),
+                ],
+              ),
+            );
       _asking = false;
       if (!mounted || discard != true) return;
     }
@@ -294,6 +308,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
         ComposerPresentationScope.of(context) ==
         ComposerPresentation.fullScreen;
     final theme = Theme.of(context);
+    final mobile = _replyPhoneLayout(context);
     return BlocConsumer<ComposerCubit, ComposerState>(
       listener: (context, state) {
         if (_left) return;
@@ -338,151 +353,193 @@ class _ReplyEditorState extends State<_ReplyEditor> {
               label: phone ? 'Reply' : null,
               namesRoute: phone,
               explicitChildNodes: true,
-              child: Scaffold(
-                // The dialogs sit inside the safe area already (the legacy one
-                // keeps the window's padding): only full screen insets.
-                body: SafeArea(
-                  left: phone,
-                  top: phone,
-                  right: phone,
-                  bottom: phone,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ReplyHeader(
-                        key: const ValueKey('reply-header'),
-                        onClose: state.isSubmitting ? null : _close,
-                        reply: phone ? reply : null,
+              child: mobile
+                  ? Scaffold(
+                      backgroundColor: theme.brightness == Brightness.light
+                          ? AppPalette.pearl
+                          : null,
+                      body: SafeArea(
+                        child: _ReplyPhonePage(
+                          parent: widget.parent,
+                          state: state,
+                          text: _text,
+                          fieldKey: _fieldKey,
+                          blocked: blocked,
+                          repliesOn: repliesOn,
+                          tools: widget.tools,
+                          onClose: _close,
+                          onSend: !blocked && state.canSubmit
+                              ? cubit.submit
+                              : null,
+                          onChanged: cubit.textChanged,
+                        ),
                       ),
-                      Expanded(
-                        key: const ValueKey('reply-body'),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // The rail runs past "Replying to", toward the
-                              // viewer's avatar (the mocks).
-                              ConversationRow(
-                                connectAfter: true,
+                    )
+                  : Scaffold(
+                      // The dialogs sit inside the safe area already (the legacy one
+                      // keeps the window's padding): only full screen insets.
+                      body: SafeArea(
+                        left: phone,
+                        top: phone,
+                        right: phone,
+                        bottom: phone,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _ReplyHeader(
+                              key: const ValueKey('reply-header'),
+                              onClose: state.isSubmitting ? null : _close,
+                              reply: phone ? reply : null,
+                            ),
+                            Expanded(
+                              key: const ValueKey('reply-body'),
+                              child: SingleChildScrollView(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    PostCard(
-                                      indentBody: true,
-                                      view: widget.parent,
-                                      // Own posts are told apart (no "Ask to
-                                      // join" on the viewer's own plan, the
-                                      // own-post menu).
-                                      viewerUserId: viewer.userId,
-                                      graphActionsEnabled: false,
-                                    ),
-                                    // In line with the post above: the body
-                                    // column for the text, the avatar column
-                                    // for the viewer, the card's gutters.
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.only(
-                                        start: gutter + kPostBodyStart,
-                                        end: gutter,
-                                        bottom: AppSpacing.md,
-                                      ),
-                                      child: _ReplyingTo(
-                                        handle:
-                                            widget.parent.post.author.handle,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: gutter,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SizedBox(
-                                      width: AppSpacing.minTapTarget,
-                                      child: Center(
-                                        child: AppAvatar.sized(
-                                          url: viewer.avatarUrl,
-                                          size: AppAvatarSize.post,
-                                          name: viewer.displayName,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: kPostAvatarGap),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _text,
-                                        autofocus: !blocked,
-                                        enabled:
-                                            !blocked && !state.isSubmitting,
-                                        minLines: 4,
-                                        maxLines: null,
-                                        maxLengthEnforcement:
-                                            MaxLengthEnforcement.none,
-                                        inputFormatters: [
-                                          LengthLimitingTextInputFormatter(
-                                            kComposerInputCap,
+                                    // The rail runs past "Replying to", toward the
+                                    // viewer's avatar (the mocks).
+                                    ConversationRow(
+                                      connectAfter: true,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          PostCard(
+                                            indentBody: true,
+                                            view: widget.parent,
+                                            // Own posts are told apart (no "Ask to
+                                            // join" on the viewer's own plan, the
+                                            // own-post menu).
+                                            viewerUserId: viewer.userId,
+                                            graphActionsEnabled: false,
+                                          ),
+                                          // In line with the post above: the body
+                                          // column for the text, the avatar column
+                                          // for the viewer, the card's gutters.
+                                          Padding(
+                                            padding: EdgeInsetsDirectional.only(
+                                              start: gutter + kPostBodyStart,
+                                              end: gutter,
+                                              bottom: AppSpacing.md,
+                                            ),
+                                            child: _ReplyingTo(
+                                              handle: widget
+                                                  .parent
+                                                  .post
+                                                  .author
+                                                  .handle,
+                                            ),
                                           ),
                                         ],
-                                        style: _fieldStyle(theme, phone: phone),
-                                        decoration: const InputDecoration(
-                                          hintText: 'Post your reply',
-                                          // The text starts on the body
-                                          // column, as "Replying to" above.
-                                          contentPadding: EdgeInsets.symmetric(
-                                            vertical: AppSpacing.sm,
-                                          ),
-                                          filled: false,
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          disabledBorder: InputBorder.none,
-                                        ),
-                                        onChanged: cubit.textChanged,
                                       ),
                                     ),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: gutter,
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          SizedBox(
+                                            width: AppSpacing.minTapTarget,
+                                            child: Center(
+                                              child: AppAvatar.sized(
+                                                url: viewer.avatarUrl,
+                                                size: AppAvatarSize.post,
+                                                name: viewer.displayName,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: kPostAvatarGap),
+                                          Expanded(
+                                            child: TextField(
+                                              key: _fieldKey,
+                                              controller: _text,
+                                              autofocus: !blocked,
+                                              enabled:
+                                                  !blocked &&
+                                                  !state.isSubmitting,
+                                              minLines: 4,
+                                              maxLines: null,
+                                              maxLengthEnforcement:
+                                                  MaxLengthEnforcement.none,
+                                              inputFormatters: [
+                                                LengthLimitingTextInputFormatter(
+                                                  kComposerInputCap,
+                                                ),
+                                              ],
+                                              style: _fieldStyle(
+                                                theme,
+                                                phone: phone,
+                                              ),
+                                              decoration: const InputDecoration(
+                                                hintText: 'Post your reply',
+                                                // The text starts on the body
+                                                // column, as "Replying to" above.
+                                                contentPadding:
+                                                    EdgeInsets.symmetric(
+                                                      vertical: AppSpacing.sm,
+                                                    ),
+                                                filled: false,
+                                                border: InputBorder.none,
+                                                enabledBorder: InputBorder.none,
+                                                focusedBorder: InputBorder.none,
+                                                disabledBorder:
+                                                    InputBorder.none,
+                                              ),
+                                              onChanged: cubit.textChanged,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (widget.tools)
+                                      const Padding(
+                                        padding: EdgeInsets.only(
+                                          top: AppSpacing.sm,
+                                        ),
+                                        child: AttachmentGrid(),
+                                      ),
+                                    if (blocked)
+                                      Padding(
+                                        padding: const EdgeInsets.all(
+                                          AppSpacing.md,
+                                        ),
+                                        child: Text(
+                                          repliesOn
+                                              ? replyNotAllowedHint(
+                                                  widget.parent,
+                                                )
+                                              : 'Replies are not available.',
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
-                              if (widget.tools)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: AppSpacing.sm),
-                                  child: AttachmentGrid(),
-                                ),
-                              if (blocked)
-                                Padding(
-                                  padding: const EdgeInsets.all(AppSpacing.md),
-                                  child: Text(
-                                    repliesOn
-                                        ? replyNotAllowedHint(widget.parent)
-                                        : 'Replies are not available.',
-                                  ),
-                                ),
-                            ],
-                          ),
+                            ),
+                            _ReplyFooter(
+                              key: const ValueKey('reply-footer'),
+                              tools: widget.tools && !blocked
+                                  ? _ReplyTools(submitting: state.isSubmitting)
+                                  : null,
+                              problem: DraftProblemHint(
+                                problem: state.draft.problem,
+                              ),
+                              counter: CharacterCounter.ring(
+                                remaining: state.draft.remaining,
+                                ringOf: kMaxPostCodePoints,
+                                ringSize: phone
+                                    ? AppSize.counterRingPhone
+                                    : AppSize.counterRing,
+                              ),
+                              reply: phone ? null : reply,
+                            ),
+                          ],
                         ),
                       ),
-                      _ReplyFooter(
-                        key: const ValueKey('reply-footer'),
-                        tools: widget.tools && !blocked
-                            ? _ReplyTools(submitting: state.isSubmitting)
-                            : null,
-                        problem: DraftProblemHint(problem: state.draft.problem),
-                        counter: CharacterCounter.ring(
-                          remaining: state.draft.remaining,
-                          ringOf: kMaxPostCodePoints,
-                          ringSize: phone
-                              ? AppSize.counterRingPhone
-                              : AppSize.counterRing,
-                        ),
-                        reply: phone ? null : reply,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ),
         );
@@ -618,9 +675,12 @@ class _ReplyFooter extends StatelessWidget {
 /// (the same ones as the post composer): they add, or add again after a
 /// cancelled picker or a removed photo, and are off while sending.
 class _ReplyTools extends StatelessWidget {
-  const _ReplyTools({required this.submitting});
+  const _ReplyTools({required this.submitting, this.phone = false});
 
   final bool submitting;
+
+  /// The phone page's glyphs (screen 42).
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -636,10 +696,14 @@ class _ReplyTools extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AddPhotoButton(block: rules.photo),
+        AddPhotoButton(
+          block: rules.photo,
+          outlineIcon: phone ? const DzIcon(DzIcons.image) : null,
+        ),
         if (rules.showGif)
           ComposerGifButton(
             block: rules.gif,
+            icon: phone ? const _GifGlyph() : null,
             enabled: !submitting && !attachBusy,
             onPressed: () => context.read<AttachmentsCubit>().pickGif(),
           ),

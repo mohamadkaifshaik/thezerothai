@@ -41,6 +41,7 @@ import 'block_confirmation_dialog.dart';
 import 'profile_cover_band.dart';
 
 part 'profile_hero.dart';
+part 'profile_phone_header.dart';
 
 /// How [ProfileHeader] draws itself. [classic] is the flat band, the avatar
 /// ring and the plain counts (the Edit profile preview keeps it); [hero] is

@@ -149,10 +149,18 @@ void main() {
       await tester.pumpAndSettle();
       final r = _read(tester, find.byType(PremiumDialog));
 
-      expect(r.headers.first, 'Subscriptions');
+      expect(
+        r.headers.first,
+        width < AppBreakpoints.mobile
+            ? 'More plans. Less noise.'
+            : 'Subscriptions',
+      );
       expect(r.buttons, ['Close']);
       expect(r.tappable, ['Close']);
-      for (final benefit in ['280 characters', 'article publishing']) {
+      for (final benefit
+          in width < AppBreakpoints.mobile
+              ? ['280 characters', 'Article publishing']
+              : ['280 characters', 'article publishing']) {
         expect(find.bySemanticsLabel(RegExp(benefit)), findsOneWidget);
       }
     });

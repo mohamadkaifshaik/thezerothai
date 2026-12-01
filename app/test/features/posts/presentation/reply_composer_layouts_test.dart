@@ -150,10 +150,22 @@ void main() {
         );
         expect(_presentation(tester), c.expected);
         expect(_reply, findsOneWidget);
-        expect(_ring, findsOneWidget);
         expect(find.text('Replying to @bob'), findsOneWidget);
         final reply = tester.getRect(_reply);
         final field = tester.getRect(find.byType(TextField));
+        if (c.width < AppBreakpoints.mobile) {
+          // The phone page (screen 42) has its own tests
+          // (reply_composer_phone_test.dart): the counter is text, not a ring.
+          expect(_ring, findsNothing);
+          expect(
+            reply.bottom,
+            lessThanOrEqualTo(
+              tester.getRect(find.byKey(const ValueKey('reply-target'))).top,
+            ),
+          );
+          return;
+        }
+        expect(_ring, findsOneWidget);
         final card = tester.getRect(find.byType(PostCard));
         if (c.expected == ComposerPresentation.fullScreen) {
           // The header: above the post, at the end, Close at the start.
@@ -289,15 +301,19 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       tester.getRect(_reply).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(PostCard)).top),
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('reply-target'))).top,
+      ),
     );
   });
 
-  testWidgets('the rail runs past "Replying to"', (tester) async {
+  testWidgets('the rail runs past "Replying to" (tablet dialog)', (
+    tester,
+  ) async {
     await _open(
       tester,
-      width: 390,
-      height: 844,
+      width: 1024,
+      height: 768,
       flags: kComposerTabletFlags,
       cold: false,
     );

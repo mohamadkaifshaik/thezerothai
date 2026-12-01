@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/icons/dz_icon.dart';
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/media/media_cache_key.dart';
@@ -90,58 +92,72 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.photoBackground,
-    body: Stack(
-      children: [
-        Positioned.fill(
-          child: LoadedPost(
-            postId: widget.postId,
-            builder: (context, view) {
-              final index = widget.index - 1;
-              if (view.post.media.elementAtOrNull(index)?.contentType ==
-                  kVideoContentType) {
-                final discover =
-                    isFeatureEnabled(context, kFeatureSearch) &&
-                    isFeatureEnabled(context, kFeatureTrendingMedia);
-                return PostVideoViewer(
-                  key: ValueKey((widget.postId, index, discover)),
-                  discoveryEnabled: discover,
+  Widget build(BuildContext context) {
+    // The phone (screen 37) draws Close plain in its header bar.
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    return Scaffold(
+      backgroundColor: AppColors.photoBackground,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: LoadedPost(
+              postId: widget.postId,
+              builder: (context, view) {
+                final index = widget.index - 1;
+                if (view.post.media.elementAtOrNull(index)?.contentType ==
+                    kVideoContentType) {
+                  final discover =
+                      isFeatureEnabled(context, kFeatureSearch) &&
+                      isFeatureEnabled(context, kFeatureTrendingMedia);
+                  return PostVideoViewer(
+                    key: ValueKey((widget.postId, index, discover)),
+                    discoveryEnabled: discover,
+                    view: view,
+                    onClose: () => closePostPhoto(context, widget.postId),
+                    nearbyVideos: widget.nearbyVideos,
+                    index: index,
+                  );
+                }
+                return _PhotoViewer(
                   view: view,
-                  onClose: () => closePostPhoto(context, widget.postId),
-                  nearbyVideos: widget.nearbyVideos,
-                  index: index,
+                  index: widget.index,
+                  chrome: _chrome,
                 );
-              }
-              return _PhotoViewer(
-                view: view,
-                index: widget.index,
-                chrome: _chrome,
-              );
-            },
+              },
+            ),
           ),
-        ),
-        Positioned.fill(
-          child: _ChromeFade(
-            chrome: _chrome,
-            child: SafeArea(
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: _PhotoButton(
-                    tooltip: 'Close media',
-                    onPressed: () => closePostPhoto(context, widget.postId),
-                    icon: Icons.close,
+          Positioned.fill(
+            child: _ChromeFade(
+              chrome: _chrome,
+              child: SafeArea(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: Padding(
+                    padding: phone
+                        ? _kPhoneHeaderPadding
+                        : const EdgeInsets.all(AppSpacing.sm),
+                    child: _PhotoButton(
+                      tooltip: 'Close media',
+                      onPressed: () => closePostPhoto(context, widget.postId),
+                      icon: Icons.close,
+                      glyph: phone
+                          ? const DzIcon(
+                              DzIcons.close,
+                              size: AppIconSize.actionViewer,
+                              color: AppColors.onPhotoBackground,
+                            )
+                          : null,
+                      plain: phone,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// Fades [child] with [chrome]; while hidden it takes no touches, no focus
@@ -196,6 +212,8 @@ class _PhotoButton extends StatelessWidget {
     required this.onPressed,
     required this.icon,
     this.stageArrow = false,
+    this.plain = false,
+    this.glyph,
   });
 
   final String tooltip;
@@ -203,14 +221,22 @@ class _PhotoButton extends StatelessWidget {
   final IconData icon;
   final bool stageArrow;
 
+  /// No wash: the phone header's buttons sit on its own scrim (screen 37).
+  final bool plain;
+
+  /// Drawn instead of [icon] (the phone header's Dz glyphs).
+  final Widget? glyph;
+
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: tooltip,
     onPressed: onPressed,
-    icon: Icon(icon, size: stageArrow ? 20 : null),
+    icon: glyph ?? Icon(icon, size: stageArrow ? 20 : null),
     style: IconButton.styleFrom(
       minimumSize: const Size.square(AppPostsLayout.photoButton),
-      backgroundColor: stageArrow
+      backgroundColor: plain
+          ? Colors.transparent
+          : stageArrow
           ? AppPalette.photoScrim
           : AppColors.onPhotoBackground.withValues(
               alpha: AppPostsLayout.photoButtonTint,
@@ -220,26 +246,31 @@ class _PhotoButton extends StatelessWidget {
   );
 }
 
-/// "2 / 3" in a pill at the top centre of the stage.
+/// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
+/// box: the phone's paddings take it off so the circles land on the design's
+/// edges (8 dp in, 10 dp down).
+const double _kTapInset =
+    (AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2;
+
+/// The phone header's padding around its 48 dp boxes (Close, More options).
+const EdgeInsets _kPhoneHeaderPadding = EdgeInsets.symmetric(
+  horizontal: AppPostsLayout.photoHeaderPadH - _kTapInset,
+  vertical: AppPostsLayout.photoHeaderPadV - _kTapInset,
+);
+
+/// "2 / 3" in a pill at the top centre of the stage (tablet and desktop).
 class _PhotoCounter extends StatelessWidget {
-  const _PhotoCounter({
-    required this.index,
-    required this.count,
-    required this.phone,
-  });
+  const _PhotoCounter({required this.index, required this.count});
 
   final int index;
   final int count;
-  final bool phone;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: phone
-          ? Colors.transparent
-          : AppColors.onPhotoBackground.withValues(
-              alpha: AppPostsLayout.photoButtonTint,
-            ),
+      color: AppColors.onPhotoBackground.withValues(
+        alpha: AppPostsLayout.photoButtonTint,
+      ),
       borderRadius: BorderRadius.circular(AppRadius.pill),
     ),
     child: Padding(
@@ -248,7 +279,7 @@ class _PhotoCounter extends StatelessWidget {
         vertical: AppSpacing.xs + 2,
       ),
       child: Text(
-        phone ? '$index of $count' : '$index / $count',
+        '$index / $count',
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
           color: AppColors.onPhotoBackground,
           fontWeight: FontWeight.w700,
@@ -258,38 +289,55 @@ class _PhotoCounter extends StatelessWidget {
   );
 }
 
-/// The phone's page dots: the selected page is the long teal one.
-class _PhotoDots extends StatelessWidget {
-  const _PhotoDots({required this.index, required this.count});
+/// The phone's header bar (screen 37 "Photo viewer"): black at 60 % from
+/// the top edge (under the status bar too), padding 10/8, Close's place on
+/// the left (the screen's own Close sits there, so it also serves the video
+/// viewer and the loading and error states), "3 of 12" centred in bold 15
+/// white, and [menu] (More options) on the right.
+class _PhoneHeader extends StatelessWidget {
+  const _PhoneHeader({
+    required this.index,
+    required this.count,
+    required this.menu,
+  });
 
   final int index;
   final int count;
+  final Widget menu;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 1; i <= count; i++)
-            Container(
-              width: i == index
-                  ? AppPostsLayout.photoDotSelected
-                  : AppPostsLayout.photoDot,
-              height: AppPostsLayout.photoDot,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: i == index
-                    ? colors.primary
-                    : AppColors.onPhotoBackground.withValues(alpha: .3),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppPalette.photoScrim,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: _kPhoneHeaderPadding,
+        child: Row(
+          children: [
+            // Close (drawn by the screen over this gap).
+            const SizedBox(width: AppSpacing.minTapTarget),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  '$index of $count',
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontSize: AppPostsLayout.photoHeaderLabel,
+                    color: AppColors.onPhotoBackground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
-        ],
+            menu,
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _PhotoViewer extends StatefulWidget {
@@ -442,9 +490,11 @@ class _PhotoViewerState extends State<_PhotoViewer> {
   }
 
   /// Everything that sits over the picture and hides on a tap: the top
-  /// scrim, previous/next (tablet and desktop widths), the post button, the
-  /// counter, the dots and the bottom panel (author, text, actions, reply
-  /// bar; beside the details pane it is not shown, the pane holds the same).
+  /// scrim, previous/next, the post button, the counter and the bottom
+  /// panel (author, text, actions, reply bar; beside the details pane it is
+  /// not shown, the pane holds the same). A phone (screen 37) has a header
+  /// bar instead ("N of M" and More options, which holds View post and the
+  /// reply starts) and the phone footer with the ALT chip.
   Widget _chromeLayer(
     BuildContext context, {
     required List<common.MediaRef> media,
@@ -458,16 +508,18 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Light scrims so white controls read over any photo.
-        const PositionedDirectional(
-          top: 0,
-          start: 0,
-          end: 0,
-          height: AppPostsLayout.photoScrimTopHeight,
-          child: IgnorePointer(
-            child: _Scrim(gradient: AppGradients.photoScrimTop),
+        // Light scrims so white controls read over any photo (the phone has
+        // its own header bar instead).
+        if (!phone)
+          const PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            height: AppPostsLayout.photoScrimTopHeight,
+            child: IgnorePointer(
+              child: _Scrim(gradient: AppGradients.photoScrimTop),
+            ),
           ),
-        ),
         SafeArea(
           child: Stack(
             fit: StackFit.expand,
@@ -477,7 +529,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: EdgeInsets.all(
-                      phone ? AppSpacing.sm : AppSpacing.smd,
+                      phone ? AppSpacing.sm - _kTapInset : AppSpacing.smd,
                     ),
                     child: _PhotoButton(
                       tooltip: 'Previous image',
@@ -492,7 +544,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   alignment: Alignment.centerRight,
                   child: Padding(
                     padding: EdgeInsets.all(
-                      phone ? AppSpacing.sm : AppSpacing.smd,
+                      phone ? AppSpacing.sm - _kTapInset : AppSpacing.smd,
                     ),
                     child: _PhotoButton(
                       tooltip: 'Next image',
@@ -502,40 +554,44 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                     ),
                   ),
                 ),
-              PositionedDirectional(
-                top: AppSpacing.sm,
-                end: AppSpacing.sm,
-                child: _PhotoButton(
-                  tooltip: wide
-                      ? (_showDetails ? 'Hide post' : 'Show post')
-                      : sheet
-                      ? 'Show post'
-                      : 'View post',
-                  onPressed: () => wide
-                      ? setState(() => _showDetails = !_showDetails)
-                      : sheet
-                      ? _showPostSheet(context)
-                      : context.push(
-                          AppRouter.postPath(widget.view.post.postId),
-                        ),
-                  icon: wide && _showDetails
-                      ? Icons.chevron_right
-                      : Icons.open_in_new,
-                ),
-              ),
-              Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.md),
-                  child: _PhotoCounter(
-                    index: widget.index,
-                    count: media.length,
-                    phone: phone,
+              if (!phone) ...[
+                PositionedDirectional(
+                  top: AppSpacing.sm,
+                  end: AppSpacing.sm,
+                  child: _PhotoButton(
+                    tooltip: wide
+                        ? (_showDetails ? 'Hide post' : 'Show post')
+                        : sheet
+                        ? 'Show post'
+                        : 'View post',
+                    onPressed: () => wide
+                        ? setState(() => _showDetails = !_showDetails)
+                        : sheet
+                        ? _showPostSheet(context)
+                        : context.push(
+                            AppRouter.postPath(widget.view.post.postId),
+                          ),
+                    icon: wide && _showDetails
+                        ? Icons.chevron_right
+                        : Icons.open_in_new,
                   ),
                 ),
-              ),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.md),
+                    child: _PhotoCounter(
+                      index: widget.index,
+                      count: media.length,
+                    ),
+                  ),
+                ),
+              ],
               if (captionShown)
                 Align(
+                  // Keyed: on a phone the arrows before it come and go (zoom,
+                  // gallery ends) and must not take over its element.
+                  key: const ValueKey('photo-panel'),
                   alignment: Alignment.bottomCenter,
                   child: _SizeReporter(
                     onHeight: (height) => _panelInset.value =
@@ -543,33 +599,35 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                     onGone: () {
                       if (mounted) _panelInset.value = 0;
                     },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (window < AppBreakpoints.mobile && media.length > 1)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.smd,
-                            ),
-                            child: Center(
-                              child: _PhotoDots(
-                                index: widget.index,
-                                count: media.length,
-                              ),
-                            ),
-                          ),
-                        PhotoBottomPanel(
-                          view: widget.view,
-                          engagement: engagement,
-                        ),
-                      ],
+                    child: PhotoBottomPanel(
+                      view: widget.view,
+                      engagement: engagement,
+                      phone: phone,
+                      altText: media[widget.index - 1].altText,
                     ),
                   ),
                 ),
             ],
           ),
         ),
+        // The phone's header bar (screen 37): over the safe area's top
+        // edge, so it is outside the SafeArea above.
+        if (phone)
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: _PhoneHeader(
+              index: widget.index,
+              count: media.length,
+              menu: PhotoMoreMenu(
+                view: widget.view,
+                engagement: engagement,
+                onViewPost: () =>
+                    context.push(AppRouter.postPath(widget.view.post.postId)),
+              ),
+            ),
+          ),
       ],
     );
   }

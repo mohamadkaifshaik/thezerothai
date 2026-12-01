@@ -50,10 +50,82 @@ abstract final class AppThread {
   static const addBorder = Color(0xFF9AA3B2);
   static const liked = Color(0xFFE11D48);
 
+  // Screen 41 (thread with replies).
+  /// The opened post's tint.
+  static const openPost = Color(0xFFE6F0EF);
+
+  /// The "Author" tag's fill (its ink is [AppPalette.tealText]).
+  static const authorFill = Color(0xFFDCF4EF);
+
+  /// A reply the viewer just sent.
+  static const ownReply = Color(0xFFF0FAF8);
+
+  /// The thin rail beside replies to a reply.
+  static const nestedRail = Color(0xFFE6EAEE);
+
+  /// The short line before "Show N more replies".
+  static const moreLine = Color(0xFFC9D3DC);
+
+  /// The "On: ..." chip behind a reply to an earlier post.
+  static const contextChip = Color(0xFFEEF1F4);
+
+  /// The reply box's pill border.
+  static const replyBoxBorder = Color(0xFF9AA3B2);
+
+  static const double nestedAvatar = 32;
+  static const double nestedIndent = 52;
+  static const double moreIndent = 68;
+  static const double moreHeight = 44;
+  static const double replyBoxAvatar = 36;
+  static const double replyBoxPill = 42;
+  static const double replyBoxBorderWidth = 1.5;
+  static const double statusDot = 7;
+
   static const double avatar = 40;
   static const double rowTop = 14;
   static const double railGap = 4;
   static const double railWidth = 2;
+}
+
+/// Colors and dimensions of the phone reply page (screen 42).
+abstract final class AppReplyPage {
+  static const double headerHeight = 60;
+  static const double closeTarget = 44;
+  static const double titleSize = 20;
+  static const double sendHeight = 40;
+  static const double bodyTop = 14;
+  static const double bodyGutter = 16;
+  static const double columnGap = 12;
+  static const double metaSize = 15;
+  static const double targetLine = 21;
+  static const int targetMaxLines = 4;
+  static const double replyingToSize = 13;
+  static const double fieldSize = 17;
+  static const double fieldLine = 25;
+  static const double fieldMinHeight = 120;
+  static const double photoHeight = 180;
+  static const double photoRadius = 16;
+  static const double removeTarget = 40;
+  static const double removeDot = 28;
+  static const double altHeight = 28;
+  static const double altSize = 12;
+  static const double toolTarget = 44;
+  static const double toolIcon = 22;
+  static const double counterSize = 13;
+  static const double sheetRadius = 32;
+  static const double actionHeight = 52;
+
+  /// The rail from the answered post down to the viewer's avatar.
+  static const Color rail = Color(0xFFC9D3DC);
+
+  /// The "+ ALT" chip's fill (navy-deep at 80 %).
+  static const Color altFill = Color(0xCC08101F);
+
+  /// The "Discard reply?" sheet's outlined button.
+  static const Color keepBorder = Color(0xFF7A8392);
+
+  /// The answered post's text.
+  static const Color targetInk = Color(0xFF2A3446);
 }
 
 /// Design tokens shared by every screen. Never hard-code a `Color(0x...)` or
@@ -2063,9 +2135,39 @@ abstract final class AppPostsLayout {
   static const double photoScrimTopHeight = 120;
   static const double photoScrimBottomHeight = 220;
 
-  /// A page dot and the selected page's elongated dot (phone viewer).
-  static const double photoDot = 6;
-  static const double photoDotSelected = 18;
+  /// The phone viewer (screen 37): the header bar's padding (`10px 8px`)
+  /// over [AppPalette.photoScrim], the position label's size, and the
+  /// footer's padding (`10px 16px 18px`).
+  static const double photoHeaderPadV = 10;
+  static const double photoHeaderPadH = AppSpacing.sm;
+  static const double photoHeaderLabel = 15;
+  static const double photoFooterPadTop = 10;
+  static const double photoFooterPadH = AppSpacing.md;
+  static const double photoFooterPadBottom = 18;
+
+  /// The phone footer's author avatar, its "Name · caption" text and the gap
+  /// above the action row.
+  static const double photoFooterAvatar = 32;
+  static const double photoFooterText = 14;
+  static const double photoFooterActionsGap = AppSpacing.sm;
+
+  /// Follow and ALT sit beside the caption up to this text scale and from
+  /// this screen width; past either they move to a line under it.
+  static const double photoFooterInlineMaxScale = 1.3;
+  static const double photoFooterInlineMinWidth = 360;
+
+  /// The ALT chip (30 tall, 1.5 white border, radius 8, 12/800) and the alt
+  /// text card above the row (navy, radius 12, 14/20).
+  static const double photoAltChipHeight = 30;
+  static const double photoAltChipBorder = 1.5;
+  static const double photoAltChipRadius = AppRadius.sm;
+  static const double photoAltChipText = 12;
+  static const double photoAltChipPadH = 10;
+  static const double photoAltCardRadius = AppRadius.md;
+  static const double photoAltCardText = 14;
+  static const double photoAltCardPadV = 10;
+  static const double photoAltCardPadH = AppSpacing.smd;
+  static const Color photoAltCard = AppPalette.navy2;
 
   /// The stage's bottom inset when the action row sits under the photo.
   static const double photoActionsInset = 150;
@@ -2674,4 +2776,112 @@ abstract final class AppScheduledLayout {
 
   /// The clock glyph sits on the time line's cap height.
   static const double iconTop = 2;
+}
+
+/// The phone Plus page (design screen 27): a full navy page with teal rings
+/// at the top-right, a 56 dp header with the close X, and a Plus card.
+abstract final class AppPremiumPhone {
+  static const double headerHeight = 56;
+  static const double headerPadH = AppSpacing.sm;
+  static const double closeTarget = 44;
+  static const double closeIcon = 22;
+  static const double closeStroke = 2;
+
+  /// Body padding `0 20 20`.
+  static const double bodyPadH = 20;
+  static const double bodyPadBottom = 20;
+
+  /// Rings: radius and stroke alpha, centred this far in and down from the
+  /// page's top-right corner.
+  static const List<(double, double)> rings = [
+    (90, .25),
+    (150, .14),
+    (205, .08),
+  ];
+  static const Offset ringsFromTopEnd = Offset(60, 60);
+
+  static const double eyebrowSize = 13;
+  static const double eyebrowSpacing = 2;
+  static const double titleSize = 32;
+  static const double titleHeight = 37 / 32;
+  static const double titleSpacing = -0.8;
+  static const double subtitleSize = 15;
+  static const double subtitleGap = AppSpacing.sm;
+  static const double cardTop = 18;
+
+  /// The price card: radius 24, a 1.5 teal border and 18 dp padding.
+  static const double cardRadius = 24;
+  static const double cardBorder = 1.5;
+  static const double cardPad = 18;
+  static const double priceSize = 30;
+  static const double periodSize = 14;
+  static const double noteSize = 12;
+  static const double perksTop = 14;
+  static const double perkGap = 10;
+  static const double perkSize = 15;
+  static const double perkHeight = 21 / 15;
+  static const double perkIcon = 20;
+  static const double perkIconStroke = 2.6;
+
+  /// The Get Plus pill.
+  static const double buttonTop = 16;
+  static const double buttonHeight = 54;
+  static const double buttonRadius = 27;
+  static const double buttonSize = 16;
+
+  /// The footer: 12 / 18 text, 10 dp under the button.
+  static const double footerTop = 10;
+  static const double footerSize = 12;
+  static const double footerHeight = 18 / 12;
+
+  static const Color page = AppPalette.navy;
+  static const Color card = AppPalette.navy2;
+  static const Color accent = AppPalette.tealElectric;
+  static const Color muted = AppPalette.mutedOnDark;
+  static const Color ink = AppPalette.white;
+  static const Color onAccent = AppPalette.navy;
+}
+
+/// The phone Profile header (design screen 6): a white band with the wordmark
+/// and round icon buttons, the 56 dp avatar beside the name, bio, counts and
+/// two 36 dp pills. Colours come from the theme except the two the design
+/// fixes (the status ink and the outline pill's border).
+abstract final class AppProfilePhone {
+  static const double padH = 16;
+  static const double padTop = 10;
+  static const double padBottom = 12;
+  static const double iconButton = 36;
+  static const double iconGap = 6;
+  static const double wordmarkSize = 13;
+  static const double wordmarkTracking = 3;
+  static const double identityTop = 8;
+  static const double avatar = 56;
+  static const double avatarGap = 12;
+  static const double nameSize = 16;
+  static const double nameGap = 6;
+  static const double statusSize = 12;
+  static const double handleSize = 13;
+  static const double bioTop = 8;
+  static const double bioSize = 14;
+  static const double bioHeight = 20 / 14;
+  static const double metaTop = 6;
+  static const double metaSize = 12;
+  static const double metaGap = 12;
+  static const double countsTop = 2;
+  static const double countsSize = 13;
+  static const double countsGap = 16;
+  static const double actionsTop = 4;
+  static const double buttonHeight = 36;
+  static const double buttonGap = 8;
+  static const double buttonSize = 13;
+
+  /// The status label's ink (`#19A394`).
+  static const Color statusInk = Color(0xFF19A394);
+
+  /// The outline pill's border on a light page (`#CBD5E1`).
+  static const Color outlineLight = Color(0xFFCBD5E1);
+
+  /// Media tab grid: three columns, 2 dp apart and around.
+  static const int mediaColumns = 3;
+  static const double mediaGap = 2;
 }

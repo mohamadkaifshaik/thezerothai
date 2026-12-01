@@ -53,6 +53,7 @@ import 'bloc/profile_state.dart';
 import 'bloc/user_summary_cubit.dart';
 import 'widgets/pinned_post_section.dart';
 import 'widgets/profile_header.dart';
+import 'widgets/profile_media_grid.dart';
 import 'widgets/profile_media_strip.dart';
 import '../../../shared/widgets/post/protected_posts_view.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
@@ -229,97 +230,103 @@ class _ProfileViewState extends State<_ProfileView> {
   PreferredSizeWidget _appBar(BuildContext context) {
     return PreferredSize(
       preferredSize: const Size.fromHeight(kToolbarHeight),
-      child: BlocBuilder<ProfileCubit, ProfileState>(
-        buildWhen: (a, b) =>
-            a.status != b.status ||
-            a.profile?.handle != b.profile?.handle ||
-            a.profile?.displayName != b.profile?.displayName ||
-            a.profile?.postsCount != b.profile?.postsCount,
-        builder: (context, state) {
-          final heroShown = state.status == ProfileStatus.ready;
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          final profile = state.profile;
-          final Widget title;
-          if (profile == null || profile.displayName.isEmpty) {
-            final handle =
-                profile?.handle ?? context.read<ProfileCubit>().requestedHandle;
-            title = Text(handle == null || handle.isEmpty ? '' : '@$handle');
-          } else {
-            final showCount = isFeatureEnabled(context, kFeaturePosts);
-            final count = profile.postsCount.toInt();
-            title = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
+      child: _appBarContent(
+        context,
+        // The phone header is a light band (design screen 6): dark ink and
+        // status-bar icons over it, not the navy hero's pearl.
+        phone: MediaQuery.sizeOf(context).width < AppBreakpoints.mobile,
+      ),
+    );
+  }
+
+  Widget _appBarContent(BuildContext context, {required bool phone}) {
+    return BlocBuilder<ProfileCubit, ProfileState>(
+      buildWhen: (a, b) =>
+          a.status != b.status ||
+          a.profile?.handle != b.profile?.handle ||
+          a.profile?.displayName != b.profile?.displayName ||
+          a.profile?.postsCount != b.profile?.postsCount,
+      builder: (context, state) {
+        final heroShown = state.status == ProfileStatus.ready;
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final profile = state.profile;
+        final Widget title;
+        if (profile == null || profile.displayName.isEmpty) {
+          final handle =
+              profile?.handle ?? context.read<ProfileCubit>().requestedHandle;
+          title = Text(handle == null || handle.isEmpty ? '' : '@$handle');
+        } else {
+          final showCount = isFeatureEnabled(context, kFeaturePosts);
+          final count = profile.postsCount.toInt();
+          title = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                profile.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (showCount)
                 Text(
-                  profile.displayName,
+                  count == 1 ? '1 post' : '$count posts',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-                if (showCount)
-                  Text(
-                    count == 1 ? '1 post' : '$count posts',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            );
-          }
-          return ValueListenableBuilder<double>(
-            valueListenable: _nameFade,
-            builder: (context, fade, _) {
-              // Reduced motion: no fade, the bar switches on at the halfway
-              // point.
-              final value = MediaQuery.disableAnimationsOf(context)
-                  ? (fade >= 0.5 ? 1.0 : 0.0)
-                  : fade;
-              // The name is the one widget whose semantics never change with
-              // the scroll: it stays the screen's title for assistive
-              // technology (the route name) at any opacity, and there is no
-              // second copy to read.
-              final named = profile == null || profile.displayName.isEmpty
-                  ? title
-                  : Opacity(
-                      key: const ValueKey('profile-appbar-name'),
-                      opacity: value,
-                      alwaysIncludeSemantics: true,
-                      child: title,
-                    );
-              final bar = AppBar(
-                backgroundColor: heroShown
-                    ? scheme.surface.withValues(alpha: value)
-                    : Colors.transparent,
-                foregroundColor: heroShown
-                    ? Color.lerp(AppPalette.pearl, scheme.onSurface, value)
-                    : scheme.onSurface,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                surfaceTintColor: Colors.transparent,
-                // Light status-bar icons over the navy hero.
-                systemOverlayStyle: heroShown && value < 0.5
-                    ? SystemUiOverlayStyle.light
-                    : null,
-                // Back lives in the hero's top row while the hero shows.
-                automaticallyImplyLeading: !heroShown || value > 0,
-                title: named,
-              );
-              // Over the hero the bar has nothing to tap: let the hero's own
-              // buttons take the touches.
-              return IgnorePointer(
-                ignoring: heroShown && value == 0,
-                child: bar,
-              );
-            },
+            ],
           );
-        },
-      ),
+        }
+        return ValueListenableBuilder<double>(
+          valueListenable: _nameFade,
+          builder: (context, fade, _) {
+            // Reduced motion: no fade, the bar switches on at the halfway
+            // point.
+            final value = MediaQuery.disableAnimationsOf(context)
+                ? (fade >= 0.5 ? 1.0 : 0.0)
+                : fade;
+            // The name is the one widget whose semantics never change with
+            // the scroll: it stays the screen's title for assistive
+            // technology (the route name) at any opacity, and there is no
+            // second copy to read.
+            final named = profile == null || profile.displayName.isEmpty
+                ? title
+                : Opacity(
+                    key: const ValueKey('profile-appbar-name'),
+                    opacity: value,
+                    alwaysIncludeSemantics: true,
+                    child: title,
+                  );
+            final bar = AppBar(
+              backgroundColor: heroShown
+                  ? scheme.surface.withValues(alpha: value)
+                  : Colors.transparent,
+              foregroundColor: heroShown && !phone
+                  ? Color.lerp(AppPalette.pearl, scheme.onSurface, value)
+                  : scheme.onSurface,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              surfaceTintColor: Colors.transparent,
+              // Light status-bar icons over the navy hero.
+              systemOverlayStyle: heroShown && !phone && value < 0.5
+                  ? SystemUiOverlayStyle.light
+                  : null,
+              // Back lives in the hero's top row while the hero shows.
+              automaticallyImplyLeading: !heroShown || value > 0,
+              title: named,
+            );
+            // Over the hero the bar has nothing to tap: let the hero's own
+            // buttons take the touches.
+            return IgnorePointer(ignoring: heroShown && value == 0, child: bar);
+          },
+        );
+      },
     );
   }
 
@@ -1047,6 +1054,26 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                   Widget feed({required bool pinCovered}) => TimelineFeedView(
                     nested: true,
                     fillViewport: page.fillViewport,
+                    // Phone: the Media tab is the design's 3-column grid.
+                    entriesSliverBuilder: page.id == _mediaTabId
+                        ? (context, entries, width) =>
+                              // No image to draw (no thumbnails yet): the
+                              // post rows stand in rather than a blank tab.
+                              width < AppBreakpoints.mobile &&
+                                  MediaQuery.sizeOf(context).width <
+                                      AppBreakpoints.mobile &&
+                                  profileMediaTiles(entries, max: 1).isNotEmpty
+                              ? ProfileMediaGridSliver(
+                                  entries: entries,
+                                  onOpen: (tile) => context.push(
+                                    AppRouter.postPhotoPath(
+                                      tile.postId,
+                                      tile.index + 1,
+                                    ),
+                                  ),
+                                )
+                              : null
+                        : null,
                     scrollViewKey: scrollKey,
                     newPostsPillTop: AppSpacing.sm,
                     viewerUserId: viewerUserId,
@@ -1230,7 +1257,11 @@ class _ProfileTabPagerState extends State<_ProfileTabPager>
       final tabContext = _tabKeys[id]?.currentContext;
       final render = tabContext?.findRenderObject();
       if (tabContext == null || render == null) return;
-      Scrollable.of(tabContext, axis: Axis.horizontal).position.ensureVisible(
+      // The phone bar has equal tabs and no scroller: nothing to reveal.
+      Scrollable.maybeOf(
+        tabContext,
+        axis: Axis.horizontal,
+      )?.position.ensureVisible(
         render,
         alignment: 0.5,
         duration: MediaQuery.disableAnimationsOf(tabContext)
@@ -1263,12 +1294,37 @@ class _ProfileTabPagerState extends State<_ProfileTabPager>
   }
 
   @override
-  Widget build(BuildContext context) => _ProfileScrollScaffold(
+  Widget build(BuildContext context) {
+    final tabs = [
+      for (final tab in widget.specs)
+        AppTab(
+          label: tab.label,
+          key: _tabKeys.putIfAbsent(tab.id, GlobalKey.new),
+        ),
+    ];
+    final width = MediaQuery.sizeOf(context).width;
+    // Phone (window < 600): the design's Profile bar, equal tabs with the
+    // fixed teal underline that follows the swipe. At a large text scale the
+    // labels no longer fit their share: the scrolling bar takes over, so none
+    // is cut.
+    final phoneBar =
+        width < AppBreakpoints.mobile &&
+        tabsSpread(context, tabs, width - 2 * AppSpacing.sm);
+    return _scaffold(context, tabs, phoneBar);
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    List<AppTab> tabs,
+    bool phoneBar,
+  ) => _ProfileScrollScaffold(
     outer: widget.outer,
     header: widget.header,
     onRefresh: widget.onRefresh,
     tabBar: AppTabBar(
       equalWidth: false,
+      style: phoneBar ? AppTabBarStyle.dzProfile : AppTabBarStyle.classic,
+      controller: _controller,
       semanticLabel: 'Profile timelines',
       selectedIndex: _controller.index,
       onChanged: (index) => _controller.animateTo(
@@ -1277,13 +1333,7 @@ class _ProfileTabPagerState extends State<_ProfileTabPager>
             ? Duration.zero
             : null,
       ),
-      tabs: [
-        for (final tab in widget.specs)
-          AppTab(
-            label: tab.label,
-            key: _tabKeys.putIfAbsent(tab.id, GlobalKey.new),
-          ),
-      ],
+      tabs: tabs,
     ),
     body: TabBarView(
       controller: _controller,
