@@ -329,8 +329,8 @@ class _DevicePermissionBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: dark
-            ? theme.colorScheme.tertiaryContainer
-            : const Color(0xFFFFF4E5),
+            ? theme.colorScheme.surfaceContainerHigh
+            : AppPalette.warningSurfaceLight,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -340,9 +340,7 @@ class _DevicePermissionBanner extends StatelessWidget {
             DzIcons.bellOff,
             size: 22,
             strokeWidth: 2,
-            color: dark
-                ? theme.colorScheme.onTertiaryContainer
-                : const Color(0xFF8A4B00),
+            color: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -360,7 +358,7 @@ class _DevicePermissionBanner extends StatelessWidget {
                   style: SettingsPhoneStyle.subtitle(context).copyWith(
                     fontSize: 13,
                     color: dark
-                        ? theme.colorScheme.onTertiaryContainer
+                        ? theme.colorScheme.onSurfaceVariant
                         : AppPalette.settingsSectionInk,
                   ),
                 ),
