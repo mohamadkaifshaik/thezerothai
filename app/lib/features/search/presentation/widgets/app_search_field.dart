@@ -69,6 +69,8 @@ class AppSearchField extends StatefulWidget {
     this.raised = false,
     this.phoneResults = false,
     this.phoneExplore = false,
+    this.focusNode,
+    this.onFocusChanged,
   });
 
   final SearchSubmitted? onSubmitted;
@@ -87,6 +89,8 @@ class AppSearchField extends StatefulWidget {
   /// The compact, filled pill in the phone results header.
   final bool phoneResults;
   final bool phoneExplore;
+  final FocusNode? focusNode;
+  final ValueChanged<bool>? onFocusChanged;
 
   @override
   State<AppSearchField> createState() => _AppSearchFieldState();
@@ -99,14 +103,31 @@ class _AppSearchFieldState extends State<AppSearchField> {
   late final TextEditingController _text = TextEditingController(
     text: widget.initialText,
   );
-  late final FocusNode _focus = FocusNode()..addListener(_onFocus);
+  FocusNode? _ownFocus;
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
   SearchSuggestionsCubit? _cubit;
   int _active = -1;
+  double? _lastWidth;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(AppSearchField old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _ownFocus)?.removeListener(_onFocus);
+      _focus.addListener(_onFocus);
+    }
+  }
 
   @override
   void dispose() {
     _focus.removeListener(_onFocus);
-    _focus.dispose();
+    _ownFocus?.dispose();
     _text.dispose();
     _cubit?.close();
     super.dispose();
@@ -132,6 +153,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
   }
 
   void _onFocus() {
+    widget.onFocusChanged?.call(_focus.hasFocus);
     if (_focus.hasFocus) {
       _ensureCubit().loadRecents();
       if (!_portal.isShowing) _portal.show();
@@ -258,21 +280,32 @@ class _AppSearchFieldState extends State<AppSearchField> {
     final colors = context.appColors;
     return BlocProvider.value(
       value: cubit,
-      child: CompositedTransformTarget(
-        link: _link,
-        child: OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: (_) => _panel(cubit),
-          child: Focus(
-            onKeyEvent: _onKey,
-            child: Semantics(
-              label: kSearchFieldLabel,
-              child: TextField(
-                key: _fieldKey,
-                controller: _text,
-                focusNode: _focus,
-                autofocus: widget.autofocus,
-                textInputAction: TextInputAction.search,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          if (_portal.isShowing &&
+              _lastWidth != null &&
+              (_lastWidth! - width).abs() > 0.5) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _portal.isShowing) setState(() {});
+            });
+          }
+          _lastWidth = width;
+          return CompositedTransformTarget(
+            link: _link,
+            child: OverlayPortal(
+              controller: _portal,
+              overlayChildBuilder: (_) => _panel(cubit),
+              child: Focus(
+                onKeyEvent: _onKey,
+                child: Semantics(
+                  label: kSearchFieldLabel,
+                  child: TextField(
+                    key: _fieldKey,
+                    controller: _text,
+                    focusNode: _focus,
+                    autofocus: widget.autofocus,
+                    textInputAction: TextInputAction.search,
                 onChanged: (t) {
                   _active = -1;
                   cubit.textChanged(t);
@@ -387,6 +420,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
             ),
           ),
         ),
+      );
+      },
       ),
     );
   }

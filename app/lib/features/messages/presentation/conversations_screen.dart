@@ -386,15 +386,6 @@ class _ConversationsViewState extends State<ConversationsList>
               phoneInbox && Theme.of(context).brightness == Brightness.light
               ? AppPalette.pearl
               : null,
-          appBar: phoneInbox
-              ? AppTopBar.of(
-                  context,
-                  title: 'Messages',
-                  style: AppTopBarStyle.screen,
-                  accountMonogram: 'D0',
-                  actions: const [MessageSettingsAction(round: true)],
-                )
-              : null,
           body: LayoutBuilder(
             builder: (context, constraints) {
               final inset = ShellGeometry.readableInset(
@@ -434,7 +425,48 @@ class _ConversationsViewState extends State<ConversationsList>
                           controller: _controller,
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
-                            if (_isInbox && !phoneInbox)
+                            if (phoneInbox)
+                              SliverAppBar(
+                                floating: true,
+                                snap: true,
+                                automaticallyImplyLeading: false,
+                                excludeHeaderSemantics: true,
+                                titleSpacing: 0,
+                                backgroundColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.light
+                                    ? AppPalette.pearl
+                                    : Theme.of(context).colorScheme.surface,
+                                surfaceTintColor: Colors.transparent,
+                                scrolledUnderElevation: 0,
+                                elevation: 0,
+                                toolbarHeight: AppTopBar.of(
+                                  context,
+                                  title: 'Messages',
+                                  style: AppTopBarStyle.screen,
+                                  accountMonogram: 'D0',
+                                  actions: const [
+                                    MessageSettingsAction(round: true),
+                                  ],
+                                ).preferredSize.height,
+                                title: MediaQuery(
+                                  data: MediaQuery.of(context),
+                                  child: MediaQuery.removePadding(
+                                    context: context,
+                                    removeTop: true,
+                                    child: AppTopBar.of(
+                                      context,
+                                      title: 'Messages',
+                                      style: AppTopBarStyle.screen,
+                                      accountMonogram: 'D0',
+                                      actions: const [
+                                        MessageSettingsAction(round: true),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else if (_isInbox)
                               AppTopBar.sliver(
                                 title: 'Messages',
                                 actions: [

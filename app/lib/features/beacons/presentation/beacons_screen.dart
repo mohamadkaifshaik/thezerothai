@@ -359,6 +359,25 @@ class PlansList extends StatelessWidget {
                       unawaited(_push(context, AppRouter.plansMinePath));
                   void newPlan() =>
                       unawaited(_push(context, AppRouter.planNewPath));
+                  final phoneBar = phone
+                      ? _phonePlansTopBar(
+                          context,
+                          actions: [
+                            AppRoundAction(
+                              icon: DzIcons.calendarCheck,
+                              iconSize: 21,
+                              tooltip: 'My plans',
+                              onPressed: myPlans,
+                            ),
+                            if (!shellFabCovers(context))
+                              AppTopBarAction(
+                                icon: Icons.add_circle_outline,
+                                tooltip: 'New plan',
+                                onPressed: newPlan,
+                              ),
+                          ],
+                        )
+                      : null;
                   final scroll = RefreshIndicator(
                     onRefresh: () {
                       if (yourPlans) unawaited(session.yourPlans.refresh());
@@ -367,7 +386,36 @@ class PlansList extends StatelessWidget {
                     child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
-                        if (!phone)
+                        if (phoneBar != null)
+                          SliverAppBar(
+                            floating: true,
+                            snap: true,
+                            automaticallyImplyLeading: false,
+                            excludeHeaderSemantics: true,
+                            titleSpacing: 0,
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.surface,
+                            surfaceTintColor: Colors.transparent,
+                            scrolledUnderElevation: 0,
+                            elevation: 0,
+                            toolbarHeight: AppTopBar.of(
+                              context,
+                              title: 'Plans',
+                              style: _plansBack(context, split: split) == null
+                                  ? AppTopBarStyle.screen
+                                  : AppTopBarStyle.classic,
+                            ).preferredSize.height,
+                            title: MediaQuery(
+                              data: MediaQuery.of(context),
+                              child: MediaQuery.removePadding(
+                                context: context,
+                                removeTop: true,
+                                child: phoneBar,
+                              ),
+                            ),
+                          )
+                        else
                           _plansTopBar(
                             context,
                             split: split,
@@ -442,29 +490,7 @@ class PlansList extends StatelessWidget {
                       ],
                     ),
                   );
-                  if (!phone) return scroll;
-                  return Column(
-                    children: [
-                      _phonePlansTopBar(
-                        context,
-                        actions: [
-                          AppRoundAction(
-                            icon: DzIcons.calendarCheck,
-                            iconSize: 21,
-                            tooltip: 'My plans',
-                            onPressed: myPlans,
-                          ),
-                          if (!shellFabCovers(context))
-                            AppTopBarAction(
-                              icon: Icons.add_circle_outline,
-                              tooltip: 'New plan',
-                              onPressed: newPlan,
-                            ),
-                        ],
-                      ),
-                      Expanded(child: scroll),
-                    ],
-                  );
+                  return scroll;
                 },
               ),
             );

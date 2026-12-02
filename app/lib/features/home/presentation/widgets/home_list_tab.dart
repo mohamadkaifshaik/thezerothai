@@ -33,10 +33,16 @@ import '../../../../core/session/user_ids.dart';
 /// A List or community the server answers NOT_FOUND shows the calm unavailable
 /// state with "Unpin from Home".
 class HomeListTab extends StatefulWidget {
-  const HomeListTab({super.key, required this.tab, required this.active});
+  const HomeListTab({
+    super.key,
+    required this.tab,
+    required this.active,
+    this.includeTopBar = true,
+  });
 
   final HomeTabEntry tab;
   final bool active;
+  final bool includeTopBar;
 
   @override
   State<HomeListTab> createState() => _HomeListTabState();
@@ -86,6 +92,10 @@ class _HomeListTabState extends State<HomeListTab> {
       child: TimelineFeedView(
         viewerUserId: viewerUserId,
         active: widget.active,
+        nested: !widget.includeTopBar,
+        scrollViewKey: widget.includeTopBar
+            ? null
+            : PageStorageKey('home-tab-${widget.tab.key}'),
         retapSignal: context.read<HomeRetapSignal?>(),
         emptyTitle: 'No posts yet',
         emptySubtitle: _isCommunity
@@ -106,13 +116,14 @@ class _HomeListTabState extends State<HomeListTab> {
               : ListUnavailableView(onUnpin: _unpin, busy: saving),
         ),
         headerSlivers: [
-          ...HomeTopBar.slivers(
-            context,
-            phoneTitle: 'Home',
-            pinned: true,
-            tabBar: HomeTabBar(community: communityArtboard),
-            community: communityArtboard,
-          ),
+          if (widget.includeTopBar)
+            ...HomeTopBar.slivers(
+              context,
+              phoneTitle: 'Home',
+              pinned: true,
+              tabBar: HomeTabBar(community: communityArtboard),
+              community: communityArtboard,
+            ),
           if (communities != null)
             SliverToBoxAdapter(
               child: PinnedCommunitySummary(

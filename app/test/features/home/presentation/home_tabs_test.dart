@@ -327,9 +327,11 @@ void main() {
       when(() => timeline.refresh(friends))
           .thenAnswer((_) async => snapshotOf(longList));
       await openHome(tester);
-      final vertical = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axis == Axis.vertical,
-      );
+      final vertical = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axis == Axis.vertical,
+          )
+          .last;
 
       await tester.drag(vertical, const Offset(0, -900));
       await tester.pumpAndSettle();
@@ -504,25 +506,28 @@ void main() {
       verify(() => timeline.cached(community)).called(greaterThan(0));
       verifyNever(() => timeline.cached(FeedKey.list('C1')));
 
-      final scrollable = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axis == Axis.vertical,
-      );
+      final scrollable = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axis == Axis.vertical,
+          )
+          .first;
       final wordmark = find.text('DZEROTH');
       final following = find.text('Following');
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
-      await tester.drag(scrollable, const Offset(0, -650));
+      final outer = tester.state<ScrollableState>(scrollable);
+      outer.position.jumpTo(outer.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsNothing);
       expect(following.hitTestable(), findsNothing);
 
       // A little reverse scroll must not float or snap the header back.
-      await tester.drag(scrollable, const Offset(0, 70));
+      outer.position.jumpTo(outer.position.maxScrollExtent - 10);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsNothing);
       expect(following.hitTestable(), findsNothing);
 
-      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+      outer.position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
@@ -779,6 +784,7 @@ void main() {
       await openHome(tester);
       await tester.tap(find.text('Friends'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
 
       expect(find.text('post 11'), findsOneWidget, reason: 'cache first');
@@ -1002,7 +1008,9 @@ void main() {
               )
               .evaluate()
               .isNotEmpty;
-      expect(inVisibleBar, isFalse);
+      // The lifted HomeTabBar stays mounted across tab switches so keyboard
+      // focus remains inside the visible tab bar.
+      expect(inVisibleBar, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();

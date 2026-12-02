@@ -1234,9 +1234,10 @@ void main() {
         textScale: 1.3,
       );
       final bar = tester.getRect(find.byType(AppTabBar));
+      final innerWidth = bar.width - 16; // zNotifications rowPadding: 8 each side
       expect(
         tester.getCenter(find.text('Mentions')).dx,
-        closeTo(bar.left + bar.width * 5 / 6, 1),
+        closeTo(bar.left + 8 + innerWidth * 5 / 6, 1),
       );
     });
 

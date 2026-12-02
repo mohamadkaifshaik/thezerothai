@@ -75,12 +75,18 @@ class _ProfilePhoneHeader extends StatelessWidget {
               followedBy: hero.followedBy,
               source: FollowSource.profile,
               large: true,
+              expanded: true,
+              height: AppProfilePhone.buttonHeight,
             )
           : null;
       secondary = hero.onMessage != null && !hero.isBlocking
-          ? _PhoneCircleButton(
-              tooltip: 'Message @${profile.handle}',
-              onPressed: hero.onMessage,
+          ? Tooltip(
+              message: 'Message @${profile.handle}',
+              child: _PhonePill(
+                filled: false,
+                onPressed: hero.onMessage,
+                label: 'Message',
+              ),
             )
           : null;
     }
@@ -123,10 +129,7 @@ class _ProfilePhoneHeader extends StatelessWidget {
                     'DZEROTH',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.wordmark(theme).copyWith(
-                      fontSize: AppProfilePhone.wordmarkSize,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: AppProfilePhone.wordmarkTracking,
+                    style: AppTextStyles.dzWordmark(theme).copyWith(
                       color: colors.onSurface,
                     ),
                   ),
@@ -225,24 +228,13 @@ class _ProfilePhoneHeader extends StatelessWidget {
               sortKey: const OrdinalSortKey(1),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
-                // Another profile: the Message circle, then the Follow pill,
-                // right-aligned. Your own keeps two equal pills.
-                mainAxisAlignment: hero.isOwnProfile
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.end,
-                children: hero.isOwnProfile
-                    ? [
-                        if (primary != null) Expanded(child: primary),
-                        if (primary != null && secondary != null)
-                          const SizedBox(width: AppProfilePhone.buttonGap),
-                        if (secondary != null) Expanded(child: secondary),
-                      ]
-                    : [
-                        ?secondary,
-                        if (primary != null && secondary != null)
-                          const SizedBox(width: AppProfilePhone.buttonGap),
-                        if (primary != null) Flexible(child: primary),
-                      ],
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  if (primary != null) Expanded(child: primary),
+                  if (primary != null && secondary != null)
+                    const SizedBox(width: AppProfilePhone.buttonGap),
+                  if (secondary != null) Expanded(child: secondary),
+                ],
               ),
             ),
           ],
@@ -334,7 +326,7 @@ class _ProfilePhoneHeader extends StatelessWidget {
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontSize: AppProfilePhone.statusSize,
                   fontWeight: FontWeight.w600,
-                  color: AppProfilePhone.statusInk,
+                  color: context.appColors.accentText,
                 ),
               ),
           ],
@@ -571,42 +563,6 @@ class _PhonePill extends StatelessWidget {
       ),
       onPressed: onPressed,
       child: text,
-    );
-  }
-}
-
-/// The Message button on another profile: the envelope in a 36 dp outlined
-/// circle inside a 48 dp hit target.
-class _PhoneCircleButton extends StatelessWidget {
-  const _PhoneCircleButton({required this.tooltip, required this.onPressed});
-
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(
-        width: AppSpacing.minTapTarget,
-        height: AppSpacing.minTapTarget,
-      ),
-      icon: Container(
-        width: AppProfilePhone.buttonHeight,
-        height: AppProfilePhone.buttonHeight,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.outline),
-        ),
-        child: Icon(
-          Icons.mail_outline,
-          size: AppFollowButton.circleIcon,
-          color: colors.onSurface,
-        ),
-      ),
     );
   }
 }

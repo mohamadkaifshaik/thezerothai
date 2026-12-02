@@ -8,17 +8,18 @@ extension _ArticlesReader on _ArticlesScreenState {
     final imagesOn = _imagesEnabled();
     final record = _record!;
     final theme = Theme.of(context);
-    final content = Center(
-      child: ConstrainedBox(
-        // 680 on the tablet layout (the readable column), else 600.
-        constraints: BoxConstraints(
-          maxWidth: ShellGeometry.readableMaxWidth(context),
-        ),
-        child: Padding(
-          padding: phone
-              ? const EdgeInsets.fromLTRB(20, 18, 20, 30)
-              : const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
+    final content = AppMainColumn(
+      showVerticalBorders: !phone,
+      child: Padding(
+        padding: phone
+            ? const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              )
+            : const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!_record!.published)
@@ -29,7 +30,11 @@ extension _ArticlesReader on _ArticlesScreenState {
               if (!phone && record.coverUrl.isNotEmpty)
                 AspectRatio(
                   aspectRatio: 5 / 2,
-                  child: Image.network(record.coverUrl, fit: BoxFit.cover),
+                  child: CachedNetworkImage(
+                    imageUrl: record.coverUrl,
+                    cacheKey: stableMediaCacheKey(record.coverUrl),
+                    fit: BoxFit.cover,
+                  ),
                 ),
               if (phone &&
                   (record.topic.isNotEmpty || record.draft.wordCount > 0)) ...[
@@ -72,18 +77,39 @@ extension _ArticlesReader on _ArticlesScreenState {
                 _phoneByline(record),
               ] else if (record.authorName.isNotEmpty ||
                   record.authorHandle.isNotEmpty)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundImage: _record!.authorAvatar.isEmpty
-                        ? null
-                        : NetworkImage(_record!.authorAvatar),
-                    child: _record!.authorAvatar.isEmpty
-                        ? const Icon(Icons.person_outline)
-                        : null,
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                  child: Row(
+                    children: [
+                      AppAvatar(
+                        url: _record!.authorAvatar,
+                        name: _record!.authorName.isEmpty
+                            ? _record!.authorHandle
+                            : _record!.authorName,
+                        radius: 20,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _record!.authorName,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              '@${_record!.authorHandle}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  title: Text(_record!.authorName),
-                  subtitle: Text('@${_record!.authorHandle}'),
                 ),
               SizedBox(height: phone ? 18 : AppSpacing.lg),
               // The prose: at most [kArticleProseMax] a line, from the
@@ -108,8 +134,7 @@ extension _ArticlesReader on _ArticlesScreenState {
             ],
           ),
         ),
-      ),
-    );
+      );
     if (!phone) return SingleChildScrollView(child: content);
     return _ArticleReadingProgress(
       key: ValueKey(record.draft.id),

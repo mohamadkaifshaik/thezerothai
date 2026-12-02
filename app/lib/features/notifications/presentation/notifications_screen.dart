@@ -107,8 +107,10 @@ class _NotificationsView extends StatefulWidget {
 }
 
 class _NotificationsViewState extends State<_NotificationsView>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   final ScrollController _controller = ScrollController();
+  TabController? _tabController;
+  List<NotificationsTab> _tabs = const [NotificationsTab.all];
   late DateTime _now = DateTime.now();
 
   // Keep subject reads tied to the open inbox and share them across filters.
@@ -186,11 +188,54 @@ class _NotificationsViewState extends State<_NotificationsView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tabController
+      ?..removeListener(_onTabChanged)
+      ..dispose();
     _controller
       ..removeListener(_onScroll)
       ..dispose();
     _followBackCubit?.close();
     super.dispose();
+  }
+
+  void _syncTabController(List<NotificationsTab> tabs) {
+    final same =
+        _tabController != null &&
+        _tabs.length == tabs.length &&
+        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]].every(
+          (e) => e,
+        );
+    if (same) return;
+    _tabs = tabs;
+    final initial = tabs.contains(_tab) ? tabs.indexOf(_tab) : 0;
+    _tab = tabs[initial];
+    _tabController
+      ?..removeListener(_onTabChanged)
+      ..dispose();
+    _tabController = TabController(
+      length: tabs.length,
+      vsync: this,
+      initialIndex: initial,
+    )..addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    final controller = _tabController;
+    if (controller == null || controller.indexIsChanging) return;
+    final next = _tabs[controller.index];
+    if (next != _tab) {
+      setState(() => _tab = next);
+    }
+  }
+
+  bool _onTabScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final metrics = notification.metrics;
+    if (metrics.maxScrollExtent > 0 &&
+        metrics.pixels >= kPrefetchFraction * metrics.maxScrollExtent) {
+      unawaited(context.read<NotificationsCubit>().loadMore());
+    }
+    return false;
   }
 
   /// Whether a page of rows has landed between [a] and [b] (the cache, a
@@ -230,17 +275,23 @@ class _NotificationsViewState extends State<_NotificationsView>
   Widget build(BuildContext context) {
     final cubit = context.read<NotificationsCubit>();
     final tabs = notificationsTabsFor(context);
-    final tab = tabs.contains(_tab) ? _tab : NotificationsTab.all;
+    _syncTabController(tabs);
+    final tabController = _tabController!;
     final followBack = isGraphEnabled(context);
     final plans = isFeatureEnabled(context, kFeatureBeacons);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final tabBar = AppTabBar(
-      autoWidth: true,
-      style: phone ? AppTabBarStyle.zNotifications : AppTabBarStyle.classic,
+      style: AppTabBarStyle.zNotifications,
+      controller: tabController,
       semanticLabel: 'Notifications timelines',
-      selectedIndex: tabs.indexOf(tab),
+      selectedIndex: tabController.index,
       onChanged: (index) {
-        if (phone && _controller.hasClients) _controller.jumpTo(0);
+        tabController.animateTo(
+          index,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : null,
+        );
         setState(() => _tab = tabs[index]);
       },
       tabs: [for (final t in tabs) AppTab(label: t.label)],
@@ -255,7 +306,7 @@ class _NotificationsViewState extends State<_NotificationsView>
         unawaited(_followBack.resolve(loaded.entries, retryFailed: false));
       }
     }
-    final list = LayoutBuilder(
+    Widget tabBodyFor(NotificationsTab pageTab) => LayoutBuilder(
       builder: (context, constraints) {
         final inset = ShellGeometry.readableInset(
           context,
@@ -263,59 +314,59 @@ class _NotificationsViewState extends State<_NotificationsView>
         );
         return BlocBuilder<NotificationsCubit, NotificationsState>(
           builder: (context, state) {
-            return RefreshIndicator(
-              onRefresh: () => _refresh(cubit),
-              child: CustomScrollView(
-                controller: _controller,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  if (!phone) ...[
-                    AppTopBar.sliver(
-                      title: 'Notifications',
-                      actions: const [NotificationSettingsAction()],
-                    ),
-                    AppPinnedTabBarSliver(child: tabBar),
-                  ],
-                  _inset(
-                    inset,
-                    const SliverToBoxAdapter(child: FollowRequestsRow()),
-                  ),
-                  _inset(
-                    inset,
-                    const SliverToBoxAdapter(
-                      child: PushOptInCard(
-                        placement: PushOptInPlacement.notifications,
-                      ),
-                    ),
-                  ),
-                  if (state.notice != null)
+            return NotificationListener<ScrollNotification>(
+              onNotification: _onTabScroll,
+              child: RefreshIndicator(
+                onRefresh: () => _refresh(cubit),
+                child: CustomScrollView(
+                  key: PageStorageKey('notifications-${pageTab.name}'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
                     _inset(
                       inset,
-                      SliverToBoxAdapter(
-                        child: AppNoticeBanner(
-                          message: notificationsNoticeMessage(state.notice!),
-                          onRetry: noticeCanRetry(state.notice!)
-                              ? () => _refresh(cubit)
-                              : null,
+                      const SliverToBoxAdapter(child: FollowRequestsRow()),
+                    ),
+                    _inset(
+                      inset,
+                      const SliverToBoxAdapter(
+                        child: PushOptInCard(
+                          placement: PushOptInPlacement.notifications,
                         ),
                       ),
                     ),
-                  ..._body(
-                    context,
-                    cubit,
-                    state,
-                    inset,
-                    tab,
-                    followBack,
-                    plans,
-                  ),
-                  const ShellBottomInsetSliver(),
-                ],
+                    if (state.notice != null)
+                      _inset(
+                        inset,
+                        SliverToBoxAdapter(
+                          child: AppNoticeBanner(
+                            message: notificationsNoticeMessage(state.notice!),
+                            onRetry: noticeCanRetry(state.notice!)
+                                ? () => _refresh(cubit)
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ..._body(
+                      context,
+                      cubit,
+                      state,
+                      inset,
+                      pageTab,
+                      followBack,
+                      plans,
+                    ),
+                    const ShellBottomInsetSliver(),
+                  ],
+                ),
               ),
             );
           },
         );
       },
+    );
+    final pager = TabBarView(
+      controller: tabController,
+      children: [for (final t in tabs) tabBodyFor(t)],
     );
     return MultiBlocListener(
       listeners: [
@@ -333,23 +384,68 @@ class _NotificationsViewState extends State<_NotificationsView>
         ),
       ],
       child: Scaffold(
-        appBar: phone
-            ? AppTopBar.of(
-                context,
-                title: 'Notifications',
-                style: AppTopBarStyle.notifications,
-                accountMonogram: 'D0',
-                actions: const [NotificationSettingsAction(phone: true)],
-              )
-            : null,
         body: phone
-            ? Column(
-                children: [
-                  Material(child: tabBar),
-                  Expanded(child: list),
-                ],
+            ? NestedScrollView(
+                floatHeaderSlivers: true,
+                headerSliverBuilder: (context, _) {
+                  final topBar = AppTopBar.of(
+                    context,
+                    title: 'Notifications',
+                    style: AppTopBarStyle.notifications,
+                    accountMonogram: 'D0',
+                    actions: const [NotificationSettingsAction(phone: true)],
+                  );
+                  return [
+                    SliverAppBar(
+                      floating: true,
+                      snap: true,
+                      automaticallyImplyLeading: false,
+                      excludeHeaderSemantics: true,
+                      titleSpacing: 0,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      surfaceTintColor: Colors.transparent,
+                      scrolledUnderElevation: 0,
+                      elevation: 0,
+                      toolbarHeight:
+                          topBar.preferredSize.height +
+                          AppTabBar.heightFor(
+                            context,
+                            style: AppTabBarStyle.zNotifications,
+                          ),
+                      title: MediaQuery(
+                        data: MediaQuery.of(context),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MediaQuery.removePadding(
+                              context: context,
+                              removeTop: true,
+                              child: topBar,
+                            ),
+                            Material(child: tabBar),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ];
+                },
+                body: pager,
               )
-            : list,
+            : NestedScrollView(
+                floatHeaderSlivers: true,
+                controller: _controller,
+                headerSliverBuilder: (context, _) => [
+                  AppTopBar.sliver(
+                    title: 'Notifications',
+                    actions: const [NotificationSettingsAction()],
+                  ),
+                  AppPinnedTabBarSliver(
+                    style: AppTabBarStyle.zNotifications,
+                    child: tabBar,
+                  ),
+                ],
+                body: pager,
+              ),
       ),
     );
   }

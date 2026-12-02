@@ -167,8 +167,8 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
               // The two lists are two routes: a tab replaces this page with
               // the other, so Back still leaves for where this one was opened.
               AppTabBar(
+                style: AppTabBarStyle.zNotifications,
                 semanticLabel: 'Managed accounts',
-                equalWidth: true,
                 selectedIndex: _isBlocked ? 0 : 1,
                 onChanged: (index) => context.replace(
                   index == 0

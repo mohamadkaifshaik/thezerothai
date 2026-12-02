@@ -601,13 +601,7 @@ class MainShell extends StatelessWidget {
     ];
     return ContextPaneSlotsHost(
       child: ResponsiveScaffold(
-        hideBottomBarOnScroll:
-            !pinnedCommunitySelected &&
-            !(newShell &&
-                const {
-                  AppRouter.plansPath,
-                  AppRouter.messagesPath,
-                }.contains(_shellTopLocation(context) ?? location)),
+        hideBottomBarOnScroll: !pinnedCommunitySelected,
         showBottomBar: const {
           AppRouter.homePath,
           AppRouter.explorePath,

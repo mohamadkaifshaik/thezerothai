@@ -48,8 +48,13 @@ import '../domain/article.dart';
 import '../domain/articles_repository.dart';
 import 'article_text_controller.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../shared/widgets/primitives/app_surface.dart';
+import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/post/post_share_menu.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
@@ -113,8 +118,13 @@ class ArticlesScreen extends StatefulWidget {
   State<ArticlesScreen> createState() => _ArticlesScreenState();
 }
 
-class _ArticlesScreenState extends State<ArticlesScreen> {
+class _ArticlesScreenState extends State<ArticlesScreen>
+    with SingleTickerProviderStateMixin {
   ArticlesRepository get _repository => context.read<ArticlesRepository>();
+  late final TabController _libraryTabs = TabController(
+    length: 2,
+    vsync: this,
+  )..addListener(_onLibraryTabChanged);
   ArticleRecord? _record;
   final _title = TextEditingController();
   final _blocks = <_EditableBlock>[];
@@ -213,8 +223,19 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
     }
   }
 
+  void _onLibraryTabChanged() {
+    if (_libraryTabs.indexIsChanging) return;
+    final published = _libraryTabs.index == 1;
+    if (_publishedTab == published) return;
+    setState(() => _publishedTab = published);
+    unawaited(widget.articleId == null ? _load() : _loadSide());
+  }
+
   @override
   void dispose() {
+    _libraryTabs
+      ..removeListener(_onLibraryTabChanged)
+      ..dispose();
     _debounce?.cancel();
     _title.dispose();
     for (final b in _blocks) {
@@ -390,6 +411,15 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
         appBar: phoneReader
             ? _phoneReaderBar(read: read)
             : AppBar(
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                elevation: 0,
+                shape: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
                 leading: BackButton(
                   onPressed: _saving || _busy ? null : () => unawaited(_back()),
                 ),
@@ -418,41 +448,62 @@ class _ArticlesScreenState extends State<ArticlesScreen> {
         body: Column(
           children: [
             if (_conflict != null)
-              MaterialBanner(
+              AppSurface(
                 key: const Key('article-conflict'),
-                content: const Text(
-                  'Changed elsewhere. This article was edited on another '
-                  'device or tab. Keep your version, or reload the saved one?',
+                margin: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: _keepMine,
-                    child: const Text('Keep mine'),
-                  ),
-                  TextButton(
-                    onPressed: _reloadServer,
-                    child: const Text('Reload'),
-                  ),
-                ],
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Changed elsewhere. This article was edited on another '
+                      'device or tab. Keep your version, or reload the saved one?',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        AppPillButton(
+                          label: 'Reload',
+                          variant: AppButtonVariant.outline,
+                          compact: true,
+                          onPressed: _reloadServer,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        AppPillButton(
+                          label: 'Keep mine',
+                          compact: true,
+                          onPressed: _keepMine,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             if (_error != null)
-              MaterialBanner(
-                content: Text(_error!),
-                actions: [
-                  // Retrying the draft cap cannot succeed (and Retry would
-                  // reload the editor): it only dismisses.
-                  if (_error == _draftLimitText ||
-                      _error == articleDraftLimitMessage)
-                    TextButton(
-                      onPressed: () => setState(() => _error = null),
-                      child: const Text('Dismiss'),
-                    )
-                  else
-                    TextButton(
-                      onPressed: _record != null && _dirty ? _save : _load,
-                      child: const Text('Retry'),
-                    ),
-                ],
+              AppNoticeBanner(
+                message: _error!,
+                onRetry:
+                    _error == _draftLimitText ||
+                        _error == articleDraftLimitMessage
+                    ? null
+                    : () => _record != null && _dirty ? _save() : _load(),
+                actionLabel:
+                    _error == _draftLimitText ||
+                        _error == articleDraftLimitMessage
+                    ? 'Dismiss'
+                    : null,
+                onAction:
+                    _error == _draftLimitText ||
+                        _error == articleDraftLimitMessage
+                    ? () => setState(() => _error = null)
+                    : null,
               ),
             Expanded(
               child: LayoutBuilder(

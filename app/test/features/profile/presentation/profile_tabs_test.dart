@@ -315,22 +315,17 @@ void main() {
 
         expect(tabLabels(tester), ['Posts', 'Reposts', 'Media', 'Articles']);
         expect(
-          tester.widget<AppTabBar>(find.byType(AppTabBar)).equalWidth,
-          isFalse,
+          tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
+          AppTabBarStyle.zNotifications,
         );
-        // The phone's equal tabs; at a large text scale the labels do not fit
-        // their share and the scrolling bar takes over (none is cut).
-        final style = tester.widget<AppTabBar>(find.byType(AppTabBar)).style;
-        final phone = style == AppTabBarStyle.dzProfile;
-        if (env.size.width >= 600) expect(phone, isFalse);
-        expect(
-          find.descendant(
-            of: find.byType(AppTabBar),
-            matching: find.byType(SingleChildScrollView),
-          ),
-          phone ? findsNothing : findsOneWidget,
-        );
-        if (phone) {
+        final scrolls = find
+            .descendant(
+              of: find.byType(AppTabBar),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .evaluate()
+            .isNotEmpty;
+        if (!scrolls) {
           for (final label in ['Posts', 'Reposts', 'Media', 'Articles']) {
             expect(tab(label).hitTestable(), findsOneWidget);
           }

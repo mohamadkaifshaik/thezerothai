@@ -94,6 +94,23 @@ void leavePostScreen(BuildContext context) {
   }
 }
 
+/// Navigates from a reply back to its root post: pops when the root post is
+/// immediately below on the router stack, otherwise replaces the current route.
+void navigateBackToRootPost(BuildContext context, String rootId) {
+  final targetPath = AppRouter.postPath(rootId);
+  final router = GoRouter.maybeOf(context);
+  final matches = router?.routerDelegate.currentConfiguration.matches;
+  if (router != null &&
+      router.canPop() &&
+      matches != null &&
+      matches.length >= 2 &&
+      matches[matches.length - 2].matchedLocation == targetPath) {
+    context.pop();
+    return;
+  }
+  context.pushReplacement(targetPath);
+}
+
 /// Phone header shared by the conversation and the single-post fallback.
 class PostPageHeader extends StatelessWidget {
   const PostPageHeader({
@@ -115,7 +132,7 @@ class PostPageHeader extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 170),
       child: TextButton.icon(
         key: const ValueKey('back-to-root-post'),
-        onPressed: () => context.pushReplacement(AppRouter.postPath(rootId)),
+        onPressed: () => navigateBackToRootPost(context, rootId),
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           minimumSize: const Size(0, 36),

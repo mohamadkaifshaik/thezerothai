@@ -13,6 +13,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -95,9 +96,12 @@ class SearchResultsScreen extends StatefulWidget {
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
 }
 
-class _SearchResultsScreenState extends State<SearchResultsScreen> {
+class _SearchResultsScreenState extends State<SearchResultsScreen>
+    with TickerProviderStateMixin {
   late SearchResultsTab _selected = widget.initialTab;
   late SearchQuery _query = SearchQuery.parse(widget.query);
+  TabController? _tabController;
+  List<SearchResultsTab> _tabs = const [];
 
   /// The "People you follow" filter of the post tabs (`search_filters`):
   /// one choice for the screen, kept while tabs change.
@@ -129,8 +133,57 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     }
   }
 
+  void _syncTabController(
+    List<SearchResultsTab> tabs,
+    SearchResultsTab selected,
+  ) {
+    final same =
+        _tabController != null &&
+        _tabs.length == tabs.length &&
+        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]].every(
+          (e) => e,
+        );
+    final idx = tabs.indexOf(selected).clamp(0, tabs.length - 1);
+    if (!same) {
+      _tabs = tabs;
+      _tabController
+        ?..removeListener(_onTabControllerChanged)
+        ..dispose();
+      _tabController = TabController(
+        length: tabs.length,
+        vsync: this,
+        initialIndex: idx,
+      )..addListener(_onTabControllerChanged);
+      return;
+    }
+    if (_tabController != null &&
+        !_tabController!.indexIsChanging &&
+        _tabController!.index != idx) {
+      _tabController!.animateTo(
+        idx,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+    }
+  }
+
+  void _onTabControllerChanged() {
+    final controller = _tabController;
+    if (controller == null || controller.indexIsChanging) return;
+    final idx = controller.index;
+    if (idx < 0 || idx >= _tabs.length) return;
+    final next = _tabs[idx];
+    if (next != _selected) {
+      _select(next);
+    }
+  }
+
   @override
   void dispose() {
+    _tabController
+      ?..removeListener(_onTabControllerChanged)
+      ..dispose();
     _closeShared();
     super.dispose();
   }
@@ -206,6 +259,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
     final selected = tabs.contains(_selected)
         ? _selected
         : SearchResultsTab.top;
+    _syncTabController(tabs, selected);
     _opened.add(selected);
     // Top previews people only for a query People can search (never a
     // #tag): no SearchPeople is spent otherwise.
@@ -271,40 +325,48 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   titleContent: searchField,
                 ),
               AppTabBar(
-                style: phone ? AppTabBarStyle.zSearch : AppTabBarStyle.classic,
+                style: AppTabBarStyle.zSearch,
+                controller: _tabController,
                 semanticLabel: 'Search results',
                 selectedIndex: tabs.indexOf(selected),
-                onChanged: (index) => _select(tabs[index]),
+                onChanged: (index) {
+                  _tabController?.animateTo(
+                    index,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : null,
+                  );
+                  _select(tabs[index]);
+                },
                 tabs: [for (final tab in tabs) AppTab(label: tab.label)],
               ),
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
+                child: TabBarView(
+                  controller: _tabController,
                   children: [
                     for (final tab in tabs)
-                      if (_opened.contains(tab))
-                        _TabSlot(
-                          key: ValueKey('${widget.query}|${tab.name}'),
-                          visible: tab == selected,
-                          child: _ResultsTab(
-                            tab: tab,
-                            query: _query,
-                            people: people,
-                            previewPeople: previewPeople,
-                            follow: _follow,
-                            followsEnabled: followsOn,
-                            fromFollowing:
-                                filtersOn &&
-                                _fromFollowing &&
-                                (phone || tab != SearchResultsTab.top),
-                            showFilter: filtersOn,
-                            onFilter: _setFromFollowing,
-                            visible: tab == selected,
-                            onSeeLatest: () => _select(SearchResultsTab.latest),
-                            onViewAllPeople: () =>
-                                _select(SearchResultsTab.people),
-                          ),
-                        ),
+                      _opened.contains(tab)
+                          ? _ResultsTab(
+                              key: ValueKey('${widget.query}|${tab.name}'),
+                              tab: tab,
+                              query: _query,
+                              people: people,
+                              previewPeople: previewPeople,
+                              follow: _follow,
+                              followsEnabled: followsOn,
+                              fromFollowing:
+                                  filtersOn &&
+                                  _fromFollowing &&
+                                  (phone || tab != SearchResultsTab.top),
+                              showFilter: filtersOn,
+                              onFilter: _setFromFollowing,
+                              visible: tab == selected,
+                              onSeeLatest: () =>
+                                  _select(SearchResultsTab.latest),
+                              onViewAllPeople: () =>
+                                  _select(SearchResultsTab.people),
+                            )
+                          : const PostListSkeleton(rows: 4),
                   ],
                 ),
               ),
@@ -316,26 +378,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
   }
 }
 
-/// One tab's body: kept alive (state, scroll position) while out of sight,
-/// but not painted, not hit-testable, not in the reading order and with its
-/// animations stopped.
-class _TabSlot extends StatelessWidget {
-  const _TabSlot({super.key, required this.visible, required this.child});
-
-  final bool visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Offstage(
-      offstage: !visible,
-      child: TickerMode(enabled: visible, child: child),
-    );
-  }
-}
-
 class _ResultsTab extends StatefulWidget {
   const _ResultsTab({
+    super.key,
     required this.tab,
     required this.query,
     required this.people,

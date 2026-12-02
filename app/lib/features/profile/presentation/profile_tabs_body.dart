@@ -477,6 +477,10 @@ class _ProfilePostsState extends State<_ProfilePosts> {
 
                   Widget feed({required bool pinCovered}) => TimelineFeedView(
                     nested: true,
+                    homeReferenceStyle: isFeatureEnabled(
+                      context,
+                      kFeatureUiShell,
+                    ),
                     fillViewport: page.fillViewport,
                     // Phone: the Media tab is the design's 3-column grid.
                     entriesSliverBuilder: page.id == _mediaTabId

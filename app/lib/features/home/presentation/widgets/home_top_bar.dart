@@ -54,7 +54,7 @@ abstract final class HomeTopBar {
     if (!useReference(context) && !community) {
       return [
         _legacySliver(context, phoneTitle: phoneTitle, pinned: pinned),
-        AppPinnedTabBarSliver(child: tabBar),
+        AppPinnedTabBarSliver(style: AppTabBarStyle.zExplore, child: tabBar),
       ];
     }
     final theme = Theme.of(context);

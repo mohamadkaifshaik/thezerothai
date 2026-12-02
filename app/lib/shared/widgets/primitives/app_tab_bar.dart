@@ -647,6 +647,10 @@ class _DzTabBarState extends State<_DzTabBar>
   /// controller.
   late final AnimationController _own;
 
+  void _onControllerTick() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -654,6 +658,7 @@ class _DzTabBarState extends State<_DzTabBar>
       vsync: this,
       value: widget.selectedIndex.toDouble(),
     );
+    widget.controller?.addListener(_onControllerTick);
     _keys();
   }
 
@@ -666,6 +671,10 @@ class _DzTabBarState extends State<_DzTabBar>
   void didUpdateWidget(_DzTabBar old) {
     super.didUpdateWidget(old);
     if (old.tabs.length != widget.tabs.length) _keys();
+    if (old.controller != widget.controller) {
+      old.controller?.removeListener(_onControllerTick);
+      widget.controller?.addListener(_onControllerTick);
+    }
     if (widget.controller == null &&
         old.selectedIndex != widget.selectedIndex) {
       final target = widget.selectedIndex.toDouble();
@@ -679,6 +688,7 @@ class _DzTabBarState extends State<_DzTabBar>
 
   @override
   void dispose() {
+    widget.controller?.removeListener(_onControllerTick);
     _own.dispose();
     super.dispose();
   }
@@ -690,10 +700,11 @@ class _DzTabBarState extends State<_DzTabBar>
     final colors = theme.colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final Animation<double> position = widget.controller?.animation ?? _own;
+    final activeIndex = widget.controller?.index ?? widget.selectedIndex;
     final total = spec.heightFor(context);
     Widget cell(int i) {
       final tab = widget.tabs[i];
-      final selected = i == widget.selectedIndex;
+      final selected = i == activeIndex;
       final color = selected ? colors.onSurface : colors.onSurfaceVariant;
       final label = Row(
         key: _labelKeys[i],
@@ -961,14 +972,22 @@ abstract interface class PaneWideSliver {}
 /// reading column ([ShellGeometry.readableInset]) and its hairline spans the
 /// pane, as in the unpinned layout.
 class AppPinnedTabBarSliver extends StatelessWidget implements PaneWideSliver {
-  const AppPinnedTabBarSliver({super.key, required this.child});
+  const AppPinnedTabBarSliver({
+    super.key,
+    required this.child,
+    this.style = AppTabBarStyle.classic,
+  });
 
   /// The [AppTabBar] (or a binding that builds one).
   final Widget child;
 
+  /// The [AppTabBarStyle] used by [child], so the sliver reserves its exact
+  /// height.
+  final AppTabBarStyle style;
+
   @override
   Widget build(BuildContext context) {
-    final extent = AppTabBar.heightFor(context);
+    final extent = AppTabBar.heightFor(context, style: style);
     // The surface of the top bar above it, so there is no seam: 88 % with
     // `ui_shell` (the redesign), 92 % without.
     final color = Theme.of(context).colorScheme.surface.withValues(
