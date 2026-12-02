@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../../shared/widgets/primitives/app_form_header.dart';
 import '../../../../shared/widgets/primitives/app_sheet.dart';
 import '../../data/image_picker_service.dart';
@@ -297,7 +298,7 @@ class _VideoEditorState extends State<_VideoEditor> {
   Future<void> _reviewCaptions() async {
     await _player.pause();
     if (!mounted) return;
-    final index = await showDialog<int>(
+    final index = await showAppMaterialDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Review captions'),
@@ -322,7 +323,7 @@ class _VideoEditorState extends State<_VideoEditor> {
     if (!mounted || index == null) return;
     final cue = _captions[index];
     var edited = cue.text;
-    final text = await showDialog<String>(
+    final text = await showAppMaterialDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Edit caption'),

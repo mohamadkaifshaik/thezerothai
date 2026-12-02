@@ -8,6 +8,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
 import '../../../../shared/widgets/post/post_video.dart';
+import '../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../data/photo_gallery.dart';
 import '../../data/media_repository.dart';
 import '../../data/video_source.dart';
@@ -499,7 +500,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
                         videoPath,
                       ) async {
                         if (!context.mounted) return;
-                        await showDialog<void>(
+                        await showAppMaterialDialog<void>(
                           context: context,
                           builder: (context) {
                             return AlertDialog(

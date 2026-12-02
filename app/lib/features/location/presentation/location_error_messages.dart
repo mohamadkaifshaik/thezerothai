@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 
 /// The server's `metadata["reason"]` of a SetArea without a usable consent.
 const kLocationConsentRequiredReason = 'consent_required';
@@ -25,10 +25,13 @@ String locationErrorMessage(AppException error) => switch (error) {
     'Update the app to change your location settings.',
   FeatureDisabledException() =>
     'Location is not available for your account right now.',
-  final RateLimitedException e => rateLimitedMessage(e),
-  UnauthenticatedException() => 'Please sign in again.',
-  NetworkException() => "Couldn't reach Dzeroth. Check your connection.",
-  _ => 'Something went wrong. Please try again.',
+  _ => commonActionErrorMessage(
+    error,
+    unauthenticatedMessage: 'Please sign in again.',
+    networkMessage: "Couldn't reach Dzeroth. Check your connection.",
+    degradedMessage: 'Something went wrong. Please try again.',
+    fallback: 'Something went wrong. Please try again.',
+  ),
 };
 
 /// Raised locally (never sent) when the server wants a newer consent text

@@ -30,6 +30,7 @@ import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/app_sheet.dart';
 import '../../../shared/widgets/post/post_card.dart' show launchPostLink;
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -489,10 +490,12 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               ),
             ),
           )
-        : showModalBottomSheet<MessageSearchHit>(
+        : showAppSheet<MessageSearchHit>(
             context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
+            material: const MaterialSheetOptions(
+              isScrollControlled: true,
+              useSafeArea: true,
+            ),
             builder: (context) => SizedBox(
               height: MediaQuery.sizeOf(context).height,
               child: _searchPanel(context, id),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/share/native_share.dart';
 import '../../../core/theme/app_theme.dart';
 import '../primitives/app_menu_item_row.dart';
+import '../primitives/app_sheet.dart';
 import '../primitives/sheet_option_row.dart';
 
 /// What the user picked in the share menu.
@@ -119,13 +120,15 @@ Future<PostShareChoice?> _showSheet(
   required bool canPost,
   required String title,
 }) {
-  return showModalBottomSheet<PostShareChoice>(
+  return showAppSheet<PostShareChoice>(
     context: context,
     // Over the phone shell's floating bar and button, not under them.
-    useRootNavigator: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    isScrollControlled: true,
+    material: const MaterialSheetOptions(
+      useRootNavigator: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+    ),
     builder: (context) => SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,

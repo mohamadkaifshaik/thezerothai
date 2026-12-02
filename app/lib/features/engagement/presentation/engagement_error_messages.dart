@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 import '../domain/bookmarks_feature_flag.dart';
 import '../domain/poll_display.dart';
 import 'bloc/engagement_state.dart';
@@ -24,20 +24,7 @@ String engagementErrorMessage(
     // Bookmarks: the 1,000-post cap (`limit=bookmarks`).
     LimitReachedException(quota: kBookmarksLimitName) =>
       'You can save up to 1,000 posts.',
-    QuotaExceededException() =>
-      "You've reached today's limit for ${bookmarking
-              ? 'saving posts'
-              : reposting
-              ? 'reposts'
-              : 'likes'}. "
-          'It resets tomorrow.',
-    final RateLimitedException e => rateLimitedMessage(e),
     ProtectedAccountException() => ProtectedAccountException.userMessage,
-    EmailNotVerifiedException() =>
-      'Please verify your email address to continue.',
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so this is paused. '
-          'Please try again shortly.',
     FeatureDisabledException(feature: kFeatureBookmarks) =>
       "Bookmarks aren't available yet.",
     FeatureDisabledException() =>
@@ -45,13 +32,23 @@ String engagementErrorMessage(
           ? "Bookmarks aren't available yet."
           : "Likes and reposts aren't available yet.",
     NotFoundException() => "This post isn't available any more.",
-    NetworkException() => 'No connection. Check your network and try again.',
-    _ =>
-      bookmarking
+    _ => commonActionErrorMessage(
+      error,
+      quotaNoun: bookmarking
+          ? 'saving posts'
+          : reposting
+          ? 'reposts'
+          : 'likes',
+      emailNotVerifiedMessage: 'Please verify your email address to continue.',
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so this is paused. '
+          'Please try again shortly.',
+      fallback: bookmarking
           ? "Couldn't update your bookmark. Please try again."
           : reposting
           ? "Couldn't update your repost. Please try again."
           : "Couldn't update your like. Please try again.",
+    ),
   };
 }
 
@@ -76,19 +73,19 @@ String pollErrorMessage(
     LimitReachedException(quota: kPollVoteChangesLimit) =>
       "You've changed your vote the most times allowed.",
     TargetBlockedException() => kPollBlockedReason,
-    final RateLimitedException e => rateLimitedMessage(e),
-    QuotaExceededException() =>
-      "You've reached today's limit for votes. It resets tomorrow.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so voting is paused. '
-          'Please try again shortly.',
     NotFoundException() => "This post isn't available any more.",
-    NetworkException() => 'No connection. Check your network and try again.',
-    _ => switch (action) {
-      PollAction.refresh => "Couldn't load the results. Please try again.",
-      PollAction.change => "Couldn't change your vote. Please try again.",
-      PollAction.vote => "Couldn't register your vote. Please try again.",
-    },
+    _ => commonActionErrorMessage(
+      error,
+      quotaNoun: 'votes',
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so voting is paused. '
+          'Please try again shortly.',
+      fallback: switch (action) {
+        PollAction.refresh => "Couldn't load the results. Please try again.",
+        PollAction.change => "Couldn't change your vote. Please try again.",
+        PollAction.vote => "Couldn't register your vote. Please try again.",
+      },
+    ),
   };
 }
 
@@ -99,15 +96,12 @@ const kBookmarksUnavailableTitle = "Bookmarks aren't available right now";
 
 /// The banner over a History list ([noun]: "bookmarks" or "likes") when a
 /// refresh or page failed and the rows already loaded stay.
-String listNoticeMessage(AppException error, {required String noun}) {
-  return switch (error) {
-    final RateLimitedException e => rateLimitedMessage(e),
-    NetworkException() => "You're offline. Showing the $noun already loaded.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Please try again shortly.',
-    _ => "Couldn't refresh your $noun.",
-  };
-}
+String listNoticeMessage(AppException error, {required String noun}) =>
+    commonActionErrorMessage(
+      error,
+      networkMessage: "You're offline. Showing the $noun already loaded.",
+      fallback: "Couldn't refresh your $noun.",
+    );
 
 /// The banner over the Bookmarks list (see [listNoticeMessage]).
 String bookmarksListNoticeMessage(AppException error) =>
