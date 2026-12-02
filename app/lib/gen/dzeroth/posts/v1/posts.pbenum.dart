@@ -298,5 +298,30 @@ class ScheduledPostFailure extends $pb.ProtobufEnum {
   const ScheduledPostFailure._(super.value, super.name);
 }
 
+class ReplySort extends $pb.ProtobufEnum {
+  static const ReplySort REPLY_SORT_UNSPECIFIED =
+      ReplySort._(0, _omitEnumNames ? '' : 'REPLY_SORT_UNSPECIFIED');
+  static const ReplySort REPLY_SORT_CHRONOLOGICAL =
+      ReplySort._(1, _omitEnumNames ? '' : 'REPLY_SORT_CHRONOLOGICAL');
+  static const ReplySort REPLY_SORT_TOP =
+      ReplySort._(2, _omitEnumNames ? '' : 'REPLY_SORT_TOP');
+  static const ReplySort REPLY_SORT_NEWEST =
+      ReplySort._(3, _omitEnumNames ? '' : 'REPLY_SORT_NEWEST');
+
+  static const $core.List<ReplySort> values = <ReplySort>[
+    REPLY_SORT_UNSPECIFIED,
+    REPLY_SORT_CHRONOLOGICAL,
+    REPLY_SORT_TOP,
+    REPLY_SORT_NEWEST,
+  ];
+
+  static final $core.List<ReplySort?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ReplySort? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ReplySort._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

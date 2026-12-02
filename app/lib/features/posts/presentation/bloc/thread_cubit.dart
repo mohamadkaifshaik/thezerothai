@@ -33,7 +33,12 @@ class ThreadState {
     this.root,
     this.parentUnavailable = false,
     this.rootUnavailable = false,
+    this.authorThread = const [],
     this.replies = const [],
+    this.sort = pb.ReplySort.REPLY_SORT_UNSPECIFIED,
+    this.subReplies = const {},
+    this.subRepliesNextTokens = const {},
+    this.loadingSubReplies = const {},
     this.nextPageToken = '',
     this.loadingMore = false,
     this.loadMoreError,
@@ -54,8 +59,18 @@ class ThreadState {
   final bool parentUnavailable;
   final bool rootUnavailable;
 
-  /// Conversation posts, chronological, excluding focal/parent/root.
+  /// Ordered 1/N..N/N author-thread parts returned by the server on page 1.
+  final List<pb.PostView> authorThread;
+
+  /// Conversation replies, excluding focal/parent/root (and excluding
+  /// author_thread / nested sub-replies when using TOP or NEWEST sort).
   final List<pb.PostView> replies;
+  final pb.ReplySort sort;
+
+  /// Inline-expanded nested sub-replies keyed by top-level reply postId.
+  final Map<String, List<pb.PostView>> subReplies;
+  final Map<String, String> subRepliesNextTokens;
+  final Set<String> loadingSubReplies;
   final String nextPageToken;
   final bool loadingMore;
 
@@ -92,6 +107,10 @@ class ThreadState {
   int get selfThreadLength {
     final f = focal;
     if (f == null) return 0;
+    if (authorThread.length >= 2 &&
+        authorThread.any((p) => p.post.postId == f.post.postId)) {
+      return authorThread.length;
+    }
     final author = f.post.author.userId;
     if (author.isEmpty) return 0;
     if (parentUnavailable || rootUnavailable) return 0;
@@ -122,13 +141,38 @@ class ThreadState {
   }
 
   /// The loaded replies that continue the open post's self-thread, in order:
-  /// the author's first reply to the open post, their first reply to that,
-  /// and so on. Empty when [selfThreadLength] is 0. The thread screen draws
-  /// them as one chain under the open post (PostThread mock).
+  /// prefers the server-provided [authorThread] chain after [focal], falling
+  /// back to client-side [_continuation] for legacy responses.
   List<pb.PostView> get selfThreadTail {
     final f = focal;
     if (f == null || selfThreadLength == 0) return const [];
+    if (authorThread.length >= 2) {
+      final idx = authorThread.indexWhere(
+        (p) => p.post.postId == f.post.postId,
+      );
+      if (idx >= 0) {
+        return [
+          for (var i = idx + 1; i < authorThread.length; i++)
+            if (!hiddenAuthors.contains(authorThread[i].post.author.userId) &&
+                !hiddenReplies.contains(authorThread[i].post.postId))
+              authorThread[i],
+        ];
+      }
+    }
     return _continuation(f);
+  }
+
+  /// Visible inline sub-replies for [topReplyId].
+  List<pb.PostView> visibleSubRepliesFor(String topReplyId) {
+    final list = subReplies[topReplyId];
+    if (list == null || list.isEmpty) return const [];
+    if (hiddenAuthors.isEmpty && hiddenReplies.isEmpty) return list;
+    return [
+      for (final r in list)
+        if (!hiddenAuthors.contains(r.post.author.userId) &&
+            !hiddenReplies.contains(r.post.postId))
+          r,
+    ];
   }
 
   List<pb.PostView> _continuation(pb.PostView f) {
@@ -182,7 +226,12 @@ class ThreadState {
 
   ThreadState copyWith({
     ThreadStatus? status,
+    List<pb.PostView>? authorThread,
     List<pb.PostView>? replies,
+    pb.ReplySort? sort,
+    Map<String, List<pb.PostView>>? subReplies,
+    Map<String, String>? subRepliesNextTokens,
+    Set<String>? loadingSubReplies,
     String? nextPageToken,
     bool? loadingMore,
     AppException? loadMoreError,
@@ -202,7 +251,12 @@ class ThreadState {
     root: dropRoot ? null : root,
     parentUnavailable: parentUnavailable || dropParent,
     rootUnavailable: rootUnavailable || dropRoot,
+    authorThread: authorThread ?? this.authorThread,
     replies: replies ?? this.replies,
+    sort: sort ?? this.sort,
+    subReplies: subReplies ?? this.subReplies,
+    subRepliesNextTokens: subRepliesNextTokens ?? this.subRepliesNextTokens,
+    loadingSubReplies: loadingSubReplies ?? this.loadingSubReplies,
     nextPageToken: nextPageToken ?? this.nextPageToken,
     loadingMore: loadingMore ?? this.loadingMore,
     loadMoreError: clearLoadMoreError
@@ -270,24 +324,86 @@ class ThreadCubit extends Cubit<ThreadState> {
   bool _restarted = false;
 
   /// First page. Shows the loading state (use [refresh] to keep content).
-  Future<void> load() async {
+  Future<void> load({pb.ReplySort? sort}) async {
     _generation++;
+    final effectiveSort = sort ?? state.sort;
     // The viewer's local choices survive a reload.
     emit(
       ThreadState(
+        sort: effectiveSort,
         hiddenAuthors: state.hiddenAuthors,
         hiddenReplies: state.hiddenReplies,
         repliesDisabled: state.repliesDisabled,
       ),
     );
-    await _fetchFirst(keepOnError: false);
+    await _fetchFirst(keepOnError: false, sort: effectiveSort);
+  }
+
+  /// Switches server-side reply ordering (TOP vs NEWEST) without draining
+  /// every page on the client.
+  Future<void> changeSort(pb.ReplySort sort) async {
+    if (state.sort == sort && state.status == ThreadStatus.ready) return;
+    await _fetchFirst(keepOnError: true, sort: sort);
+  }
+
+  /// Loads (or paginates) inline nested sub-replies under [topReplyId].
+  Future<void> loadSubReplies(String topReplyId) async {
+    final s = state;
+    final focal = s.focal;
+    if (isClosed ||
+        s.status != ThreadStatus.ready ||
+        focal == null ||
+        s.loadingSubReplies.contains(topReplyId)) {
+      return;
+    }
+    final convId = focal.post.conversationId.isNotEmpty
+        ? focal.post.conversationId
+        : focal.post.postId;
+    final token = s.subRepliesNextTokens[topReplyId] ?? '';
+    final generation = _generation;
+    emit(s.copyWith(loadingSubReplies: {...s.loadingSubReplies, topReplyId}));
+    try {
+      final res = await _repository.listSubReplies(
+        conversationId: convId,
+        topReplyId: topReplyId,
+        pageToken: token,
+      );
+      if (isClosed || generation != _generation) return;
+      final existing = state.subReplies[topReplyId] ?? const [];
+      final seen = {for (final r in existing) r.post.postId};
+      final merged = [
+        ...existing,
+        for (final r in res.replies)
+          if (seen.add(r.post.postId)) r,
+      ];
+      final nextTokens = {...state.subRepliesNextTokens};
+      if (res.nextPageToken.isNotEmpty) {
+        nextTokens[topReplyId] = res.nextPageToken;
+      } else {
+        nextTokens.remove(topReplyId);
+      }
+      emit(
+        state.copyWith(
+          subReplies: {...state.subReplies, topReplyId: merged},
+          subRepliesNextTokens: nextTokens,
+          loadingSubReplies: {...state.loadingSubReplies}..remove(topReplyId),
+        ),
+      );
+    } on Object {
+      if (isClosed || generation != _generation) return;
+      emit(
+        state.copyWith(
+          loadingSubReplies: {...state.loadingSubReplies}..remove(topReplyId),
+        ),
+      );
+    }
   }
 
   /// Pull-to-refresh: replaces the thread in place; a failure keeps the old
   /// content on screen.
   Future<void> refresh() async {
     if (state.status != ThreadStatus.ready) return load();
-    await _fetchFirst(keepOnError: true);
+    await _fetchFirst(keepOnError: true, sort: state.sort);
   }
 
   /// Quiet background refresh for [LiveThreadPoller] and foreground reply
@@ -298,7 +414,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       return false;
     }
     try {
-      final response = await _repository.getThread(_postId);
+      final response = await _repository.getThread(_postId, sort: state.sort);
       if (isClosed || state.status != ThreadStatus.ready) return false;
       final existingIds = {for (final r in state.replies) r.post.postId};
       final incoming = response.replies;
@@ -314,8 +430,10 @@ class ThreadCubit extends Cubit<ThreadState> {
       ];
       _localReplies.removeWhere(incomingIds.contains);
       emit(
-        _fromResponse(response).copyWith(
+        _fromResponse(response, sort: state.sort).copyWith(
           replies: [...incoming, ...tail],
+          subReplies: state.subReplies,
+          subRepliesNextTokens: state.subRepliesNextTokens,
           nextPageToken: state.nextPageToken.isNotEmpty
               ? state.nextPageToken
               : response.nextPageToken,
@@ -328,13 +446,16 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
-  Future<void> _fetchFirst({required bool keepOnError}) async {
+  Future<void> _fetchFirst({
+    required bool keepOnError,
+    required pb.ReplySort sort,
+  }) async {
     try {
-      final response = await _repository.getThread(_postId);
+      final response = await _repository.getThread(_postId, sort: sort);
       if (isClosed) return;
       _generation++;
       _localReplies.clear();
-      emit(_fromResponse(response));
+      emit(_fromResponse(response, sort: sort));
       if (!keepOnError) onOpened?.call(_postId);
     } on NotFoundException {
       if (isClosed) return;
@@ -364,7 +485,7 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
-  ThreadState _fromResponse(pb.GetThreadResponse r) {
+  ThreadState _fromResponse(pb.GetThreadResponse r, {required pb.ReplySort sort}) {
     final hasFocal = r.hasFocal();
     if (!hasFocal) return const ThreadState(status: ThreadStatus.notFound);
     final focalPost = r.focal.post;
@@ -375,6 +496,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       root: r.hasRoot() ? r.root : null,
       parentUnavailable: r.parentUnavailable,
       rootUnavailable: r.rootUnavailable,
+      authorThread: r.authorThread,
+      sort: sort,
       replies: [
         for (final p in r.replies)
           if (p.post.postId != focalPost.postId) p,
@@ -415,6 +538,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       final response = await _repository.getThread(
         _postId,
         pageToken: s.nextPageToken,
+        sort: s.sort,
       );
       if (isClosed || generation != _generation) return;
       // A reply the viewer added locally that the server now sends keeps
@@ -496,6 +620,30 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// page that carries it again is deduplicated).
   void replyPosted(pb.PostView reply) {
     if (state.status != ThreadStatus.ready) return;
+    if (reply.post.isAuthorThread) {
+      if (state.authorThread.any((r) => r.post.postId == reply.post.postId)) {
+        return;
+      }
+      final base = state.authorThread.isNotEmpty
+          ? state.authorThread
+          : [if (state.focal != null) state.focal!];
+      emit(state.copyWith(authorThread: [...base, reply]));
+      return;
+    }
+    final topId = reply.post.topReplyId;
+    if (topId.isNotEmpty && state.replies.any((r) => r.post.postId == topId)) {
+      final existing = state.subReplies[topId] ?? const [];
+      if (existing.any((r) => r.post.postId == reply.post.postId)) return;
+      emit(
+        state.copyWith(
+          subReplies: {
+            ...state.subReplies,
+            topId: [...existing, reply],
+          },
+        ),
+      );
+      return;
+    }
     if (state.replies.any((r) => r.post.postId == reply.post.postId)) return;
     _localReplies.add(reply.post.postId);
     emit(state.copyWith(replies: [...state.replies, reply]));

@@ -87,6 +87,47 @@
       "collectionGroup": "posts",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "conversationId", "order": "ASCENDING" },
+        { "fieldPath": "isAuthorThread", "order": "ASCENDING" },
+        { "fieldPath": "threadIndex", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "posts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conversationId", "order": "ASCENDING" },
+        { "fieldPath": "isReply", "order": "ASCENDING" },
+        { "fieldPath": "isAuthorThread", "order": "ASCENDING" },
+        { "fieldPath": "topReplyId", "order": "ASCENDING" },
+        { "fieldPath": "likeCount", "order": "DESCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "posts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conversationId", "order": "ASCENDING" },
+        { "fieldPath": "isReply", "order": "ASCENDING" },
+        { "fieldPath": "isAuthorThread", "order": "ASCENDING" },
+        { "fieldPath": "topReplyId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "posts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conversationId", "order": "ASCENDING" },
+        { "fieldPath": "topReplyId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "posts",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "hashtags", "arrayConfig": "CONTAINS" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
@@ -291,6 +332,7 @@
     { "collectionGroup": "posts", "fieldPath": "replyToHandle", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "replyPolicy", "indexes": [] },
     { "collectionGroup": "posts", "fieldPath": "poll", "indexes": [] },
+    { "collectionGroup": "posts", "fieldPath": "rootAuthorId", "indexes": [] },
 
     { "collectionGroup": "users", "fieldPath": "bio", "indexes": [] },
     { "collectionGroup": "users", "fieldPath": "displayName", "indexes": [] },

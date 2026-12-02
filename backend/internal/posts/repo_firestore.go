@@ -62,6 +62,13 @@ type Repo interface {
 	// Conversation is Q-T (repo_thread.go): the posts of one conversation, oldest first, strictly after `after`
 	// (nil = from the start), at most limit.
 	Conversation(ctx context.Context, conversationID string, after *Position, limit int) ([]*Post, error)
+	// AuthorThread is Q-AT (repo_thread.go): the ordered 1/N..N/N author-thread parts of one conversation.
+	AuthorThread(ctx context.Context, conversationID string, limit int) ([]*Post, error)
+	// TopLevelReplies is Q-RT (byLikes=true: likeCount DESC, createdAt DESC) or Q-RN (byLikes=false: createdAt DESC):
+	// paginated top-level external replies (isReply=true, isAuthorThread=false, topReplyId=="").
+	TopLevelReplies(ctx context.Context, conversationID string, byLikes bool, after *TopReplyPosition, limit int) ([]*Post, error)
+	// SubReplies is Q-SR (repo_thread.go): paginated nested replies sharing topReplyId, oldest first.
+	SubReplies(ctx context.Context, conversationID, topReplyID string, after *Position, limit int) ([]*Post, error)
 	// AddReplyCount applies FieldValue.Increment(delta) to a parent's replyCount. A parent that is gone is not an
 	// error. Used by DeletePost for a reply (the create path does it inside the CreatePost transaction).
 	// author and actor are the parent's author and the reply's author: in the same batch the parent author's creator
@@ -161,6 +168,13 @@ type postDoc struct {
 	Community               *communityDoc `firestore:"community,omitempty"`
 	ConversationCommunityID string        `firestore:"conversationCommunityId,omitempty"`
 	CommunityHidden         bool          `firestore:"communityHidden,omitempty"`
+	// Author-thread and nested-reply fields. IsAuthorThread, ThreadIndex and TopReplyID are NOT omitempty so explicit
+	// zero values (false, 0, "") are indexed for Q-AT, Q-RT, Q-RN and Q-SR. RootAuthorID is index-exempt (fieldOverrides).
+	IsAuthorThread bool   `firestore:"isAuthorThread"`
+	ThreadIndex    int32  `firestore:"threadIndex"`
+	ThreadLength   int32  `firestore:"threadLength,omitempty"`
+	RootAuthorID   string `firestore:"rootAuthorId,omitempty"`
+	TopReplyID     string `firestore:"topReplyId"`
 }
 
 // communityDoc is the stored label snapshot of a community post.
@@ -299,6 +313,8 @@ func toDoc(p *Post) postDoc {
 		HasMedia:    HasMediaFor(p.Kind, len(p.Media)),
 		Poll:        pollToDoc(p.Poll),
 		CommunityID: p.CommunityID, ConversationCommunityID: p.ConversationCommunityID, CommunityHidden: p.CommunityHidden,
+		IsAuthorThread: p.IsAuthorThread, ThreadIndex: p.ThreadIndex, ThreadLength: p.ThreadLength,
+		RootAuthorID: p.RootAuthorID, TopReplyID: p.TopReplyID,
 	}
 	if p.Community != nil {
 		d.Community = &communityDoc{ID: p.Community.ID, Name: p.Community.Name}
@@ -355,9 +371,11 @@ func (d postDoc) toPost(id string) *Post {
 		Visibility: Visibility(d.Visibility), SnapshotVersion: d.SnapshotVersion, CreatedAt: d.CreatedAt.UTC(),
 		Moderation:      Moderation(d.Moderation),
 		PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI,
-		ReplyPolicy: ReplyPolicy(d.ReplyPolicy),
-		HasMedia:    d.HasMedia,
-		Poll:        d.Poll.toPoll(),
+		ReplyPolicy:    ReplyPolicy(d.ReplyPolicy),
+		HasMedia:       d.HasMedia,
+		Poll:           d.Poll.toPoll(),
+		IsAuthorThread: d.IsAuthorThread, ThreadIndex: d.ThreadIndex, ThreadLength: d.ThreadLength,
+		RootAuthorID: d.RootAuthorID, TopReplyID: d.TopReplyID,
 		CommunityID: d.CommunityID, ConversationCommunityID: d.ConversationCommunityID, CommunityHidden: d.CommunityHidden,
 	}
 	if d.Community != nil {

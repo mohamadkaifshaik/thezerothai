@@ -96,15 +96,46 @@ void leavePostScreen(BuildContext context) {
 
 /// Phone header shared by the conversation and the single-post fallback.
 class PostPageHeader extends StatelessWidget {
-  const PostPageHeader({super.key, this.threadLength = 0, this.authorHandle});
+  const PostPageHeader({
+    super.key,
+    this.threadLength = 0,
+    this.authorHandle,
+    this.backToRootPostId,
+  });
 
   final int threadLength;
   final String? authorHandle;
+
+  /// When viewing a nested reply/sub-thread, set to the root post id so a
+  /// sticky 1-tap "Back to Post" pill jumps straight back to the main post.
+  final String? backToRootPostId;
+
+  Widget _backToPostButton(BuildContext context, String rootId) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 170),
+      child: TextButton.icon(
+        key: const ValueKey('back-to-root-post'),
+        onPressed: () => context.pushReplacement(AppRouter.postPath(rootId)),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: const Icon(Icons.turn_left_rounded, size: 16),
+        label: const Text(
+          'Back to Post',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final thread = threadLength > 0;
+    final rootId = backToRootPostId;
     // [authorHandle] stays for callers; screen 41 names no author here.
     const title = 'Post';
     if (!thread) {
@@ -114,6 +145,10 @@ class PostPageHeader extends StatelessWidget {
         verticalPadding: 10,
         dividerColor: AppPostDetail.rule(context),
         titleContent: Text(title, style: AppTextStyles.dzBackTitle(theme)),
+        actions: [
+          if (rootId != null && rootId.isNotEmpty)
+            _backToPostButton(context, rootId),
+        ],
       );
     }
     final light = theme.brightness == Brightness.light;
@@ -167,6 +202,8 @@ class PostPageHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Expanded(child: Semantics(header: true, child: heading)),
+                if (rootId != null && rootId.isNotEmpty)
+                  _backToPostButton(context, rootId),
               ],
             ),
           ),

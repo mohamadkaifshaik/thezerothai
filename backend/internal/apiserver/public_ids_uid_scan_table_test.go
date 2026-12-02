@@ -624,6 +624,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		postsv1connect.PostServiceGetThreadProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &postsv1.GetThreadRequest{PostId: w.FPost, PageSize: 20}
 		}},
+		postsv1connect.PostServiceListSubRepliesProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &postsv1.ListSubRepliesRequest{ConversationId: w.FPost, TopReplyId: w.FPost, PageSize: 20}
+		}},
 		postsv1connect.PostServiceSchedulePostProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &postsv1.SchedulePostRequest{IdempotencyKey: uidScanKey("sched"), Text: "scheduled scan", PublishAt: timestamppb.New(time.Now().Add(3 * time.Hour))}
 		}},

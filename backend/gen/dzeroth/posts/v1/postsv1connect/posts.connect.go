@@ -46,6 +46,9 @@ const (
 	PostServiceGetPostProcedure = "/dzeroth.posts.v1.PostService/GetPost"
 	// PostServiceGetThreadProcedure is the fully-qualified name of the PostService's GetThread RPC.
 	PostServiceGetThreadProcedure = "/dzeroth.posts.v1.PostService/GetThread"
+	// PostServiceListSubRepliesProcedure is the fully-qualified name of the PostService's
+	// ListSubReplies RPC.
+	PostServiceListSubRepliesProcedure = "/dzeroth.posts.v1.PostService/ListSubReplies"
 	// PostServiceSchedulePostProcedure is the fully-qualified name of the PostService's SchedulePost
 	// RPC.
 	PostServiceSchedulePostProcedure = "/dzeroth.posts.v1.PostService/SchedulePost"
@@ -241,6 +244,10 @@ type PostServiceClient interface {
 	// conversation, the root author's graph). In a community conversation ALLOWED for a JOINED member and NOT_ALLOWED
 	// otherwise (the caller's member doc).
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
+	// Paginated nested sub-replies under a single top-level external reply (top_reply_id) in a conversation,
+	// ordered chronologically (createdAt ASC). Behind FEATURE_POSTS and FEATURE_REPLIES.
+	// page_size: default 15, clamped to 1..30. Opaque page_token bound to caller, conversation_id, and top_reply_id.
+	ListSubReplies(context.Context, *connect.Request[v1.ListSubRepliesRequest]) (*connect.Response[v1.ListSubRepliesResponse], error)
 	// Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
 	// caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or
 	// percent bucket can still list and cancel what they already scheduled. Otherwise FAILED_PRECONDITION +
@@ -342,6 +349,13 @@ func NewPostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listSubReplies: connect.NewClient[v1.ListSubRepliesRequest, v1.ListSubRepliesResponse](
+			httpClient,
+			baseURL+PostServiceListSubRepliesProcedure,
+			connect.WithSchema(postServiceMethods.ByName("ListSubReplies")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		schedulePost: connect.NewClient[v1.SchedulePostRequest, v1.SchedulePostResponse](
 			httpClient,
 			baseURL+PostServiceSchedulePostProcedure,
@@ -389,6 +403,7 @@ type postServiceClient struct {
 	deletePost              *connect.Client[v1.DeletePostRequest, v1.DeletePostResponse]
 	getPost                 *connect.Client[v1.GetPostRequest, v1.GetPostResponse]
 	getThread               *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
+	listSubReplies          *connect.Client[v1.ListSubRepliesRequest, v1.ListSubRepliesResponse]
 	schedulePost            *connect.Client[v1.SchedulePostRequest, v1.SchedulePostResponse]
 	listScheduledPosts      *connect.Client[v1.ListScheduledPostsRequest, v1.ListScheduledPostsResponse]
 	cancelScheduledPost     *connect.Client[v1.CancelScheduledPostRequest, v1.CancelScheduledPostResponse]
@@ -415,6 +430,11 @@ func (c *postServiceClient) GetPost(ctx context.Context, req *connect.Request[v1
 // GetThread calls dzeroth.posts.v1.PostService.GetThread.
 func (c *postServiceClient) GetThread(ctx context.Context, req *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
 	return c.getThread.CallUnary(ctx, req)
+}
+
+// ListSubReplies calls dzeroth.posts.v1.PostService.ListSubReplies.
+func (c *postServiceClient) ListSubReplies(ctx context.Context, req *connect.Request[v1.ListSubRepliesRequest]) (*connect.Response[v1.ListSubRepliesResponse], error) {
+	return c.listSubReplies.CallUnary(ctx, req)
 }
 
 // SchedulePost calls dzeroth.posts.v1.PostService.SchedulePost.
@@ -622,6 +642,10 @@ type PostServiceHandler interface {
 	// conversation, the root author's graph). In a community conversation ALLOWED for a JOINED member and NOT_ALLOWED
 	// otherwise (the caller's member doc).
 	GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
+	// Paginated nested sub-replies under a single top-level external reply (top_reply_id) in a conversation,
+	// ordered chronologically (createdAt ASC). Behind FEATURE_POSTS and FEATURE_REPLIES.
+	// page_size: default 15, clamped to 1..30. Opaque page_token bound to caller, conversation_id, and top_reply_id.
+	ListSubReplies(context.Context, *connect.Request[v1.ListSubRepliesRequest]) (*connect.Response[v1.ListSubRepliesResponse], error)
 	// Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
 	// caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or
 	// percent bucket can still list and cancel what they already scheduled. Otherwise FAILED_PRECONDITION +
@@ -719,6 +743,13 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	postServiceListSubRepliesHandler := connect.NewUnaryHandler(
+		PostServiceListSubRepliesProcedure,
+		svc.ListSubReplies,
+		connect.WithSchema(postServiceMethods.ByName("ListSubReplies")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	postServiceSchedulePostHandler := connect.NewUnaryHandler(
 		PostServiceSchedulePostProcedure,
 		svc.SchedulePost,
@@ -767,6 +798,8 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 			postServiceGetPostHandler.ServeHTTP(w, r)
 		case PostServiceGetThreadProcedure:
 			postServiceGetThreadHandler.ServeHTTP(w, r)
+		case PostServiceListSubRepliesProcedure:
+			postServiceListSubRepliesHandler.ServeHTTP(w, r)
 		case PostServiceSchedulePostProcedure:
 			postServiceSchedulePostHandler.ServeHTTP(w, r)
 		case PostServiceListScheduledPostsProcedure:
@@ -802,6 +835,10 @@ func (UnimplementedPostServiceHandler) GetPost(context.Context, *connect.Request
 
 func (UnimplementedPostServiceHandler) GetThread(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.GetThread is not implemented"))
+}
+
+func (UnimplementedPostServiceHandler) ListSubReplies(context.Context, *connect.Request[v1.ListSubRepliesRequest]) (*connect.Response[v1.ListSubRepliesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.ListSubReplies is not implemented"))
 }
 
 func (UnimplementedPostServiceHandler) SchedulePost(context.Context, *connect.Request[v1.SchedulePostRequest]) (*connect.Response[v1.SchedulePostResponse], error) {

@@ -29,6 +29,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.GetPostRequest request);
   $async.Future<$3.GetThreadResponse> getThread(
       $pb.ServerContext ctx, $3.GetThreadRequest request);
+  $async.Future<$3.ListSubRepliesResponse> listSubReplies(
+      $pb.ServerContext ctx, $3.ListSubRepliesRequest request);
   $async.Future<$3.SchedulePostResponse> schedulePost(
       $pb.ServerContext ctx, $3.SchedulePostRequest request);
   $async.Future<$3.ListScheduledPostsResponse> listScheduledPosts(
@@ -52,6 +54,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
         return $3.GetPostRequest();
       case 'GetThread':
         return $3.GetThreadRequest();
+      case 'ListSubReplies':
+        return $3.ListSubRepliesRequest();
       case 'SchedulePost':
         return $3.SchedulePostRequest();
       case 'ListScheduledPosts':
@@ -80,6 +84,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
         return getPost(ctx, request as $3.GetPostRequest);
       case 'GetThread':
         return getThread(ctx, request as $3.GetThreadRequest);
+      case 'ListSubReplies':
+        return listSubReplies(ctx, request as $3.ListSubRepliesRequest);
       case 'SchedulePost':
         return schedulePost(ctx, request as $3.SchedulePostRequest);
       case 'ListScheduledPosts':

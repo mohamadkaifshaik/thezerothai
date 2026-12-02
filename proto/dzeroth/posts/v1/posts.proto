@@ -195,6 +195,13 @@ service PostService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // Paginated nested sub-replies under a single top-level external reply (top_reply_id) in a conversation,
+  // ordered chronologically (createdAt ASC). Behind FEATURE_POSTS and FEATURE_REPLIES.
+  // page_size: default 15, clamped to 1..30. Opaque page_token bound to caller, conversation_id, and top_reply_id.
+  rpc ListSubReplies(ListSubRepliesRequest) returns (ListSubRepliesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
   // caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or
   // percent bucket can still list and cancel what they already scheduled. Otherwise FAILED_PRECONDITION +
@@ -505,6 +512,15 @@ message Post {
   // Unset on a REPOST row (read the embed's original), on an embed, on a withheld row, on surfaces that do not decide the
   // author's protected state, and everywhere while FEATURE_POST_VIEWS is globally off. Never says who viewed. Additive.
   optional int64 view_count = 26;
+  // True for the root post (1/N) and every contiguous self-reply (2/N..N/N) in an author thread.
+  bool is_author_thread = 27;
+  // 0-based position in an author thread (0 = 1/N, 1 = 2/N, ...). 0 for non-thread posts.
+  int32 thread_index = 28;
+  // Total number of parts in an author thread (set on the root post when >= 2; 0 otherwise).
+  int32 thread_length = 29;
+  // For depth >= 2 replies under an external reply, the post_id of the top-level external reply; empty for root,
+  // author-thread parts, and direct replies to the author thread.
+  string top_reply_id = 30;
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.
@@ -640,10 +656,21 @@ message GetPostResponse {
   PostView post = 1;
 }
 
+enum ReplySort {
+  REPLY_SORT_UNSPECIFIED = 0;
+  REPLY_SORT_CHRONOLOGICAL = 1;
+  REPLY_SORT_TOP = 2;
+  REPLY_SORT_NEWEST = 3;
+}
+
 message GetThreadRequest {
   string post_id = 1;
   int32 page_size = 2;
   string page_token = 3;
+  // Optional server-side sort for replies. UNSPECIFIED / CHRONOLOGICAL keeps legacy flat chronological paging;
+  // TOP (likeCount DESC, createdAt DESC) and NEWEST (createdAt DESC) return top-level external replies only and
+  // populate author_thread separately on page 1.
+  ReplySort sort = 4;
 }
 
 message GetThreadResponse {
@@ -652,7 +679,8 @@ message GetThreadResponse {
   PostView parent = 2;
   // Unset when the focal post is the root.
   PostView root = 3;
-  // Conversation posts in chronological order (excluding focal/parent/root).
+  // Conversation replies. For CHRONOLOGICAL: flat chronological order (excluding focal/parent/root).
+  // For TOP / NEWEST: paginated top-level external replies (excluding author_thread and nested sub-replies).
   repeated PostView replies = 4;
   string next_page_token = 5;
   // True when the focal post is a reply whose parent no longer exists or cannot be shown to the caller
@@ -660,6 +688,21 @@ message GetThreadResponse {
   bool parent_unavailable = 6;
   // Same for the conversation root when the focal post is a reply.
   bool root_unavailable = 7;
+  // Ordered 1/N..N/N author-thread chain for the conversation, populated on page 1 when the conversation has an
+  // author thread. Empty on subsequent pages or non-thread posts.
+  repeated PostView author_thread = 8;
+}
+
+message ListSubRepliesRequest {
+  string conversation_id = 1;
+  string top_reply_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListSubRepliesResponse {
+  repeated PostView replies = 1;
+  string next_page_token = 2;
 }
 
 // A post waiting to be published by the server. Kept 7 days after it reaches a terminal state.

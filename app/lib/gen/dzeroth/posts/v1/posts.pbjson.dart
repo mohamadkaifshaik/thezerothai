@@ -151,6 +151,23 @@ final $typed_data.Uint8List scheduledPostFailureDescriptor = $convert.base64Deco
     'USIwofU0NIRURVTEVEX1BPU1RfRkFJTFVSRV9JTlRFUk5BTBAGEiYKIlNDSEVEVUxFRF9QT1NU'
     'X0ZBSUxVUkVfVU5TVVBQT1JURUQQBw==');
 
+@$core.Deprecated('Use replySortDescriptor instead')
+const ReplySort$json = {
+  '1': 'ReplySort',
+  '2': [
+    {'1': 'REPLY_SORT_UNSPECIFIED', '2': 0},
+    {'1': 'REPLY_SORT_CHRONOLOGICAL', '2': 1},
+    {'1': 'REPLY_SORT_TOP', '2': 2},
+    {'1': 'REPLY_SORT_NEWEST', '2': 3},
+  ],
+};
+
+/// Descriptor for `ReplySort`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List replySortDescriptor = $convert.base64Decode(
+    'CglSZXBseVNvcnQSGgoWUkVQTFlfU09SVF9VTlNQRUNJRklFRBAAEhwKGFJFUExZX1NPUlRfQ0'
+    'hST05PTE9HSUNBTBABEhIKDlJFUExZX1NPUlRfVE9QEAISFQoRUkVQTFlfU09SVF9ORVdFU1QQ'
+    'Aw==');
+
 @$core.Deprecated('Use mentionDescriptor instead')
 const Mention$json = {
   '1': 'Mention',
@@ -421,6 +438,10 @@ const Post$json = {
       '10': 'viewCount',
       '17': true
     },
+    {'1': 'is_author_thread', '3': 27, '4': 1, '5': 8, '10': 'isAuthorThread'},
+    {'1': 'thread_index', '3': 28, '4': 1, '5': 5, '10': 'threadIndex'},
+    {'1': 'thread_length', '3': 29, '4': 1, '5': 5, '10': 'threadLength'},
+    {'1': 'top_reply_id', '3': 30, '4': 1, '5': 9, '10': 'topReplyId'},
   ],
   '8': [
     {'1': '_view_count'},
@@ -449,8 +470,10 @@ final $typed_data.Uint8List postDescriptor = $convert.base64Decode(
     '5wb3N0cy52MS5Db21tdW5pdHlSZWZSCWNvbW11bml0eRI6CgdhcnRpY2xlGBcgASgLMiAuZHpl'
     'cm90aC5wb3N0cy52MS5BcnRpY2xlUHJldmlld1IHYXJ0aWNsZRI3CgZiZWFjb24YGCABKAsyHy'
     '5kemVyb3RoLnBvc3RzLnYxLkJlYWNvblByZXZpZXdSBmJlYWNvbhIfCgtzaGFyZV9jb3VudBgZ'
-    'IAEoA1IKc2hhcmVDb3VudBIiCgp2aWV3X2NvdW50GBogASgDSABSCXZpZXdDb3VudIgBAUINCg'
-    'tfdmlld19jb3VudA==');
+    'IAEoA1IKc2hhcmVDb3VudBIiCgp2aWV3X2NvdW50GBogASgDSABSCXZpZXdDb3VudIgBARIoCh'
+    'Bpc19hdXRob3JfdGhyZWFkGBsgASgIUg5pc0F1dGhvclRocmVhZBIhCgx0aHJlYWRfaW5kZXgY'
+    'HCABKAVSC3RocmVhZEluZGV4EiMKDXRocmVhZF9sZW5ndGgYHSABKAVSDHRocmVhZExlbmd0aB'
+    'IgCgx0b3BfcmVwbHlfaWQYHiABKAlSCnRvcFJlcGx5SWRCDQoLX3ZpZXdfY291bnQ=');
 
 @$core.Deprecated('Use articlePreviewDescriptor instead')
 const ArticlePreview$json = {
@@ -727,13 +750,22 @@ const GetThreadRequest$json = {
     {'1': 'post_id', '3': 1, '4': 1, '5': 9, '10': 'postId'},
     {'1': 'page_size', '3': 2, '4': 1, '5': 5, '10': 'pageSize'},
     {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+    {
+      '1': 'sort',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ReplySort',
+      '10': 'sort'
+    },
   ],
 };
 
 /// Descriptor for `GetThreadRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getThreadRequestDescriptor = $convert.base64Decode(
     'ChBHZXRUaHJlYWRSZXF1ZXN0EhcKB3Bvc3RfaWQYASABKAlSBnBvc3RJZBIbCglwYWdlX3Npem'
-    'UYAiABKAVSCHBhZ2VTaXplEh0KCnBhZ2VfdG9rZW4YAyABKAlSCXBhZ2VUb2tlbg==');
+    'UYAiABKAVSCHBhZ2VTaXplEh0KCnBhZ2VfdG9rZW4YAyABKAlSCXBhZ2VUb2tlbhIvCgRzb3J0'
+    'GAQgASgOMhsuZHplcm90aC5wb3N0cy52MS5SZXBseVNvcnRSBHNvcnQ=');
 
 @$core.Deprecated('Use getThreadResponseDescriptor instead')
 const GetThreadResponse$json = {
@@ -780,6 +812,14 @@ const GetThreadResponse$json = {
       '10': 'parentUnavailable'
     },
     {'1': 'root_unavailable', '3': 7, '4': 1, '5': 8, '10': 'rootUnavailable'},
+    {
+      '1': 'author_thread',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'authorThread'
+    },
   ],
 };
 
@@ -791,7 +831,47 @@ final $typed_data.Uint8List getThreadResponseDescriptor = $convert.base64Decode(
     '9vdBI0CgdyZXBsaWVzGAQgAygLMhouZHplcm90aC5wb3N0cy52MS5Qb3N0Vmlld1IHcmVwbGll'
     'cxImCg9uZXh0X3BhZ2VfdG9rZW4YBSABKAlSDW5leHRQYWdlVG9rZW4SLQoScGFyZW50X3VuYX'
     'ZhaWxhYmxlGAYgASgIUhFwYXJlbnRVbmF2YWlsYWJsZRIpChByb290X3VuYXZhaWxhYmxlGAcg'
-    'ASgIUg9yb290VW5hdmFpbGFibGU=');
+    'ASgIUg9yb290VW5hdmFpbGFibGUSPwoNYXV0aG9yX3RocmVhZBgIIAMoCzIaLmR6ZXJvdGgucG'
+    '9zdHMudjEuUG9zdFZpZXdSDGF1dGhvclRocmVhZA==');
+
+@$core.Deprecated('Use listSubRepliesRequestDescriptor instead')
+const ListSubRepliesRequest$json = {
+  '1': 'ListSubRepliesRequest',
+  '2': [
+    {'1': 'conversation_id', '3': 1, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'top_reply_id', '3': 2, '4': 1, '5': 9, '10': 'topReplyId'},
+    {'1': 'page_size', '3': 3, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 4, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListSubRepliesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSubRepliesRequestDescriptor = $convert.base64Decode(
+    'ChVMaXN0U3ViUmVwbGllc1JlcXVlc3QSJwoPY29udmVyc2F0aW9uX2lkGAEgASgJUg5jb252ZX'
+    'JzYXRpb25JZBIgCgx0b3BfcmVwbHlfaWQYAiABKAlSCnRvcFJlcGx5SWQSGwoJcGFnZV9zaXpl'
+    'GAMgASgFUghwYWdlU2l6ZRIdCgpwYWdlX3Rva2VuGAQgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use listSubRepliesResponseDescriptor instead')
+const ListSubRepliesResponse$json = {
+  '1': 'ListSubRepliesResponse',
+  '2': [
+    {
+      '1': 'replies',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'replies'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListSubRepliesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSubRepliesResponseDescriptor = $convert.base64Decode(
+    'ChZMaXN0U3ViUmVwbGllc1Jlc3BvbnNlEjQKB3JlcGxpZXMYASADKAsyGi5kemVyb3RoLnBvc3'
+    'RzLnYxLlBvc3RWaWV3UgdyZXBsaWVzEiYKD25leHRfcGFnZV90b2tlbhgCIAEoCVINbmV4dFBh'
+    'Z2VUb2tlbg==');
 
 @$core.Deprecated('Use scheduledPostDescriptor instead')
 const ScheduledPost$json = {
@@ -1179,6 +1259,12 @@ const $core.Map<$core.String, $core.dynamic> PostServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'ListSubReplies',
+      '2': '.dzeroth.posts.v1.ListSubRepliesRequest',
+      '3': '.dzeroth.posts.v1.ListSubRepliesResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'SchedulePost',
       '2': '.dzeroth.posts.v1.SchedulePostRequest',
       '3': '.dzeroth.posts.v1.SchedulePostResponse'
@@ -1237,6 +1323,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.GetPostResponse': GetPostResponse$json,
   '.dzeroth.posts.v1.GetThreadRequest': GetThreadRequest$json,
   '.dzeroth.posts.v1.GetThreadResponse': GetThreadResponse$json,
+  '.dzeroth.posts.v1.ListSubRepliesRequest': ListSubRepliesRequest$json,
+  '.dzeroth.posts.v1.ListSubRepliesResponse': ListSubRepliesResponse$json,
   '.dzeroth.posts.v1.SchedulePostRequest': SchedulePostRequest$json,
   '.dzeroth.posts.v1.SchedulePostResponse': SchedulePostResponse$json,
   '.dzeroth.posts.v1.ScheduledPost': ScheduledPost$json,
@@ -1268,16 +1356,18 @@ final $typed_data.Uint8List postServiceDescriptor = $convert.base64Decode(
     'N0cy52MS5EZWxldGVQb3N0UmVzcG9uc2USUwoHR2V0UG9zdBIgLmR6ZXJvdGgucG9zdHMudjEu'
     'R2V0UG9zdFJlcXVlc3QaIS5kemVyb3RoLnBvc3RzLnYxLkdldFBvc3RSZXNwb25zZSIDkAIBEl'
     'kKCUdldFRocmVhZBIiLmR6ZXJvdGgucG9zdHMudjEuR2V0VGhyZWFkUmVxdWVzdBojLmR6ZXJv'
-    'dGgucG9zdHMudjEuR2V0VGhyZWFkUmVzcG9uc2UiA5ACARJdCgxTY2hlZHVsZVBvc3QSJS5kem'
-    'Vyb3RoLnBvc3RzLnYxLlNjaGVkdWxlUG9zdFJlcXVlc3QaJi5kemVyb3RoLnBvc3RzLnYxLlNj'
-    'aGVkdWxlUG9zdFJlc3BvbnNlEnQKEkxpc3RTY2hlZHVsZWRQb3N0cxIrLmR6ZXJvdGgucG9zdH'
-    'MudjEuTGlzdFNjaGVkdWxlZFBvc3RzUmVxdWVzdBosLmR6ZXJvdGgucG9zdHMudjEuTGlzdFNj'
-    'aGVkdWxlZFBvc3RzUmVzcG9uc2UiA5ACARJyChNDYW5jZWxTY2hlZHVsZWRQb3N0EiwuZHplcm'
-    '90aC5wb3N0cy52MS5DYW5jZWxTY2hlZHVsZWRQb3N0UmVxdWVzdBotLmR6ZXJvdGgucG9zdHMu'
-    'djEuQ2FuY2VsU2NoZWR1bGVkUG9zdFJlc3BvbnNlEn4KF1B1Ymxpc2hTY2hlZHVsZWRQb3N0Tm'
-    '93EjAuZHplcm90aC5wb3N0cy52MS5QdWJsaXNoU2NoZWR1bGVkUG9zdE5vd1JlcXVlc3QaMS5k'
-    'emVyb3RoLnBvc3RzLnYxLlB1Ymxpc2hTY2hlZHVsZWRQb3N0Tm93UmVzcG9uc2UScgoTVXBkYX'
-    'RlU2NoZWR1bGVkUG9zdBIsLmR6ZXJvdGgucG9zdHMudjEuVXBkYXRlU2NoZWR1bGVkUG9zdFJl'
-    'cXVlc3QaLS5kemVyb3RoLnBvc3RzLnYxLlVwZGF0ZVNjaGVkdWxlZFBvc3RSZXNwb25zZRJrCg'
-    '9HZXRQb3N0Q291bnRlcnMSKC5kemVyb3RoLnBvc3RzLnYxLkdldFBvc3RDb3VudGVyc1JlcXVl'
-    'c3QaKS5kemVyb3RoLnBvc3RzLnYxLkdldFBvc3RDb3VudGVyc1Jlc3BvbnNlIgOQAgE=');
+    'dGgucG9zdHMudjEuR2V0VGhyZWFkUmVzcG9uc2UiA5ACARJoCg5MaXN0U3ViUmVwbGllcxInLm'
+    'R6ZXJvdGgucG9zdHMudjEuTGlzdFN1YlJlcGxpZXNSZXF1ZXN0GiguZHplcm90aC5wb3N0cy52'
+    'MS5MaXN0U3ViUmVwbGllc1Jlc3BvbnNlIgOQAgESXQoMU2NoZWR1bGVQb3N0EiUuZHplcm90aC'
+    '5wb3N0cy52MS5TY2hlZHVsZVBvc3RSZXF1ZXN0GiYuZHplcm90aC5wb3N0cy52MS5TY2hlZHVs'
+    'ZVBvc3RSZXNwb25zZRJ0ChJMaXN0U2NoZWR1bGVkUG9zdHMSKy5kemVyb3RoLnBvc3RzLnYxLk'
+    'xpc3RTY2hlZHVsZWRQb3N0c1JlcXVlc3QaLC5kemVyb3RoLnBvc3RzLnYxLkxpc3RTY2hlZHVs'
+    'ZWRQb3N0c1Jlc3BvbnNlIgOQAgEScgoTQ2FuY2VsU2NoZWR1bGVkUG9zdBIsLmR6ZXJvdGgucG'
+    '9zdHMudjEuQ2FuY2VsU2NoZWR1bGVkUG9zdFJlcXVlc3QaLS5kemVyb3RoLnBvc3RzLnYxLkNh'
+    'bmNlbFNjaGVkdWxlZFBvc3RSZXNwb25zZRJ+ChdQdWJsaXNoU2NoZWR1bGVkUG9zdE5vdxIwLm'
+    'R6ZXJvdGgucG9zdHMudjEuUHVibGlzaFNjaGVkdWxlZFBvc3ROb3dSZXF1ZXN0GjEuZHplcm90'
+    'aC5wb3N0cy52MS5QdWJsaXNoU2NoZWR1bGVkUG9zdE5vd1Jlc3BvbnNlEnIKE1VwZGF0ZVNjaG'
+    'VkdWxlZFBvc3QSLC5kemVyb3RoLnBvc3RzLnYxLlVwZGF0ZVNjaGVkdWxlZFBvc3RSZXF1ZXN0'
+    'Gi0uZHplcm90aC5wb3N0cy52MS5VcGRhdGVTY2hlZHVsZWRQb3N0UmVzcG9uc2USawoPR2V0UG'
+    '9zdENvdW50ZXJzEiguZHplcm90aC5wb3N0cy52MS5HZXRQb3N0Q291bnRlcnNSZXF1ZXN0Giku'
+    'ZHplcm90aC5wb3N0cy52MS5HZXRQb3N0Q291bnRlcnNSZXNwb25zZSIDkAIB');
