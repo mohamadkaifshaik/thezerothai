@@ -17,6 +17,7 @@ import java.io.OutputStream
 class MainActivity : FlutterFragmentActivity() {
     private var vaultKeyChannel: VaultKeyChannel? = null
     private var messageNotificationChannel: MessageNotificationChannel? = null
+    private var videoTranscoderChannel: VideoTranscoderChannel? = null
     private var galleryChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,6 +32,11 @@ class MainActivity : FlutterFragmentActivity() {
         vaultKeyChannel = VaultKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         messageNotificationChannel?.dispose()
         messageNotificationChannel = MessageNotificationChannel(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
+        videoTranscoderChannel?.dispose()
+        videoTranscoderChannel = VideoTranscoderChannel(
             this,
             flutterEngine.dartExecutor.binaryMessenger,
         )
@@ -88,6 +94,8 @@ class MainActivity : FlutterFragmentActivity() {
         vaultKeyChannel = null
         messageNotificationChannel?.dispose()
         messageNotificationChannel = null
+        videoTranscoderChannel?.dispose()
+        videoTranscoderChannel = null
         galleryChannel?.setMethodCallHandler(null)
         galleryChannel = null
         super.cleanUpFlutterEngine(flutterEngine)

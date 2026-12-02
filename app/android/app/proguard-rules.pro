@@ -10,9 +10,6 @@
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
 
-# FFmpegKit invokes Java callbacks directly from native libffmpegkit.so via JNI.
--keep class com.arthenica.ffmpegkit.** { *; }
-
 # Keep native JNI methods across all plugins (FRB/MLS, SQLite, Crashlytics, etc.).
 -keepclasseswithmembernames class * {
     native <methods>;
