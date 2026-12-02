@@ -65,6 +65,8 @@ class _EditorShellState extends State<EditorShell> {
   void _toMain() => setState(() => _mode = EditorMode.main);
 
   void _back() {
+    // Next is flattening; it pops the route itself.
+    if (_finishing) return;
     if (_mode != EditorMode.main) {
       _toMain();
       return;
@@ -73,6 +75,7 @@ class _EditorShellState extends State<EditorShell> {
   }
 
   Future<void> _close() async {
+    if (_finishing) return;
     if (!_session.changed) {
       Navigator.of(context).pop();
       return;
@@ -152,7 +155,7 @@ class _EditorShellState extends State<EditorShell> {
             EditorRoundButton(
               icon: Icons.close,
               label: 'Cancel',
-              onPressed: _close,
+              onPressed: _finishing ? null : _close,
             ),
           ],
           title: 'Edit image',

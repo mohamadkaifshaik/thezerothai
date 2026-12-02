@@ -135,6 +135,9 @@ class EditorSession extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    // The old map's dropped images are disposed: repaint with the new one
+    // before waiting on the mosaic.
+    if (!_disposed) notifyListeners();
     final last = _mosaicFor;
     if (last == null || _mosaicChanged(last, target)) {
       final ui.Image next;
