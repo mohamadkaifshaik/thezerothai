@@ -213,7 +213,6 @@ void main() {
       (390, _tablet),
       (1200, _tablet),
       (1440, _tablet),
-      (1024, {kFeatureUiShell}),
       (1024, {kFeatureUiTablet}),
       (1024, <String>{}),
     ]) {

@@ -829,7 +829,7 @@ void main() {
       }
     }
 
-    testWidgets('ui_tablet off at 834: the window centre, as today', (
+    testWidgets('ui_shell off at 834: the window centre, as today', (
       tester,
     ) async {
       final rig = PlansTabletRig();
@@ -838,7 +838,7 @@ void main() {
         location: AppRouter.planNewPath,
         width: 834,
         height: 1100,
-        flags: kPlansFlagModes['ui_shell only']!,
+        flags: kPlansFlagModes['neither']!,
         realForms: true,
       );
       await _openCustomWhen(tester);
@@ -846,7 +846,7 @@ void main() {
       expect(openDialogRect(tester).center.dx, closeTo(417, 1));
     });
 
-    testWidgets('ui_tablet off at 1200: the window centre, as today', (
+    testWidgets('ui_shell off at 1200: the window centre, as today', (
       tester,
     ) async {
       final rig = PlansTabletRig();
@@ -855,7 +855,7 @@ void main() {
         location: AppRouter.planNewPath,
         width: 1200,
         height: 1100,
-        flags: kPlansFlagModes['ui_shell only']!,
+        flags: kPlansFlagModes['neither']!,
         realForms: true,
       );
       await _openCustomWhen(tester);

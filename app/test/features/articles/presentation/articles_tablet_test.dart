@@ -235,7 +235,7 @@ void main() {
         1200,
         1440,
       ]) {
-        final tablet = mode == 'ui_shell + ui_tablet' && width < 1200;
+        final tablet = mode.startsWith('ui_shell') && width < 1200;
         final shown = tablet ? width >= 840 : width >= 1200;
         final paneWidth = tablet
             ? ShellGeometry.listPaneWidthFor(width)
@@ -363,7 +363,7 @@ void main() {
     for (final (name, width, flags) in [
       ('band A', 834.0, _tabletFlags),
       ('desktop', 1440.0, _tabletFlags),
-      ('ui_shell only at 1024', 1024.0, {kFeatureUiShell}),
+      ('ui_shell off at 1024', 1024.0, const <String>{}),
       ('a phone', 390.0, _tabletFlags),
     ]) {
       testWidgets('$name: in the dialog, not in a pane', (tester) async {

@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/widgets/app_nav_rail.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -638,7 +639,7 @@ void main() {
                   // with the flag on (the page itself sits inside the shell).
                   expect(
                     find.descendant(
-                      of: find.byType(NavigationRail),
+                      of: find.byType(shellOn ? AppNavRail : NavigationRail),
                       matching: find.byIcon(
                         Icons.groups,
                       ), // selected on /communities

@@ -238,10 +238,13 @@ class SettingsList extends StatelessWidget {
       selected: selected,
       phone: phone,
     );
-    final bottom =
-        (phone ? 24 : AppSpacing.lg) + MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        (phone ? 24 : AppSpacing.lg) + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         if (rows.signInMethodsReviewBanner != null)
           rows.signInMethodsReviewBanner!,

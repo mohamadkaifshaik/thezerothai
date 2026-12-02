@@ -69,7 +69,7 @@ void main() {
   ];
 
   for (final MapEntry(key: mode, value: flags) in modes.entries) {
-    final tablet = flags.containsAll({kFeatureUiShell, kFeatureUiTablet});
+    final tablet = flags.contains(kFeatureUiShell);
     for (final (below, above) in crossings) {
       testWidgets('$mode: a shell page keeps its scroll offset, field text '
           'and cubit across ${below.toInt()} <-> ${above.toInt()} dp', (

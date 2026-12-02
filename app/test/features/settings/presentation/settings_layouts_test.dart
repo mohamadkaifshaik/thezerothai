@@ -150,7 +150,7 @@ void main() {
           find.descendant(of: page, matching: find.byType(SettingsGroup)),
         );
         expect([for (final g in groups) g.title], ['Profile', 'Data']);
-        expect({for (final g in groups) g.style}, {SettingsGroupStyle.flat});
+        expect({for (final g in groups) g.style}, {SettingsGroupStyle.phone});
         expect(
           tester.getTopLeft(find.text('PROFILE')).dy,
           lessThan(tester.getTopLeft(find.text('DATA')).dy),
@@ -181,7 +181,7 @@ void main() {
           .toList();
       expect(groups, hasLength(1));
       expect(groups.single.title, 'Privacy & safety');
-      expect(groups.single.style, SettingsGroupStyle.flat);
+      expect(groups.single.style, SettingsGroupStyle.phone);
       expect(find.text('PRIVACY & SAFETY'), findsOneWidget);
       expect(
         settingsRowTitles(tester, find.byType(SettingsScreen)),

@@ -39,7 +39,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Source file (relative to `lib/`, '/'-separated) -> why its scroll views
 /// never sit under the shell's bottom bar.
 const Map<String, String> _exempt = {
-  'features/messages/presentation/thread_screen.dart':
+  'features/messages/presentation/thread_screen_builders.dart':
       'a conversation is a root route outside the ShellRoute (after it on '
       'purpose, see AppRouter.messagesPath); no bottom bar',
   'features/posts/presentation/drafts_screen.dart':

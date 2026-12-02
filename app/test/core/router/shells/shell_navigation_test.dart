@@ -1,8 +1,11 @@
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/app_account_chip.dart';
 import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_drawer.dart';
+import 'package:dzeroth/core/widgets/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/shell_geometry.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
@@ -297,13 +300,18 @@ void main() {
               brightness: brightness,
               textScale: scale,
             );
-            final rail = tester.widget<NavigationRail>(
-              find.byType(NavigationRail),
-            );
-            // The last tab of the rail ("Tab 3 of 3").
-            final spoken = tester.getSemantics(moreItem()).label;
-            expect(RegExp(r'Tab (\d+) of \1$').hasMatch(spoken), isTrue);
-            expect(rail.selectedIndex, 0, reason: 'Home is selected');
+            if (width >= AppBreakpoints.desktop) {
+              final rail = tester.widget<NavigationRail>(
+                find.byType(NavigationRail),
+              );
+              // The last tab of the rail ("Tab 3 of 3").
+              final spoken = tester.getSemantics(moreItem()).label;
+              expect(RegExp(r'Tab (\d+) of \1$').hasMatch(spoken), isTrue);
+              expect(rail.selectedIndex, 0, reason: 'Home is selected');
+            } else {
+              final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
+              expect(rail.selectedIndex, 0, reason: 'Home is selected');
+            }
 
             await openMore(tester);
 
@@ -376,10 +384,15 @@ void main() {
             location: entry.key,
             size: Size(width, 800),
           );
-          final rail = tester.widget<NavigationRail>(
-            find.byType(NavigationRail),
-          );
-          expect(rail.selectedIndex, rail.destinations.length - 1);
+          if (width >= AppBreakpoints.desktop) {
+            final rail = tester.widget<NavigationRail>(
+              find.byType(NavigationRail),
+            );
+            expect(rail.selectedIndex, rail.destinations.length - 1);
+          } else {
+            final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));
+            expect(rail.selectedIndex, rail.destinations.length - 1);
+          }
         });
       }
     }
@@ -502,7 +515,16 @@ void main() {
                 ),
               );
               expect(dialog.width, lessThanOrEqualTo(600));
-              expect(dialog.center.dx, closeTo(width / 2, 1));
+              final expectedCenter = width >= AppBreakpoints.desktop
+                  ? ShellGeometry.desktopColumnFor(
+                      Size(width, 800),
+                      EdgeInsets.zero,
+                      master: false,
+                      side: true,
+                      railWidth: tester.getRect(find.byType(NavigationRail)).width,
+                    ).center.dx
+                  : AppSize.railCompact + (width - AppSize.railCompact) / 2;
+              expect(dialog.center.dx, closeTo(expectedCenter, 1));
             }
             expectNoOverflow(tester);
           });
