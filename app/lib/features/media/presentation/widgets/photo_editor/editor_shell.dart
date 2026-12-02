@@ -7,6 +7,7 @@ import '../../../data/image_picker_service.dart';
 import '../../../domain/photo_edit.dart';
 import '../photo_editor.dart' show PhotoEditResult;
 import 'alt_text_mode.dart';
+import 'crop_mode.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
@@ -61,9 +62,6 @@ class _EditorShellState extends State<EditorShell> {
   EditorMode _mode = EditorMode.main;
   bool _finishing = false;
 
-  /// The open mode's onCancel: system back in a mode calls it.
-  VoidCallback? _modeCancel;
-
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   static final _log = Logger('media.photo_editor');
@@ -72,14 +70,19 @@ class _EditorShellState extends State<EditorShell> {
 
   void _toMain() => setState(() => _mode = EditorMode.main);
 
+  void _open(EditorMode mode) => setState(() => _mode = mode);
+
+  /// What [mode]'s ✕ does, and system back while it is open. Every mode
+  /// keeps its changes to itself until Done, so leaving one discards them.
+  VoidCallback _cancelOf(EditorMode mode) => switch (mode) {
+    EditorMode.main => _close,
+    _ => _toMain,
+  };
+
   void _back() {
     // Next is flattening; it pops the route itself.
     if (_finishing) return;
-    if (_mode != EditorMode.main) {
-      (_modeCancel ?? _toMain)();
-      return;
-    }
-    _close();
+    _cancelOf(_mode)();
   }
 
   Future<void> _close() async {
@@ -151,25 +154,33 @@ class _EditorShellState extends State<EditorShell> {
 
   Widget _modeView(BuildContext context) {
     switch (_mode) {
+      case EditorMode.crop:
+        return CropMode(
+          session: _session,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.crop),
+        );
       case EditorMode.altText:
-        final cancel = _modeCancel = _toMain;
         return AltTextMode(
           session: _session,
           onDone: (text) {
             _session.setAlt(text);
             _toMain();
           },
-          onCancel: cancel,
+          onCancel: _cancelOf(EditorMode.altText),
         );
       default:
         // The other modes arrive with their tasks.
-        _modeCancel = null;
         return _main(context);
     }
   }
 
   Widget _main(BuildContext context) {
     final canFinish = !_finishing && (_session.ready || _session.failed);
+    final canEdit = !_finishing && _session.ready;
     final warning = widget.warning;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,19 +220,22 @@ class _EditorShellState extends State<EditorShell> {
           padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
           child: Row(
             children: [
-              for (final (icon, label) in const [
-                (Icons.crop, 'Crop'),
-                (Icons.text_fields, 'Text'),
-                (Icons.draw_outlined, 'Draw'),
-                (Icons.blur_on, 'Blur'),
-                (Icons.more_horiz, 'More'),
+              for (final (icon, label, mode) in const [
+                (Icons.crop, 'Crop', EditorMode.crop),
+                // The other tools arrive with their modes.
+                (Icons.text_fields, 'Text', null),
+                (Icons.draw_outlined, 'Draw', null),
+                (Icons.blur_on, 'Blur', null),
+                (Icons.more_horiz, 'More', null),
               ])
                 Expanded(
                   child: Center(
                     child: EditorToolButton(
                       icon: icon,
                       label: label,
-                      onPressed: null,
+                      onPressed: mode != null && canEdit
+                          ? () => _open(mode)
+                          : null,
                     ),
                   ),
                 ),
