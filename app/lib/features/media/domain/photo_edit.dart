@@ -78,10 +78,10 @@ class PhotoEdit {
     markup: clearMarkup ? null : markup ?? this.markup,
   );
 
-  /// One more clockwise turn; the crop starts over (it was drawn on the
-  /// previous orientation).
-  PhotoEdit rotated() => PhotoEdit(
-    quarterTurns: (quarterTurns + 1) % 4,
+  /// One anticlockwise turn (X's rotate button); the crop starts over (it was
+  /// drawn on the previous orientation).
+  PhotoEdit rotatedLeft() => PhotoEdit(
+    quarterTurns: (quarterTurns + 3) % 4,
     filter: filter,
     enhance: enhance,
     markup: markup,
@@ -89,10 +89,10 @@ class PhotoEdit {
       for (final s in stickers)
         (
           shape: s.shape,
-          x: 1 - s.y,
-          y: s.x,
+          x: s.y,
+          y: 1 - s.x,
           size: s.size,
-          angle: s.angle + math.pi / 2,
+          angle: s.angle - math.pi / 2,
         ),
     ]),
   );
@@ -145,13 +145,11 @@ CropRect editCropRect(PhotoEdit edit, int width, int height) {
   return (x: x, y: y, width: x2 - x, height: y2 - y);
 }
 
-/// The aspect choices of the editor.
+/// The aspect choices of the editor, as X offers them.
 enum CropPreset {
   original('Original', null),
-  square('Square', 1),
-  fourFive('4:5', 4 / 5),
-  nineSixteen('9:16', 9 / 16),
-  sixteenNine('16:9', 16 / 9);
+  wide('Wide', 16 / 9),
+  square('Square', 1);
 
   const CropPreset(this.label, this.ratio);
   final String label;
@@ -287,4 +285,79 @@ CropFractions dragHandle(
     right: left + w,
     bottom: top + h,
   ));
+}
+
+/// Which side of the crop box an edge handle drags.
+enum CropEdge { left, top, right, bottom }
+
+/// [box] with [edge] dragged by [delta] fractions along its axis; the
+/// opposite edge stays put and the side stops [kMinCropSide] from it.
+///
+/// Without [ratio] only that edge moves. With [ratio] (the box's pixel width /
+/// height on a photo of [photoAspect]) the perpendicular side follows to keep
+/// the shape, growing or shrinking about the box's centre and shifted to stay
+/// inside the photo; where it cannot fit, the dragged side is held back.
+CropFractions dragEdge(
+  CropFractions box,
+  CropEdge edge,
+  double delta, {
+  double? ratio,
+  double photoAspect = 1,
+}) {
+  final horizontal = edge == CropEdge.left || edge == CropEdge.right;
+  final movesStart = edge == CropEdge.left || edge == CropEdge.top;
+  final start = horizontal ? box.left : box.top;
+  final end = horizontal ? box.right : box.bottom;
+  // The dragged edge, never closer than kMinCropSide to the fixed one.
+  final double moved = movesStart
+      ? (start + delta).clamp(0.0, math.max(0.0, end - kMinCropSide))
+      : (end + delta).clamp(math.min(1.0, start + kMinCropSide), 1.0);
+  if (ratio == null) {
+    return horizontal
+        ? (
+            left: movesStart ? moved : box.left,
+            top: box.top,
+            right: movesStart ? box.right : moved,
+            bottom: box.bottom,
+          )
+        : (
+            left: box.left,
+            top: movesStart ? moved : box.top,
+            right: box.right,
+            bottom: movesStart ? box.bottom : moved,
+          );
+  }
+  // Fractions: w * photoAspect / h = ratio, so across = along * k.
+  final k = horizontal ? photoAspect / ratio : ratio / photoAspect;
+  final maxAlong = movesStart ? end : 1 - start;
+  final lo = math.max(kMinCropSide, kMinCropSide / k);
+  final hi = math.min(maxAlong, 1 / k);
+  final double along = (movesStart ? end - moved : moved - start).clamp(
+    lo,
+    math.max(lo, hi),
+  );
+  final across = along * k;
+  final centre = horizontal
+      ? (box.top + box.bottom) / 2
+      : (box.left + box.right) / 2;
+  final double acrossStart = (centre - across / 2).clamp(
+    0.0,
+    math.max(0.0, 1 - across),
+  );
+  final alongStart = movesStart ? end - along : start;
+  return normalizeCrop(
+    horizontal
+        ? (
+            left: alongStart,
+            top: acrossStart,
+            right: alongStart + along,
+            bottom: acrossStart + across,
+          )
+        : (
+            left: acrossStart,
+            top: alongStart,
+            right: acrossStart + across,
+            bottom: alongStart + along,
+          ),
+  );
 }

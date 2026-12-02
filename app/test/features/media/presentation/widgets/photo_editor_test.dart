@@ -14,7 +14,7 @@ import 'package:image/image.dart' as img;
 /// The editor: aspect presets, Rotate, the crop box, the description, Done
 /// and Cancel.
 void main() {
-  // A 4:3 photo, so Square and 4:5 are limited by the height and 16:9 by the
+  // A 4:3 photo, so Square is limited by the height and Wide (16:9) by the
   // width.
   final photo = Uint8List.fromList(
     img.encodePng(img.Image(width: 80, height: 60)),
@@ -160,9 +160,7 @@ void main() {
     await open(tester);
     for (final (label, ratio) in [
       ('Square', 1.0),
-      ('4:5', 4 / 5),
-      ('9:16', 9 / 16),
-      ('16:9', 16 / 9),
+      ('Wide', 16 / 9),
     ]) {
       await tester.tap(find.text(label));
       await tester.pump();

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/domain/image_preflight.dart';
@@ -63,6 +64,14 @@ void main() {
       expect(r.y + r.height, lessThanOrEqualTo(10));
     });
 
+    test('the presets are Original, Wide and Square', () {
+      expect(CropPreset.values.map((p) => p.label), [
+        'Original',
+        'Wide',
+        'Square',
+      ]);
+    });
+
     test('presets: the biggest centred box of that shape', () {
       // A 4:3 landscape photo.
       const aspect = 4 / 3;
@@ -71,7 +80,7 @@ void main() {
       expect(square.bottom - square.top, 1);
       expect(square.left, closeTo(0.125, 1e-9));
 
-      final wide = fitPreset(CropPreset.sixteenNine.ratio, aspect);
+      final wide = fitPreset(CropPreset.wide.ratio, aspect);
       expect(wide.right - wide.left, 1);
       expect((wide.bottom - wide.top) * 3 / 4, closeTo(9 / 16 * 1, 1e-9));
       // The pixel shape is the asked one: (w * 4) / (h * 3) = 16 / 9.
@@ -79,11 +88,6 @@ void main() {
         (wide.right - wide.left) * 4 / ((wide.bottom - wide.top) * 3),
         closeTo(16 / 9, 1e-9),
       );
-
-      // 4:5 on a landscape photo is limited by the height.
-      final portrait = fitPreset(CropPreset.fourFive.ratio, aspect);
-      expect(portrait.bottom - portrait.top, 1);
-      expect((portrait.right - portrait.left) * 4 / 3, closeTo(4 / 5, 1e-9));
 
       expect(fitPreset(CropPreset.original.ratio, aspect), kFullCrop);
     });
@@ -139,13 +143,102 @@ void main() {
       );
     });
 
-    test('rotated() turns once and starts the crop over', () {
-      const e = PhotoEdit(quarterTurns: 3, left: 0.1, right: 0.9);
-      final next = e.rotated();
+    test('dragEdge moves only the dragged edge', () {
+      final b = dragEdge(kFullCrop, CropEdge.left, 0.2);
+      expect(b.left, 0.2);
+      expect(b.right, closeTo(1, 1e-9));
+      expect(b.top, closeTo(0, 1e-9));
+      expect(b.bottom, closeTo(1, 1e-9));
+      final t = dragEdge(kFullCrop, CropEdge.bottom, -0.3);
+      expect(t.bottom, closeTo(0.7, 1e-9));
+      expect((t.left, t.top), (0.0, 0.0));
+      expect(t.right, closeTo(1, 1e-9));
+    });
+
+    test('dragEdge past the opposite edge stops kMinCropSide from it', () {
+      const box = (left: 0.2, top: 0.2, right: 0.8, bottom: 0.8);
+      final l = dragEdge(box, CropEdge.left, 5);
+      expect(l.left, closeTo(0.8 - kMinCropSide, 1e-9));
+      expect(l.right, closeTo(0.8, 1e-9));
+      final r = dragEdge(box, CropEdge.right, -5);
+      expect(r.right, closeTo(0.2 + kMinCropSide, 1e-9));
+      final t = dragEdge(box, CropEdge.top, 5);
+      expect(t.top, closeTo(0.8 - kMinCropSide, 1e-9));
+      final b = dragEdge(box, CropEdge.bottom, -5);
+      expect(b.bottom, closeTo(0.2 + kMinCropSide, 1e-9));
+    });
+
+    test('dragEdge with a ratio keeps the shape, centred across', () {
+      final b = dragEdge(
+        kFullCrop,
+        CropEdge.right,
+        -0.4,
+        ratio: 1,
+        photoAspect: 1,
+      );
+      expect(b.left, 0);
+      expect(b.right - b.left, closeTo(0.6, 1e-9));
+      expect(b.bottom - b.top, closeTo(0.6, 1e-9));
+      expect(b.top, closeTo(0.2, 1e-9));
+      expect(b.bottom, closeTo(0.8, 1e-9));
+    });
+
+    test('dragEdge: extreme drags stay inside, the ratio holds', () {
+      const boxes = [
+        (left: 0.2, top: 0.2, right: 0.8, bottom: 0.8),
+        (left: 0.0, top: 0.0, right: 0.3, bottom: 0.3),
+        (left: 0.6, top: 0.7, right: 1.0, bottom: 1.0),
+      ];
+      for (final box in boxes) {
+        for (final edge in CropEdge.values) {
+          for (final d in [-3.0, -0.3, 0.0, 0.3, 3.0]) {
+            _expectInside(dragEdge(box, edge, d));
+            final locked = dragEdge(
+              box,
+              edge,
+              d,
+              ratio: 16 / 9,
+              photoAspect: 4 / 3,
+            );
+            _expectInside(locked);
+            expect(
+              (locked.right - locked.left) *
+                  4 /
+                  ((locked.bottom - locked.top) * 3),
+              closeTo(16 / 9, 1e-9),
+              reason: '$box $edge $d',
+            );
+          }
+        }
+      }
+    });
+
+    test('rotatedLeft() turns anticlockwise and starts the crop over', () {
+      expect(const PhotoEdit(quarterTurns: 0).rotatedLeft().quarterTurns, 3);
+      var e = const PhotoEdit(quarterTurns: 1, left: 0.1, right: 0.9);
+      final next = e.rotatedLeft();
       expect(next.quarterTurns, 0);
       expect(next.hasCrop, isFalse);
+      e = PhotoEdit.none;
+      for (var i = 0; i < 4; i++) {
+        e = e.rotatedLeft();
+      }
+      expect(e.quarterTurns, 0);
       expect(PhotoEdit.none.isIdentity, isTrue);
       expect(const PhotoEdit(quarterTurns: 1).isIdentity, isFalse);
+    });
+
+    test('rotatedLeft() carries stickers to the turned photo', () {
+      final e = PhotoEdit.none.withLook(
+        stickers: [
+          (shape: StickerShape.star, x: 0.9, y: 0.1, size: 0.2, angle: 0),
+        ],
+      );
+      final s = e.rotatedLeft().stickers.single;
+      expect(s.x, closeTo(0.1, 1e-9));
+      expect(s.y, closeTo(0.1, 1e-9));
+      expect(s.angle, closeTo(-math.pi / 2, 1e-9));
+      expect(s.size, 0.2);
     });
   });
 
@@ -185,16 +278,16 @@ void main() {
       final output = processImageSync(
         _redBlue(100, 60),
         ImagePurpose.post,
-        edit: edit.rotated(),
+        edit: edit.rotatedLeft(),
       );
       for (final bytes in [output.fullBytes, output.thumbBytes]) {
         final image = img.decodeJpg(bytes)!;
         expect((image.width, image.height), (60, 100));
-        final redacted = image.getPixel(42, 16);
+        final redacted = image.getPixel(16, 82);
         expect(redacted.r, lessThan(10));
-        final filtered = image.getPixel(40, 45);
+        final filtered = image.getPixel(45, 60);
         expect(filtered.r, closeTo(filtered.b, 3));
-        final sticker = image.getPixel(30, 75);
+        final sticker = image.getPixel(30, 25);
         expect(sticker.r, greaterThan(220));
         expect(sticker.b, lessThan(120));
       }

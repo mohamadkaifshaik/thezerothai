@@ -173,7 +173,7 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
 
   void _rotate() {
     setState(() {
-      _edit = _edit.rotated();
+      _edit = _edit.rotatedLeft();
       _preset = CropPreset.original;
     });
   }
