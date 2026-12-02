@@ -97,7 +97,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/icon.png
-    - assets/branding/auth-icon.png
   fonts:
     - family: Inter
       fonts:
