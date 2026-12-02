@@ -256,6 +256,7 @@ jobs:
         run: |
           bash ../scripts/promotion/mobile-billing-defines.sh android > "$RUNNER_TEMP/billing.json"
           flutter build appbundle --build-name="${RELEASE_TAG#v}" --build-number="$GITHUB_RUN_NUMBER" --dart-define-from-file="$RUNNER_TEMP/billing.json" --release \
+            --obfuscate --split-debug-info=build/app/outputs/symbols \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
@@ -288,6 +289,14 @@ jobs:
           path: app/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-debug-symbols
+          path: app/build/app/outputs/symbols
+          if-no-files-found: error
+          retention-days: 30
           overwrite: true
 
   sign-android:

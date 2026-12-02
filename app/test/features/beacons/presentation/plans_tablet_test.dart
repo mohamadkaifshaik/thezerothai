@@ -62,7 +62,7 @@ void main() {
           await rig.pump(tester, width: width, flags: flags);
 
           final tablet =
-              mode == 'ui_shell + ui_tablet' &&
+              mode.startsWith('ui_shell') &&
               width >= AppBreakpoints.mobile &&
               width < AppBreakpoints.tablet;
           final bandB = tablet && width >= AppBreakpoints.expanded;

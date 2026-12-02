@@ -115,7 +115,7 @@ const Map<String, Map<String, int>> _vaultDebugHookDeclarations = {
 /// only if it prints no secret. Bodies show ids, counts, step or status names,
 /// never keys, state, content or ciphertext.
 const Map<String, Map<String, String>> _allowedToStrings = {
-  'lib/core/vault/secure_vault.dart': {
+  'lib/core/vault/vault_models.dart': {
     'StoredMessage': "=> 'StoredMessage(\$conversationId, \$messageId)';",
     'OutboxItem': "=> 'OutboxItem(\$idempotencyKey)';",
     'GroupRecord': "=> 'GroupRecord(\$conversationId)';",
@@ -1079,7 +1079,7 @@ void main() {
       expect(
         d['StoredMessage'],
         isNot(
-          _allowedToStrings['lib/core/vault/secure_vault.dart']!['StoredMessage'],
+          _allowedToStrings['lib/core/vault/vault_models.dart']!['StoredMessage'],
         ),
       );
     });

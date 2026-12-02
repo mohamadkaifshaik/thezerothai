@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../data/image_picker_service.dart';
 import '../../domain/image_preflight.dart';
 import '../../domain/photo_edit.dart';
@@ -194,7 +195,7 @@ class _MarkupEditorState extends State<_MarkupEditor> {
 
   Future<void> _enterText() async {
     var text = _text ?? '';
-    final result = await showDialog<String>(
+    final result = await showAppMaterialDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add text'),

@@ -719,7 +719,6 @@ void main() {
     }
 
     for (final (width, flags) in <(double, Set<String>)>[
-      (839, {kFeatureUiShell}),
       (1024, {kFeatureUiTablet}),
       (1024, <String>{}),
     ]) {
@@ -737,7 +736,6 @@ void main() {
       (599, _Pane.primary, _tabletFlags),
       (1200, _Pane.primary, _tabletFlags),
       (1440, _Pane.root, _tabletFlags),
-      (1024, _Pane.primary, {kFeatureUiShell}),
       (839, _Pane.root, {kFeatureUiTablet}),
     ]) {
       testWidgets('${width.toInt()} ${pane.name} with $flags: the form '

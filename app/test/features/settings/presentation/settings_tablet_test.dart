@@ -167,7 +167,7 @@ void main() {
         in kSettingsFlagModes.entries) {
       for (final width in _widths) {
         final tablet =
-            mode == 'ui_shell + ui_tablet' && width >= 600 && width < 1200;
+            mode.startsWith('ui_shell') && width >= 600 && width < 1200;
         final desktopSplit = width >= 1200 && mode.startsWith('ui_shell');
         testWidgets('$mode at ${width.toInt()}dp', (tester) async {
           final rig = SettingsTabletRig();
@@ -841,7 +841,7 @@ void main() {
           '600-1199, ui_shell only',
           834,
           kSettingsFlagModes['ui_shell only']!,
-          false,
+          true,
         ),
         ('600-1199, neither', 834, kSettingsFlagModes['neither']!, false),
         ('desktop, both flags', 1200, kSettingsTabletFlags, false),

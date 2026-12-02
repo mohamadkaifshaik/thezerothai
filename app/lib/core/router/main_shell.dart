@@ -403,10 +403,7 @@ class MainShell extends StatelessWidget {
     // Either off keeps today's 600-1199dp layout; phones and desktop never
     // change with it.
     final width = MediaQuery.sizeOf(context).width;
-    final tabletLayout =
-        newShell &&
-        isFeatureEnabled(context, kFeatureUiTablet) &&
-        ShellBand.of(width).isTablet;
+    final tabletLayout = newShell && ShellBand.of(width).isTablet;
     // More's own rows: the shell entries and Articles (`posts`).
     final moreHasOwnRows =
         shellEntries.isNotEmpty || isFeatureEnabled(context, kFeaturePosts);
@@ -623,9 +620,7 @@ class MainShell extends StatelessWidget {
         redesignedRail: newShell,
         // Both flags at any width: from 1200dp the desktop composition is
         // unchanged, but modals and snack bars centre on its column (D1).
-        layout: newShell && isFeatureEnabled(context, kFeatureUiTablet)
-            ? ShellLayout.tablet
-            : ShellLayout.legacy,
+        layout: newShell ? ShellLayout.tablet : ShellLayout.legacy,
         moreHasOwnRows: moreHasOwnRows,
         // A short tablet rail folds Lists, Communities, History and Profile
         // into More: they head its menu and open as from the rail.
@@ -744,6 +739,8 @@ class MainShell extends StatelessWidget {
               if (newShell && isFollowSuggestionsEnabled(context))
                 const WhoToFollowCard(
                   title: 'You might like',
+                  homeReferenceStyle: true,
+                  allowExpand: true,
                   margin: EdgeInsets.only(bottom: AppSpacing.md),
                 ),
               // The desktop mocks' "Plans near you" (Explore, Post detail, My

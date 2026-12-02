@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../shared/format/error_message_mapper.dart';
 
 /// Friendly, typed text for a failed Pin or Unpin (never the raw server
 /// message). One wording for every refusal of the pin itself: the server
@@ -9,18 +9,20 @@ String pinErrorMessage(AppException error) {
   return switch (error) {
     ValidationException() => "This post can't be pinned.",
     FeatureDisabledException() => "Pinning isn't available right now.",
-    final RateLimitedException e => rateLimitedMessage(e),
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now, so profile changes are '
+    _ => commonActionErrorMessage(
+      error,
+      degradedMessage:
+          'Dzeroth is in a limited mode right now, so profile changes are '
           'paused. Please try again shortly.',
-    NetworkException() =>
-      'No connection. Your pinned post was not changed; check your network '
+      networkMessage:
+          'No connection. Your pinned post was not changed; check your network '
           'and try again.',
-    EmailNotVerifiedException() =>
-      'Please verify your email address to change your profile.',
-    AccountRestrictedException() => "This account can't be changed right now.",
-    UnauthenticatedException() => 'Your session expired. Please sign in again.',
-    _ => "Couldn't update your pinned post. Please try again.",
+      emailNotVerifiedMessage:
+          'Please verify your email address to change your profile.',
+      accountRestrictedMessage: "This account can't be changed right now.",
+      unauthenticatedMessage: 'Your session expired. Please sign in again.',
+      fallback: "Couldn't update your pinned post. Please try again.",
+    ),
   };
 }
 

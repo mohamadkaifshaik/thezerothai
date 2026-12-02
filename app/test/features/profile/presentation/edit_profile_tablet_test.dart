@@ -21,8 +21,7 @@ import '../../../support/tablet_modal_harness.dart'
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
-bool _tabletFlags(Set<String> flags) =>
-    flags.contains(kFeatureUiShell) && flags.contains(kFeatureUiTablet);
+bool _tabletFlags(Set<String> flags) => flags.contains(kFeatureUiShell);
 
 bool _bandB(double w) =>
     w >= AppBreakpoints.expanded && w < AppBreakpoints.tablet;

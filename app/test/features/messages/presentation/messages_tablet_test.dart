@@ -68,7 +68,7 @@ void main() {
         in kMessagesFlagModes.entries) {
       for (final width in widths) {
         final paned =
-            mode == 'ui_shell + ui_tablet' && width >= 840 && width < 1200;
+            mode.startsWith('ui_shell') && width >= 840 && width < 1200;
         testWidgets('$mode at ${width.toInt()}: '
             '${paned ? 'list pane + placeholder' : 'the list page'}', (
           tester,

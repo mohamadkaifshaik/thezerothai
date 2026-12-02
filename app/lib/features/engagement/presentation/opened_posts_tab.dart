@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../posts/data/posts_repository.dart';
 import '../data/post_history_repository.dart';
@@ -54,7 +55,7 @@ class OpenedPostsTab extends StatelessWidget {
 }
 
 Future<bool> confirmClearPostHistory(BuildContext context) async =>
-    await showDialog<bool>(
+    await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Clear history?'),

@@ -80,13 +80,9 @@ class _Tombstone extends StatelessWidget {
 
 /// "Replying to @handle" above a post, aligned with the content column.
 class _ReplyingTo extends StatelessWidget {
-  const _ReplyingTo({required this.handle, this.indented = true});
+  const _ReplyingTo({required this.handle});
 
   final String handle;
-
-  /// Under the body column (a row with a thread rail); false: under the
-  /// avatar circle's left edge, where an un-railed card's body starts.
-  final bool indented;
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +91,7 @@ class _ReplyingTo extends StatelessWidget {
     return Padding(
       // Where the post body starts (the card's gutter, avatar column and gap).
       padding: EdgeInsetsDirectional.fromSTEB(
-        gutter + (indented ? kPostBodyStart : kPostAvatarInset),
+        gutter + kPostBodyStart,
         AppSpacing.sm,
         gutter,
         0,

@@ -136,19 +136,22 @@ void main() {
     },
   );
 
-  testWidgets('Post your reply opens the reply view for the last post', (
+  testWidgets('docked bottom reply composer sits below the scroll view', (
     tester,
   ) async {
     await _open(tester);
     final box = find.text('Post your reply');
     expect(box, findsOneWidget);
     expect(
+      find.ancestor(of: box, matching: find.byType(CustomScrollView)),
+      findsNothing,
+    );
+    expect(
       tester.getRect(box).top,
       greaterThan(tester.getRect(_card(2)).bottom),
     );
-    await tester.tap(box);
-    await tester.pumpAndSettle();
-    expect(find.text('Reply target ${postId(2)}'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
+    expect(find.text('Newest'), findsOneWidget);
   });
 
   testWidgets('Replies count, Replying to, On: line and the Author tag', (
@@ -207,10 +210,27 @@ void main() {
       ),
       const Size.square(40),
     );
-    expect(find.byKey(const ValueKey('nested-rail')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('reply-${postId(13)}')),
+        matching: find.byKey(const ValueKey('nested-rail')),
+      ),
+      findsOneWidget,
+    );
     // The second reply to 11 is folded.
     expect(find.text('Longer for us.'), findsNothing);
     final more = find.text('Show 1 more reply');
+    await tester.scrollUntilVisible(
+      more,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     expect(more, findsOneWidget);
     await tester.tap(more);
     await tester.pumpAndSettle();
@@ -222,6 +242,17 @@ void main() {
     tester,
   ) async {
     await _open(tester);
+    await tester.scrollUntilVisible(
+      find.text('How long did the migration take?'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: _card(11),
@@ -238,15 +269,31 @@ void main() {
     final rig = ThreadShellRig(thread: _thread());
     rig.replyResult = _reply(
       20,
-      to: 2,
-      toHandle: kThreadAuthor.handle,
+      to: 11,
+      toHandle: 'kiranm',
       text: 'Saving this thread.',
       userId: 'uid-1',
       handle: 'me',
       name: 'You',
     );
     await rig.pump(tester, open: postId(2));
-    await tester.tap(find.text('Post your reply'));
+    await tester.scrollUntilVisible(
+      find.text('How long did the migration take?'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: _card(11),
+        matching: find.bySemanticsLabel(RegExp('Reply')),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Send reply'));
     await tester.pumpAndSettle();
@@ -254,12 +301,6 @@ void main() {
     expect(find.text('Sent'), findsOneWidget);
     final mine = find.text('Saving this thread.');
     expect(mine, findsOneWidget);
-    expect(
-      tester.getRect(mine).top,
-      lessThan(
-        tester.getRect(find.text('How long did the migration take?')).top,
-      ),
-    );
     final tint = find.ancestor(
       of: mine,
       matching: find.byWidgetPredicate(

@@ -1,19 +1,11 @@
 import '../../../core/network/app_exception.dart';
+import '../../../shared/format/error_message_mapper.dart';
 
 /// Text of the non-blocking banner a feed shows over its cached posts when a
 /// refresh or page load failed. Branches on the exception type, never
 /// on its text; never auto-retried by the UI.
-String timelineNoticeMessage(AppException error) {
-  return switch (error) {
-    final RateLimitedException e when e.isDaily =>
-      "You've reached today's refresh limit. Showing saved posts; it resets "
-          'later today.',
-    RateLimitedException() =>
-      "You're refreshing too fast. Showing saved posts for a moment.",
-    DegradedModeException() =>
-      'Dzeroth is in a limited mode right now. Showing saved posts.',
-    NetworkException() => "You're offline. Showing saved posts.",
-    FeatureDisabledException() => "Posts aren't available right now.",
-    _ => "Couldn't refresh. Showing saved posts.",
-  };
-}
+String timelineNoticeMessage(AppException error) => cachedFeedNoticeMessage(
+  error,
+  noun: 'posts',
+  featureDisabledMessage: "Posts aren't available right now.",
+);

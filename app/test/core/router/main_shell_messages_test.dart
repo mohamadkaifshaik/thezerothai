@@ -4,7 +4,7 @@ import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/app_nav_destination.dart';
+import 'package:dzeroth/core/widgets/app_nav_rail.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -320,16 +320,22 @@ void main() {
     });
 
     group('on the rail (tablet and desktop)', () {
+      Finder railFinder(Size size) => size.width >= AppBreakpoints.desktop
+          ? find.byType(NavigationRail)
+          : find.byType(AppNavRail);
+
       /// What the rail item for Messages says aloud (the icon's badge, then
       /// the label: the same shape as the Notifications item).
-      String railSpoken(WidgetTester tester) => tester
-          .getSemantics(
-            find.descendant(
-              of: find.byType(NavigationRail),
-              matching: find.text('Messages'),
-            ),
-          )
-          .label;
+      String railSpoken(WidgetTester tester, {Size size = const Size(1200, 900)}) {
+        final rail = railFinder(size);
+        final item = size.width >= AppBreakpoints.desktop
+            ? find.descendant(of: rail, matching: find.text('Messages'))
+            : find.descendant(
+                of: rail,
+                matching: find.bySemanticsLabel(RegExp('Messages')),
+              );
+        return tester.getSemantics(item).label;
+      }
 
       for (final size in const [Size(800, 900), Size(1200, 900)]) {
         testWidgets('speaks the count at ${size.width.toInt()}dp', (
@@ -342,12 +348,12 @@ void main() {
 
           expect(
             find.descendant(
-              of: find.byType(NavigationRail),
+              of: railFinder(size),
               matching: find.text('3'),
             ),
             findsOneWidget,
           );
-          final spoken = railSpoken(tester);
+          final spoken = railSpoken(tester, size: size);
           expect(spoken, contains('3 unread conversations'));
           expect(spoken, contains('Messages'));
           handle.dispose();

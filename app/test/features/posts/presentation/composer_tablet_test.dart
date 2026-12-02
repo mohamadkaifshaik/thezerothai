@@ -107,7 +107,7 @@ void main() {
         1200,
       ]) {
         final tablet =
-            mode == 'ui_shell + ui_tablet' && width >= 600 && width < 1200;
+            mode.startsWith('ui_shell') && width >= 600 && width < 1200;
         final desktop = width >= 1200;
         testWidgets('$mode at ${width.toInt()}: '
             '${tablet
@@ -172,7 +172,7 @@ void main() {
         1199,
         1200,
       ]) {
-        final tabletMode = mode == 'ui_shell + ui_tablet';
+        final tabletMode = mode.startsWith('ui_shell');
         final tablet = tabletMode && width >= 600 && width < 1200;
         final legacy = !tablet && width >= 700;
         testWidgets(
@@ -594,7 +594,6 @@ void main() {
     }
 
     for (final (mode, flags) in [
-      ('ui_shell only', kComposerFlagModes['ui_shell only']!),
       ('neither', kComposerFlagModes['neither']!),
     ]) {
       testWidgets('$mode at 834: Escape does nothing', (tester) async {

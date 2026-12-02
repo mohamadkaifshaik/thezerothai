@@ -196,7 +196,7 @@ void main() {
         1200,
         1440,
       ]) {
-        final tabletMode = mode == 'ui_shell + ui_tablet';
+        final tabletMode = mode.startsWith('ui_shell');
         final tablet = tabletMode && width >= 600 && width < 1200;
         final wide = tablet ? width >= 840 : width >= 1000;
         final paneWidth = tablet ? math.min(380.0, width * .4) : 380.0;

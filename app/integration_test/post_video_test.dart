@@ -2,14 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:dzeroth/features/media/data/platform_video_transcoder.dart';
 import 'package:dzeroth/features/media/data/video_source.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:dzeroth/shared/widgets/post/post_video.dart';
-import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -99,26 +98,12 @@ void main() {
     (tester) async {
       late final List<int> bytes;
       await withVideoPreview(base64Decode(_webm), (path) async {
-        // The Redmi hardware decoder rejects the 64 × 48 transcode fixture.
         final output = '$path.playback.mp4';
-        final session = await FFmpegKit.executeWithArguments([
-          '-i',
-          path,
-          '-vf',
-          'scale=320:240',
-          '-c:v',
-          'libopenh264',
-          '-pix_fmt',
-          'yuv420p',
-          '-movflags',
-          '+faststart',
-          output,
-        ]);
-        final encoded = ReturnCode.isSuccess(await session.getReturnCode());
-        expect(
-          encoded,
-          isTrue,
-          reason: encoded ? null : await session.getOutput(),
+        await MethodChannelVideoTranscoder().transcode(
+          inputPath: path,
+          outputPath: output,
+          edit: const ClipEdit(),
+          cancellation: ProcessingCancellation(),
         );
         bytes = await File(output).readAsBytes();
       });

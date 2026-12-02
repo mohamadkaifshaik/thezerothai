@@ -5,15 +5,15 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_full/ffprobe_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_session.dart';
-import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../domain/processing_cancellation.dart';
 import '../domain/video_edit.dart';
+import '../domain/video_transcoder.dart';
+import 'platform_video_transcoder.dart';
 import 'video_conversion.dart';
+
+final VideoTranscoder _defaultTranscoder = MethodChannelVideoTranscoder();
 
 Future<ConvertedClip> convertClip(
   XFile file,
@@ -21,11 +21,12 @@ Future<ConvertedClip> convertClip(
   ClipEdit edit = const ClipEdit(),
   List<VideoLayer> layers = const [],
   Duration? coverAt,
+  VideoTranscoder? transcoder,
 }) async {
+  final engine = transcoder ?? _defaultTranscoder;
   final directory = await Directory.systemTemp.createTemp('post-video-');
   final video = File('${directory.path}/post.mp4');
   final poster = File('${directory.path}/poster.jpg');
-  final metadata = File('${directory.path}/metadata.json');
   try {
     var input = file.path;
     // Some document providers return the bytes without a readable local path.
@@ -34,37 +35,48 @@ Future<ConvertedClip> convertClip(
       await file.saveTo(input);
     }
     cancellation.throwIfCancelled();
-    final artwork = [
+    final overlays = <VideoOverlaySpec>[
       for (final (index, layer) in layers.indexed)
-        (
+        VideoOverlaySpec(
           path: (await File(
             '${directory.path}/overlay-$index.png',
           ).writeAsBytes(layer.png)).path,
-          layer: layer,
+          position: layer.position,
+          start: layer.start,
+          end: layer.end,
         ),
     ];
     cancellation.throwIfCancelled();
-    final converted = await _runFFmpeg(
-      encodeClip(input, video.path, web: false, edit: edit, artwork: artwork),
-      cancellation,
+    await engine.transcode(
+      inputPath: input,
+      outputPath: video.path,
+      edit: edit,
+      overlays: overlays,
+      cancellation: cancellation,
     );
-    if (!converted) {
+    if (!await video.exists() || await video.length() == 0) {
       throw const FormatException(unreadableClip);
     }
-    final probe = await FFprobeKit.executeWithArguments(
-      probeClip(video.path, metadata.path),
-    );
-    if (!ReturnCode.isSuccess(await probe.getReturnCode())) {
-      throw const FormatException(unreadableClip);
-    }
-    final info = await metadata.readAsString();
+    cancellation.throwIfCancelled();
+    final probed = await engine.probe(video.path);
+    final info = jsonEncode({
+      'streams': [
+        {'width': probed.width, 'height': probed.height},
+      ],
+      'format': {'duration': probed.durationSeconds.toStringAsFixed(6)},
+    });
     clipDimensions(info);
     if (await video.length() > maxClipBytes) {
       throw const FormatException('Choose a video up to 96 MiB.');
     }
     var created = false;
-    for (final args in posterCandidates(video.path, poster.path, coverAt)) {
-      final ok = await _runFFmpeg(args, cancellation);
+    for (final timestamp in _posterTimestamps(coverAt)) {
+      cancellation.throwIfCancelled();
+      final ok = await engine.extractPoster(
+        inputPath: video.path,
+        outputPath: poster.path,
+        at: timestamp,
+      );
       if (ok && await poster.exists() && await poster.length() > 0) {
         created = true;
         break;
@@ -85,42 +97,34 @@ Future<ConvertedClip> convertClip(
   }
 }
 
-Future<bool> _runFFmpeg(
-  List<String> args,
-  ProcessingCancellation cancellation,
-) async {
-  cancellation.throwIfCancelled();
-  final finished = Completer<FFmpegSession>();
-  final running = await FFmpegKit.executeWithArgumentsAsync(
-    args,
-    finished.complete,
-  );
-  try {
-    final session = await cancellation.guard(finished.future);
-    return ReturnCode.isSuccess(await session.getReturnCode());
-  } on ImageProcessingCancelled {
-    final id = running.getSessionId();
-    if (id != null && !finished.isCompleted) await FFmpegKit.cancel(id);
-    await finished.future;
-    rethrow;
+Iterable<Duration> _posterTimestamps(Duration? at) sync* {
+  if (at != null && at > Duration.zero) {
+    yield at;
+    const lookBack = Duration(seconds: 1);
+    if (at > lookBack) yield at - lookBack;
   }
+  yield Duration.zero;
 }
 
 Future<List<Uint8List>> extractCaptionSegments(
   String path,
   List<VideoAudioWindow> windows,
-  ProcessingCancellation cancellation,
-) async {
+  ProcessingCancellation cancellation, {
+  VideoTranscoder? transcoder,
+}) async {
+  final engine = transcoder ?? _defaultTranscoder;
   final directory = await Directory.systemTemp.createTemp('caption-audio-');
   try {
     final chunks = <Uint8List>[];
     for (final (index, window) in windows.indexed) {
       final output = File('${directory.path}/segment-$index.ogg');
-      final ok = await _runFFmpeg(
-        encodeCaptionAudio(path, output.path, window),
-        cancellation,
+      await engine.extractCaptionAudio(
+        inputPath: path,
+        outputPath: output.path,
+        window: window,
+        cancellation: cancellation,
       );
-      if (!ok) {
+      if (!await output.exists() || await output.length() == 0) {
         throw const FormatException('Could not read audio from this video.');
       }
       chunks.add(await output.readAsBytes());

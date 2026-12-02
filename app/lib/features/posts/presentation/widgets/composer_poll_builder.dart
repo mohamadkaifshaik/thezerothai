@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/privacy_policy_link.dart'
     show launchCommunityRules;
+import '../../../../shared/widgets/primitives/app_sheet.dart';
 import '../../../../shared/widgets/primitives/character_counter.dart';
 import '../../domain/composer_draft.dart' show DraftPoll;
 import '../../domain/poll_rules.dart';
@@ -458,10 +459,12 @@ class _LengthDropdowns extends StatelessWidget {
 /// dismissed. The cubit raises anything under 5 minutes and cuts anything
 /// over 7 days, so the wheels need no cross-limits.
 Future<int?> showPollLengthSheet(BuildContext context, int initialMinutes) {
-  return showModalBottomSheet<int>(
+  return showAppSheet<int>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+    material: const MaterialSheetOptions(
+      isScrollControlled: true,
+      useSafeArea: true,
+    ),
     builder: (_) => _PollLengthSheet(initial: initialMinutes),
   );
 }

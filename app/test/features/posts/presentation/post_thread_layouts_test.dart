@@ -118,11 +118,12 @@ void main() {
         68,
       );
       expect(tester.widget<ColoredBox>(_highlight).color, AppThread.openPost);
-      // 16 gutter + 36 avatar + 12 gap + 1.5 border + 16 pill padding.
+      // Docked bottom reply composer sits outside the scroll view with Reply button.
       expect(
-        tester.getTopLeft(extend).dx - tester.getTopLeft(_card(1)).dx,
-        81.5,
+        find.ancestor(of: extend, matching: find.byType(CustomScrollView)),
+        findsNothing,
       );
+      expect(find.text('Reply'), findsOneWidget);
       for (final (label, x) in [('Bookmark', 286.0), ('Share', 330.0)]) {
         final action = find.descendant(
           of: _card(1),
@@ -132,11 +133,12 @@ void main() {
         expect(tester.getTopLeft(action).dx, x);
       }
       await _capture(tester, 'phone-self-thread-owner');
-      await tester.ensureVisible(extend);
+      await tester.tap(find.byType(TextField));
       await tester.pumpAndSettle();
-      await tester.tap(extend);
-      await tester.pumpAndSettle();
-      expect(find.text('Reply target ${postId(2)}'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
     },
   );
 
@@ -194,7 +196,10 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Reply target ${postId(1)}'), findsOneWidget);
+          expect(
+            tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+            isTrue,
+          );
         } else {
           expect(
             tester.getRect(_entry).top,

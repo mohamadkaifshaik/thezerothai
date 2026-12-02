@@ -300,9 +300,8 @@ void main() {
       });
     }
 
-    // Desktop with either flag off: the 600 card on the window, as before.
+    // Desktop with `ui_shell` off: the 600 card on the window, as before.
     for (final flags in [
-      kShellFlags,
       // `ui_tablet` without `ui_shell` (`shells` keeps the route).
       {..._tablet}..remove(kFeatureUiShell),
     ]) {
@@ -316,10 +315,14 @@ void main() {
       });
     }
 
-    testWidgets('1024 with ui_tablet off: centred on the window', (
+    testWidgets('1024 with ui_shell off: centred on the window', (
       tester,
     ) async {
-      await _open(tester, width: 1024, flags: kShellFlags);
+      await _open(
+        tester,
+        width: 1024,
+        flags: {...kShellFlags}..remove(kFeatureUiShell),
+      );
       final dialog = openDialogRect(tester);
       expect(dialog.width, 600);
       expect(dialog.center.dx, moreOrLessEquals(1024 / 2));

@@ -724,9 +724,10 @@ class PostCard extends StatelessWidget {
           compact: homeReferenceStyle || referenceLayout,
           showFollow: postDetailReferenceStyle,
           longPressOnly:
-              replyReferenceStyle ||
-              threadReferenceStyle ||
-              (communityReferenceStyle && windowWidth < AppBreakpoints.mobile),
+              (replyReferenceStyle ||
+                  threadReferenceStyle ||
+                  communityReferenceStyle) &&
+              windowWidth < AppBreakpoints.mobile,
           graphActionsEnabled: graphActionsEnabled,
           reportsEnabled: reportsEnabled,
           onDelete: onDelete,
@@ -782,7 +783,7 @@ class PostCard extends StatelessWidget {
             text: text,
             mentions: mentions,
             style: wideFocal
-                ? theme.textTheme.bodyLarge?.copyWith(
+                ? AppTextStyles.dzBodyDetail(theme).copyWith(
                     fontSize: AppFocalPost.bodySizeWide,
                     height:
                         AppFocalPost.bodyLineHeightWide /
@@ -791,7 +792,7 @@ class PostCard extends StatelessWidget {
                 : postDetailReferenceStyle && asFocal
                 ? AppTextStyles.dzBodyDetail(theme)
                 : asFocal
-                ? theme.textTheme.bodyLarge?.copyWith(
+                ? AppTextStyles.dzBodyDetail(theme).copyWith(
                     fontSize: AppFocalPost.bodySize,
                     height: AppFocalPost.bodyLineHeight / AppFocalPost.bodySize,
                   )

@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_drawer.dart'
         followRequestBadgeText,
         followRequestsEntryVisible;
 import '../../../../shared/widgets/primitives/app_badge.dart';
+import '../../../../shared/widgets/primitives/app_list_row.dart';
 import '../../../../shared/widgets/primitives/app_tile_icon.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'follow_requests_card.dart';
@@ -38,58 +39,34 @@ class FollowRequestsRow extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      label: '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
-      excludeSemantics: true,
-      onTap: () => context.go(AppRouter.followRequestsPath),
-      child: InkWell(
-        key: const ValueKey('notifications-follow-requests'),
-        onTap: () => context.go(AppRouter.followRequestsPath),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.smd,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: context.appColors.hairline),
-            ),
-          ),
-          child: Row(
-            children: [
-              const AppTileIcon(
-                icon: Icons.person_add_alt_outlined,
-                size: AppIconSize.xl,
-              ),
-              const SizedBox(width: AppSpacing.smd),
-              Expanded(
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      kFollowRequestsTitle,
-                      style: AppTextStyles.cardTitleFor(context),
-                    ),
-                    AppTintBadge(
-                      label: followRequestBadgeText(count),
-                      excludeSemantics: true,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.chevron_right,
-                size: AppIconSize.md,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
+    return KeyedSubtree(
+      key: const ValueKey('notifications-follow-requests'),
+      child: AppListRow(
+        title: kFollowRequestsTitle,
+        compactTitle: true,
+        divider: true,
+        semanticsLabel:
+            '$kFollowRequestsTitle, ${followRequestBadgeSpoken(count)}',
+        leading: const AppTileIcon(
+          icon: Icons.person_add_alt_outlined,
+          size: AppIconSize.xl,
         ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTintBadge(
+              label: followRequestBadgeText(count),
+              excludeSemantics: true,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
+              Icons.chevron_right,
+              size: AppIconSize.md,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+        onTap: () => context.go(AppRouter.followRequestsPath),
       ),
     );
   }

@@ -11,11 +11,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_choice_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_gradient_fab.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_hero_band.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_list_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_media_placeholder.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -143,42 +140,6 @@ final _pieces = <_Piece>[
     ],
   ),
   _Piece(
-    'AppChoiceChip',
-    () => _page(
-      Wrap(
-        spacing: 8,
-        children: [
-          AppChoiceChip(label: 'Everyone', selected: true, onPressed: () {}),
-          AppChoiceChip(label: 'Followers', selected: false, onPressed: () {}),
-        ],
-      ),
-    ),
-    minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
-  ),
-  _Piece(
-    'AppHeroBand',
-    () => const AppHeroBand(
-      child: Padding(
-        padding: EdgeInsets.all(8),
-        child: Text(
-          'Bengaluru builders',
-          style: TextStyle(color: AppPalette.white, fontSize: 26),
-        ),
-      ),
-    ),
-    contrastPairs: (_) => [(AppPalette.white, AppPalette.navy)],
-  ),
-  _Piece(
-    'AppHeroBand welcome rings',
-    () => const SizedBox(
-      height: 240,
-      child: AppHeroBand(
-        rings: AppHeroRings.welcome,
-        child: SizedBox(height: 200),
-      ),
-    ),
-  ),
-  _Piece(
     'AppListRow',
     () => AppListRow(
       title: 'Bengaluru builders with a rather long list name',
@@ -220,10 +181,6 @@ final _pieces = <_Piece>[
       AppRoundAction(icon: DzIcons.gear, tooltip: 'Settings', onPressed: () {}),
     ),
     minTargets: [() => find.byWidgetPredicate((w) => w is InkResponse)],
-  ),
-  _Piece(
-    'AppMediaPlaceholder',
-    () => const SizedBox(height: 200, child: AppMediaPlaceholder()),
   ),
   _Piece(
     'Every DzIcon',

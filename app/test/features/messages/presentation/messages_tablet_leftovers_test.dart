@@ -309,14 +309,16 @@ void main() {
         await done(tester);
       });
     }
-    // Desktop with `ui_tablet` off: the 600 card on the window, as before.
+    // Desktop with `ui_shell` off: the 600 card on the window, as before.
     for (final width in [1200.0, 1440.0]) {
-      testWidgets('${width.toInt()} with ui_tablet off: a 600 card centred on '
+      testWidgets('${width.toInt()} with ui_shell off: a 600 card centred on '
           'the window', (tester) async {
         final rig = await open(
           tester,
           width: width,
-          flags: {...kMessagesTabletFlags}..remove(kFeatureUiTablet),
+          flags: {...kMessagesTabletFlags}
+            ..remove(kFeatureUiShell)
+            ..remove(kFeatureUiTablet),
         );
         await openPicker(rig, tester);
         final dialog = openDialogRect(tester);
