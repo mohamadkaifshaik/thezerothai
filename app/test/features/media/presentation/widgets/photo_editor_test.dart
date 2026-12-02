@@ -2,6 +2,7 @@ import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/layer_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,6 +77,42 @@ void main() {
     expect(find.text('Discard edits?'), findsNothing);
     expect(h.closed, isTrue);
     expect(h.result, isNull);
+  });
+
+  testWidgets('two taps on Next in one frame pop once', (tester) async {
+    const initial = PhotoEdit(layers: [TextLayer('x')]);
+    final h = await openEditor(tester, initial: initial);
+    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Next'));
+    await settleEditor(tester);
+    expect(h.closed, isTrue);
+    expect(h.result!.edit.markup, isNotNull);
+    // The page under the editor is still there.
+    expect(find.text('open'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed flatten says so inside the editor and stays open', (
+    tester,
+  ) async {
+    Future<LayerImages> failing(List<EditLayer> l, {LayerImages? reuse}) =>
+        Future.error(StateError('decode failed'));
+    final session = EditorSession(
+      initialEdit: PhotoEdit.none,
+      initialAlt: '',
+      decodeImages: failing,
+    );
+    addTearDown(session.dispose);
+    await tester.runAsync(() => session.load(editorTestPhoto));
+    final h = await openShell(tester, session);
+    await tester.runAsync(
+      () => session.apply(PhotoEdit(layers: [PhotoLayer(editorTestPhoto)])),
+    );
+    await tester.pump();
+    await tapAndSettle(tester, 'Next');
+    expect(h.closed, isFalse);
+    expect(find.text("Couldn't apply the edits. Try again."), findsOneWidget);
+    expect(find.text('Edit image'), findsOneWidget);
   });
 
   group('with changes', () {

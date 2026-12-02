@@ -9,6 +9,13 @@ import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'layer_painter.dart';
 
+/// Decodes the images layers embed ([decodeLayerImages]; replaceable in
+/// tests).
+typedef LayerImagesDecoder = Future<LayerImages> Function(
+  List<EditLayer> layers, {
+  LayerImages? reuse,
+});
+
 /// The editor's state, shared by the shell and every mode: the edit being
 /// made, the alt text, and the images drawn with it (the decoded photo, the
 /// layers' embedded images and the Blur mosaic). The session owns every image
@@ -21,8 +28,12 @@ class EditorSession extends ChangeNotifier {
     required this.initialEdit,
     required this.initialAlt,
     this.preview,
+    @visibleForTesting LayerImagesDecoder decodeImages = decodeLayerImages,
   }) : edit = initialEdit,
-       alt = initialAlt;
+       alt = initialAlt,
+       _decodeImages = decodeImages;
+
+  final LayerImagesDecoder _decodeImages;
 
   final PhotoEdit initialEdit;
   final String initialAlt;
@@ -92,6 +103,9 @@ class EditorSession extends ChangeNotifier {
   /// The edit to return on Next, its layers flattened into the markup. An
   /// unchanged edit that is already flattened comes back as [initialEdit]
   /// itself, so the caller sees that nothing needs reprocessing.
+  ///
+  /// Runs after every pending decode. If an embedded image is still missing
+  /// it decodes once more, then throws rather than drop the layer.
   Future<PhotoEdit> finish() async {
     final flattened = initialEdit.layers.isEmpty || initialEdit.markup != null;
     if (edit == initialEdit && flattened) return initialEdit;
@@ -100,6 +114,12 @@ class EditorSession extends ChangeNotifier {
       final photo = this.photo;
       if (photo == null) return;
       final target = edit;
+      if (!_hasImagesFor(target)) {
+        images = await _decodeImages(target.layers, reuse: images);
+        if (!_hasImagesFor(target)) {
+          throw StateError('An embedded image could not be decoded');
+        }
+      }
       out = target.withLook(
         markup: await flattenLayers(photo, target, images),
         clearMarkup: target.layers.isEmpty,
@@ -131,7 +151,7 @@ class EditorSession extends ChangeNotifier {
     try {
       // The result always replaces [images]: the entries it did not keep
       // have been disposed.
-      images = await decodeLayerImages(target.layers, reuse: images);
+      images = await _decodeImages(target.layers, reuse: images);
     } catch (_) {
       return;
     }
@@ -156,6 +176,14 @@ class EditorSession extends ChangeNotifier {
       _mosaicFor = target;
     }
   }
+
+  bool _hasImagesFor(PhotoEdit target) => target.layers.every(
+    (layer) => switch (layer) {
+      PhotoLayer(:final bytes) => images.containsKey(bytes),
+      CollageLayer(images: final added) => added.every(images.containsKey),
+      _ => true,
+    },
+  );
 
   static bool _mosaicChanged(PhotoEdit a, PhotoEdit b) =>
       a.filter != b.filter ||

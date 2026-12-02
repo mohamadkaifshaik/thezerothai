@@ -35,34 +35,41 @@ class EditorTopBar extends StatelessWidget {
       color: EditorColors.background,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            for (final (i, widget) in leading.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              widget,
-            ],
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: EditorColors.onButton,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+        // The title stays centred on the bar whatever sits either side.
+        child: SizedBox(
+          height: 60,
+          child: NavigationToolbar(
+            centerMiddle: true,
+            middleSpacing: 12,
+            leading: leading.isEmpty
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (i, widget) in leading.indexed) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        widget,
+                      ],
+                    ],
                   ),
+            middle: Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EditorColors.onButton,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            if (label != null)
-              _Pill(label: label, onPressed: onAction)
-            else
-              // Keeps the title centred over the leading buttons.
-              SizedBox(width: leading.isEmpty ? 0 : 56),
-          ],
+            trailing: label == null
+                ? null
+                : _Pill(label: label, onPressed: onAction),
+          ),
         ),
       ),
     );
@@ -346,6 +353,12 @@ class EditorSizeSlider extends StatelessWidget {
 
   static const double _width = 36;
 
+  /// Space above and below the track (the thumb's room).
+  static const double _inset = 14;
+
+  /// The height used when the parent leaves it unbounded.
+  static const double _fallbackHeight = 240;
+
   double get _t => max <= min ? 0 : ((value - min) / (max - min)).clamp(0, 1);
 
   @override
@@ -366,9 +379,14 @@ class EditorSizeSlider extends StatelessWidget {
       onDecrease: () => onChanged(down),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final height = constraints.maxHeight;
+          final height = constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : _fallbackHeight;
+          final track = height - 2 * _inset;
           void at(double dy) {
-            final t = height <= 0 ? 0.0 : (1 - dy / height).clamp(0.0, 1.0);
+            final t = track <= 0
+                ? 0.0
+                : (1 - (dy - _inset) / track).clamp(0.0, 1.0);
             onChanged(min + t * (max - min));
           }
 
@@ -400,9 +418,8 @@ class _SliderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
-    const inset = 14.0;
-    final top = inset;
-    final bottom = size.height - inset;
+    const top = EditorSizeSlider._inset;
+    final bottom = size.height - EditorSizeSlider._inset;
     final track = Paint()..color = EditorColors.onButton.withValues(alpha: 0.5);
     if (tapered) {
       canvas.drawPath(

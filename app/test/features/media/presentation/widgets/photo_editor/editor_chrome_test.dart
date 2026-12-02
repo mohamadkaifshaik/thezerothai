@@ -64,6 +64,69 @@ void main() {
     expect(find.bySemanticsLabel('Brush size'), findsOneWidget);
   });
 
+  testWidgets('the size slider: the track ends are min and max', (
+    tester,
+  ) async {
+    var value = 5.0;
+    await pump(
+      tester,
+      SizedBox(
+        height: 240,
+        child: EditorSizeSlider(
+          value: value,
+          min: 0,
+          max: 10,
+          label: 'Brush size',
+          onChanged: (v) => value = v,
+        ),
+      ),
+    );
+    final rect = tester.getRect(find.byType(EditorSizeSlider));
+    // The painted track runs from 14 below the top to 14 above the bottom.
+    await tester.tapAt(Offset(rect.center.dx, rect.top + 14));
+    expect(value, closeTo(10, 1e-9));
+    await tester.tapAt(Offset(rect.center.dx, rect.bottom - 14));
+    expect(value, closeTo(0, 1e-9));
+    await tester.tapAt(rect.center);
+    expect(value, closeTo(5, 1e-9));
+  });
+
+  testWidgets('the size slider fits an unbounded height', (tester) async {
+    await pump(
+      tester,
+      SingleChildScrollView(
+        child: EditorSizeSlider(
+          value: 1,
+          min: 0,
+          max: 2,
+          label: 'Text size',
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(EditorSizeSlider)).height, 240);
+  });
+
+  testWidgets('the top bar centres the title without leading buttons', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      SizedBox(
+        width: 400,
+        child: EditorTopBar(
+          title: 'Alt text',
+          actionLabel: 'Done',
+          onAction: () {},
+        ),
+      ),
+    );
+    final bar = tester.getRect(find.byType(EditorTopBar));
+    final title = tester.getRect(find.text('Alt text'));
+    expect(title.center.dx, closeTo(bar.center.dx, 0.5));
+  });
+
   testWidgets('a selected round button is white with a black icon', (
     tester,
   ) async {

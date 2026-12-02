@@ -1,3 +1,4 @@
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
@@ -60,6 +61,13 @@ class _EditorShellState extends State<EditorShell> {
   EditorMode _mode = EditorMode.main;
   bool _finishing = false;
 
+  /// The open mode's onCancel: system back in a mode calls it.
+  VoidCallback? _modeCancel;
+
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  static final _log = Logger('media.photo_editor');
+
   EditorSession get _session => widget.session;
 
   void _toMain() => setState(() => _mode = EditorMode.main);
@@ -68,7 +76,7 @@ class _EditorShellState extends State<EditorShell> {
     // Next is flattening; it pops the route itself.
     if (_finishing) return;
     if (_mode != EditorMode.main) {
-      _toMain();
+      (_modeCancel ?? _toMain)();
       return;
     }
     _close();
@@ -100,16 +108,19 @@ class _EditorShellState extends State<EditorShell> {
   }
 
   Future<void> _next() async {
+    // Two taps in one frame must not finish, and pop, twice.
+    if (_finishing) return;
     setState(() => _finishing = true);
     try {
       final edit = await _session.finish();
       if (!mounted) return;
       Navigator.of(context)
           .pop(PhotoEditResult(edit: edit, altText: _session.alt));
-    } catch (_) {
+    } catch (error, stack) {
+      _log.warning('could not flatten the photo edit', error, stack);
       if (!mounted) return;
       setState(() => _finishing = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      _messenger.currentState?.showSnackBar(
         const SnackBar(content: Text("Couldn't apply the edits. Try again.")),
       );
     }
@@ -123,25 +134,38 @@ class _EditorShellState extends State<EditorShell> {
         if (didPop) return;
         _back();
       },
-      child: Material(
-        color: EditorColors.background,
-        child: ListenableBuilder(
-          listenable: _session,
-          builder: (context, _) => switch (_mode) {
-            EditorMode.altText => AltTextMode(
-              session: _session,
-              onDone: (text) {
-                _session.setAlt(text);
-                _toMain();
-              },
-              onCancel: _toMain,
-            ),
-            // The other modes arrive with their tasks.
-            _ => _main(context),
-          },
+      // Its own messenger, so the editor's messages show over it.
+      child: ScaffoldMessenger(
+        key: _messenger,
+        child: Scaffold(
+          backgroundColor: EditorColors.background,
+          resizeToAvoidBottomInset: false,
+          body: ListenableBuilder(
+            listenable: _session,
+            builder: (context, _) => _modeView(context),
+          ),
         ),
       ),
     );
+  }
+
+  Widget _modeView(BuildContext context) {
+    switch (_mode) {
+      case EditorMode.altText:
+        final cancel = _modeCancel = _toMain;
+        return AltTextMode(
+          session: _session,
+          onDone: (text) {
+            _session.setAlt(text);
+            _toMain();
+          },
+          onCancel: cancel,
+        );
+      default:
+        // The other modes arrive with their tasks.
+        _modeCancel = null;
+        return _main(context);
+    }
   }
 
   Widget _main(BuildContext context) {

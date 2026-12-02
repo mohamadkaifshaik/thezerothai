@@ -5,6 +5,7 @@ import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/photo_look.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/layer_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -140,6 +141,61 @@ void main() {
     final out = (await tester.runAsync(s.finish))!;
     expect(out.markup, isNull);
     expect(out.quarterTurns, 3);
+    s.dispose();
+  });
+
+  testWidgets('finish decodes a missing layer image once more', (tester) async {
+    var calls = 0;
+    Future<LayerImages> flaky(List<EditLayer> l, {LayerImages? reuse}) {
+      calls++;
+      // The apply's decode fails; finish's retry works.
+      if (calls == 2) return Future.error(StateError('decode failed'));
+      return decodeLayerImages(l, reuse: reuse);
+    }
+
+    final s = EditorSession(
+      initialEdit: PhotoEdit.none,
+      initialAlt: '',
+      decodeImages: flaky,
+    );
+    final added = png(10, 10);
+    await tester.runAsync(() async {
+      await s.load(png(80, 60));
+      await s.apply(PhotoEdit(layers: [PhotoLayer(added)]));
+      expect(s.images.containsKey(added), isFalse);
+      final out = await s.finish();
+      expect(out.markup, isNotNull);
+    });
+    expect(calls, 3);
+    expect(s.images.containsKey(added), isTrue);
+    s.dispose();
+  });
+
+  testWidgets('finish throws when a layer image never decodes', (tester) async {
+    var calls = 0;
+    Future<LayerImages> failing(List<EditLayer> l, {LayerImages? reuse}) {
+      calls++;
+      if (l.isEmpty) return decodeLayerImages(l, reuse: reuse);
+      return Future.error(StateError('decode failed'));
+    }
+
+    final s = EditorSession(
+      initialEdit: PhotoEdit.none,
+      initialAlt: '',
+      decodeImages: failing,
+    );
+    Object? error;
+    await tester.runAsync(() async {
+      await s.load(png(80, 60));
+      await s.apply(PhotoEdit(layers: [PhotoLayer(png(10, 10))]));
+      try {
+        await s.finish();
+      } catch (e) {
+        error = e;
+      }
+    });
+    expect(error, isA<StateError>());
+    expect(calls, 3);
     s.dispose();
   });
 

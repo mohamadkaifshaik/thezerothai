@@ -75,6 +75,30 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('tapping a GIF opens Alt text; Done saves it on the item', (
+    tester,
+  ) async {
+    source.next = imageBytes('a');
+    await cubit.pickGif();
+    await host(tester);
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(AttachmentTile)) + const Offset(56, 30),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Alt text'), findsOneWidget);
+    final id = cubit.state.items.single.id;
+    final edit = cubit.editOf(id);
+
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alt text'), findsNothing);
+    expect(cubit.state.items.single.altText, 'cat');
+    expect(cubit.editOf(id), edit);
+  });
+
   testWidgets('a rejected GIF shows the server reason, text and semantics', (
     tester,
   ) async {
