@@ -46,6 +46,10 @@ func toProtoAt(p *Post, vs ViewerSet, viewer string, now time.Time) *postsv1.Pos
 		PaidPartnership: p.PaidPartnership,
 		MadeWithAi:      p.MadeWithAI,
 		ReplyPolicy:     policyToProto(p.ReplyPolicy),
+		IsAuthorThread:  p.IsAuthorThread,
+		ThreadIndex:     p.ThreadIndex,
+		ThreadLength:    p.ThreadLength,
+		TopReplyId:      p.TopReplyID,
 	}
 	if e := p.Embedded; e != nil {
 		out.Embedded = embeddedToProto(e, now)

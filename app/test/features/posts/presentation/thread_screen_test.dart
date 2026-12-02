@@ -52,6 +52,10 @@ pb.PostView replyView(
 );
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(pb.ReplySort.REPLY_SORT_UNSPECIFIED);
+  });
+
   late MockPostsRepository posts;
   late MockGraphRepository graphRepository;
   late MockOnboardingBloc onboardingBloc;
@@ -273,7 +277,9 @@ void main() {
     expect(find.text('Show more replies'), findsNothing);
   });
 
-  testWidgets('phone sorts all pages by Newest or Top', (tester) async {
+  testWidgets('phone sorts via server without auto-draining pages', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -281,21 +287,40 @@ void main() {
     final older = replyView(2, parent: 1, conversation: 1);
     older.post.likeCount = Int64(8);
     final newer = replyView(3, parent: 1, conversation: 1);
-    stubThread(
-      (token) async => pb.GetThreadResponse(
-        focal: postView(1),
-        replies: token.isEmpty ? [older] : [newer],
-        nextPageToken: token.isEmpty ? 'n1' : '',
+    final sorts = <pb.ReplySort>[];
+    final pageTokens = <String>[];
+    when(
+      () => posts.getThread(
+        postId(1),
+        pageToken: any(named: 'pageToken'),
+        pageSize: any(named: 'pageSize'),
+        sort: any(named: 'sort'),
       ),
-    );
+    ).thenAnswer((inv) async {
+      final sort = inv.namedArguments[#sort] as pb.ReplySort;
+      final token = inv.namedArguments[#pageToken] as String;
+      sorts.add(sort);
+      pageTokens.add(token);
+      final ordered = sort == pb.ReplySort.REPLY_SORT_TOP
+          ? [older, newer]
+          : [newer, older];
+      return pb.GetThreadResponse(
+        focal: postView(1),
+        replies: ordered,
+        nextPageToken: 'n1',
+      );
+    });
 
     await open(tester);
+    // Never auto-drains subsequent pages on open.
+    expect(pageTokens, ['']);
     double top(String label) => tester.getTopLeft(find.text(label)).dy;
     expect(top('reply 3'), lessThan(top('reply 2')));
     expect(find.text('280'), findsNothing);
     await tester.tap(find.text('Newest'));
     await tester.pumpAndSettle();
     expect(find.text('Top'), findsOneWidget);
+    expect(sorts.last, pb.ReplySort.REPLY_SORT_TOP);
     expect(top('reply 2'), lessThan(top('reply 3')));
   });
 

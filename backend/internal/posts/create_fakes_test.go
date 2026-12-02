@@ -59,6 +59,13 @@ func (r *fakeRepo) Create(ctx context.Context, p CreateParams) (CreateResult, er
 	r.postsCount++
 	if p.ParentID != "" {
 		r.docs[p.ParentID].ReplyCount++
+		if p.PromoteRootThread && post.ConversationID != "" {
+			if rootDoc, ok := r.docs[post.ConversationID]; ok {
+				rootDoc.IsAuthorThread = true
+				rootDoc.ThreadIndex = 0
+				rootDoc.ThreadLength = post.ThreadIndex + 1
+			}
+		}
 	}
 	r.lastCreate = p
 	return CreateResult{Post: &post, Attempts: 1}, nil
@@ -104,6 +111,88 @@ func (r *fakeRepo) Conversation(ctx context.Context, conversationID string, afte
 	var ids []string
 	for id, p := range r.docs {
 		if p.ConversationID == conversationID && (after == nil || id > after.ID) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	if len(ids) > limit {
+		ids = ids[:limit]
+	}
+	out := make([]*Post, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, r.docs[id])
+	}
+	return out, r.conversationErr
+}
+
+// AuthorThread implements Repo for unit tests: ordered 1/N..N/N author-thread parts of one conversation.
+func (r *fakeRepo) AuthorThread(_ context.Context, conversationID string, limit int) ([]*Post, error) {
+	var out []*Post
+	for _, p := range r.docs {
+		if p.ConversationID == conversationID && p.IsAuthorThread {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ThreadIndex != out[j].ThreadIndex {
+			return out[i].ThreadIndex < out[j].ThreadIndex
+		}
+		return out[i].ID < out[j].ID
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, r.conversationErr
+}
+
+// TopLevelReplies implements Repo for unit tests: paginated top-level external replies.
+func (r *fakeRepo) TopLevelReplies(_ context.Context, conversationID string, byLikes bool, after *TopReplyPosition, limit int) ([]*Post, error) {
+	var all []*Post
+	for _, p := range r.docs {
+		if p.ConversationID == conversationID && p.IsReply && !p.IsAuthorThread && p.TopReplyID == "" {
+			all = append(all, p)
+		}
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if byLikes && all[i].LikeCount != all[j].LikeCount {
+			return all[i].LikeCount > all[j].LikeCount
+		}
+		if !all[i].CreatedAt.Equal(all[j].CreatedAt) {
+			return all[i].CreatedAt.After(all[j].CreatedAt)
+		}
+		return all[i].ID > all[j].ID
+	})
+	var out []*Post
+	for _, p := range all {
+		if after != nil {
+			if byLikes {
+				if p.LikeCount > after.LikeCount {
+					continue
+				}
+				if p.LikeCount == after.LikeCount {
+					if p.CreatedAt.After(after.CreatedAt) || (p.CreatedAt.Equal(after.CreatedAt) && p.ID >= after.ID) {
+						continue
+					}
+				}
+			} else {
+				if p.CreatedAt.After(after.CreatedAt) || (p.CreatedAt.Equal(after.CreatedAt) && p.ID >= after.ID) {
+					continue
+				}
+			}
+		}
+		out = append(out, p)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out, r.conversationErr
+}
+
+// SubReplies implements Repo for unit tests: paginated nested replies sharing topReplyId, oldest first.
+func (r *fakeRepo) SubReplies(_ context.Context, conversationID, topReplyID string, after *Position, limit int) ([]*Post, error) {
+	var ids []string
+	for id, p := range r.docs {
+		if p.ConversationID == conversationID && p.TopReplyID == topReplyID && (after == nil || id > after.ID) {
 			ids = append(ids, id)
 		}
 	}

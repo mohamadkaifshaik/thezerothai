@@ -20,18 +20,42 @@ func backfillHasMedia(ctx context.Context, b *backends, after string, dryRun boo
 	if b.backfiller == nil {
 		return errors.New("backfill-has-media: no backfiller configured")
 	}
+	return runPostsBackfill(ctx, "backfill-has-media",
+		"more posts may lack hasMedia: rerun on another day with --after %s (a rerun without --after is also correct, it only re-reads)\n",
+		b.backfiller.BackfillHasMedia, after, dryRun, out)
+}
+
+// backfillThreadFields is `opsctl backfill-thread-fields`: populates isAuthorThread, threadIndex,
+// threadLength, rootAuthorId and topReplyId on legacy post documents.
+func backfillThreadFields(ctx context.Context, b *backends, after string, dryRun bool, out io.Writer) error {
+	if b.threadBackfiller == nil {
+		return errors.New("backfill-thread-fields: no thread backfiller configured")
+	}
+	return runPostsBackfill(ctx, "backfill-thread-fields",
+		"more posts may lack thread fields: rerun on another day with --after %s\n",
+		b.threadBackfiller.BackfillThreadFields, after, dryRun, out)
+}
+
+func runPostsBackfill(
+	ctx context.Context,
+	name, cappedHint string,
+	step func(context.Context, posts.BackfillCheckpoint, posts.BackfillOptions) (posts.BackfillCheckpoint, posts.BackfillState, error),
+	after string,
+	dryRun bool,
+	out io.Writer,
+) error {
 	opts := posts.BackfillOptions{DryRun: dryRun}
 	var last posts.BackfillCheckpoint
 	var state posts.BackfillState
 	err := driveLoop(ctx, out, posts.BackfillCheckpoint{After: after},
 		func(ctx context.Context, cp posts.BackfillCheckpoint) (posts.BackfillCheckpoint, bool, error) {
-			next, st, err := b.backfiller.BackfillHasMedia(ctx, cp, opts)
+			next, st, err := step(ctx, cp, opts)
 			if err != nil {
 				return cp, false, err
 			}
 			last, state = next, st
 			return next, st != posts.BackfillMore, nil
-		}, describeBackfill, "backfill-has-media")
+		}, describeBackfill, name)
 	if err != nil {
 		return err
 	}
@@ -40,12 +64,11 @@ func backfillHasMedia(ctx context.Context, b *backends, after string, dryRun boo
 		fmt.Fprintf(out, "dry-run: scanned=%d missing=%d would_update=%d runs_needed=%d (nothing written)\n",
 			last.Scanned, last.Missing, last.Missing, runsNeeded(last.Missing))
 	case state == posts.BackfillCapped:
-		fmt.Fprintf(out, "backfill-has-media: write cap of %d reached: scanned=%d updated=%d checkpoint=%s\n"+
-			"more posts may lack hasMedia: rerun on another day with --after %s (a rerun without --after is also correct, it only re-reads)\n",
-			posts.BackfillMaxWrites, last.Scanned, last.Updated, checkpointOrDash(last.After), last.After)
+		fmt.Fprintf(out, "%s: write cap of %d reached: scanned=%d updated=%d checkpoint=%s\n"+cappedHint,
+			name, posts.BackfillMaxWrites, last.Scanned, last.Updated, checkpointOrDash(last.After), last.After)
 	default:
-		fmt.Fprintf(out, "backfill-has-media: complete: scanned=%d updated=%d checkpoint=%s\n",
-			last.Scanned, last.Updated, checkpointOrDash(last.After))
+		fmt.Fprintf(out, "%s: complete: scanned=%d updated=%d checkpoint=%s\n",
+			name, last.Scanned, last.Updated, checkpointOrDash(last.After))
 	}
 	return nil
 }

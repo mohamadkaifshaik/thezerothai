@@ -208,6 +208,17 @@ abstract final class PostService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
+  /// Paginated nested sub-replies under a single top-level external reply (top_reply_id) in a conversation,
+  /// ordered chronologically (createdAt ASC). Behind FEATURE_POSTS and FEATURE_REPLIES.
+  /// page_size: default 15, clamped to 1..30. Opaque page_token bound to caller, conversation_id, and top_reply_id.
+  static const listSubReplies = connect.Spec(
+    '/$name/ListSubReplies',
+    connect.StreamType.unary,
+    dzerothpostsv1posts.ListSubRepliesRequest.new,
+    dzerothpostsv1posts.ListSubRepliesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
   /// Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
   /// caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or
   /// percent bucket can still list and cancel what they already scheduled. Otherwise FAILED_PRECONDITION +

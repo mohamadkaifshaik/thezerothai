@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
+	"sync"
 
 	"connectrpc.com/connect"
 
@@ -27,8 +29,10 @@ import (
 
 // Thread page sizes: the first page is small; the cap is the query-limit rule (<= 50).
 const (
-	ThreadDefaultPageSize = 10
-	ThreadMaxPageSize     = 30
+	ThreadDefaultPageSize     = 10
+	ThreadMaxPageSize         = 30
+	AuthorThreadMaxParts      = 25
+	SubRepliesDefaultPageSize = 15
 )
 
 // Request-log fields for GetThread (counts only, never ids).
@@ -44,6 +48,7 @@ type ThreadInput struct {
 	PostID    string
 	PageSize  int32
 	PageToken string
+	Sort      postsv1.ReplySort
 }
 
 // Thread is the GetThread result. Parent/Root are nil when the focal post is a root, or when the context post
@@ -54,13 +59,31 @@ type Thread struct {
 	Root              *Post
 	ParentUnavailable bool
 	RootUnavailable   bool
-	Replies           []*Post
-	NextPageToken     string
+	// AuthorThread holds the ordered 1/N..N/N author-thread parts on page 1 when the conversation has an author thread.
+	AuthorThread  []*Post
+	Replies       []*Post
+	NextPageToken string
 	// ReplyPermission is the viewer hint shared by every row of the thread.
 	ReplyPermission postsv1.ReplyPermission
 	// BlockedAuthors is the caller's outgoing block set from the snapshot the service already loaded, for viewer_poll_vote_blocked on the
 	// focal post. Read-only.
 	BlockedAuthors map[string]bool
+}
+
+// SubRepliesInput is the ListSubReplies request at the domain layer.
+type SubRepliesInput struct {
+	ConversationID string
+	TopReplyID     string
+	PageSize       int32
+	PageToken      string
+}
+
+// SubRepliesPage is the ListSubReplies result.
+type SubRepliesPage struct {
+	Replies         []*Post
+	NextPageToken   string
+	ReplyPermission postsv1.ReplyPermission
+	BlockedAuthors  map[string]bool
 }
 
 // replyParent validates a reply target for CreatePost: the id shape, then the GetPost visibility rules
@@ -109,6 +132,37 @@ func threadPageSize(requested int32) int {
 
 func threadBinding(caller, focal string) string { return "thread|" + caller + "|" + focal }
 
+func threadSortBinding(caller, focal string, sort postsv1.ReplySort) string {
+	switch sort {
+	case postsv1.ReplySort_REPLY_SORT_TOP:
+		return "thread|" + caller + "|" + focal + "|top"
+	case postsv1.ReplySort_REPLY_SORT_NEWEST:
+		return "thread|" + caller + "|" + focal + "|newest"
+	default:
+		return threadBinding(caller, focal)
+	}
+}
+
+func subRepliesBinding(caller, convID, topReplyID string) string {
+	return "subreplies|" + caller + "|" + convID + "|" + topReplyID
+}
+
+func encodeTopReplyDocID(likeCount int64, id string) string {
+	return strconv.FormatInt(likeCount, 10) + ":" + id
+}
+
+func decodeTopReplyDocID(raw string) (int64, string, bool) {
+	likesStr, id, ok := strings.Cut(raw, ":")
+	if !ok || !ids.ValidPostID(id) {
+		return 0, "", false
+	}
+	likes, err := strconv.ParseInt(likesStr, 10, 64)
+	if err != nil {
+		return 0, "", false
+	}
+	return likes, id, true
+}
+
 // GetThread implements Service.
 func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInput) (_ *Thread, err error) {
 	logger.SetRequestField(ctx, fieldOp, "thread")
@@ -121,13 +175,27 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		return nil, err
 	}
 	limit := threadPageSize(in.PageSize)
+	structuredSort := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP || in.Sort == postsv1.ReplySort_REPLY_SORT_NEWEST
+	binding := threadSortBinding(callerUID, in.PostID, in.Sort)
 	var after *Position
+	var topAfter *TopReplyPosition
 	if in.PageToken != "" {
-		cur, err := cursor.DecodeAt(s.cursorKey, threadBinding(callerUID, in.PostID), in.PageToken, s.now())
+		cur, err := cursor.DecodeAt(s.cursorKey, binding, in.PageToken, s.now())
 		if err != nil || cursor.IsFirstPage(cur) {
 			return nil, apierr.Validation("page_token", "page_token is invalid or expired")
 		}
-		after = &Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}
+		switch in.Sort {
+		case postsv1.ReplySort_REPLY_SORT_TOP:
+			likes, docID, ok := decodeTopReplyDocID(cur.DocID)
+			if !ok {
+				return nil, apierr.Validation("page_token", "page_token is invalid or expired")
+			}
+			topAfter = &TopReplyPosition{LikeCount: likes, CreatedAt: cur.CreatedAt, ID: docID}
+		case postsv1.ReplySort_REPLY_SORT_NEWEST:
+			topAfter = &TopReplyPosition{CreatedAt: cur.CreatedAt, ID: cur.DocID}
+		default:
+			after = &Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}
+		}
 	}
 
 	focal, err := s.viewableResolved(ctx, callerUID, in.PostID) // a REPOST id opens the original's thread (D17)
@@ -155,22 +223,76 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 
 	out.ReplyPermission = s.threadReplyPermission(ctx, callerUID, snap, focal, out)
 
-	// The conversation page. The root is skipped by starting strictly after its position, which a Snowflake id
-	// carries (no read, and it works when the root is deleted).
-	if after == nil {
-		if t, err := snowflake.Time(root); err == nil {
-			after = &Position{CreatedAt: t, ID: root}
-		}
-	}
+	wantAuthorThread := in.PageToken == "" && (focal.IsAuthorThread || (out.Root != nil && out.Root.IsAuthorThread))
 	readAt := s.now()
-	docs, err := s.repo.Conversation(ctx, root, after, limit)
-	if err != nil {
-		return nil, logger.RedactErr(fmt.Errorf("posts: thread: conversation: %w", err), callerUID)
+	var (
+		docs       []*Post
+		authorDocs []*Post
+		replyErr   error
+		authorErr  error
+	)
+
+	if structuredSort {
+		byLikes := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			docs, replyErr = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
+		}()
+		if wantAuthorThread {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				authorDocs, authorErr = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+			}()
+		}
+		wg.Wait()
+	} else {
+		// Legacy chronological conversation page. The root is skipped by starting strictly after its position,
+		// which a Snowflake id carries (no read, and it works when the root is deleted).
+		if after == nil {
+			if t, err := snowflake.Time(root); err == nil {
+				after = &Position{CreatedAt: t, ID: root}
+			}
+		}
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			docs, replyErr = s.repo.Conversation(ctx, root, after, limit)
+		}()
+		if wantAuthorThread {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				authorDocs, authorErr = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+			}()
+		}
+		wg.Wait()
+	}
+	if replyErr != nil {
+		return nil, logger.RedactErr(fmt.Errorf("posts: thread: conversation: %w", replyErr), callerUID)
+	}
+	if authorErr != nil {
+		return nil, logger.RedactErr(fmt.Errorf("posts: thread: author thread: %w", authorErr), callerUID)
 	}
 	s.fill(docs, readAt)
+	if len(authorDocs) > 0 {
+		s.fill(authorDocs, readAt)
+	}
+
 	skip := map[string]bool{focal.ID: true, root: true, focal.ReplyToID: true}
 	var tally audienceTally
-	cands := make([]*Post, 0, len(docs))
+	authorCands := make([]*Post, 0, len(authorDocs))
+	for _, p := range authorDocs {
+		switch {
+		case p.Hidden(), communityHiddenFor(p, callerUID), !replyAllowed(snap, callerUID, p.AuthorID):
+		default:
+			authorCands = append(authorCands, p)
+		}
+	}
+	replyCands := make([]*Post, 0, len(docs))
 	for _, p := range docs {
 		if skip[p.ID] {
 			continue
@@ -184,17 +306,31 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		case !replyAllowed(snap, callerUID, p.AuthorID):
 			tally.noteBlockMute(snap, p.AuthorID)
 		default:
-			cands = append(cands, p)
+			replyCands = append(replyCands, p)
 		}
 	}
-	// Then author status (F-03): one Directory batch for the remaining reply authors (a page is at most 30 rows; the caller
-	// is never asked), so a SUSPENDED, DELETING or missing author's reply leaves the thread before the clean-up hides it. A
-	// failure fails the page. A reply carries no embed, so the author is the whole decision.
-	active, err := ResolveActiveAuthors(ctx, s.directory, callerUID, cands)
+	// One Directory batch for both author-thread and reply candidates combined.
+	combined := make([]*Post, 0, len(authorCands)+len(replyCands))
+	combined = append(combined, authorCands...)
+	combined = append(combined, replyCands...)
+	active, err := ResolveActiveAuthors(ctx, s.directory, callerUID, combined)
 	if err != nil {
 		return nil, logger.RedactErr(fmt.Errorf("posts: thread: %w", err), callerUID)
 	}
-	for _, p := range cands {
+	for _, p := range authorCands {
+		if active.Verdict(p) != AuthorShow {
+			continue
+		}
+		ok, err := s.aud.visibleAuthor(ctx, callerUID, p.AuthorID, snap)
+		if err != nil {
+			return nil, s.audienceErr(err, callerUID)
+		}
+		if !ok {
+			continue
+		}
+		out.AuthorThread = append(out.AuthorThread, p)
+	}
+	for _, p := range replyCands {
 		if active.Verdict(p) != AuthorShow {
 			tally.inactive++
 			continue
@@ -214,11 +350,112 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 	dropped := tally.total()
 	if len(docs) >= limit { // a full page always gets a next token, even when everything on it was dropped
 		last := docs[len(docs)-1]
-		out.NextPageToken = cursor.EncodeAt(s.cursorKey, threadBinding(callerUID, in.PostID),
-			cursor.Cursor{CreatedAt: last.CreatedAt, DocID: last.ID}, s.now())
+		docID := last.ID
+		if in.Sort == postsv1.ReplySort_REPLY_SORT_TOP {
+			docID = encodeTopReplyDocID(last.LikeCount, last.ID)
+		}
+		out.NextPageToken = cursor.EncodeAt(s.cursorKey, binding,
+			cursor.Cursor{CreatedAt: last.CreatedAt, DocID: docID}, s.now())
 	}
 	logger.SetRequestField(ctx, fieldThreadReturned, len(out.Replies))
 	logger.SetRequestField(ctx, fieldThreadDropped, dropped)
+	tally.note(ctx)
+	logger.SetRequestField(ctx, fieldOutcome, outcomeThread)
+	return out, nil
+}
+
+// ListSubReplies implements Service: paginated nested replies under a single top-level external reply (top_reply_id).
+func (s *service) ListSubReplies(ctx context.Context, callerUID string, in SubRepliesInput) (_ *SubRepliesPage, err error) {
+	logger.SetRequestField(ctx, fieldOp, "sub_replies")
+	defer func() {
+		if err != nil && !isPostNotFound(err) {
+			noteRejected(ctx, err)
+		}
+	}()
+	if !ids.ValidPostID(in.ConversationID) {
+		return nil, apierr.Validation("conversation_id", "conversation_id must be a 19-digit post id")
+	}
+	if !ids.ValidPostID(in.TopReplyID) {
+		return nil, apierr.Validation("top_reply_id", "top_reply_id must be a 19-digit post id")
+	}
+	limit := SubRepliesDefaultPageSize
+	if in.PageSize > 0 {
+		limit = threadPageSize(in.PageSize)
+	}
+	binding := subRepliesBinding(callerUID, in.ConversationID, in.TopReplyID)
+	var after *Position
+	if in.PageToken != "" {
+		cur, err := cursor.DecodeAt(s.cursorKey, binding, in.PageToken, s.now())
+		if err != nil || cursor.IsFirstPage(cur) {
+			return nil, apierr.Validation("page_token", "page_token is invalid or expired")
+		}
+		after = &Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}
+	}
+	topReply, err := s.viewableResolved(ctx, callerUID, in.TopReplyID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, s.notFound(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	conv := topReply.ConversationID
+	if conv == "" {
+		conv = topReply.ID
+	}
+	if conv != in.ConversationID {
+		return nil, s.notFound(ctx)
+	}
+	snap, err := s.graph.Snapshot(ctx, callerUID)
+	if err != nil {
+		return nil, logger.RedactErr(fmt.Errorf("posts: sub_replies: caller graph: %w", err), callerUID)
+	}
+	readAt := s.now()
+	docs, err := s.repo.SubReplies(ctx, in.ConversationID, in.TopReplyID, after, limit)
+	if err != nil {
+		return nil, logger.RedactErr(fmt.Errorf("posts: sub_replies: query: %w", err), callerUID)
+	}
+	s.fill(docs, readAt)
+	var tally audienceTally
+	cands := make([]*Post, 0, len(docs))
+	for _, p := range docs {
+		switch {
+		case p.Hidden():
+			tally.hidden++
+		case communityHiddenFor(p, callerUID):
+			tally.communityHidden++
+		case !replyAllowed(snap, callerUID, p.AuthorID):
+			tally.noteBlockMute(snap, p.AuthorID)
+		default:
+			cands = append(cands, p)
+		}
+	}
+	active, err := ResolveActiveAuthors(ctx, s.directory, callerUID, cands)
+	if err != nil {
+		return nil, logger.RedactErr(fmt.Errorf("posts: sub_replies: %w", err), callerUID)
+	}
+	out := &SubRepliesPage{BlockedAuthors: snap.Blocked}
+	for _, p := range cands {
+		if active.Verdict(p) != AuthorShow {
+			tally.inactive++
+			continue
+		}
+		ok, err := s.aud.visibleAuthor(ctx, callerUID, p.AuthorID, snap)
+		if err != nil {
+			return nil, s.audienceErr(err, callerUID)
+		}
+		if !ok {
+			tally.protected++
+			continue
+		}
+		out.Replies = append(out.Replies, p)
+	}
+	if len(docs) >= limit {
+		last := docs[len(docs)-1]
+		out.NextPageToken = cursor.EncodeAt(s.cursorKey, binding,
+			cursor.Cursor{CreatedAt: last.CreatedAt, DocID: last.ID}, s.now())
+	}
+	logger.SetRequestField(ctx, fieldThreadReturned, len(out.Replies))
+	logger.SetRequestField(ctx, fieldThreadDropped, tally.total())
 	tally.note(ctx)
 	logger.SetRequestField(ctx, fieldOutcome, outcomeThread)
 	return out, nil
@@ -528,16 +765,39 @@ func applyReply(p *CreateParams, parent *Post) {
 	if conv == "" {
 		conv = parent.ID
 	}
+	rootAuthor := parent.RootAuthorID
+	if rootAuthor == "" && parent.ID == conv {
+		rootAuthor = parent.AuthorID
+	}
 	p.ParentID = parent.ID
 	p.ParentReplyCount = parent.ReplyCount // the hot decision of the replyCount write (the parent is already read)
 	p.Draft.Kind, p.Draft.IsReply = KindReply, true
 	p.Draft.ReplyToID, p.Draft.ReplyToHandle = parent.ID, parent.Author.Handle
 	p.Draft.ReplyToAuthorID = parent.AuthorID // transient, for PostEvents.Created only (never persisted)
 	p.Draft.ConversationID = conv
+	p.Draft.RootAuthorID = rootAuthor
 	p.Draft.ReplyPolicy = parent.ReplyPolicy // inherited; never a user id
 	// The conversation's community is inherited like the policy (the parent is already read). Only the key is copied here; the
 	// members-only gate on the reply path comes later. A hidden root keeps it (a hide never changes conversationCommunityId).
 	p.Draft.ConversationCommunityID = parent.ConversationCommunityID
+
+	parentInAuthorThread := parent.ID == conv || parent.IsAuthorThread
+	if parentInAuthorThread && rootAuthor != "" && p.AuthorID == rootAuthor {
+		p.Draft.IsAuthorThread = true
+		p.Draft.ThreadIndex = parent.ThreadIndex + 1
+		p.Draft.TopReplyID = ""
+		p.PromoteRootThread = true
+	} else {
+		p.Draft.IsAuthorThread = false
+		p.Draft.ThreadIndex = 0
+		if parentInAuthorThread {
+			p.Draft.TopReplyID = ""
+		} else if parent.TopReplyID != "" {
+			p.Draft.TopReplyID = parent.TopReplyID
+		} else {
+			p.Draft.TopReplyID = parent.ID
+		}
+	}
 }
 
 // EmbedViewerState implements EmbedHinter (issue #152): whether the viewer blocks or mutes the author of the REPOST or

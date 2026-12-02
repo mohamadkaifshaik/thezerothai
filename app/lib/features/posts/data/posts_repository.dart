@@ -334,6 +334,7 @@ class PostsRepository {
     String postId, {
     String pageToken = '',
     int pageSize = 0,
+    pb.ReplySort sort = pb.ReplySort.REPLY_SORT_UNSPECIFIED,
   }) async {
     try {
       return await _guardedRead(
@@ -343,6 +344,7 @@ class PostsRepository {
               postId: postId,
               pageToken: pageToken,
               pageSize: pageSize,
+              sort: sort,
             ),
           ),
           requires: const [kPostsSubFeatureReplies],
@@ -353,6 +355,29 @@ class PostsRepository {
       _removed.add(postId);
       rethrow;
     }
+  }
+
+  /// Paginated nested sub-replies under a single top-level external reply
+  /// (`ListSubReplies`, FEATURE_REPLIES), ordered chronologically.
+  Future<pb.ListSubRepliesResponse> listSubReplies({
+    required String conversationId,
+    required String topReplyId,
+    String pageToken = '',
+    int pageSize = 0,
+  }) async {
+    return _guardedRead(
+      () => _gate.run(
+        () => _apiClient.posts.listSubReplies(
+          pb.ListSubRepliesRequest(
+            conversationId: conversationId,
+            topReplyId: topReplyId,
+            pageToken: pageToken,
+            pageSize: pageSize,
+          ),
+        ),
+        requires: const [kPostsSubFeatureReplies],
+      ),
+    );
   }
 
   /// Deletes the caller's post. The server answers success for an unknown

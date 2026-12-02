@@ -330,11 +330,15 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	defer cancel()
 	t, err := s.svc.GetThread(ctx, uid, ThreadInput{
 		PostID: req.Msg.GetPostId(), PageSize: req.Msg.GetPageSize(), PageToken: req.Msg.GetPageToken(),
+		Sort: req.Msg.GetSort(),
 	})
 	if err != nil {
 		return nil, err
 	}
-	page := append([]*Post{t.Focal, t.Parent, t.Root}, t.Replies...)
+	page := make([]*Post, 0, 3+len(t.AuthorThread)+len(t.Replies))
+	page = append(page, t.Focal, t.Parent, t.Root)
+	page = append(page, t.AuthorThread...)
+	page = append(page, t.Replies...)
 	vs := HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page...).WithBlockedAuthors(t.BlockedAuthors)
 	replyPerm := t.ReplyPermission
 	if perm, ok := s.communityReplyHint(ctx, uid, t.Focal, vs); ok && perm != postsv1.ReplyPermission_REPLY_PERMISSION_ALLOWED { // members only
@@ -368,8 +372,50 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	if t.Root != nil {
 		out.Root = view(t.Root)
 	}
+	for _, p := range t.AuthorThread {
+		out.AuthorThread = append(out.AuthorThread, view(p))
+	}
 	for _, p := range t.Replies {
 		out.Replies = append(out.Replies, view(p))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// ListSubReplies is behind FEATURE_POSTS and FEATURE_REPLIES; the rules are Service.ListSubReplies.
+func (s *Server) ListSubReplies(ctx context.Context, req *connect.Request[postsv1.ListSubRepliesRequest]) (*connect.Response[postsv1.ListSubRepliesResponse], error) {
+	if err := GuardFeature(ctx, s.flags); err != nil {
+		return nil, err
+	}
+	uid, _ := authn.UIDFromContext(ctx)
+	if !s.repliesEnabled(uid) {
+		logger.SetRequestField(ctx, "feature_disabled", true)
+		logger.SetRequestField(ctx, "outcome", "rejected:feature_disabled")
+		return nil, featureDisabled("replies")
+	}
+	ctx, cancel := context.WithTimeout(ctx, readDeadline)
+	defer cancel()
+	page, err := s.svc.ListSubReplies(ctx, uid, SubRepliesInput{
+		ConversationID: req.Msg.GetConversationId(),
+		TopReplyID:     req.Msg.GetTopReplyId(),
+		PageSize:       req.Msg.GetPageSize(),
+		PageToken:      req.Msg.GetPageToken(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	vs := HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page.Replies...).WithBlockedAuthors(page.BlockedAuthors)
+	out := &postsv1.ListSubRepliesResponse{NextPageToken: page.NextPageToken}
+	for _, p := range page.Replies {
+		v := ToView(p, vs, uid)
+		if h, ok := s.svc.(EmbedHinter); ok {
+			ApplyEmbedState(v, h.EmbedViewerState(ctx, uid, p))
+		}
+		if h, ok := s.svc.(VisibilityHinter); ok {
+			protected, known := h.ProtectedStatus(ctx, uid, p)
+			ApplyWireVisibility(v, protected)
+			ApplyPublicViews(v, p, protected, known)
+		}
+		out.Replies = append(out.Replies, v)
 	}
 	return connect.NewResponse(out), nil
 }

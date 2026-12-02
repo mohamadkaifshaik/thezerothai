@@ -91,6 +91,9 @@ type CreateParams struct {
 	// Community, when set, runs the gate inside the transaction (member doc fresh, the per-community daily cap). Nil for
 	// every other post.
 	Community *CommunityPost
+	// PromoteRootThread is true when this reply extends the root author's contiguous self-thread (2/N..N/N) and the
+	// conversation root must be updated in the same transaction (isAuthorThread=true, threadIndex=0, threadLength=N).
+	PromoteRootThread bool
 }
 
 // CommunityPost is the in-transaction half of a community post: the gate. The label and the conversation community are
@@ -313,9 +316,29 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 	// The author's own reply or quote on a hot parent also marks the shard (selfReplyCount / selfQuoteCount), so the
 	// fold counts it in replyCount / quoteCount but leaves it out of the stat.
 	if p.ParentID != "" {
-		committed = r.stageChildCounter(b, p.ParentID, replyCountField, p.ParentReplyCount, p.Draft.ReplyToAuthorID == p.AuthorID)
-		if !r.Hot(p.ParentReplyCount) {
+		// When extending an author thread directly on the root post (cold path), merge the root promotion fields into
+		// the parent's single Update so Firestore never sees two writes to the same document in one transaction.
+		sameRootCold := p.PromoteRootThread && p.ParentID == post.ConversationID && !r.Hot(p.ParentReplyCount)
+		if sameRootCold {
+			b.Update(r.ref(p.ParentID), []firestore.Update{
+				{FieldPath: replyCountField, Value: firestore.Increment(1)},
+				{Path: "isAuthorThread", Value: true},
+				{Path: "threadIndex", Value: int32(0)},
+				{Path: "threadLength", Value: post.ThreadIndex + 1},
+			})
 			r.stageEngagementStat(b, p.Draft.ReplyToAuthorID, p.AuthorID, 1)
+		} else {
+			committed = r.stageChildCounter(b, p.ParentID, replyCountField, p.ParentReplyCount, p.Draft.ReplyToAuthorID == p.AuthorID)
+			if !r.Hot(p.ParentReplyCount) {
+				r.stageEngagementStat(b, p.Draft.ReplyToAuthorID, p.AuthorID, 1)
+			}
+			if p.PromoteRootThread && post.ConversationID != "" {
+				b.Update(r.ref(post.ConversationID), []firestore.Update{
+					{Path: "isAuthorThread", Value: true},
+					{Path: "threadIndex", Value: int32(0)},
+					{Path: "threadLength", Value: post.ThreadIndex + 1},
+				})
+			}
 		}
 	}
 	if p.QuoteID != "" {

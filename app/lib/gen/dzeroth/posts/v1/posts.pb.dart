@@ -570,6 +570,10 @@ class Post extends $pb.GeneratedMessage {
     BeaconPreview? beacon,
     $fixnum.Int64? shareCount,
     $fixnum.Int64? viewCount,
+    $core.bool? isAuthorThread,
+    $core.int? threadIndex,
+    $core.int? threadLength,
+    $core.String? topReplyId,
   }) {
     final result = Post._();
     if (postId != null) result.postId = postId;
@@ -598,6 +602,10 @@ class Post extends $pb.GeneratedMessage {
     if (beacon != null) result.beacon = beacon;
     if (shareCount != null) result.shareCount = shareCount;
     if (viewCount != null) result.viewCount = viewCount;
+    if (isAuthorThread != null) result.isAuthorThread = isAuthorThread;
+    if (threadIndex != null) result.threadIndex = threadIndex;
+    if (threadLength != null) result.threadLength = threadLength;
+    if (topReplyId != null) result.topReplyId = topReplyId;
     return result;
   }
 
@@ -653,6 +661,10 @@ class Post extends $pb.GeneratedMessage {
         subBuilder: BeaconPreview.$_createMessage)
     ..aInt64(25, _omitFieldNames ? '' : 'shareCount')
     ..aInt64(26, _omitFieldNames ? '' : 'viewCount')
+    ..aOB(27, _omitFieldNames ? '' : 'isAuthorThread')
+    ..aI(28, _omitFieldNames ? '' : 'threadIndex')
+    ..aI(29, _omitFieldNames ? '' : 'threadLength')
+    ..aOS(30, _omitFieldNames ? '' : 'topReplyId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -940,6 +952,47 @@ class Post extends $pb.GeneratedMessage {
   $core.bool hasViewCount() => $_has(25);
   @$pb.TagNumber(26)
   void clearViewCount() => $_clearField(26);
+
+  /// True for the root post (1/N) and every contiguous self-reply (2/N..N/N) in an author thread.
+  @$pb.TagNumber(27)
+  $core.bool get isAuthorThread => $_getBF(26);
+  @$pb.TagNumber(27)
+  set isAuthorThread($core.bool value) => $_setBool(26, value);
+  @$pb.TagNumber(27)
+  $core.bool hasIsAuthorThread() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearIsAuthorThread() => $_clearField(27);
+
+  /// 0-based position in an author thread (0 = 1/N, 1 = 2/N, ...). 0 for non-thread posts.
+  @$pb.TagNumber(28)
+  $core.int get threadIndex => $_getIZ(27);
+  @$pb.TagNumber(28)
+  set threadIndex($core.int value) => $_setSignedInt32(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasThreadIndex() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearThreadIndex() => $_clearField(28);
+
+  /// Total number of parts in an author thread (set on the root post when >= 2; 0 otherwise).
+  @$pb.TagNumber(29)
+  $core.int get threadLength => $_getIZ(28);
+  @$pb.TagNumber(29)
+  set threadLength($core.int value) => $_setSignedInt32(28, value);
+  @$pb.TagNumber(29)
+  $core.bool hasThreadLength() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearThreadLength() => $_clearField(29);
+
+  /// For depth >= 2 replies under an external reply, the post_id of the top-level external reply; empty for root,
+  /// author-thread parts, and direct replies to the author thread.
+  @$pb.TagNumber(30)
+  $core.String get topReplyId => $_getSZ(29);
+  @$pb.TagNumber(30)
+  set topReplyId($core.String value) => $_setString(29, value);
+  @$pb.TagNumber(30)
+  $core.bool hasTopReplyId() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearTopReplyId() => $_clearField(30);
 }
 
 /// Bounded summary only. The reader fetches the authorized body separately.
@@ -1956,11 +2009,13 @@ class GetThreadRequest extends $pb.GeneratedMessage {
     $core.String? postId,
     $core.int? pageSize,
     $core.String? pageToken,
+    ReplySort? sort,
   }) {
     final result = GetThreadRequest._();
     if (postId != null) result.postId = postId;
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (sort != null) result.sort = sort;
     return result;
   }
 
@@ -1981,6 +2036,8 @@ class GetThreadRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'postId')
     ..aI(2, _omitFieldNames ? '' : 'pageSize')
     ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..aE<ReplySort>(4, _omitFieldNames ? '' : 'sort',
+        enumValues: ReplySort.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2031,6 +2088,18 @@ class GetThreadRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(2);
   @$pb.TagNumber(3)
   void clearPageToken() => $_clearField(3);
+
+  /// Optional server-side sort for replies. UNSPECIFIED / CHRONOLOGICAL keeps legacy flat chronological paging;
+  /// TOP (likeCount DESC, createdAt DESC) and NEWEST (createdAt DESC) return top-level external replies only and
+  /// populate author_thread separately on page 1.
+  @$pb.TagNumber(4)
+  ReplySort get sort => $_getN(3);
+  @$pb.TagNumber(4)
+  set sort(ReplySort value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSort() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSort() => $_clearField(4);
 }
 
 class GetThreadResponse extends $pb.GeneratedMessage {
@@ -2042,6 +2111,7 @@ class GetThreadResponse extends $pb.GeneratedMessage {
     $core.String? nextPageToken,
     $core.bool? parentUnavailable,
     $core.bool? rootUnavailable,
+    $core.Iterable<PostView>? authorThread,
   }) {
     final result = GetThreadResponse._();
     if (focal != null) result.focal = focal;
@@ -2051,6 +2121,7 @@ class GetThreadResponse extends $pb.GeneratedMessage {
     if (nextPageToken != null) result.nextPageToken = nextPageToken;
     if (parentUnavailable != null) result.parentUnavailable = parentUnavailable;
     if (rootUnavailable != null) result.rootUnavailable = rootUnavailable;
+    if (authorThread != null) result.authorThread.addAll(authorThread);
     return result;
   }
 
@@ -2079,6 +2150,8 @@ class GetThreadResponse extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'nextPageToken')
     ..aOB(6, _omitFieldNames ? '' : 'parentUnavailable')
     ..aOB(7, _omitFieldNames ? '' : 'rootUnavailable')
+    ..pPM<PostView>(8, _omitFieldNames ? '' : 'authorThread',
+        subBuilder: PostView.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2138,7 +2211,8 @@ class GetThreadResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   PostView ensureRoot() => $_ensure(2);
 
-  /// Conversation posts in chronological order (excluding focal/parent/root).
+  /// Conversation replies. For CHRONOLOGICAL: flat chronological order (excluding focal/parent/root).
+  /// For TOP / NEWEST: paginated top-level external replies (excluding author_thread and nested sub-replies).
   @$pb.TagNumber(4)
   $pb.PbList<PostView> get replies => $_getList(3);
 
@@ -2171,6 +2245,174 @@ class GetThreadResponse extends $pb.GeneratedMessage {
   $core.bool hasRootUnavailable() => $_has(6);
   @$pb.TagNumber(7)
   void clearRootUnavailable() => $_clearField(7);
+
+  /// Ordered 1/N..N/N author-thread chain for the conversation, populated on page 1 when the conversation has an
+  /// author thread. Empty on subsequent pages or non-thread posts.
+  @$pb.TagNumber(8)
+  $pb.PbList<PostView> get authorThread => $_getList(7);
+}
+
+class ListSubRepliesRequest extends $pb.GeneratedMessage {
+  factory ListSubRepliesRequest({
+    $core.String? conversationId,
+    $core.String? topReplyId,
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListSubRepliesRequest._();
+    if (conversationId != null) result.conversationId = conversationId;
+    if (topReplyId != null) result.topReplyId = topReplyId;
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListSubRepliesRequest._();
+
+  factory ListSubRepliesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSubRepliesRequest()..mergeFromBuffer(data, registry);
+  factory ListSubRepliesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSubRepliesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSubRepliesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: ListSubRepliesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(2, _omitFieldNames ? '' : 'topReplyId')
+    ..aI(3, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(4, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSubRepliesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSubRepliesRequest copyWith(
+          void Function(ListSubRepliesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSubRepliesRequest))
+          as ListSubRepliesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSubRepliesRequest() / ListSubRepliesRequest.new instead')
+  static ListSubRepliesRequest create() => ListSubRepliesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSubRepliesRequest._();
+  @$core.override
+  ListSubRepliesRequest createEmptyInstance() => ListSubRepliesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSubRepliesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSubRepliesRequest>(
+          ListSubRepliesRequest.$_createMessage);
+  static ListSubRepliesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get conversationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set conversationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConversationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConversationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get topReplyId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set topReplyId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTopReplyId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTopReplyId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get pageSize => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set pageSize($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageSize() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageSize() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get pageToken => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set pageToken($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPageToken() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPageToken() => $_clearField(4);
+}
+
+class ListSubRepliesResponse extends $pb.GeneratedMessage {
+  factory ListSubRepliesResponse({
+    $core.Iterable<PostView>? replies,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListSubRepliesResponse._();
+    if (replies != null) result.replies.addAll(replies);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListSubRepliesResponse._();
+
+  factory ListSubRepliesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSubRepliesResponse()..mergeFromBuffer(data, registry);
+  factory ListSubRepliesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSubRepliesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSubRepliesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: ListSubRepliesResponse.$_createMessage)
+    ..pPM<PostView>(1, _omitFieldNames ? '' : 'replies',
+        subBuilder: PostView.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSubRepliesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSubRepliesResponse copyWith(
+          void Function(ListSubRepliesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSubRepliesResponse))
+          as ListSubRepliesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSubRepliesResponse() / ListSubRepliesResponse.new instead')
+  static ListSubRepliesResponse create() => ListSubRepliesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSubRepliesResponse._();
+  @$core.override
+  ListSubRepliesResponse createEmptyInstance() => ListSubRepliesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSubRepliesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSubRepliesResponse>(
+          ListSubRepliesResponse.$_createMessage);
+  static ListSubRepliesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<PostView> get replies => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
 }
 
 /// A post waiting to be published by the server. Kept 7 days after it reaches a terminal state.
@@ -3617,6 +3859,14 @@ class PostServiceApi {
           $pb.ClientContext? ctx, GetThreadRequest request) =>
       _client.invoke<GetThreadResponse>(
           ctx, 'PostService', 'GetThread', request, GetThreadResponse());
+
+  /// Paginated nested sub-replies under a single top-level external reply (top_reply_id) in a conversation,
+  /// ordered chronologically (createdAt ASC). Behind FEATURE_POSTS and FEATURE_REPLIES.
+  /// page_size: default 15, clamped to 1..30. Opaque page_token bound to caller, conversation_id, and top_reply_id.
+  $async.Future<ListSubRepliesResponse> listSubReplies(
+          $pb.ClientContext? ctx, ListSubRepliesRequest request) =>
+      _client.invoke<ListSubRepliesResponse>(ctx, 'PostService',
+          'ListSubReplies', request, ListSubRepliesResponse());
 
   /// Scheduled posts. All three need FEATURE_POSTS. SchedulePost also needs FEATURE_SCHEDULED_POSTS on for the
   /// caller; ListScheduledPosts and CancelScheduledPost only need it not globally off, so a caller outside the allowlist or

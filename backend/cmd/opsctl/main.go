@@ -77,7 +77,9 @@ type backends struct {
 	copied posts.CopiedLister
 	// backfiller serves backfill-has-media: the posts repo helper that owns the hasMedia rule.
 	backfiller posts.HasMediaBackfiller
-	accounts   accountStatusSetter
+	// threadBackfiller serves backfill-thread-fields: populates author-thread and topReplyId fields on legacy posts.
+	threadBackfiller posts.ThreadFieldsBackfiller
+	accounts         accountStatusSetter
 	// profiles serves clear-profile-fields: identity's field-level clear of users/{uid}.
 	profiles profileClearer
 	// retire is the A4 retire step clear-profile-fields runs in process for a cleared avatar (media.Jobs); nil
@@ -203,45 +205,46 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		})
 	}
 	return &backends{
-		eraser:          graphRepo,
-		planner:         graphRepo,
-		exporter:        graphRepo,
-		postsEraser:     postsRepo,
-		postsPlanner:    postsRepo,
-		postsExporter:   postsRepo,
-		profile:         identityRepo.GetProfile,
-		reports:         moderationRepo,
-		messages:        msgRepo,
-		placeholder:     msgRepo,
-		plaintext:       msgRepo,
-		requestPending:  msgRepo,
-		moderator:       postsRepo,
-		cleanup:         postsRepo,
-		copied:          postsRepo,
-		backfiller:      postsRepo,
-		accounts:        identityRepo,
-		profiles:        identityRepo,
-		trends:          search.NewTrendsRepo(client),
-		lists:           lists.NewFirestoreRepo(client, nil, nil), // SetHidden and Get need no quota or idempotency store
-		beacons:         beaconRepo,
-		beaconStats:     beaconRepo,
-		beaconAreas:     beaconRepo,
-		communities:     communitiesRepo,
-		removals:        communitiesRepo,
-		hidden:          communitiesRepo,
-		retire:          retire,
-		retireMode:      retireMode,
-		retireErr:       retireErr,
-		actorSweeper:    notifications.NewFirestoreRepo(client).WithDirectory(newProfileDirectory(identityRepo)),
-		listAuthUsers:   lister,
-		usersExist:      newUsersExist(client),
-		mediaBackfill:   mediaRepo,
-		newMediaSweeper: newMediaSweeper,
-		shareMarkers:    engagementRepo,
-		shareCounts:     postsRepo,
-		listFollows:     lists.NewFirestoreRepo(client, nil, nil),
-		childCounts:     postsRepo,
-		childBulk:       postsRepo,
+		eraser:           graphRepo,
+		planner:          graphRepo,
+		exporter:         graphRepo,
+		postsEraser:      postsRepo,
+		postsPlanner:     postsRepo,
+		postsExporter:    postsRepo,
+		profile:          identityRepo.GetProfile,
+		reports:          moderationRepo,
+		messages:         msgRepo,
+		placeholder:      msgRepo,
+		plaintext:        msgRepo,
+		requestPending:   msgRepo,
+		moderator:        postsRepo,
+		cleanup:          postsRepo,
+		copied:           postsRepo,
+		backfiller:       postsRepo,
+		threadBackfiller: postsRepo,
+		accounts:         identityRepo,
+		profiles:         identityRepo,
+		trends:           search.NewTrendsRepo(client),
+		lists:            lists.NewFirestoreRepo(client, nil, nil), // SetHidden and Get need no quota or idempotency store
+		beacons:          beaconRepo,
+		beaconStats:      beaconRepo,
+		beaconAreas:      beaconRepo,
+		communities:      communitiesRepo,
+		removals:         communitiesRepo,
+		hidden:           communitiesRepo,
+		retire:           retire,
+		retireMode:       retireMode,
+		retireErr:        retireErr,
+		actorSweeper:     notifications.NewFirestoreRepo(client).WithDirectory(newProfileDirectory(identityRepo)),
+		listAuthUsers:    lister,
+		usersExist:       newUsersExist(client),
+		mediaBackfill:    mediaRepo,
+		newMediaSweeper:  newMediaSweeper,
+		shareMarkers:     engagementRepo,
+		shareCounts:      postsRepo,
+		listFollows:      lists.NewFirestoreRepo(client, nil, nil),
+		childCounts:      postsRepo,
+		childBulk:        postsRepo,
 		// The nameLower backfills are plain field Updates: no quota or idempotency store.
 		listNameKeys:       lists.NewFirestoreRepo(client, nil, nil),
 		communityNameKeys:  communitiesRepo,
@@ -320,7 +323,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 
 	switch cmd {
 	case "purge-graph", "export-graph", "purge-posts", "export-posts", "check-t26",
-		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "clear-profile-fields",
+		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "backfill-thread-fields", "clear-profile-fields",
 		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
 		"backfill-public-ids", "public-id":
 	default:
@@ -393,13 +396,13 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	// --dry-run is honoured only where there is a dry-run path; accepting it elsewhere would WRITE after the
 	// moderator asked for a preview.
-	if *dryRun && cmd != "purge-graph" && cmd != "purge-posts" && cmd != "backfill-has-media" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "suspend-user" && cmd != "unsuspend-user" && cmd != "clear-profile-fields" && cmd != "messages" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "backfill-public-ids" {
+	if *dryRun && cmd != "purge-graph" && cmd != "purge-posts" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "suspend-user" && cmd != "unsuspend-user" && cmd != "clear-profile-fields" && cmd != "messages" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "backfill-public-ids" {
 		fmt.Fprintf(errOut, "--dry-run is not supported by %s\n%s", cmd, usage)
 		return 2
 	}
 	// --after resumes a capped backfill; on any other command it would be silently ignored.
 	// (messages purge-plaintext resumes from its checkpoint file instead, so a conversation id is never typed or printed.)
-	if *after != "" && cmd != "backfill-has-media" && cmd != "backfill-media-orphans" && cmd != "recount-children" && cmd != "recount-list-follows" && cmd != "search" {
+	if *after != "" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-media-orphans" && cmd != "recount-children" && cmd != "recount-list-follows" && cmd != "search" {
 		fmt.Fprintf(errOut, "--after is not supported by %s\n%s", cmd, usage)
 		return 2
 	}
@@ -561,7 +564,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	// check-t26 scans every Auth user, backfill-has-media every post; the report and post moderation commands address a
 	// report or post id.
-	needUID := cmd != "check-t26" && cmd != "backfill-has-media" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
+	needUID := cmd != "check-t26" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
 	if needUID && *uid == "" {
 		fmt.Fprintf(errOut, "--uid is required\n%s", usage)
 		return 2
@@ -625,6 +628,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = checkT26(ctx, b, out)
 	case "backfill-has-media":
 		err = backfillHasMedia(ctx, b, *after, *dryRun, out)
+	case "backfill-thread-fields":
+		err = backfillThreadFields(ctx, b, *after, *dryRun, out)
 	case "backfill-media-orphans":
 		err = backfillMediaOrphans(ctx, b, *after, *dryRun, out, now)
 	case "media-orphan-sweep":

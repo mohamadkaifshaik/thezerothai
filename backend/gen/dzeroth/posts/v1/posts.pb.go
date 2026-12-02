@@ -466,6 +466,58 @@ func (ScheduledPostFailure) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{6}
 }
 
+type ReplySort int32
+
+const (
+	ReplySort_REPLY_SORT_UNSPECIFIED   ReplySort = 0
+	ReplySort_REPLY_SORT_CHRONOLOGICAL ReplySort = 1
+	ReplySort_REPLY_SORT_TOP           ReplySort = 2
+	ReplySort_REPLY_SORT_NEWEST        ReplySort = 3
+)
+
+// Enum value maps for ReplySort.
+var (
+	ReplySort_name = map[int32]string{
+		0: "REPLY_SORT_UNSPECIFIED",
+		1: "REPLY_SORT_CHRONOLOGICAL",
+		2: "REPLY_SORT_TOP",
+		3: "REPLY_SORT_NEWEST",
+	}
+	ReplySort_value = map[string]int32{
+		"REPLY_SORT_UNSPECIFIED":   0,
+		"REPLY_SORT_CHRONOLOGICAL": 1,
+		"REPLY_SORT_TOP":           2,
+		"REPLY_SORT_NEWEST":        3,
+	}
+)
+
+func (x ReplySort) Enum() *ReplySort {
+	p := new(ReplySort)
+	*p = x
+	return p
+}
+
+func (x ReplySort) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReplySort) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_posts_v1_posts_proto_enumTypes[7].Descriptor()
+}
+
+func (ReplySort) Type() protoreflect.EnumType {
+	return &file_dzeroth_posts_v1_posts_proto_enumTypes[7]
+}
+
+func (x ReplySort) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReplySort.Descriptor instead.
+func (ReplySort) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{7}
+}
+
 type Mention struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -915,7 +967,16 @@ type Post struct {
 	//   1000) AND the author is not protected; a protected author's count is the author's only, always.
 	// Unset on a REPOST row (read the embed's original), on an embed, on a withheld row, on surfaces that do not decide the
 	// author's protected state, and everywhere while FEATURE_POST_VIEWS is globally off. Never says who viewed. Additive.
-	ViewCount     *int64 `protobuf:"varint,26,opt,name=view_count,json=viewCount,proto3,oneof" json:"view_count,omitempty"`
+	ViewCount *int64 `protobuf:"varint,26,opt,name=view_count,json=viewCount,proto3,oneof" json:"view_count,omitempty"`
+	// True for the root post (1/N) and every contiguous self-reply (2/N..N/N) in an author thread.
+	IsAuthorThread bool `protobuf:"varint,27,opt,name=is_author_thread,json=isAuthorThread,proto3" json:"is_author_thread,omitempty"`
+	// 0-based position in an author thread (0 = 1/N, 1 = 2/N, ...). 0 for non-thread posts.
+	ThreadIndex int32 `protobuf:"varint,28,opt,name=thread_index,json=threadIndex,proto3" json:"thread_index,omitempty"`
+	// Total number of parts in an author thread (set on the root post when >= 2; 0 otherwise).
+	ThreadLength int32 `protobuf:"varint,29,opt,name=thread_length,json=threadLength,proto3" json:"thread_length,omitempty"`
+	// For depth >= 2 replies under an external reply, the post_id of the top-level external reply; empty for root,
+	// author-thread parts, and direct replies to the author thread.
+	TopReplyId    string `protobuf:"bytes,30,opt,name=top_reply_id,json=topReplyId,proto3" json:"top_reply_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1130,6 +1191,34 @@ func (x *Post) GetViewCount() int64 {
 		return *x.ViewCount
 	}
 	return 0
+}
+
+func (x *Post) GetIsAuthorThread() bool {
+	if x != nil {
+		return x.IsAuthorThread
+	}
+	return false
+}
+
+func (x *Post) GetThreadIndex() int32 {
+	if x != nil {
+		return x.ThreadIndex
+	}
+	return 0
+}
+
+func (x *Post) GetThreadLength() int32 {
+	if x != nil {
+		return x.ThreadLength
+	}
+	return 0
+}
+
+func (x *Post) GetTopReplyId() string {
+	if x != nil {
+		return x.TopReplyId
+	}
+	return ""
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.
@@ -1877,10 +1966,14 @@ func (x *GetPostResponse) GetPost() *PostView {
 }
 
 type GetThreadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PostId        string                 `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PostId    string                 `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	PageSize  int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Optional server-side sort for replies. UNSPECIFIED / CHRONOLOGICAL keeps legacy flat chronological paging;
+	// TOP (likeCount DESC, createdAt DESC) and NEWEST (createdAt DESC) return top-level external replies only and
+	// populate author_thread separately on page 1.
+	Sort          ReplySort `protobuf:"varint,4,opt,name=sort,proto3,enum=dzeroth.posts.v1.ReplySort" json:"sort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1936,6 +2029,13 @@ func (x *GetThreadRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *GetThreadRequest) GetSort() ReplySort {
+	if x != nil {
+		return x.Sort
+	}
+	return ReplySort_REPLY_SORT_UNSPECIFIED
+}
+
 type GetThreadResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Focal *PostView              `protobuf:"bytes,1,opt,name=focal,proto3" json:"focal,omitempty"`
@@ -1943,7 +2043,8 @@ type GetThreadResponse struct {
 	Parent *PostView `protobuf:"bytes,2,opt,name=parent,proto3" json:"parent,omitempty"`
 	// Unset when the focal post is the root.
 	Root *PostView `protobuf:"bytes,3,opt,name=root,proto3" json:"root,omitempty"`
-	// Conversation posts in chronological order (excluding focal/parent/root).
+	// Conversation replies. For CHRONOLOGICAL: flat chronological order (excluding focal/parent/root).
+	// For TOP / NEWEST: paginated top-level external replies (excluding author_thread and nested sub-replies).
 	Replies       []*PostView `protobuf:"bytes,4,rep,name=replies,proto3" json:"replies,omitempty"`
 	NextPageToken string      `protobuf:"bytes,5,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	// True when the focal post is a reply whose parent no longer exists or cannot be shown to the caller
@@ -1951,8 +2052,11 @@ type GetThreadResponse struct {
 	ParentUnavailable bool `protobuf:"varint,6,opt,name=parent_unavailable,json=parentUnavailable,proto3" json:"parent_unavailable,omitempty"`
 	// Same for the conversation root when the focal post is a reply.
 	RootUnavailable bool `protobuf:"varint,7,opt,name=root_unavailable,json=rootUnavailable,proto3" json:"root_unavailable,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Ordered 1/N..N/N author-thread chain for the conversation, populated on page 1 when the conversation has an
+	// author thread. Empty on subsequent pages or non-thread posts.
+	AuthorThread  []*PostView `protobuf:"bytes,8,rep,name=author_thread,json=authorThread,proto3" json:"author_thread,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetThreadResponse) Reset() {
@@ -2034,6 +2138,133 @@ func (x *GetThreadResponse) GetRootUnavailable() bool {
 	return false
 }
 
+func (x *GetThreadResponse) GetAuthorThread() []*PostView {
+	if x != nil {
+		return x.AuthorThread
+	}
+	return nil
+}
+
+type ListSubRepliesRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	TopReplyId     string                 `protobuf:"bytes,2,opt,name=top_reply_id,json=topReplyId,proto3" json:"top_reply_id,omitempty"`
+	PageSize       int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken      string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListSubRepliesRequest) Reset() {
+	*x = ListSubRepliesRequest{}
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSubRepliesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSubRepliesRequest) ProtoMessage() {}
+
+func (x *ListSubRepliesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSubRepliesRequest.ProtoReflect.Descriptor instead.
+func (*ListSubRepliesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListSubRepliesRequest) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *ListSubRepliesRequest) GetTopReplyId() string {
+	if x != nil {
+		return x.TopReplyId
+	}
+	return ""
+}
+
+func (x *ListSubRepliesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListSubRepliesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListSubRepliesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Replies       []*PostView            `protobuf:"bytes,1,rep,name=replies,proto3" json:"replies,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSubRepliesResponse) Reset() {
+	*x = ListSubRepliesResponse{}
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSubRepliesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSubRepliesResponse) ProtoMessage() {}
+
+func (x *ListSubRepliesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSubRepliesResponse.ProtoReflect.Descriptor instead.
+func (*ListSubRepliesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListSubRepliesResponse) GetReplies() []*PostView {
+	if x != nil {
+		return x.Replies
+	}
+	return nil
+}
+
+func (x *ListSubRepliesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 // A post waiting to be published by the server. Kept 7 days after it reaches a terminal state.
 type ScheduledPost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2060,7 +2291,7 @@ type ScheduledPost struct {
 
 func (x *ScheduledPost) Reset() {
 	*x = ScheduledPost{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[18]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2072,7 +2303,7 @@ func (x *ScheduledPost) String() string {
 func (*ScheduledPost) ProtoMessage() {}
 
 func (x *ScheduledPost) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[18]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2085,7 +2316,7 @@ func (x *ScheduledPost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduledPost.ProtoReflect.Descriptor instead.
 func (*ScheduledPost) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ScheduledPost) GetScheduledId() string {
@@ -2185,7 +2416,7 @@ type SchedulePostRequest struct {
 
 func (x *SchedulePostRequest) Reset() {
 	*x = SchedulePostRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[19]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2197,7 +2428,7 @@ func (x *SchedulePostRequest) String() string {
 func (*SchedulePostRequest) ProtoMessage() {}
 
 func (x *SchedulePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[19]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2210,7 +2441,7 @@ func (x *SchedulePostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SchedulePostRequest.ProtoReflect.Descriptor instead.
 func (*SchedulePostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{19}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SchedulePostRequest) GetIdempotencyKey() string {
@@ -2278,7 +2509,7 @@ type SchedulePostResponse struct {
 
 func (x *SchedulePostResponse) Reset() {
 	*x = SchedulePostResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[20]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2290,7 +2521,7 @@ func (x *SchedulePostResponse) String() string {
 func (*SchedulePostResponse) ProtoMessage() {}
 
 func (x *SchedulePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[20]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2303,7 +2534,7 @@ func (x *SchedulePostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SchedulePostResponse.ProtoReflect.Descriptor instead.
 func (*SchedulePostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{20}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SchedulePostResponse) GetScheduledPost() *ScheduledPost {
@@ -2325,7 +2556,7 @@ type ListScheduledPostsRequest struct {
 
 func (x *ListScheduledPostsRequest) Reset() {
 	*x = ListScheduledPostsRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[21]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2337,7 +2568,7 @@ func (x *ListScheduledPostsRequest) String() string {
 func (*ListScheduledPostsRequest) ProtoMessage() {}
 
 func (x *ListScheduledPostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[21]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2350,7 +2581,7 @@ func (x *ListScheduledPostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledPostsRequest.ProtoReflect.Descriptor instead.
 func (*ListScheduledPostsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{21}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListScheduledPostsRequest) GetPageSize() int32 {
@@ -2377,7 +2608,7 @@ type ListScheduledPostsResponse struct {
 
 func (x *ListScheduledPostsResponse) Reset() {
 	*x = ListScheduledPostsResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[22]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2389,7 +2620,7 @@ func (x *ListScheduledPostsResponse) String() string {
 func (*ListScheduledPostsResponse) ProtoMessage() {}
 
 func (x *ListScheduledPostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[22]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2402,7 +2633,7 @@ func (x *ListScheduledPostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledPostsResponse.ProtoReflect.Descriptor instead.
 func (*ListScheduledPostsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{22}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListScheduledPostsResponse) GetScheduledPosts() []*ScheduledPost {
@@ -2430,7 +2661,7 @@ type CancelScheduledPostRequest struct {
 
 func (x *CancelScheduledPostRequest) Reset() {
 	*x = CancelScheduledPostRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[23]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2442,7 +2673,7 @@ func (x *CancelScheduledPostRequest) String() string {
 func (*CancelScheduledPostRequest) ProtoMessage() {}
 
 func (x *CancelScheduledPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[23]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2455,7 +2686,7 @@ func (x *CancelScheduledPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelScheduledPostRequest.ProtoReflect.Descriptor instead.
 func (*CancelScheduledPostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{23}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CancelScheduledPostRequest) GetIdempotencyKey() string {
@@ -2482,7 +2713,7 @@ type CancelScheduledPostResponse struct {
 
 func (x *CancelScheduledPostResponse) Reset() {
 	*x = CancelScheduledPostResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[24]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2494,7 +2725,7 @@ func (x *CancelScheduledPostResponse) String() string {
 func (*CancelScheduledPostResponse) ProtoMessage() {}
 
 func (x *CancelScheduledPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[24]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2507,7 +2738,7 @@ func (x *CancelScheduledPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelScheduledPostResponse.ProtoReflect.Descriptor instead.
 func (*CancelScheduledPostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{24}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CancelScheduledPostResponse) GetScheduledPost() *ScheduledPost {
@@ -2528,7 +2759,7 @@ type PublishScheduledPostNowRequest struct {
 
 func (x *PublishScheduledPostNowRequest) Reset() {
 	*x = PublishScheduledPostNowRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[25]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2540,7 +2771,7 @@ func (x *PublishScheduledPostNowRequest) String() string {
 func (*PublishScheduledPostNowRequest) ProtoMessage() {}
 
 func (x *PublishScheduledPostNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[25]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2553,7 +2784,7 @@ func (x *PublishScheduledPostNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishScheduledPostNowRequest.ProtoReflect.Descriptor instead.
 func (*PublishScheduledPostNowRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{25}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PublishScheduledPostNowRequest) GetIdempotencyKey() string {
@@ -2580,7 +2811,7 @@ type PublishScheduledPostNowResponse struct {
 
 func (x *PublishScheduledPostNowResponse) Reset() {
 	*x = PublishScheduledPostNowResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[26]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2592,7 +2823,7 @@ func (x *PublishScheduledPostNowResponse) String() string {
 func (*PublishScheduledPostNowResponse) ProtoMessage() {}
 
 func (x *PublishScheduledPostNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[26]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2605,7 +2836,7 @@ func (x *PublishScheduledPostNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishScheduledPostNowResponse.ProtoReflect.Descriptor instead.
 func (*PublishScheduledPostNowResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{26}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PublishScheduledPostNowResponse) GetScheduledPost() *ScheduledPost {
@@ -2632,7 +2863,7 @@ type UpdateScheduledPostRequest struct {
 
 func (x *UpdateScheduledPostRequest) Reset() {
 	*x = UpdateScheduledPostRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[27]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2644,7 +2875,7 @@ func (x *UpdateScheduledPostRequest) String() string {
 func (*UpdateScheduledPostRequest) ProtoMessage() {}
 
 func (x *UpdateScheduledPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[27]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2657,7 +2888,7 @@ func (x *UpdateScheduledPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScheduledPostRequest.ProtoReflect.Descriptor instead.
 func (*UpdateScheduledPostRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{27}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateScheduledPostRequest) GetIdempotencyKey() string {
@@ -2705,7 +2936,7 @@ type UpdateScheduledPostResponse struct {
 
 func (x *UpdateScheduledPostResponse) Reset() {
 	*x = UpdateScheduledPostResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[28]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2717,7 +2948,7 @@ func (x *UpdateScheduledPostResponse) String() string {
 func (*UpdateScheduledPostResponse) ProtoMessage() {}
 
 func (x *UpdateScheduledPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[28]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2730,7 +2961,7 @@ func (x *UpdateScheduledPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateScheduledPostResponse.ProtoReflect.Descriptor instead.
 func (*UpdateScheduledPostResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateScheduledPostResponse) GetScheduledPost() *ScheduledPost {
@@ -2750,7 +2981,7 @@ type GetPostCountersRequest struct {
 
 func (x *GetPostCountersRequest) Reset() {
 	*x = GetPostCountersRequest{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[29]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2762,7 +2993,7 @@ func (x *GetPostCountersRequest) String() string {
 func (*GetPostCountersRequest) ProtoMessage() {}
 
 func (x *GetPostCountersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[29]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2775,7 +3006,7 @@ func (x *GetPostCountersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostCountersRequest.ProtoReflect.Descriptor instead.
 func (*GetPostCountersRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetPostCountersRequest) GetPostIds() []string {
@@ -2800,7 +3031,7 @@ type PostCounters struct {
 
 func (x *PostCounters) Reset() {
 	*x = PostCounters{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[30]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2812,7 +3043,7 @@ func (x *PostCounters) String() string {
 func (*PostCounters) ProtoMessage() {}
 
 func (x *PostCounters) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[30]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2825,7 +3056,7 @@ func (x *PostCounters) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostCounters.ProtoReflect.Descriptor instead.
 func (*PostCounters) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PostCounters) GetPostId() string {
@@ -2886,7 +3117,7 @@ type GetPostCountersResponse struct {
 
 func (x *GetPostCountersResponse) Reset() {
 	*x = GetPostCountersResponse{}
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[31]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2898,7 +3129,7 @@ func (x *GetPostCountersResponse) String() string {
 func (*GetPostCountersResponse) ProtoMessage() {}
 
 func (x *GetPostCountersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[31]
+	mi := &file_dzeroth_posts_v1_posts_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2911,7 +3142,7 @@ func (x *GetPostCountersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostCountersResponse.ProtoReflect.Descriptor instead.
 func (*GetPostCountersResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_posts_v1_posts_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetPostCountersResponse) GetCounters() []*PostCounters {
@@ -2957,7 +3188,8 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\freply_policy\x18\t \x01(\x0e2\x1d.dzeroth.posts.v1.ReplyPolicyR\vreplyPolicy\x12*\n" +
 	"\x04poll\x18\n" +
 	" \x01(\v2\x16.dzeroth.posts.v1.PollR\x04poll\x12:\n" +
-	"\aarticle\x18\v \x01(\v2 .dzeroth.posts.v1.ArticlePreviewR\aarticle\"\x99\t\n" +
+	"\aarticle\x18\v \x01(\v2 .dzeroth.posts.v1.ArticlePreviewR\aarticle\"\xad\n" +
+	"\n" +
 	"\x04Post\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\x129\n" +
 	"\x06author\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06author\x12.\n" +
@@ -2994,7 +3226,12 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\vshare_count\x18\x19 \x01(\x03R\n" +
 	"shareCount\x12\"\n" +
 	"\n" +
-	"view_count\x18\x1a \x01(\x03H\x00R\tviewCount\x88\x01\x01B\r\n" +
+	"view_count\x18\x1a \x01(\x03H\x00R\tviewCount\x88\x01\x01\x12(\n" +
+	"\x10is_author_thread\x18\x1b \x01(\bR\x0eisAuthorThread\x12!\n" +
+	"\fthread_index\x18\x1c \x01(\x05R\vthreadIndex\x12#\n" +
+	"\rthread_length\x18\x1d \x01(\x05R\fthreadLength\x12 \n" +
+	"\ftop_reply_id\x18\x1e \x01(\tR\n" +
+	"topReplyIdB\r\n" +
 	"\v_view_count\"\x9f\x01\n" +
 	"\x0eArticlePreview\x12\x1d\n" +
 	"\n" +
@@ -3048,12 +3285,13 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\x0eGetPostRequest\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\"A\n" +
 	"\x0fGetPostResponse\x12.\n" +
-	"\x04post\x18\x01 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post\"g\n" +
+	"\x04post\x18\x01 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post\"\x98\x01\n" +
 	"\x10GetThreadRequest\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"\xe1\x02\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\x12/\n" +
+	"\x04sort\x18\x04 \x01(\x0e2\x1b.dzeroth.posts.v1.ReplySortR\x04sort\"\xa2\x03\n" +
 	"\x11GetThreadResponse\x120\n" +
 	"\x05focal\x18\x01 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x05focal\x122\n" +
 	"\x06parent\x18\x02 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x06parent\x12.\n" +
@@ -3061,7 +3299,18 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\areplies\x18\x04 \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\areplies\x12&\n" +
 	"\x0fnext_page_token\x18\x05 \x01(\tR\rnextPageToken\x12-\n" +
 	"\x12parent_unavailable\x18\x06 \x01(\bR\x11parentUnavailable\x12)\n" +
-	"\x10root_unavailable\x18\a \x01(\bR\x0frootUnavailable\"\x98\x04\n" +
+	"\x10root_unavailable\x18\a \x01(\bR\x0frootUnavailable\x12?\n" +
+	"\rauthor_thread\x18\b \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\fauthorThread\"\x9e\x01\n" +
+	"\x15ListSubRepliesRequest\x12'\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12 \n" +
+	"\ftop_reply_id\x18\x02 \x01(\tR\n" +
+	"topReplyId\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"v\n" +
+	"\x16ListSubRepliesResponse\x124\n" +
+	"\areplies\x18\x01 \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\areplies\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x98\x04\n" +
 	"\rScheduledPost\x12!\n" +
 	"\fscheduled_id\x18\x01 \x01(\tR\vscheduledId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x121\n" +
@@ -3178,14 +3427,20 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"&SCHEDULED_POST_FAILURE_INVALID_CONTENT\x10\x04\x12\"\n" +
 	"\x1eSCHEDULED_POST_FAILURE_EXPIRED\x10\x05\x12#\n" +
 	"\x1fSCHEDULED_POST_FAILURE_INTERNAL\x10\x06\x12&\n" +
-	"\"SCHEDULED_POST_FAILURE_UNSUPPORTED\x10\a2\x99\b\n" +
+	"\"SCHEDULED_POST_FAILURE_UNSUPPORTED\x10\a*p\n" +
+	"\tReplySort\x12\x1a\n" +
+	"\x16REPLY_SORT_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18REPLY_SORT_CHRONOLOGICAL\x10\x01\x12\x12\n" +
+	"\x0eREPLY_SORT_TOP\x10\x02\x12\x15\n" +
+	"\x11REPLY_SORT_NEWEST\x10\x032\x83\t\n" +
 	"\vPostService\x12W\n" +
 	"\n" +
 	"CreatePost\x12#.dzeroth.posts.v1.CreatePostRequest\x1a$.dzeroth.posts.v1.CreatePostResponse\x12W\n" +
 	"\n" +
 	"DeletePost\x12#.dzeroth.posts.v1.DeletePostRequest\x1a$.dzeroth.posts.v1.DeletePostResponse\x12S\n" +
 	"\aGetPost\x12 .dzeroth.posts.v1.GetPostRequest\x1a!.dzeroth.posts.v1.GetPostResponse\"\x03\x90\x02\x01\x12Y\n" +
-	"\tGetThread\x12\".dzeroth.posts.v1.GetThreadRequest\x1a#.dzeroth.posts.v1.GetThreadResponse\"\x03\x90\x02\x01\x12]\n" +
+	"\tGetThread\x12\".dzeroth.posts.v1.GetThreadRequest\x1a#.dzeroth.posts.v1.GetThreadResponse\"\x03\x90\x02\x01\x12h\n" +
+	"\x0eListSubReplies\x12'.dzeroth.posts.v1.ListSubRepliesRequest\x1a(.dzeroth.posts.v1.ListSubRepliesResponse\"\x03\x90\x02\x01\x12]\n" +
 	"\fSchedulePost\x12%.dzeroth.posts.v1.SchedulePostRequest\x1a&.dzeroth.posts.v1.SchedulePostResponse\x12t\n" +
 	"\x12ListScheduledPosts\x12+.dzeroth.posts.v1.ListScheduledPostsRequest\x1a,.dzeroth.posts.v1.ListScheduledPostsResponse\"\x03\x90\x02\x01\x12r\n" +
 	"\x13CancelScheduledPost\x12,.dzeroth.posts.v1.CancelScheduledPostRequest\x1a-.dzeroth.posts.v1.CancelScheduledPostResponse\x12~\n" +
@@ -3205,8 +3460,8 @@ func file_dzeroth_posts_v1_posts_proto_rawDescGZIP() []byte {
 	return file_dzeroth_posts_v1_posts_proto_rawDescData
 }
 
-var file_dzeroth_posts_v1_posts_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_dzeroth_posts_v1_posts_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_dzeroth_posts_v1_posts_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_dzeroth_posts_v1_posts_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_dzeroth_posts_v1_posts_proto_goTypes = []any{
 	(PostKind)(0),                           // 0: dzeroth.posts.v1.PostKind
 	(Visibility)(0),                         // 1: dzeroth.posts.v1.Visibility
@@ -3215,120 +3470,128 @@ var file_dzeroth_posts_v1_posts_proto_goTypes = []any{
 	(EmbedViewerState)(0),                   // 4: dzeroth.posts.v1.EmbedViewerState
 	(ScheduledPostStatus)(0),                // 5: dzeroth.posts.v1.ScheduledPostStatus
 	(ScheduledPostFailure)(0),               // 6: dzeroth.posts.v1.ScheduledPostFailure
-	(*Mention)(nil),                         // 7: dzeroth.posts.v1.Mention
-	(*PollChoice)(nil),                      // 8: dzeroth.posts.v1.PollChoice
-	(*Poll)(nil),                            // 9: dzeroth.posts.v1.Poll
-	(*PollDraft)(nil),                       // 10: dzeroth.posts.v1.PollDraft
-	(*EmbeddedPost)(nil),                    // 11: dzeroth.posts.v1.EmbeddedPost
-	(*Post)(nil),                            // 12: dzeroth.posts.v1.Post
-	(*ArticlePreview)(nil),                  // 13: dzeroth.posts.v1.ArticlePreview
-	(*CommunityRef)(nil),                    // 14: dzeroth.posts.v1.CommunityRef
-	(*BeaconPreview)(nil),                   // 15: dzeroth.posts.v1.BeaconPreview
-	(*PostView)(nil),                        // 16: dzeroth.posts.v1.PostView
-	(*CreatePostRequest)(nil),               // 17: dzeroth.posts.v1.CreatePostRequest
-	(*CreatePostResponse)(nil),              // 18: dzeroth.posts.v1.CreatePostResponse
-	(*DeletePostRequest)(nil),               // 19: dzeroth.posts.v1.DeletePostRequest
-	(*DeletePostResponse)(nil),              // 20: dzeroth.posts.v1.DeletePostResponse
-	(*GetPostRequest)(nil),                  // 21: dzeroth.posts.v1.GetPostRequest
-	(*GetPostResponse)(nil),                 // 22: dzeroth.posts.v1.GetPostResponse
-	(*GetThreadRequest)(nil),                // 23: dzeroth.posts.v1.GetThreadRequest
-	(*GetThreadResponse)(nil),               // 24: dzeroth.posts.v1.GetThreadResponse
-	(*ScheduledPost)(nil),                   // 25: dzeroth.posts.v1.ScheduledPost
-	(*SchedulePostRequest)(nil),             // 26: dzeroth.posts.v1.SchedulePostRequest
-	(*SchedulePostResponse)(nil),            // 27: dzeroth.posts.v1.SchedulePostResponse
-	(*ListScheduledPostsRequest)(nil),       // 28: dzeroth.posts.v1.ListScheduledPostsRequest
-	(*ListScheduledPostsResponse)(nil),      // 29: dzeroth.posts.v1.ListScheduledPostsResponse
-	(*CancelScheduledPostRequest)(nil),      // 30: dzeroth.posts.v1.CancelScheduledPostRequest
-	(*CancelScheduledPostResponse)(nil),     // 31: dzeroth.posts.v1.CancelScheduledPostResponse
-	(*PublishScheduledPostNowRequest)(nil),  // 32: dzeroth.posts.v1.PublishScheduledPostNowRequest
-	(*PublishScheduledPostNowResponse)(nil), // 33: dzeroth.posts.v1.PublishScheduledPostNowResponse
-	(*UpdateScheduledPostRequest)(nil),      // 34: dzeroth.posts.v1.UpdateScheduledPostRequest
-	(*UpdateScheduledPostResponse)(nil),     // 35: dzeroth.posts.v1.UpdateScheduledPostResponse
-	(*GetPostCountersRequest)(nil),          // 36: dzeroth.posts.v1.GetPostCountersRequest
-	(*PostCounters)(nil),                    // 37: dzeroth.posts.v1.PostCounters
-	(*GetPostCountersResponse)(nil),         // 38: dzeroth.posts.v1.GetPostCountersResponse
-	(*timestamppb.Timestamp)(nil),           // 39: google.protobuf.Timestamp
-	(*v1.AuthorSnapshot)(nil),               // 40: dzeroth.common.v1.AuthorSnapshot
-	(*v1.MediaRef)(nil),                     // 41: dzeroth.common.v1.MediaRef
-	(v11.BeaconActivity)(0),                 // 42: dzeroth.beacons.v1.BeaconActivity
-	(v11.BeaconStatus)(0),                   // 43: dzeroth.beacons.v1.BeaconStatus
+	(ReplySort)(0),                          // 7: dzeroth.posts.v1.ReplySort
+	(*Mention)(nil),                         // 8: dzeroth.posts.v1.Mention
+	(*PollChoice)(nil),                      // 9: dzeroth.posts.v1.PollChoice
+	(*Poll)(nil),                            // 10: dzeroth.posts.v1.Poll
+	(*PollDraft)(nil),                       // 11: dzeroth.posts.v1.PollDraft
+	(*EmbeddedPost)(nil),                    // 12: dzeroth.posts.v1.EmbeddedPost
+	(*Post)(nil),                            // 13: dzeroth.posts.v1.Post
+	(*ArticlePreview)(nil),                  // 14: dzeroth.posts.v1.ArticlePreview
+	(*CommunityRef)(nil),                    // 15: dzeroth.posts.v1.CommunityRef
+	(*BeaconPreview)(nil),                   // 16: dzeroth.posts.v1.BeaconPreview
+	(*PostView)(nil),                        // 17: dzeroth.posts.v1.PostView
+	(*CreatePostRequest)(nil),               // 18: dzeroth.posts.v1.CreatePostRequest
+	(*CreatePostResponse)(nil),              // 19: dzeroth.posts.v1.CreatePostResponse
+	(*DeletePostRequest)(nil),               // 20: dzeroth.posts.v1.DeletePostRequest
+	(*DeletePostResponse)(nil),              // 21: dzeroth.posts.v1.DeletePostResponse
+	(*GetPostRequest)(nil),                  // 22: dzeroth.posts.v1.GetPostRequest
+	(*GetPostResponse)(nil),                 // 23: dzeroth.posts.v1.GetPostResponse
+	(*GetThreadRequest)(nil),                // 24: dzeroth.posts.v1.GetThreadRequest
+	(*GetThreadResponse)(nil),               // 25: dzeroth.posts.v1.GetThreadResponse
+	(*ListSubRepliesRequest)(nil),           // 26: dzeroth.posts.v1.ListSubRepliesRequest
+	(*ListSubRepliesResponse)(nil),          // 27: dzeroth.posts.v1.ListSubRepliesResponse
+	(*ScheduledPost)(nil),                   // 28: dzeroth.posts.v1.ScheduledPost
+	(*SchedulePostRequest)(nil),             // 29: dzeroth.posts.v1.SchedulePostRequest
+	(*SchedulePostResponse)(nil),            // 30: dzeroth.posts.v1.SchedulePostResponse
+	(*ListScheduledPostsRequest)(nil),       // 31: dzeroth.posts.v1.ListScheduledPostsRequest
+	(*ListScheduledPostsResponse)(nil),      // 32: dzeroth.posts.v1.ListScheduledPostsResponse
+	(*CancelScheduledPostRequest)(nil),      // 33: dzeroth.posts.v1.CancelScheduledPostRequest
+	(*CancelScheduledPostResponse)(nil),     // 34: dzeroth.posts.v1.CancelScheduledPostResponse
+	(*PublishScheduledPostNowRequest)(nil),  // 35: dzeroth.posts.v1.PublishScheduledPostNowRequest
+	(*PublishScheduledPostNowResponse)(nil), // 36: dzeroth.posts.v1.PublishScheduledPostNowResponse
+	(*UpdateScheduledPostRequest)(nil),      // 37: dzeroth.posts.v1.UpdateScheduledPostRequest
+	(*UpdateScheduledPostResponse)(nil),     // 38: dzeroth.posts.v1.UpdateScheduledPostResponse
+	(*GetPostCountersRequest)(nil),          // 39: dzeroth.posts.v1.GetPostCountersRequest
+	(*PostCounters)(nil),                    // 40: dzeroth.posts.v1.PostCounters
+	(*GetPostCountersResponse)(nil),         // 41: dzeroth.posts.v1.GetPostCountersResponse
+	(*timestamppb.Timestamp)(nil),           // 42: google.protobuf.Timestamp
+	(*v1.AuthorSnapshot)(nil),               // 43: dzeroth.common.v1.AuthorSnapshot
+	(*v1.MediaRef)(nil),                     // 44: dzeroth.common.v1.MediaRef
+	(v11.BeaconActivity)(0),                 // 45: dzeroth.beacons.v1.BeaconActivity
+	(v11.BeaconStatus)(0),                   // 46: dzeroth.beacons.v1.BeaconStatus
 }
 var file_dzeroth_posts_v1_posts_proto_depIdxs = []int32{
-	8,  // 0: dzeroth.posts.v1.Poll.choices:type_name -> dzeroth.posts.v1.PollChoice
-	39, // 1: dzeroth.posts.v1.Poll.closes_at:type_name -> google.protobuf.Timestamp
-	40, // 2: dzeroth.posts.v1.EmbeddedPost.author:type_name -> dzeroth.common.v1.AuthorSnapshot
-	41, // 3: dzeroth.posts.v1.EmbeddedPost.media:type_name -> dzeroth.common.v1.MediaRef
-	39, // 4: dzeroth.posts.v1.EmbeddedPost.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 0: dzeroth.posts.v1.Poll.choices:type_name -> dzeroth.posts.v1.PollChoice
+	42, // 1: dzeroth.posts.v1.Poll.closes_at:type_name -> google.protobuf.Timestamp
+	43, // 2: dzeroth.posts.v1.EmbeddedPost.author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	44, // 3: dzeroth.posts.v1.EmbeddedPost.media:type_name -> dzeroth.common.v1.MediaRef
+	42, // 4: dzeroth.posts.v1.EmbeddedPost.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 5: dzeroth.posts.v1.EmbeddedPost.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	9,  // 6: dzeroth.posts.v1.EmbeddedPost.poll:type_name -> dzeroth.posts.v1.Poll
-	13, // 7: dzeroth.posts.v1.EmbeddedPost.article:type_name -> dzeroth.posts.v1.ArticlePreview
-	40, // 8: dzeroth.posts.v1.Post.author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	10, // 6: dzeroth.posts.v1.EmbeddedPost.poll:type_name -> dzeroth.posts.v1.Poll
+	14, // 7: dzeroth.posts.v1.EmbeddedPost.article:type_name -> dzeroth.posts.v1.ArticlePreview
+	43, // 8: dzeroth.posts.v1.Post.author:type_name -> dzeroth.common.v1.AuthorSnapshot
 	0,  // 9: dzeroth.posts.v1.Post.kind:type_name -> dzeroth.posts.v1.PostKind
-	41, // 10: dzeroth.posts.v1.Post.media:type_name -> dzeroth.common.v1.MediaRef
-	11, // 11: dzeroth.posts.v1.Post.embedded:type_name -> dzeroth.posts.v1.EmbeddedPost
-	7,  // 12: dzeroth.posts.v1.Post.mentions:type_name -> dzeroth.posts.v1.Mention
+	44, // 10: dzeroth.posts.v1.Post.media:type_name -> dzeroth.common.v1.MediaRef
+	12, // 11: dzeroth.posts.v1.Post.embedded:type_name -> dzeroth.posts.v1.EmbeddedPost
+	8,  // 12: dzeroth.posts.v1.Post.mentions:type_name -> dzeroth.posts.v1.Mention
 	1,  // 13: dzeroth.posts.v1.Post.visibility:type_name -> dzeroth.posts.v1.Visibility
-	39, // 14: dzeroth.posts.v1.Post.created_at:type_name -> google.protobuf.Timestamp
+	42, // 14: dzeroth.posts.v1.Post.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 15: dzeroth.posts.v1.Post.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	9,  // 16: dzeroth.posts.v1.Post.poll:type_name -> dzeroth.posts.v1.Poll
-	14, // 17: dzeroth.posts.v1.Post.community:type_name -> dzeroth.posts.v1.CommunityRef
-	13, // 18: dzeroth.posts.v1.Post.article:type_name -> dzeroth.posts.v1.ArticlePreview
-	15, // 19: dzeroth.posts.v1.Post.beacon:type_name -> dzeroth.posts.v1.BeaconPreview
-	42, // 20: dzeroth.posts.v1.BeaconPreview.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	39, // 21: dzeroth.posts.v1.BeaconPreview.start_at:type_name -> google.protobuf.Timestamp
-	43, // 22: dzeroth.posts.v1.BeaconPreview.status:type_name -> dzeroth.beacons.v1.BeaconStatus
-	12, // 23: dzeroth.posts.v1.PostView.post:type_name -> dzeroth.posts.v1.Post
+	10, // 16: dzeroth.posts.v1.Post.poll:type_name -> dzeroth.posts.v1.Poll
+	15, // 17: dzeroth.posts.v1.Post.community:type_name -> dzeroth.posts.v1.CommunityRef
+	14, // 18: dzeroth.posts.v1.Post.article:type_name -> dzeroth.posts.v1.ArticlePreview
+	16, // 19: dzeroth.posts.v1.Post.beacon:type_name -> dzeroth.posts.v1.BeaconPreview
+	45, // 20: dzeroth.posts.v1.BeaconPreview.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	42, // 21: dzeroth.posts.v1.BeaconPreview.start_at:type_name -> google.protobuf.Timestamp
+	46, // 22: dzeroth.posts.v1.BeaconPreview.status:type_name -> dzeroth.beacons.v1.BeaconStatus
+	13, // 23: dzeroth.posts.v1.PostView.post:type_name -> dzeroth.posts.v1.Post
 	3,  // 24: dzeroth.posts.v1.PostView.viewer_reply_permission:type_name -> dzeroth.posts.v1.ReplyPermission
 	4,  // 25: dzeroth.posts.v1.PostView.embed_viewer_state:type_name -> dzeroth.posts.v1.EmbedViewerState
 	2,  // 26: dzeroth.posts.v1.CreatePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	10, // 27: dzeroth.posts.v1.CreatePostRequest.poll:type_name -> dzeroth.posts.v1.PollDraft
-	16, // 28: dzeroth.posts.v1.CreatePostResponse.post:type_name -> dzeroth.posts.v1.PostView
-	16, // 29: dzeroth.posts.v1.GetPostResponse.post:type_name -> dzeroth.posts.v1.PostView
-	16, // 30: dzeroth.posts.v1.GetThreadResponse.focal:type_name -> dzeroth.posts.v1.PostView
-	16, // 31: dzeroth.posts.v1.GetThreadResponse.parent:type_name -> dzeroth.posts.v1.PostView
-	16, // 32: dzeroth.posts.v1.GetThreadResponse.root:type_name -> dzeroth.posts.v1.PostView
-	16, // 33: dzeroth.posts.v1.GetThreadResponse.replies:type_name -> dzeroth.posts.v1.PostView
-	41, // 34: dzeroth.posts.v1.ScheduledPost.media:type_name -> dzeroth.common.v1.MediaRef
-	2,  // 35: dzeroth.posts.v1.ScheduledPost.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	39, // 36: dzeroth.posts.v1.ScheduledPost.publish_at:type_name -> google.protobuf.Timestamp
-	5,  // 37: dzeroth.posts.v1.ScheduledPost.status:type_name -> dzeroth.posts.v1.ScheduledPostStatus
-	6,  // 38: dzeroth.posts.v1.ScheduledPost.failure:type_name -> dzeroth.posts.v1.ScheduledPostFailure
-	39, // 39: dzeroth.posts.v1.ScheduledPost.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 40: dzeroth.posts.v1.SchedulePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	39, // 41: dzeroth.posts.v1.SchedulePostRequest.publish_at:type_name -> google.protobuf.Timestamp
-	25, // 42: dzeroth.posts.v1.SchedulePostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	25, // 43: dzeroth.posts.v1.ListScheduledPostsResponse.scheduled_posts:type_name -> dzeroth.posts.v1.ScheduledPost
-	25, // 44: dzeroth.posts.v1.CancelScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	25, // 45: dzeroth.posts.v1.PublishScheduledPostNowResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	39, // 46: dzeroth.posts.v1.UpdateScheduledPostRequest.publish_at:type_name -> google.protobuf.Timestamp
-	2,  // 47: dzeroth.posts.v1.UpdateScheduledPostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	25, // 48: dzeroth.posts.v1.UpdateScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
-	37, // 49: dzeroth.posts.v1.GetPostCountersResponse.counters:type_name -> dzeroth.posts.v1.PostCounters
-	17, // 50: dzeroth.posts.v1.PostService.CreatePost:input_type -> dzeroth.posts.v1.CreatePostRequest
-	19, // 51: dzeroth.posts.v1.PostService.DeletePost:input_type -> dzeroth.posts.v1.DeletePostRequest
-	21, // 52: dzeroth.posts.v1.PostService.GetPost:input_type -> dzeroth.posts.v1.GetPostRequest
-	23, // 53: dzeroth.posts.v1.PostService.GetThread:input_type -> dzeroth.posts.v1.GetThreadRequest
-	26, // 54: dzeroth.posts.v1.PostService.SchedulePost:input_type -> dzeroth.posts.v1.SchedulePostRequest
-	28, // 55: dzeroth.posts.v1.PostService.ListScheduledPosts:input_type -> dzeroth.posts.v1.ListScheduledPostsRequest
-	30, // 56: dzeroth.posts.v1.PostService.CancelScheduledPost:input_type -> dzeroth.posts.v1.CancelScheduledPostRequest
-	32, // 57: dzeroth.posts.v1.PostService.PublishScheduledPostNow:input_type -> dzeroth.posts.v1.PublishScheduledPostNowRequest
-	34, // 58: dzeroth.posts.v1.PostService.UpdateScheduledPost:input_type -> dzeroth.posts.v1.UpdateScheduledPostRequest
-	36, // 59: dzeroth.posts.v1.PostService.GetPostCounters:input_type -> dzeroth.posts.v1.GetPostCountersRequest
-	18, // 60: dzeroth.posts.v1.PostService.CreatePost:output_type -> dzeroth.posts.v1.CreatePostResponse
-	20, // 61: dzeroth.posts.v1.PostService.DeletePost:output_type -> dzeroth.posts.v1.DeletePostResponse
-	22, // 62: dzeroth.posts.v1.PostService.GetPost:output_type -> dzeroth.posts.v1.GetPostResponse
-	24, // 63: dzeroth.posts.v1.PostService.GetThread:output_type -> dzeroth.posts.v1.GetThreadResponse
-	27, // 64: dzeroth.posts.v1.PostService.SchedulePost:output_type -> dzeroth.posts.v1.SchedulePostResponse
-	29, // 65: dzeroth.posts.v1.PostService.ListScheduledPosts:output_type -> dzeroth.posts.v1.ListScheduledPostsResponse
-	31, // 66: dzeroth.posts.v1.PostService.CancelScheduledPost:output_type -> dzeroth.posts.v1.CancelScheduledPostResponse
-	33, // 67: dzeroth.posts.v1.PostService.PublishScheduledPostNow:output_type -> dzeroth.posts.v1.PublishScheduledPostNowResponse
-	35, // 68: dzeroth.posts.v1.PostService.UpdateScheduledPost:output_type -> dzeroth.posts.v1.UpdateScheduledPostResponse
-	38, // 69: dzeroth.posts.v1.PostService.GetPostCounters:output_type -> dzeroth.posts.v1.GetPostCountersResponse
-	60, // [60:70] is the sub-list for method output_type
-	50, // [50:60] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	11, // 27: dzeroth.posts.v1.CreatePostRequest.poll:type_name -> dzeroth.posts.v1.PollDraft
+	17, // 28: dzeroth.posts.v1.CreatePostResponse.post:type_name -> dzeroth.posts.v1.PostView
+	17, // 29: dzeroth.posts.v1.GetPostResponse.post:type_name -> dzeroth.posts.v1.PostView
+	7,  // 30: dzeroth.posts.v1.GetThreadRequest.sort:type_name -> dzeroth.posts.v1.ReplySort
+	17, // 31: dzeroth.posts.v1.GetThreadResponse.focal:type_name -> dzeroth.posts.v1.PostView
+	17, // 32: dzeroth.posts.v1.GetThreadResponse.parent:type_name -> dzeroth.posts.v1.PostView
+	17, // 33: dzeroth.posts.v1.GetThreadResponse.root:type_name -> dzeroth.posts.v1.PostView
+	17, // 34: dzeroth.posts.v1.GetThreadResponse.replies:type_name -> dzeroth.posts.v1.PostView
+	17, // 35: dzeroth.posts.v1.GetThreadResponse.author_thread:type_name -> dzeroth.posts.v1.PostView
+	17, // 36: dzeroth.posts.v1.ListSubRepliesResponse.replies:type_name -> dzeroth.posts.v1.PostView
+	44, // 37: dzeroth.posts.v1.ScheduledPost.media:type_name -> dzeroth.common.v1.MediaRef
+	2,  // 38: dzeroth.posts.v1.ScheduledPost.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	42, // 39: dzeroth.posts.v1.ScheduledPost.publish_at:type_name -> google.protobuf.Timestamp
+	5,  // 40: dzeroth.posts.v1.ScheduledPost.status:type_name -> dzeroth.posts.v1.ScheduledPostStatus
+	6,  // 41: dzeroth.posts.v1.ScheduledPost.failure:type_name -> dzeroth.posts.v1.ScheduledPostFailure
+	42, // 42: dzeroth.posts.v1.ScheduledPost.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 43: dzeroth.posts.v1.SchedulePostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	42, // 44: dzeroth.posts.v1.SchedulePostRequest.publish_at:type_name -> google.protobuf.Timestamp
+	28, // 45: dzeroth.posts.v1.SchedulePostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	28, // 46: dzeroth.posts.v1.ListScheduledPostsResponse.scheduled_posts:type_name -> dzeroth.posts.v1.ScheduledPost
+	28, // 47: dzeroth.posts.v1.CancelScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	28, // 48: dzeroth.posts.v1.PublishScheduledPostNowResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	42, // 49: dzeroth.posts.v1.UpdateScheduledPostRequest.publish_at:type_name -> google.protobuf.Timestamp
+	2,  // 50: dzeroth.posts.v1.UpdateScheduledPostRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	28, // 51: dzeroth.posts.v1.UpdateScheduledPostResponse.scheduled_post:type_name -> dzeroth.posts.v1.ScheduledPost
+	40, // 52: dzeroth.posts.v1.GetPostCountersResponse.counters:type_name -> dzeroth.posts.v1.PostCounters
+	18, // 53: dzeroth.posts.v1.PostService.CreatePost:input_type -> dzeroth.posts.v1.CreatePostRequest
+	20, // 54: dzeroth.posts.v1.PostService.DeletePost:input_type -> dzeroth.posts.v1.DeletePostRequest
+	22, // 55: dzeroth.posts.v1.PostService.GetPost:input_type -> dzeroth.posts.v1.GetPostRequest
+	24, // 56: dzeroth.posts.v1.PostService.GetThread:input_type -> dzeroth.posts.v1.GetThreadRequest
+	26, // 57: dzeroth.posts.v1.PostService.ListSubReplies:input_type -> dzeroth.posts.v1.ListSubRepliesRequest
+	29, // 58: dzeroth.posts.v1.PostService.SchedulePost:input_type -> dzeroth.posts.v1.SchedulePostRequest
+	31, // 59: dzeroth.posts.v1.PostService.ListScheduledPosts:input_type -> dzeroth.posts.v1.ListScheduledPostsRequest
+	33, // 60: dzeroth.posts.v1.PostService.CancelScheduledPost:input_type -> dzeroth.posts.v1.CancelScheduledPostRequest
+	35, // 61: dzeroth.posts.v1.PostService.PublishScheduledPostNow:input_type -> dzeroth.posts.v1.PublishScheduledPostNowRequest
+	37, // 62: dzeroth.posts.v1.PostService.UpdateScheduledPost:input_type -> dzeroth.posts.v1.UpdateScheduledPostRequest
+	39, // 63: dzeroth.posts.v1.PostService.GetPostCounters:input_type -> dzeroth.posts.v1.GetPostCountersRequest
+	19, // 64: dzeroth.posts.v1.PostService.CreatePost:output_type -> dzeroth.posts.v1.CreatePostResponse
+	21, // 65: dzeroth.posts.v1.PostService.DeletePost:output_type -> dzeroth.posts.v1.DeletePostResponse
+	23, // 66: dzeroth.posts.v1.PostService.GetPost:output_type -> dzeroth.posts.v1.GetPostResponse
+	25, // 67: dzeroth.posts.v1.PostService.GetThread:output_type -> dzeroth.posts.v1.GetThreadResponse
+	27, // 68: dzeroth.posts.v1.PostService.ListSubReplies:output_type -> dzeroth.posts.v1.ListSubRepliesResponse
+	30, // 69: dzeroth.posts.v1.PostService.SchedulePost:output_type -> dzeroth.posts.v1.SchedulePostResponse
+	32, // 70: dzeroth.posts.v1.PostService.ListScheduledPosts:output_type -> dzeroth.posts.v1.ListScheduledPostsResponse
+	34, // 71: dzeroth.posts.v1.PostService.CancelScheduledPost:output_type -> dzeroth.posts.v1.CancelScheduledPostResponse
+	36, // 72: dzeroth.posts.v1.PostService.PublishScheduledPostNow:output_type -> dzeroth.posts.v1.PublishScheduledPostNowResponse
+	38, // 73: dzeroth.posts.v1.PostService.UpdateScheduledPost:output_type -> dzeroth.posts.v1.UpdateScheduledPostResponse
+	41, // 74: dzeroth.posts.v1.PostService.GetPostCounters:output_type -> dzeroth.posts.v1.GetPostCountersResponse
+	64, // [64:75] is the sub-list for method output_type
+	53, // [53:64] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_posts_v1_posts_proto_init() }
@@ -3337,14 +3600,14 @@ func file_dzeroth_posts_v1_posts_proto_init() {
 		return
 	}
 	file_dzeroth_posts_v1_posts_proto_msgTypes[5].OneofWrappers = []any{}
-	file_dzeroth_posts_v1_posts_proto_msgTypes[27].OneofWrappers = []any{}
+	file_dzeroth_posts_v1_posts_proto_msgTypes[29].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_posts_v1_posts_proto_rawDesc), len(file_dzeroth_posts_v1_posts_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   32,
+			NumEnums:      8,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

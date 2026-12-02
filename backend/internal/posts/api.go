@@ -167,6 +167,19 @@ type Post struct {
 	// create time (never put on the wire: the live card comes from BeaconPlans.Previews, see beaconToProto).
 	BeaconID string
 	Beacon   *BeaconSnapshot
+	// Author-thread and nested-reply routing fields (designed to support both sequential self-replies and future atomic
+	// batch thread creation without a schema migration).
+	// IsAuthorThread is true on root (1/N) and every contiguous self-reply (2/N..N/N) by the root author.
+	IsAuthorThread bool
+	// ThreadIndex is the 0-based position in an author thread (0 = 1/N, 1 = 2/N, ...); 0 for non-thread posts.
+	ThreadIndex int32
+	// ThreadLength is the total number of parts in an author thread (set on the root post when >= 2; 0 otherwise).
+	ThreadLength int32
+	// RootAuthorID is the conversation root's author uid (copied onto every reply so applyReply needs no root read).
+	RootAuthorID string
+	// TopReplyID is empty on root, author-thread parts, and direct replies to the author thread; on depth >= 2 replies
+	// under an external reply it holds the top-level external reply's post id for single-query sub-thread expansion.
+	TopReplyID string
 }
 
 // CommunityLabel is the community {id, name} snapshot a community post stores: a rename does not rewrite old posts.
@@ -392,6 +405,9 @@ type Service interface {
 	// replies-and-threads.md). Same visibility rules as GetForViewer for the focal post; an unavailable
 	// parent/root is flagged, not an error.
 	GetThread(ctx context.Context, callerUID string, in ThreadInput) (*Thread, error)
+	// ListSubReplies returns paginated nested replies under a single top-level external reply (top_reply_id)
+	// in chronological order (createdAt ASC).
+	ListSubReplies(ctx context.Context, callerUID string, in SubRepliesInput) (*SubRepliesPage, error)
 }
 
 // CreateInput is the CreatePost request at the domain layer (server.go converts from the proto). Slice-2+

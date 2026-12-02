@@ -217,7 +217,8 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 			Hashtags: hashtags, Mentions: mentions,
 			Visibility: VisibilityPublic, SnapshotVersion: snapshotVersion,
 			PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI,
-			ReplyPolicy: policy, // a reply's is replaced by the parent's in applyReply
+			ReplyPolicy:  policy, // a reply's is replaced by the parent's in applyReply
+			RootAuthorID: uid,    // a reply's is replaced by the root's in applyReply
 		},
 	}
 	if parent != nil {
@@ -281,8 +282,11 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	}
 	if post.IsReply {
 		// Replies are not root posts: they stay out of the author-recent entry (the Posts tab and Home feed
-		// cache). The parent's cached copy has a stale replyCount.
+		// cache). The parent's cached copy has a stale replyCount; an author-thread extension also updates the root.
 		s.cache.DeletePost(post.ReplyToID)
+		if post.IsAuthorThread && post.ConversationID != "" && post.ConversationID != post.ReplyToID {
+			s.cache.DeletePost(post.ConversationID)
+		}
 	} else {
 		s.cache.PrependOwn(post)
 	}

@@ -133,10 +133,20 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
           // The header lists the posts of a self-thread; it follows the
           // loaded chain, not only the status.
           final chain = context.select(
-            (ThreadCubit c) => (
-              length: c.state.selfThreadLength,
-              handle: c.state.focal?.post.author.handle,
-            ),
+            (ThreadCubit c) {
+              final f = c.state.focal;
+              final convId = f?.post.conversationId ?? '';
+              final isNested =
+                  f != null &&
+                  f.post.replyToPostId.isNotEmpty &&
+                  convId.isNotEmpty &&
+                  convId != f.post.postId;
+              return (
+                length: c.state.selfThreadLength,
+                handle: f?.post.author.handle,
+                backToRootPostId: isNested ? convId : null,
+              );
+            },
           );
           final phone =
               MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
@@ -178,6 +188,17 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                         ? 'Thread · ${chain.length} posts'
                         : null,
                     onBack: () => leavePostScreen(context),
+                    actions: [
+                      if (chain.backToRootPostId case final rootId?)
+                        TextButton.icon(
+                          key: const ValueKey('back-to-root-post'),
+                          onPressed: () => context.pushReplacement(
+                            AppRouter.postPath(rootId),
+                          ),
+                          icon: const Icon(Icons.turn_left_rounded, size: 16),
+                          label: const Text('Back to Post'),
+                        ),
+                    ],
                   ),
             body: SafeArea(
               // The floating bar overlays the page: the scroll view runs
@@ -189,6 +210,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                         PostPageHeader(
                           threadLength: chain.length,
                           authorHandle: chain.handle,
+                          backToRootPostId: chain.backToRootPostId,
                         ),
                         Expanded(child: content),
                       ],

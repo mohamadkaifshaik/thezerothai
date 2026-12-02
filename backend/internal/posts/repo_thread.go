@@ -11,6 +11,7 @@ package posts
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -18,6 +19,13 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
+
+// TopReplyPosition is the cursor anchor for TopLevelReplies (Q-RT uses LikeCount+CreatedAt+ID; Q-RN uses CreatedAt+ID).
+type TopReplyPosition struct {
+	LikeCount int64
+	CreatedAt time.Time
+	ID        string
+}
 
 // bumpReplyCount appends the replyCount increment to a batch or transaction. The Update has an implicit Exists
 // precondition, so a deleted parent fails the whole commit with NotFound. Always cold (the purge release).
@@ -47,6 +55,73 @@ func (r *FirestoreRepo) Conversation(ctx context.Context, conversationID string,
 	if err != nil {
 		return nil, fmt.Errorf("posts: conversation query: %w", err)
 	}
+	return decodePostDocs(docs)
+}
+
+// AuthorThread implements Repo (Q-AT): ordered 1/N..N/N author-thread parts of one conversation.
+// Index: (conversationId ASC, isAuthorThread ASC, threadIndex ASC).
+func (r *FirestoreRepo) AuthorThread(ctx context.Context, conversationID string, limit int) ([]*Post, error) {
+	q := r.client.Collection(postsCollection).
+		Where("conversationId", "==", conversationID).
+		Where("isAuthorThread", "==", true).
+		OrderBy("threadIndex", firestore.Asc).
+		OrderBy(firestore.DocumentID, firestore.Asc).
+		Limit(limit)
+	docs, err := q.Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("posts: author thread query: %w", err)
+	}
+	return decodePostDocs(docs)
+}
+
+// TopLevelReplies implements Repo (Q-RT when byLikes=true, Q-RN when byLikes=false): paginated top-level external
+// replies (isReply == true, isAuthorThread == false, topReplyId == "").
+func (r *FirestoreRepo) TopLevelReplies(ctx context.Context, conversationID string, byLikes bool, after *TopReplyPosition, limit int) ([]*Post, error) {
+	q := r.client.Collection(postsCollection).
+		Where("conversationId", "==", conversationID).
+		Where("isReply", "==", true).
+		Where("isAuthorThread", "==", false).
+		Where("topReplyId", "==", "")
+	if byLikes {
+		q = q.OrderBy("likeCount", firestore.Desc).
+			OrderBy("createdAt", firestore.Desc).
+			OrderBy(firestore.DocumentID, firestore.Desc)
+		if after != nil {
+			q = q.StartAfter(after.LikeCount, after.CreatedAt, r.ref(after.ID))
+		}
+	} else {
+		q = q.OrderBy("createdAt", firestore.Desc).
+			OrderBy(firestore.DocumentID, firestore.Desc)
+		if after != nil {
+			q = q.StartAfter(after.CreatedAt, r.ref(after.ID))
+		}
+	}
+	docs, err := q.Limit(limit).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("posts: top level replies query: %w", err)
+	}
+	return decodePostDocs(docs)
+}
+
+// SubReplies implements Repo (Q-SR): paginated nested replies sharing topReplyId, oldest first.
+// Index: (conversationId ASC, topReplyId ASC, createdAt ASC).
+func (r *FirestoreRepo) SubReplies(ctx context.Context, conversationID, topReplyID string, after *Position, limit int) ([]*Post, error) {
+	q := r.client.Collection(postsCollection).
+		Where("conversationId", "==", conversationID).
+		Where("topReplyId", "==", topReplyID).
+		OrderBy("createdAt", firestore.Asc).
+		OrderBy(firestore.DocumentID, firestore.Asc)
+	if after != nil {
+		q = q.StartAfter(after.CreatedAt, r.ref(after.ID))
+	}
+	docs, err := q.Limit(limit).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("posts: sub replies query: %w", err)
+	}
+	return decodePostDocs(docs)
+}
+
+func decodePostDocs(docs []*firestore.DocumentSnapshot) ([]*Post, error) {
 	out := make([]*Post, 0, len(docs))
 	for _, s := range docs {
 		var d postDoc
