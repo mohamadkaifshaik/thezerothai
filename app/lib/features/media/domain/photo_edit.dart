@@ -23,7 +23,7 @@ class PhotoEdit {
     this.top = 0,
     this.right = 1,
     this.bottom = 1,
-    this.filter = PhotoFilter.original,
+    this.filter = PhotoFilter.none,
     this.enhance = false,
     this.stickers = const [],
     this.markup,
@@ -45,7 +45,7 @@ class PhotoEdit {
   int get markupRotation => (quarterTurns - (markup?.quarterTurns ?? 0)) % 4;
 
   bool get hasLook =>
-      filter != PhotoFilter.original ||
+      filter != PhotoFilter.none ||
       enhance ||
       stickers.isNotEmpty ||
       markup != null;

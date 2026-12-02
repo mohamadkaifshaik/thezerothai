@@ -480,7 +480,7 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
         box: _edit.box,
         lockRatio: _preset.ratio,
         onChanged: _box,
-        colorMatrix: _edit.filter == PhotoFilter.original && !_edit.enhance
+        colorMatrix: _edit.filter == PhotoFilter.none && !_edit.enhance
             ? null
             : _edit.filter.matrix(_edit.enhance),
         stickers: _edit.stickers,

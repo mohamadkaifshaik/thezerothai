@@ -127,8 +127,8 @@ ProcessedImage processImageSync(
         (source.format != img.Format.uint8 || source.hasPalette)) {
       source = source.convert(format: img.Format.uint8, numChannels: 3);
     }
-    if (edit.filter != PhotoFilter.original || edit.enhance) {
-      final m = edit.filter.matrix(edit.enhance);
+    if (edit.filter != PhotoFilter.none || edit.enhance) {
+      final m = edit.filter.matrix(edit.enhance, intensity: 1);
       for (final pixel in source) {
         final r = pixel.r;
         final g = pixel.g;

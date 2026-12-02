@@ -111,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enhance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Filter · Original'));
+    await tester.tap(find.text('Filter · None'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Filter · Warm').last);
     await tester.pumpAndSettle();

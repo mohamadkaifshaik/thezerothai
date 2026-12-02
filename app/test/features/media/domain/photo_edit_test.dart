@@ -158,7 +158,7 @@ void main() {
       final output = processImageSync(
         img.encodePng(image),
         ImagePurpose.post,
-        edit: const PhotoEdit(filter: PhotoFilter.mono),
+        edit: const PhotoEdit(filter: PhotoFilter.bw),
       );
       final gray = img.decodeJpg(output.fullBytes)!.getPixel(24, 16);
       expect(gray.r, closeTo(128, 4));
@@ -176,7 +176,7 @@ void main() {
         color: img.ColorRgba8(0, 0, 0, 255),
       );
       final edit = PhotoEdit.none.withLook(
-        filter: PhotoFilter.mono,
+        filter: PhotoFilter.bw,
         stickers: [
           (shape: StickerShape.star, x: 0.75, y: 0.5, size: 0.5, angle: 0),
         ],
