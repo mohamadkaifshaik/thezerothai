@@ -8,15 +8,24 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 
 import '../../support/contrast.dart';
 
+const _themeLibraryFiles = {
+  'lib/core/theme/app_theme.dart',
+  'lib/core/theme/app_colors.dart',
+  'lib/core/theme/app_palette.dart',
+  'lib/core/theme/app_spacing.dart',
+  'lib/core/theme/app_surface_tokens.dart',
+  'lib/core/theme/app_typography.dart',
+};
+
 /// Source files under `lib/` that must obey the colour rules (everything
-/// except generated code and the theme file itself).
+/// except generated code and the theme library itself).
 Iterable<File> _appSources() => Directory('lib')
     .listSync(recursive: true)
     .whereType<File>()
     .where((f) => f.path.endsWith('.dart'))
     .where((f) {
       final p = f.path.replaceAll('\\', '/');
-      return !p.startsWith('lib/gen/') && p != 'lib/core/theme/app_theme.dart';
+      return !p.startsWith('lib/gen/') && !_themeLibraryFiles.contains(p);
     });
 
 /// [fg] composited over [bg] (contrast() ignores alpha).
