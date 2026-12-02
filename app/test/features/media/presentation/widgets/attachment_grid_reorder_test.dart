@@ -172,7 +172,7 @@ void main() {
     expect(order(), ['a', 'b', 'c']);
   });
 
-  testWidgets('tapping the picture opens the editor; Done applies it', (
+  testWidgets('tapping the picture opens the editor; Next closes it', (
     tester,
   ) async {
     await host(tester, ['a']);
@@ -181,25 +181,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(PhotoEditorView), findsOneWidget);
-    expect(find.text('Edit photo'), findsOneWidget);
+    expect(find.text('Edit image'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'a sunset');
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PhotoEditorView), findsNothing);
-    expect(cubit.state.items.single.altText, 'a sunset');
   });
 
-  testWidgets('Cancel changes nothing', (tester) async {
+  testWidgets('✕ closes the editor and changes nothing', (tester) async {
     await host(tester, ['a']);
     await tester.tapAt(
       tester.getTopLeft(find.byType(AttachmentTile)) + const Offset(56, 30),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'ignored');
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.bySemanticsLabel('Cancel'));
     await tester.pumpAndSettle();
+    expect(find.byType(PhotoEditorView), findsNothing);
     expect(cubit.state.items.single.altText, '');
   });
 

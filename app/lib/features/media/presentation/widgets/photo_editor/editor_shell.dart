@@ -1,0 +1,207 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../core/theme/app_theme.dart';
+import '../../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../data/image_picker_service.dart';
+import '../../../domain/photo_edit.dart';
+import '../photo_editor.dart' show PhotoEditResult;
+import 'alt_text_mode.dart';
+import 'editor_canvas.dart';
+import 'editor_chrome.dart';
+import 'editor_session.dart';
+
+/// The editor's screens: the main one and one per tool.
+enum EditorMode {
+  main,
+  crop,
+  text,
+  draw,
+  blur,
+  redact,
+  filters,
+  enhance,
+  altText,
+  collage,
+}
+
+/// X's editor around [session]: the main screen (✕, `Edit image`, Next, the
+/// photo and the tool row) and the tool modes over it.
+///
+/// Each mode widget takes a required `session`, `onDone` (the new
+/// [PhotoEdit]) and `onCancel`; its Done goes through [EditorSession.apply] back to the main screen. Only Crop
+/// and Collage show a ✕; in every mode system back cancels the mode. On the
+/// main screen the ✕ and system back close at once when nothing changed, and
+/// otherwise ask `Discard edits?`.
+class EditorShell extends StatefulWidget {
+  const EditorShell({
+    super.key,
+    required this.session,
+    this.warning,
+    this.onSaveToGallery,
+    required this.picker,
+  });
+
+  final EditorSession session;
+
+  /// The unusual-shape line, shown under the top bar.
+  final String? warning;
+
+  /// Saves a copy (the More sheet's `Save to gallery`).
+  final Future<void> Function(PhotoEdit)? onSaveToGallery;
+
+  /// Picks the images of Add photo and Collage.
+  final ImagePickerService picker;
+
+  @override
+  State<EditorShell> createState() => _EditorShellState();
+}
+
+class _EditorShellState extends State<EditorShell> {
+  EditorMode _mode = EditorMode.main;
+  bool _finishing = false;
+
+  EditorSession get _session => widget.session;
+
+  void _toMain() => setState(() => _mode = EditorMode.main);
+
+  void _back() {
+    if (_mode != EditorMode.main) {
+      _toMain();
+      return;
+    }
+    _close();
+  }
+
+  Future<void> _close() async {
+    if (!_session.changed) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final discard = await showAppMaterialDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard edits?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _next() async {
+    setState(() => _finishing = true);
+    try {
+      final edit = await _session.finish();
+      if (!mounted) return;
+      Navigator.of(context)
+          .pop(PhotoEditResult(edit: edit, altText: _session.alt));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _finishing = false);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text("Couldn't apply the edits. Try again.")),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _back();
+      },
+      child: Material(
+        color: EditorColors.background,
+        child: ListenableBuilder(
+          listenable: _session,
+          builder: (context, _) => switch (_mode) {
+            EditorMode.altText => AltTextMode(
+              session: _session,
+              onDone: (text) {
+                _session.setAlt(text);
+                _toMain();
+              },
+              onCancel: _toMain,
+            ),
+            // The other modes arrive with their tasks.
+            _ => _main(context),
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _main(BuildContext context) {
+    final canFinish = !_finishing && (_session.ready || _session.failed);
+    final warning = widget.warning;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EditorTopBar(
+          leading: [
+            EditorRoundButton(
+              icon: Icons.close,
+              label: 'Cancel',
+              onPressed: _close,
+            ),
+          ],
+          title: 'Edit image',
+          actionLabel: 'Next',
+          onAction: canFinish ? _next : null,
+        ),
+        if (warning != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                warning,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: context.appColors.warning),
+              ),
+            ),
+          ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: EditorCanvas(session: _session),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+          child: Row(
+            children: [
+              for (final (icon, label) in const [
+                (Icons.crop, 'Crop'),
+                (Icons.text_fields, 'Text'),
+                (Icons.draw_outlined, 'Draw'),
+                (Icons.blur_on, 'Blur'),
+                (Icons.more_horiz, 'More'),
+              ])
+                Expanded(
+                  child: Center(
+                    child: EditorToolButton(
+                      icon: icon,
+                      label: label,
+                      onPressed: null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

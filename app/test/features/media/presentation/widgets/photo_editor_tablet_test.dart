@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,24 +66,16 @@ void main() {
       // A dialog over the page, not a bottom sheet.
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(PhotoEditorView), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
-      expect(find.text('Rotate'), findsOneWidget);
-      await tester.ensureVisible(find.byType(TextField));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
+      expect(find.text('Edit image'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
       final dialog = tester.getRect(find.byType(PhotoEditorView));
       expect(dialog.bottom, lessThanOrEqualTo(h));
       expect(dialog.right, lessThanOrEqualTo(w));
 
-      // The controls scroll; the user scrolls to the chip.
-      await tester.ensureVisible(find.text('Square'));
-      await tester.pump();
-      await tester.tap(find.text('Square'));
-      await tester.pump();
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(closed, isTrue);
-      expect(result!.edit.hasCrop, isTrue);
+      expect(result!.edit, PhotoEdit.none);
     });
   }
 }

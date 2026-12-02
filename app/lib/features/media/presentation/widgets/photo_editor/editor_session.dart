@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../domain/edit_layer.dart';
+import '../../../domain/photo_edit.dart';
+import 'layer_painter.dart';
+
+/// The editor's state, shared by the shell and every mode: the edit being
+/// made, the alt text, and the images drawn with it (the decoded photo, the
+/// layers' embedded images and the Blur mosaic). The session owns every image
+/// it holds and disposes them in [dispose].
+///
+/// Decoding is serialized: one decode runs at a time, always for the latest
+/// [edit], so an image is never disposed while another decode still uses it.
+class EditorSession extends ChangeNotifier {
+  EditorSession({
+    required this.initialEdit,
+    required this.initialAlt,
+    this.preview,
+  }) : edit = initialEdit,
+       alt = initialAlt;
+
+  final PhotoEdit initialEdit;
+  final String initialAlt;
+
+  /// Shown instead of the photo when there is none to decode (a GIF).
+  final Uint8List? preview;
+
+  PhotoEdit edit;
+  String alt;
+
+  /// The source, rotated by nothing, at most 1600 px wide.
+  ui.Image? photo;
+  LayerImages images = LinkedHashMap.identity();
+
+  /// From [mosaicOf], for Blur and the blur redaction.
+  ui.Image? mosaic;
+
+  /// The edit [mosaic] was made for.
+  PhotoEdit? _mosaicFor;
+
+  bool failed = false;
+  bool _disposed = false;
+
+  /// The tail of the decode queue.
+  Future<void> _queue = Future.value();
+
+  /// Decodes queued or running; [dispose] leaves the images to the last one.
+  int _pending = 0;
+
+  bool get ready => photo != null;
+
+  /// Whether Next would return something other than what the editor opened
+  /// with. Layers count, so this never uses [PhotoEdit.isIdentity].
+  bool get changed => edit != initialEdit || alt != initialAlt;
+
+  /// Decodes [source] (bounded by [ResizeImage] to 1600 px wide), then the
+  /// layer images and the mosaic.
+  Future<void> load(Uint8List source) => _enqueue(() async {
+    try {
+      final image = await _decode(source);
+      if (_disposed) {
+        image.dispose();
+        return;
+      }
+      photo = image;
+    } catch (_) {
+      failed = true;
+      return;
+    }
+    await _sync();
+  });
+
+  /// Makes [next] the edit, then brings the images up to date with it.
+  Future<void> apply(PhotoEdit next) {
+    if (_disposed) return Future.value();
+    edit = next;
+    notifyListeners();
+    return _enqueue(_sync);
+  }
+
+  void setAlt(String text) {
+    if (_disposed || text == alt) return;
+    alt = text;
+    notifyListeners();
+  }
+
+  /// The edit to return on Next, its layers flattened into the markup. An
+  /// unchanged edit that is already flattened comes back as [initialEdit]
+  /// itself, so the caller sees that nothing needs reprocessing.
+  Future<PhotoEdit> finish() async {
+    final flattened = initialEdit.layers.isEmpty || initialEdit.markup != null;
+    if (edit == initialEdit && flattened) return initialEdit;
+    var out = edit;
+    await _enqueue(() async {
+      final photo = this.photo;
+      if (photo == null) return;
+      final target = edit;
+      out = target.withLook(
+        markup: await flattenLayers(photo, target, images),
+        clearMarkup: target.layers.isEmpty,
+      );
+    });
+    return out;
+  }
+
+  Future<void> _enqueue(Future<void> Function() job) {
+    _pending++;
+    final run = _queue.then((_) async {
+      try {
+        if (!_disposed) await job();
+      } finally {
+        _pending--;
+        if (_disposed && _pending == 0) _release();
+      }
+      if (!_disposed) notifyListeners();
+    });
+    _queue = run.catchError((Object _) {});
+    return run;
+  }
+
+  /// Brings [images] and [mosaic] up to date with the current [edit].
+  Future<void> _sync() async {
+    final photo = this.photo;
+    if (photo == null) return;
+    final target = edit;
+    try {
+      // The result always replaces [images]: the entries it did not keep
+      // have been disposed.
+      images = await decodeLayerImages(target.layers, reuse: images);
+    } catch (_) {
+      return;
+    }
+    final last = _mosaicFor;
+    if (last == null || _mosaicChanged(last, target)) {
+      final ui.Image next;
+      try {
+        next = await mosaicOf(photo, target, images);
+      } catch (_) {
+        // Blur just does not show; the next apply tries again.
+        return;
+      }
+      if (_disposed) {
+        next.dispose();
+        return;
+      }
+      mosaic?.dispose();
+      mosaic = next;
+      _mosaicFor = target;
+    }
+  }
+
+  static bool _mosaicChanged(PhotoEdit a, PhotoEdit b) =>
+      a.filter != b.filter ||
+      a.enhance != b.enhance ||
+      a.filterIntensity != b.filterIntensity ||
+      a.quarterTurns != b.quarterTurns ||
+      !listEquals(
+        a.layers.whereType<CollageLayer>().toList(),
+        b.layers.whereType<CollageLayer>().toList(),
+      );
+
+  static Future<ui.Image> _decode(Uint8List source) {
+    final completer = Completer<ui.Image>();
+    final stream = ResizeImage(
+      MemoryImage(source),
+      width: 1600,
+    ).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(listener);
+        // The cache keeps its own handle; ours is a clone.
+        final image = info.image.clone();
+        info.dispose();
+        if (!completer.isCompleted) completer.complete(image);
+      },
+      onError: (error, stack) {
+        stream.removeListener(listener);
+        if (!completer.isCompleted) completer.completeError(error, stack);
+      },
+    );
+    stream.addListener(listener);
+    return completer.future;
+  }
+
+  void _release() {
+    photo?.dispose();
+    photo = null;
+    for (final image in images.values) {
+      image.dispose();
+    }
+    images = LinkedHashMap.identity();
+    mosaic?.dispose();
+    mosaic = null;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (_pending == 0) _release();
+    super.dispose();
+  }
+}
