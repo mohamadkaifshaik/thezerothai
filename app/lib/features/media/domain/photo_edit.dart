@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'edit_layer.dart';
 import 'image_size_plan.dart';
 import 'photo_look.dart';
 
@@ -27,6 +28,9 @@ class PhotoEdit {
     this.enhance = false,
     this.stickers = const [],
     this.markup,
+    this.layers = const [],
+    this.redactStyle = RedactStyle.blur,
+    this.filterIntensity = 1,
   }) : assert(quarterTurns >= 0 && quarterTurns < 4);
 
   static const PhotoEdit none = PhotoEdit();
@@ -41,6 +45,17 @@ class PhotoEdit {
   final bool enhance;
   final List<PhotoSticker> stickers;
   final PhotoMarkup? markup;
+
+  /// What the editor keeps editable. The processors never read these; on Next
+  /// they are flattened into [markup].
+  final List<EditLayer> layers;
+
+  /// How the [RedactBox] layers are drawn.
+  final RedactStyle redactStyle;
+
+  /// How strongly [filter] applies, 0..1 (see [PhotoFilter.matrix]).
+  /// [withLook] keeps it in range and makes NaN 1.
+  final double filterIntensity;
 
   int get markupRotation => (quarterTurns - (markup?.quarterTurns ?? 0)) % 4;
 
@@ -66,6 +81,9 @@ class PhotoEdit {
     PhotoMarkup? markup,
     bool clearMarkup = false,
     CropFractions? box,
+    List<EditLayer>? layers,
+    RedactStyle? redactStyle,
+    double? filterIntensity,
   }) => PhotoEdit(
     quarterTurns: quarterTurns,
     left: (box ?? this.box).left,
@@ -76,15 +94,26 @@ class PhotoEdit {
     enhance: enhance ?? this.enhance,
     stickers: stickers == null ? this.stickers : List.unmodifiable(stickers),
     markup: clearMarkup ? null : markup ?? this.markup,
+    layers: layers == null ? this.layers : List.unmodifiable(layers),
+    redactStyle: redactStyle ?? this.redactStyle,
+    filterIntensity: filterIntensity == null
+        ? this.filterIntensity
+        : _normalIntensity(filterIntensity),
   );
 
+  static double _normalIntensity(double v) => v.isNaN ? 1 : v.clamp(0.0, 1.0);
+
   /// One anticlockwise turn (X's rotate button); the crop starts over (it was
-  /// drawn on the previous orientation).
+  /// drawn on the previous orientation). Stickers and layers move with the
+  /// photo.
   PhotoEdit rotatedLeft() => PhotoEdit(
     quarterTurns: (quarterTurns + 3) % 4,
     filter: filter,
     enhance: enhance,
     markup: markup,
+    redactStyle: redactStyle,
+    filterIntensity: filterIntensity,
+    layers: List.unmodifiable([for (final l in layers) l.rotatedLeft()]),
     stickers: List.unmodifiable([
       for (final s in stickers)
         (
@@ -108,7 +137,10 @@ class PhotoEdit {
       other.filter == filter &&
       other.enhance == enhance &&
       other.markup == markup &&
-      listEquals(other.stickers, stickers);
+      other.redactStyle == redactStyle &&
+      other.filterIntensity == filterIntensity &&
+      listEquals(other.stickers, stickers) &&
+      listEquals(other.layers, layers);
 
   @override
   int get hashCode => Object.hash(
@@ -121,6 +153,9 @@ class PhotoEdit {
     enhance,
     markup,
     Object.hashAll(stickers),
+    redactStyle,
+    filterIntensity,
+    Object.hashAll(layers),
   );
 }
 

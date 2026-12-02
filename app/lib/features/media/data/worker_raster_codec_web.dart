@@ -240,7 +240,10 @@ class _WorkerSession implements PhotoLookRasterSession {
                 'height': height,
               },
               if (edit.filter != PhotoFilter.none || edit.enhance)
-                'matrix': edit.filter.matrix(edit.enhance, intensity: 1),
+                'matrix': edit.filter.matrix(
+                  edit.enhance,
+                  intensity: edit.filterIntensity,
+                ),
               'stickers': [
                 for (final sticker in edit.stickers)
                   {

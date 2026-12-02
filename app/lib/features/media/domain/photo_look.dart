@@ -40,9 +40,10 @@ enum PhotoFilter {
   final double exposureOffset;
 
   /// The colour matrix for this filter at [intensity] (clamped to 0..1, where
-  /// 0 is no filter), with the enhance boost on top when [enhance] is set.
+  /// 0 is no filter; NaN counts as 1), with the enhance boost on top when
+  /// [enhance] is set.
   List<double> matrix(bool enhance, {double intensity = 1}) {
-    final t = intensity.clamp(0.0, 1.0);
+    final t = intensity.isNaN ? 1.0 : intensity.clamp(0.0, 1.0);
     // `p * t + neutral * (1 - t)` gives exactly `p` at t = 1.
     final s = (saturation * t + (1 - t)) * (enhance ? 1.18 : 1);
     final c = (contrast * t + (1 - t)) * (enhance ? 1.08 : 1);

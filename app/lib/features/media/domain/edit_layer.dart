@@ -1,0 +1,380 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
+
+import 'processed_image.dart';
+
+// The editable things drawn over a photo in the editor. They stay editable
+// until Next, when they are flattened into `PhotoEdit.markup`; the processors
+// never read them.
+//
+// All coordinates are fractions of the uncropped, rotated photo. Sizes and
+// widths are fractions of its shorter side, so a quarter turn leaves them
+// unchanged.
+
+typedef LayerPoint = ({double x, double y});
+
+/// The text styles of X's Text mode.
+enum TextFont {
+  basic('Basic'),
+  strong('Strong'),
+  typewriter('Typewriter'),
+  poster('Poster');
+
+  const TextFont(this.label);
+  final String label;
+}
+
+/// How text is drawn: on a filled pill, plain, or with the colours swapped.
+enum TextLook {
+  filled,
+  plain,
+  inverse;
+
+  /// The look after a tap on `Text style`: filled → plain → inverse → filled.
+  TextLook get next => values[(index + 1) % values.length];
+}
+
+/// How a redaction is drawn: a coarse mosaic or an opaque black box.
+enum RedactStyle { blur, box }
+
+enum CollageLayout {
+  sideBySide(2, 'Two photos side by side'),
+  stacked(2, 'Two photos stacked'),
+  tallBesideTwo(3, 'One tall photo beside two stacked photos'),
+  threeColumns(3, 'Three photos side by side'),
+  grid(4, 'Grid of four photos');
+
+  const CollageLayout(this.cells, this.label);
+
+  /// How many photos the layout holds, the edited photo included.
+  final int cells;
+  final String label;
+}
+
+/// The colours offered for text and brushes, in X's order.
+const kEditorPalette = <({String name, int argb})>[
+  (name: 'White', argb: 0xffffffff),
+  (name: 'Black', argb: 0xff000000),
+  (name: 'Red', argb: 0xffff3b30),
+  (name: 'Orange', argb: 0xffff9500),
+  (name: 'Yellow', argb: 0xffffcc00),
+  (name: 'Green', argb: 0xff34c759),
+  (name: 'Neon green', argb: 0xff39ff14),
+  (name: 'Teal', argb: 0xff30d5c8),
+  (name: 'Blue', argb: 0xff007aff),
+  (name: 'Purple', argb: 0xffaf52de),
+  (name: 'Magenta', argb: 0xffff2d95),
+];
+
+LayerPoint _turnLeft(LayerPoint p) => (x: p.y, y: 1 - p.x);
+
+List<LayerPoint> _turnAllLeft(List<LayerPoint> points) =>
+    List.unmodifiable(points.map(_turnLeft));
+
+/// One editable layer. Every layer has value equality, except that image
+/// bytes ([PhotoLayer.bytes], [CollageLayer.images]) compare by `identical`:
+/// comparing megabytes on every rebuild would be too slow, and the editor
+/// never rebuilds the same bytes into a new list.
+@immutable
+sealed class EditLayer {
+  const EditLayer();
+
+  /// This layer on the photo turned one quarter anticlockwise: every point
+  /// `(x, y)` goes to `(y, 1 - x)` and every angle turns by `-π/2`.
+  EditLayer rotatedLeft();
+}
+
+final class TextLayer extends EditLayer {
+  const TextLayer(
+    this.text, {
+    this.font = TextFont.basic,
+    this.color = 0xffffffff,
+    this.look = TextLook.filled,
+    this.size = 0.08,
+    this.x = 0.5,
+    this.y = 0.5,
+    this.scale = 1,
+    this.angle = 0,
+  });
+
+  final String text;
+  final TextFont font;
+  final int color;
+  final TextLook look;
+
+  /// The font size, as a fraction of the photo's shorter side.
+  final double size;
+
+  /// The centre of the text.
+  final double x;
+  final double y;
+  final double scale;
+
+  /// Radians, clockwise.
+  final double angle;
+
+  TextLayer copyWith({
+    String? text,
+    TextFont? font,
+    int? color,
+    TextLook? look,
+    double? size,
+    double? x,
+    double? y,
+    double? scale,
+    double? angle,
+  }) => TextLayer(
+    text ?? this.text,
+    font: font ?? this.font,
+    color: color ?? this.color,
+    look: look ?? this.look,
+    size: size ?? this.size,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    scale: scale ?? this.scale,
+    angle: angle ?? this.angle,
+  );
+
+  @override
+  TextLayer rotatedLeft() =>
+      copyWith(x: y, y: 1 - x, angle: angle - math.pi / 2);
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextLayer &&
+      other.text == text &&
+      other.font == font &&
+      other.color == color &&
+      other.look == look &&
+      other.size == size &&
+      other.x == x &&
+      other.y == y &&
+      other.scale == scale &&
+      other.angle == angle;
+
+  @override
+  int get hashCode =>
+      Object.hash(text, font, color, look, size, x, y, scale, angle);
+}
+
+/// A brush stroke, or an eraser stroke that clears earlier strokes.
+final class StrokeLayer extends EditLayer {
+  const StrokeLayer({
+    required this.points,
+    required this.color,
+    required this.width,
+    this.erase = false,
+  });
+
+  final List<LayerPoint> points;
+  final int color;
+
+  /// The brush width, as a fraction of the photo's shorter side.
+  final double width;
+  final bool erase;
+
+  @override
+  StrokeLayer rotatedLeft() => StrokeLayer(
+    points: _turnAllLeft(points),
+    color: color,
+    width: width,
+    erase: erase,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is StrokeLayer &&
+      other.color == color &&
+      other.width == width &&
+      other.erase == erase &&
+      listEquals(other.points, points);
+
+  @override
+  int get hashCode => Object.hash(color, width, erase, Object.hashAll(points));
+}
+
+/// A stroke of Blur mode: the photo is pixelated under it.
+final class PixelateStroke extends EditLayer {
+  const PixelateStroke({required this.points, required this.width});
+
+  final List<LayerPoint> points;
+
+  /// The brush width, as a fraction of the photo's shorter side.
+  final double width;
+
+  @override
+  PixelateStroke rotatedLeft() =>
+      PixelateStroke(points: _turnAllLeft(points), width: width);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PixelateStroke &&
+      other.width == width &&
+      listEquals(other.points, points);
+
+  @override
+  int get hashCode => Object.hash(width, Object.hashAll(points));
+}
+
+/// A redacted rectangle; drawn in `PhotoEdit.redactStyle`.
+final class RedactBox extends EditLayer {
+  const RedactBox(this.left, this.top, this.right, this.bottom);
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  @override
+  RedactBox rotatedLeft() {
+    final a = _turnLeft((x: left, y: top));
+    final b = _turnLeft((x: right, y: bottom));
+    return RedactBox(
+      math.min(a.x, b.x),
+      math.min(a.y, b.y),
+      math.max(a.x, b.x),
+      math.max(a.y, b.y),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RedactBox &&
+      other.left == left &&
+      other.top == top &&
+      other.right == right &&
+      other.bottom == bottom;
+
+  @override
+  int get hashCode => Object.hash(left, top, right, bottom);
+}
+
+/// An added photo placed over the edited one. [bytes] compare by `identical`.
+final class PhotoLayer extends EditLayer {
+  const PhotoLayer(
+    this.bytes, {
+    this.x = 0.5,
+    this.y = 0.5,
+    this.size = 0.4,
+    this.angle = 0,
+  });
+
+  /// A JPEG from [shrinkEmbeddedImage].
+  final Uint8List bytes;
+
+  /// The centre of the photo.
+  final double x;
+  final double y;
+
+  /// The long edge, as a fraction of the edited photo's shorter side.
+  final double size;
+
+  /// Radians, clockwise.
+  final double angle;
+
+  PhotoLayer copyWith({
+    Uint8List? bytes,
+    double? x,
+    double? y,
+    double? size,
+    double? angle,
+  }) => PhotoLayer(
+    bytes ?? this.bytes,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    size: size ?? this.size,
+    angle: angle ?? this.angle,
+  );
+
+  @override
+  PhotoLayer rotatedLeft() =>
+      copyWith(x: y, y: 1 - x, angle: angle - math.pi / 2);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PhotoLayer &&
+      identical(other.bytes, bytes) &&
+      other.x == x &&
+      other.y == y &&
+      other.size == size &&
+      other.angle == angle;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(bytes), x, y, size, angle);
+}
+
+/// The edited photo in the first cell of [layout], with [images] in the
+/// others. Each image compares by `identical`.
+final class CollageLayer extends EditLayer {
+  const CollageLayer({
+    required this.layout,
+    this.dividerColor = 0xffffffff,
+    required this.images,
+  });
+
+  final CollageLayout layout;
+  final int dividerColor;
+
+  /// JPEGs from [shrinkEmbeddedImage] for cells 2..n (at most 3).
+  final List<Uint8List> images;
+
+  /// A collage fills the whole photo, so a turn leaves it as it is.
+  @override
+  CollageLayer rotatedLeft() => this;
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! CollageLayer ||
+        other.layout != layout ||
+        other.dividerColor != dividerColor ||
+        other.images.length != images.length) {
+      return false;
+    }
+    for (var i = 0; i < images.length; i++) {
+      if (!identical(other.images[i], images[i])) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    layout,
+    dividerColor,
+    Object.hashAll(images.map(identityHashCode)),
+  );
+}
+
+/// The longest edge an embedded image (Add photo, Collage) is stored at.
+const int kEmbeddedImageMaxEdge = 1024;
+
+/// [bytes] decoded, shrunk to at most [kEmbeddedImageMaxEdge] px on the long
+/// edge and re-encoded as a JPEG, off the UI thread. Throws
+/// [UnsupportedImageException] when the bytes are not an image.
+Future<Uint8List> shrinkEmbeddedImage(Uint8List bytes) async {
+  final out = await compute(_shrinkEmbedded, bytes);
+  if (out == null) throw const UnsupportedImageException();
+  return out;
+}
+
+/// Null when [bytes] do not decode; an error is not thrown across the isolate.
+Uint8List? _shrinkEmbedded(Uint8List bytes) {
+  img.Image? decoded;
+  try {
+    decoded = img.decodeImage(bytes);
+  } catch (_) {
+    return null;
+  }
+  if (decoded == null) return null;
+  // Upright pixels and no metadata (no camera orientation or location), as the
+  // processor does for the photo itself.
+  var image = img.bakeOrientation(decoded);
+  image.exif.clear();
+  if (math.max(image.width, image.height) > kEmbeddedImageMaxEdge) {
+    image = image.width >= image.height
+        ? img.copyResize(image, width: kEmbeddedImageMaxEdge)
+        : img.copyResize(image, height: kEmbeddedImageMaxEdge);
+  }
+  return img.encodeJpg(image, quality: 85);
+}

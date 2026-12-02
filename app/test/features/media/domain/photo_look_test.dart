@@ -332,4 +332,11 @@ void main() {
       PhotoFilter.warm.matrix(false),
     );
   });
+
+  test('a NaN intensity is treated as 1', () {
+    expect(
+      PhotoFilter.vibrance.matrix(false, intensity: double.nan),
+      PhotoFilter.vibrance.matrix(false),
+    );
+  });
 }

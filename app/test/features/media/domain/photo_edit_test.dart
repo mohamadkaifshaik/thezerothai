@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/image_preflight.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
@@ -240,6 +241,80 @@ void main() {
       expect(s.angle, closeTo(-math.pi / 2, 1e-9));
       expect(s.size, 0.2);
     });
+
+    test('rotatedLeft() maps layers and keeps style and intensity', () {
+      final e = PhotoEdit.none.withLook(
+        layers: const [TextLayer('a', x: 0.9, y: 0.1)],
+        redactStyle: RedactStyle.box,
+        filterIntensity: 0.5,
+      );
+      final next = e.rotatedLeft();
+      final t = next.layers.single as TextLayer;
+      expect(t.x, closeTo(0.1, 1e-9));
+      expect(t.y, closeTo(0.1, 1e-9));
+      expect(t.angle, closeTo(-math.pi / 2, 1e-9));
+      expect(next.redactStyle, RedactStyle.box);
+      expect(next.filterIntensity, 0.5);
+    });
+  });
+
+  group('layers, redact style and filter intensity', () {
+    test('defaults', () {
+      expect(PhotoEdit.none.layers, isEmpty);
+      expect(PhotoEdit.none.redactStyle, RedactStyle.blur);
+      expect(PhotoEdit.none.filterIntensity, 1);
+    });
+
+    test('take part in equality and hashCode', () {
+      expect(const PhotoEdit(filterIntensity: 0.5), isNot(PhotoEdit.none));
+      expect(
+        const PhotoEdit(redactStyle: RedactStyle.box),
+        isNot(PhotoEdit.none),
+      );
+      expect(const PhotoEdit(layers: [TextLayer('a')]), isNot(PhotoEdit.none));
+      const a = PhotoEdit(
+        layers: [TextLayer('a')],
+        redactStyle: RedactStyle.box,
+        filterIntensity: 0.5,
+      );
+      const b = PhotoEdit(
+        layers: [TextLayer('a')],
+        redactStyle: RedactStyle.box,
+        filterIntensity: 0.5,
+      );
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('withLook keeps them when not passed', () {
+      final e = PhotoEdit.none.withLook(
+        layers: const [TextLayer('a')],
+        redactStyle: RedactStyle.box,
+        filterIntensity: 0.25,
+      );
+      final kept = e.withLook(filter: PhotoFilter.warm, box: kFullCrop);
+      expect(kept.layers, const [TextLayer('a')]);
+      expect(kept.redactStyle, RedactStyle.box);
+      expect(kept.filterIntensity, 0.25);
+      expect(
+        () => kept.layers.add(const TextLayer('b')),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('withLook clamps the intensity to 0..1 and makes NaN 1', () {
+      expect(PhotoEdit.none.withLook(filterIntensity: 2).filterIntensity, 1);
+      expect(PhotoEdit.none.withLook(filterIntensity: -1).filterIntensity, 0);
+      final nan = PhotoEdit.none.withLook(filterIntensity: double.nan);
+      expect(nan.filterIntensity, 1);
+      expect(nan, PhotoEdit.none);
+    });
+
+    test('layers do not change what is processed', () {
+      const e = PhotoEdit(layers: [TextLayer('a')]);
+      expect(e.hasLook, isFalse);
+      expect(e.isIdentity, isTrue);
+    });
   });
 
   group('package:image path (isolate processor core)', () {
@@ -256,6 +331,24 @@ void main() {
       final gray = img.decodeJpg(output.fullBytes)!.getPixel(24, 16);
       expect(gray.r, closeTo(128, 4));
       expect(gray.b, closeTo(128, 4));
+    });
+
+    test('the filter intensity reaches the exported pixels', () {
+      img.Pixel redAt(double intensity) => img
+          .decodeJpg(
+            processImageSync(
+              _redBlue(40, 20),
+              ImagePurpose.post,
+              edit: PhotoEdit(
+                filter: PhotoFilter.bw,
+                filterIntensity: intensity,
+              ),
+            ).fullBytes,
+          )!
+          .getPixel(5, 10);
+      expect(_isRed(redAt(0)), isTrue);
+      final gray = redAt(1);
+      expect(gray.r, closeTo(gray.b, 3));
     });
 
     test('the filter, sticker and markup reach the exported pixels', () {
