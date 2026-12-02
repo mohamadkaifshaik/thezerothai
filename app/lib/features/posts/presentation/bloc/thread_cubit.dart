@@ -36,6 +36,8 @@ class ThreadState {
     this.authorThread = const [],
     this.replies = const [],
     this.sort = pb.ReplySort.REPLY_SORT_UNSPECIFIED,
+    this.clientSorted = false,
+    this.sentReplyIds = const {},
     this.subReplies = const {},
     this.subRepliesNextTokens = const {},
     this.loadingSubReplies = const {},
@@ -66,6 +68,14 @@ class ThreadState {
   /// author_thread / nested sub-replies when using TOP or NEWEST sort).
   final List<pb.PostView> replies;
   final pb.ReplySort sort;
+
+  /// True when the server's structured sort returned empty for a thread that
+  /// already had loaded replies (e.g. legacy unbackfilled docs or nested reply
+  /// view), so the UI keeps the loaded replies and sorts them locally.
+  final bool clientSorted;
+
+  /// Replies the viewer sent during this screen session (tinted, "Sent").
+  final Set<String> sentReplyIds;
 
   /// Inline-expanded nested sub-replies keyed by top-level reply postId.
   final Map<String, List<pb.PostView>> subReplies;
@@ -229,6 +239,8 @@ class ThreadState {
     List<pb.PostView>? authorThread,
     List<pb.PostView>? replies,
     pb.ReplySort? sort,
+    bool? clientSorted,
+    Set<String>? sentReplyIds,
     Map<String, List<pb.PostView>>? subReplies,
     Map<String, String>? subRepliesNextTokens,
     Set<String>? loadingSubReplies,
@@ -254,6 +266,8 @@ class ThreadState {
     authorThread: authorThread ?? this.authorThread,
     replies: replies ?? this.replies,
     sort: sort ?? this.sort,
+    clientSorted: clientSorted ?? this.clientSorted,
+    sentReplyIds: sentReplyIds ?? this.sentReplyIds,
     subReplies: subReplies ?? this.subReplies,
     subRepliesNextTokens: subRepliesNextTokens ?? this.subRepliesNextTokens,
     loadingSubReplies: loadingSubReplies ?? this.loadingSubReplies,
@@ -340,10 +354,20 @@ class ThreadCubit extends Cubit<ThreadState> {
   }
 
   /// Switches server-side reply ordering (TOP vs NEWEST) without draining
-  /// every page on the client.
+  /// every page on the client. If the server's structured sort returns empty
+  /// while replies are already loaded (e.g. unbackfilled docs or a nested
+  /// reply view), keeps the loaded replies and sorts them locally.
   Future<void> changeSort(pb.ReplySort sort) async {
     if (state.sort == sort && state.status == ThreadStatus.ready) return;
-    await _fetchFirst(keepOnError: true, sort: sort);
+    if (state.clientSorted && state.status == ThreadStatus.ready) {
+      emit(state.copyWith(sort: sort));
+      return;
+    }
+    await _fetchFirst(
+      keepOnError: true,
+      sort: sort,
+      preserveRepliesIfEmpty: true,
+    );
   }
 
   /// Loads (or paginates) inline nested sub-replies under [topReplyId].
@@ -403,7 +427,15 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// content on screen.
   Future<void> refresh() async {
     if (state.status != ThreadStatus.ready) return load();
-    await _fetchFirst(keepOnError: true, sort: state.sort);
+    final rpcSort = state.clientSorted
+        ? pb.ReplySort.REPLY_SORT_UNSPECIFIED
+        : state.sort;
+    await _fetchFirst(
+      keepOnError: true,
+      sort: rpcSort,
+      displaySort: state.sort,
+      clientSorted: state.clientSorted,
+    );
   }
 
   /// Quiet background refresh for [LiveThreadPoller] and foreground reply
@@ -413,8 +445,11 @@ class ThreadCubit extends Cubit<ThreadState> {
     if (isClosed || state.status != ThreadStatus.ready || state.loadingMore) {
       return false;
     }
+    final rpcSort = state.clientSorted
+        ? pb.ReplySort.REPLY_SORT_UNSPECIFIED
+        : state.sort;
     try {
-      final response = await _repository.getThread(_postId, sort: state.sort);
+      final response = await _repository.getThread(_postId, sort: rpcSort);
       if (isClosed || state.status != ThreadStatus.ready) return false;
       final existingIds = {for (final r in state.replies) r.post.postId};
       final incoming = response.replies;
@@ -430,7 +465,11 @@ class ThreadCubit extends Cubit<ThreadState> {
       ];
       _localReplies.removeWhere(incomingIds.contains);
       emit(
-        _fromResponse(response, sort: state.sort).copyWith(
+        _fromResponse(
+          response,
+          sort: state.sort,
+          clientSorted: state.clientSorted,
+        ).copyWith(
           replies: [...incoming, ...tail],
           subReplies: state.subReplies,
           subRepliesNextTokens: state.subRepliesNextTokens,
@@ -449,13 +488,40 @@ class ThreadCubit extends Cubit<ThreadState> {
   Future<void> _fetchFirst({
     required bool keepOnError,
     required pb.ReplySort sort,
+    pb.ReplySort? displaySort,
+    bool clientSorted = false,
+    bool preserveRepliesIfEmpty = false,
   }) async {
     try {
       final response = await _repository.getThread(_postId, sort: sort);
       if (isClosed) return;
+      final focalId = response.hasFocal() ? response.focal.post.postId : '';
+      final nonFocalReplies = [
+        for (final p in response.replies)
+          if (p.post.postId != focalId) p,
+      ];
+      if (preserveRepliesIfEmpty &&
+          nonFocalReplies.isEmpty &&
+          response.nextPageToken.isEmpty &&
+          state.replies.isNotEmpty) {
+        emit(
+          state.copyWith(
+            sort: displaySort ?? sort,
+            clientSorted: true,
+            clearRefreshError: true,
+          ),
+        );
+        return;
+      }
       _generation++;
       _localReplies.clear();
-      emit(_fromResponse(response, sort: sort));
+      emit(
+        _fromResponse(
+          response,
+          sort: displaySort ?? sort,
+          clientSorted: clientSorted,
+        ),
+      );
       if (!keepOnError) onOpened?.call(_postId);
     } on NotFoundException {
       if (isClosed) return;
@@ -485,7 +551,11 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
-  ThreadState _fromResponse(pb.GetThreadResponse r, {required pb.ReplySort sort}) {
+  ThreadState _fromResponse(
+    pb.GetThreadResponse r, {
+    required pb.ReplySort sort,
+    bool clientSorted = false,
+  }) {
     final hasFocal = r.hasFocal();
     if (!hasFocal) return const ThreadState(status: ThreadStatus.notFound);
     final focalPost = r.focal.post;
@@ -498,6 +568,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       rootUnavailable: r.rootUnavailable,
       authorThread: r.authorThread,
       sort: sort,
+      clientSorted: clientSorted,
+      sentReplyIds: state.sentReplyIds,
       replies: [
         for (final p in r.replies)
           if (p.post.postId != focalPost.postId) p,
@@ -538,7 +610,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       final response = await _repository.getThread(
         _postId,
         pageToken: s.nextPageToken,
-        sort: s.sort,
+        sort: s.clientSorted ? pb.ReplySort.REPLY_SORT_UNSPECIFIED : s.sort,
       );
       if (isClosed || generation != _generation) return;
       // A reply the viewer added locally that the server now sends keeps
@@ -630,12 +702,14 @@ class ThreadCubit extends Cubit<ThreadState> {
       emit(state.copyWith(authorThread: [...base, reply]));
       return;
     }
+    final nextSent = {...state.sentReplyIds, reply.post.postId};
     final topId = reply.post.topReplyId;
     if (topId.isNotEmpty && state.replies.any((r) => r.post.postId == topId)) {
       final existing = state.subReplies[topId] ?? const [];
       if (existing.any((r) => r.post.postId == reply.post.postId)) return;
       emit(
         state.copyWith(
+          sentReplyIds: nextSent,
           subReplies: {
             ...state.subReplies,
             topId: [...existing, reply],
@@ -646,7 +720,12 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
     if (state.replies.any((r) => r.post.postId == reply.post.postId)) return;
     _localReplies.add(reply.post.postId);
-    emit(state.copyWith(replies: [...state.replies, reply]));
+    emit(
+      state.copyWith(
+        sentReplyIds: nextSent,
+        replies: [...state.replies, reply],
+      ),
+    );
   }
 
   /// Replying turned out to be disabled: hide the composer only.

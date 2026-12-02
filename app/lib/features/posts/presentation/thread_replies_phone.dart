@@ -26,10 +26,22 @@ class _ReplyLine extends _ReplyEntry {
 
 /// "Show N more replies" under the top-level reply [topId].
 class _MoreReplies extends _ReplyEntry {
-  const _MoreReplies({required this.topId, required this.hidden});
+  const _MoreReplies({
+    required this.topId,
+    required this.hidden,
+    this.loadFromServer = false,
+  });
 
   final String topId;
   final int hidden;
+  final bool loadFromServer;
+}
+
+/// Inline loading spinner while fetching sub-replies for [topId].
+class _LoadingSubReplies extends _ReplyEntry {
+  const _LoadingSubReplies({required this.topId});
+
+  final String topId;
 }
 
 /// The chain's posts in order, each once (the root and parent may be the
@@ -42,10 +54,10 @@ List<pb.PostView> _threadChain(List<pb.PostView> posts) {
   ];
 }
 
-/// Orders the loaded [replies] for the phone thread, from what is loaded
-/// only: a top-level reply answers a post of the [chain] (or one that is not
-/// loaded); every deeper reply sits under its top-level ancestor. The first
-/// descendant shows, the rest fold into "Show N more replies" unless the
+/// Orders the loaded [replies] into top-level replies with their nested
+/// descendants: a top-level reply answers a post of the [chain] (or one that
+/// is not loaded); every deeper reply sits under its top-level ancestor. The
+/// first descendant shows, the rest fold into "Show N more replies" unless the
 /// top-level reply is in [expanded]; replies in [mine] always show and come
 /// first, as the design puts the viewer's new reply at the top.
 List<_ReplyEntry> _threadReplyEntries({
@@ -53,6 +65,10 @@ List<_ReplyEntry> _threadReplyEntries({
   required List<pb.PostView> chain,
   required Set<String> mine,
   required Set<String> expanded,
+  Map<String, List<pb.PostView>> subReplies = const {},
+  Map<String, String> subRepliesNextTokens = const {},
+  Set<String> loadingSubReplies = const {},
+  bool showContextChip = false,
 }) {
   final byId = {for (final r in replies) r.post.postId: r};
   final chainById = {for (final c in chain) c.post.postId: c};
@@ -86,7 +102,8 @@ List<_ReplyEntry> _threadReplyEntries({
   ];
   final entries = <_ReplyEntry>[];
   for (final top in ordered) {
-    final parent = chainById[top.post.replyToPostId];
+    final topId = top.post.postId;
+    final parent = showContextChip ? chainById[top.post.replyToPostId] : null;
     final text = parent == null || parent.post.postId == firstChainId
         ? ''
         : parent.post.text.trim();
@@ -97,8 +114,23 @@ List<_ReplyEntry> _threadReplyEntries({
         contextText: text.isEmpty ? null : text,
       ),
     );
-    final descendants = below[top.post.postId] ?? const <pb.PostView>[];
-    final open = expanded.contains(top.post.postId);
+    final localDescendants = below[topId] ?? const <pb.PostView>[];
+    final loadedSubs = subReplies[topId] ?? const <pb.PostView>[];
+    final seenDesc = <String>{};
+    final descendants = <pb.PostView>[
+      for (final r in localDescendants)
+        if (seenDesc.add(r.post.postId)) r,
+      for (final r in loadedSubs)
+        if (seenDesc.add(r.post.postId)) r,
+    ]..sort((a, b) {
+        final byTime = a.post.createdAt.toDateTime().compareTo(
+          b.post.createdAt.toDateTime(),
+        );
+        return byTime == 0
+            ? a.post.postId.compareTo(b.post.postId)
+            : byTime;
+      });
+    final open = expanded.contains(topId);
     var hidden = 0;
     for (final (i, child) in descendants.indexed) {
       if (open || i == 0 || mine.contains(child.post.postId)) {
@@ -107,119 +139,27 @@ List<_ReplyEntry> _threadReplyEntries({
         hidden++;
       }
     }
+    final hasMoreSubs = (subRepliesNextTokens[topId] ?? '').isNotEmpty;
+    final directCount = top.post.replyCount.toInt();
+    final canFetchSubs =
+        top.post.topReplyId.isEmpty &&
+        descendants.isEmpty &&
+        directCount > 0;
     if (hidden > 0) {
-      entries.add(_MoreReplies(topId: top.post.postId, hidden: hidden));
+      entries.add(_MoreReplies(topId: topId, hidden: hidden));
+    } else if (loadingSubReplies.contains(topId)) {
+      entries.add(_LoadingSubReplies(topId: topId));
+    } else if (canFetchSubs || hasMoreSubs) {
+      entries.add(
+        _MoreReplies(
+          topId: topId,
+          hidden: canFetchSubs ? directCount : 0,
+          loadFromServer: true,
+        ),
+      );
     }
   }
   return entries;
-}
-
-/// The entry under the author's posts: the viewer's avatar and a pill that
-/// opens the reply view for the last post.
-class _ThreadReplyBox extends StatelessWidget {
-  const _ThreadReplyBox({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final viewer = viewerAuthorSnapshot(
-      context.read<OnboardingBloc>().state.profile,
-    );
-    final rule = BorderSide(color: AppPostDetail.rule(context));
-    return Semantics(
-      button: true,
-      label: 'Post your reply',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(top: rule, bottom: rule),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 10,
-            ),
-            child: Row(
-              children: [
-                AppAvatar(
-                  url: viewer.avatarUrl,
-                  radius: AppThread.replyBoxAvatar / 2,
-                  name: viewer.displayName,
-                ),
-                const SizedBox(width: AppSpacing.smd),
-                Expanded(
-                  child: Container(
-                    height: AppThread.replyBoxPill,
-                    alignment: AlignmentDirectional.centerStart,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    decoration: ShapeDecoration(
-                      shape: StadiumBorder(
-                        side: BorderSide(
-                          width: AppThread.replyBoxBorderWidth,
-                          color: light
-                              ? AppThread.replyBoxBorder
-                              : theme.colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      'Post your reply',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.dzBody(theme)
-                          .copyWith(letterSpacing: 0),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Replies · N".
-class _ThreadRepliesHeading extends StatelessWidget {
-  const _ThreadRepliesHeading({required this.count, required this.more});
-
-  final int count;
-
-  /// More pages exist: the count is "at least".
-  final bool more;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.smd,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
-      child: Semantics(
-        header: true,
-        child: Text(
-          'Replies · $count${more ? '+' : ''}',
-          style: AppTextStyles.dzBody(theme).copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0,
-            color: light ? AppPostDetail.inkLight : null,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// One reply of the phone thread.
@@ -437,7 +377,9 @@ class _ShowMoreReplies extends StatelessWidget {
                 ),
               ),
               Text(
-                'Show $hidden more ${hidden == 1 ? 'reply' : 'replies'}',
+                hidden > 0
+                    ? 'Show $hidden more ${hidden == 1 ? 'reply' : 'replies'}'
+                    : 'Show more replies',
                 style: AppTextStyles.dzBody(theme).copyWith(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,

@@ -18,7 +18,6 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPermission;
 import 'package:material_ui/material_ui.dart';
-import 'package:dzeroth/shared/widgets/post/conversation_row.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -174,21 +173,11 @@ void main() {
     expect(find.text('the focal post'), findsOneWidget);
     expect(find.text('first reply'), findsOneWidget);
     expect(find.text('nested reply'), findsOneWidget);
-    // An adjacent child is connected to its parent rather than relabelled.
-    expect(find.text('Replying to @h2'), findsNothing);
+    // Child replies render indented under their parent with the vertical rail.
+    expect(find.byKey(const ValueKey('nested-rail')), findsOneWidget);
     expect(
-      tester
-          .widgetList<ConversationRow>(find.byType(ConversationRow))
-          .where((row) => row.connectAfter)
-          .length,
-      1,
-    );
-    expect(
-      tester
-          .widgetList<ConversationRow>(find.byType(ConversationRow))
-          .where((row) => row.connectBefore)
-          .length,
-      1,
+      tester.getTopLeft(find.text('nested reply')).dx,
+      greaterThan(tester.getTopLeft(find.text('first reply')).dx),
     );
     expect(find.text('Post your reply'), findsOneWidget);
     verifyNever(() => posts.getPost(any()));
@@ -322,6 +311,82 @@ void main() {
     expect(find.text('Top'), findsOneWidget);
     expect(sorts.last, pb.ReplySort.REPLY_SORT_TOP);
     expect(top('reply 2'), lessThan(top('reply 3')));
+  });
+
+  testWidgets(
+    'sort dropdown preserves replies and sorts locally when structured sort returns empty',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final older = replyView(2, parent: 1, conversation: 1, text: 'popular reply')
+        ..post.likeCount = Int64(12);
+      final newer = replyView(3, parent: 1, conversation: 1, text: 'recent reply')
+        ..post.likeCount = Int64(1);
+      when(
+        () => posts.getThread(
+          postId(1),
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+          sort: any(named: 'sort'),
+        ),
+      ).thenAnswer((inv) async {
+        final sort = inv.namedArguments[#sort] as pb.ReplySort;
+        return pb.GetThreadResponse(
+          focal: postView(1),
+          // Simulates unbackfilled docs or nested reply view where TopLevelReplies returns empty.
+          replies: sort == pb.ReplySort.REPLY_SORT_UNSPECIFIED
+              ? [older, newer]
+              : const [],
+        );
+      });
+
+      await open(tester);
+      expect(find.text('Replies · 2'), findsOneWidget);
+      expect(find.text('popular reply'), findsOneWidget);
+      expect(find.text('recent reply'), findsOneWidget);
+      expect(find.text('No replies yet'), findsNothing);
+
+      await tester.tap(find.text('Newest'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Top'), findsOneWidget);
+      expect(find.text('No replies yet'), findsNothing);
+      expect(find.text('popular reply'), findsOneWidget);
+      expect(find.text('recent reply'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('popular reply')).dy,
+        lessThan(tester.getTopLeft(find.text('recent reply')).dy),
+      );
+    },
+  );
+
+  testWidgets('reply view ancestor posts use unified thread typography', (
+    tester,
+  ) async {
+    stubThread(
+      (_) async => pb.GetThreadResponse(
+        root: postView(4, text: 'root ancestor post'),
+        parent: replyView(5, parent: 4, conversation: 4, text: 'parent ancestor post'),
+        focal: replyView(1, parent: 5, conversation: 4, text: 'focused reply'),
+      ),
+    );
+    await open(tester);
+    final rootCard = tester.widget<PostCard>(
+      find.descendant(
+        of: find.byKey(ValueKey('context-${postId(4)}')),
+        matching: find.byType(PostCard),
+      ),
+    );
+    final parentCard = tester.widget<PostCard>(
+      find.descendant(
+        of: find.byKey(ValueKey('context-${postId(5)}')),
+        matching: find.byType(PostCard),
+      ),
+    );
+    expect(rootCard.threadReferenceStyle, isTrue);
+    expect(parentCard.threadReferenceStyle, isTrue);
   });
 
   testWidgets('a failed page shows an inline retry above the loaded replies', (
