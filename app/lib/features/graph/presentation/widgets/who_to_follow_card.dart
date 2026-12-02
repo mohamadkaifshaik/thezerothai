@@ -42,11 +42,13 @@ class WhoToFollowCard extends StatelessWidget {
     this.title = 'Who to follow',
     this.margin = EdgeInsets.zero,
     this.homeReferenceStyle = false,
+    this.allowExpand = false,
   });
 
   final String title;
   final EdgeInsetsGeometry margin;
   final bool homeReferenceStyle;
+  final bool allowExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +66,7 @@ class WhoToFollowCard extends StatelessWidget {
         title: title,
         margin: margin,
         homeReferenceStyle: homeReferenceStyle,
+        allowExpand: allowExpand,
       ),
     );
   }
@@ -121,9 +124,11 @@ class _Card extends StatefulWidget {
     required this.title,
     required this.margin,
     required this.homeReferenceStyle,
+    required this.allowExpand,
   });
 
   final bool homeReferenceStyle;
+  final bool allowExpand;
 
   final String title;
   final EdgeInsetsGeometry margin;
@@ -142,11 +147,12 @@ class _CardState extends State<_Card> {
         final items = state.items;
         if (items.isEmpty) return const SizedBox.shrink();
         final referenceStyle = widget.homeReferenceStyle;
+        final singleItemMode = referenceStyle && !widget.allowExpand;
         final collapsed =
-            !referenceStyle &&
+            !singleItemMode &&
             !_expanded &&
             items.length > kWhoToFollowCollapsedRows;
-        final shown = referenceStyle
+        final shown = singleItemMode
             ? items.take(1).toList()
             : collapsed
             ? items.take(kWhoToFollowCollapsedRows).toList()

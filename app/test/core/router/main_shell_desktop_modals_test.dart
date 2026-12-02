@@ -146,7 +146,7 @@ void main() {
     expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
   });
 
-  testWidgets('1440 dp with ui_tablet off: centred on the window, as before', (
+  testWidgets('1440 dp with ui_shell on: centred on the feed column', (
     tester,
   ) async {
     await _pump(
@@ -155,6 +155,7 @@ void main() {
       location: AppRouter.homePath,
       flags: kShellFlags,
     );
+    final column = _renderedColumn(tester);
 
     AppConfirmDialog.show(
       _shell(tester),
@@ -163,7 +164,7 @@ void main() {
       confirmLabel: 'Leave',
     );
     await tester.pumpAndSettle();
-    expect(openDialogRect(tester).center.dx, closeTo(720, 0.5));
+    expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 0.5));
   });
 
   // Review fix 1: the host captured at 1024 knows nothing of the desktop

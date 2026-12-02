@@ -145,7 +145,7 @@ void main() {
       ..removeAll({kFeatureUiShell, kFeatureUiTablet});
     for (final MapEntry(key: mode, value: modeFlags)
         in kTabletFlagModes.entries) {
-      final tablet = modeFlags.length == 2;
+      final tablet = modeFlags.contains(kFeatureUiShell);
       for (final width in widths) {
         final tabletBand =
             width >= AppBreakpoints.mobile && width < AppBreakpoints.tablet;

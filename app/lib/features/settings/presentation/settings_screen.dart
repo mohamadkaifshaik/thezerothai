@@ -111,7 +111,7 @@ class SettingsScreen extends StatelessWidget {
     }
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return Scaffold(
-      backgroundColor: phone ? SettingsPhoneStyle.background(context) : null,
+      backgroundColor: SettingsPhoneStyle.background(context),
       appBar: phone
           ? _phoneHeader(context)
           : AppBar(title: const Text('Settings')),
@@ -356,8 +356,11 @@ class _SettingsTabletPage extends StatelessWidget {
             // The push switches load and save themselves (F6).
             ? const NotificationSettingsBody()
             : ListView(
-                padding: EdgeInsets.only(
-                  bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  24 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
                   if (category == SettingsCategory.account &&
@@ -368,16 +371,18 @@ class _SettingsTabletPage extends StatelessWidget {
                       SettingsGroup(
                         title: title,
                         rows: groupRows,
-                        style: SettingsGroupStyle.flat,
+                        style: SettingsGroupStyle.phone,
                       ),
                 ],
               );
         return Scaffold(
+          backgroundColor: SettingsPhoneStyle.background(context),
           appBar: AppBar(
             // Band B: the categories are beside it, so no back arrow (even
             // with a page under it after a resize). Band A: back to the
             // list; with nothing to pop (a typed URL), up goes to it.
             automaticallyImplyLeading: !split,
+            backgroundColor: SettingsPhoneStyle.background(context),
             leading: split
                 ? null
                 : settingsUpButton(context, AppRouter.settingsPath),
@@ -690,9 +695,7 @@ class SettingsList extends StatelessWidget {
     final bottom =
         (phone ? 24 : AppSpacing.lg) + MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: phone
-          ? EdgeInsets.fromLTRB(16, 0, 16, bottom)
-          : EdgeInsets.only(bottom: bottom),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
       children: [
         if (rows.signInMethodsReviewBanner != null)
           rows.signInMethodsReviewBanner!,
@@ -701,7 +704,7 @@ class SettingsList extends StatelessWidget {
             SettingsGroup(
               title: title,
               rows: rows,
-              style: phone ? SettingsGroupStyle.phone : SettingsGroupStyle.flat,
+              style: SettingsGroupStyle.phone,
             ),
         if (phone) _SettingsPhoneFooter(onLogout: rows.signOut.onTap!),
       ],

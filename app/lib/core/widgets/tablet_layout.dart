@@ -5,19 +5,16 @@ import '../feature_flags/feature_flags.dart';
 import '../feature_flags/ui_shell_feature_flag.dart';
 import 'shell_geometry.dart';
 
-/// Both flags of the tablet layout are on (`ui_shell` and `ui_tablet`,
-/// tablet plan section 2.3). False without an `OnboardingBloc` above
-/// [context] (a widget test without onboarding: no tablet layout).
+/// Unified tablet/desktop shell layout is active whenever `ui_shell` is on.
+/// False without an `OnboardingBloc` above [context] (standalone widget tests).
 ///
-/// [listen] subscribes [context] to the flags (a build); off, it reads them
-/// once (a route's transition, an event handler).
+/// [listen] subscribes [context] to the flag (a build); off, it reads it once
+/// (a route's transition, an event handler).
 bool tabletFlagsOn(BuildContext context, {bool listen = true}) {
   try {
     return listen
-        ? isFeatureEnabled(context, kFeatureUiShell) &&
-              isFeatureEnabled(context, kFeatureUiTablet)
-        : featureEnabledSnapshot(context, kFeatureUiShell) &&
-              featureEnabledSnapshot(context, kFeatureUiTablet);
+        ? isFeatureEnabled(context, kFeatureUiShell)
+        : featureEnabledSnapshot(context, kFeatureUiShell);
   } on ProviderNotFoundException {
     return false;
   }

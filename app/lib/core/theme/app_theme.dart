@@ -289,9 +289,11 @@ abstract final class AppBreakpoints {
   static const double expanded = 840;
 
   /// Desktop from: the extended rail and the 600 + 350 column cluster start
-  /// at this width. (The name predates the tablet bands; it does not mean
-  /// "tablet".)
-  static const double tablet = 1200;
+  /// at this width.
+  static const double desktop = 1200;
+
+  /// Legacy alias for [desktop].
+  static const double tablet = desktop;
 }
 
 /// The Follow button, as on x.com (measured 2026-11): a 32dp pill (36dp

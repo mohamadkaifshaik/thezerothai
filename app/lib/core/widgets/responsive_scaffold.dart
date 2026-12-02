@@ -66,7 +66,7 @@ class ResponsiveScaffold extends StatefulWidget {
     this.floatingBar = false,
     this.showBottomBar = true,
     this.hideBottomBarOnScroll = true,
-    this.layout = ShellLayout.legacy,
+    this.layout = ShellLayout.tablet,
     this.moreHasOwnRows = true,
     this.onMoreFolded,
   });

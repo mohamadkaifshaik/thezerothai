@@ -280,7 +280,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       'Posts from people on this List will show up here.',
                   fillViewport: true,
                   showPending: false,
-                  listReferenceStyle: phone,
+                  listReferenceStyle: true,
                   newPostsPillTop: phone
                       ? AppSpacing.sm
                       : AppSize.headerRow + AppSpacing.sm,

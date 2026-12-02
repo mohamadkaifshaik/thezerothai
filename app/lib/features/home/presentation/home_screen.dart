@@ -121,9 +121,9 @@ class _FollowingFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sideColumnHasIt =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop &&
         isFeatureEnabled(context, kFeatureUiShell);
-    final referenceStyle = HomeTopBar.useReference(context);
+    final referenceStyle = isFeatureEnabled(context, kFeatureUiShell);
     return BlocProvider<TimelineCubit>(
       create: (context) {
         GraphRepository? graphRepo;

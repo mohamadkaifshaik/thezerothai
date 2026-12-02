@@ -311,7 +311,7 @@ class _ThreadListState extends State<_ThreadList> {
                               threadPosition: position(focalPosition),
                               threadReferenceStyle: phoneThread,
                               focal: !selfThread,
-                              postDetailReferenceStyle: postAndReplies,
+                              postDetailReferenceStyle: !selfThread,
                               viewerUserId: viewerUserId,
                               graphActionsEnabled: graphEnabled,
                               reportsEnabled: reportsEnabled,

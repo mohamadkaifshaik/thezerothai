@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/home_retap_signal.dart';
 import '../../../communities/data/communities_repository.dart';
@@ -92,8 +94,8 @@ class _HomeListTabState extends State<HomeListTab> {
         fillViewport: true,
         showPending: false,
         homeReferenceStyle:
-            communityArtboard || HomeTopBar.useReference(context),
-        communityReferenceStyle: communityArtboard,
+            communityArtboard || isFeatureEnabled(context, kFeatureUiShell),
+        communityReferenceStyle: _isCommunity,
         newPostsPillTop: communityArtboard
             ? MediaQuery.paddingOf(context).top + 8
             : HomeTopBar.belowHeaders(context),
