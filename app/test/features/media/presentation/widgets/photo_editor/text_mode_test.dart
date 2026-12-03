@@ -206,6 +206,25 @@ void main() {
     expect(find.text('Edit image'), findsOneWidget);
   });
 
+  testWidgets('a text cut by the crop is hit only inside the crop', (
+    tester,
+  ) async {
+    // The top half shows; the text sits on its bottom edge, half cut off.
+    await openEditor(
+      tester,
+      initial: const PhotoEdit(bottom: 0.5, layers: [TextLayer('Hi', y: 0.5)]),
+    );
+    final semantics = tester.ensureSemantics();
+    final visible = tester.getRect(find.bySemanticsLabel('Photo'));
+    semantics.dispose();
+    await tester.tapAt(visible.bottomCenter + const Offset(0, 6));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextMode), findsNothing);
+    await tester.tapAt(visible.bottomCenter - const Offset(0, 6));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextMode), findsOneWidget);
+  });
+
   testWidgets('dragging a text moves it', (tester) async {
     final h = await openEditor(
       tester,

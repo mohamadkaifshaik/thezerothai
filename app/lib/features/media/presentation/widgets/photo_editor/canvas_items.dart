@@ -70,11 +70,25 @@ class _CanvasItemsState extends State<CanvasItems> {
   Offset get _trash =>
       Offset(_area.width / 2, _area.height - CanvasItems.trashLift - 32);
 
-  /// The topmost item drawn at [local], if any.
+  /// The part of the photo the canvas shows (the crop), in local pixels.
+  Rect _visible(EditorViewport viewport) {
+    final pr = viewport.photoRect;
+    final edit = _session.edit;
+    return Rect.fromLTRB(
+      pr.left + edit.left * pr.width,
+      pr.top + edit.top * pr.height,
+      pr.left + edit.right * pr.width,
+      pr.top + edit.bottom * pr.height,
+    );
+  }
+
+  /// The topmost item drawn at [local], if any. Outside the crop nothing
+  /// is drawn, so nothing is hit.
   EditLayer? _itemAt(Offset local) {
     final photo = _session.photo;
     final viewport = _viewport;
     if (photo == null || viewport == null) return null;
+    if (!_visible(viewport).contains(local)) return null;
     final painter = LayerPainter(
       photo: photo,
       edit: _session.edit,
@@ -218,12 +232,7 @@ class _CanvasItemsState extends State<CanvasItems> {
     if (move == null || photo == null) return Stack(children: [input]);
     final pr = viewport.photoRect;
     final edit = _session.edit;
-    final visible = Rect.fromLTRB(
-      pr.left + edit.left * pr.width,
-      pr.top + edit.top * pr.height,
-      pr.left + edit.right * pr.width,
-      pr.top + edit.bottom * pr.height,
-    );
+    final visible = _visible(viewport);
     final painter = LayerPainter(
       photo: photo,
       edit: edit.withLook(layers: [move.layer]),
