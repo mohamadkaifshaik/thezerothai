@@ -258,6 +258,17 @@ void main() {
     });
   });
 
+  test('rotatedLeft() under a collage is a no-op returning this', () {
+    final e = PhotoEdit(
+      quarterTurns: 1,
+      layers: [
+        const RedactBox(0.4, 0.4, 0.6, 0.6, cell: 0),
+        CollageLayer(layout: CollageLayout.grid, images: [Uint8List(1)]),
+      ],
+    );
+    expect(identical(e.rotatedLeft(), e), isTrue);
+  });
+
   group('layers, redact style and filter intensity', () {
     test('defaults', () {
       expect(PhotoEdit.none.layers, isEmpty);

@@ -326,20 +326,129 @@ void main() {
       );
     });
 
-    test('a layer in a gutter goes with the nearest cell', () {
+    test('a decorative layer in a gutter goes with the nearest cell', () {
       final cells = collageCells(CollageLayout.sideBySide, _size);
       // Just right of the gutter's middle: nearer cell 2 (image a).
       final gutterMiddle = (cells[0].right + cells[1].left) / 2 / _size.width;
-      final x = gutterMiddle + 0.001;
-      final box = RedactBox(x - 0.02, 0.45, x + 0.02, 0.55);
-      final out = _pin([box], CollageLayout.sideBySide, CollageLayout.stacked);
+      final text = TextLayer('hi', x: gutterMiddle + 0.001, y: 0.5);
+      final out = _pin([text], CollageLayout.sideBySide, CollageLayout.stacked);
+      final at = _imageFit(CollageLayout.stacked, 0).toCanvas(
+        _imageFit(CollageLayout.sideBySide, 0).toImage((x: text.x, y: text.y)),
+      );
+      final moved = out.single as TextLayer;
+      expect(moved.x, near(at.x));
+      expect(moved.y, near(at.y));
+      expect(moved.cell, 1);
+    });
+
+    test('a box drawn only over a gutter hid nothing and goes', () {
+      final cells = collageCells(CollageLayout.sideBySide, _size);
+      final l = cells[0].right / _size.width;
+      final r = cells[1].left / _size.width;
+      final box = RedactBox(l, 0.4, r, 0.6);
+      expect(
+        _pin([box], CollageLayout.sideBySide, CollageLayout.stacked),
+        isEmpty,
+      );
+    });
+
+    test(
+      'a box across a cell border is cut per cell; both sides stay hidden',
+      () {
+        // Drawn after side by side, over the photo and image a.
+        const box = RedactBox(0.45, 0.4, 0.75, 0.6);
+        final cells = collageCells(CollageLayout.sideBySide, _size);
+        RedactBox part(Rect cell) {
+          final r = Rect.fromLTRB(
+            box.left * _size.width,
+            box.top * _size.height,
+            box.right * _size.width,
+            box.bottom * _size.height,
+          ).intersect(cell);
+          return RedactBox(
+            r.left / _size.width,
+            r.top / _size.height,
+            r.right / _size.width,
+            r.bottom / _size.height,
+          );
+        }
+
+        final out = _pin(
+          const [box],
+          CollageLayout.sideBySide,
+          CollageLayout.stacked,
+        );
+        expect(out, hasLength(2));
+        expect([for (final l in out) l.cell], [0, 1]);
+        // The photo strip it covered (x 0.45 to cell 1's edge) is still
+        // covered, on the photo, in stacked.
+        final photoSide = CollageFit.of(CollageLayout.sideBySide, _size);
+        final photoStacked = CollageFit.of(CollageLayout.stacked, _size);
+        expectBox(
+          onImage(photoStacked, out[0] as RedactBox),
+          onImage(photoSide, part(cells[0])),
+        );
+        expect(
+          onImage(photoSide, part(cells[0])).left,
+          near(photoSide.toImage((x: 0.45, y: 0)).x),
+        );
+        // And so is the part of image a it covered.
+        expectBox(
+          onImage(_imageFit(CollageLayout.stacked, 0), out[1] as RedactBox),
+          onImage(_imageFit(CollageLayout.sideBySide, 0), part(cells[1])),
+        );
+        // Recorded cells: a second change neither splits nor drops them.
+        final grid = _pin(out, CollageLayout.stacked, CollageLayout.grid);
+        expect([for (final l in grid) l.cell], [0, 1]);
+      },
+    );
+
+    test('a box inside one cell is not split', () {
+      const box = RedactBox(0.1, 0.4, 0.2, 0.6);
+      final out = _pin(
+        const [box],
+        CollageLayout.sideBySide,
+        CollageLayout.stacked,
+      );
+      expect(out.single.cell, 0);
       expectBox(
         out.single,
         drawn(
-          _imageFit(CollageLayout.stacked, 0),
-          onImage(_imageFit(CollageLayout.sideBySide, 0), box),
+          CollageFit.of(CollageLayout.stacked, _size),
+          onImage(CollageFit.of(CollageLayout.sideBySide, _size), box),
         ),
       );
+    });
+
+    test('a pixelate stroke across a border is copied onto both cells', () {
+      const stroke = PixelateStroke(
+        points: [(x: 0.45, y: 0.5), (x: 0.55, y: 0.5)],
+        width: 0.02,
+      );
+      final out = _pin(
+        const [stroke],
+        CollageLayout.sideBySide,
+        CollageLayout.stacked,
+      );
+      expect([for (final l in out) l.cell], [0, 1]);
+      final photo = out[0] as PixelateStroke;
+      final at = CollageFit.of(CollageLayout.stacked, _size).toCanvas(
+        CollageFit.of(
+          CollageLayout.sideBySide,
+          _size,
+        ).toImage(stroke.points[0]),
+      );
+      expect(photo.points[0].x, near(at.x));
+      expect(photo.points[0].y, near(at.y));
+      final onA = out[1] as PixelateStroke;
+      final atA = _imageFit(CollageLayout.stacked, 0).toCanvas(
+        _imageFit(CollageLayout.sideBySide, 0).toImage(stroke.points[0]),
+      );
+      expect(onA.points[0].x, near(atA.x));
+      expect(onA.points[0].y, near(atA.y));
+      // The copies carry their cells: the next change keeps exactly two.
+      final again = _pin(out, CollageLayout.stacked, CollageLayout.grid);
+      expect([for (final l in again) l.cell], [0, 1]);
     });
 
     test('a layer on an image of unknown size is dropped, never moved', () {

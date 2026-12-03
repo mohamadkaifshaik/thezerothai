@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
@@ -114,6 +115,8 @@ class _CropModeState extends State<CropMode>
     _easeView(_full);
   }
 
+  bool get _collage => _edit.layers.any((l) => l is CollageLayer);
+
   /// Turns the photo left and fits the selected preset on it again (the
   /// rotation starts the crop over; [_aspect] reads the new turns).
   void _rotate() {
@@ -192,7 +195,10 @@ class _CropModeState extends State<CropMode>
                 EditorRoundButton(
                   icon: Icons.rotate_90_degrees_ccw,
                   label: 'Rotate',
-                  onPressed: ready ? _rotate : null,
+                  // Not under a collage: its cells would be laid out again
+                  // and every layer would leave what it covers (see
+                  // PhotoEdit.rotatedLeft).
+                  onPressed: ready && !_collage ? _rotate : null,
                 ),
               ],
             ),

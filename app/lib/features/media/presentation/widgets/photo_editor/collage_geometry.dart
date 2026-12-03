@@ -116,10 +116,13 @@ class CollageFit {
 /// with cell 0. With [from], a layer's own cell wins over where it lies,
 /// since a layer on the photo can lie in another cell's rect (on the part
 /// of the photo cell 1's cover crop cuts away). A layer with no cell was
-/// made, or moved by hand, while [from] showed: it belongs to the cell of
-/// [from] its anchor is in, or the nearest one (a box's centre, the
-/// centroid of a stroke's points, a text's or photo's centre), as that is
-/// the picture the user saw there.
+/// made, or moved by hand, while [from] showed, over what its cells showed:
+/// a [RedactBox] is cut into its part over each cell of [from] (a part only
+/// over a gutter hid nothing and goes), and a [PixelateStroke] is copied
+/// onto each cell its painted bounds overlap, so a redaction across a cell
+/// border keeps hiding both sides. A stroke, text or photo (decorative)
+/// belongs to the cell its anchor is in, or the nearest one (the centroid
+/// of a stroke's points, a text's or photo's centre).
 ///
 /// A layer on the photo follows it into the new cell 1; one on an added
 /// image follows that image (by identity in [images]) into its new cell.
@@ -180,14 +183,80 @@ List<EditLayer> pinLayersToCollage(
   });
   return [
     for (final layer in kept)
-      if (layer.cell ?? _cellOf(layer, oldCells, size) case final cell)
+      for (final (piece, cell) in _owned(layer, oldCells, size))
         if (fitsOf(cell) case (final old, final into))
           _moved(
-            _moved(layer, old.toImage, 1 / old.scale),
+            _moved(piece, old.toImage, 1 / old.scale),
             into.toCanvas,
             into.scale,
           ).withCell(cell),
   ];
+}
+
+/// [layer], or its pieces, each with the cell of the old pixel [cells] it
+/// is on. A recorded cell wins and is never split. A [layer] with none was
+/// drawn while only the cells' visible content showed, so it is placed by
+/// what it covered there:
+/// - a [RedactBox] is cut into its part over each cell (parts only over a
+///   gutter or off every cell hid nothing and go);
+/// - a [PixelateStroke] is copied onto every cell its painted bounds
+///   overlap (covering too much is safe; the copies carry their cells, so
+///   they never multiply later);
+/// - anything else (decorative) goes with its anchor's cell.
+Iterable<(EditLayer, int)> _owned(
+  EditLayer layer,
+  List<Rect> cells,
+  Size size,
+) sync* {
+  if (layer.cell case final cell?) {
+    yield (layer, cell);
+    return;
+  }
+  switch (layer) {
+    case RedactBox(:final left, :final top, :final right, :final bottom):
+      final box = Rect.fromLTRB(
+        math.min(left, right) * size.width,
+        math.min(top, bottom) * size.height,
+        math.max(left, right) * size.width,
+        math.max(top, bottom) * size.height,
+      );
+      for (final (i, cell) in cells.indexed) {
+        if (!box.overlaps(cell)) continue;
+        if (cell.left <= box.left &&
+            cell.top <= box.top &&
+            box.right <= cell.right &&
+            box.bottom <= cell.bottom) {
+          yield (layer, i);
+          continue;
+        }
+        final part = box.intersect(cell);
+        yield (
+          RedactBox(
+            part.left / size.width,
+            part.top / size.height,
+            part.right / size.width,
+            part.bottom / size.height,
+          ),
+          i,
+        );
+      }
+    case PixelateStroke(:final points, :final width) when points.isNotEmpty:
+      var bounds = Rect.fromPoints(
+        Offset(points.first.x * size.width, points.first.y * size.height),
+        Offset(points.first.x * size.width, points.first.y * size.height),
+      );
+      for (final p in points) {
+        bounds = bounds.expandToInclude(
+          Rect.fromLTWH(p.x * size.width, p.y * size.height, 0, 0),
+        );
+      }
+      bounds = bounds.inflate(width * size.shortestSide / 2);
+      for (final (i, cell) in cells.indexed) {
+        if (bounds.overlaps(cell)) yield (layer, i);
+      }
+    default:
+      yield (layer, _cellOf(layer, cells, size));
+  }
 }
 
 bool _same(List<Uint8List> a, List<Uint8List?> b) {

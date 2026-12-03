@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/crop_mode.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 
 import 'editor_harness.dart';
 
@@ -81,6 +85,43 @@ void main() {
     final hgt = (e.bottom - e.top) * 60;
     expect(w * 9, moreOrLessEquals(hgt * 16, epsilon: 16));
     expect(e.hasCrop, isTrue);
+  });
+
+  testWidgets('Rotate is enabled without a collage', (tester) async {
+    await openCrop(tester);
+    expect(
+      tester.widget<EditorRoundButton>(button('Rotate')).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('Rotate is disabled under a collage; the presets are not', (
+    tester,
+  ) async {
+    final added = Uint8List.fromList(
+      img.encodePng(img.Image(width: 40, height: 20)),
+    );
+    final h = await openEditor(
+      tester,
+      initial: PhotoEdit(
+        layers: [
+          const RedactBox(0.4, 0.4, 0.6, 0.6, cell: 0),
+          CollageLayer(layout: CollageLayout.sideBySide, images: [added]),
+        ],
+      ),
+    );
+    await tapAndSettle(tester, 'Crop');
+    void Function()? pressed(String label) =>
+        tester.widget<EditorRoundButton>(button(label)).onPressed;
+    expect(pressed('Rotate'), isNull);
+    for (final label in ['Original', 'Wide', 'Square']) {
+      expect(pressed(label), isNotNull, reason: label);
+    }
+    await tester.tap(button('Rotate'));
+    await settleEditor(tester);
+    final e = await doneAndNext(tester, h);
+    expect(e.quarterTurns, 0);
+    expect(e.layers.first, const RedactBox(0.4, 0.4, 0.6, 0.6, cell: 0));
   });
 
   testWidgets('Rotate turns the photo left', (tester) async {

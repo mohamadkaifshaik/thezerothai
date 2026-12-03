@@ -106,25 +106,32 @@ class PhotoEdit {
   /// One anticlockwise turn (X's rotate button); the crop starts over (it was
   /// drawn on the previous orientation). Stickers and layers move with the
   /// photo.
-  PhotoEdit rotatedLeft() => PhotoEdit(
-    quarterTurns: (quarterTurns + 3) % 4,
-    filter: filter,
-    enhance: enhance,
-    markup: markup,
-    redactStyle: redactStyle,
-    filterIntensity: filterIntensity,
-    layers: List.unmodifiable([for (final l in layers) l.rotatedLeft()]),
-    stickers: List.unmodifiable([
-      for (final s in stickers)
-        (
-          shape: s.shape,
-          x: s.y,
-          y: 1 - s.x,
-          size: s.size,
-          angle: s.angle - math.pi / 2,
-        ),
-    ]),
-  );
+  ///
+  /// With a [CollageLayer] in [layers] this is a no-op and returns `this`:
+  /// the layers are then laid out by collage cell, and turning them over the
+  /// whole canvas while the cells are laid out again would move every
+  /// redaction off what it hides. Crop mode disables Rotate in that case.
+  PhotoEdit rotatedLeft() => layers.any((l) => l is CollageLayer)
+      ? this
+      : PhotoEdit(
+          quarterTurns: (quarterTurns + 3) % 4,
+          filter: filter,
+          enhance: enhance,
+          markup: markup,
+          redactStyle: redactStyle,
+          filterIntensity: filterIntensity,
+          layers: List.unmodifiable([for (final l in layers) l.rotatedLeft()]),
+          stickers: List.unmodifiable([
+            for (final s in stickers)
+              (
+                shape: s.shape,
+                x: s.y,
+                y: 1 - s.x,
+                size: s.size,
+                angle: s.angle - math.pi / 2,
+              ),
+          ]),
+        );
 
   @override
   bool operator ==(Object other) =>
