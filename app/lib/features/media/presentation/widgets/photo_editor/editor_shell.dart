@@ -1,20 +1,26 @@
+import 'dart:typed_data';
+
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../data/image_picker_service.dart';
+import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
+import '../../../domain/processed_image.dart';
 import '../photo_editor.dart' show PhotoEditResult;
 import 'alt_text_mode.dart';
 import 'brush_mode.dart';
 import 'canvas_items.dart';
+import 'collage_mode.dart';
 import 'crop_mode.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
 import 'enhance_mode.dart';
 import 'filters_mode.dart';
 import 'more_sheet.dart';
+import 'redact_mode.dart';
 import 'text_mode.dart';
 
 /// The editor's screens: the main one and one per tool.
@@ -69,6 +75,12 @@ class _EditorShellState extends State<EditorShell> {
 
   /// Save to gallery is running; another tap is ignored.
   bool _saving = false;
+
+  /// The More sheet is open.
+  bool _moreOpen = false;
+
+  /// A pick for Add photo or Collage is running; another is ignored.
+  bool _picking = false;
 
   /// The text Text mode edits (its index in the layers); null adds one.
   int? _editingText;
@@ -149,27 +161,88 @@ class _EditorShellState extends State<EditorShell> {
   }
 
   Future<void> _more(BuildContext context) async {
-    final action = await showMoreSheet(
-      context,
-      canSaveToGallery: widget.onSaveToGallery != null,
-    );
+    // Two quick taps on More open one sheet.
+    if (_moreOpen) return;
+    _moreOpen = true;
+    final MoreAction? action;
+    try {
+      action = await showMoreSheet(
+        context,
+        canSaveToGallery: widget.onSaveToGallery != null,
+      );
+    } finally {
+      _moreOpen = false;
+    }
     if (!mounted || _mode != EditorMode.main || _finishing) return;
     switch (action) {
+      case MoreAction.redact:
+        _open(EditorMode.redact);
       case MoreAction.enhance:
         _open(EditorMode.enhance);
       case MoreAction.filters:
         _open(EditorMode.filters);
       case MoreAction.altText:
         _open(EditorMode.altText);
+      case MoreAction.addPhoto:
+        await _addPhoto();
+      case MoreAction.collage:
+        _open(EditorMode.collage);
       case MoreAction.saveToGallery:
         await _saveToGallery();
-      // Redact, Add photo and Collage arrive with their modes.
-      case MoreAction.redact ||
-          MoreAction.addPhoto ||
-          MoreAction.collage ||
-          null:
+      case null:
         break;
     }
+  }
+
+  /// One image from the picker, shrunk to embed (Add photo, a collage cell).
+  /// Null when the pick is cancelled, when another pick is still running, or
+  /// when it fails; a failure shows `Can't use that photo.`
+  Future<Uint8List?> _pickEmbedded() async {
+    if (_picking) return null;
+    _picking = true;
+    try {
+      final picked = await widget.picker.pickImages(limit: 1);
+      if (picked.isEmpty) return null;
+      return await shrinkEmbeddedImage(picked.first);
+    } on UnsupportedImageException {
+      _cantUse();
+      return null;
+    } catch (error, stack) {
+      _log.warning('could not pick a photo to add', error, stack);
+      _cantUse();
+      return null;
+    } finally {
+      _picking = false;
+    }
+  }
+
+  void _cantUse() {
+    if (!mounted) return;
+    _messenger.currentState?.showSnackBar(
+      const SnackBar(content: Text("Can't use that photo.")),
+    );
+  }
+
+  /// X's Add photo: the picked image, 0.4 of the photo's shorter side, in
+  /// the middle of what the crop shows.
+  Future<void> _addPhoto() async {
+    final bytes = await _pickEmbedded();
+    if (bytes == null || !mounted) return;
+    if (_mode != EditorMode.main || _finishing) return;
+    final edit = _session.edit;
+    _session.apply(
+      edit.withLook(
+        layers: [
+          ...edit.layers,
+          PhotoLayer(
+            bytes,
+            x: (edit.left + edit.right) / 2,
+            y: (edit.top + edit.bottom) / 2,
+            size: 0.4,
+          ),
+        ],
+      ),
+    );
   }
 
   /// Saves a copy of the edit so far; the editor stays open, as in X.
@@ -271,8 +344,26 @@ class _EditorShellState extends State<EditorShell> {
           },
           onCancel: _cancelOf(EditorMode.altText),
         );
-      default:
-        // The other modes arrive with their tasks.
+      case EditorMode.redact:
+        return RedactMode(
+          session: _session,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.redact),
+        );
+      case EditorMode.collage:
+        return CollageMode(
+          session: _session,
+          pickImage: _pickEmbedded,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.collage),
+        );
+      case EditorMode.main:
         return _main(context);
     }
   }

@@ -172,6 +172,29 @@ void main() {
     });
 
     test(
+      'keeps transparency as a PNG; an opaque RGBA image is a JPEG',
+      () async {
+        final logo = img.Image(width: 40, height: 20, numChannels: 4)
+          ..clear(img.ColorRgba8(255, 0, 0, 255))
+          ..setPixelRgba(0, 0, 0, 0, 0, 0);
+        final out = await shrinkEmbeddedImage(
+          Uint8List.fromList(img.encodePng(logo)),
+        );
+        expect(out.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+        final decoded = img.decodePng(out)!;
+        expect(decoded.getPixel(0, 0).a, 0);
+        expect(decoded.getPixel(1, 0).a, 255);
+
+        final opaque = img.Image(width: 40, height: 20, numChannels: 4)
+          ..clear(img.ColorRgba8(255, 0, 0, 255));
+        final jpeg = await shrinkEmbeddedImage(
+          Uint8List.fromList(img.encodePng(opaque)),
+        );
+        expect(jpeg.sublist(0, 2), [0xFF, 0xD8]);
+      },
+    );
+
+    test(
       'throws UnsupportedImageException for bytes that do not decode',
       () async {
         await expectLater(

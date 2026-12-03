@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
@@ -206,8 +207,56 @@ class _CanvasItemsState extends State<CanvasItems> {
     );
   }
 
+  /// A `Photo overlay` node over each added photo's visible part, for
+  /// screen readers (the photos are painted, not widgets).
+  List<Widget> _photoLabels(EditorViewport viewport) {
+    final photo = _session.photo;
+    if (photo == null) return const [];
+    final painter = LayerPainter(
+      photo: photo,
+      edit: _session.edit,
+      images: _session.images,
+    );
+    final scale = viewport.photoRect.width / painter.size.width;
+    final visible = _visible(viewport);
+    return [
+      for (final layer in _session.edit.layers.whereType<PhotoLayer>())
+        if (!identical(layer, _move?.original))
+          if (painter.itemSize(layer) case final size?)
+            if (_turnedBounds(
+                  viewport.toLocal((x: layer.x, y: layer.y)),
+                  size * scale,
+                  layer.angle,
+                ).intersect(visible)
+                case final rect when rect.width > 0 && rect.height > 0)
+              Positioned.fromRect(
+                rect: rect,
+                child: IgnorePointer(
+                  child: Semantics(
+                    image: true,
+                    label: 'Photo overlay',
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+    ];
+  }
+
+  /// The upright box round a [size] rect centred on [centre], turned by
+  /// [angle].
+  static Rect _turnedBounds(Offset centre, Size size, double angle) {
+    final c = math.cos(angle).abs();
+    final s = math.sin(angle).abs();
+    return Rect.fromCenter(
+      center: centre,
+      width: size.width * c + size.height * s,
+      height: size.width * s + size.height * c,
+    );
+  }
+
   Widget _overlay(EditorViewport viewport) {
     if (!widget.enabled) return const SizedBox.expand();
+    final labels = _photoLabels(viewport);
     // Keyed, so the gesture in progress survives the move's widgets coming
     // and going around it.
     final input = Positioned.fill(
@@ -229,7 +278,9 @@ class _CanvasItemsState extends State<CanvasItems> {
     );
     final move = _move;
     final photo = _session.photo;
-    if (move == null || photo == null) return Stack(children: [input]);
+    if (move == null || photo == null) {
+      return Stack(children: [...labels, input]);
+    }
     final pr = viewport.photoRect;
     final edit = _session.edit;
     final visible = _visible(viewport);
@@ -248,6 +299,7 @@ class _CanvasItemsState extends State<CanvasItems> {
     };
     return Stack(
       children: [
+        ...labels,
         // The item where the fingers have it, clipped to the visible photo.
         Positioned.fromRect(
           rect: visible,

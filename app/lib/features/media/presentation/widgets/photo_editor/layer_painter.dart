@@ -453,7 +453,7 @@ class LayerPainter extends CustomPainter {
       Offset.zero & size,
       Paint()..color = Color(collage.dividerColor),
     );
-    final cells = _collageCells(collage.layout, size);
+    final cells = collageCells(collage.layout, size);
     for (final (index, cell) in cells.indexed) {
       final ui.Image image;
       final int turns;
@@ -506,7 +506,7 @@ class LayerPainter extends CustomPainter {
 
 /// The cells of [layout] over [size], separated by gutters of 0.009 of the
 /// shorter side.
-List<Rect> _collageCells(CollageLayout layout, Size size) {
+List<Rect> collageCells(CollageLayout layout, Size size) {
   final gutter = 0.009 * size.shortestSide;
   List<Rect> split(Rect r, int n, {required bool across}) {
     final along = ((across ? r.width : r.height) - gutter * (n - 1)) / n;

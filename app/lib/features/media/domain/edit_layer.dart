@@ -261,7 +261,7 @@ final class PhotoLayer extends EditLayer {
     this.angle = 0,
   });
 
-  /// A JPEG from [shrinkEmbeddedImage].
+  /// From [shrinkEmbeddedImage].
   final Uint8List bytes;
 
   /// The centre of the photo.
@@ -317,7 +317,7 @@ final class CollageLayer extends EditLayer {
   final CollageLayout layout;
   final int dividerColor;
 
-  /// JPEGs from [shrinkEmbeddedImage] for cells 2..n (at most 3).
+  /// From [shrinkEmbeddedImage], for cells 2..n (at most 3).
   final List<Uint8List> images;
 
   /// A collage fills the whole photo, so a turn leaves it as it is.
@@ -350,7 +350,9 @@ final class CollageLayer extends EditLayer {
 const int kEmbeddedImageMaxEdge = 1024;
 
 /// [bytes] decoded, shrunk to at most [kEmbeddedImageMaxEdge] px on the long
-/// edge and re-encoded as a JPEG, off the UI thread. Throws
+/// edge and re-encoded, off the UI thread: as a JPEG, or as a PNG when any
+/// pixel is transparent (a logo or sticker would get a black background as a
+/// JPEG). Throws
 /// [UnsupportedImageException] when the bytes are not an image.
 Future<Uint8List> shrinkEmbeddedImage(Uint8List bytes) async {
   final out = await compute(_shrinkEmbedded, bytes);
@@ -376,5 +378,16 @@ Uint8List? _shrinkEmbedded(Uint8List bytes) {
         ? img.copyResize(image, width: kEmbeddedImageMaxEdge)
         : img.copyResize(image, height: kEmbeddedImageMaxEdge);
   }
-  return img.encodeJpg(image, quality: 85);
+  return _hasTransparency(image)
+      ? img.encodePng(image)
+      : img.encodeJpg(image, quality: 85);
+}
+
+bool _hasTransparency(img.Image image) {
+  if (!image.hasAlpha) return false;
+  final opaque = image.maxChannelValue;
+  for (final pixel in image) {
+    if (pixel.a < opaque) return true;
+  }
+  return false;
 }

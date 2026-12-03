@@ -40,7 +40,8 @@ class EditorViewport {
 /// editing; the instance in `edit.layers`). [overlay] is stacked over the
 /// whole canvas with the [EditorViewport] to place its controls. [edit], when
 /// given, is shown in place of the session's (a mode's working edit, such as
-/// the strokes being drawn).
+/// the strokes being drawn); [images], when given, are the embedded images
+/// it is drawn with (a mode's images that the session has not decoded yet).
 class EditorCanvas extends StatelessWidget {
   const EditorCanvas({
     super.key,
@@ -49,10 +50,12 @@ class EditorCanvas extends StatelessWidget {
     this.hidden,
     this.overlay,
     this.edit,
+    this.images,
   });
 
   final EditorSession session;
   final PhotoEdit? edit;
+  final LayerImages? images;
   final bool cropped;
   final EditLayer? hidden;
   final Widget Function(BuildContext, EditorViewport)? overlay;
@@ -70,7 +73,7 @@ class EditorCanvas extends StatelessWidget {
           final painter = LayerPainter(
             photo: photo,
             edit: edit,
-            images: session.images,
+            images: images ?? session.images,
             mosaic: session.mosaic,
             hidden: hidden,
           );

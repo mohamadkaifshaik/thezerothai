@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/photo_look.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,13 +75,36 @@ void main() {
       final h = await openEditor(tester);
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Redact'));
+      final row = tester.getCenter(find.text('Redact'));
+      await tester.tapAt(row);
       // Again a frame later, while the sheet slides away.
       await tester.pump(const Duration(milliseconds: 16));
-      await tester.tap(find.text('Redact'), warnIfMissed: false);
+      await tester.tapAt(row);
       await tester.pumpAndSettle();
       expect(h.closed, isFalse);
+      // Redact opened once; the second tap landed in it.
+      expect(find.text('Redact'), findsOneWidget);
+      expect(find.text('Edit image'), findsNothing);
+    });
+
+    testWidgets('two quick taps on More open one sheet', (tester) async {
+      final h = await openEditor(tester);
+      // Straight to the handler: a second pointer tap in the same frame is
+      // absorbed by the Navigator, but a tablet host or assistive input can
+      // still deliver one.
+      final more = tester.widget<EditorToolButton>(
+        find.widgetWithText(EditorToolButton, 'More'),
+      );
+      more.onPressed!();
+      more.onPressed!();
+      await tester.pumpAndSettle();
+      expect(find.text('Collage'), findsOneWidget);
+      // One dismissal leaves the main screen, not a second sheet.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Collage'), findsNothing);
       expect(find.text('Edit image'), findsOneWidget);
+      expect(h.closed, isFalse);
     });
   });
 
