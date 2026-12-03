@@ -409,10 +409,16 @@ class TextModeState extends State<TextMode> {
     );
   }
 
+  /// The English emoji tables whatever the locale: search is off, so the
+  /// names are never shown, and the package's default (every locale's
+  /// tables) adds over 1 MB to the app.
+  static List<ep.CategoryEmoji> _englishEmoji(Locale _) => ep.emojiSetEnglish;
+
   /// Dark, as X's panel. No recents: they would need storage (and a plugin
   /// in tests) for little gain.
   static const _emojiConfig = ep.Config(
     height: _emojiHeight,
+    emojiSet: _englishEmoji,
     emojiViewConfig: ep.EmojiViewConfig(
       columns: 8,
       backgroundColor: EditorColors.background,
