@@ -180,4 +180,75 @@ void main() {
     await tapAndSettle(tester, 'Next');
     expect(h.result!.edit.layers, isEmpty);
   });
+
+  // Undo reaches the whole edit: blur strokes stay editable after Done, as
+  // X's do. System back still restores the edit as it was on entry.
+  testWidgets('a Blur stroke from an earlier visit can be undone; back '
+      'restores it', (tester) async {
+    final h = await openBrush(tester, 'Blur');
+    final semantics = tester.ensureSemantics();
+    await stroke(tester);
+    await tapAndSettle(tester, 'Done');
+
+    await tapAndSettle(tester, 'Blur');
+    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    await tapLabel(tester, 'Undo');
+    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    final live = tester.widget<EditorCanvas>(find.byType(EditorCanvas)).edit!;
+    expect(live.layers, isEmpty);
+
+    await tester.binding.handlePopRoute();
+    await settleEditor(tester);
+    expect(find.text('Edit image'), findsOneWidget);
+    await tapAndSettle(tester, 'Next');
+    expect(h.result!.edit.layers.single, isA<PixelateStroke>());
+    semantics.dispose();
+  });
+
+  testWidgets('a Blur stroke from an earlier visit, undone, is gone on Done', (
+    tester,
+  ) async {
+    final h = await openBrush(tester, 'Blur');
+    await stroke(tester);
+    await tapAndSettle(tester, 'Done');
+    await tapAndSettle(tester, 'Blur');
+    await tapLabel(tester, 'Undo');
+    expect((await doneAndNext(tester, h)).layers, isEmpty);
+  });
+
+  testWidgets('Undo takes only the newest layer of its own brush', (
+    tester,
+  ) async {
+    const blur = PixelateStroke(points: [(x: 0.2, y: 0.2)], width: 0.06);
+    const older = StrokeLayer(
+      points: [(x: 0.3, y: 0.3)],
+      color: 0xff000000,
+      width: 0.015,
+    );
+    const newer = StrokeLayer(
+      points: [(x: 0.6, y: 0.6)],
+      color: 0xffffffff,
+      width: 0.015,
+    );
+    const text = TextLayer('Hi');
+    final h = await openEditor(
+      tester,
+      initial: const PhotoEdit(layers: [blur, older, newer, text]),
+    );
+    final semantics = tester.ensureSemantics();
+    await tapAndSettle(tester, 'Draw');
+    await tapLabel(tester, 'Undo');
+    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    await tapLabel(tester, 'Undo');
+    // Only Blur's stroke and the text are left: no StrokeLayer to undo.
+    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    await tapAndSettle(tester, 'Done');
+
+    await tapAndSettle(tester, 'Blur');
+    expect(find.bySemanticsLabel('Undo'), findsOneWidget);
+    await tapLabel(tester, 'Undo');
+    expect(find.bySemanticsLabel('Undo'), findsNothing);
+    expect((await doneAndNext(tester, h)).layers, [text]);
+    semantics.dispose();
+  });
 }

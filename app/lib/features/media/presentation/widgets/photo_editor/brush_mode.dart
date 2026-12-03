@@ -17,10 +17,13 @@ enum BrushKind { draw, blur }
 ///
 /// Draw paints [StrokeLayer]s in the `Brush colour` (Red at first) or, with
 /// `Eraser` on, erases earlier strokes; Blur paints [PixelateStroke]s.
-/// `Undo` takes back the newest stroke of this visit. The strokes paint
-/// live, through the same painter as the flattened PNG, and join the edit
-/// only on Done ([onDone]). X has no ✕ here: system back ([onCancel], called
-/// by the host's `PopScope`) drops them.
+/// `Undo` takes back the newest stroke of this brush in the whole edit
+/// (Draw's newest [StrokeLayer], Blur's newest [PixelateStroke]), earlier
+/// visits' included: strokes stay editable after Done, as in X. The changes
+/// paint live, through the same painter as the flattened PNG, and join the
+/// edit only on Done ([onDone]). X has no ✕ here: system back ([onCancel],
+/// called by the host's `PopScope`) drops them, leaving the edit as it was
+/// on entry.
 class BrushMode extends StatefulWidget {
   const BrushMode({
     super.key,
@@ -40,8 +43,9 @@ class BrushMode extends StatefulWidget {
 }
 
 class _BrushModeState extends State<BrushMode> {
-  /// The strokes added in this visit, oldest first.
-  final _strokes = <EditLayer>[];
+  /// The edit's layers as this visit leaves them: those on entry, less the
+  /// undone strokes, plus the new ones.
+  late final _layers = <EditLayer>[...widget.session.edit.layers];
 
   /// The stroke under the finger: its pointer, its points and the last
   /// point's local position (for the spacing).
@@ -85,17 +89,15 @@ class _BrushModeState extends State<BrushMode> {
         : PixelateStroke(points: fixed, width: _width);
   }
 
-  /// The session's edit with this visit's strokes, and the one being drawn.
-  PhotoEdit _working() {
-    final edit = widget.session.edit;
-    return edit.withLook(
-      layers: [
-        ...edit.layers,
-        ..._strokes,
-        if (_pointer != null) _layerOf(_points),
-      ],
-    );
-  }
+  /// Whether [layer] is one this brush paints, and so can undo.
+  bool _ownStroke(EditLayer layer) =>
+      _draw ? layer is StrokeLayer : layer is PixelateStroke;
+
+  /// The session's edit with this visit's changes, and the stroke being
+  /// drawn.
+  PhotoEdit _working() => widget.session.edit.withLook(
+    layers: [..._layers, if (_pointer != null) _layerOf(_points)],
+  );
 
   /// The visible (cropped) photo in the canvas's local pixels.
   Rect _visible(EditorViewport viewport) =>
@@ -132,18 +134,19 @@ class _BrushModeState extends State<BrushMode> {
   void _up(PointerEvent event, {required bool keep}) {
     if (event.pointer != _pointer) return;
     setState(() {
-      if (keep) _strokes.add(_layerOf(_points));
+      if (keep) _layers.add(_layerOf(_points));
       _pointer = null;
       _points.clear();
     });
   }
 
-  void _undo() => setState(_strokes.removeLast);
+  void _undo() => setState(() {
+    final i = _layers.lastIndexWhere(_ownStroke);
+    if (i >= 0) _layers.removeAt(i);
+  });
 
-  void _done() {
-    final edit = widget.session.edit;
-    widget.onDone(edit.withLook(layers: [...edit.layers, ..._strokes]));
-  }
+  void _done() =>
+      widget.onDone(widget.session.edit.withLook(layers: [..._layers]));
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +157,7 @@ class _BrushModeState extends State<BrushMode> {
         children: [
           EditorTopBar(
             leading: [
-              if (_strokes.isNotEmpty)
+              if (_layers.any(_ownStroke))
                 EditorRoundButton(
                   icon: Icons.undo,
                   label: 'Undo',
