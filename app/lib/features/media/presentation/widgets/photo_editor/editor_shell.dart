@@ -12,6 +12,9 @@ import 'canvas_items.dart';
 import 'crop_mode.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
+import 'enhance_mode.dart';
+import 'filters_mode.dart';
+import 'more_sheet.dart';
 import 'text_mode.dart';
 
 /// The editor's screens: the main one and one per tool.
@@ -63,6 +66,9 @@ class EditorShell extends StatefulWidget {
 class _EditorShellState extends State<EditorShell> {
   EditorMode _mode = EditorMode.main;
   bool _finishing = false;
+
+  /// Save to gallery is running; another tap is ignored.
+  bool _saving = false;
 
   /// The text Text mode edits (its index in the layers); null adds one.
   int? _editingText;
@@ -142,6 +148,48 @@ class _EditorShellState extends State<EditorShell> {
     }
   }
 
+  Future<void> _more(BuildContext context) async {
+    final action = await showMoreSheet(
+      context,
+      canSaveToGallery: widget.onSaveToGallery != null,
+    );
+    if (!mounted || _mode != EditorMode.main || _finishing) return;
+    switch (action) {
+      case MoreAction.enhance:
+        _open(EditorMode.enhance);
+      case MoreAction.filters:
+        _open(EditorMode.filters);
+      case MoreAction.altText:
+        _open(EditorMode.altText);
+      case MoreAction.saveToGallery:
+        await _saveToGallery();
+      // Redact, Add photo and Collage arrive with their modes.
+      case MoreAction.redact ||
+          MoreAction.addPhoto ||
+          MoreAction.collage ||
+          null:
+        break;
+    }
+  }
+
+  /// Saves a copy of the edit so far; the editor stays open, as in X.
+  Future<void> _saveToGallery() async {
+    final save = widget.onSaveToGallery;
+    if (save == null || _saving) return;
+    _saving = true;
+    var message = 'Saved to gallery.';
+    try {
+      await save(await _session.finish());
+    } catch (error, stack) {
+      _log.warning('could not save the photo to the gallery', error, stack);
+      message = 'Could not save the photo to your gallery.';
+    } finally {
+      _saving = false;
+    }
+    if (!mounted) return;
+    _messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope<Object?>(
@@ -195,6 +243,24 @@ class _EditorShellState extends State<EditorShell> {
             _toMain();
           },
           onCancel: _cancelOf(_mode),
+        );
+      case EditorMode.enhance:
+        return EnhanceMode(
+          session: _session,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.enhance),
+        );
+      case EditorMode.filters:
+        return FiltersMode(
+          session: _session,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.filters),
         );
       case EditorMode.altText:
         return AltTextMode(
@@ -259,23 +325,28 @@ class _EditorShellState extends State<EditorShell> {
             children: [
               for (final (icon, label, mode) in const [
                 (Icons.crop, 'Crop', EditorMode.crop),
-                // The other tools arrive with their modes.
                 (Icons.text_fields, 'Text', EditorMode.text),
                 (Icons.draw_outlined, 'Draw', EditorMode.draw),
                 (Icons.blur_on, 'Blur', EditorMode.blur),
-                (Icons.more_horiz, 'More', null),
               ])
                 Expanded(
                   child: Center(
                     child: EditorToolButton(
                       icon: icon,
                       label: label,
-                      onPressed: mode != null && canEdit
-                          ? () => _open(mode)
-                          : null,
+                      onPressed: canEdit ? () => _open(mode) : null,
                     ),
                   ),
                 ),
+              Expanded(
+                child: Center(
+                  child: EditorToolButton(
+                    icon: Icons.more_horiz,
+                    label: 'More',
+                    onPressed: canEdit ? () => _more(context) : null,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

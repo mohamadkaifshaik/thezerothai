@@ -66,6 +66,7 @@ Future<EditorHarness> openEditor(
   String alt = '',
   String? warning,
   ImagePickerService? picker,
+  Future<void> Function(PhotoEdit)? onSaveToGallery,
 }) async {
   final harness = EditorHarness();
   _size(tester, width, height);
@@ -83,6 +84,7 @@ Future<EditorHarness> openEditor(
             isGif: isGif,
             warning: warning,
             picker: picker ?? FakeImagePicker(),
+            onSaveToGallery: onSaveToGallery,
           );
           harness.closed = true;
         },

@@ -78,4 +78,26 @@ void main() {
       expect(result!.edit, PhotoEdit.none);
     });
   }
+
+  testWidgets('More opens as a dialog and its items work', (tester) async {
+    await open(tester, width: 834, height: 1194);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BottomSheet), findsNothing);
+    for (final label in [
+      'Redact',
+      'Enhance Image',
+      'Show all filters',
+      'Write alt text',
+      'Add photo',
+      'Collage',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    await tester.tap(find.text('Enhance Image'));
+    await tester.pumpAndSettle();
+    expect(find.text('Auto-enhance'), findsOneWidget);
+    expect(find.byType(PhotoEditorView), findsOneWidget);
+  });
 }

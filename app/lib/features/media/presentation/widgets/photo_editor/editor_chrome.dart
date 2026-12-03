@@ -11,6 +11,9 @@ abstract final class EditorColors {
   static const disabledPill = Color(0xff787a7a);
   static const danger = Color(0xfff4212e);
 
+  /// The panels over the photo (Enhance's card, the filter strip).
+  static const card = Color(0xff16181c);
+
   /// X's blue: the selected font chip and a dragged item's outline.
   static const accent = Color(0xff1d9bf0);
 }

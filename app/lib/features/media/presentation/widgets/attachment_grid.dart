@@ -170,6 +170,19 @@ class _AttachmentTileState extends State<AttachmentTile> {
   int get total => widget.total;
   bool get enabled => widget.enabled;
 
+  /// The editor offers Save to gallery only where it works (Android), as
+  /// the old editor did. Known long before the editor can be opened.
+  bool _canSaveToGallery = false;
+
+  @override
+  void initState() {
+    super.initState();
+    canSavePhotoToGallery().then(
+      (can) => _canSaveToGallery = can,
+      onError: (Object _) => false,
+    );
+  }
+
   @override
   void dispose() {
     _altFocus.dispose();
@@ -235,7 +248,7 @@ class _AttachmentTileState extends State<AttachmentTile> {
       initialAlt: attachment.altText,
       isGif: attachment.isGif,
       warning: _shape == null ? null : thinPhotoLine(_shape!),
-      onSaveToGallery: source != null
+      onSaveToGallery: source != null && _canSaveToGallery
           ? (edit) async =>
                 savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
           : null,

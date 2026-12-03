@@ -20,15 +20,10 @@ void main() {
     }
     expect(find.text('Grok'), findsNothing);
     expect(find.bySemanticsLabel('Cancel'), findsOneWidget);
-    // All but More so far; it comes in a later task.
     for (final button in tester.widgetList<EditorToolButton>(
       find.byType(EditorToolButton),
     )) {
-      expect(
-        button.onPressed != null,
-        button.label != 'More',
-        reason: button.label,
-      );
+      expect(button.onPressed, isNotNull, reason: button.label);
     }
   });
 
