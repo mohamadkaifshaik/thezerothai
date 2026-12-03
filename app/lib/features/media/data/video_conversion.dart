@@ -4,6 +4,24 @@ import 'dart:typed_data';
 import '../domain/video_edit.dart';
 
 const maxClipBytes = 96 * 1024 * 1024;
+
+/// The posted clip's video bitrate: 3.5 Mbit/s (sharp 1080p30, about what
+/// Instagram serves) when that fits, otherwise the most that keeps the whole
+/// clip, its 128 kbit/s audio and the container under [maxClipBytes] (92% of
+/// it), and never below the earlier fixed 2.1 Mbit/s. A clip of unknown
+/// [length] plans for the 5-minute limit (and the one extra second kept).
+int videoBitrateFor(Duration? length) {
+  const ceiling = 3500000;
+  const floor = 2100000;
+  const audio = 128000;
+  final seconds =
+      (length ?? const Duration(minutes: 5)).inMilliseconds / 1000 + 1;
+  final fits = (maxClipBytes * 0.92 * 8 / seconds - audio).floor();
+  return fits.clamp(floor, ceiling);
+}
+
+/// The encoder's peak rate for [bitrate]: 12% above it.
+int _peakFor(int bitrate) => (bitrate * 1.12).round();
 const unreadableClip = 'Could not decode this video. Choose another clip.';
 
 class ClipEdit {
@@ -32,7 +50,23 @@ List<String> encodeClip(
   required bool web,
   ClipEdit edit = const ClipEdit(),
   List<({String path, VideoLayer layer})> artwork = const [],
-}) => [
+}) => _encodeArgs(
+  input,
+  output,
+  web,
+  edit,
+  artwork,
+  videoBitrateFor(edit.length),
+);
+
+List<String> _encodeArgs(
+  String input,
+  String output,
+  bool web,
+  ClipEdit edit,
+  List<({String path, VideoLayer layer})> artwork,
+  int bitrate,
+) => [
   '-v', 'error', '-protocol_whitelist', 'file', '-format_whitelist',
   'mov,matroska,webm,avi,asf,flv,mpeg,mpegts,ogg,3gp,m4v,h264,hevc',
   if (edit.start > Duration.zero) ...['-ss', _seconds(edit.start)],
@@ -72,10 +106,12 @@ List<String> encodeClip(
     '-c:v',
     'libopenh264',
     '-b:v',
-    '2100k',
+    '${bitrate ~/ 1000}k',
   ],
   '-pix_fmt', 'yuv420p',
-  '-threads', '2', '-maxrate', '2350k', '-bufsize', '4700k',
+  '-threads', '2',
+  '-maxrate', '${_peakFor(bitrate) ~/ 1000}k',
+  '-bufsize', '${2 * _peakFor(bitrate) ~/ 1000}k',
   // Frequent keyframes keep server-side frame sampling and feed seeking cheap.
   '-force_key_frames',
   'expr:gte(t,n_forced*2)',

@@ -102,6 +102,32 @@ class DataUsagePhone extends StatelessWidget {
                 ),
               ),
             ),
+            const _SectionLabel('AUTOPLAY'),
+            DecoratedBox(
+              decoration: _card(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: _SegmentRow(
+                  title: kAutoplayTitle,
+                  subtitle: state.dataSaver
+                      ? kAutoplayOffByDataSaver
+                      : kAutoplayNote,
+                  segments: [
+                    for (final v in AutoplayMedia.values)
+                      (
+                        label: v.label,
+                        // Data saver stops autoplay whatever is chosen.
+                        selected: state.dataSaver
+                            ? v == AutoplayMedia.never
+                            : state.autoplay == v,
+                        onPressed: state.loaded && !state.dataSaver
+                            ? () => cubit.setAutoplay(v)
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
             const _SectionLabel('ON THIS DEVICE'),
             _StorageCard(storage: cubit.deviceStorage),
             const SizedBox(height: 12),
@@ -268,6 +294,33 @@ class _QualityRow extends StatelessWidget {
   final VoidCallback? onHighQuality;
 
   @override
+  Widget build(BuildContext context) => _SegmentRow(
+    title: title,
+    subtitle: subtitle,
+    segments: [
+      (label: 'Smaller', selected: !highQuality, onPressed: onSmaller),
+      (label: 'High quality', selected: highQuality, onPressed: onHighQuality),
+    ],
+  );
+}
+
+/// One segment of a [_SegmentRow]: its label, whether it is the current
+/// choice, and its action (null when it cannot be chosen now).
+typedef _Segment = ({String label, bool selected, VoidCallback? onPressed});
+
+/// A titled row of mutually exclusive choices on a track (two or three).
+class _SegmentRow extends StatelessWidget {
+  const _SegmentRow({
+    required this.title,
+    required this.subtitle,
+    required this.segments,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<_Segment> segments;
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = SettingsPhoneStyle.isDark(context);
@@ -341,9 +394,10 @@ class _QualityRow extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  segment('Smaller', !highQuality, onSmaller),
-                  const SizedBox(width: 6),
-                  segment('High quality', highQuality, onHighQuality),
+                  for (final (i, s) in segments.indexed) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    segment(s.label, s.selected, s.onPressed),
+                  ],
                 ],
               ),
             ),

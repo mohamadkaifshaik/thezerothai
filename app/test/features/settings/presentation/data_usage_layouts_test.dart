@@ -42,6 +42,17 @@ DataUsageCubit _cubit({
   return cubit;
 }
 
+/// Scrolls the page's list until [target] is built and on screen (the
+/// storage card sits below the fold on an 844 dp phone).
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  await tester.dragUntilVisible(
+    target,
+    find.byType(ListView).last,
+    const Offset(0, -200),
+  );
+  await tester.pumpAndSettle();
+}
+
 Finder _switch() => find.byWidgetPredicate(
   (widget) =>
       widget is Semantics &&
@@ -150,6 +161,7 @@ void main() {
           dataUsage: _cubit(storage: _Storage()),
           draftsPage: const Scaffold(body: Text('Unsent posts')),
         );
+        await _scrollTo(tester, find.text(draftsLabel));
         expect(find.text('312 MB'), findsOneWidget);
         expect(find.text('Images 288 MB'), findsOneWidget);
         expect(find.text('Messages 24 MB'), findsOneWidget);
@@ -192,6 +204,7 @@ void main() {
       dataUsage: _cubit(),
       drafts: drafts,
     );
+    await _scrollTo(tester, find.text('Delete unsent posts on this device'));
     await tester.tap(find.text('Delete unsent posts on this device'));
     await tester.pumpAndSettle();
     expect(drafts.wiped, isEmpty);
@@ -199,6 +212,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(drafts.wiped, ['u-alice']);
     expect(drafts.rows.single.uid, 'u-bob');
+  });
+
+  group('autoplay', () {
+    testWidgets('phone: three choices, saved, and held at Never by Data '
+        'saver', (tester) async {
+      final cubit = _cubit();
+      await SettingsTabletRig().pump(
+        tester,
+        location: AppRouter.dataUsagePath,
+        width: 390,
+        height: 2600,
+        dataUsage: cubit,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(kAutoplayTitle), findsOneWidget);
+      expect(find.text(kAutoplayNote), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Wi-Fi only'));
+      await tester.pumpAndSettle();
+      expect(cubit.state.autoplay, AutoplayMedia.wifiOnly);
+
+      await tester.tap(_switch());
+      await tester.pumpAndSettle();
+      expect(find.text(kAutoplayOffByDataSaver), findsOneWidget);
+      final never = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Never'),
+      );
+      expect(never.onPressed, isNull);
+      // The saved choice comes back when Data saver is turned off.
+      expect(cubit.state.autoplay, AutoplayMedia.wifiOnly);
+      expect(cubit.state.mayAutoplay, isFalse);
+    });
+
+    testWidgets('tablet: a choice row like the image rows', (tester) async {
+      final cubit = _cubit();
+      await SettingsTabletRig().pump(
+        tester,
+        location: AppRouter.dataUsagePath,
+        width: 800,
+        height: 2600,
+        dataUsage: cubit,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(kAutoplayTitle), findsOneWidget);
+      expect(find.text(kAutoplayNote), findsOneWidget);
+    });
   });
 
   group('the web note', () {
@@ -258,11 +316,12 @@ void main() {
         expect(find.text(kDataSaverTitle), findsOneWidget);
         expect(find.text(kHighQualityImagesTitle), findsOneWidget);
         expect(find.text(kHighQualityUploadsTitle), findsOneWidget);
+        expect(find.text(kAutoplayTitle), findsOneWidget);
         expect(
           find.text('Mobile data & Wi-Fi'),
-          findsNWidgets(4),
-        ); // the current line and the pill, twice
-        expect(find.text('Never'), findsOneWidget);
+          findsNWidgets(6),
+        ); // the current line and the pill, three times
+        expect(find.text('Never'), findsNWidgets(2));
       });
     }
   });

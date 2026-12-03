@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DataUsageState {
 
- bool get dataSaver; HighQualityImages get images; HighQualityUploads get uploads;/// The connection is metered (mobile data).
+ bool get dataSaver; HighQualityImages get images; HighQualityUploads get uploads; AutoplayMedia get autoplay;/// The connection is metered (mobile data).
  bool get metered;/// The saved choices have been read.
  bool get loaded;
 /// Create a copy of DataUsageState
@@ -29,20 +29,20 @@ $DataUsageStateCopyWith<DataUsageState> get copyWith => _$DataUsageStateCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as DataUsageState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DataUsageState&&(identical(other.dataSaver, _this.dataSaver) || other.dataSaver == _this.dataSaver)&&(identical(other.images, _this.images) || other.images == _this.images)&&(identical(other.uploads, _this.uploads) || other.uploads == _this.uploads)&&(identical(other.metered, _this.metered) || other.metered == _this.metered)&&(identical(other.loaded, _this.loaded) || other.loaded == _this.loaded));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DataUsageState&&(identical(other.dataSaver, _this.dataSaver) || other.dataSaver == _this.dataSaver)&&(identical(other.images, _this.images) || other.images == _this.images)&&(identical(other.uploads, _this.uploads) || other.uploads == _this.uploads)&&(identical(other.autoplay, _this.autoplay) || other.autoplay == _this.autoplay)&&(identical(other.metered, _this.metered) || other.metered == _this.metered)&&(identical(other.loaded, _this.loaded) || other.loaded == _this.loaded));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DataUsageState;
-  return Object.hash(runtimeType,_this.dataSaver,_this.images,_this.uploads,_this.metered,_this.loaded);
+  return Object.hash(runtimeType,_this.dataSaver,_this.images,_this.uploads,_this.autoplay,_this.metered,_this.loaded);
 }
 
 @override
 String toString() {
   final _this = this as DataUsageState;
-  return 'DataUsageState(dataSaver: ${_this.dataSaver}, images: ${_this.images}, uploads: ${_this.uploads}, metered: ${_this.metered}, loaded: ${_this.loaded})';
+  return 'DataUsageState(dataSaver: ${_this.dataSaver}, images: ${_this.images}, uploads: ${_this.uploads}, autoplay: ${_this.autoplay}, metered: ${_this.metered}, loaded: ${_this.loaded})';
 }
 
 
@@ -53,7 +53,7 @@ abstract mixin class $DataUsageStateCopyWith<$Res>  {
   factory $DataUsageStateCopyWith(DataUsageState value, $Res Function(DataUsageState) _then) = _$DataUsageStateCopyWithImpl;
 @useResult
 $Res call({
- bool dataSaver, HighQualityImages images, HighQualityUploads uploads, bool metered, bool loaded
+ bool dataSaver, HighQualityImages images, HighQualityUploads uploads, AutoplayMedia autoplay, bool metered, bool loaded
 });
 
 
@@ -70,12 +70,13 @@ class _$DataUsageStateCopyWithImpl<$Res>
 
 /// Create a copy of DataUsageState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? dataSaver = null,Object? images = null,Object? uploads = null,Object? metered = null,Object? loaded = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? dataSaver = null,Object? images = null,Object? uploads = null,Object? autoplay = null,Object? metered = null,Object? loaded = null,}) {
   return _then(DataUsageState(
 dataSaver: null == dataSaver ? _self.dataSaver : dataSaver // ignore: cast_nullable_to_non_nullable
 as bool,images: null == images ? _self.images : images // ignore: cast_nullable_to_non_nullable
 as HighQualityImages,uploads: null == uploads ? _self.uploads : uploads // ignore: cast_nullable_to_non_nullable
-as HighQualityUploads,metered: null == metered ? _self.metered : metered // ignore: cast_nullable_to_non_nullable
+as HighQualityUploads,autoplay: null == autoplay ? _self.autoplay : autoplay // ignore: cast_nullable_to_non_nullable
+as AutoplayMedia,metered: null == metered ? _self.metered : metered // ignore: cast_nullable_to_non_nullable
 as bool,loaded: null == loaded ? _self.loaded : loaded // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -162,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  bool metered,  bool loaded)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  AutoplayMedia autoplay,  bool metered,  bool loaded)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DataUsageState() when $default != null:
-return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.loaded);case _:
+return $default(_that.dataSaver,_that.images,_that.uploads,_that.autoplay,_that.metered,_that.loaded);case _:
   return orElse();
 
 }
@@ -183,10 +184,10 @@ return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.l
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  bool metered,  bool loaded)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  AutoplayMedia autoplay,  bool metered,  bool loaded)  $default,) {final _that = this;
 switch (_that) {
 case _DataUsageState():
-return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.loaded);case _:
+return $default(_that.dataSaver,_that.images,_that.uploads,_that.autoplay,_that.metered,_that.loaded);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +204,10 @@ return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.l
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  bool metered,  bool loaded)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool dataSaver,  HighQualityImages images,  HighQualityUploads uploads,  AutoplayMedia autoplay,  bool metered,  bool loaded)?  $default,) {final _that = this;
 switch (_that) {
 case _DataUsageState() when $default != null:
-return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.loaded);case _:
+return $default(_that.dataSaver,_that.images,_that.uploads,_that.autoplay,_that.metered,_that.loaded);case _:
   return null;
 
 }
@@ -218,12 +219,13 @@ return $default(_that.dataSaver,_that.images,_that.uploads,_that.metered,_that.l
 
 
 class _DataUsageState extends DataUsageState {
-  const _DataUsageState({this.dataSaver = false, this.images = HighQualityImages.mobileAndWifi, this.uploads = HighQualityUploads.mobileAndWifi, this.metered = false, this.loaded = false}): super._();
+  const _DataUsageState({this.dataSaver = false, this.images = HighQualityImages.mobileAndWifi, this.uploads = HighQualityUploads.mobileAndWifi, this.autoplay = AutoplayMedia.mobileAndWifi, this.metered = false, this.loaded = false}): super._();
   
 
 @override@JsonKey() final  bool dataSaver;
 @override@JsonKey() final  HighQualityImages images;
 @override@JsonKey() final  HighQualityUploads uploads;
+@override@JsonKey() final  AutoplayMedia autoplay;
 /// The connection is metered (mobile data).
 @override@JsonKey() final  bool metered;
 /// The saved choices have been read.
@@ -239,18 +241,18 @@ _$DataUsageStateCopyWith<_DataUsageState> get copyWith => __$DataUsageStateCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DataUsageState&&(identical(other.dataSaver, dataSaver) || other.dataSaver == dataSaver)&&(identical(other.images, images) || other.images == images)&&(identical(other.uploads, uploads) || other.uploads == uploads)&&(identical(other.metered, metered) || other.metered == metered)&&(identical(other.loaded, loaded) || other.loaded == loaded));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DataUsageState&&(identical(other.dataSaver, dataSaver) || other.dataSaver == dataSaver)&&(identical(other.images, images) || other.images == images)&&(identical(other.uploads, uploads) || other.uploads == uploads)&&(identical(other.autoplay, autoplay) || other.autoplay == autoplay)&&(identical(other.metered, metered) || other.metered == metered)&&(identical(other.loaded, loaded) || other.loaded == loaded));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,dataSaver,images,uploads,metered,loaded);
+    return Object.hash(runtimeType,dataSaver,images,uploads,autoplay,metered,loaded);
 }
 
 @override
 String toString() {
-    return 'DataUsageState(dataSaver: $dataSaver, images: $images, uploads: $uploads, metered: $metered, loaded: $loaded)';
+    return 'DataUsageState(dataSaver: $dataSaver, images: $images, uploads: $uploads, autoplay: $autoplay, metered: $metered, loaded: $loaded)';
 }
 
 
@@ -261,7 +263,7 @@ abstract mixin class _$DataUsageStateCopyWith<$Res> implements $DataUsageStateCo
   factory _$DataUsageStateCopyWith(_DataUsageState value, $Res Function(_DataUsageState) _then) = __$DataUsageStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool dataSaver, HighQualityImages images, HighQualityUploads uploads, bool metered, bool loaded
+ bool dataSaver, HighQualityImages images, HighQualityUploads uploads, AutoplayMedia autoplay, bool metered, bool loaded
 });
 
 
@@ -278,12 +280,13 @@ class __$DataUsageStateCopyWithImpl<$Res>
 
 /// Create a copy of DataUsageState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? dataSaver = null,Object? images = null,Object? uploads = null,Object? metered = null,Object? loaded = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? dataSaver = null,Object? images = null,Object? uploads = null,Object? autoplay = null,Object? metered = null,Object? loaded = null,}) {
   return _then(_DataUsageState(
 dataSaver: null == dataSaver ? _self.dataSaver : dataSaver // ignore: cast_nullable_to_non_nullable
 as bool,images: null == images ? _self.images : images // ignore: cast_nullable_to_non_nullable
 as HighQualityImages,uploads: null == uploads ? _self.uploads : uploads // ignore: cast_nullable_to_non_nullable
-as HighQualityUploads,metered: null == metered ? _self.metered : metered // ignore: cast_nullable_to_non_nullable
+as HighQualityUploads,autoplay: null == autoplay ? _self.autoplay : autoplay // ignore: cast_nullable_to_non_nullable
+as AutoplayMedia,metered: null == metered ? _self.metered : metered // ignore: cast_nullable_to_non_nullable
 as bool,loaded: null == loaded ? _self.loaded : loaded // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

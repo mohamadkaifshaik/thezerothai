@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
@@ -147,6 +148,17 @@ class MediaUploader {
   }
 
   String _key(String intent) => _keys.putIfAbsent(intent, _uuid.v4);
+
+  /// Objects at least this large are streamed with progress.
+  static const _streamedPutBytes = 256 * 1024;
+
+  Future<void> _putObject(
+    pb.SignedUpload target,
+    Uint8List bytes,
+    void Function(int sent)? onSent,
+  ) => onSent == null
+      ? _repository.putObject(target, bytes)
+      : _repository.putObject(target, bytes, onSent: onSent);
 
   bool _unusable(_Reservation r, DateTime now) {
     if (r.putDone) return false; // nothing left to PUT
@@ -351,23 +363,34 @@ class MediaUploader {
       }
     }
 
-    // 2. PUT what has not been PUT yet.
+    // 2. PUT what has not been PUT yet: the pictures at the same time, each
+    // full file before its thumbnail.
     final failures = <String, AppException>{};
-    for (final job in todo) {
+    Future<void> put(UploadJob job) async {
       final reservation = _reservations[job.id]!;
       if (reservation.putDone) {
         onProgress?.call(job.id, 1);
-        continue;
+        return;
       }
       try {
         final full = job.image.fullBytes;
         final thumb = job.image.thumbBytes;
         final total = full.length + thumb.length;
+        // A large file reports its bytes as they go out (a video shows
+        // steady progress instead of sitting at 0 until it is done).
+        void Function(int)? sent(int before, Uint8List bytes) =>
+            onProgress == null || bytes.length < _streamedPutBytes
+            ? null
+            : (n) => onProgress(job.id, (before + n) / total);
         check();
-        await _repository.putObject(reservation.target.full, full);
+        await _putObject(reservation.target.full, full, sent(0, full));
         onProgress?.call(job.id, full.length / total);
         check();
-        await _repository.putObject(reservation.target.thumb, thumb);
+        await _putObject(
+          reservation.target.thumb,
+          thumb,
+          sent(full.length, thumb),
+        );
         onProgress?.call(job.id, 1);
         reservation.putDone = true;
       } on StorageRefusedException catch (error) {
@@ -388,6 +411,8 @@ class MediaUploader {
         failures[job.id] = error;
       }
     }
+
+    await Future.wait([for (final job in todo) put(job)]);
 
     // 3. Finalize everything that was PUT.
     final toFinalize = [

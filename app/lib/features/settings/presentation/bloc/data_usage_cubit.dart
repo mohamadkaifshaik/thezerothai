@@ -52,6 +52,7 @@ class DataUsageCubit extends Cubit<DataUsageState> {
   static const dataSaverKey = 'data_saver';
   static const imagesKey = 'high_quality_images';
   static const uploadsKey = 'high_quality_uploads';
+  static const autoplayKey = 'autoplay_media';
 
   /// Whether the page can tell Wi-Fi from mobile data (false on the web).
   bool get canDistinguishNetwork => _network.canDistinguish;
@@ -62,12 +63,14 @@ class DataUsageCubit extends Cubit<DataUsageState> {
       final saver = await _store.read(dataSaverKey);
       final images = await _store.read(imagesKey);
       final uploads = await _store.read(uploadsKey);
+      final autoplay = await _store.read(autoplayKey);
       if (isClosed) return;
       emit(
         state.copyWith(
           dataSaver: saver == 'true',
           images: HighQualityImages.fromId(images),
           uploads: HighQualityUploads.fromId(uploads),
+          autoplay: AutoplayMedia.fromId(autoplay),
           metered: _network.metered,
           loaded: true,
         ),
@@ -91,6 +94,11 @@ class DataUsageCubit extends Cubit<DataUsageState> {
   Future<void> setUploads(HighQualityUploads value) {
     emit(state.copyWith(uploads: value));
     return _save(uploadsKey, value.id);
+  }
+
+  Future<void> setAutoplay(AutoplayMedia value) {
+    emit(state.copyWith(autoplay: value));
+    return _save(autoplayKey, value.id);
   }
 
   Future<void> _save(String key, String value) async {
