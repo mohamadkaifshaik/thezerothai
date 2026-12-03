@@ -10,6 +10,9 @@ abstract final class EditorColors {
   static const label = Color(0xffe7e9ea);
   static const disabledPill = Color(0xff787a7a);
   static const danger = Color(0xfff4212e);
+
+  /// X's blue: the selected font chip and a dragged item's outline.
+  static const accent = Color(0xff1d9bf0);
 }
 
 /// X's top bar: [leading] buttons, the centred [title] and the action pill

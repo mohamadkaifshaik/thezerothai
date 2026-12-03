@@ -140,12 +140,17 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
     return ColoredBox(
       color: AppColors.photoBackground,
       child: widget.expand
-          // The sheet does not lift for the keyboard by itself.
+          // The sheet does not lift for the keyboard by itself. Lifted, the
+          // keyboard no longer covers it: Text mode must not lift again.
           ? Padding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
-              child: SizedBox(height: media.height, child: themed),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: SizedBox(height: media.height, child: themed),
+              ),
             )
           : SizedBox(height: math.min(720, media.height * 0.85), child: themed),
     );

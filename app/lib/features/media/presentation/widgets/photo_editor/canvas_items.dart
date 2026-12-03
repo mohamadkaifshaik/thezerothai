@@ -1,0 +1,342 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../domain/edit_layer.dart';
+import 'editor_canvas.dart';
+import 'editor_chrome.dart';
+import 'editor_session.dart';
+import 'layer_painter.dart';
+
+/// The main screen's canvas, whose texts and added photos are items: a tap
+/// on a text edits it ([onEditText] with its index in the layers); one
+/// finger drags an item, two pinch and turn it. While an item moves, the
+/// trash shows; let go over it to remove the item.
+///
+/// The moving item is drawn over the canvas (the original hidden) and goes
+/// into the session once, when the last finger lifts.
+class CanvasItems extends StatefulWidget {
+  const CanvasItems({
+    super.key,
+    required this.session,
+    required this.enabled,
+    required this.onEditText,
+  });
+
+  final EditorSession session;
+
+  /// Off while the photo loads or Next is flattening.
+  final bool enabled;
+  final ValueChanged<int> onEditText;
+
+  /// How far above the canvas's bottom the trash sits.
+  static const double trashLift = 72;
+
+  /// How close (to its centre) the finger must come for the trash to take
+  /// the item.
+  static const double trashReach = 48;
+
+  @override
+  State<CanvasItems> createState() => _CanvasItemsState();
+}
+
+/// An item being moved: [layer] is [base] after the fingers' moves since
+/// [anchor].
+class _Move {
+  _Move(this.original) : base = original, layer = original;
+
+  /// The instance in the session's layers.
+  final EditLayer original;
+  EditLayer base;
+  EditLayer layer;
+  Offset anchor = Offset.zero;
+  bool overTrash = false;
+}
+
+class _CanvasItemsState extends State<CanvasItems> {
+  EditorViewport? _viewport;
+  Size _area = Size.zero;
+
+  /// The fingers down on the canvas.
+  final Set<int> _pointers = {};
+
+  /// The item under the first finger, until the fingers start moving.
+  EditLayer? _pressed;
+  _Move? _move;
+
+  EditorSession get _session => widget.session;
+
+  Offset get _trash =>
+      Offset(_area.width / 2, _area.height - CanvasItems.trashLift - 32);
+
+  /// The topmost item drawn at [local], if any.
+  EditLayer? _itemAt(Offset local) {
+    final photo = _session.photo;
+    final viewport = _viewport;
+    if (photo == null || viewport == null) return null;
+    final painter = LayerPainter(
+      photo: photo,
+      edit: _session.edit,
+      images: _session.images,
+    );
+    final at = viewport.toPhoto(local);
+    final own = painter.size;
+    return painter.itemAt(Offset(at.dx * own.width, at.dy * own.height));
+  }
+
+  void _down(PointerDownEvent event) {
+    _pointers.add(event.pointer);
+    if (_move == null && _pressed == null) {
+      _pressed = _itemAt(event.localPosition);
+    }
+  }
+
+  void _up(PointerEvent event) {
+    _pointers.remove(event.pointer);
+    if (_pointers.isNotEmpty) return;
+    _pressed = null;
+    _finish();
+  }
+
+  void _tap(TapUpDetails details) {
+    final item = _itemAt(details.localPosition);
+    if (item is! TextLayer) return;
+    final i = _session.edit.layers.indexWhere((l) => identical(l, item));
+    if (i >= 0) widget.onEditText(i);
+  }
+
+  /// Also called when a finger comes or goes mid-move: the move carries on
+  /// from where the item is.
+  void _start(ScaleStartDetails details) {
+    final move = _move ?? (_pressed == null ? null : _Move(_pressed!));
+    if (move == null) return;
+    move
+      ..base = move.layer
+      ..anchor = details.localFocalPoint;
+    setState(() => _move = move);
+  }
+
+  void _update(ScaleUpdateDetails details) {
+    final move = _move;
+    final photo = _viewport?.photoRect;
+    if (move == null || photo == null) return;
+    final shift = details.localFocalPoint - move.anchor;
+    final dx = shift.dx / photo.width;
+    final dy = shift.dy / photo.height;
+    final scale = details.scale;
+    final turn = details.rotation;
+    setState(() {
+      move.layer = switch (move.base) {
+        final TextLayer t => t.copyWith(
+          x: t.x + dx,
+          y: t.y + dy,
+          scale: t.scale * scale,
+          angle: t.angle + turn,
+        ),
+        final PhotoLayer p => p.copyWith(
+          x: p.x + dx,
+          y: p.y + dy,
+          size: p.size * scale,
+          angle: p.angle + turn,
+        ),
+        final other => other,
+      };
+      move.overTrash =
+          (details.localFocalPoint - _trash).distance <= CanvasItems.trashReach;
+    });
+  }
+
+  /// Puts the moved item into the session, or removes it over the trash.
+  void _finish() {
+    final move = _move;
+    if (move == null) return;
+    setState(() => _move = null);
+    final edit = _session.edit;
+    final layers = [...edit.layers];
+    final i = layers.indexWhere((l) => identical(l, move.original));
+    if (i < 0) return;
+    if (move.overTrash) {
+      layers.removeAt(i);
+    } else if (move.layer != move.original) {
+      layers[i] = move.layer;
+    } else {
+      return;
+    }
+    _session.apply(edit.withLook(layers: layers));
+  }
+
+  @override
+  void didUpdateWidget(CanvasItems oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Disabled, the overlay goes and its fingers' ups with it: drop the move.
+    if (!widget.enabled) {
+      _pointers.clear();
+      _pressed = null;
+      _move = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return EditorCanvas(
+      session: _session,
+      hidden: _move?.original,
+      overlay: (context, viewport) => LayoutBuilder(
+        builder: (context, constraints) {
+          _viewport = viewport;
+          _area = constraints.biggest;
+          return _overlay(viewport);
+        },
+      ),
+    );
+  }
+
+  Widget _overlay(EditorViewport viewport) {
+    if (!widget.enabled) return const SizedBox.expand();
+    // Keyed, so the gesture in progress survives the move's widgets coming
+    // and going around it.
+    final input = Positioned.fill(
+      key: const ValueKey('input'),
+      child: Listener(
+        onPointerDown: _down,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // The pinch's scale counts from where the fingers landed.
+          dragStartBehavior: DragStartBehavior.down,
+          onTapUp: _tap,
+          onScaleStart: _start,
+          onScaleUpdate: _update,
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+    final move = _move;
+    final photo = _session.photo;
+    if (move == null || photo == null) return Stack(children: [input]);
+    final pr = viewport.photoRect;
+    final edit = _session.edit;
+    final visible = Rect.fromLTRB(
+      pr.left + edit.left * pr.width,
+      pr.top + edit.top * pr.height,
+      pr.left + edit.right * pr.width,
+      pr.top + edit.bottom * pr.height,
+    );
+    final painter = LayerPainter(
+      photo: photo,
+      edit: edit.withLook(layers: [move.layer]),
+      images: _session.images,
+      paintPhoto: false,
+    );
+    final own = painter.size;
+    final box = painter.itemSize(move.layer);
+    final (x, y, angle) = switch (move.layer) {
+      TextLayer(:final x, :final y, :final angle) => (x, y, angle),
+      PhotoLayer(:final x, :final y, :final angle) => (x, y, angle),
+      _ => (0.0, 0.0, 0.0),
+    };
+    return Stack(
+      children: [
+        // The item where the fingers have it, clipped to the visible photo.
+        Positioned.fromRect(
+          rect: visible,
+          child: IgnorePointer(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: double.infinity,
+                maxHeight: double.infinity,
+                child: Transform.translate(
+                  offset: pr.topLeft - visible.topLeft,
+                  child: Opacity(
+                    opacity: move.overTrash ? 0.4 : 1,
+                    child: CustomPaint(size: pr.size, painter: painter),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (box != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _DashedOutline(
+                  centre: viewport.toLocal((x: x, y: y)),
+                  size: box * (pr.width / own.width),
+                  angle: angle,
+                ),
+              ),
+            ),
+          ),
+        input,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: CanvasItems.trashLift,
+          child: IgnorePointer(
+            child: Center(
+              child: SizedBox.square(
+                dimension: 64,
+                child: Center(child: TrashTarget(active: move.overTrash)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// X's dashed blue frame round a moving item.
+class _DashedOutline extends CustomPainter {
+  const _DashedOutline({
+    required this.centre,
+    required this.size,
+    required this.angle,
+  });
+
+  final Offset centre;
+  final Size size;
+  final double angle;
+
+  static const double _dash = 6;
+  static const double _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size _) {
+    final frame = Path()
+      ..addRect(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: size.width,
+          height: size.height,
+        ),
+      );
+    final dashes = Path();
+    for (final ui.PathMetric metric in frame.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += _dash + _gap) {
+        dashes.addPath(metric.extractPath(d, d + _dash), Offset.zero);
+      }
+    }
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.rotate(angle);
+    canvas.drawPath(
+      dashes,
+      Paint()
+        ..color = EditorColors.accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) =>
+      old.centre != centre || old.size != size || old.angle != angle;
+}

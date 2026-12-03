@@ -186,6 +186,59 @@ void main() {
     });
   });
 
+  testWidgets('a wrapped pill hugs the longest line', (tester) async {
+    await tester.runAsync(() async {
+      final photo = await photoOf(400, 200);
+      // Too long for 0.9 of the width: it wraps into two 15-glyph lines.
+      final word = 'W' * 15;
+      final text = TextLayer('$word $word', size: 0.1);
+      final png = (await flatten(photo, PhotoEdit(layers: [text])))!;
+      photo.dispose();
+      // Ahem glyphs are 20 px: the lines are 300 px wide, so the pill spans
+      // 44..356 rather than 0.9 of the width (14..386).
+      final p = png.getPixel(47, 100);
+      expect([p.r, p.g, p.b, p.a], [0, 0, 0, 255]);
+      expect(png.getPixel(30, 100).a, 0);
+      expect(png.getPixel(370, 100).a, 0);
+    });
+  });
+
+  testWidgets('item bounds follow the painted text and photo layers', (
+    tester,
+  ) async {
+    final photo = (await tester.runAsync(() => photoOf(400, 200)))!;
+    const text = TextLayer('Hi', size: 0.1, x: 0.25, y: 0.5);
+    final added = Uint8List(1);
+    final overlay = PhotoLayer(added, x: 0.75, y: 0.5, size: 0.5);
+    final painter = LayerPainter(
+      photo: photo,
+      edit: PhotoEdit(
+        layers: [
+          const StrokeLayer(
+            points: [(x: 0.5, y: 0.5)],
+            color: 0xffffffff,
+            width: 0.5,
+          ),
+          overlay,
+          text,
+        ],
+      ),
+      images: LayerImages.identity()..[added] = photo,
+    );
+    final box = painter.itemSize(text)!;
+    // Ahem glyphs: 2 x 20 px wide, one line, plus the pill's padding.
+    expect(box.width, moreOrLessEquals(40 + 12, epsilon: 0.5));
+    expect(box.height, moreOrLessEquals(20 + 6, epsilon: 0.5));
+    expect(painter.itemAt(const Offset(100, 100)), same(text));
+    expect(painter.itemAt(const Offset(100 + 30, 100)), isNull);
+    // The added photo (2:1, long edge 100 px) is centred at (300, 100).
+    expect(painter.itemAt(const Offset(340, 80)), same(overlay));
+    expect(painter.itemAt(const Offset(300, 130)), isNull);
+    // Strokes are not items.
+    expect(painter.itemAt(const Offset(200, 100)), isNull);
+    photo.dispose();
+  });
+
   for (final (width, height) in [(1000, 100), (100, 1000)]) {
     testWidgets('text on a $width x $height photo stays inside it', (
       tester,

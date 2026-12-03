@@ -7,10 +7,11 @@ import '../../../data/image_picker_service.dart';
 import '../../../domain/photo_edit.dart';
 import '../photo_editor.dart' show PhotoEditResult;
 import 'alt_text_mode.dart';
+import 'canvas_items.dart';
 import 'crop_mode.dart';
-import 'editor_canvas.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
+import 'text_mode.dart';
 
 /// The editor's screens: the main one and one per tool.
 enum EditorMode {
@@ -62,15 +63,26 @@ class _EditorShellState extends State<EditorShell> {
   EditorMode _mode = EditorMode.main;
   bool _finishing = false;
 
+  /// The text Text mode edits (its index in the layers); null adds one.
+  int? _editingText;
+
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   static final _log = Logger('media.photo_editor');
 
   EditorSession get _session => widget.session;
 
-  void _toMain() => setState(() => _mode = EditorMode.main);
+  void _toMain() => setState(() {
+    _mode = EditorMode.main;
+    _editingText = null;
+  });
 
   void _open(EditorMode mode) => setState(() => _mode = mode);
+
+  void _editText(int index) => setState(() {
+    _mode = EditorMode.text;
+    _editingText = index;
+  });
 
   /// What [mode]'s ✕ does, and system back while it is open. Every mode
   /// keeps its changes to itself until Done, so leaving one discards them.
@@ -163,6 +175,16 @@ class _EditorShellState extends State<EditorShell> {
           },
           onCancel: _cancelOf(EditorMode.crop),
         );
+      case EditorMode.text:
+        return TextMode(
+          session: _session,
+          editing: _editingText,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(EditorMode.text),
+        );
       case EditorMode.altText:
         return AltTextMode(
           session: _session,
@@ -213,7 +235,11 @@ class _EditorShellState extends State<EditorShell> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: EditorCanvas(session: _session),
+            child: CanvasItems(
+              session: _session,
+              enabled: canEdit,
+              onEditText: _editText,
+            ),
           ),
         ),
         Padding(
@@ -223,7 +249,7 @@ class _EditorShellState extends State<EditorShell> {
               for (final (icon, label, mode) in const [
                 (Icons.crop, 'Crop', EditorMode.crop),
                 // The other tools arrive with their modes.
-                (Icons.text_fields, 'Text', null),
+                (Icons.text_fields, 'Text', EditorMode.text),
                 (Icons.draw_outlined, 'Draw', null),
                 (Icons.blur_on, 'Blur', null),
                 (Icons.more_horiz, 'More', null),

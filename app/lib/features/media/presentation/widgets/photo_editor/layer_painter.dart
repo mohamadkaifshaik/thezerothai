@@ -133,6 +133,21 @@ TextStyle textStyleFor(TextLayer t, double shortSide) {
   );
 }
 
+/// [t]'s text laid out as [LayerPainter] draws it on a photo of [size]:
+/// centred, wrapped at 0.9 of the width, as wide as its longest line. The
+/// caller disposes it.
+TextPainter layoutTextLayer(TextLayer t, Size size) => TextPainter(
+  text: TextSpan(text: t.text, style: textStyleFor(t, size.shortestSide)),
+  textDirection: TextDirection.ltr,
+  textAlign: TextAlign.center,
+  textWidthBasis: TextWidthBasis.longestLine,
+)..layout(maxWidth: 0.9 * size.width);
+
+/// The pill around laid-out text [text] of [fontSize]: also a text's bounds
+/// when it has no pill.
+Size textPillSize(Size text, double fontSize) =>
+    Size(text.width + 0.6 * fontSize, text.height + 0.3 * fontSize);
+
 /// Draws [photo] as [edit] shows it (rotated and filtered, uncropped) with its
 /// layers over it. [paint] fits any size; [paintLayers] draws the layers only,
 /// as [flattenLayers] stores them.
@@ -282,11 +297,7 @@ class LayerPainter extends CustomPainter {
     for (final layer in layers.whereType<PhotoLayer>()) {
       final image = images[layer.bytes];
       if (image == null) continue;
-      final fitted = applyBoxFit(
-        BoxFit.contain,
-        Size(image.width.toDouble(), image.height.toDouble()),
-        Size.square(layer.size * shortSide),
-      ).destination;
+      final fitted = _photoSize(layer, image, shortSide);
       canvas.save();
       canvas.translate(layer.x * size.width, layer.y * size.height);
       canvas.rotate(layer.angle);
@@ -307,6 +318,68 @@ class LayerPainter extends CustomPainter {
       _text(canvas, size, layer);
     }
     canvas.restore();
+  }
+
+  /// The size of [layer]'s image, its long edge [PhotoLayer.size] of
+  /// [shortSide].
+  static Size _photoSize(PhotoLayer layer, ui.Image image, double shortSide) =>
+      applyBoxFit(
+        BoxFit.contain,
+        Size(image.width.toDouble(), image.height.toDouble()),
+        Size.square(layer.size * shortSide),
+      ).destination;
+
+  /// The unrotated size, at [size], of an item that can be moved on the
+  /// photo: a [TextLayer]'s pill or a [PhotoLayer]'s image. Null for other
+  /// layers, and for a photo whose image is not decoded yet.
+  Size? itemSize(EditLayer layer) {
+    final own = size;
+    switch (layer) {
+      case TextLayer():
+        final painter = layoutTextLayer(layer, own);
+        try {
+          return textPillSize(
+            painter.size,
+            textStyleFor(layer, own.shortestSide).fontSize!,
+          );
+        } finally {
+          painter.dispose();
+        }
+      case PhotoLayer(:final bytes):
+        final image = images[bytes];
+        return image == null
+            ? null
+            : _photoSize(layer, image, own.shortestSide);
+      default:
+        return null;
+    }
+  }
+
+  /// The topmost text or photo layer drawn over [point] (pixels of [size]),
+  /// or null. Texts are drawn over photos, later layers over earlier ones.
+  EditLayer? itemAt(Offset point) {
+    final own = size;
+    final layers = _visible.toList();
+    for (final layer in [
+      ...layers.whereType<TextLayer>().toList().reversed,
+      ...layers.whereType<PhotoLayer>().toList().reversed,
+    ]) {
+      final box = itemSize(layer);
+      if (box == null) continue;
+      final (x, y, angle) = switch (layer) {
+        TextLayer(:final x, :final y, :final angle) => (x, y, angle),
+        PhotoLayer(:final x, :final y, :final angle) => (x, y, angle),
+        _ => (0.0, 0.0, 0.0),
+      };
+      // Into the layer's own frame: centred on it and turned back.
+      final d = point - Offset(x * own.width, y * own.height);
+      final (c, s) = (math.cos(-angle), math.sin(-angle));
+      final local = Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
+      if (local.dx.abs() <= box.width / 2 && local.dy.abs() <= box.height / 2) {
+        return layer;
+      }
+    }
+    return null;
   }
 
   Rect _boxRect(RedactBox b, Size size) => Rect.fromLTRB(
@@ -338,26 +411,21 @@ class LayerPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, Size size, TextLayer t) {
-    final style = textStyleFor(t, size.shortestSide);
-    final fontSize = style.fontSize!;
-    final painter = TextPainter(
-      text: TextSpan(text: t.text, style: style),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    );
+    final fontSize = textStyleFor(t, size.shortestSide).fontSize!;
+    final painter = layoutTextLayer(t, size);
     try {
-      painter.layout(maxWidth: 0.9 * size.width);
       canvas.save();
       canvas.translate(t.x * size.width, t.y * size.height);
       canvas.rotate(t.angle);
       final background = resolveTextLook(t).background;
       if (background != null) {
+        final pill = textPillSize(painter.size, fontSize);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromCenter(
               center: Offset.zero,
-              width: painter.width + 0.6 * fontSize,
-              height: painter.height + 0.3 * fontSize,
+              width: pill.width,
+              height: pill.height,
             ),
             Radius.circular(0.25 * fontSize),
           ),
