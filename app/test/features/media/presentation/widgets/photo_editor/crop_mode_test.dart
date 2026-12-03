@@ -46,13 +46,20 @@ void main() {
     await tapButton(tester, 'Square');
     expect(selected('Square'), isTrue);
     expect(selected('Original'), isFalse);
-    // Rotate starts the crop over, free again.
+    // Rotate keeps the preset, as X does.
     await tapButton(tester, 'Rotate');
-    expect(selected('Original'), isTrue);
+    expect(selected('Square'), isTrue);
+    expect(selected('Original'), isFalse);
     expect(
       find.bySemanticsLabel('Crop region. Drag the corners to adjust.'),
       findsOneWidget,
     );
+    // Only the region speaks: the handles and the photo add no labels.
+    expect(
+      find.bySemanticsLabel(RegExp('Crop corner|Crop edge')),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel('Photo'), findsNothing);
   });
 
   testWidgets('Square gives a square pixel box', (tester) async {
@@ -81,6 +88,22 @@ void main() {
     await tapButton(tester, 'Rotate');
     final e = await doneAndNext(tester, h);
     expect(e.quarterTurns, 3);
+  });
+
+  testWidgets('Square then Rotate keeps a square box on the rotated photo', (
+    tester,
+  ) async {
+    final h = await openCrop(tester);
+    await tapButton(tester, 'Square');
+    await tapButton(tester, 'Rotate');
+    final e = await doneAndNext(tester, h);
+    expect(e.quarterTurns, 3);
+    // The rotated photo is 60 x 80.
+    expect(
+      (e.right - e.left) * 60,
+      moreOrLessEquals((e.bottom - e.top) * 80, epsilon: 1),
+    );
+    expect(e.hasCrop, isTrue);
   });
 
   testWidgets('✕ discards the changed box', (tester) async {

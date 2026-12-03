@@ -114,10 +114,12 @@ class _CropModeState extends State<CropMode>
     _easeView(_full);
   }
 
+  /// Turns the photo left and fits the selected preset on it again (the
+  /// rotation starts the crop over; [_aspect] reads the new turns).
   void _rotate() {
     setState(() {
       _edit = _edit.rotatedLeft();
-      _preset = CropPreset.original;
+      _edit = _edit.withBox(fitPreset(_preset.ratio, _aspect));
       _ease.stop();
       _from = _to = _full;
     });
@@ -217,12 +219,11 @@ class _CropModeState extends State<CropMode>
     final sameTurns = _edit.quarterTurns == session.edit.quarterTurns;
     final ratio = _preset.ratio;
 
-    Widget handle(Key key, Offset at, String label, ValueChanged<Offset> drag) {
+    // The handles are touch only: the region's actions stand in for them.
+    Widget handle(Key key, Offset at, ValueChanged<Offset> drag) {
       return Positioned.fromRect(
         rect: Rect.fromCenter(center: at, width: _target, height: _target),
-        child: Semantics(
-          label: label,
-          excludeSemantics: true,
+        child: ExcludeSemantics(
           child: GestureDetector(
             key: key,
             behavior: HitTestBehavior.opaque,
@@ -244,9 +245,7 @@ class _CropModeState extends State<CropMode>
           rect: pr,
           // LayerPainter fills its clip white first: clip it to the photo.
           child: ClipRect(
-            child: Semantics(
-              image: true,
-              label: 'Photo',
+            child: ExcludeSemantics(
               child: CustomPaint(
                 size: pr.size,
                 painter: LayerPainter(
@@ -292,7 +291,7 @@ class _CropModeState extends State<CropMode>
           (CropEdge.right, box.centerRight),
           (CropEdge.bottom, box.bottomCenter),
         ])
-          handle(cropEdgeKey(edge), at, 'Crop edge, ${edge.name}', (d) {
+          handle(cropEdgeKey(edge), at, (d) {
             final horizontal = edge == CropEdge.left || edge == CropEdge.right;
             _setBox(
               dragEdge(
@@ -304,13 +303,13 @@ class _CropModeState extends State<CropMode>
               ),
             );
           }),
-        for (final (corner, at, name) in [
-          (CropHandle.topLeft, box.topLeft, 'top left'),
-          (CropHandle.topRight, box.topRight, 'top right'),
-          (CropHandle.bottomLeft, box.bottomLeft, 'bottom left'),
-          (CropHandle.bottomRight, box.bottomRight, 'bottom right'),
+        for (final (corner, at) in [
+          (CropHandle.topLeft, box.topLeft),
+          (CropHandle.topRight, box.topRight),
+          (CropHandle.bottomLeft, box.bottomLeft),
+          (CropHandle.bottomRight, box.bottomRight),
         ])
-          handle(cropHandleKey(corner), at, 'Crop corner, $name', (d) {
+          handle(cropHandleKey(corner), at, (d) {
             _setBox(
               dragHandle(
                 _edit.box,
