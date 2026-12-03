@@ -142,7 +142,7 @@ void main() {
           greaterThan(tester.getTopLeft(find.byTooltip('Share profile')).dx),
         );
 
-        // 56 dp avatar, name 16 / w700, the status in the status ink.
+        // 56 dp avatar, name 16 / w700, the status in the theme's accent ink.
         expect(
           tester.getSize(find.byType(AppAvatar).first).width,
           AppProfilePhone.avatar,
@@ -151,7 +151,10 @@ void main() {
         expect(name.style?.fontSize, AppProfilePhone.nameSize);
         expect(name.style?.fontWeight, FontWeight.w700);
         final status = tester.widget<Text>(find.text('Life Of Pi'));
-        expect(status.style?.color, AppProfilePhone.statusInk);
+        expect(
+          status.style?.color,
+          tester.element(find.text('Life Of Pi')).appColors.accentText,
+        );
         expect(find.text('@kaif'), findsOneWidget);
         expect(
           tester.getTopLeft(find.text('Life Of Pi')).dx,
@@ -277,7 +280,8 @@ void main() {
       final bar = tester.widget<AppTabBar>(
         inProfilePage(find.byType(AppTabBar)),
       );
-      expect(bar.style, AppTabBarStyle.dzProfile);
+      // The Notifications-style bar the other tabbed screens use.
+      expect(bar.style, AppTabBarStyle.zNotifications);
       expect(bar.selectedIndex, 0);
       expect(
         [for (final t in bar.tabs) t.label],
@@ -372,16 +376,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<AppTabBar>(find.byType(AppTabBar)).style,
-        AppTabBarStyle.classic,
+        AppTabBarStyle.zNotifications,
+      );
+      // The labels no longer fit their equal share: the bar scrolls instead.
+      expect(
+        find.descendant(
+          of: find.byType(AppTabBar),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     });
   });
 
   group('tablet keeps the navy hero', () {
-    testWidgets('1024 dp: the hero stays navy with the classic tab bar', (
-      tester,
-    ) async {
+    testWidgets('1024 dp: the hero stays navy with the Notifications-style '
+        'tab bar', (tester) async {
       final rig = ProfileTabletRig();
       await rig.pump(tester, width: 1024, flags: kProfileTabletFlags);
       final background =
@@ -389,7 +400,7 @@ void main() {
       expect(background.gradient, isNotNull);
       expect(
         tester.widget<AppTabBar>(inProfilePage(find.byType(AppTabBar))).style,
-        AppTabBarStyle.classic,
+        AppTabBarStyle.zNotifications,
       );
     });
   });
