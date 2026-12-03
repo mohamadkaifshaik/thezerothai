@@ -1024,7 +1024,7 @@ void main() {
 
       await tester.tap(inMaster(find.text('Privacy & safety')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Blocked accounts'));
+      await tester.tap(find.text('Blocked & Muted Accounts'));
       await tester.pumpAndSettle();
 
       expect(find.text('blocked body'), findsOneWidget);

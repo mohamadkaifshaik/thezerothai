@@ -59,7 +59,9 @@ class _FakeUrlLauncherPlatform extends UrlLauncherPlatform {
 /// The visible rows (title, and the email in parentheses) of every flag
 /// combination, captured from origin/main before the restyle (the old
 /// `ListTile` screen). The phone list must show exactly the same rows; their
-/// order is the new group order ([_phoneOrder]), the set is unchanged.
+/// order is the new group order ([_phoneOrder]), the set is unchanged but for
+/// the Settings cleanup: Blocked accounts and Muted accounts are one row
+/// ([_merged]).
 const _beforeRows = <(Set<String>, bool, List<String>)>[
   (
     <String>{},
@@ -255,6 +257,10 @@ const _beforeRows = <(Set<String>, bool, List<String>)>[
   ),
 ];
 
+/// The one row that replaced Blocked accounts and Muted accounts; its page
+/// has a Blocked and a Muted tab.
+const _merged = 'Blocked & Muted Accounts';
+
 const _email = 'maya.lindqvist@example.com';
 const _maskedEmail = 'm•••••t@example.com';
 
@@ -264,8 +270,7 @@ const _phoneOrder = <String>[
   'Edit profile',
   'Change handle',
   'Email ($_email)',
-  'Blocked accounts',
-  'Muted accounts',
+  _merged,
   'Download my data',
   'Privacy Policy',
   'Community rules',
@@ -274,7 +279,15 @@ const _phoneOrder = <String>[
 ];
 
 /// [before] (an origin/main row list) in the phone list's new order.
-List<String> _regrouped(List<String> before) {
+List<String> _regrouped(List<String> origin) {
+  // Blocked accounts and Muted accounts are now one row.
+  final before = [
+    for (final row in origin)
+      if (row == 'Blocked accounts')
+        _merged
+      else if (row != 'Muted accounts')
+        row,
+  ];
   final out = [
     for (final row in _phoneOrder)
       if (before.contains(row)) row,
@@ -510,8 +523,9 @@ void main() {
     final navigation = {
       'Edit profile': AppRouter.editProfilePath,
       'Change handle': AppRouter.changeHandlePath,
-      'Blocked accounts': AppRouter.blockedAccountsPath,
-      'Muted accounts': AppRouter.mutedAccountsPath,
+      // The merged row opens Blocked; its page's Muted tab replaces it with
+      // /settings/muted (settings_tablet_test.dart, real pages).
+      _merged: AppRouter.blockedAccountsPath,
       'Download my data': AppRouter.exportDataPath,
       'Delete account': AppRouter.deleteAccountPath,
     };
@@ -580,26 +594,30 @@ void main() {
       expect(launcher.lastUrl, endsWith('/help.html'));
     });
 
-    testWidgets(
-      'Dark mode selects the dark theme and keeps the System choice',
-      (tester) async {
-        await open(tester, brightness: Brightness.light);
-        final row = find.widgetWithText(SettingsRow, 'Dark mode');
-        final control = find.descendant(
-          of: row,
-          matching: find.byType(SettingsPhoneSwitch),
-        );
-        expect(tester.widget<SettingsPhoneSwitch>(control).value, isFalse);
-        await tester.tap(control);
-        await tester.pumpAndSettle();
+    testWidgets('Dark mode selects the dark theme, then the light one: the one '
+        'Display switch', (tester) async {
+      await open(tester, brightness: Brightness.light);
+      final row = find.widgetWithText(SettingsRow, 'Dark mode');
+      final control = find.descendant(
+        of: row,
+        matching: find.byType(SettingsPhoneSwitch),
+      );
+      expect(tester.widget<SettingsPhoneSwitch>(control).value, isFalse);
+      await tester.tap(control);
+      await tester.pumpAndSettle();
 
-        expect(
-          tester.element(row).read<ThemeModeCubit>().state,
-          ThemeMode.dark,
-        );
-        expect(find.text('System default'), findsOneWidget);
-      },
-    );
+      expect(tester.element(row).read<ThemeModeCubit>().state, ThemeMode.dark);
+      expect(tester.widget<SettingsPhoneSwitch>(control).value, isTrue);
+      // The three Appearance choices are gone: Dark mode is the only theme
+      // control.
+      expect(find.text('Appearance'), findsNothing);
+      expect(find.text('System default'), findsNothing);
+
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+      expect(tester.element(row).read<ThemeModeCubit>().state, ThemeMode.light);
+      expect(tester.widget<SettingsPhoneSwitch>(control).value, isFalse);
+    });
 
     testWidgets('the Email row is not tappable and not a button', (
       tester,
@@ -620,9 +638,8 @@ void main() {
     });
   });
 
-  testWidgets('the destructive row uses the error color, others do not', (
-    tester,
-  ) async {
+  testWidgets('the destructive row uses the error color, its icon pearl on '
+      'the error tile', (tester) async {
     await open(tester, flags: {'account_lifecycle'});
 
     final error = Theme.of(tester.element(find.text('Settings')))
@@ -643,7 +660,21 @@ void main() {
         ),
       ),
     );
-    expect(icon.color, error);
+    // The Settings cleanup: the trash glyph is pearl on the error tile.
+    expect(icon.color, AppPalette.pearl);
+    final tile = tester.widget<Container>(
+      find
+          .ancestor(of: find.byWidget(icon), matching: find.byType(Container))
+          .first,
+    );
+    expect(
+      (tile.decoration as BoxDecoration?)?.color,
+      Theme.of(tester.element(find.text('Settings')))
+          .colorScheme
+          .errorContainer,
+    );
+    // Others keep their own ink.
+    expect(colorOf('Privacy Policy'), isNot(error));
   });
 
   group('semantics', () {
@@ -666,8 +697,7 @@ void main() {
       for (final label in [
         'Edit profile',
         'Change handle',
-        'Blocked accounts',
-        'Muted accounts',
+        _merged,
         'Download my data',
         'Community rules',
         'Privacy Policy',

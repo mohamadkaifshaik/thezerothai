@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/shell_geometry.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -9,13 +10,13 @@ import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart'
 import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
-import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/unsent_posts_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,17 +25,17 @@ import '../../../support/settings_tablet_rig.dart';
 import '../../../support/theme_harness.dart';
 
 /// Every row of the flat list with all the rig's flags on, as origin/main
-/// showed them (phones, either flag off): kept to prove the regrouped list
-/// below shows exactly the same rows.
+/// showed them (phones, either flag off), with the Settings cleanup's two
+/// changes (Dark mode for Appearance, one Blocked & Muted Accounts row):
+/// kept to prove the regrouped list below shows exactly the same rows.
 const _legacyFlatRows = [
   'Email',
   'Edit profile',
   'Change handle',
   'Scheduled posts',
-  'Appearance',
+  'Dark mode',
   kProtectPostsTitle,
-  'Blocked accounts',
-  'Muted accounts',
+  'Blocked & Muted Accounts',
   'Download my data',
   'Community rules',
   'Privacy Policy',
@@ -48,10 +49,9 @@ const _flatRows = [
   'Edit profile',
   'Change handle',
   'Email',
-  'Blocked accounts',
-  'Muted accounts',
+  'Blocked & Muted Accounts',
   kProtectPostsTitle,
-  'Appearance',
+  'Dark mode',
   'Scheduled posts',
   'Download my data',
   'Privacy Policy',
@@ -88,12 +88,8 @@ const _categoryRows = <SettingsCategory, List<String>>{
     'Download my data',
     'Delete account',
   ],
-  SettingsCategory.privacy: [
-    kProtectPostsTitle,
-    'Blocked accounts',
-    'Muted accounts',
-  ],
-  SettingsCategory.display: ['Appearance'],
+  SettingsCategory.privacy: [kProtectPostsTitle, 'Blocked & Muted Accounts'],
+  SettingsCategory.display: ['Dark mode'],
   SettingsCategory.about: ['Community rules', 'Privacy Policy'],
 };
 
@@ -108,15 +104,50 @@ final _rigCategories = [
 /// the next line).
 RegExp _labelled(String title) => RegExp('^${RegExp.escape(title)}(\n|\$)');
 
-/// Each leaf: its row title, path and category.
-const _leaves = <(String, String, SettingsCategory)>[
-  ('Edit profile', AppRouter.editProfilePath, SettingsCategory.account),
-  ('Change handle', AppRouter.changeHandlePath, SettingsCategory.account),
-  ('Download my data', AppRouter.exportDataPath, SettingsCategory.account),
-  ('Delete account', AppRouter.deleteAccountPath, SettingsCategory.account),
-  ('Blocked accounts', AppRouter.blockedAccountsPath, SettingsCategory.privacy),
-  ('Muted accounts', AppRouter.mutedAccountsPath, SettingsCategory.privacy),
+/// Each leaf: its row title, path and category, and the tab of the leaf's
+/// page that leads to it (Muted is the second tab of the one Blocked & Muted
+/// Accounts row).
+const _leaves = <(String, String, SettingsCategory, String?)>[
+  ('Edit profile', AppRouter.editProfilePath, SettingsCategory.account, null),
+  ('Change handle', AppRouter.changeHandlePath, SettingsCategory.account, null),
+  (
+    'Download my data',
+    AppRouter.exportDataPath,
+    SettingsCategory.account,
+    null,
+  ),
+  (
+    'Delete account',
+    AppRouter.deleteAccountPath,
+    SettingsCategory.account,
+    null,
+  ),
+  (
+    'Blocked & Muted Accounts',
+    AppRouter.blockedAccountsPath,
+    SettingsCategory.privacy,
+    null,
+  ),
+  (
+    'Blocked & Muted Accounts',
+    AppRouter.mutedAccountsPath,
+    SettingsCategory.privacy,
+    'Muted',
+  ),
 ];
+
+/// A leaf's name in a test description: its row, then its tab if any.
+String _leafName(String title, String? tab) =>
+    tab == null ? title : '$title, $tab tab';
+
+/// Selects [tab] of the leaf's page (a tab replaces the page's route).
+Future<void> _openLeafTab(WidgetTester tester, String? tab) async {
+  if (tab == null) return;
+  await _tapText(
+    tester,
+    find.descendant(of: find.byType(AppTabBar), matching: find.text(tab)),
+  );
+}
 
 /// The widths of the brief: both sides of 600, 840 and 1200, plus 360 and
 /// 1024.
@@ -194,10 +225,9 @@ void main() {
             if (width < AppBreakpoints.mobile) {
               expect(shown, [
                 for (final row in _flatRows)
-                  if (row == 'Appearance') ...[
-                    'Dark mode',
-                    'Help & feedback',
+                  if (row == 'Dark mode') ...[
                     row,
+                    'Help & feedback',
                   ] else if (row != 'Sign out')
                     row,
               ]);
@@ -317,15 +347,15 @@ void main() {
       });
     }
 
-    for (final (title, path, category) in _leaves) {
-      testWidgets('$title: pushed over its category; back returns to it', (
-        tester,
-      ) async {
+    for (final (title, path, category, tab) in _leaves) {
+      testWidgets('${_leafName(title, tab)}: pushed over its category; back '
+          'returns to it', (tester) async {
         final rig = SettingsTabletRig();
         await rig.pump(tester, width: 744);
         await _tapText(tester, find.text(category.label));
 
         await _tapText(tester, find.text(title));
+        await _openLeafTab(tester, tab);
         expect(rig.uri.path, path);
         expect(find.byType(SettingsScreen), findsNothing);
 
@@ -386,14 +416,14 @@ void main() {
       });
     }
 
-    for (final (title, path, category) in _leaves) {
-      testWidgets('$title: replaces the detail; up returns to its category', (
-        tester,
-      ) async {
+    for (final (title, path, category, tab) in _leaves) {
+      testWidgets('${_leafName(title, tab)}: replaces the detail; up returns '
+          'to its category', (tester) async {
         final rig = SettingsTabletRig();
         await rig.pump(tester, location: settingsCategoryLocation(category));
 
         await _tapText(tester, inSettingsPage(find.text(title)));
+        await _openLeafTab(tester, tab);
         expect(rig.uri.path, path);
         expect(find.byType(SettingsScreen), findsNothing);
         // The leaf's category stays selected; the list stays.
@@ -421,7 +451,7 @@ void main() {
 
       await _tapText(tester, inCategoriesPane(find.text('Display')));
       expect(rig.uri.toString(), '/settings?c=display');
-      expect(_titles(tester, _page()), ['Appearance']);
+      expect(_titles(tester, _page()), ['Dark mode']);
     });
 
     testWidgets('Scheduled posts stays root; the selection does not change', (
@@ -562,10 +592,13 @@ void main() {
   });
 
   group('special rows', () {
-    // R4: the design puts the choices inline at every width, so there is
-    // no dialog or sheet any more.
+    // The Settings cleanup: one Dark mode switch in place of the three
+    // Appearance choices, applied at once at every width (no dialog, no
+    // sheet).
     for (final width in [599.0, 600.0, 839.0, 840.0, 1199.0]) {
-      testWidgets('Appearance is inline at ${width.toInt()}', (tester) async {
+      testWidgets('Dark mode is an inline switch at ${width.toInt()}', (
+        tester,
+      ) async {
         final rig = SettingsTabletRig();
         await rig.pump(
           tester,
@@ -574,21 +607,17 @@ void main() {
           location: '/settings?c=display',
         );
         final row = width < 600
-            ? find.byType(SettingsChoiceRow<ThemeMode>)
-            : inSettingsPage(find.byType(SettingsChoiceRow<ThemeMode>));
-        final dark = find.descendant(
-          of: row,
-          matching: find.widgetWithText(AppFilterPill, 'Dark'),
-        );
+            ? find.widgetWithText(SettingsRow, 'Dark mode')
+            : inSettingsPage(find.widgetWithText(SettingsRow, 'Dark mode'));
+        expect(tester.widget<SettingsRow>(row).toggled, isFalse);
 
-        await _tapText(tester, dark);
+        await _tapText(tester, row);
         expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
-        expect(tester.widget<AppFilterPill>(dark).selected, isTrue);
-        // The current choice is the row's second line too.
+        expect(tester.widget<SettingsRow>(row).toggled, isTrue);
         expect(
-          find.descendant(of: row, matching: find.text('Dark')),
-          findsNWidgets(2),
+          tester.element(row).read<ThemeModeCubit>().state,
+          ThemeMode.dark,
         );
       });
     }
@@ -796,7 +825,10 @@ void main() {
     ) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 840, location: '/settings?c=privacy');
-      await _tapText(tester, inSettingsPage(find.text('Blocked accounts')));
+      await _tapText(
+        tester,
+        inSettingsPage(find.text('Blocked & Muted Accounts')),
+      );
 
       await rig.resize(tester, 839);
       expect(_barTitle('Blocked accounts'), findsOneWidget);
