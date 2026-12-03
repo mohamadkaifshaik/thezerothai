@@ -3,7 +3,18 @@ import 'dart:typed_data';
 
 import '../domain/video_edit.dart';
 
+/// The largest posted clip, after encoding: the server takes only the encoded
+/// output, so this is what is refused (see [clipTooLargeMessage]).
 const maxClipBytes = 96 * 1024 * 1024;
+
+/// The largest source the web build transcodes. Its ffmpeg.wasm worker holds
+/// the source and the encoded clip in memory, so the web keeps a bound. Native
+/// transcodes the file from disk and takes any source length. 96 MiB matches
+/// the posted clip's budget.
+const maxWebSourceBytes = maxClipBytes;
+
+const clipTooLargeMessage =
+    'This clip is still over 96 MiB after encoding. Trim it or choose a shorter one.';
 
 /// The posted clip's video bitrate: 3.5 Mbit/s (sharp 1080p30, about what
 /// Instagram serves) when that fits, otherwise the most that keeps the whole

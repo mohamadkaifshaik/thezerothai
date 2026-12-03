@@ -333,9 +333,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         if (!isClosed) remove(id);
         return;
       }
-      if (await picked.length() > maxClipBytes) {
-        throw const FormatException('Choose a video up to 96 MiB.');
-      }
+      await checkPickedSourceSize(picked);
       cancellation.throwIfCancelled();
       kept = await _videos.keep(picked);
       VideoProject? project;

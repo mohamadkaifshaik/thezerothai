@@ -67,7 +67,7 @@ Future<ConvertedClip> convertClip(
     });
     clipDimensions(info);
     if (await video.length() > maxClipBytes) {
-      throw const FormatException('Choose a video up to 96 MiB.');
+      throw const FormatException(clipTooLargeMessage);
     }
     var created = false;
     for (final timestamp in _posterTimestamps(coverAt)) {

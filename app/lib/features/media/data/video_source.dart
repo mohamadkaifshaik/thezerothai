@@ -80,6 +80,16 @@ class PostVideoPipeline {
   ) => editPostVideo(source, project, processor, cancellation);
 }
 
+/// Refuses a picked source the platform cannot transcode. Native encodes the
+/// file from disk, so its size is no limit here; the encoded clip is checked
+/// after encoding. The web build holds the source in memory, so it keeps
+/// [maxWebSourceBytes].
+Future<void> checkPickedSourceSize(XFile file) async {
+  if (kIsWeb && await file.length() > maxWebSourceBytes) {
+    throw const FormatException('Choose a video up to 96 MiB.');
+  }
+}
+
 /// Encodes [file] once with every edit of [project] (unedited when null).
 /// [frame] is the size [file] is displayed at when already known; otherwise
 /// it is probed, and only when something is drawn over the frames.
@@ -142,9 +152,7 @@ Future<ProcessedImage> preparePostVideo(
   int videoLabels = 0,
 }) async {
   cancellation.throwIfCancelled();
-  if (await file.length() > maxClipBytes) {
-    throw const FormatException('Choose a video up to 96 MiB.');
-  }
+  await checkPickedSourceSize(file);
   final clip = await convertClip(
     file,
     cancellation,
@@ -154,7 +162,7 @@ Future<ProcessedImage> preparePostVideo(
   );
   final size = clipDimensions(clip.metadata);
   if (clip.video.length > maxClipBytes) {
-    throw const FormatException('Choose a video up to 96 MiB.');
+    throw const FormatException(clipTooLargeMessage);
   }
   final poster = coverImage == null
       ? clip.poster

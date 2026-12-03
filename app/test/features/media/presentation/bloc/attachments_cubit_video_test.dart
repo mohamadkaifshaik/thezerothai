@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/video_conversion.dart';
 import 'package:dzeroth/features/media/data/video_source.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
@@ -137,20 +138,34 @@ void main() {
     expect(videos.kept, isEmpty);
   });
 
-  test('a file over 96 MiB is refused before the editor opens', () async {
-    videos.next = _picked(maxClipBytes + 1);
-    var opened = false;
-    await cubit.pickVideo(
-      chooseProject: (_) async {
-        opened = true;
-        return _project;
-      },
-    );
-    expect(opened, isFalse);
-    expect(cubit.state.items, isEmpty);
-    expect(cubit.state.refusal, 'Choose a video up to 96 MiB.');
-    expect(videos.kept, isEmpty);
-  });
+  test(
+    'a source over 96 MiB opens the editor on native (the output is checked)',
+    () async {
+      // Native transcodes the file from disk, so the source length is no limit.
+      videos.next = _picked(maxClipBytes + 1);
+      var opened = false;
+      await cubit.pickVideo(
+        chooseProject: (_) async {
+          opened = true;
+          return _project;
+        },
+      );
+      expect(opened, isTrue);
+      expect(cubit.state.refusal, isNull);
+      expect(cubit.state.items.single.status, AttachmentStatus.ready);
+    },
+  );
+
+  test(
+    'an encoded clip over 96 MiB is refused with the trim message',
+    () async {
+      videos.renderError = const FormatException(clipTooLargeMessage);
+      await pick((_) async => _project);
+      expect(cubit.state.items, isEmpty);
+      expect(cubit.state.refusal, clipTooLargeMessage);
+      expect(videos.released, ['kept-0.mp4']);
+    },
+  );
 
   test('a failed encode is refused and its copy deleted', () async {
     videos.renderError = const FormatException(
