@@ -350,8 +350,8 @@ type MessagingServiceClient interface {
 	// of SHA-256(sender auth uid || "|SendMessage|" || idempotency_key) (ASCII, lower-case hex), and Created in the send
 	// transaction, so a retry returns the stored message and writes nothing; the same key with a different body =>
 	// VALIDATION "idempotency_key". Idempotency keys must carry at least 128 random bits. Clients dedupe by message id.
-	// Caps: RATE_LIMIT_MESSAGES_SEND_PER_MIN 20/min/uid per instance (60/min at 3 instances);
-	// MESSAGES_SENDS_PER_DAY 300 (50 for new accounts) per instance (<= 900/day at 3) => RATE_LIMITED metadata["limit"]
+	// Caps: RATE_LIMIT_MESSAGES_SEND_PER_MIN 20/min/uid per instance (120/min at 6 instances);
+	// MESSAGES_SENDS_PER_DAY 300 (50 for new accounts) per instance (<= 1800/day at 6) => RATE_LIMITED metadata["limit"]
 	// = "messages_daily"; QUOTA_DM_NEW_CONVERSATIONS_PER_DAY 20 new conversations per IST day (5 for new accounts),
 	// exact (quotas/{uid}.dmNew, in the transaction, the one persisted daily counter left besides reports) => LIMIT_REACHED "dm_new_daily"; MESSAGES_REQUEST_MAX_UNANSWERED 3,
 	// exact (conversations.requestCount, in the transaction).
@@ -475,7 +475,7 @@ type MessagingServiceClient interface {
 	// request_count is set on every INBOX first page and since refresh (an empty refresh included); 0 on an older page and
 	// on REQUESTS. Clients treat the INBOX value as authoritative, 0 included.
 	// There is no gap_page_token here: a since refresh returns at most page_size entries.
-	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (90/min at 3),
+	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (180/min at 6),
 	// shared with ListMessages.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// Messages of one conversation, newest first. Messages at or before the caller's own DeleteConversation time are
@@ -491,7 +491,7 @@ type MessagingServiceClient interface {
 	// Client polling: only on a visible thread; web 15 s while hot, Android 30 s while hot, 45 s while
 	// quiet, stopped after 5 min idle or when hidden; a push for the conversation triggers an immediate pull; a
 	// RATE_LIMITED answer pauses polling.
-	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (90/min at 3),
+	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (180/min at 6),
 	// shared with ListConversations.
 	// Shared posts: every returned VISIBLE message that carries a post gets Message.shared_post, decided for the CALLER
 	// (the reader, sender or recipient alike) by the GetPost rules at read time, on every page kind including a since
@@ -921,8 +921,8 @@ type MessagingServiceHandler interface {
 	// of SHA-256(sender auth uid || "|SendMessage|" || idempotency_key) (ASCII, lower-case hex), and Created in the send
 	// transaction, so a retry returns the stored message and writes nothing; the same key with a different body =>
 	// VALIDATION "idempotency_key". Idempotency keys must carry at least 128 random bits. Clients dedupe by message id.
-	// Caps: RATE_LIMIT_MESSAGES_SEND_PER_MIN 20/min/uid per instance (60/min at 3 instances);
-	// MESSAGES_SENDS_PER_DAY 300 (50 for new accounts) per instance (<= 900/day at 3) => RATE_LIMITED metadata["limit"]
+	// Caps: RATE_LIMIT_MESSAGES_SEND_PER_MIN 20/min/uid per instance (120/min at 6 instances);
+	// MESSAGES_SENDS_PER_DAY 300 (50 for new accounts) per instance (<= 1800/day at 6) => RATE_LIMITED metadata["limit"]
 	// = "messages_daily"; QUOTA_DM_NEW_CONVERSATIONS_PER_DAY 20 new conversations per IST day (5 for new accounts),
 	// exact (quotas/{uid}.dmNew, in the transaction, the one persisted daily counter left besides reports) => LIMIT_REACHED "dm_new_daily"; MESSAGES_REQUEST_MAX_UNANSWERED 3,
 	// exact (conversations.requestCount, in the transaction).
@@ -1046,7 +1046,7 @@ type MessagingServiceHandler interface {
 	// request_count is set on every INBOX first page and since refresh (an empty refresh included); 0 on an older page and
 	// on REQUESTS. Clients treat the INBOX value as authoritative, 0 included.
 	// There is no gap_page_token here: a since refresh returns at most page_size entries.
-	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (90/min at 3),
+	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (180/min at 6),
 	// shared with ListMessages.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// Messages of one conversation, newest first. Messages at or before the caller's own DeleteConversation time are
@@ -1062,7 +1062,7 @@ type MessagingServiceHandler interface {
 	// Client polling: only on a visible thread; web 15 s while hot, Android 30 s while hot, 45 s while
 	// quiet, stopped after 5 min idle or when hidden; a push for the conversation triggers an immediate pull; a
 	// RATE_LIMITED answer pauses polling.
-	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (90/min at 3),
+	// Flag: not globally off. Rate limit: RATE_LIMIT_MESSAGES_READ_PER_MIN 30/min/uid per instance (180/min at 6),
 	// shared with ListConversations.
 	// Shared posts: every returned VISIBLE message that carries a post gets Message.shared_post, decided for the CALLER
 	// (the reader, sender or recipient alike) by the GetPost rules at read time, on every page kind including a since
