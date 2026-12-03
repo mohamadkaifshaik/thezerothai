@@ -25,8 +25,9 @@ const kReplyAudienceUnavailableMessage =
 /// Friendly, typed messages for a failed CreatePost (shown in a snackbar;
 /// never the raw server text). [EmailNotVerifiedException] is normally
 /// handled by showing `VerifyEmailView` instead; the text is the fallback.
-/// Callers must never auto-retry after [DegradedModeException].
-String createPostErrorMessage(AppException error) {
+/// Callers must never auto-retry after [DegradedModeException]. [video]
+/// names the attachment for a post with a video instead of photos.
+String createPostErrorMessage(AppException error, {bool video = false}) {
   return switch (error) {
     QuotaExceededException() =>
       "You've reached today's limit for posting. It resets tomorrow.",
@@ -41,6 +42,9 @@ String createPostErrorMessage(AppException error) {
     DegradedModeException() =>
       'Dzeroth is in a limited mode right now, so posting is paused. '
           'Please try again shortly.',
+    FeatureDisabledException(feature: 'media') when video =>
+      "Videos can't be added to posts right now. Remove the video and post "
+          'again, or try later.',
     FeatureDisabledException(feature: 'media') =>
       "Photos can't be added to posts right now. Remove them and post "
           'again, or try later.',
@@ -66,6 +70,8 @@ String createPostErrorMessage(AppException error) {
           'new post.',
     ValidationException() =>
       "This post can't be sent. Check the text and try again.",
+    MediaNotReadyException() when video =>
+      'Your video is no longer available. Remove it and try again.',
     MediaNotReadyException() =>
       'One of your photos is no longer available. Remove it and try again.',
     // A draft send shows the dialog instead (SendConflict.earlierVersionSent);

@@ -72,6 +72,9 @@ abstract final class AppPhotoEditor {
   static const Color emptyCell = Color(0xff151515);
   static const Color emptyCellIcon = Color(0xffa0a0a0);
   static const Color layoutIcon = Color(0xff787878);
+
+  /// The box behind a burned-in video caption (85% black, as X draws it).
+  static const Color captionBox = Color(0xd9000000);
 }
 
 /// Sizes of the post screens' redesign (PostPhoto, Composer, Drafts).

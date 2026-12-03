@@ -1,4 +1,7 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+
+import 'edit_layer.dart';
+import 'photo_edit.dart';
 
 typedef VideoEdit = ({Duration start, Duration end, bool muted});
 
@@ -22,23 +25,6 @@ enum VideoLabel {
   ];
 }
 
-enum VideoTextStyle {
-  basic('Basic'),
-  strong('Strong'),
-  typewriter('Typewriter'),
-  poster('Poster');
-
-  const VideoTextStyle(this.label);
-  final String label;
-}
-
-typedef VideoOverlay = ({
-  String text,
-  VideoTextPosition position,
-  VideoTextStyle style,
-  double size,
-  int color,
-});
 typedef VideoCaption = ({Duration start, Duration end, String text});
 typedef VideoAudioWindow = ({Duration start, Duration length});
 typedef VideoLayer = ({
@@ -48,6 +34,9 @@ typedef VideoLayer = ({
   Duration? end,
 });
 
+/// Everything the video editor changes. Times refer to the clip the editor
+/// opened (the picked file), before trimming.
+@immutable
 class VideoProject {
   const VideoProject({
     required this.range,
@@ -55,17 +44,99 @@ class VideoProject {
     this.captions = const [],
     this.coverFrame,
     this.coverImage,
+    this.coverSource,
+    this.coverEdit,
     this.labels = 0,
   });
 
   final VideoEdit range;
-  final VideoOverlay? overlay;
+
+  /// The text drawn over the whole clip: `x`/`y` are fractions of the
+  /// frame, `size` a fraction of its shorter side (as on a photo).
+  final TextLayer? overlay;
   final List<VideoCaption> captions;
 
   /// Position in the source clip, before trimming.
   final Duration? coverFrame;
+
+  /// The cover as posted: an uploaded image, or the cover picture with the
+  /// photo editor's [coverEdit] applied.
   final Uint8List? coverImage;
+
+  /// The picture [coverEdit] applies to (the chosen frame, or the uploaded
+  /// image), so the cover's edits stay editable.
+  final Uint8List? coverSource;
+  final PhotoEdit? coverEdit;
   final int labels;
+
+  /// Whether posting draws anything over the frames, which needs the
+  /// output size.
+  bool get hasLayers => overlay != null || captions.isNotEmpty;
+
+  VideoProject copyWith({
+    VideoEdit? range,
+    TextLayer? Function()? overlay,
+    List<VideoCaption>? captions,
+    Duration? Function()? coverFrame,
+    Uint8List? Function()? coverImage,
+    Uint8List? Function()? coverSource,
+    PhotoEdit? Function()? coverEdit,
+    int? labels,
+  }) => VideoProject(
+    range: range ?? this.range,
+    overlay: overlay == null ? this.overlay : overlay(),
+    captions: captions ?? this.captions,
+    coverFrame: coverFrame == null ? this.coverFrame : coverFrame(),
+    coverImage: coverImage == null ? this.coverImage : coverImage(),
+    coverSource: coverSource == null ? this.coverSource : coverSource(),
+    coverEdit: coverEdit == null ? this.coverEdit : coverEdit(),
+    labels: labels ?? this.labels,
+  );
+
+  /// Cover images compare by identity: the editor never rebuilds the same
+  /// bytes into a new list.
+  @override
+  bool operator ==(Object other) =>
+      other is VideoProject &&
+      other.range == range &&
+      other.overlay == overlay &&
+      listEquals(other.captions, captions) &&
+      other.coverFrame == coverFrame &&
+      identical(other.coverImage, coverImage) &&
+      identical(other.coverSource, coverSource) &&
+      other.coverEdit == coverEdit &&
+      other.labels == labels;
+
+  @override
+  int get hashCode => Object.hash(
+    range,
+    overlay,
+    Object.hashAll(captions),
+    coverFrame,
+    identityHashCode(coverImage),
+    identityHashCode(coverSource),
+    coverEdit,
+    labels,
+  );
+}
+
+/// The size a clip of [width] × [height] (as displayed) is posted at: fitted
+/// into [max] × [max], never enlarged, each side floored to an even number.
+/// This is the Android and iOS transcoders' rule; ffmpeg on the web lands
+/// within a pixel of it.
+({int width, int height}) postedVideoFrame(
+  int width,
+  int height, {
+  int max = 1920,
+}) {
+  if (width <= 0 || height <= 0) return (width: 0, height: 0);
+  final scale = [
+    1.0,
+    max / width,
+    max / height,
+  ].reduce((a, b) => a < b ? a : b);
+  int even(double side) => (side.floor() ~/ 2 * 2).clamp(2, 1 << 30);
+  return (width: even(width * scale), height: even(height * scale));
 }
 
 List<VideoAudioWindow> captionWindows(VideoEdit range) {

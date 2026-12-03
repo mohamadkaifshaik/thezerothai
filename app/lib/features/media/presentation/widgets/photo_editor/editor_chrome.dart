@@ -180,18 +180,21 @@ class EditorRoundButton extends StatelessWidget {
 }
 
 /// One of the main screen's tools: a 52 dp rounded square with [label]
-/// below. Disabled while [onPressed] is null.
+/// below; white with a black icon when [selected] (the open tool). Disabled
+/// while [onPressed] is null.
 class EditorToolButton extends StatelessWidget {
   const EditorToolButton({
     super.key,
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -199,6 +202,7 @@ class EditorToolButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onPressed != null,
+      selected: selected,
       label: label,
       excludeSemantics: true,
       child: Material(
@@ -213,12 +217,16 @@ class EditorToolButton extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: EditorColors.button,
+                  color: selected ? EditorColors.onButton : EditorColors.button,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   icon,
-                  color: EditorColors.onButton.withValues(alpha: alpha),
+                  color:
+                      (selected
+                              ? EditorColors.background
+                              : EditorColors.onButton)
+                          .withValues(alpha: alpha),
                 ),
               ),
               const SizedBox(height: 4),

@@ -65,6 +65,7 @@ class UnsentPostRecord {
     this.communityId = '',
     this.beaconId = '',
     this.gif = false,
+    this.video = false,
     this.draftId,
     this.deleteDraftId,
     this.key,
@@ -92,6 +93,9 @@ class UnsentPostRecord {
   final String communityId;
   final String beaconId;
   final bool gif;
+
+  /// The attachment is a video (known even when its bytes were not kept).
+  final bool video;
   final String? draftId;
   final String? deleteDraftId;
 
@@ -190,6 +194,7 @@ class UnsentPostsStore {
               communityId: Value(record.communityId),
               beaconId: Value(record.beaconId),
               isGif: Value(record.gif),
+              isVideo: Value(record.video),
               draftId: Value(record.draftId),
               deleteDraftId: Value(record.deleteDraftId),
               authorBytes: record.author.writeToBuffer(),
@@ -512,6 +517,7 @@ class UnsentPostsStore {
       communityId: row.communityId,
       beaconId: row.beaconId,
       gif: row.isGif,
+      video: row.isVideo,
       draftId: row.draftId,
       deleteDraftId: row.deleteDraftId,
       key: row.sendKey,

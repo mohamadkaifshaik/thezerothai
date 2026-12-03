@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/media/v1/media.pb.dart' as pb;
 import '../../../posts/domain/composer_attachment_rules.dart';
 import '../../data/gif_source.dart';
+import '../../data/photo_gallery.dart' show saveVideoToGallery;
 import '../../data/video_source.dart';
 import '../../data/image_picker_service.dart';
 import '../../data/media_uploader.dart';
@@ -198,7 +200,9 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     GifPreparer? gifPreparer,
     this.gifEnabled = false,
     Uuid? uuid,
+    PostVideoPipeline videos = const PostVideoPipeline(),
   }) : _picker = picker,
+       _videos = videos,
        _processor = processor,
        _uploader = uploader,
        _gifSource = gifSource ?? DeviceGifSource(),
@@ -207,6 +211,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
        super(const AttachmentsState());
 
   final ImagePickerService _picker;
+  final PostVideoPipeline _videos;
   final ImageProcessor _processor;
   final MediaUploader _uploader;
   final GifSource _gifSource;
@@ -302,9 +307,12 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     }
   }
 
+  /// Picks one video, opens the editor on it ([chooseProject]) and attaches
+  /// it encoded once with the edits. The editor's ✕ on an unedited clip
+  /// still attaches it (X); only cancelling the editor drops the pick.
   Future<void> pickVideo({
     bool fromFiles = false,
-    ChooseClipEdit? chooseEdit,
+    ChooseVideoProject? chooseProject,
   }) async {
     if (_picking || !state.isEmpty) return;
     _picking = true;
@@ -316,22 +324,41 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         items: [Attachment(id: id, kind: AttachmentKind.video)],
       ),
     );
+    XFile? kept;
     try {
-      final video = await pickPostVideo(
+      final picked = await _videos.choose(fromFiles: fromFiles);
+      if (picked == null) {
+        if (!isClosed) remove(id);
+        return;
+      }
+      if (await picked.length() > maxClipBytes) {
+        throw const FormatException('Choose a video up to 96 MiB.');
+      }
+      cancellation.throwIfCancelled();
+      kept = await _videos.keep(picked);
+      VideoProject? project;
+      if (chooseProject != null) {
+        project = await chooseProject(kept.path);
+        if (project == null) {
+          if (!isClosed && state.items.any((a) => a.id == id)) remove(id);
+          return;
+        }
+        if (identical(project, uneditedVideo)) project = null;
+      }
+      final image = await _videos.render(
+        kept,
+        project,
         _processor,
         cancellation,
-        fromFiles: fromFiles,
-        chooseEdit: chooseEdit,
       );
       if (isClosed || !state.items.any((a) => a.id == id)) return;
-      if (video == null) {
-        remove(id);
-      } else {
-        _update(
-          id,
-          (a) => a.copyWith(status: AttachmentStatus.ready, image: video),
-        );
-      }
+      _videoOriginals[id] = kept;
+      kept = null;
+      if (project != null) _videoEdits[id] = project;
+      _update(
+        id,
+        (a) => a.copyWith(status: AttachmentStatus.ready, image: image),
+      );
     } catch (error) {
       if (!isClosed && state.items.any((a) => a.id == id)) {
         emit(
@@ -343,6 +370,8 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         );
       }
     } finally {
+      // Not attached: the copy goes.
+      if (kept != null) unawaited(_videos.release(kept));
       _processing.remove(id);
       _picking = false;
     }
@@ -485,7 +514,16 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
 
   /// The edit each photo was last processed with.
   final Map<String, PhotoEdit> _edits = {};
+
+  /// The clip a draft-restored video was first edited from (its posted
+  /// clip then), so later edits never stack on burned-in text.
   final Map<String, ProcessedImage> _videoSources = {};
+
+  /// The file each picked video was picked as: every edit re-encodes it.
+  final Map<String, XFile> _videoOriginals = {};
+
+  /// The project each video was last encoded with. Its times refer to the
+  /// original when there is one, else to the source.
   final Map<String, VideoProject> _videoEdits = {};
 
   ProcessedImage? videoSourceOf(Attachment video) =>
@@ -493,10 +531,47 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
 
   VideoProject? videoEditOf(String id) => _videoEdits[id];
 
-  Future<ProcessedImage> renderVideoEdit(
-    ProcessedImage source,
-    VideoProject edit,
-  ) => editPostVideo(source, edit, _processor, ProcessingCancellation());
+  /// The picked file of video [id] to open the editor on, or null when there
+  /// is none (restored from a draft) or it has since gone (a picker cache
+  /// cleaned up). Then the editor opens on [videoSourceOf] instead, and the
+  /// project made on the original no longer applies.
+  Future<XFile?> videoOriginalOf(String id) async {
+    final original = _videoOriginals[id];
+    if (original == null) return null;
+    if (await _videos.exists(original)) return original;
+    _videoOriginals.remove(id);
+    _videoEdits.remove(id);
+    return null;
+  }
+
+  /// Video [id] encoded with [edit], from its original when it has one.
+  Future<ProcessedImage> renderVideoEdit(String id, VideoProject edit) {
+    final original = _videoOriginals[id];
+    if (original != null) {
+      return _videos.render(
+        original,
+        edit,
+        _processor,
+        ProcessingCancellation(),
+      );
+    }
+    final index = state.items.indexWhere((item) => item.id == id);
+    final source = index == -1 ? null : videoSourceOf(state.items[index]);
+    if (source == null) throw StateError('Video source is unavailable');
+    return _videos.edit(source, edit, _processor, ProcessingCancellation());
+  }
+
+  /// Saves a copy of the clip at [path] encoded with [edit] to the gallery
+  /// (the editor's Save, before the clip is attached).
+  Future<void> saveVideoCopy(String path, VideoProject edit) async {
+    final clip = await _videos.render(
+      XFile(path),
+      edit,
+      _processor,
+      ProcessingCancellation(),
+    );
+    await withVideoPreview(clip.fullBytes, saveVideoToGallery);
+  }
 
   Future<void> applyVideoEdit(String id, VideoProject edit) async {
     final index = state.items.indexWhere((item) => item.id == id);
@@ -507,15 +582,18 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         _picking) {
       return;
     }
+    final original = _videoOriginals[id];
     final source = videoSourceOf(previous);
-    if (source == null) return;
+    if (original == null && source == null) return;
     final cancellation = ProcessingCancellation();
     _processing[id] = cancellation;
     _update(id, (item) => item.copyWith(status: AttachmentStatus.processing));
     try {
-      final image = await editPostVideo(source, edit, _processor, cancellation);
+      final image = original != null
+          ? await _videos.render(original, edit, _processor, cancellation)
+          : await _videos.edit(source!, edit, _processor, cancellation);
       if (isClosed || !identical(_processing[id], cancellation)) return;
-      _videoSources[id] = source;
+      if (original == null) _videoSources[id] = source!;
       _videoEdits[id] = edit;
       _uploader.forget(id);
       _update(
@@ -609,6 +687,10 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     );
   }
 
+  void _releaseOriginal(XFile? original) {
+    if (original != null) unawaited(_videos.release(original));
+  }
+
   void remove(String id) {
     _cancelProcessing(id);
     _uploader.forget(id);
@@ -616,6 +698,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     _previews.remove(id);
     _edits.remove(id);
     _videoSources.remove(id);
+    _releaseOriginal(_videoOriginals.remove(id));
     _videoEdits.remove(id);
     emit(
       AttachmentsState(
@@ -799,11 +882,12 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
       }
     }
     if (rejection != null) {
-      final gif = state.hasGif;
       throw ValidationException(
         rejection.isEmpty
-            ? (gif
+            ? (state.hasGif
                   ? "This GIF can't be used. Remove it and try again."
+                  : state.hasVideo
+                  ? "This video can't be used. Remove it and try again."
                   : "One of your photos can't be used. Remove it and try again.")
             : rejection,
         field: 'media',
@@ -972,6 +1056,8 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     _previews.clear();
     _edits.clear();
     _videoSources.clear();
+    _videoOriginals.values.forEach(_releaseOriginal);
+    _videoOriginals.clear();
     _videoEdits.clear();
     emit(const AttachmentsState());
   }
@@ -1010,6 +1096,8 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     _previews.clear();
     _edits.clear();
     _videoSources.clear();
+    _videoOriginals.values.forEach(_releaseOriginal);
+    _videoOriginals.clear();
     _videoEdits.clear();
     return super.close();
   }

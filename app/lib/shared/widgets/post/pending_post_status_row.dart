@@ -10,6 +10,16 @@ import '../../../features/posts/presentation/bloc/pending_posts_cubit.dart';
 const kPhotosNotSavedWarning = 'Photos are lost if you close the app.';
 const kPhotosNotSavedWarningSpoken = 'Photos are lost if you close the app';
 
+/// [kPhotosNotSavedWarning] for a post with a video.
+const kVideoNotSavedWarning = 'The video is lost if you close the app.';
+const kVideoNotSavedWarningSpoken = 'The video is lost if you close the app';
+
+String _notSaved(PendingPost p) =>
+    p.video ? kVideoNotSavedWarning : kPhotosNotSavedWarning;
+
+String _notSavedSpoken(PendingPost p) =>
+    p.video ? kVideoNotSavedWarningSpoken : kPhotosNotSavedWarningSpoken;
+
 /// How many characters of the text a label or tooltip quotes.
 const kLabelPreviewLength = 40;
 
@@ -52,14 +62,15 @@ class PendingPostStatusRow extends StatefulWidget {
         final base = p.waitingForConnection
             ? 'Waiting for connection'
             : "Couldn't reach the server. Trying again soon";
-        return p.photosNotSaved ? '$base. $kPhotosNotSavedWarning' : base;
+        return p.photosNotSaved ? '$base. ${_notSaved(p)}' : base;
       case PendingPostStatus.posted:
         return p.notice == null ? 'Posted' : 'Posted. ${p.notice}';
       case PendingPostStatus.failed:
         final error = p.error ?? "Couldn't post";
-        return p.photosNotSaved ? '$error $kPhotosNotSavedWarning' : error;
+        return p.photosNotSaved ? '$error ${_notSaved(p)}' : error;
       case PendingPostStatus.sending:
         if (p.uploading && p.photosTotal > 0) {
+          if (p.video) return 'Uploading video...';
           final n = (p.photosDone + 1).clamp(1, p.photosTotal);
           return p.photosTotal == 1
               ? 'Uploading photo...'
@@ -96,13 +107,14 @@ class PendingPostStatusRow extends StatefulWidget {
               'online'
         : "Couldn't reach the server. Your post will be tried again";
     // Said again when the warning appears.
-    return p.photosNotSaved ? '$base. $kPhotosNotSavedWarningSpoken' : base;
+    return p.photosNotSaved ? '$base. ${_notSavedSpoken(p)}' : base;
   }
 
   static String _preview(PendingPost p) {
     final collapsed = p.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (collapsed.isNotEmpty) return collapsed;
-    return p.thumbnails.isEmpty && p.photosTotal == 0 ? '' : 'Photo post';
+    if (p.thumbnails.isEmpty && p.photosTotal == 0) return '';
+    return p.video ? 'Video post' : 'Photo post';
   }
 
   @override
@@ -320,6 +332,8 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                       post.keepsPhotos ||
                               (post.thumbnails.isEmpty && post.photosTotal == 0)
                           ? 'Edit $about'
+                          : post.video
+                          ? 'Edit text of $about, the video will be removed'
                           : 'Edit text of $about, photos will be removed',
                       onEdit,
                     ),

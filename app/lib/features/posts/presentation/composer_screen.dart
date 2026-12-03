@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../media/presentation/widgets/video_import_editor.dart';
+import '../../media/presentation/widgets/video_editor.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -757,6 +757,9 @@ class _ComposerViewState extends State<_ComposerView> {
                       gif:
                           widget.mediaEnabled &&
                           context.read<AttachmentsCubit>().state.hasGif,
+                      video:
+                          widget.mediaEnabled &&
+                          context.read<AttachmentsCubit>().state.hasVideo,
                     )
                   : state.isScheduling || _refusedScheduling(error)
                   ? scheduleErrorMessage(error)
@@ -764,7 +767,12 @@ class _ComposerViewState extends State<_ComposerView> {
                   ? quoteErrorMessage(error)
                   : state.hasPlan
                   ? planPostErrorMessage(error)
-                  : createPostErrorMessage(error),
+                  : createPostErrorMessage(
+                      error,
+                      video:
+                          widget.mediaEnabled &&
+                          context.read<AttachmentsCubit>().state.hasVideo,
+                    ),
             ),
           ),
         );
@@ -1463,4 +1471,3 @@ class _ComposerViewState extends State<_ComposerView> {
     );
   }
 }
-

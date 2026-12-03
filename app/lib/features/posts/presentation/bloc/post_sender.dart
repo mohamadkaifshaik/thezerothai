@@ -13,6 +13,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
 import '../../../beacons/domain/beacons_feature_flag.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
+import '../../../media/domain/processed_image.dart' show kVideoContentType;
 import '../../../media/presentation/bloc/attachments_cubit.dart';
 import '../../../media/presentation/media_error_messages.dart';
 import '../../data/drafts_repository.dart';
@@ -156,7 +157,8 @@ class _Entry {
     this.openedSession,
     this.order,
   ) : held = job.claimKey,
-      attachments = job.attachments;
+      attachments = job.attachments,
+      video = job.attachments?.state.hasVideo ?? false;
   final String localId;
   PostSendJob job;
   final int generation;
@@ -191,6 +193,13 @@ class _Entry {
 
   /// Brought back after a restart.
   bool restored = false;
+
+  /// Its attachment is a video: the messages name the video, not photos.
+  /// Kept here because the holder may be dropped before CreatePost.
+  bool video;
+
+  /// "Its video" or "Its photos", for the messages about the attachment.
+  String get itsMedia => video ? 'Its video' : 'Its photos';
 
   /// The claim was a reused one (an Edited post under its old key) when the
   /// post was first sent; kept apart from the restore's own "key used".
@@ -394,6 +403,7 @@ class PostSender {
         thumbnails: job.thumbnails,
         photosTotal: job.attachments?.state.count ?? 0,
         uploading: (job.attachments?.state.count ?? 0) > 0,
+        video: entry.video,
         draftId: job.draftId,
         status: delay > Duration.zero
             ? PendingPostStatus.holding
@@ -635,7 +645,12 @@ class PostSender {
           ..clearPlan = flags & kClearPlan != 0
           ..clearPoll = flags & kClearPoll != 0
           ..clearAudience = flags & kClearAudience != 0
-          ..dropPhotos = flags & kClearPhotos != 0;
+          ..dropPhotos = flags & kClearPhotos != 0
+          ..video =
+              record.video ||
+              record.photos.any(
+                (p) => p.image.contentType == kVideoContentType,
+              );
     if (uploaded) {
       // Every photo finished uploading before the app closed: Retry sends
       // those uploads, nothing is uploaded again.
@@ -647,12 +662,12 @@ class PostSender {
     final String copy;
     if (record.keyUsed && record.ambiguous) {
       copy = lost
-          ? 'We could not confirm this post was sent. Its photos could not '
-                'be kept.'
+          ? 'We could not confirm this post was sent. '
+                '${entry.itsMedia} could not be kept.'
           : 'We could not confirm this post was sent. Retry to check and '
                 'send it.';
     } else if (lost) {
-      copy = 'Not sent. Its photos could not be kept.';
+      copy = 'Not sent. ${entry.itsMedia} could not be kept.';
     } else {
       copy =
           record.errorText ??
@@ -672,6 +687,7 @@ class PostSender {
         canRetry: record.canRetry && !lost,
         needsVerify: record.needsVerify,
         keepsPhotos: !lost && !entry.dropPhotos,
+        video: entry.video,
       ),
     );
   }
@@ -796,7 +812,7 @@ class PostSender {
     if (e.photosLost && e.mediaIds == null) {
       return _fail(
         e,
-        'Its photos could not be kept. Edit the post to send it again.',
+        '${e.itsMedia} could not be kept. Edit the post to send it again.',
         canRetry: false,
       );
     }
@@ -805,7 +821,7 @@ class PostSender {
       if (_dead(e)) return;
       return _fail(
         e,
-        'Its photos could not be loaded. Edit the post to send it again.',
+        '${e.itsMedia} could not be loaded. Edit the post to send it again.',
         canRetry: false,
       );
     }
@@ -814,6 +830,7 @@ class PostSender {
     var mediaIds = e.mediaIds ?? const <String>[];
     var altTexts = e.altTexts;
     if (attachments != null && !attachments.state.isEmpty) {
+      e.video = attachments.state.hasVideo;
       var lastDone = -1;
       final sub = attachments.stream.listen((s) {
         if (_dead(e)) return;
@@ -842,7 +859,7 @@ class PostSender {
         }
         return _fail(
           e,
-          uploadErrorMessage(error, gif: job.gif),
+          uploadErrorMessage(error, gif: job.gif, video: e.video),
           canRetry: error is! ValidationException,
         );
       } catch (error, stack) {
@@ -1005,7 +1022,11 @@ class PostSender {
       );
     }
     if (error is EmailNotVerifiedException) {
-      return _fail(e, createPostErrorMessage(error), needsVerify: true);
+      return _fail(
+        e,
+        createPostErrorMessage(error, video: e.video),
+        needsVerify: true,
+      );
     }
     // Permanent refusals: Retry would only repeat them. Edit reopens the
     // composer with the field taken out, as the composer did itself.
@@ -1054,7 +1075,7 @@ class PostSender {
     }
     _fail(
       e,
-      createPostErrorMessage(error),
+      createPostErrorMessage(error, video: e.video),
       canRetry: !permanent,
       keepsPhotos: !e.dropPhotos,
     );
@@ -1360,6 +1381,7 @@ class PostSender {
       communityId: job.communityId,
       beaconId: job.beaconId,
       gif: job.gif,
+      video: e.video,
       draftId: job.draftId,
       deleteDraftId: job.deleteDraftId,
       key: key,

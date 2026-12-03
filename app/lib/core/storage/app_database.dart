@@ -396,6 +396,10 @@ class UnsentPostEntries extends Table {
   TextColumn get beaconId => text().withDefault(const Constant(''))();
   BoolColumn get isGif => boolean().withDefault(const Constant(false))();
 
+  /// The attachment is a video (its messages say video, not photos; kept on
+  /// the post because shed attachments leave no rows behind).
+  BoolColumn get isVideo => boolean().withDefault(const Constant(false))();
+
   /// The unsent-post (draft) row this send belongs to, when it has one.
   TextColumn get draftId => text().nullable()();
   TextColumn get deleteDraftId => text().nullable()();
@@ -525,7 +529,7 @@ class AppDatabase extends _$AppDatabase {
   final SessionEpoch sessionEpoch = SessionEpoch();
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -629,6 +633,10 @@ class AppDatabase extends _$AppDatabase {
           unsentPostPhotoEntries,
           unsentPostPhotoEntries.videoLabels,
         );
+      }
+      // v16 -> v17: an unsent post records that its attachment is a video.
+      if (from >= 15 && from < 17) {
+        await m.addColumn(unsentPostEntries, unsentPostEntries.isVideo);
       }
     },
   );
