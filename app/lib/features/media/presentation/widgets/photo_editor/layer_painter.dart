@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
+import 'collage_geometry.dart';
 
 /// The decoded images of [PhotoLayer.bytes] and [CollageLayer.images], keyed
 /// by identity (see [decodeLayerImages]).
@@ -473,23 +474,9 @@ class LayerPainter extends CustomPainter {
       }
       final upright = Size(image.width.toDouble(), image.height.toDouble());
       final turned = turns.isOdd ? upright.flipped : upright;
-      final cover = math.max(
-        cell.width / turned.width,
-        cell.height / turned.height,
-      );
       canvas.save();
       canvas.clipRect(cell);
-      _image(
-        canvas,
-        image,
-        Rect.fromCenter(
-          center: cell.center,
-          width: turned.width * cover,
-          height: turned.height * cover,
-        ),
-        turns,
-        paint,
-      );
+      _image(canvas, image, coverRect(cell, turned), turns, paint);
       canvas.restore();
     }
   }
@@ -502,46 +489,6 @@ class LayerPainter extends CustomPainter {
       !identical(oldDelegate.mosaic, mosaic) ||
       oldDelegate.paintPhoto != paintPhoto ||
       !identical(oldDelegate.hidden, hidden);
-}
-
-/// The cells of [layout] over [size], separated by gutters of 0.009 of the
-/// shorter side.
-List<Rect> collageCells(CollageLayout layout, Size size) {
-  final gutter = 0.009 * size.shortestSide;
-  List<Rect> split(Rect r, int n, {required bool across}) {
-    final along = ((across ? r.width : r.height) - gutter * (n - 1)) / n;
-    return [
-      for (var i = 0; i < n; i++)
-        across
-            ? Rect.fromLTWH(
-                r.left + i * (along + gutter),
-                r.top,
-                along,
-                r.height,
-              )
-            : Rect.fromLTWH(
-                r.left,
-                r.top + i * (along + gutter),
-                r.width,
-                along,
-              ),
-    ];
-  }
-
-  final all = Offset.zero & size;
-  return switch (layout) {
-    CollageLayout.sideBySide => split(all, 2, across: true),
-    CollageLayout.stacked => split(all, 2, across: false),
-    CollageLayout.tallBesideTwo => () {
-      final halves = split(all, 2, across: true);
-      return [halves[0], ...split(halves[1], 2, across: false)];
-    }(),
-    CollageLayout.threeColumns => split(all, 3, across: true),
-    CollageLayout.grid => [
-      for (final row in split(all, 2, across: false))
-        ...split(row, 2, across: true),
-    ],
-  };
 }
 
 /// [edit]'s layers as a transparent PNG at [LayerPainter.size] (the uncropped,

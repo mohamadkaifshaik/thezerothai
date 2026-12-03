@@ -2,10 +2,12 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
+import 'collage_geometry.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
@@ -15,22 +17,28 @@ import 'layer_painter.dart';
 /// (`Add photo`) in each empty cell, `Divider colour` at the top left and
 /// the five layouts along the bottom. Done ([onDone]) is enabled once every
 /// cell has a photo; it replaces any earlier [CollageLayer] and shows the
-/// whole photo again ([kFullCrop]). The ✕ and system back ([onCancel]) drop
-/// the changes.
+/// whole photo again ([kFullCrop]). The other layers move with the photo
+/// into cell 1 ([pinLayersToCollage]), in the preview too, so a redaction
+/// stays on what it hides. The ✕ and system back ([onCancel]) drop the
+/// changes.
 ///
 /// [pickImage] gives one shrunk image, or null (cancelled, failed, or a
 /// pick already running; the host says why when it matters).
+/// [onImageFailed] is called when a picked image cannot be shown; its cell
+/// is emptied again.
 class CollageMode extends StatefulWidget {
   const CollageMode({
     super.key,
     required this.session,
     required this.pickImage,
+    required this.onImageFailed,
     required this.onDone,
     required this.onCancel,
   });
 
   final EditorSession session;
   final Future<Uint8List?> Function() pickImage;
+  final VoidCallback onImageFailed;
   final ValueChanged<PhotoEdit> onDone;
   final VoidCallback onCancel;
 
@@ -56,6 +64,8 @@ class _CollageModeState extends State<CollageMode> {
   bool _palette = false;
   bool _disposed = false;
 
+  static final _log = Logger('media.photo_editor');
+
   /// Shown in an empty cell (X's dark grey) until a photo fills it.
   static const _empty = Color(0xff151515);
 
@@ -76,12 +86,29 @@ class _CollageModeState extends State<CollageMode> {
 
   bool get _full => _slots.every((s) => s != null);
 
+  /// The canvas: the photo's rotated size.
+  Size? get _canvas {
+    final photo = widget.session.photo;
+    if (photo == null) return null;
+    final (w, h) = (photo.width.toDouble(), photo.height.toDouble());
+    return widget.session.edit.quarterTurns.isOdd ? Size(h, w) : Size(w, h);
+  }
+
   PhotoEdit _working(List<Uint8List> images) {
     final edit = widget.session.edit;
+    final canvas = _canvas;
     return edit.withLook(
       box: kFullCrop,
       layers: [
-        ...edit.layers.where((l) => l is! CollageLayer),
+        if (canvas == null)
+          ...edit.layers.where((l) => l is! CollageLayer)
+        else
+          ...pinLayersToCollage(
+            edit.layers,
+            size: canvas,
+            from: _earlier?.layout,
+            to: _layout,
+          ),
         CollageLayer(layout: _layout, dividerColor: _divider, images: images),
       ],
     );
@@ -112,8 +139,13 @@ class _CollageModeState extends State<CollageMode> {
         return;
       }
       setState(() => _decoded.addAll(images));
-    } catch (_) {
-      // The cell stays blank here; the session decodes it again on Done.
+    } catch (error, stack) {
+      _log.warning('could not show a photo added to the collage', error, stack);
+      if (!mounted) return;
+      // Its cell is emptied, so Done cannot apply an image that won't draw.
+      final i = _slots.indexWhere((s) => identical(s, bytes));
+      if (i >= 0) setState(() => _slots[i] = null);
+      widget.onImageFailed();
     }
   }
 

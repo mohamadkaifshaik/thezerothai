@@ -4,7 +4,10 @@ import 'dart:typed_data';
 import 'package:dzeroth/features/media/data/image_picker_service.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/collage_geometry.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/collage_mode.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -419,6 +422,133 @@ void main() {
       await fillCell(tester);
       expect(find.text("Can't use that photo."), findsOneWidget);
       expect(find.bySemanticsLabel('Add photo'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    group('keeps the layers on the photo', () {
+      const size = Size(80, 60);
+      const centre = RedactBox(0.45, 0.42, 0.55, 0.58);
+      // On the left edge that side by side cuts away.
+      const cutAway = RedactBox(0.02, 0.4, 0.1, 0.6);
+
+      void expectBox(EditLayer actual, RedactBox expected) {
+        final box = actual as RedactBox;
+        expect(box.left, moreOrLessEquals(expected.left, epsilon: 1e-6));
+        expect(box.top, moreOrLessEquals(expected.top, epsilon: 1e-6));
+        expect(box.right, moreOrLessEquals(expected.right, epsilon: 1e-6));
+        expect(box.bottom, moreOrLessEquals(expected.bottom, epsilon: 1e-6));
+      }
+
+      RedactBox pinned(CollageLayout layout) {
+        final fit = CollageFit.of(layout, size);
+        final a = fit.toCanvas((x: centre.left, y: centre.top));
+        final b = fit.toCanvas((x: centre.right, y: centre.bottom));
+        return RedactBox(a.x, a.y, b.x, b.y);
+      }
+
+      testWidgets('a box follows the photo into cell 1; a hidden one goes', (
+        tester,
+      ) async {
+        final h = await openEditor(
+          tester,
+          picker: _Picker(),
+          initial: const PhotoEdit(layers: [centre, cutAway]),
+        );
+        final semantics = tester.ensureSemantics();
+        await more(tester, 'Collage');
+        // The preview already shows it moved.
+        expectBox(
+          previewed(tester)!.layers.whereType<RedactBox>().single,
+          pinned(CollageLayout.sideBySide),
+        );
+        await fillCell(tester);
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        expect(edit.layers, hasLength(2));
+        final box = edit.layers.whereType<RedactBox>().single;
+        expectBox(box, pinned(CollageLayout.sideBySide));
+        final cell = CollageFit.of(CollageLayout.sideBySide, size).cell;
+        expect(
+          cell.contains(
+            Offset((box.left + box.right) / 2, (box.top + box.bottom) / 2),
+          ),
+          isTrue,
+        );
+        expect(edit.layers.whereType<CollageLayer>(), hasLength(1));
+      });
+
+      testWidgets('a new layout moves it from the old cell 1, no drift', (
+        tester,
+      ) async {
+        final h = await openEditor(
+          tester,
+          picker: _Picker(),
+          initial: const PhotoEdit(layers: [centre]),
+        );
+        final semantics = tester.ensureSemantics();
+        await more(tester, 'Collage');
+        await fillCell(tester);
+        await tapLabel(tester, 'Done');
+        await settleEditor(tester);
+
+        await more(tester, 'Collage');
+        await tapLabel(tester, 'Two photos stacked');
+        expectBox(
+          previewed(tester)!.layers.whereType<RedactBox>().single,
+          pinned(CollageLayout.stacked),
+        );
+        await tapLabel(tester, 'Grid of four photos');
+        await tapLabel(tester, 'Two photos side by side');
+        expectBox(
+          previewed(tester)!.layers.whereType<RedactBox>().single,
+          pinned(CollageLayout.sideBySide),
+        );
+        await tapLabel(tester, 'Two photos stacked');
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        expectBox(
+          edit.layers.whereType<RedactBox>().single,
+          pinned(CollageLayout.stacked),
+        );
+      });
+    });
+
+    testWidgets('a picked photo that cannot be shown empties its cell', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final session = EditorSession(
+        initialEdit: PhotoEdit.none,
+        initialAlt: '',
+      );
+      addTearDown(session.dispose);
+      await tester.runAsync(() => session.load(editorTestPhoto));
+      var failed = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CollageMode(
+              session: session,
+              // Passes the shrink in this fake, but no codec reads it.
+              pickImage: () async => _notAnImage,
+              onImageFailed: () => failed++,
+              onDone: (_) => fail('Done must stay disabled'),
+              onCancel: () {},
+            ),
+          ),
+        ),
+      );
+      final semantics = tester.ensureSemantics();
+      await tester.tap(find.bySemanticsLabel('Add photo'));
+      await settlePick(tester);
+      expect(failed, 1);
+      expect(find.bySemanticsLabel('Add photo'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Done')),
+        done(enabled: false),
+      );
       semantics.dispose();
     });
   });

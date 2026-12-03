@@ -357,6 +357,7 @@ class _EditorShellState extends State<EditorShell> {
         return CollageMode(
           session: _session,
           pickImage: _pickEmbedded,
+          onImageFailed: _cantUse,
           onDone: (edit) {
             _session.apply(edit);
             _toMain();
