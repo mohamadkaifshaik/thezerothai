@@ -279,7 +279,7 @@ void main() {
           row.title,
       ];
       final page = find.byType(SettingsScreen);
-      expect(titles(page), ['Blocked accounts', 'Muted accounts']);
+      expect(titles(page), ['Blocked & Muted Accounts']);
       if (width >= 840) {
         expect(
           tester

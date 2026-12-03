@@ -202,23 +202,31 @@ void main() {
     verifyNever(() => timeline.refresh(repliesFeed));
   });
 
-  testWidgets('profile tabs form one content-sized scrolling group', (
-    tester,
-  ) async {
+  testWidgets('profile tabs form one equal-width group', (tester) async {
     arrange(profileUserId: 'viewer-uid', features: {'posts', 'replies'});
     stubFeed(ownFeed, snapshotOf([1], authorId: 'viewer-uid'));
     await open(tester);
 
     final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
     expect(bar.tabs.map((tab) => tab.label), ['Posts', 'Articles']);
-    expect(bar.equalWidth, isFalse);
+    expect(bar.style, AppTabBarStyle.zNotifications);
     expect(bar.semanticLabel, 'Profile timelines');
+    // Two labels fit their equal shares: no scroller, the tabs split the row.
     expect(
       find.descendant(
         of: find.byType(AppTabBar),
         matching: find.byType(SingleChildScrollView),
       ),
-      findsOneWidget,
+      findsNothing,
+    );
+    final cells = find.descendant(
+      of: find.byType(AppTabBar),
+      matching: find.byType(InkWell),
+    );
+    expect(cells, findsNWidgets(2));
+    expect(
+      tester.getSize(cells.at(0)).width,
+      moreOrLessEquals(tester.getSize(cells.at(1)).width),
     );
   });
 

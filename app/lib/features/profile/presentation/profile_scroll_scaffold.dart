@@ -101,28 +101,18 @@ class _ProfileTabPagerState extends State<_ProfileTabPager>
           key: _tabKeys.putIfAbsent(tab.id, GlobalKey.new),
         ),
     ];
-    final width = MediaQuery.sizeOf(context).width;
-    // Phone (window < 600): the design's Profile bar, equal tabs with the
-    // fixed teal underline that follows the swipe. At a large text scale the
-    // labels no longer fit their share: the scrolling bar takes over, so none
-    // is cut.
-    final phoneBar =
-        width < AppBreakpoints.mobile &&
-        tabsSpread(context, tabs, width - 2 * AppSpacing.sm);
-    return _scaffold(context, tabs, phoneBar);
+    return _scaffold(context, tabs);
   }
 
   Widget _scaffold(
     BuildContext context,
     List<AppTab> tabs,
-    bool phoneBar,
   ) => _ProfileScrollScaffold(
     outer: widget.outer,
     header: widget.header,
     onRefresh: widget.onRefresh,
     tabBar: AppTabBar(
-      equalWidth: false,
-      style: phoneBar ? AppTabBarStyle.dzProfile : AppTabBarStyle.classic,
+      style: AppTabBarStyle.zNotifications,
       controller: _controller,
       semanticLabel: 'Profile timelines',
       selectedIndex: _controller.index,

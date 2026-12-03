@@ -300,24 +300,39 @@ void main() {
             ),
             findsOneWidget,
           );
-          // As on X: the Message circle, then the Follow pill, right-aligned,
-          // the same 36dp tall.
+          // Follow, then Message: two equal pills sharing the row (the pair
+          // of the own profile), the same height, each a 48dp target.
           final message = _inHero(find.byTooltip('Message @$kRigOtherHandle'));
-          final circle = find.descendant(
+          final messageButton = find.descendant(
             of: message,
-            matching: find.byType(Container),
+            matching: find.byType(OutlinedButton),
           );
-          expect(tester.getSize(circle.first), const Size(36, 36));
+          expect(messageButton, findsOneWidget);
+          expect(
+            find.descendant(of: message, matching: find.text('Message')),
+            findsOneWidget,
+          );
+          final messagePill = find.descendant(
+            of: messageButton,
+            matching: find.byType(Material),
+          );
           final pill = find.descendant(
             of: _inHero(find.byType(FollowPill)),
             matching: find.byType(DecoratedBox),
           );
-          expect(tester.getSize(pill.first).height, 36);
           expect(
-            tester.getCenter(message).dx,
-            lessThan(tester.getCenter(_inHero(find.text('Follow'))).dx),
+            tester.getSize(pill.first).height,
+            closeTo(tester.getSize(messagePill.first).height, 0.5),
           );
-          expect(tester.getSize(message), const Size(48, 48));
+          expect(
+            tester.getSize(pill.first).width,
+            closeTo(tester.getSize(messagePill.first).width, 0.5),
+          );
+          expect(
+            tester.getCenter(_inHero(find.text('Follow'))).dx,
+            lessThan(tester.getCenter(message).dx),
+          );
+          expectMinTarget(tester, messageButton, reason: 'Message');
         });
 
         testWidgets('the overflow menu opens in the light or dark theme of '

@@ -75,6 +75,7 @@ void main() {
   };
 
   setUp(() {
+    stubPhotoGallery();
     repo = _MockPostsRepository();
     media = MockMediaRepository();
     picker = FakeImagePicker();
@@ -319,9 +320,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['a']);
       expect(tooltip(tester, gif()), "A GIF can't be added to photos");
       expect(enabled(tester, gif()), isFalse);
       expect(tooltip(tester, poll()), "Polls can't have photos");

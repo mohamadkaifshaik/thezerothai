@@ -83,7 +83,7 @@ class SettingsPhoneIconTile extends StatelessWidget {
     final dark = SettingsPhoneStyle.isDark(context);
     final colors = Theme.of(context).colorScheme;
     final tint = destructive
-        ? colors.error
+        ? AppPalette.pearl
         : dark
         ? colors.onPrimaryContainer
         : SettingsPhoneStyle.teal;

@@ -8,6 +8,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -92,8 +93,11 @@ class BookmarksScreen extends StatefulWidget {
   State<BookmarksScreen> createState() => _BookmarksScreenState();
 }
 
-class _BookmarksScreenState extends State<BookmarksScreen> {
+class _BookmarksScreenState extends State<BookmarksScreen>
+    with TickerProviderStateMixin {
   late HistoryTab _selected = widget.initialTab;
+  TabController? _tabController;
+  List<HistoryTab> _offered = const [];
 
   /// The server refused the Likes list for good this visit: no Likes tab.
   bool _likesGone = false;
@@ -134,8 +138,53 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     await _historyFor(uid, load: false).clear();
   }
 
+  void _syncTabController(List<HistoryTab> offered, HistoryTab current) {
+    final same =
+        _tabController != null &&
+        _offered.length == offered.length &&
+        [for (var i = 0; i < offered.length; i++) _offered[i] == offered[i]]
+            .every((e) => e);
+    final idx = offered.indexOf(current).clamp(0, offered.length - 1);
+    if (!same) {
+      _offered = offered;
+      _tabController
+        ?..removeListener(_onTabControllerChanged)
+        ..dispose();
+      _tabController = TabController(
+        length: offered.length,
+        vsync: this,
+        initialIndex: idx,
+      )..addListener(_onTabControllerChanged);
+      return;
+    }
+    if (_tabController != null &&
+        !_tabController!.indexIsChanging &&
+        _tabController!.index != idx) {
+      _tabController!.animateTo(
+        idx,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+    }
+  }
+
+  void _onTabControllerChanged() {
+    final controller = _tabController;
+    if (controller == null || controller.indexIsChanging) return;
+    final idx = controller.index;
+    if (idx < 0 || idx >= _offered.length) return;
+    final next = _offered[idx];
+    if (next != _selected) {
+      setState(() => _selected = next);
+    }
+  }
+
   @override
   void dispose() {
+    _tabController
+      ?..removeListener(_onTabControllerChanged)
+      ..dispose();
     _closePhoneHistory();
     super.dispose();
   }
@@ -192,13 +241,24 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     final current = offered.contains(_selected)
         ? _selected
         : HistoryTab.bookmarks;
+    _syncTabController(offered, current);
+    final tabController = _tabController!;
     _opened.add(current);
     final handle = phone
         ? ''
         : context.select(
             (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
           );
-    void select(int index) => setState(() => _selected = offered[index]);
+    void select(int index) {
+      tabController.animateTo(
+        index,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+      setState(() => _selected = offered[index]);
+    }
+
     return Scaffold(
       backgroundColor: phone && Theme.of(context).brightness == Brightness.light
           ? AppPalette.pearl
@@ -233,44 +293,51 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                 )
               else if (offered.length > 1)
                 AppTabBar(
+                  style: AppTabBarStyle.zNotifications,
+                  controller: tabController,
                   semanticLabel: 'History',
                   selectedIndex: offered.indexOf(current),
                   onChanged: select,
                   tabs: [for (final tab in offered) AppTab(label: tab.label)],
                 ),
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
+                child: TabBarView(
+                  controller: tabController,
                   children: [
-                    if (_opened.contains(HistoryTab.bookmarks))
-                      _TabSlot(
-                        key: const ValueKey('history-bookmarks'),
-                        visible: current == HistoryTab.bookmarks,
-                        child: _BookmarksTab(
-                          active: current == HistoryTab.bookmarks,
-                          phone: phone,
-                        ),
-                      ),
-                    if (historyUid != null &&
-                        showHistory &&
-                        _opened.contains(HistoryTab.history))
-                      _TabSlot(
-                        key: ValueKey('history-opened-$historyUid'),
-                        visible: current == HistoryTab.history,
-                        child: OpenedPostsTab(
-                          uid: historyUid,
-                          phoneCubit: phone ? _historyFor(historyUid) : null,
-                        ),
-                      ),
-                    if (likesOffered && _opened.contains(HistoryTab.likes))
-                      _TabSlot(
-                        key: const ValueKey('history-likes'),
-                        visible: current == HistoryTab.likes,
-                        child: LikesTab(
-                          active: current == HistoryTab.likes,
-                          onUnavailable: _likesUnavailable,
-                          phone: phone,
-                        ),
+                    for (final tab in offered)
+                      AppKeepAliveTabPage(
+                        key: ValueKey('history-page-${tab.name}'),
+                        child: switch (tab) {
+                          HistoryTab.bookmarks =>
+                            _opened.contains(HistoryTab.bookmarks)
+                                ? _BookmarksTab(
+                                    key: const ValueKey('history-bookmarks'),
+                                    active: current == HistoryTab.bookmarks,
+                                    phone: phone,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                          HistoryTab.history =>
+                            historyUid != null &&
+                                    showHistory &&
+                                    _opened.contains(HistoryTab.history)
+                                ? OpenedPostsTab(
+                                    key: ValueKey('history-opened-$historyUid'),
+                                    uid: historyUid,
+                                    phoneCubit: phone
+                                        ? _historyFor(historyUid)
+                                        : null,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                          HistoryTab.likes =>
+                            likesOffered && _opened.contains(HistoryTab.likes)
+                                ? LikesTab(
+                                    key: const ValueKey('history-likes'),
+                                    active: current == HistoryTab.likes,
+                                    onUnavailable: _likesUnavailable,
+                                    phone: phone,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                        },
                       ),
                   ],
                 ),
@@ -283,28 +350,10 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   }
 }
 
-/// One tab's body: kept alive (state, scroll position) while out of sight, but
-/// not painted, not hit-testable, not in the reading order and with its
-/// animations stopped.
-class _TabSlot extends StatelessWidget {
-  const _TabSlot({super.key, required this.visible, required this.child});
-
-  final bool visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Offstage(
-      offstage: !visible,
-      child: TickerMode(enabled: visible, child: child),
-    );
-  }
-}
-
 /// The Bookmarks tab: provides [BookmarksListCubit] (page 1 asked for as the
 /// tab is first built) and words its one-shot removal / failure snackbars.
 class _BookmarksTab extends StatelessWidget {
-  const _BookmarksTab({required this.active, required this.phone});
+  const _BookmarksTab({super.key, required this.active, required this.phone});
 
   /// Whether this tab is the one the user is looking at. Out of sight it
   /// stays quiet: a bookmark toggled on a card of the Likes tab is worded by

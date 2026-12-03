@@ -122,20 +122,24 @@ class _PublishDialogState extends State<_PublishDialog> {
             ),
             const Divider(),
             const Text('Post preview'),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Article'),
-                    Text(
-                      widget.draft.title,
-                      style: Theme.of(context).textTheme.titleLarge,
+            const SizedBox(height: AppSpacing.xs),
+            AppSurface(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Article',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.appColors.accentText,
                     ),
-                    Text(widget.draft.excerpt()),
-                  ],
-                ),
+                  ),
+                  Text(
+                    widget.draft.title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(widget.draft.excerpt()),
+                ],
               ),
             ),
           ],
@@ -147,16 +151,10 @@ class _PublishDialogState extends State<_PublishDialog> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(
-            AppSpacing.minButtonWidth,
-            AppSpacing.minTapTarget,
-          ),
-        ),
+      AppPillButton(
+        label: 'Publish',
         onPressed: () =>
             Navigator.pop(context, _PublishOptions(_caption.text, _policy)),
-        child: const Text('Publish'),
       ),
     ],
   );

@@ -161,7 +161,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   bool _onScrollNotification(ScrollNotification notification) {
     if (!widget.hideBottomBarOnScroll ||
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile ||
-        notification.depth != 0 ||
         notification.metrics.axis != Axis.vertical ||
         notification is! UserScrollNotification) {
       return false;

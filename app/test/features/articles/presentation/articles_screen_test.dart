@@ -29,6 +29,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
@@ -294,7 +295,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Drafts'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Write'), findsOneWidget);
+    expect(find.widgetWithText(AppPillButton, 'Write'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('This is where you write')).dx,
       greaterThan(350),
@@ -302,7 +303,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     await tester.pumpAndSettle();
     expect(find.text('Drafts'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Write'), findsNothing);
+    expect(find.widgetWithText(AppPillButton, 'Write'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -396,7 +397,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Publish Article'), findsOneWidget);
     await _capture(tester, boundaryKey, 'articles-publish-wide');
-    await tester.tap(find.widgetWithText(FilledButton, 'Publish').last);
+    await tester.tap(find.widgetWithText(AppPillButton, 'Publish').last);
     await tester.pumpAndSettle();
     expect(repository.publishKey, isNotEmpty);
     expect(router.routeInformationProvider.value.uri.path, '/articles/draft');
@@ -874,7 +875,12 @@ void main() {
           .text,
       'Mine',
     );
-    expect(find.text('My unsaved body'), findsOneWidget);
+    // In the editor (the library pane beside it lists the saved draft's
+    // excerpt on its own line too).
+    expect(
+      find.descendant(of: bodyField(), matching: find.text('My unsaved body')),
+      findsOneWidget,
+    );
     expect(repository.record.draft.title, 'Mine');
     expect(repository.record.draft.plainText, 'My unsaved body');
     expect(find.text('Saved'), findsOneWidget);
@@ -978,7 +984,7 @@ void main() {
     }
 
     Future<void> confirm(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Publish').last);
+      await tester.tap(find.widgetWithText(AppPillButton, 'Publish').last);
       await tester.pumpAndSettle();
     }
 

@@ -131,7 +131,12 @@ void main() {
       expect(avatars, findsOneWidget);
       expect(rig.count('people:accepted'), 1);
       expectNoOverflow(tester);
+      // Plans hides the floating bar on scroll down like the other tabs, and
+      // brings it back, in place, on scroll up.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(nav).top, greaterThanOrEqualTo(830));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 100));
       await tester.pumpAndSettle();
       expect(tester.getRect(nav), const Rect.fromLTWH(16, 766, 358, 64));
       expect(tester.getRect(find.byType(AppGradientFab)), fab);

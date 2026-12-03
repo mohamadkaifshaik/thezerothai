@@ -61,17 +61,17 @@ Future<void> _pump(
 
 void main() {
   group('DzHome / DzMedia (dzFeed)', () {
-    testWidgets('46 dp row plus the hairline; a 3 dp underline as wide as '
+    testWidgets('48 dp row (the tap target) plus the hairline; a 3 dp underline as wide as '
         'the label, 10 dp under it, in tealText', (tester) async {
       await _pump(tester);
       final bar = tester.getRect(find.byType(AppTabBar));
-      expect(bar.height, 46 + 1);
+      expect(bar.height, 48 + 1);
       final label = _label(tester, 'For you');
       final line = _underline(tester);
       expect(line.height, 3);
       expect(line.left, closeTo(label.left, 0.01));
       expect(line.width, closeTo(label.width, 0.01));
-      expect(line.bottom, bar.top + 46);
+      expect(line.bottom, bar.top + 48);
       expect(line.top - label.bottom, closeTo(10, 0.01));
       // 8 dp row padding, then 12 dp tab padding.
       expect(label.left, 8 + 12);
@@ -239,7 +239,7 @@ void main() {
       expect(line.height, 4);
       expect(line.width, closeTo(label.width, 0.01));
       expect(label.left, 24);
-      expect(tester.getRect(find.byType(AppTabBar)).height, 46 + 1);
+      expect(tester.getRect(find.byType(AppTabBar)).height, 48 + 1);
 
       await _pump(tester, style: AppTabBarStyle.zSearch);
       expect(_label(tester, 'For you').left, 22);
@@ -253,7 +253,7 @@ void main() {
       expect(line.size, const Size(56, 4));
       final cell = _cell(tester, 'A much longer feed');
       expect(line.center.dx, closeTo(cell.center.dx, 0.01));
-      expect(tester.getRect(find.byType(AppTabBar)).height, 46 + 1);
+      expect(tester.getRect(find.byType(AppTabBar)).height, 48 + 1);
     });
 
     for (final brightness in Brightness.values) {
@@ -278,7 +278,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(
             tester.getRect(find.byType(AppTabBar)).height,
-            greaterThanOrEqualTo(47),
+            greaterThanOrEqualTo(48 + 1),
           );
         });
       }

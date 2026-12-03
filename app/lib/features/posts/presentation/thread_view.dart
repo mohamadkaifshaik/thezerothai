@@ -172,7 +172,18 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               },
             ),
           );
-          return Scaffold(
+          final interceptDeepLinkBack =
+              chain.backToRootPostId != null && !context.canPop();
+          return PopScope(
+            canPop: !interceptDeepLinkBack,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              final rootId = chain.backToRootPostId;
+              if (rootId != null) {
+                context.pushReplacement(AppRouter.postPath(rootId));
+              }
+            },
+            child: Scaffold(
             backgroundColor:
                 phone &&
                     chain.length > 0 &&
@@ -192,9 +203,8 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                       if (chain.backToRootPostId case final rootId?)
                         TextButton.icon(
                           key: const ValueKey('back-to-root-post'),
-                          onPressed: () => context.pushReplacement(
-                            AppRouter.postPath(rootId),
-                          ),
+                          onPressed: () =>
+                              navigateBackToRootPost(context, rootId),
                           icon: const Icon(Icons.turn_left_rounded, size: 16),
                           label: const Text('Back to Post'),
                         ),
@@ -217,6 +227,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                     )
                   : content,
             ),
+          ),
           );
         },
       ),

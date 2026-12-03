@@ -10,10 +10,11 @@ extension _ArticlesEditor on _ArticlesScreenState {
     final cover = _coverBytes != null
         ? Image.memory(_coverBytes!, fit: BoxFit.cover)
         : _record!.coverUrl.isNotEmpty && _coverMediaId != null
-        ? Image.network(
-            _record!.coverUrl,
+        ? CachedNetworkImage(
+            imageUrl: _record!.coverUrl,
+            cacheKey: stableMediaCacheKey(_record!.coverUrl),
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) =>
+            errorWidget: (_, _, _) =>
                 const Center(child: Icon(Icons.broken_image_outlined)),
           )
         : null;
@@ -54,15 +55,11 @@ extension _ArticlesEditor on _ArticlesScreenState {
         if (!phone) _toolbar(phone: false),
         Expanded(
           child: SingleChildScrollView(
-            child: Center(
-              child: ConstrainedBox(
-                // 680 on the tablet layout (the readable column), else 600.
-                constraints: BoxConstraints(
-                  maxWidth: ShellGeometry.readableMaxWidth(context),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(AppArticlesLayout.gutter),
-                  child: Column(
+            child: AppMainColumn(
+              showVerticalBorders: !phone,
+              child: Padding(
+                padding: const EdgeInsets.all(AppArticlesLayout.gutter),
+                child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (cover != null)
@@ -153,7 +150,6 @@ extension _ArticlesEditor on _ArticlesScreenState {
               ),
             ),
           ),
-        ),
         if (phone) _toolbar(phone: true),
       ],
     );

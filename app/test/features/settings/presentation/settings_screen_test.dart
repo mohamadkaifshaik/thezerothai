@@ -182,8 +182,7 @@ void main() {
 
     await tester.pumpWidget(wrap());
 
-    expect(find.text('Blocked accounts'), findsNothing);
-    expect(find.text('Muted accounts'), findsNothing);
+    expect(find.text('Blocked & Muted Accounts'), findsNothing);
     expect(find.textContaining('Private account'), findsNothing);
   });
 
@@ -253,8 +252,9 @@ void main() {
 
     await tester.pumpWidget(wrap());
 
-    expect(find.text('Blocked accounts'), findsOneWidget);
-    expect(find.text('Muted accounts'), findsOneWidget);
+    expect(find.text('Blocked & Muted Accounts'), findsOneWidget);
+    expect(find.text('Blocked accounts'), findsNothing);
+    expect(find.text('Muted accounts'), findsNothing);
   });
 
   testWidgets('hides "Delete account" when the account_lifecycle flag is off', (

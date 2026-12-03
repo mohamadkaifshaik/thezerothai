@@ -332,8 +332,17 @@ class _ThreadReplyTile extends StatelessWidget {
             : Border(top: BorderSide(color: AppPostDetail.rule(context))),
       ),
       child: InkWell(
-        onTap: () =>
-            context.pushReplacement(AppRouter.postPath(view.post.postId)),
+        onTap: () {
+          final isRoot =
+              context.read<ThreadCubit>().state.focal?.post.replyToPostId.isEmpty ??
+              true;
+          final path = AppRouter.postPath(view.post.postId);
+          if (isRoot) {
+            context.push(path);
+          } else {
+            context.pushReplacement(path);
+          }
+        },
         child: body,
       ),
     );

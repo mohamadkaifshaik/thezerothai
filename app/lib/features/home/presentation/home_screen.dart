@@ -65,9 +65,7 @@ class HomeScreen extends StatelessWidget {
           // One tab: custom list tabs arrive with the Lists wave.
           tabBar: AppTabBar(
             autoWidth: true,
-            style: HomeTopBar.useReference(context)
-                ? AppTabBarStyle.zExplore
-                : AppTabBarStyle.classic,
+            style: AppTabBarStyle.zExplore,
             semanticLabel: 'Home timelines',
             selectedIndex: 0,
             onChanged: (_) {},
@@ -91,6 +89,7 @@ class HomeScreen extends StatelessWidget {
             tabBar: tabBar,
             active: active,
             showPinnedControl: true,
+            includeTopBar: false,
           ),
         ),
       ),
@@ -108,10 +107,12 @@ class _FollowingFeed extends StatelessWidget {
     required this.tabBar,
     required this.active,
     this.showPinnedControl = false,
+    this.includeTopBar = true,
   });
 
   /// The bar's round "Pinned timelines" button.
   final bool showPinnedControl;
+  final bool includeTopBar;
 
   final String? viewerUserId;
   final bool canCompose;
@@ -177,18 +178,23 @@ class _FollowingFeed extends StatelessWidget {
         child: TimelineFeedView(
           viewerUserId: viewerUserId,
           active: active,
+          nested: !includeTopBar,
+          scrollViewKey: includeTopBar
+              ? null
+              : const PageStorageKey('home-following'),
           retapSignal: context.read<HomeRetapSignal?>(),
           homeReferenceStyle: referenceStyle,
           // Under the two header rows (top bar + tab bar).
           newPostsPillTop: HomeTopBar.belowHeaders(context),
           headerSlivers: [
-            ...HomeTopBar.slivers(
-              context,
-              phoneTitle: 'Posts',
-              // Pinned timelines exist only with the tabs (lists + ui_shell).
-              pinned: showPinnedControl,
-              tabBar: tabBar,
-            ),
+            if (includeTopBar)
+              ...HomeTopBar.slivers(
+                context,
+                phoneTitle: 'Posts',
+                // Pinned timelines exist only with the tabs (lists + ui_shell).
+                pinned: showPinnedControl,
+                tabBar: tabBar,
+              ),
             // The entry row first, as in the designs; the cards follow it.
             if (canCompose)
               SliverToBoxAdapter(

@@ -230,7 +230,20 @@ void main() {
       );
       await tester.drag(scroll, const Offset(0, -650));
       await tester.pumpAndSettle();
-      await tester.drag(scroll, const Offset(0, 70));
+      expect(find.text('DZEROTH').hitTestable(), findsNothing);
+      expect(find.text('Following').hitTestable(), findsNothing);
+      expect(tester.getRect(bar), bounds);
+      // A little way back (not a fling): the header stays away. Home's
+      // header sits in a NestedScrollView whose header slivers float on a
+      // user's reverse drag, so move the outer view as home_tabs_test does.
+      final outer = tester.state<ScrollableState>(
+        find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
+            )
+            .first,
+      );
+      outer.position.jumpTo(outer.position.maxScrollExtent - 10);
       await tester.pumpAndSettle();
       expect(find.text('DZEROTH').hitTestable(), findsNothing);
       expect(find.text('Following').hitTestable(), findsNothing);

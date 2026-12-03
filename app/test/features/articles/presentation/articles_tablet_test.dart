@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell_geometry.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
@@ -12,7 +13,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -277,7 +277,7 @@ void main() {
           width: width,
         );
         expect(
-          find.widgetWithText(FilledButton, 'Write'),
+          find.widgetWithText(AppPillButton, 'Write'),
           shown ? findsOneWidget : findsNothing,
         );
         if (shown) {
@@ -292,7 +292,7 @@ void main() {
     }
 
     for (final (name, control) in [
-      ('Write', find.widgetWithText(FilledButton, 'Write')),
+      ('Write', find.widgetWithText(AppPillButton, 'Write')),
       ('Create article', find.byTooltip('Create article').first),
     ]) {
       testWidgets('$name opens a new article beside the library (band B)', (
@@ -355,7 +355,7 @@ void main() {
         inDialog(find.text('Add a caption to your article')),
         findsOneWidget,
       );
-      await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Publish')));
+      await tester.tap(inDialog(find.widgetWithText(AppPillButton, 'Publish')));
       await tester.pumpAndSettle();
       expect(repo.published, [ReplyAudience.following]);
     });
@@ -393,7 +393,7 @@ void main() {
         inDialog(find.text(ReplyAudience.mentionedOnly.optionLabel)),
         findsOneWidget,
       );
-      await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Publish')));
+      await tester.tap(inDialog(find.widgetWithText(AppPillButton, 'Publish')));
       await tester.pumpAndSettle();
       expect(repo.published, [ReplyAudience.mentionedOnly]);
     });
@@ -664,7 +664,7 @@ void main() {
           // The page beside it clears the trailing inset.
           final write = location == _editPath
               ? find.byType(EditableText).first
-              : find.widgetWithText(FilledButton, 'Write');
+              : find.widgetWithText(AppPillButton, 'Write');
           final page = tester.getRect(write);
           ltr
               ? expect(page.right, lessThanOrEqualTo(932 - 47))

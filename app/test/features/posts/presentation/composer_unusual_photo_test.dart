@@ -45,6 +45,7 @@ void main() {
   late PendingPostsCubit pending;
 
   setUp(() {
+    stubPhotoGallery();
     posts = _Posts();
     picker = FakeImagePicker();
     pending = PendingPostsCubit();
@@ -137,11 +138,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> addPhotos(WidgetTester tester, List<String> tags) async {
-    picker.next = [for (final t in tags) imageBytes(t)];
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
-  }
+  Future<void> addPhotos(WidgetTester tester, List<String> tags) =>
+      pickPhotos(tester, picker, tags);
 
   AppPillButton post(WidgetTester tester) =>
       tester.widget<AppPillButton>(find.byType(AppPillButton).last);

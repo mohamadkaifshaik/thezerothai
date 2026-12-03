@@ -97,9 +97,13 @@ void main() {
 
   Finder button() => find.byType(MessageButton);
 
-  /// The Message circle of the profile hero (X): an icon button.
-  Finder heroMessage() => find.byWidgetPredicate(
-    (w) => w is IconButton && (w.tooltip ?? '').startsWith('Message @'),
+  /// The Message pill of the profile hero, next to Follow: an outlined
+  /// button under its "Message @handle" tooltip.
+  Finder heroMessage() => find.descendant(
+    of: find.byWidgetPredicate(
+      (w) => w is Tooltip && (w.message ?? '').startsWith('Message @'),
+    ),
+    matching: find.byType(OutlinedButton),
   );
 
   group('ProfileHeader Message button', () {

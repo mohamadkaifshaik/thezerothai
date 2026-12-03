@@ -14,6 +14,7 @@ import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/media_feature_flag.dart';
 import 'package:dzeroth/features/media/presentation/widgets/alt_text_editor.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_form_header.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -49,6 +50,7 @@ void main() {
   late PendingPostsCubit pending;
 
   setUp(() {
+    stubPhotoGallery();
     posts = MockPostsRepository();
     media = MockMediaRepository();
     picker = FakeImagePicker();
@@ -80,6 +82,7 @@ void main() {
     ThemeData? theme,
     double textScale = 1,
     Size? size,
+    ImageProcessor? processor,
   }) async {
     whenListen(
       onboardingBloc,
@@ -113,7 +116,9 @@ void main() {
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<MediaRepository>.value(value: media),
           RepositoryProvider<ImagePickerService>.value(value: picker),
-          RepositoryProvider<ImageProcessor>.value(value: FakeImageProcessor()),
+          RepositoryProvider<ImageProcessor>.value(
+            value: processor ?? FakeImageProcessor(),
+          ),
           RepositoryProvider<UnexpectedErrorReporter>.value(
             value: (error, stack) {},
           ),
@@ -143,11 +148,8 @@ void main() {
   AppPillButton postButton(WidgetTester tester) =>
       tester.widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Post'));
 
-  Future<void> addPhotos(WidgetTester tester, List<String> tags) async {
-    picker.next = [for (final t in tags) imageBytes(t)];
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
-  }
+  Future<void> addPhotos(WidgetTester tester, List<String> tags) =>
+      pickPhotos(tester, picker, tags);
 
   testWidgets('media flag off: no photo button, text posting unchanged', (
     tester,
@@ -170,6 +172,110 @@ void main() {
     expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
     expect(find.byTooltip('Remove photo 1'), findsOneWidget);
     expect(postButton(tester).onPressed, isNotNull);
+  });
+
+  group('a single pick opens the editor', () {
+    testWidgets('one photo into an empty composer opens it once; Next '
+        'leaves the photo attached', (tester) async {
+      await open(tester);
+      picker.next = [imageBytes('a')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit image'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit image'), findsNothing);
+      expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
+    });
+
+    for (final available in [true, false]) {
+      testWidgets('the editor opened by the pick offers Save to gallery only '
+          'where it works (available: $available)', (tester) async {
+        stubPhotoGallery(available: available);
+        await open(tester);
+        picker.next = [imageBytes('a')];
+        await tester.tap(find.byTooltip('Add photos'));
+        await tester.pumpAndSettle();
+
+        final editor = tester.widget<PhotoEditorView>(
+          find.byType(PhotoEditorView),
+        );
+        expect(editor.onSaveToGallery != null, available);
+      });
+    }
+
+    testWidgets('two photos go straight to the composer', (tester) async {
+      await open(tester);
+      picker.next = [imageBytes('a'), imageBytes('b')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit image'), findsNothing);
+      expect(find.bySemanticsLabel('Photo 1 of 2'), findsOneWidget);
+    });
+
+    testWidgets('a second single pick does not open it', (tester) async {
+      await open(tester);
+      await addPhotos(tester, ['a']);
+      picker.next = [imageBytes('b')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit image'), findsNothing);
+      expect(find.bySemanticsLabel('Photo 2 of 2'), findsOneWidget);
+    });
+
+    testWidgets('opens once the photo is ready when the tile was already '
+        'showing it being prepared', (tester) async {
+      final processor = FakeImageProcessor(gated: true);
+      await open(tester, processor: processor);
+      picker.next = [imageBytes('a')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.bySemanticsLabel('Photo 1 of 1, preparing'), findsOneWidget);
+      expect(find.text('Edit image'), findsNothing);
+
+      processor.release();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit image'), findsOneWidget);
+    });
+
+    testWidgets('a photo removed while it is prepared does not open it', (
+      tester,
+    ) async {
+      final processor = FakeImageProcessor(gated: true);
+      await open(tester, processor: processor);
+      picker.next = [imageBytes('a')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byTooltip('Remove photo 1'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit image'), findsNothing);
+      expect(processor.waiting, 0);
+    });
+
+    testWidgets('closed with ✕, it does not open again when the layout '
+        'changes', (tester) async {
+      await open(tester, size: const Size(500, 900));
+      picker.next = [imageBytes('a')];
+      await tester.tap(find.byTooltip('Add photos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit image'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit image'), findsNothing);
+
+      for (final width in [700.0, 360.0, 1200.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpAndSettle();
+        expect(find.text('Edit image'), findsNothing, reason: 'at $width dp');
+      }
+    });
   });
 
   testWidgets('removing the only photo disables Post again', (tester) async {

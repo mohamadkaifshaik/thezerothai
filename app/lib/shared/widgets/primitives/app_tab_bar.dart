@@ -600,13 +600,17 @@ class _DzTabSpec {
   final Color? lightDividerColor;
   final bool clipToInset;
 
-  /// The row grows when a large text scale needs it, plus the hairline.
+  /// The row grows when a large text scale needs it, plus the hairline. It is
+  /// never under the 48dp target: each tab cell is the row's full height.
   double heightFor(BuildContext context) {
     final label = AppTextStyles.dzTab(Theme.of(context), selected: true);
     final line =
         MediaQuery.textScalerOf(context).scale(label.fontSize ?? 15) *
         (label.height ?? 1.25);
-    final row = math.max(height, (line + gap + barHeight + AppSpacing.sm));
+    final row = math.max(
+      math.max(height, AppSpacing.minTapTarget),
+      line + gap + barHeight + AppSpacing.sm,
+    );
     return row.ceilToDouble() + AppSize.dzHeaderBorder;
   }
 }
@@ -647,6 +651,10 @@ class _DzTabBarState extends State<_DzTabBar>
   /// controller.
   late final AnimationController _own;
 
+  void _onControllerTick() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -654,6 +662,7 @@ class _DzTabBarState extends State<_DzTabBar>
       vsync: this,
       value: widget.selectedIndex.toDouble(),
     );
+    widget.controller?.addListener(_onControllerTick);
     _keys();
   }
 
@@ -666,6 +675,10 @@ class _DzTabBarState extends State<_DzTabBar>
   void didUpdateWidget(_DzTabBar old) {
     super.didUpdateWidget(old);
     if (old.tabs.length != widget.tabs.length) _keys();
+    if (old.controller != widget.controller) {
+      old.controller?.removeListener(_onControllerTick);
+      widget.controller?.addListener(_onControllerTick);
+    }
     if (widget.controller == null &&
         old.selectedIndex != widget.selectedIndex) {
       final target = widget.selectedIndex.toDouble();
@@ -679,6 +692,7 @@ class _DzTabBarState extends State<_DzTabBar>
 
   @override
   void dispose() {
+    widget.controller?.removeListener(_onControllerTick);
     _own.dispose();
     super.dispose();
   }
@@ -690,10 +704,11 @@ class _DzTabBarState extends State<_DzTabBar>
     final colors = theme.colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final Animation<double> position = widget.controller?.animation ?? _own;
+    final activeIndex = widget.controller?.index ?? widget.selectedIndex;
     final total = spec.heightFor(context);
     Widget cell(int i) {
       final tab = widget.tabs[i];
-      final selected = i == widget.selectedIndex;
+      final selected = i == activeIndex;
       final color = selected ? colors.onSurface : colors.onSurfaceVariant;
       final label = Row(
         key: _labelKeys[i],
@@ -730,9 +745,9 @@ class _DzTabBarState extends State<_DzTabBar>
         child: InkWell(
           key: _cellKeys[i],
           onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onChanged(i);
-        },
+            HapticFeedback.selectionClick();
+            widget.onChanged(i);
+          },
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: spec.tabPadding),
             // The label sits on the underline's gap at the bottom of the
@@ -961,14 +976,22 @@ abstract interface class PaneWideSliver {}
 /// reading column ([ShellGeometry.readableInset]) and its hairline spans the
 /// pane, as in the unpinned layout.
 class AppPinnedTabBarSliver extends StatelessWidget implements PaneWideSliver {
-  const AppPinnedTabBarSliver({super.key, required this.child});
+  const AppPinnedTabBarSliver({
+    super.key,
+    required this.child,
+    this.style = AppTabBarStyle.classic,
+  });
 
   /// The [AppTabBar] (or a binding that builds one).
   final Widget child;
 
+  /// The [AppTabBarStyle] used by [child], so the sliver reserves its exact
+  /// height.
+  final AppTabBarStyle style;
+
   @override
   Widget build(BuildContext context) {
-    final extent = AppTabBar.heightFor(context);
+    final extent = AppTabBar.heightFor(context, style: style);
     // The surface of the top bar above it, so there is no seam: 88 % with
     // `ui_shell` (the redesign), 92 % without.
     final color = Theme.of(context).colorScheme.surface.withValues(
@@ -1046,4 +1069,28 @@ class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
           child: AppMainColumnBleed(bleed: inset, child: child),
         ),
       );
+}
+
+/// One page of a [TabBarView] kept alive while swiped out of sight: its
+/// state, cubit, cached rows and scroll offset survive a tab change, so going
+/// back to a tab asks nothing more.
+class AppKeepAliveTabPage extends StatefulWidget {
+  const AppKeepAliveTabPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AppKeepAliveTabPage> createState() => _AppKeepAliveTabPageState();
+}
+
+class _AppKeepAliveTabPageState extends State<AppKeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }

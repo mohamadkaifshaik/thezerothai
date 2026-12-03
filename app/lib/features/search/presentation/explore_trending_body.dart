@@ -40,7 +40,7 @@ class ExploreTrendingBody extends StatefulWidget {
   const ExploreTrendingBody({
     super.key,
     required this.model,
-    required this.topBar,
+    this.topBar,
     required this.topBarBox,
     required this.exploreTabBar,
     required this.trendsOn,
@@ -52,8 +52,9 @@ class ExploreTrendingBody extends StatefulWidget {
   final TrendingSectionsModel model;
 
   /// Explore's floating top bar sliver (the search field and Settings), and
-  /// the same bar as a box (the desktop header does not scroll).
-  final Widget topBar;
+  /// the same bar as a box (the desktop header does not scroll). Null when
+  /// hosted inside a [NestedScrollView] that already renders the top bar.
+  final Widget? topBar;
   final double pinnedTopBarHeight;
   final PreferredSizeWidget topBarBox;
 
@@ -290,18 +291,23 @@ class _ExploreTrendingBodyState extends State<ExploreTrendingBody> {
       onRefresh: () => _refresh(section),
       child: TrendingSectionScroll(
         cubit: cubit,
-        controller: _scroll,
+        controller: widget.topBar == null ? null : _scroll,
         leading: [
-          widget.topBar,
+          if (widget.topBar != null) widget.topBar!,
           if (widget.exploreTabBar != null)
-            AppPinnedTabBarSliver(child: widget.exploreTabBar!),
+            AppPinnedTabBarSliver(
+              style: AppTabBarStyle.zExplore,
+              child: widget.exploreTabBar!,
+            ),
           _headerInColumn(context),
           TrendingSliverMarker(
             onOffset: (extent) => _listTop = math.max(0, extent - pinnedAbove),
           ),
           if (both)
             AppPinnedTabBarSliver(
+              style: AppTabBarStyle.zNotifications,
               child: AppTabBar(
+                style: AppTabBarStyle.zNotifications,
                 tabs: const [
                   AppTab(label: 'Posts'),
                   AppTab(label: 'Media'),
@@ -310,7 +316,6 @@ class _ExploreTrendingBodyState extends State<ExploreTrendingBody> {
                 onChanged: (i) => _switchTo(
                   i == 0 ? TrendingSection.posts : TrendingSection.media,
                 ),
-                equalWidth: true,
                 semanticLabel: kTrendingSectionsLabel,
               ),
             ),

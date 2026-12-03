@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -205,6 +206,10 @@ void main() {
   });
 
   group('header and tabs', () {
+    /// A tab of the page's bar (the Notifications-style bar).
+    Finder tabCell(String label) =>
+        find.descendant(of: find.byType(AppTabBar), matching: find.text(label));
+
     testWidgets('Back pops to the previous page', (tester) async {
       stubFollowers((_) async => page([]));
       stubFollowing((_) async => page([]));
@@ -239,11 +244,11 @@ void main() {
         isSemantics(label: '@kaif', isHeader: true),
       );
       expect(
-        tester.getSemantics(find.widgetWithText(Tab, 'Following')),
+        tester.getSemantics(tabCell('Following')),
         isSemantics(isSelected: true),
       );
       expect(
-        tester.getSemantics(find.widgetWithText(Tab, 'Followers')),
+        tester.getSemantics(tabCell('Followers')),
         isSemantics(isSelected: false),
       );
       handle.dispose();
@@ -264,15 +269,15 @@ void main() {
         ),
       );
 
-      await tester.tap(find.widgetWithText(Tab, 'Following'));
+      await tester.tap(tabCell('Following'));
       await tester.pumpAndSettle();
       expect(find.text('@user2'), findsOneWidget);
       expect(
-        tester.getSemantics(find.widgetWithText(Tab, 'Following')),
+        tester.getSemantics(tabCell('Following')),
         isSemantics(isSelected: true),
       );
       expect(
-        tester.getSemantics(find.widgetWithText(Tab, 'Followers')),
+        tester.getSemantics(tabCell('Followers')),
         isSemantics(isSelected: false),
       );
       handle.dispose();
@@ -284,25 +289,11 @@ void main() {
       stubFollowers((_) async => page([]));
       stubFollowing((_) async => page([]));
       await open(tester, brightness: Brightness.dark);
-      final selected = tester.widget<DefaultTextStyle>(
-        find
-            .ancestor(
-              of: find.text('Followers'),
-              matching: find.byType(DefaultTextStyle),
-            )
-            .first,
-      );
-      final other = tester.widget<DefaultTextStyle>(
-        find
-            .ancestor(
-              of: find.text('Following'),
-              matching: find.byType(DefaultTextStyle),
-            )
-            .first,
-      );
+      final selected = tester.widget<Text>(tabCell('Followers'));
+      final other = tester.widget<Text>(tabCell('Following'));
       expect(
-        selected.style.fontWeight!.value,
-        greaterThan(other.style.fontWeight!.value),
+        selected.style!.fontWeight!.value,
+        greaterThan(other.style!.fontWeight!.value),
       );
     });
   });

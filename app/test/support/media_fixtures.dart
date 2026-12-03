@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/data/gif_source.dart';
 import 'package:dzeroth/features/media/data/image_picker_service.dart';
@@ -10,8 +9,11 @@ import 'package:dzeroth/features/media/domain/image_size_plan.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
+import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -167,6 +169,50 @@ class FakeImageProcessor implements ImageProcessor {
     final tag = String.fromCharCode(bytes.first);
     final size = sizes[tag];
     return fakeProcessed(tag, size?.width ?? 800, size?.height ?? 600);
+  }
+}
+
+/// Answers the gallery channel the tile asks ([canSavePhotoToGallery]) each
+/// time it opens the photo editor: an unanswered platform call never
+/// completes in a widget test, so the editor would never open. [available]
+/// is whether Save to gallery is offered. Given [hold], each answer waits
+/// for it, as a device's slower answer would.
+void stubPhotoGallery({bool available = false, Future<void>? hold}) {
+  const channel = MethodChannel('dzeroth/photo_gallery');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (hold != null) await hold;
+    return call.method == 'available' ? available : null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+/// Closes the photo editor that a single photo picked into an empty
+/// composer opens by itself (as on X), with Next. Needs [stubPhotoGallery].
+Future<void> closeAutoOpenedEditor(WidgetTester tester) async {
+  expect(find.text('Edit image'), findsOneWidget);
+  await tester.tap(find.text('Next'));
+  await tester.pumpAndSettle();
+  expect(find.text('Edit image'), findsNothing);
+}
+
+/// Picks [tags] through a composer's `Add photos`. A single photo picked
+/// into an empty composer opens the editor, closed here with Next; any other
+/// pick must not open it. Needs [stubPhotoGallery].
+Future<void> pickPhotos(
+  WidgetTester tester,
+  FakeImagePicker picker,
+  List<String> tags,
+) async {
+  final wasEmpty = find.byType(AttachmentTile).evaluate().isEmpty;
+  picker.next = [for (final t in tags) imageBytes(t)];
+  await tester.tap(find.byTooltip('Add photos'));
+  await tester.pumpAndSettle();
+  if (wasEmpty && tags.length == 1) {
+    await closeAutoOpenedEditor(tester);
+  } else {
+    expect(find.text('Edit image'), findsNothing);
   }
 }
 

@@ -38,6 +38,8 @@ class FollowPill extends StatefulWidget {
     this.exploreSuggestion = false,
     this.postDetail = false,
     this.articleReader = false,
+    this.expanded = false,
+    this.height,
   });
 
   final String label;
@@ -54,6 +56,12 @@ class FollowPill extends StatefulWidget {
   final bool articleReader;
   final bool busy;
   final bool onDark;
+
+  /// Expands horizontally to fill its parent (paired action rows on Profile).
+  final bool expanded;
+
+  /// Optional explicit visual pill height (e.g., to match adjacent profile pills).
+  final double? height;
 
   @override
   State<FollowPill> createState() => _FollowPillState();
@@ -121,7 +129,9 @@ class _FollowPillState extends State<FollowPill> {
               : widget.articleReader && !dark
               ? AppPostDetail.inkLight
               : theme.colorScheme.onSurface;
-          border = dark
+          border = widget.expanded && widget.onDark
+              ? AppProfileLayout.onDarkOutline
+              : dark
               ? AppFollowButton.darkBorder
               : widget.articleReader
               ? AppPostDetail.inkLight
@@ -173,12 +183,18 @@ class _FollowPillState extends State<FollowPill> {
 
     final pill = ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: widget.articleReader ? 0 : AppFollowButton.minWidth,
-        minHeight: widget.articleReader
-            ? AppArticleReader.followHeight
-            : widget.large
-            ? AppFollowButton.heightLarge
-            : AppFollowButton.heightCompact,
+        minWidth: widget.expanded
+            ? double.infinity
+            : widget.articleReader
+            ? 0
+            : AppFollowButton.minWidth,
+        minHeight:
+            widget.height ??
+            (widget.articleReader
+                ? AppArticleReader.followHeight
+                : widget.large
+                ? AppFollowButton.heightLarge
+                : AppFollowButton.heightCompact),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -186,7 +202,12 @@ class _FollowPillState extends State<FollowPill> {
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: border == null
               ? null
-              : Border.all(color: border, width: AppFollowButton.borderWidth),
+              : Border.all(
+                  color: border,
+                  width: widget.expanded && widget.onDark
+                      ? 1.5
+                      : AppFollowButton.borderWidth,
+                ),
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
@@ -200,7 +221,11 @@ class _FollowPillState extends State<FollowPill> {
                 ? 18
                 : AppFollowButton.paddingH,
           ),
-          child: Center(widthFactor: 1, heightFactor: 1, child: content),
+          child: Center(
+            widthFactor: widget.expanded ? null : 1,
+            heightFactor: 1,
+            child: content,
+          ),
         ),
       ),
     );
@@ -237,12 +262,16 @@ class _FollowPillState extends State<FollowPill> {
 
     final target = ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: AppSpacing.minTapTarget,
+        minWidth: widget.expanded ? double.infinity : AppSpacing.minTapTarget,
         minHeight: widget.articleReader
             ? AppArticleReader.avatarSize
             : AppSpacing.minTapTarget,
       ),
-      child: Center(widthFactor: 1, heightFactor: 1, child: ringed),
+      child: Center(
+        widthFactor: widget.expanded ? null : 1,
+        heightFactor: 1,
+        child: ringed,
+      ),
     );
 
     return Opacity(

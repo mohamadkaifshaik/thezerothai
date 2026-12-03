@@ -327,23 +327,29 @@ void main() {
       when(() => timeline.refresh(friends))
           .thenAnswer((_) async => snapshotOf(longList));
       await openHome(tester);
-      final vertical = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axis == Axis.vertical,
-      );
+      // Every visited tab stays built (kept alive) in the TabBarView: the
+      // visible tab's list is the last vertical Scrollable a tap can reach.
+      Finder visibleList() => find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .hitTestable()
+          .last;
 
-      await tester.drag(vertical, const Offset(0, -900));
+      await tester.drag(visibleList(), const Offset(0, -900));
       await tester.pumpAndSettle();
-      final offset = tester.state<ScrollableState>(vertical).position.pixels;
+      final offset = tester
+          .state<ScrollableState>(visibleList())
+          .position
+          .pixels;
       expect(offset, greaterThan(300));
 
       await _select(tester, 'list:L1');
       await tester.pumpAndSettle();
       expect(find.text('post 200'), findsOneWidget);
       expect(find.text('post 60'), findsNothing);
-      await tester.drag(vertical, const Offset(0, -900));
+      await tester.drag(visibleList(), const Offset(0, -900));
       await tester.pumpAndSettle();
       final friendsOffset = tester
-          .state<ScrollableState>(vertical)
+          .state<ScrollableState>(visibleList())
           .position
           .pixels;
       expect(friendsOffset, greaterThan(300));
@@ -351,7 +357,7 @@ void main() {
       await _select(tester, 'following');
       await tester.pumpAndSettle();
       expect(
-        tester.state<ScrollableState>(vertical).position.pixels,
+        tester.state<ScrollableState>(visibleList()).position.pixels,
         offset,
         reason: 'Following keeps its offset while another tab is shown',
       );
@@ -359,7 +365,7 @@ void main() {
       await _select(tester, 'list:L1');
       await tester.pumpAndSettle();
       expect(
-        tester.state<ScrollableState>(vertical).position.pixels,
+        tester.state<ScrollableState>(visibleList()).position.pixels,
         friendsOffset,
         reason: 'the List tab keeps its offset too',
       );
@@ -504,25 +510,26 @@ void main() {
       verify(() => timeline.cached(community)).called(greaterThan(0));
       verifyNever(() => timeline.cached(FeedKey.list('C1')));
 
-      final scrollable = find.byWidgetPredicate(
-        (w) => w is Scrollable && w.axis == Axis.vertical,
-      );
+      final scrollable = find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .first;
       final wordmark = find.text('DZEROTH');
       final following = find.text('Following');
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
-      await tester.drag(scrollable, const Offset(0, -650));
+      final outer = tester.state<ScrollableState>(scrollable);
+      outer.position.jumpTo(outer.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsNothing);
       expect(following.hitTestable(), findsNothing);
 
       // A little reverse scroll must not float or snap the header back.
-      await tester.drag(scrollable, const Offset(0, 70));
+      outer.position.jumpTo(outer.position.maxScrollExtent - 10);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsNothing);
       expect(following.hitTestable(), findsNothing);
 
-      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+      outer.position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
@@ -779,6 +786,7 @@ void main() {
       await openHome(tester);
       await tester.tap(find.text('Friends'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
 
       expect(find.text('post 11'), findsOneWidget, reason: 'cache first');
@@ -1002,7 +1010,9 @@ void main() {
               )
               .evaluate()
               .isNotEmpty;
-      expect(inVisibleBar, isFalse);
+      // The lifted HomeTabBar stays mounted across tab switches so keyboard
+      // focus remains inside the visible tab bar.
+      expect(inVisibleBar, isTrue);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();

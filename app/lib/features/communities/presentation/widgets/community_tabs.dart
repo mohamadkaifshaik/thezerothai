@@ -47,25 +47,22 @@ class CommunityTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     required this.semanticLabel,
+    this.controller,
   });
 
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
   final String semanticLabel;
+  final TabController? controller;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => AppTabBar(
-      tabs: [for (final l in labels) AppTab(label: l)],
-      selectedIndex: selectedIndex,
-      equalWidth: communityTabsShareWidth(
-        context,
-        labels: labels,
-        width: constraints.maxWidth,
-      ),
-      semanticLabel: semanticLabel,
-      onChanged: onChanged,
-    ),
+  Widget build(BuildContext context) => AppTabBar(
+    style: AppTabBarStyle.zNotifications,
+    controller: controller,
+    tabs: [for (final l in labels) AppTab(label: l)],
+    selectedIndex: selectedIndex,
+    semanticLabel: semanticLabel,
+    onChanged: onChanged,
   );
 }

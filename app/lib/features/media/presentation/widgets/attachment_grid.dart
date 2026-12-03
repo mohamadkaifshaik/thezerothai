@@ -171,6 +171,33 @@ class _AttachmentTileState extends State<AttachmentTile> {
   bool get enabled => widget.enabled;
 
   @override
+  void initState() {
+    super.initState();
+    // The grid can mount this tile after the signal went out (the photo was
+    // ready before the grid's first frame), so the listener never sees it.
+    _scheduleAutoEdit();
+  }
+
+  /// One photo picked into an empty composer opens the editor by itself (as
+  /// on X). Checked after the frame: the signal comes right after the photo
+  /// turned ready, before the grid rebuilt this tile with the ready photo.
+  void _scheduleAutoEdit() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _autoEdit())
+      ..ensureVisualUpdate();
+  }
+
+  void _autoEdit() {
+    if (!mounted) return;
+    final cubit = context.read<AttachmentsCubit>();
+    if (cubit.state.autoEditId != attachment.id) return;
+    // Consumed before anything awaits: whichever check runs first opens the
+    // editor, and a tile mounted later (a rotation) does not open it again.
+    cubit.autoEditShown();
+    if (_editable) _edit(context);
+  }
+
+  @override
   void dispose() {
     _altFocus.dispose();
     super.dispose();
@@ -223,27 +250,43 @@ class _AttachmentTileState extends State<AttachmentTile> {
           attachment.status == AttachmentStatus.uploaded ||
           attachment.status == AttachmentStatus.failed);
 
+  /// Set while the editor is being opened or is open, so a second tap (or a
+  /// tap during the auto-open) before it shows does not open another.
+  bool _opening = false;
+
   Future<void> _edit(BuildContext context) async {
-    final cubit = context.read<AttachmentsCubit>();
-    final id = attachment.id;
-    final source = cubit.previewOf(id);
-    final result = await showPhotoEditor(
-      context,
-      source: source,
-      preview: attachment.previewBytes,
-      initialEdit: cubit.editOf(id),
-      initialAlt: attachment.altText,
-      isGif: attachment.isGif,
-      warning: _shape == null ? null : thinPhotoLine(_shape!),
-      onSaveToGallery: source != null
-          ? (edit) async =>
-                savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
-          : null,
-    );
-    if (result != null && !cubit.isClosed) {
-      cubit.applyEdit(id, result.edit, result.altText);
+    if (_opening) return;
+    _opening = true;
+    try {
+      final cubit = context.read<AttachmentsCubit>();
+      final id = attachment.id;
+      final source = cubit.previewOf(id);
+      // Save to gallery only where it works (Android). Asked here, so an
+      // editor opened right after the pick never misses it.
+      final canSave =
+          source != null &&
+          await canSavePhotoToGallery().catchError((Object _) => false);
+      if (!context.mounted) return;
+      final result = await showPhotoEditor(
+        context,
+        source: source,
+        preview: attachment.previewBytes,
+        initialEdit: cubit.editOf(id),
+        initialAlt: attachment.altText,
+        isGif: attachment.isGif,
+        warning: _shape == null ? null : thinPhotoLine(_shape!),
+        onSaveToGallery: canSave
+            ? (edit) async =>
+                  savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
+            : null,
+      );
+      if (result != null && !cubit.isClosed) {
+        cubit.applyEdit(id, result.edit, result.altText);
+      }
+      if (mounted) _altFocus.requestFocus();
+    } finally {
+      _opening = false;
     }
-    if (mounted) _altFocus.requestFocus();
   }
 
   Future<void> _editVideo(BuildContext context) async {
@@ -291,6 +334,15 @@ class _AttachmentTileState extends State<AttachmentTile> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocListener<AttachmentsCubit, AttachmentsState>(
+      listenWhen: (p, c) =>
+          c.autoEditId == attachment.id && p.autoEditId != c.autoEditId,
+      listener: (_, _) => _scheduleAutoEdit(),
+      child: _tile(context),
+    );
+  }
+
+  Widget _tile(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final preview = attachment.previewBytes;
     final videoImage = attachment.kind == AttachmentKind.video

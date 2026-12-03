@@ -73,6 +73,7 @@ dependencies:
     path: rust_builder
   flutter_rust_bridge: 2.13.0
   video_player: ^2.14.1
+  emoji_picker_flutter: ^4.5.4
 
 dev_dependencies:
   flutter_test:
@@ -107,3 +108,11 @@ flutter:
         - asset: assets/fonts/PlusJakartaSans.ttf
         - asset: assets/fonts/PlusJakartaSans-Italic.ttf
           style: italic
+    # The photo editor's Typewriter and Poster text (CanvasKit has no generic
+    # monospace or serif families).
+    - family: EditorTypewriter
+      fonts:
+        - asset: assets/fonts/CourierPrime-Regular.ttf
+    - family: EditorPoster
+      fonts:
+        - asset: assets/fonts/AbrilFatface-Regular.ttf

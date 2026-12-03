@@ -121,14 +121,13 @@ class _SettingsRows {
     required this.signInMethods,
     required this.signInMethodsReviewBanner,
     required this.scheduled,
-    required this.appearance,
+    required this.darkMode,
     required this.textSize,
     required this.dataUsage,
     required this.undoSend,
     required this.protect,
     required this.telemetry,
-    required this.blocked,
-    required this.muted,
+    required this.blockedAndMuted,
     required this.messageSettings,
     required this.encryption,
     required this.location,
@@ -141,7 +140,6 @@ class _SettingsRows {
     required this.deleteAccount,
     required this.signOut,
     required this.plansOn,
-    this.darkMode,
     this.help,
   });
 
@@ -152,14 +150,13 @@ class _SettingsRows {
   final Widget? signInMethods;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
-  final Widget appearance;
+  final Widget darkMode;
   final Widget? textSize;
   final Widget? dataUsage;
   final Widget? undoSend;
   final Widget? protect;
   final List<Widget> telemetry;
-  final Widget? blocked;
-  final Widget? muted;
+  final Widget? blockedAndMuted;
   final Widget? messageSettings;
 
   /// Encrypted messages: only with encryption access `full` or `manage`.
@@ -173,7 +170,6 @@ class _SettingsRows {
   final Widget privacyPolicy;
   final Widget? deleteAccount;
   final SettingsRow signOut;
-  final Widget? darkMode;
   final Widget? help;
 
   /// `beacons` is on: the Notifications summary names Plans.
@@ -192,8 +188,7 @@ class _SettingsRows {
     ],
     SettingsCategory.privacy => [
       ?protect,
-      ?blocked,
-      ?muted,
+      ?blockedAndMuted,
       ?messageSettings,
       ?encryption,
       ?location,
@@ -204,7 +199,7 @@ class _SettingsRows {
     // Only decides whether the category shows: its page is the push
     // switches themselves (`NotificationSettingsBody`).
     SettingsCategory.notifications => [?notifications],
-    SettingsCategory.display => [appearance, ?textSize, ?dataUsage, ?undoSend],
+    SettingsCategory.display => [darkMode, ?textSize, ?dataUsage, ?undoSend],
     SettingsCategory.about => [communityRules, privacyPolicy],
   };
 
@@ -227,8 +222,7 @@ class _SettingsRows {
     (
       'Privacy & safety',
       [
-        ?blocked,
-        ?muted,
+        ?blockedAndMuted,
         ?messageSettings,
         if (!phone) ?encryption,
         ?location,
@@ -243,9 +237,8 @@ class _SettingsRows {
       'App',
       [
         if (phone) ?notifications,
-        ?darkMode,
+        darkMode,
         ?help,
-        appearance,
         ?textSize,
         ?dataUsage,
         ?undoSend,
@@ -270,7 +263,7 @@ class _SettingsRows {
           'your data',
       ],
       SettingsCategory.privacy => [
-        if (blocked != null) 'blocked and muted accounts',
+        if (blockedAndMuted != null) 'blocked and muted accounts',
         if (messageSettings != null || messages != null) 'messages',
         if (encryption != null) 'encrypted messages',
         if (protect != null) 'protect your posts',
@@ -284,7 +277,7 @@ class _SettingsRows {
         'followers',
       ],
       SettingsCategory.display => [
-        'appearance',
+        'dark mode',
         if (textSize != null) 'text size',
         if (dataUsage != null) 'data usage',
         if (undoSend != null) 'undo send',
@@ -314,7 +307,10 @@ _SettingsRows _rowsFor(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
   );
   final themeMode = context.select((ThemeModeCubit cubit) => cubit.state);
-  final darkMode = phone && Theme.of(context).brightness == Brightness.dark;
+  final darkMode =
+      themeMode == ThemeMode.dark ||
+      (themeMode == ThemeMode.system &&
+          Theme.of(context).brightness == Brightness.dark);
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
@@ -469,32 +465,15 @@ _SettingsRows _rowsFor(
     // A full-screen page over the shell, also in master-detail and in the
     // tablet list (never a detail page; the selection stays).
     scheduled: scheduledEnabled ? const ScheduledPostsRow() : null,
-    // The choices inline (the design), no sheet: 0 RPCs, applied at once.
-    appearance: SettingsChoiceRow<ThemeMode>(
-      icon: Icons.brightness_6_outlined,
-      title: 'Appearance',
-      selected: themeMode,
-      choices: [
-        for (final mode in const [
-          ThemeMode.system,
-          ThemeMode.light,
-          ThemeMode.dark,
-        ])
-          SettingsChoice(mode, themeModeLabel(mode)),
-      ],
-      onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
+    darkMode: SettingsRow(
+      icon: Icons.dark_mode_outlined,
+      title: 'Dark mode',
+      subtitle: 'Use the dark navy theme everywhere.',
+      toggled: darkMode,
+      onTap: () => context.read<ThemeModeCubit>().select(
+        darkMode ? ThemeMode.light : ThemeMode.dark,
+      ),
     ),
-    darkMode: phone
-        ? SettingsRow(
-            icon: Icons.dark_mode_outlined,
-            title: 'Dark mode',
-            subtitle: 'Use the dark navy theme everywhere.',
-            toggled: darkMode,
-            onTap: () => context.read<ThemeModeCubit>().select(
-              darkMode ? ThemeMode.light : ThemeMode.dark,
-            ),
-          )
-        : null,
     help: phone
         ? SettingsRow(
             icon: Icons.help_outline,
@@ -547,20 +526,14 @@ _SettingsRows _rowsFor(
       for (final kind in TelemetryKind.values)
         if (telemetryRowVisible(context, kind)) TelemetryConsentRow(kind: kind),
     ],
-    blocked: graphEnabled
+    blockedAndMuted: graphEnabled
         ? SettingsRow(
             icon: Icons.block_outlined,
-            title: 'Blocked accounts',
-            selected: isSelected(AppRouter.blockedAccountsPath),
+            title: 'Blocked & Muted Accounts',
+            selected:
+                isSelected(AppRouter.blockedAccountsPath) ||
+                isSelected(AppRouter.mutedAccountsPath),
             onTap: () => open(AppRouter.blockedAccountsPath),
-          )
-        : null,
-    muted: graphEnabled
-        ? SettingsRow(
-            icon: Icons.volume_off_outlined,
-            title: 'Muted accounts',
-            selected: isSelected(AppRouter.mutedAccountsPath),
-            onTap: () => open(AppRouter.mutedAccountsPath),
           )
         : null,
     messageSettings: privacy.whoCanMessage

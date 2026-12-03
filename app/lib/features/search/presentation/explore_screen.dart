@@ -72,7 +72,8 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends State<ExploreScreen> {
+class _ExploreScreenState extends State<ExploreScreen>
+    with TickerProviderStateMixin {
   /// The Media section's photos, one fetch per open (null while a flag it
   /// needs is off). Shared with the Media page by its route's `extra`.
   ExploreMediaCubit? _media;
@@ -88,6 +89,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   StreamSubscription<NearbyPlansState>? _nearbySub;
   bool _nearbyOff = false;
   late ExploreTab _tab = widget.initialTab ?? ExploreTab.forYou;
+  TabController? _tabController;
+  List<ExploreTab> _tabList = const [];
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _searchFocused = false;
 
   /// A link's hashtag not yet given to the Trending model (made lazily).
   late String? _pendingTag = widget.initialTag;
@@ -145,8 +150,61 @@ class _ExploreScreenState extends State<ExploreScreen> {
       isFeatureEnabled(context, kFeatureTrendingMedia) &&
       !(_trending?.mediaOff ?? false);
 
+  void _syncTabController(List<ExploreTab> tabs, ExploreTab activeTab) {
+    final same =
+        _tabController != null &&
+        _tabList.length == tabs.length &&
+        [for (var i = 0; i < tabs.length; i++) _tabList[i] == tabs[i]].every(
+          (e) => e,
+        );
+    final activeIdx = tabs.indexOf(activeTab).clamp(0, tabs.length - 1);
+    if (!same) {
+      _tabList = tabs;
+      _tabController
+        ?..removeListener(_onTabControllerChanged)
+        ..dispose();
+      _tabController = TabController(
+        length: tabs.length,
+        vsync: this,
+        initialIndex: activeIdx,
+      )..addListener(_onTabControllerChanged);
+      return;
+    }
+    if (_tabController != null &&
+        !_tabController!.indexIsChanging &&
+        _tabController!.index != activeIdx) {
+      _tabController!.animateTo(
+        activeIdx,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+    }
+  }
+
+  void _onTabControllerChanged() {
+    final controller = _tabController;
+    if (controller == null || controller.indexIsChanging) return;
+    final idx = controller.index;
+    if (idx < 0 || idx >= _tabList.length) return;
+    final next = _tabList[idx];
+    if (next == ExploreTab.communities) {
+      final prevIdx = _tabList.indexOf(_tab).clamp(0, _tabList.length - 1);
+      controller.animateTo(prevIdx, duration: Duration.zero);
+      context.push(AppRouter.communitiesPath);
+      return;
+    }
+    if (next != _tab) {
+      setState(() => _tab = next);
+    }
+  }
+
   @override
   void dispose() {
+    _searchFocusNode.dispose();
+    _tabController
+      ?..removeListener(_onTabControllerChanged)
+      ..dispose();
     _trending?.dispose();
     _media?.close();
     _nearbySub?.cancel();
@@ -188,7 +246,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ];
     final tab = resolveExploreTab(_tab, tabs);
     final showBar = tabs.length > 1;
-    final nearby = nearbyLink || tab == ExploreTab.forYou
+    if (showBar) {
+      _syncTabController(tabs, tab);
+    }
+    final tabController = showBar ? _tabController : null;
+    final nearby =
+        nearbyLink || tabs.contains(ExploreTab.forYou)
         ? _nearby ??= _makeNearby()
         : null;
     final locationOn = isFeatureEnabled(context, kFeatureLocation);
@@ -206,22 +269,49 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ? AppTabBar(
             tabs: [for (final t in tabs) AppTab(label: t.label)],
             selectedIndex: tabs.indexOf(tab),
+            controller: tabController,
             onChanged: (i) {
               final next = tabs[i];
               if (next == ExploreTab.communities) {
                 context.push(AppRouter.communitiesPath);
               } else {
+                tabController?.animateTo(
+                  i,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : null,
+                );
                 setState(() => _tab = next);
               }
             },
             autoWidth: !showForYou,
-            style: showForYou
-                ? AppTabBarStyle.zExplore
-                : AppTabBarStyle.classic,
+            style: AppTabBarStyle.zExplore,
             semanticLabel: 'Explore',
           )
         : null;
-    const searchField = AppSearchField();
+    final searchField = AppSearchField(
+      focusNode: _searchFocusNode,
+      onFocusChanged: (focused) {
+        if (_searchFocused != focused && mounted) {
+          setState(() => _searchFocused = focused);
+        }
+      },
+    );
+    final collapseChrome = phone && _searchFocused;
+    final headerActions = collapseChrome
+        ? [
+            TextButton(
+              key: const ValueKey('explore-search-cancel'),
+              onPressed: _searchFocusNode.unfocus,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
+              ),
+              child: const Text('Cancel'),
+            ),
+          ]
+        : actions;
     final header = [
       if (showForYou)
         ExplorePhoneHeader(tabs: tabBar!, onSettings: openSettings)
@@ -229,9 +319,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         AppTopBar.sliver(
           titleWidget: searchField,
           titleWidgetHeight: searchFieldHeightFor(scaler),
-          actions: actions,
+          showAccountAvatar: !collapseChrome,
+          actions: headerActions,
         ),
-        if (tabBar != null) AppPinnedTabBarSliver(child: tabBar),
+        if (tabBar != null)
+          AppPinnedTabBarSliver(style: AppTabBarStyle.zExplore, child: tabBar),
       ],
     ];
     if (nearbyLink && nearby != null) {
@@ -251,73 +343,96 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ),
       );
     }
-    if (tab == ExploreTab.forYou) {
-      return Scaffold(
-        body: _ClosesSuggestionsOnScroll(
-          child: CustomScrollView(
-            slivers: [
-              ...header,
-              if (nearby != null)
-                ExploreNearbySection(cubit: nearby, preview: true),
-              if (trends) const ExploreTrendsSection(forYou: true),
-              if (isFollowSuggestionsEnabled(context))
-                const ExplorePeopleSection(forYou: true),
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-              const ShellBottomInsetSliver(),
-            ],
+    Widget buildPageFor(ExploreTab pageTab, {required bool includeHeader}) {
+      if (pageTab == ExploreTab.communities) {
+        return const SizedBox.shrink();
+      }
+      if (pageTab == ExploreTab.forYou) {
+        return CustomScrollView(
+          key: const PageStorageKey('explore-for-you'),
+          slivers: [
+            if (includeHeader) ...header,
+            if (nearby != null)
+              ExploreNearbySection(cubit: nearby, preview: true),
+            if (trends) const ExploreTrendsSection(forYou: true),
+            if (isFollowSuggestionsEnabled(context))
+              const ExplorePeopleSection(forYou: true),
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            const ShellBottomInsetSliver(),
+          ],
+        );
+      }
+      if (newTrending) {
+        final model = _trending ??= TrendingSectionsModel(
+          repository: context.read<SearchRepository>(),
+          initialTag: _pendingTag,
+        )..addListener(_onTrending);
+        _pendingTag = null;
+        return ExploreTrendingBody(
+          key: ValueKey('explore-${pageTab.name}'),
+          model: model,
+          topBar: includeHeader ? header[0] : null,
+          topBarBox: AppTopBar.of(
+            context,
+            titleWidget: searchField,
+            titleWidgetHeight: searchFieldHeightFor(scaler),
+            actions: actions,
           ),
-        ),
+          exploreTabBar: includeHeader && !showForYou ? tabBar : null,
+          pinnedTopBarHeight: includeHeader && showForYou
+              ? ExplorePhoneHeader.heightOf(context) +
+                    MediaQuery.paddingOf(context).top
+              : 0,
+          trendsOn: trends,
+          postsOn: postsOn && pageTab != ExploreTab.media,
+          mediaOn: trendingMediaOn && pageTab != ExploreTab.latest,
+        );
+      }
+      Widget scroll = CustomScrollView(
+        key: ValueKey('explore-legacy-${pageTab.name}'),
+        slivers: [
+          if (includeHeader) ...header,
+          if (trends) const ExploreTrendsSection(),
+          if (media != null) ExploreMediaSection(cubit: media),
+          // Inline below desktop; from 1200 dp the shell's side column carries
+          // the same suggestions ("You might like"), so one card, one place.
+          // The sliver itself stays, so the list keeps its shape across 1200.
+          SliverToBoxAdapter(
+            child: MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet
+                ? const SizedBox.shrink()
+                : const WhoToFollowCard(margin: EdgeInsets.all(AppSpacing.md)),
+          ),
+          const ShellBottomInsetSliver(),
+        ],
       );
+      if (media != null) {
+        scroll = ExploreMediaStarter(cubit: media, child: scroll);
+      }
+      return scroll;
     }
-    if (newTrending) {
-      final model = _trending ??= TrendingSectionsModel(
-        repository: context.read<SearchRepository>(),
-        initialTag: _pendingTag,
-      )..addListener(_onTrending);
-      _pendingTag = null;
+
+    if (showBar && tabController != null) {
       return Scaffold(
         body: _ClosesSuggestionsOnScroll(
-          child: ExploreTrendingBody(
-            model: model,
-            topBar: header[0],
-            topBarBox: AppTopBar.of(
-              context,
-              titleWidget: searchField,
-              titleWidgetHeight: searchFieldHeightFor(scaler),
-              actions: actions,
+          child: NestedScrollView(
+            floatHeaderSlivers: true,
+            headerSliverBuilder: (context, _) => header,
+            body: TabBarView(
+              controller: tabController,
+              children: [
+                for (final t in tabs)
+                  buildPageFor(t, includeHeader: false),
+              ],
             ),
-            exploreTabBar: showForYou ? null : tabBar,
-            pinnedTopBarHeight: showForYou
-                ? ExplorePhoneHeader.heightOf(context) +
-                      MediaQuery.paddingOf(context).top
-                : 0,
-            trendsOn: trends,
-            postsOn: postsOn && tab != ExploreTab.media,
-            mediaOn: trendingMediaOn && tab != ExploreTab.latest,
           ),
         ),
       );
     }
-    Widget scroll = CustomScrollView(
-      slivers: [
-        ...header,
-        if (trends) const ExploreTrendsSection(),
-        if (media != null) ExploreMediaSection(cubit: media),
-        // Inline below desktop; from 1200 dp the shell's side column carries
-        // the same suggestions ("You might like"), so one card, one place.
-        // The sliver itself stays, so the list keeps its shape across 1200.
-        SliverToBoxAdapter(
-          child: MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet
-              ? const SizedBox.shrink()
-              : const WhoToFollowCard(margin: EdgeInsets.all(AppSpacing.md)),
-        ),
-        const ShellBottomInsetSliver(),
-      ],
+    return Scaffold(
+      body: _ClosesSuggestionsOnScroll(
+        child: buildPageFor(tab, includeHeader: true),
+      ),
     );
-    if (media != null) {
-      scroll = ExploreMediaStarter(cubit: media, child: scroll);
-    }
-    return Scaffold(body: _ClosesSuggestionsOnScroll(child: scroll));
   }
 }
 

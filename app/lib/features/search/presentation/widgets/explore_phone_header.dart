@@ -33,7 +33,8 @@ class ExplorePhoneHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
     return SliverAppBar(
-      pinned: true,
+      floating: true,
+      snap: true,
       automaticallyImplyLeading: false,
       excludeHeaderSemantics: true,
       toolbarHeight: heightOf(context),
@@ -47,41 +48,136 @@ class ExplorePhoneHeader extends StatelessWidget {
           children: [
             SizedBox(
               height: _rowHeight(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 10, 0),
-                child: Row(
-                  children: [
-                    if (AppShellScope.maybeOf(context) != null) ...[
-                      const AppAvatarButton(size: 40, monogram: 'D0'),
-                      const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: SizedBox(
-                        height: _searchHeight(context),
-                        child: const AppSearchField(
-                          hintText: 'Search Dzeroth',
-                          phoneExplore: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Explore settings',
-                      onPressed: onSettings,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 48,
-                        height: 48,
-                      ),
-                      icon: const DzIcon(DzIcons.sliders, size: 20),
-                    ),
-                  ],
-                ),
+              child: _ExploreSearchRow(
+                searchHeight: _searchHeight(context),
+                onSettings: onSettings,
               ),
             ),
             tabs,
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ExploreSearchRow extends StatefulWidget {
+  const _ExploreSearchRow({
+    required this.searchHeight,
+    required this.onSettings,
+  });
+
+  final double searchHeight;
+  final VoidCallback onSettings;
+
+  @override
+  State<_ExploreSearchRow> createState() => _ExploreSearchRowState();
+}
+
+class _ExploreSearchRowState extends State<_ExploreSearchRow> {
+  static const _duration = Duration(milliseconds: 220);
+
+  final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChanged(bool focused) {
+    if (_focused == focused) return;
+    setState(() => _focused = focused);
+  }
+
+  void _cancel() {
+    _focusNode.unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = reduce ? Duration.zero : _duration;
+    final hasShell = AppShellScope.maybeOf(context) != null;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        _focused ? 12 : 8,
+        8,
+        _focused ? 12 : 10,
+        0,
+      ),
+      child: Row(
+        children: [
+          if (hasShell)
+            AnimatedSize(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                duration: duration,
+                opacity: _focused ? 0 : 1,
+                child: _focused
+                    ? const SizedBox.shrink()
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppAvatarButton(size: 40, monogram: 'D0'),
+                          SizedBox(width: 6),
+                        ],
+                      ),
+              ),
+            ),
+          Expanded(
+            child: SizedBox(
+              height: widget.searchHeight,
+              child: AppSearchField(
+                hintText: 'Search Dzeroth',
+                phoneExplore: true,
+                focusNode: _focusNode,
+                onFocusChanged: _onFocusChanged,
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: AnimatedSwitcher(
+              duration: duration,
+              child: _focused
+                  ? Padding(
+                      key: const ValueKey('explore-search-cancel'),
+                      padding: const EdgeInsetsDirectional.only(start: 6),
+                      child: TextButton(
+                        onPressed: _cancel,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          foregroundColor: theme.colorScheme.onSurface,
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    )
+                  : Row(
+                      key: const ValueKey('explore-settings-action'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Explore settings',
+                          onPressed: widget.onSettings,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          icon: const DzIcon(DzIcons.sliders, size: 20),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

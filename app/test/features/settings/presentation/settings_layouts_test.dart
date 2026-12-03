@@ -2,6 +2,7 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
+import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,11 +22,17 @@ const _categoryList = [
   'Sign out',
 ];
 
-const _privacyRows = [
-  'Protect your posts',
-  'Blocked accounts',
-  'Muted accounts',
-];
+const _privacyRows = ['Protect your posts', 'Blocked & Muted Accounts'];
+
+class _MemoryTextSize implements TextSizeStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+}
 
 Finder _searchField(Finder scope) =>
     find.descendant(of: scope, matching: find.byType(TextField));
@@ -116,13 +123,16 @@ void main() {
     testWidgets('the pills of the choice rows are laid out in a Wrap', (
       tester,
     ) async {
+      // Dark mode is a switch now; Text size is the App card's choice row.
+      final textSize = TextSizeCubit(_MemoryTextSize());
+      addTearDown(textSize.close);
       final rig = SettingsTabletRig();
-      await rig.pump(tester, width: 390, height: 2600);
+      await rig.pump(tester, width: 390, height: 2600, textSize: textSize);
 
       expect(tester.takeException(), isNull);
       expect(
         find.descendant(
-          of: find.byType(SettingsChoiceRow<ThemeMode>),
+          of: find.byType(SettingsChoiceRow<AppTextSize>),
           matching: find.byType(Wrap),
         ),
         findsAtLeastNWidgets(1),
@@ -247,7 +257,7 @@ void main() {
         tester,
         find.descendant(
           of: find.byType(SettingsDesktopDetail),
-          matching: find.text('Blocked accounts'),
+          matching: find.text('Blocked & Muted Accounts'),
         ),
       );
 
@@ -277,7 +287,7 @@ void main() {
       ]);
     });
 
-    testWidgets('the Appearance choices sit with their heading in the '
+    testWidgets('the Dark mode switch sits with its heading in the '
         'detail', (tester) async {
       final rig = SettingsTabletRig();
       await rig.pump(
@@ -291,10 +301,15 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SettingsDesktopDetail),
-          matching: find.byType(SettingsChoiceRow<ThemeMode>),
+          matching: find.widgetWithText(SettingsRow, 'Dark mode'),
         ),
         findsOneWidget,
       );
+      final row = find.descendant(
+        of: find.byType(SettingsDesktopDetail),
+        matching: find.widgetWithText(SettingsRow, 'Dark mode'),
+      );
+      expect(tester.widget<SettingsRow>(row).toggled, isNotNull);
     });
   });
 
@@ -308,20 +323,23 @@ void main() {
           ? find.byType(SettingsScreen)
           : findCategoriesPane();
 
-      testWidgets('$name: "muted" lists Muted accounts under Privacy & '
-          'safety and opens that category', (tester) async {
+      testWidgets('$name: "muted" lists Blocked & Muted Accounts under '
+          'Privacy & safety and opens that category', (tester) async {
         final rig = SettingsTabletRig();
         await rig.pump(tester, width: width, height: 1600);
 
         await _type(tester, _searchField(list), 'muted');
 
-        expect(settingsRowTitles(tester, list), ['Muted accounts']);
+        expect(settingsRowTitles(tester, list), ['Blocked & Muted Accounts']);
         expect(
           tester
               .widget<SettingsRow>(
                 find.descendant(
                   of: list,
-                  matching: find.widgetWithText(SettingsRow, 'Muted accounts'),
+                  matching: find.widgetWithText(
+                    SettingsRow,
+                    'Blocked & Muted Accounts',
+                  ),
                 ),
               )
               .subtitle,
@@ -335,7 +353,10 @@ void main() {
 
         await _tap(
           tester,
-          find.descendant(of: list, matching: find.text('Muted accounts')),
+          find.descendant(
+            of: list,
+            matching: find.text('Blocked & Muted Accounts'),
+          ),
         );
 
         expect(rig.uri.toString(), '/settings?c=privacy');

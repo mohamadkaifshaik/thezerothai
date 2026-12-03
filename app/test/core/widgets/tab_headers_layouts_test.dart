@@ -249,7 +249,10 @@ void main() {
 
   /// The screen's app bar (the one inside the page, not the shell's).
   Finder bar() => find.byType(AppBar);
-  const pinnedPhoneTabs = {_Tab.plans, _Tab.notifications, _Tab.messages};
+
+  /// Phone screens whose header is the design's [AppTopBar], carried by a
+  /// floating, snapping SliverAppBar (it hides on scroll like the others).
+  const topBarPhoneTabs = {_Tab.plans, _Tab.notifications, _Tab.messages};
 
   for (final brightness in Brightness.values) {
     for (final MapEntry(key: device, value: size) in _sizes.entries) {
@@ -265,10 +268,16 @@ void main() {
           final referenceHome = phone && tab == _Tab.home;
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
-          if (phone && pinnedPhoneTabs.contains(tab)) {
+          if (phone && topBarPhoneTabs.contains(tab)) {
             final header = find.byType(AppTopBar);
             expect(header, findsOneWidget);
-            expect(bar(), findsNothing);
+            // One bar: the floating sliver that carries the AppTopBar.
+            expect(bar(), findsOneWidget);
+            expect(find.byType(SliverAppBar), findsOneWidget);
+            expect(
+              find.descendant(of: bar(), matching: header),
+              findsOneWidget,
+            );
             expect(
               find.descendant(of: header, matching: find.text(tab.label)),
               findsOneWidget,
@@ -289,7 +298,8 @@ void main() {
               );
               final tabs = tester.getRect(find.byType(AppTabBar));
               expect(tabs.top, rect.bottom);
-              expect(tabs.height, 47);
+              // The Dz row's 48 dp target, plus its hairline.
+              expect(tabs.height, 49);
             }
             continue;
           }
@@ -450,38 +460,10 @@ void main() {
     }
   }
 
-  for (final tab in pinnedPhoneTabs) {
-    testWidgets('${tab.label}: the phone header stays visible on scroll', (
-      tester,
-    ) async {
-      await open(tester, tab, const Size(390, 520));
-      final header = find.byType(AppTopBar);
-      final before = tester.getRect(header);
-      final scrollable = find
-          .descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.drag(scrollable, const Offset(0, -400));
-      await tester.pumpAndSettle();
-      expect(tester.getRect(header), before);
-      expect(
-        find
-            .descendant(of: header, matching: find.text(tab.label))
-            .hitTestable(),
-        findsOneWidget,
-      );
-      if (tab == _Tab.notifications) {
-        expect(tester.getRect(find.byType(AppTabBar)).top, before.bottom);
-      }
-    });
-  }
-
   // Hide on scroll down, back on scroll up: the floating, snapping bar. A
   // short window so every screen's content scrolls.
+  // Plans, Notifications and Messages too: their phone header floats now.
   for (final tab in _Tab.values) {
-    if (pinnedPhoneTabs.contains(tab)) continue;
     testWidgets('${tab.label}: the header hides on scroll down and returns on '
         'scroll up', (tester) async {
       await open(tester, tab, const Size(390, 520));
@@ -506,6 +488,9 @@ void main() {
       final tabBar = find.byType(AppTabBar);
       if (tab == _Tab.home) {
         expect(find.text('Following').hitTestable(), findsNothing);
+      } else if (tab == _Tab.notifications) {
+        // Its tabs ride in the phone header: they hide with it.
+        expect(tabBar.hitTestable(), findsNothing);
       } else if (tabBar.evaluate().isNotEmpty) {
         expect(tester.getRect(tabBar.first).top, closeTo(0, 0.5));
       }
@@ -516,8 +501,12 @@ void main() {
         greaterThanOrEqualTo(shown.top - 0.5),
         reason: 'back after scrolling up (snap)',
       );
-      if (tab == _Tab.home) {
-        expect(find.text('Following').hitTestable(), findsOneWidget);
+      if (tab == _Tab.home || tab == _Tab.notifications) {
+        if (tab == _Tab.home) {
+          expect(find.text('Following').hitTestable(), findsOneWidget);
+        }
+        // The tabs are the returned header's last row.
+        expect(tabBar.first.hitTestable(), findsOneWidget);
         expect(
           tester.getRect(tabBar.first).bottom,
           closeTo(tester.getRect(bar()).bottom, 0.5),

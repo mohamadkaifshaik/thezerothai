@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,24 +66,38 @@ void main() {
       // A dialog over the page, not a bottom sheet.
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.byType(PhotoEditorView), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
-      expect(find.text('Rotate'), findsOneWidget);
-      await tester.ensureVisible(find.byType(TextField));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
+      expect(find.text('Edit image'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
       final dialog = tester.getRect(find.byType(PhotoEditorView));
       expect(dialog.bottom, lessThanOrEqualTo(h));
       expect(dialog.right, lessThanOrEqualTo(w));
 
-      // The controls scroll; the user scrolls to the chip.
-      await tester.ensureVisible(find.text('Square'));
-      await tester.pump();
-      await tester.tap(find.text('Square'));
-      await tester.pump();
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(closed, isTrue);
-      expect(result!.edit.hasCrop, isTrue);
+      expect(result!.edit, PhotoEdit.none);
     });
   }
+
+  testWidgets('More opens as a dialog and its items work', (tester) async {
+    await open(tester, width: 834, height: 1194);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BottomSheet), findsNothing);
+    for (final label in [
+      'Redact',
+      'Enhance Image',
+      'Show all filters',
+      'Write alt text',
+      'Add photo',
+      'Collage',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    await tester.tap(find.text('Enhance Image'));
+    await tester.pumpAndSettle();
+    expect(find.text('Auto-enhance'), findsOneWidget);
+    expect(find.byType(PhotoEditorView), findsOneWidget);
+  });
 }

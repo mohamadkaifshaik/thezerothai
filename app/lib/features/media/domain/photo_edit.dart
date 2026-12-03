@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'edit_layer.dart';
 import 'image_size_plan.dart';
 import 'photo_look.dart';
 
@@ -23,10 +24,13 @@ class PhotoEdit {
     this.top = 0,
     this.right = 1,
     this.bottom = 1,
-    this.filter = PhotoFilter.original,
+    this.filter = PhotoFilter.none,
     this.enhance = false,
     this.stickers = const [],
     this.markup,
+    this.layers = const [],
+    this.redactStyle = RedactStyle.blur,
+    this.filterIntensity = 1,
   }) : assert(quarterTurns >= 0 && quarterTurns < 4);
 
   static const PhotoEdit none = PhotoEdit();
@@ -42,10 +46,21 @@ class PhotoEdit {
   final List<PhotoSticker> stickers;
   final PhotoMarkup? markup;
 
+  /// What the editor keeps editable. The processors never read these; on Next
+  /// they are flattened into [markup].
+  final List<EditLayer> layers;
+
+  /// How the [RedactBox] layers are drawn.
+  final RedactStyle redactStyle;
+
+  /// How strongly [filter] applies, 0..1 (see [PhotoFilter.matrix]).
+  /// [withLook] keeps it in range and makes NaN 1.
+  final double filterIntensity;
+
   int get markupRotation => (quarterTurns - (markup?.quarterTurns ?? 0)) % 4;
 
   bool get hasLook =>
-      filter != PhotoFilter.original ||
+      filter != PhotoFilter.none ||
       enhance ||
       stickers.isNotEmpty ||
       markup != null;
@@ -66,6 +81,9 @@ class PhotoEdit {
     PhotoMarkup? markup,
     bool clearMarkup = false,
     CropFractions? box,
+    List<EditLayer>? layers,
+    RedactStyle? redactStyle,
+    double? filterIntensity,
   }) => PhotoEdit(
     quarterTurns: quarterTurns,
     left: (box ?? this.box).left,
@@ -76,26 +94,44 @@ class PhotoEdit {
     enhance: enhance ?? this.enhance,
     stickers: stickers == null ? this.stickers : List.unmodifiable(stickers),
     markup: clearMarkup ? null : markup ?? this.markup,
+    layers: layers == null ? this.layers : List.unmodifiable(layers),
+    redactStyle: redactStyle ?? this.redactStyle,
+    filterIntensity: filterIntensity == null
+        ? this.filterIntensity
+        : _normalIntensity(filterIntensity),
   );
 
-  /// One more clockwise turn; the crop starts over (it was drawn on the
-  /// previous orientation).
-  PhotoEdit rotated() => PhotoEdit(
-    quarterTurns: (quarterTurns + 1) % 4,
-    filter: filter,
-    enhance: enhance,
-    markup: markup,
-    stickers: List.unmodifiable([
-      for (final s in stickers)
-        (
-          shape: s.shape,
-          x: 1 - s.y,
-          y: s.x,
-          size: s.size,
-          angle: s.angle + math.pi / 2,
-        ),
-    ]),
-  );
+  static double _normalIntensity(double v) => v.isNaN ? 1 : v.clamp(0.0, 1.0);
+
+  /// One anticlockwise turn (X's rotate button); the crop starts over (it was
+  /// drawn on the previous orientation). Stickers and layers move with the
+  /// photo.
+  ///
+  /// With a [CollageLayer] in [layers] this is a no-op and returns `this`:
+  /// the layers are then laid out by collage cell, and turning them over the
+  /// whole canvas while the cells are laid out again would move every
+  /// redaction off what it hides. Crop mode disables Rotate in that case.
+  PhotoEdit rotatedLeft() => layers.any((l) => l is CollageLayer)
+      ? this
+      : PhotoEdit(
+          quarterTurns: (quarterTurns + 3) % 4,
+          filter: filter,
+          enhance: enhance,
+          markup: markup,
+          redactStyle: redactStyle,
+          filterIntensity: filterIntensity,
+          layers: List.unmodifiable([for (final l in layers) l.rotatedLeft()]),
+          stickers: List.unmodifiable([
+            for (final s in stickers)
+              (
+                shape: s.shape,
+                x: s.y,
+                y: 1 - s.x,
+                size: s.size,
+                angle: s.angle - math.pi / 2,
+              ),
+          ]),
+        );
 
   @override
   bool operator ==(Object other) =>
@@ -108,7 +144,10 @@ class PhotoEdit {
       other.filter == filter &&
       other.enhance == enhance &&
       other.markup == markup &&
-      listEquals(other.stickers, stickers);
+      other.redactStyle == redactStyle &&
+      other.filterIntensity == filterIntensity &&
+      listEquals(other.stickers, stickers) &&
+      listEquals(other.layers, layers);
 
   @override
   int get hashCode => Object.hash(
@@ -121,6 +160,9 @@ class PhotoEdit {
     enhance,
     markup,
     Object.hashAll(stickers),
+    redactStyle,
+    filterIntensity,
+    Object.hashAll(layers),
   );
 }
 
@@ -145,13 +187,11 @@ CropRect editCropRect(PhotoEdit edit, int width, int height) {
   return (x: x, y: y, width: x2 - x, height: y2 - y);
 }
 
-/// The aspect choices of the editor.
+/// The aspect choices of the editor, as X offers them.
 enum CropPreset {
   original('Original', null),
-  square('Square', 1),
-  fourFive('4:5', 4 / 5),
-  nineSixteen('9:16', 9 / 16),
-  sixteenNine('16:9', 16 / 9);
+  wide('Wide', 16 / 9),
+  square('Square', 1);
 
   const CropPreset(this.label, this.ratio);
   final String label;
@@ -287,4 +327,79 @@ CropFractions dragHandle(
     right: left + w,
     bottom: top + h,
   ));
+}
+
+/// Which side of the crop box an edge handle drags.
+enum CropEdge { left, top, right, bottom }
+
+/// [box] with [edge] dragged by [delta] fractions along its axis; the
+/// opposite edge stays put and the side stops [kMinCropSide] from it.
+///
+/// Without [ratio] only that edge moves. With [ratio] (the box's pixel width /
+/// height on a photo of [photoAspect]) the perpendicular side follows to keep
+/// the shape, growing or shrinking about the box's centre and shifted to stay
+/// inside the photo; where it cannot fit, the dragged side is held back.
+CropFractions dragEdge(
+  CropFractions box,
+  CropEdge edge,
+  double delta, {
+  double? ratio,
+  double photoAspect = 1,
+}) {
+  final horizontal = edge == CropEdge.left || edge == CropEdge.right;
+  final movesStart = edge == CropEdge.left || edge == CropEdge.top;
+  final start = horizontal ? box.left : box.top;
+  final end = horizontal ? box.right : box.bottom;
+  // The dragged edge, never closer than kMinCropSide to the fixed one.
+  final double moved = movesStart
+      ? (start + delta).clamp(0.0, math.max(0.0, end - kMinCropSide))
+      : (end + delta).clamp(math.min(1.0, start + kMinCropSide), 1.0);
+  if (ratio == null) {
+    return horizontal
+        ? (
+            left: movesStart ? moved : box.left,
+            top: box.top,
+            right: movesStart ? box.right : moved,
+            bottom: box.bottom,
+          )
+        : (
+            left: box.left,
+            top: movesStart ? moved : box.top,
+            right: box.right,
+            bottom: movesStart ? box.bottom : moved,
+          );
+  }
+  // Fractions: w * photoAspect / h = ratio, so across = along * k.
+  final k = horizontal ? photoAspect / ratio : ratio / photoAspect;
+  final maxAlong = movesStart ? end : 1 - start;
+  final lo = math.max(kMinCropSide, kMinCropSide / k);
+  final hi = math.min(maxAlong, 1 / k);
+  final double along = (movesStart ? end - moved : moved - start).clamp(
+    lo,
+    math.max(lo, hi),
+  );
+  final across = along * k;
+  final centre = horizontal
+      ? (box.top + box.bottom) / 2
+      : (box.left + box.right) / 2;
+  final double acrossStart = (centre - across / 2).clamp(
+    0.0,
+    math.max(0.0, 1 - across),
+  );
+  final alongStart = movesStart ? end - along : start;
+  return normalizeCrop(
+    horizontal
+        ? (
+            left: alongStart,
+            top: acrossStart,
+            right: alongStart + along,
+            bottom: acrossStart + across,
+          )
+        : (
+            left: acrossStart,
+            top: alongStart,
+            right: acrossStart + across,
+            bottom: alongStart + along,
+          ),
+  );
 }

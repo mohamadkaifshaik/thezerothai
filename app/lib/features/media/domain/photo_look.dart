@@ -1,23 +1,54 @@
 import 'dart:math' as math;
 
+/// X's filter set, in X's order. Each filter is a saturation and contrast
+/// (1 is neutral) plus colour offsets (0 is neutral): warmth pushes red up and
+/// blue down, tint pushes green, exposure lifts all three.
 enum PhotoFilter {
-  original('Original', 1, 1, 0),
-  vivid('Vibrance', 1.35, 1.09, 0),
+  none('None', 1, 1, 0),
+  vibrance('Vibrance', 1.35, 1.09, 0),
   warm('Warm', 1.12, 1.02, 13),
   cool('Cool', 1.05, 1.03, -13),
   sepia('Sepia', 0.23, 0.95, 27),
-  mono('Mono', 0, 1.15, 0);
+  noir('Noir', 0, 1.45, 0, exposure: -10),
+  bw('B&W', 0, 1.15, 0),
+  antique('Antique', 0.55, 0.9, 18, tint: 4, exposure: 6),
+  exposure('Exposure', 1.05, 1, 0, exposure: 28),
+  retro('Retro', 0.8, 0.88, 10, tint: -6, exposure: 8),
+  xPro('X-Pro', 1.25, 1.22, 8, tint: 4),
+  raven('Raven', 0.35, 1.2, -6, exposure: -14),
+  goldenHour('Golden Hour', 1.15, 1.04, 24, tint: 8, exposure: 6),
+  lapis('Lapis', 1, 0.98, -20, tint: 10, exposure: 8),
+  vail('Vail', 0.85, 0.9, -6, tint: 2, exposure: 14);
 
-  const PhotoFilter(this.label, this.saturation, this.contrast, this.warmth);
+  const PhotoFilter(
+    this.label,
+    this.saturation,
+    this.contrast,
+    this.warmth, {
+    this.tint = 0,
+    double exposure = 0,
+  }) : exposureOffset = exposure;
 
   final String label;
   final double saturation;
   final double contrast;
   final double warmth;
+  final double tint;
 
-  List<double> matrix(bool enhance) {
-    final s = saturation * (enhance ? 1.18 : 1);
-    final c = contrast * (enhance ? 1.08 : 1);
+  /// The constructor's `exposure`; the enum value [PhotoFilter.exposure]
+  /// already owns that name.
+  final double exposureOffset;
+
+  /// The colour matrix for this filter at [intensity] (clamped to 0..1, where
+  /// 0 is no filter; NaN counts as 1), with the enhance boost on top when
+  /// [enhance] is set.
+  List<double> matrix(bool enhance, {double intensity = 1}) {
+    final t = intensity.isNaN ? 1.0 : intensity.clamp(0.0, 1.0);
+    // `p * t + neutral * (1 - t)` gives exactly `p` at t = 1.
+    final s = (saturation * t + (1 - t)) * (enhance ? 1.18 : 1);
+    final c = (contrast * t + (1 - t)) * (enhance ? 1.08 : 1);
+    final w = warmth * t;
+    final e = exposureOffset * t;
     final r = 0.2126 * (1 - s) * c;
     final g = 0.7152 * (1 - s) * c;
     final b = 0.0722 * (1 - s) * c;
@@ -27,17 +58,17 @@ enum PhotoFilter {
       g,
       b,
       0,
-      offset + warmth,
+      offset + w + e,
       r,
       g + s * c,
       b,
       0,
-      offset,
+      offset + tint * t + e,
       r,
       g,
       b + s * c,
       0,
-      offset - warmth,
+      offset - w + e,
       0,
       0,
       0,

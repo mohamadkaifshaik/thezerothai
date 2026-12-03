@@ -7,6 +7,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
+import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../data/graph_repository.dart';
@@ -175,33 +176,29 @@ class _GraphListScreenState extends State<GraphListScreen> {
   }
 }
 
-/// The Followers / Following switch. The selected tab is told apart by more
-/// than colour: a bold label and the themed underline (the tab itself is
-/// announced as selected).
+/// The Followers / Following switch, using the unified [AppTabBar] teal
+/// sliding indicator driven by the enclosing [DefaultTabController].
 class _GraphTabBar extends StatelessWidget {
   const _GraphTabBar();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return TabBar(
+    final controller = DefaultTabController.of(context);
+    return AppTabBar(
+      style: AppTabBarStyle.zNotifications,
+      controller: controller,
+      semanticLabel: 'Followers and following',
+      selectedIndex: controller.index,
+      onChanged: (index) => controller.animateTo(
+        index,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      ),
       tabs: const [
-        Tab(text: 'Followers'),
-        Tab(text: 'Following'),
+        AppTab(label: 'Followers'),
+        AppTab(label: 'Following'),
       ],
-      labelColor: theme.colorScheme.onSurface,
-      unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-      labelStyle: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-      unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
-      // The indicator (colour and 4dp weight) comes from `TabBarThemeData`:
-      // its `indicator` overrides `indicatorColor` / `indicatorWeight`.
-      indicatorSize: TabBarIndicatorSize.tab,
-      dividerColor: theme.colorScheme.outlineVariant,
-      dividerHeight: 1,
     );
   }
 }

@@ -61,6 +61,7 @@ class MaterialSheetOptions {
     this.useSafeArea = false,
     this.useRootNavigator = true,
     this.constraints,
+    this.backgroundColor,
   });
 
   final bool? showDragHandle;
@@ -68,6 +69,9 @@ class MaterialSheetOptions {
   final bool useSafeArea;
   final bool useRootNavigator;
   final BoxConstraints? constraints;
+
+  /// The sheet's colour; null keeps the theme's.
+  final Color? backgroundColor;
 }
 
 /// Shows [builder] as a bottom sheet, or (with [anchor] and [menuFromWidth])
@@ -148,6 +152,7 @@ Future<T?> showAppSheet<T>({
       useSafeArea: material.useSafeArea,
       useRootNavigator: material.useRootNavigator,
       constraints: material.constraints,
+      backgroundColor: material.backgroundColor,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       builder: builder,

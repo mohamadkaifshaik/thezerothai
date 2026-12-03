@@ -398,7 +398,7 @@ void main() {
         );
         final titles = _titles(tester);
         final i = titles.indexOf(kMessageSettingsTitle);
-        expect(i, greaterThan(titles.indexOf('Muted accounts')));
+        expect(i, greaterThan(titles.indexOf('Blocked & Muted Accounts')));
         expect(titles[i + 1], kReadReceiptsTitle);
         expect(
           tester.widget<SettingsRow>(_row(kMessageSettingsTitle)).subtitle,
@@ -648,7 +648,7 @@ void main() {
 
   group('F7 text size', () {
     for (final width in _allWidths) {
-      testWidgets('next to Appearance at ${width.toInt()}, applies at once', (
+      testWidgets('next to Dark mode at ${width.toInt()}, applies at once', (
         tester,
       ) async {
         final store = _MemoryTextSize();
@@ -663,7 +663,11 @@ void main() {
           textSize: cubit,
         );
         final titles = _titles(tester);
-        expect(titles.indexOf('Text size'), titles.indexOf('Appearance') + 1);
+        // Phones put Help & feedback between them (the App card).
+        expect(
+          titles.indexOf('Text size'),
+          titles.indexOf('Dark mode') + (width < 600 ? 2 : 1),
+        );
         await _tap(tester, find.widgetWithText(AppFilterPill, '130%'));
         expect(cubit.state, AppTextSize.larger);
         expect(store.value, 'larger');
@@ -682,7 +686,7 @@ void main() {
       await rig.pump(tester, width: 1024, textSize: cubit);
       expect(
         tester.widget<SettingsRow>(inCategoriesPane(_row('Display'))).subtitle,
-        'Appearance, text size',
+        'Dark mode, text size',
       );
     });
   });

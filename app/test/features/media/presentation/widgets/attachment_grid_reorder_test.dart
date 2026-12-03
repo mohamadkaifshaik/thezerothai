@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/data/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
@@ -21,6 +23,7 @@ void main() {
   late AttachmentsCubit cubit;
 
   setUp(() {
+    stubPhotoGallery();
     picker = FakeImagePicker();
     processor = FakeImageProcessor();
     cubit = AttachmentsCubit(
@@ -43,8 +46,10 @@ void main() {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    picker.next = [for (final t in tags) imageBytes(t)];
-    await tester.runAsync(cubit.pick);
+    // Added, not picked: a single pick would open the editor by itself.
+    await tester.runAsync(
+      () => cubit.addImages([for (final t in tags) imageBytes(t)]),
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(brightness: Brightness.light),
@@ -172,7 +177,7 @@ void main() {
     expect(order(), ['a', 'b', 'c']);
   });
 
-  testWidgets('tapping the picture opens the editor; Done applies it', (
+  testWidgets('tapping the picture opens the editor; Next closes it', (
     tester,
   ) async {
     await host(tester, ['a']);
@@ -181,25 +186,44 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(PhotoEditorView), findsOneWidget);
-    expect(find.text('Edit photo'), findsOneWidget);
+    expect(find.text('Edit image'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'a sunset');
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PhotoEditorView), findsNothing);
-    expect(cubit.state.items.single.altText, 'a sunset');
   });
 
-  testWidgets('Cancel changes nothing', (tester) async {
+  testWidgets('two quick taps open the editor once', (tester) async {
+    // The tile asks whether the gallery is available before it opens the
+    // editor; held, so the second tap comes while the first is still asking.
+    final answer = Completer<void>();
+    stubPhotoGallery(hold: answer.future);
+    await host(tester, ['a']);
+    final picture =
+        tester.getTopLeft(find.byType(AttachmentTile)) + const Offset(56, 30);
+    await tester.tapAt(picture);
+    await tester.tapAt(picture);
+    answer.complete();
+    await tester.pumpAndSettle();
+    // Counting offstage too: a second editor would hide the first.
+    final editors = find.byType(PhotoEditorView, skipOffstage: false);
+    expect(editors, findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(editors, findsNothing);
+  });
+
+  testWidgets('✕ closes the editor and changes nothing', (tester) async {
     await host(tester, ['a']);
     await tester.tapAt(
       tester.getTopLeft(find.byType(AttachmentTile)) + const Offset(56, 30),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'ignored');
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.bySemanticsLabel('Cancel'));
     await tester.pumpAndSettle();
+    expect(find.byType(PhotoEditorView), findsNothing);
     expect(cubit.state.items.single.altText, '');
   });
 

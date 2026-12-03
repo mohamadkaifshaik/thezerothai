@@ -2,7 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
+import 'package:dzeroth/features/media/domain/photo_edit.dart';
+import 'package:dzeroth/features/media/domain/photo_look.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -124,5 +127,27 @@ void main() {
       () => processImageSync(Uint8List(0), ImagePurpose.post),
       throwsA(isA<UnsupportedImageException>()),
     );
+  });
+
+  group('the edit sent to the isolate', () {
+    test('has no layers; every field a processor reads is kept', () {
+      final markup = (png: Uint8List.fromList([1, 2, 3]), quarterTurns: 1);
+      final edit = PhotoEdit(
+        quarterTurns: 1,
+        left: 0.1,
+        bottom: 0.9,
+        filter: PhotoFilter.values.last,
+        enhance: true,
+        markup: markup,
+        layers: [PhotoLayer(Uint8List(1 << 20)), const TextLayer('hi')],
+      );
+      final sent = isolateEdit(edit)!;
+      expect(sent.layers, isEmpty);
+      expect(sent, edit.withLook(layers: const []));
+      expect(identical(sent.markup, markup), isTrue);
+      expect(isolateEdit(null), isNull);
+      const plain = PhotoEdit(quarterTurns: 2);
+      expect(identical(isolateEdit(plain), plain), isTrue);
+    });
   });
 }
