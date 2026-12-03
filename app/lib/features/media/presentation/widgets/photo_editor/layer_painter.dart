@@ -116,11 +116,18 @@ TextStyle textStyleFor(TextLayer t, double shortSide) {
   final (family, weight, fallback) = switch (t.font) {
     TextFont.basic => ('Inter', FontWeight.w600, null),
     TextFont.strong => ('Inter', FontWeight.w800, null),
-    TextFont.typewriter => ('monospace', null, const ['Courier', 'Menlo']),
+    // Bundled (Courier Prime, Abril Fatface): CanvasKit on the web resolves
+    // no generic or system families.
+    TextFont.typewriter => (
+      'EditorTypewriter',
+      null,
+      const ['monospace', 'Courier', 'Menlo'],
+    ),
+    // Abril Fatface has a single weight; a heavier one would be faked.
     TextFont.poster => (
-      'serif',
-      FontWeight.w900,
-      const ['Georgia', 'Times New Roman'],
+      'EditorPoster',
+      FontWeight.w400,
+      const ['serif', 'Georgia', 'Times New Roman'],
     ),
   };
   return TextStyle(

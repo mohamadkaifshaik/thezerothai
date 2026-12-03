@@ -382,11 +382,18 @@ void main() {
     expect(style(TextFont.basic).fontWeight, FontWeight.w600);
     expect(style(TextFont.strong).fontWeight, FontWeight.w800);
     expect(style(TextFont.strong).fontStyle, FontStyle.italic);
-    expect(style(TextFont.typewriter).fontFamily, 'monospace');
-    expect(style(TextFont.typewriter).fontFamilyFallback, ['Courier', 'Menlo']);
-    expect(style(TextFont.poster).fontFamily, 'serif');
-    expect(style(TextFont.poster).fontWeight, FontWeight.w900);
+    // Bundled fonts: CanvasKit (web) resolves no generic families.
+    expect(style(TextFont.typewriter).fontFamily, 'EditorTypewriter');
+    expect(style(TextFont.typewriter).fontFamilyFallback, [
+      'monospace',
+      'Courier',
+      'Menlo',
+    ]);
+    expect(style(TextFont.poster).fontFamily, 'EditorPoster');
+    // Abril Fatface has one weight; asking for more would fake a bold.
+    expect(style(TextFont.poster).fontWeight, FontWeight.w400);
     expect(style(TextFont.poster).fontFamilyFallback, [
+      'serif',
       'Georgia',
       'Times New Roman',
     ]);
