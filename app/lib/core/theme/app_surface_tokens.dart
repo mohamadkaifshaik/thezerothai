@@ -51,6 +51,29 @@ abstract final class AppPhotoPanel {
   static const double actionIcon = AppIconSize.actionViewer;
 }
 
+/// The photo editor's colours (sampled from X): dark chrome over the photo
+/// in both themes. [white] and [black] are also the text pills' colours in
+/// the flattened image.
+abstract final class AppPhotoEditor {
+  static const Color black = Color(0xff000000);
+  static const Color white = Color(0xffffffff);
+  static const Color button = Color(0xff2a2a2a);
+  static const Color label = Color(0xffe7e9ea);
+  static const Color disabledPill = Color(0xff787a7a);
+  static const Color danger = Color(0xfff4212e);
+
+  /// The panels over the photo (Enhance's card, the filter strip).
+  static const Color card = Color(0xff16181c);
+
+  /// X's blue: the selected font chip and a dragged item's outline.
+  static const Color accent = Color(0xff1d9bf0);
+
+  /// A collage's empty cell, its `+`, and an unselected layout icon.
+  static const Color emptyCell = Color(0xff151515);
+  static const Color emptyCellIcon = Color(0xffa0a0a0);
+  static const Color layoutIcon = Color(0xff787878);
+}
+
 /// Sizes of the post screens' redesign (PostPhoto, Composer, Drafts).
 abstract final class AppPostsLayout {
   /// The photo viewer's round controls (close, previous, next, view post).

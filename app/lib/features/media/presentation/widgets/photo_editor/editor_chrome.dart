@@ -1,21 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 
-/// The editor's own colours: X's dark chrome over the photo.
+/// The editor's own colours ([AppPhotoEditor]): X's dark chrome over the
+/// photo.
 abstract final class EditorColors {
-  static const background = Color(0xff000000);
-  static const button = Color(0xff2a2a2a);
-  static const onButton = Color(0xffffffff);
-  static const label = Color(0xffe7e9ea);
-  static const disabledPill = Color(0xff787a7a);
-  static const danger = Color(0xfff4212e);
+  static const background = AppPhotoEditor.black;
+  static const button = AppPhotoEditor.button;
+  static const onButton = AppPhotoEditor.white;
+  static const label = AppPhotoEditor.label;
+  static const disabledPill = AppPhotoEditor.disabledPill;
+  static const danger = AppPhotoEditor.danger;
 
   /// The panels over the photo (Enhance's card, the filter strip).
-  static const card = Color(0xff16181c);
+  static const card = AppPhotoEditor.card;
 
   /// X's blue: the selected font chip and a dragged item's outline.
-  static const accent = Color(0xff1d9bf0);
+  static const accent = AppPhotoEditor.accent;
 }
 
 /// X's top bar: [leading] buttons, the centred [title] and the action pill

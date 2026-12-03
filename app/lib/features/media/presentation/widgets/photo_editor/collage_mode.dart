@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'collage_geometry.dart';
@@ -71,7 +72,7 @@ class _CollageModeState extends State<CollageMode> {
   static final _log = Logger('media.photo_editor');
 
   /// Shown in an empty cell (X's dark grey) until a photo fills it.
-  static const _empty = Color(0xff151515);
+  static const _empty = AppPhotoEditor.emptyCell;
 
   /// Stands in for an empty cell's image: it is never decoded, so the cell
   /// is left for the `+`.
@@ -292,7 +293,7 @@ class _CollageModeState extends State<CollageMode> {
                       child: Icon(
                         Icons.add,
                         size: 40,
-                        color: Color(0xffa0a0a0),
+                        color: AppPhotoEditor.emptyCellIcon,
                       ),
                     ),
                   ),
@@ -331,7 +332,7 @@ class _DividerButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: EditorColors.onButton, width: 2),
-                  gradient: SweepGradient(
+                  gradient: AppGradients.colourWheel(
                     colors: [
                       for (final c in kEditorPalette.skip(2)) Color(c.argb),
                       Color(kEditorPalette[2].argb),
@@ -401,7 +402,7 @@ class _LayoutIcon extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final fill = Paint()
-      ..color = selected ? EditorColors.onButton : const Color(0xff787878);
+      ..color = selected ? EditorColors.onButton : AppPhotoEditor.layoutIcon;
     // Hairline gaps between the cells, whatever the icon's size.
     final gap = math.max(0.5, size.shortestSide * 0.02);
     for (final cell in collageCells(layout, size)) {

@@ -95,8 +95,8 @@ Future<ui.Image> mosaicOf(
   }
 }
 
-const _white = Color(0xffffffff);
-const _black = Color(0xff000000);
+const _white = AppPhotoEditor.white;
+const _black = AppPhotoEditor.black;
 
 /// The text and pill colours of [t] in its [TextLook].
 ({Color text, Color? background}) resolveTextLook(TextLayer t) {

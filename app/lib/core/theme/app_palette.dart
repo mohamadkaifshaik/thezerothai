@@ -268,6 +268,11 @@ abstract final class AppGradients {
     colors: [AppPalette.navy2, AppPalette.navy, AppPalette.navyDeep],
     stops: [0, .55, 1],
   );
+
+  /// The photo editor's colour wheel (X's colour button before a colour is
+  /// picked): [colors] swept once round the circle.
+  static SweepGradient colourWheel({required List<Color> colors}) =>
+      SweepGradient(colors: colors);
 }
 
 /// The decorative corner glow of the avatar drawer header: a large aqua

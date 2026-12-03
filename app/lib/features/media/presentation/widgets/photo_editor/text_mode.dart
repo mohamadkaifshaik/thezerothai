@@ -7,6 +7,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as ep;
 import 'package:flutter/material.dart' as fm show DefaultMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
@@ -292,7 +293,7 @@ class TextModeState extends State<TextMode> {
           // X shows a colour wheel until a colour is picked.
           color: _style.color == _white ? null : Color(_style.color),
           gradient: _style.color == _white
-              ? SweepGradient(
+              ? AppGradients.colourWheel(
                   colors: [
                     for (final c in kEditorPalette.skip(2)) Color(c.argb),
                     Color(kEditorPalette[2].argb),
