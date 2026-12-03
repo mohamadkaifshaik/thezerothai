@@ -1068,8 +1068,9 @@ void main() {
     group('ShellBottomInsetSliver', () {
       /// A page (its own `Scaffold`, as every shell screen) with two tabs,
       /// each a `CustomScrollView` of [rows] 60 dp rows, ending with the
-      /// helper when [inset] is set. The tabs scroll below the depth of the
-      /// shell's scroll-hide listener, so the bar never hides here.
+      /// helper when [inset] is set. A tab's vertical scroll reaches the
+      /// shell's scroll-hide listener (any depth): scrolling down hides the
+      /// bar, as on the other shell screens.
       Widget tabbedPage({required bool inset, int rows = 12}) =>
           DefaultTabController(
             length: 2,
@@ -1104,28 +1105,31 @@ void main() {
           )
           .height!;
 
-      testWidgets('a TabBarView tab: without the helper its last row stays '
-          'under the pill; with it, the row scrolls above the pill while the '
-          'bar stays up', (tester) async {
+      testWidgets('a TabBarView tab: scrolling down hides the bar; without '
+          'the helper the last row ends where the pill comes back, with it '
+          'the row ends above the pill', (tester) async {
         // 13 rows end at 780, inside the 78 dp of the bar (its top: 722; it
         // was 12 rows and 90 dp before the Dz bar).
         await pumpFloating(tester, body: tabbedPage(inset: false, rows: 13));
+        final shown = tester.getRect(pillFinder);
+        expect(shown.top, 722);
         await tester.drag(find.text('a 3'), const Offset(0, -300));
         await tester.pumpAndSettle();
-        expect(tester.getRect(find.byKey(const ValueKey('a-12'))).bottom, 780);
-        expect(tester.getRect(pillFinder).top, 722);
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          0,
+          reason: 'a tab scrolled down hides the bar',
+        );
+        final bare = tester.getRect(find.byKey(const ValueKey('a-12'))).bottom;
+        expect(bare, 780);
+        expect(bare, greaterThan(shown.top), reason: 'under the pill');
 
         await pumpFloating(tester, body: tabbedPage(inset: true, rows: 13));
         await tester.drag(find.text('a 3'), const Offset(0, -300));
         await tester.pumpAndSettle();
 
-        expect(
-          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
-          1,
-        );
-        final pill = tester.getRect(pillFinder);
         final last = tester.getRect(find.byKey(const ValueKey('a-12')));
-        expect(last.bottom, lessThanOrEqualTo(pill.top));
+        expect(last.bottom, lessThanOrEqualTo(shown.top));
         expect(insetHeight(tester), 78);
       });
 
@@ -1137,13 +1141,14 @@ void main() {
           floatingBar: false,
           body: tabbedPage(inset: true),
         );
+        // The rows fit above the docked bar.
+        expect(tester.getRect(find.byType(AppBottomBar)).top, 744);
         await tester.drag(find.text('a 3'), const Offset(0, -300));
         await tester.pumpAndSettle();
 
         expect(insetHeight(tester), 0);
-        // The rows fit above the docked bar: nothing scrolled.
+        // Nothing scrolled: no inset was added to the tab.
         expect(tester.getRect(find.byKey(const ValueKey('a-11'))).bottom, 720);
-        expect(tester.getRect(find.byType(AppBottomBar)).top, 744);
       });
 
       for (final safeBottom in [0.0, 34.0]) {
