@@ -91,6 +91,27 @@ void main() {
     );
   });
 
+  test('the summed frame area is limited like the server (50,000,000 px)', () {
+    // Each 1280 x 1280 frame is 1,638,400 px: 30 frames sum to 49,152,000
+    // (accepted), 31 to 50,331,648 (refused, though each frame and the count
+    // are within the other limits).
+    expect(kMaxGifFrameAreaSum, 50000000);
+    expect(
+      prepareGifSync(realGifBytes(width: 1280, height: 1280, frames: 30)).isGif,
+      isTrue,
+    );
+    expect(
+      () => prepareGifSync(realGifBytes(width: 1280, height: 1280, frames: 31)),
+      throwsA(
+        isA<GifRefusedException>().having(
+          (e) => e.message,
+          'message',
+          'This GIF is too large or too long.',
+        ),
+      ),
+    );
+  });
+
   test('a file that is not a GIF is refused before any decoding', () {
     final png = Uint8List.fromList(
       img.encodePng(img.Image(width: 4, height: 4)),

@@ -268,6 +268,13 @@ const kMaxGifBytes = kMaxFullBytes;
 const kMaxGifEdge = 1280;
 const kMaxGifFrames = 300;
 
+/// The summed frame area: the sum of every frame's width times height (not
+/// the logical screen). Mirrors the server's GIF_MAX_FRAME_AREA_SUM, whose
+/// default is backend/pkg/platform/config/composer.go and which
+/// backend/internal/media/gifscan.go enforces, so a GIF it would refuse is
+/// refused before upload.
+const kMaxGifFrameAreaSum = 50000000;
+
 /// Why a picked file cannot be a GIF post attachment. [message] is shown to
 /// the user as is.
 class GifRefusedException implements Exception {
@@ -280,6 +287,10 @@ class GifRefusedException implements Exception {
     'GIFs can be up to 1,280 pixels wide and tall.',
   );
   static const tooLong = GifRefusedException('GIFs can have up to 300 frames.');
+  // The server's wording for the summed frame area (see kMaxGifFrameAreaSum).
+  static const tooLargeOrLong = GifRefusedException(
+    'This GIF is too large or too long.',
+  );
 
   @override
   String toString() => message;
@@ -444,6 +455,11 @@ typedef GifHeaders = ({Uint8List bytes, int width, int height});
     throw GifRefusedException.tooLarge;
   }
   if (info.numFrames > kMaxGifFrames) throw GifRefusedException.tooLong;
+  var areaSum = 0;
+  for (final frame in info.frames) {
+    areaSum += frame.width * frame.height;
+  }
+  if (areaSum > kMaxGifFrameAreaSum) throw GifRefusedException.tooLargeOrLong;
   return (bytes: bytes, decoder: decoder, info: info);
 }
 
@@ -457,8 +473,9 @@ GifHeaders inspectGif(Uint8List picked) {
 }
 
 /// Synchronous core of [IsolateGifPreparer], exported for tests: signature,
-/// size, [stripGifBytes], logical screen (<= 1,280 each side) and frame count
-/// (<= 300) are read from the headers; only the first frame is decoded.
+/// size, [stripGifBytes], logical screen (<= 1,280 each side), frame count
+/// (<= 300) and summed frame area (<= [kMaxGifFrameAreaSum]) are read from the
+/// headers; only the first frame is decoded.
 ProcessedImage prepareGifSync(Uint8List picked) {
   final open = _openGif(picked);
   final bytes = open.bytes;
