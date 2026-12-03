@@ -190,7 +190,9 @@ class UploadedAttachments {
 /// Picked images of one post: pick, process on device, remove, describe
 /// (alt text) and upload. The composer calls [uploadAll] when the user taps
 /// Post, so nothing is sent (and no daily quota spent) for photos the user
-/// discards.
+/// discards. A video is the exception: it starts uploading once its editor
+/// closes ([_uploadVideoEarly]), as on X, so Post has little left to wait
+/// for; a discarded video has spent its reservation.
 class AttachmentsCubit extends Cubit<AttachmentsState> {
   AttachmentsCubit({
     required ImagePickerService picker,
@@ -359,6 +361,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         id,
         (a) => a.copyWith(status: AttachmentStatus.ready, image: image),
       );
+      _uploadVideoEarly(id);
     } catch (error) {
       if (!isClosed && state.items.any((a) => a.id == id)) {
         emit(
@@ -595,6 +598,10 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
       if (isClosed || !identical(_processing[id], cancellation)) return;
       if (original == null) _videoSources[id] = source!;
       _videoEdits[id] = edit;
+      // The earlier clip's upload must settle first, or it would leave its
+      // reservation behind for the new clip.
+      await _early[id];
+      if (isClosed || !identical(_processing[id], cancellation)) return;
       _uploader.forget(id);
       _update(
         id,
@@ -606,6 +613,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
           rejectionReason: '',
         ),
       );
+      _uploadVideoEarly(id);
     } catch (error) {
       if (isClosed || !identical(_processing[id], cancellation)) return;
       emit(
@@ -781,6 +789,10 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
   /// request of the upload; once it answers false (the session ended) no
   /// further request starts and an [UploadInterruptedException] is thrown.
   Future<UploadedAttachments> uploadAll({bool Function()? stillWanted}) async {
+    // A video already on its way: wait for it, then send only what is left.
+    while (_early.isNotEmpty) {
+      await Future.wait(_early.values.toList());
+    }
     final items = state.items;
     // Photos that already finished uploading (also restored ones) keep their
     // media id: nothing is uploaded for them again.
@@ -919,6 +931,67 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     return UploadedAttachments(
       mediaIds: mediaIds,
       altTexts: alts.every((t) => t.isEmpty) ? const [] : alts,
+    );
+  }
+
+  /// Videos uploading since their editor closed, by attachment id. Each
+  /// completes without error (a failure leaves the video for Post).
+  final Map<String, Future<void>> _early = {};
+
+  void _uploadVideoEarly(String id) {
+    final item = state.items.where((a) => a.id == id).firstOrNull;
+    final image = item?.image;
+    if (item == null || image == null || item.kind != AttachmentKind.video) {
+      return;
+    }
+    // Only while this very clip is still attached and not yet posted.
+    bool current() => state.items.any(
+      (a) =>
+          a.id == id &&
+          identical(a.image, image) &&
+          a.status == AttachmentStatus.ready,
+    );
+    Future<void> run() async {
+      try {
+        final outcome = (await _uploader.upload(
+          purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
+          jobs: [UploadJob(id: id, image: image)],
+          stillWanted: () =>
+              !isClosed && (_stillWanted?.call() ?? true) && current(),
+        )).single;
+        if (isClosed || !current()) return;
+        switch (outcome.status) {
+          case UploadOutcomeStatus.ready:
+            _update(
+              id,
+              (a) => a.copyWith(
+                status: AttachmentStatus.uploaded,
+                mediaId: outcome.mediaId,
+                progress: 1,
+              ),
+            );
+          case UploadOutcomeStatus.rejected:
+            _update(
+              id,
+              (a) => a.copyWith(
+                status: AttachmentStatus.rejected,
+                rejectionReason: outcome.reason,
+              ),
+            );
+          case UploadOutcomeStatus.failed:
+            break; // Post sends what is left (finished PUTs are kept).
+        }
+      } on Object {
+        // Offline, stopped, screening busy: Post tries again.
+      }
+    }
+
+    final upload = run();
+    _early[id] = upload;
+    unawaited(
+      upload.whenComplete(() {
+        if (identical(_early[id], upload)) _early.remove(id);
+      }),
     );
   }
 
