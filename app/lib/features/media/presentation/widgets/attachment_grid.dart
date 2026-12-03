@@ -250,33 +250,44 @@ class _AttachmentTileState extends State<AttachmentTile> {
           attachment.status == AttachmentStatus.uploaded ||
           attachment.status == AttachmentStatus.failed);
 
+  /// Set while the editor is being opened or is open, so a second tap (or a
+  /// tap during the auto-open) before it shows does not open another.
+  bool _opening = false;
+
   Future<void> _edit(BuildContext context) async {
-    final cubit = context.read<AttachmentsCubit>();
-    final id = attachment.id;
-    final source = cubit.previewOf(id);
-    // Save to gallery only where it works (Android), as the old editor did.
-    // Asked here, so an editor opened right after the pick never misses it.
-    final canSave =
-        source != null &&
-        await canSavePhotoToGallery().catchError((Object _) => false);
-    if (!context.mounted) return;
-    final result = await showPhotoEditor(
-      context,
-      source: source,
-      preview: attachment.previewBytes,
-      initialEdit: cubit.editOf(id),
-      initialAlt: attachment.altText,
-      isGif: attachment.isGif,
-      warning: _shape == null ? null : thinPhotoLine(_shape!),
-      onSaveToGallery: canSave
-          ? (edit) async =>
-                savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
-          : null,
-    );
-    if (result != null && !cubit.isClosed) {
-      cubit.applyEdit(id, result.edit, result.altText);
+    if (_opening) return;
+    _opening = true;
+    try {
+      final cubit = context.read<AttachmentsCubit>();
+      final id = attachment.id;
+      final source = cubit.previewOf(id);
+      // Save to gallery only where it works (Android), as the old editor
+      // did. Asked here, so an editor opened right after the pick never
+      // misses it.
+      final canSave =
+          source != null &&
+          await canSavePhotoToGallery().catchError((Object _) => false);
+      if (!context.mounted) return;
+      final result = await showPhotoEditor(
+        context,
+        source: source,
+        preview: attachment.previewBytes,
+        initialEdit: cubit.editOf(id),
+        initialAlt: attachment.altText,
+        isGif: attachment.isGif,
+        warning: _shape == null ? null : thinPhotoLine(_shape!),
+        onSaveToGallery: canSave
+            ? (edit) async =>
+                  savePhotoToGallery(await cubit.renderPhotoEdit(id, edit))
+            : null,
+      );
+      if (result != null && !cubit.isClosed) {
+        cubit.applyEdit(id, result.edit, result.altText);
+      }
+      if (mounted) _altFocus.requestFocus();
+    } finally {
+      _opening = false;
     }
-    if (mounted) _altFocus.requestFocus();
   }
 
   Future<void> _editVideo(BuildContext context) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/data/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
@@ -190,6 +192,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PhotoEditorView), findsNothing);
+  });
+
+  testWidgets('two quick taps open the editor once', (tester) async {
+    // The tile asks whether the gallery is available before it opens the
+    // editor; held, so the second tap comes while the first is still asking.
+    final answer = Completer<void>();
+    stubPhotoGallery(hold: answer.future);
+    await host(tester, ['a']);
+    final picture =
+        tester.getTopLeft(find.byType(AttachmentTile)) + const Offset(56, 30);
+    await tester.tapAt(picture);
+    await tester.tapAt(picture);
+    answer.complete();
+    await tester.pumpAndSettle();
+    // Counting offstage too: a second editor would hide the first.
+    final editors = find.byType(PhotoEditorView, skipOffstage: false);
+    expect(editors, findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(editors, findsNothing);
   });
 
   testWidgets('✕ closes the editor and changes nothing', (tester) async {

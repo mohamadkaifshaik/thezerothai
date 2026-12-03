@@ -175,15 +175,16 @@ class FakeImageProcessor implements ImageProcessor {
 /// Answers the gallery channel the tile asks ([canSavePhotoToGallery]) each
 /// time it opens the photo editor: an unanswered platform call never
 /// completes in a widget test, so the editor would never open. [available]
-/// is whether Save to gallery is offered.
-void stubPhotoGallery({bool available = false}) {
+/// is whether Save to gallery is offered. Given [hold], each answer waits
+/// for it, as a device's slower answer would.
+void stubPhotoGallery({bool available = false, Future<void>? hold}) {
   const channel = MethodChannel('dzeroth/photo_gallery');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(
-    channel,
-    (call) async => call.method == 'available' ? available : null,
-  );
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (hold != null) await hold;
+    return call.method == 'available' ? available : null;
+  });
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 }
 
