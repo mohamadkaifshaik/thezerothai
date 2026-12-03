@@ -527,11 +527,12 @@ void main() {
     heights: {...kTabletHeights, 840: 1194},
   );
 
-  // T8e: the readable column. The tabs sit in the 680 column; their
-  // hairline spans the page (wherever the page is wider than the column).
+  // T8e: the readable column. The tabs sit in the 680 column. The bar is
+  // the Notifications-style (Dz) bar: its hairline is its own bottom border,
+  // under the column, with no bleed across the rest of the page.
   for (final width in [600.0, 834.0, 839.0, 1024.0]) {
     testWidgets('${width.toInt()} dp: the tab bar in the column, its '
-        'hairline across the page', (tester) async {
+        'hairline under it', (tester) async {
       await open(tester, width: width);
       final primary = tester.getRect(
         find.byKey(const ValueKey('tablet-primary')),
@@ -540,27 +541,19 @@ void main() {
       final bar = tester.getRect(inScreen(find.byType(AppTabBar)));
       expect(bar.width, moreOrLessEquals(column));
       expect(bar.center.dx, moreOrLessEquals(primary.center.dx));
-      final bleed = (primary.width - column) / 2;
-      final hairline = tester.renderObject(
-        inScreen(find.byKey(AppTabBar.hairlineKey)),
+      final hairline = find.descendant(
+        of: inScreen(find.byType(AppTabBar)),
+        matching: find.byWidgetPredicate((w) {
+          final decoration = w is DecoratedBox ? w.decoration : null;
+          final border = decoration is BoxDecoration ? decoration.border : null;
+          return border is Border && border.bottom.style != BorderStyle.none;
+        }),
       );
-      if (bleed > 0) {
-        expect(
-          hairline,
-          paints
-            ..rect(rect: Rect.fromLTRB(-bleed, bar.height - 1, 0, bar.height))
-            ..rect(
-              rect: Rect.fromLTRB(
-                bar.width,
-                bar.height - 1,
-                bar.width + bleed,
-                bar.height,
-              ),
-            ),
-        );
-      } else {
-        expect(hairline, isNot(paints..rect()));
-      }
+      final line = tester.getRect(hairline.first);
+      expect(line.left, moreOrLessEquals(bar.left));
+      expect(line.right, moreOrLessEquals(bar.right));
+      expect(line.bottom, moreOrLessEquals(bar.bottom));
+      expect(inScreen(find.byKey(AppTabBar.hairlineKey)), findsNothing);
     });
   }
 }

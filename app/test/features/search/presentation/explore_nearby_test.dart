@@ -186,9 +186,8 @@ void main() {
     expect(find.text('Follow'), findsNWidgets(2));
   });
 
-  testWidgets('For you keeps the header pinned at large text sizes', (
-    tester,
-  ) async {
+  testWidgets('For you: the floating header scrolls away and comes back '
+      'whole at large text sizes', (tester) async {
     beacons.nearby.add(row(1));
     await open(tester, size: const Size(320, 480), textScale: 2);
     final search = find.byType(TextField);
@@ -197,8 +196,14 @@ void main() {
     final nearbyTop = tester.getTopLeft(heading).dy;
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
     await tester.pumpAndSettle();
-    expect(tester.getRect(search), initial);
+    // The header floats (it snaps away with the list), the list moves up.
+    expect(tester.getRect(search).top, lessThan(initial.top));
     expect(tester.getTopLeft(heading).dy, lessThan(nearbyTop));
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    // Back in place, the field at its full size.
+    expect(tester.getRect(search), initial);
     expect(tester.takeException(), isNull);
   });
 
