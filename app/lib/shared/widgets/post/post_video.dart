@@ -5,10 +5,12 @@ import 'package:video_player/video_player.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../features/media/domain/video_edit.dart';
 import '../../../features/media/data/photo_gallery.dart';
+import 'feed_autoplay.dart';
 
 part 'post_community_video.dart';
 
-/// The poster is the only network asset loaded until the viewer presses play.
+/// The poster is the only network asset loaded until the viewer presses play,
+/// or until feed autoplay ([FeedAutoplay]) starts the clip muted and looped.
 class PostVideo extends StatefulWidget {
   const PostVideo({
     super.key,
@@ -33,9 +35,24 @@ class PostVideo extends StatefulWidget {
   State<PostVideo> createState() => _PostVideoState();
 }
 
-class _PostVideoState extends State<PostVideo> {
+class _PostVideoState extends State<PostVideo>
+    with AutoplayTileState<PostVideo> {
   VideoPlayerController? _player;
   bool _failed = false;
+
+  /// The player was started by autoplay (muted, looped, dropped off screen).
+  bool _autoStarted = false;
+
+  /// Autoplay wants this clip playing.
+  bool _autoActive = false;
+
+  /// Autoplay could not load the clip: the poster and play button stay,
+  /// without an error the viewer never asked for.
+  bool _autoFailed = false;
+
+  /// The viewer paused the autoplaying clip: it stays paused until it has
+  /// left the screen.
+  bool _userPaused = false;
   bool _routeVisible = true;
   bool _resumeOnReturn = false;
   bool _muted = true;
@@ -69,6 +86,82 @@ class _PostVideoState extends State<PostVideo> {
   late final _galleryAvailable = canSavePhotoToGallery();
 
   @override
+  bool get joinsAutoplay =>
+      !widget.startOnOpen && widget.previewController == null;
+
+  @override
+  AutoplayKind get autoplayKind => AutoplayKind.video;
+
+  @override
+  bool get canAutoplay =>
+      autoplaySettingAllows &&
+      widget.url.isNotEmpty &&
+      (_revealed || VideoLabel.warnings(widget.labels).isEmpty) &&
+      !_autoFailed &&
+      !_userPaused;
+
+  @override
+  void setAutoplay(bool on) {
+    _autoActive = on;
+    final player = _player;
+    if (!on) {
+      if (player != null && player.value.isPlaying) player.pause();
+      return;
+    }
+    if (player == null) {
+      _start(auto: true);
+    } else if (player.value.isInitialized && !player.value.isPlaying) {
+      if (_autoStarted && !widget.communityReferenceStyle) {
+        player.setVolume(_autoMuted ? 0 : 1);
+      }
+      player.play();
+    }
+  }
+
+  @override
+  void release() {
+    _userPaused = false;
+    final player = _player;
+    if (!_autoStarted || player == null || player.value.isPlaying) return;
+    setState(() {
+      _player = null;
+      _autoStarted = false;
+    });
+    player.dispose();
+  }
+
+  bool get _autoMuted => autoplay?.muted.value ?? true;
+
+  /// The viewer's own pause and play: an autoplaying clip they paused is not
+  /// restarted by autoplay while it stays on screen.
+  void _pause() {
+    final player = _player;
+    if (player == null) return;
+    if (_autoStarted) {
+      _userPaused = true;
+      autoplayChanged();
+    }
+    player.pause();
+  }
+
+  void _play() {
+    final player = _player;
+    if (player == null) return;
+    _userPaused = false;
+    player.play();
+  }
+
+  void _toggleAutoMute() {
+    final muted = autoplay?.muted;
+    if (muted == null) return;
+    muted.value = !muted.value;
+    final player = _player;
+    if (player != null && player.value.isInitialized) {
+      player.setVolume(muted.value ? 0 : 1);
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     if (VideoLabel.warnings(widget.labels).isEmpty &&
@@ -77,15 +170,20 @@ class _PostVideoState extends State<PostVideo> {
     }
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool auto = false}) async {
     final previous = _player;
     if (previous != null && !previous.value.hasError) return;
+    final coordinator = autoplay;
     final player =
         widget.previewController?.call() ??
-        VideoPlayerController.networkUrl(Uri.parse(widget.url));
+        (auto && coordinator != null
+            ? coordinator.controllerFor(widget.url)
+            : VideoPlayerController.networkUrl(Uri.parse(widget.url)));
     setState(() {
       _player = player;
       _failed = false;
+      _autoStarted = auto;
+      if (!auto) _userPaused = false;
     });
     if (widget.communityReferenceStyle) {
       _feedScroll ??= Scrollable.maybeOf(context)?.position
@@ -98,15 +196,20 @@ class _PostVideoState extends State<PostVideo> {
       if (!mounted || player != _player) return;
       // Network initialization may outlast the browser's tap activation.
       // Start inline playback muted and let the sound button unmute it.
-      if (widget.loop) await player.setLooping(true);
+      if (widget.loop || auto) await player.setLooping(true);
       if (!mounted || player != _player) return;
       if (widget.communityReferenceStyle) {
         await player.setVolume(_muted ? 0 : 1);
+      } else if (auto) {
+        await player.setVolume(_autoMuted ? 0 : 1);
       } else if (kIsWeb) {
         await player.setVolume(0);
       }
       if (!mounted || player != _player) return;
-      if (_routeVisible &&
+      if (auto) {
+        // Autoplay may have moved on while the clip loaded.
+        if (_autoActive) await player.play();
+      } else if (_routeVisible &&
           (!widget.communityReferenceStyle || _visibleInFeed())) {
         await player.play();
       } else {
@@ -115,9 +218,15 @@ class _PostVideoState extends State<PostVideo> {
     } catch (_) {
       if (!mounted || player != _player) return;
       setState(() {
-        _failed = true;
+        if (auto) {
+          _autoFailed = true;
+          _autoStarted = false;
+        } else {
+          _failed = true;
+        }
         _player = null;
       });
+      if (auto) autoplayChanged();
       await player.dispose();
     }
   }
@@ -185,13 +294,14 @@ class _PostVideoState extends State<PostVideo> {
       onPlay: failed || player == null
           ? _start
           : playing
-          ? player.pause
-          : player.play,
+          ? _pause
+          : _play,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    watchAutoplay(context);
     final warnings = VideoLabel.warnings(widget.labels);
     if (warnings.isNotEmpty && !_revealed) {
       return ColoredBox(
@@ -208,7 +318,10 @@ class _PostVideoState extends State<PostVideo> {
                   textAlign: TextAlign.center,
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _revealed = true),
+                  onPressed: () {
+                    setState(() => _revealed = true);
+                    autoplayChanged();
+                  },
                   child: const Text('Show video'),
                 ),
               ],
@@ -292,6 +405,9 @@ class _PostVideoState extends State<PostVideo> {
               builder: (_, value, _) => _communityPlayer(player, value),
             );
     }
+    if (player != null && _autoStarted && widget.onOpen != null) {
+      return _autoplayView(player, colors);
+    }
     if (player == null) {
       final label = _failed ? 'Retry video' : 'Play video';
       return Tooltip(
@@ -359,7 +475,7 @@ class _PostVideoState extends State<PostVideo> {
                       IconButton(
                         tooltip: value.isPlaying ? 'Pause video' : 'Play video',
                         color: colors.onSurface,
-                        onPressed: value.isPlaying ? player.pause : player.play,
+                        onPressed: value.isPlaying ? _pause : _play,
                         icon: Icon(
                           value.isPlaying ? Icons.pause : Icons.play_arrow,
                         ),
@@ -393,4 +509,108 @@ class _PostVideoState extends State<PostVideo> {
       },
     );
   }
+
+  /// An autoplaying feed clip: the picture fills the frame (as the poster
+  /// did), a tap opens the viewer, the time left shows at the start corner
+  /// and the sound button at the end corner.
+  Widget _autoplayView(VideoPlayerController player, ColorScheme colors) {
+    final muted = autoplay?.muted;
+    const chip = BoxDecoration(
+      color: AppColors.mediaDisclosureBackground,
+      borderRadius: BorderRadius.all(Radius.circular(6)),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Tooltip(
+          message: 'Play video',
+          child: Semantics(
+            button: true,
+            label: 'Play video',
+            child: InkWell(
+              onTap: widget.onOpen,
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: player,
+                builder: (context, value, _) {
+                  final ready =
+                      value.isInitialized &&
+                      !value.hasError &&
+                      !value.size.isEmpty;
+                  final left = value.duration - value.position;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      widget.poster,
+                      if (ready)
+                        ClipRect(
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox.fromSize(
+                              size: value.size,
+                              child: VideoPlayer(player),
+                            ),
+                          ),
+                        ),
+                      if (ready && value.duration > Duration.zero)
+                        PositionedDirectional(
+                          start: 8,
+                          bottom: 8,
+                          child: ExcludeSemantics(
+                            child: DecoratedBox(
+                              decoration: chip,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  _clock(
+                                    left.isNegative ? Duration.zero : left,
+                                  ),
+                                  style: const TextStyle(
+                                    color: AppColors.onPhotoBackground,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        if (muted != null)
+          PositionedDirectional(
+            end: 0,
+            bottom: 0,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: muted,
+              builder: (_, isMuted, _) => IconButton(
+                tooltip: isMuted ? 'Unmute video' : 'Mute video',
+                onPressed: _toggleAutoMute,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.mediaDisclosureBackground,
+                  foregroundColor: AppColors.onPhotoBackground,
+                  iconSize: 18,
+                  minimumSize: const Size.square(AppSpacing.minTapTarget),
+                ),
+                icon: Icon(isMuted ? Icons.volume_off : Icons.volume_up),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 0:07, 1:04, 12:30.
+String _clock(Duration d) {
+  final seconds = d.inSeconds;
+  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }

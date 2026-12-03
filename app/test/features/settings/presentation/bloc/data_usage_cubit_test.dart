@@ -126,4 +126,41 @@ void main() {
       expect(cubit.state.uploadQuality, ImageQuality.standard);
     });
   });
+
+  group('autoplay', () {
+    test('defaults to Mobile data & Wi-Fi and is saved and loaded', () async {
+      final store = _Store();
+      final first = DataUsageCubit(store, FakeNetworkTypeService());
+      await first.load();
+      expect(first.state.autoplay, AutoplayMedia.mobileAndWifi);
+      expect(first.state.mayAutoplay, isTrue);
+      await first.setAutoplay(AutoplayMedia.never);
+      await first.close();
+      expect(store.values['autoplay_media'], 'never');
+
+      final second = DataUsageCubit(store, FakeNetworkTypeService());
+      addTearDown(second.close);
+      await second.load();
+      expect(second.state.autoplay, AutoplayMedia.never);
+      expect(second.state.mayAutoplay, isFalse);
+    });
+
+    test('Wi-Fi only stops on mobile data; Data saver always stops', () {
+      bool allowed(
+        AutoplayMedia autoplay, {
+        bool metered = false,
+        bool saver = false,
+      }) => feedMayAutoplay(
+        dataSaver: saver,
+        autoplay: autoplay,
+        metered: metered,
+      );
+      expect(allowed(AutoplayMedia.mobileAndWifi, metered: true), isTrue);
+      expect(allowed(AutoplayMedia.wifiOnly), isTrue);
+      expect(allowed(AutoplayMedia.wifiOnly, metered: true), isFalse);
+      expect(allowed(AutoplayMedia.never), isFalse);
+      expect(allowed(AutoplayMedia.mobileAndWifi, saver: true), isFalse);
+      expect(AutoplayMedia.fromId('bogus'), AutoplayMedia.mobileAndWifi);
+    });
+  });
 }

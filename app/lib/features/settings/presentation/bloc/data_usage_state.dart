@@ -12,6 +12,7 @@ abstract class DataUsageState with _$DataUsageState {
     @Default(false) bool dataSaver,
     @Default(HighQualityImages.mobileAndWifi) HighQualityImages images,
     @Default(HighQualityUploads.mobileAndWifi) HighQualityUploads uploads,
+    @Default(AutoplayMedia.mobileAndWifi) AutoplayMedia autoplay,
 
     /// The connection is metered (mobile data).
     @Default(false) bool metered,
@@ -26,6 +27,14 @@ abstract class DataUsageState with _$DataUsageState {
   bool get feedMayLoadFull => feedMayLoadFullImage(
     dataSaver: dataSaver,
     images: images,
+    metered: metered,
+  );
+
+  /// Whether feed videos and GIFs may start by themselves (see
+  /// [feedMayAutoplay] in the domain).
+  bool get mayAutoplay => feedMayAutoplay(
+    dataSaver: dataSaver,
+    autoplay: autoplay,
     metered: metered,
   );
 

@@ -73,6 +73,7 @@ class _DataUsageWideBody extends StatelessWidget {
     final dataSaver = context.select((DataUsageCubit c) => c.state.dataSaver);
     final images = context.select((DataUsageCubit c) => c.state.images);
     final uploads = context.select((DataUsageCubit c) => c.state.uploads);
+    final autoplay = context.select((DataUsageCubit c) => c.state.autoplay);
     final loaded = context.select((DataUsageCubit c) => c.state.loaded);
     final theme = Theme.of(context);
     final saver = SettingsRow(
@@ -113,6 +114,17 @@ class _DataUsageWideBody extends StatelessWidget {
                   SettingsChoice(v, v.label),
               ],
               onSelected: loaded ? cubit.setUploads : null,
+            ),
+            SettingsChoiceRow<AutoplayMedia>(
+              icon: Icons.play_circle_outline,
+              title: kAutoplayTitle,
+              selected: autoplay,
+              note: dataSaver ? kAutoplayOffByDataSaver : kAutoplayNote,
+              choices: [
+                for (final v in AutoplayMedia.values)
+                  SettingsChoice(v, v.label),
+              ],
+              onSelected: loaded ? cubit.setAutoplay : null,
             ),
           ],
         ),
