@@ -50,7 +50,7 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 #
 # What each line does, in plain words:
 #   min_instance_count       keep ONE Cloud Run instance always warm so nobody waits for a cold start (about INR 936 a
-#                            month, paid by the credit). Service-level, never revision-level.
+#                            month, paid by the credit; computed at 512Mi, the memory share roughly doubles at 1Gi). Service-level, never revision-level.
 #   enable_request_flood_alert, firestore_reads_alert_per_day   the flood detector and the raised reads alert.
 #
 # SUNSET: on 2026-12-22 set min_instance_count = 0, firestore_reads_alert_per_day = 40000, and (only if you set it to

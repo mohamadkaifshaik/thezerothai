@@ -915,7 +915,7 @@ variable "publish_scheduled_schedule" {
 # (see terraform.tfvars.example).
 
 variable "min_instance_count" {
-  description = "Cloud Run SERVICE-level minimum instances (ADR-0022). 0 = Stage 0. 1 = credit mode only, until 2026-12-22 (about INR 936/month idle, paid by the credit). The module refuses 1 after credit_mode_until in a local plan."
+  description = "Cloud Run SERVICE-level minimum instances (ADR-0022). 0 = Stage 0. 1 = credit mode only, until 2026-12-22 (about INR 936/month idle, paid by the credit; computed at 512Mi, the memory share roughly doubles at the current 1Gi, not re-priced here). The module refuses 1 after credit_mode_until in a local plan."
   type        = number
   default     = 0
 
