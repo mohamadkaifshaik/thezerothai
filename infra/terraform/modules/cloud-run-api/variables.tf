@@ -42,7 +42,11 @@ variable "image" {
 variable "max_instance_count" {
   description = "Hard cap on concurrent instances — cost + blast-radius cap. Changing this needs a PR note with cost impact."
   type        = number
-  default     = 3
+  # 6 (was 3): each instance screens one GIF or video at a time, so at the
+  # cap uploads queue behind each other. This raises the ceiling for bursts;
+  # request-based billing charges instances while they serve (and start and
+  # stop), so steady work costs about the same, a burst may cost more.
+  default = 6
 }
 
 variable "concurrency" {
@@ -56,8 +60,14 @@ variable "cpu" {
 }
 
 variable "memory" {
-  type    = string
-  default = "512Mi"
+  type = string
+  # 1Gi (was 512Mi): dev ran out at 512Mi while screening a phone video
+  # (528 MiB used, 2026-12-03); the WASM ffmpeg decoder sits beside image
+  # decodes at concurrency 80. With 1 vCPU the request-based
+  # free tier's 180,000 vCPU-seconds run out before its 360,000 GiB-seconds
+  # even at 1Gi. Not free: an idle minimum instance (prod credit mode,
+  # ADR-0022) is billed for twice the memory.
+  default = "1Gi"
 }
 
 variable "request_timeout_seconds" {
