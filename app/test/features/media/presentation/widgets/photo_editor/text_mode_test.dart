@@ -231,9 +231,7 @@ void main() {
       tester,
       initial: const PhotoEdit(bottom: 0.5, layers: [TextLayer('Hi', y: 0.5)]),
     );
-    final semantics = tester.ensureSemantics();
-    final visible = tester.getRect(find.bySemanticsLabel('Photo'));
-    semantics.dispose();
+    final visible = tester.getRect(find.byKey(kEditorPhotoKey));
     await tester.tapAt(visible.bottomCenter + const Offset(0, 6));
     await tester.pumpAndSettle();
     expect(find.byType(TextMode), findsNothing);
@@ -247,8 +245,7 @@ void main() {
       tester,
       initial: const PhotoEdit(layers: [TextLayer('Hi')]),
     );
-    final semantics = tester.ensureSemantics();
-    final photo = tester.getRect(find.bySemanticsLabel('Photo'));
+    final photo = tester.getRect(find.byKey(kEditorPhotoKey));
     final gesture = await tester.startGesture(photo.center);
     await gesture.moveBy(const Offset(0, -20));
     await tester.pump();
@@ -262,7 +259,6 @@ void main() {
     final layer = onlyText(h.result!.edit);
     expect(layer.x, moreOrLessEquals(0.75, epsilon: 0.01));
     expect(layer.y, 0.5);
-    semantics.dispose();
   });
 
   testWidgets('a dragged text forgets its collage cell', (tester) async {

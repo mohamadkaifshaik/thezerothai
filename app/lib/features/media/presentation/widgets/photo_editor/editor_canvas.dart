@@ -6,6 +6,10 @@ import '../../../domain/photo_edit.dart';
 import 'editor_session.dart';
 import 'layer_painter.dart';
 
+/// The visible (cropped) photo of an [EditorCanvas]. It has no semantics
+/// label of its own (X's photo has none); tests find it by this key.
+const kEditorPhotoKey = ValueKey('editor-photo');
+
 /// Where the photo sits in an [EditorCanvas], for the modes' overlays.
 ///
 /// [photoRect] is the whole rotated, UNCROPPED photo in the canvas's local
@@ -114,22 +118,19 @@ class EditorCanvas extends StatelessWidget {
                 children: [
                   Positioned.fromRect(
                     rect: visible,
-                    child: Semantics(
-                      image: true,
-                      label: 'Photo',
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.topLeft,
-                          minWidth: 0,
-                          minHeight: 0,
-                          maxWidth: double.infinity,
-                          maxHeight: double.infinity,
-                          child: Transform.translate(
-                            offset: photoRect.topLeft - visible.topLeft,
-                            child: CustomPaint(
-                              size: photoRect.size,
-                              painter: painter,
-                            ),
+                    child: ClipRect(
+                      key: kEditorPhotoKey,
+                      child: OverflowBox(
+                        alignment: Alignment.topLeft,
+                        minWidth: 0,
+                        minHeight: 0,
+                        maxWidth: double.infinity,
+                        maxHeight: double.infinity,
+                        child: Transform.translate(
+                          offset: photoRect.topLeft - visible.topLeft,
+                          child: CustomPaint(
+                            size: photoRect.size,
+                            painter: painter,
                           ),
                         ),
                       ),

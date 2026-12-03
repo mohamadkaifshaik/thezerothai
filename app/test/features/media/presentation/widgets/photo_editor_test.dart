@@ -27,6 +27,13 @@ void main() {
     }
   });
 
+  testWidgets('the photo itself adds no semantics label', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openEditor(tester);
+    expect(find.bySemanticsLabel('Photo'), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('Next with no change returns the initial edit and alt', (
     tester,
   ) async {
