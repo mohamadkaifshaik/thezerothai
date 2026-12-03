@@ -89,7 +89,7 @@
     },
     "prod": {
       "_comment": "Owner approved 2026-11-30: every feature flag raised to on (max_allowlist 6, max_percent 100) for prod rollout.",
-      "max_instances": 3,
+      "max_instances": 6,
       "min_instances": 0,
       "allowed_tags": ["candidate", "last-good"],
       "flags": {
