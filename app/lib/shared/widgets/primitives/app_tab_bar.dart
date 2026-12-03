@@ -600,13 +600,17 @@ class _DzTabSpec {
   final Color? lightDividerColor;
   final bool clipToInset;
 
-  /// The row grows when a large text scale needs it, plus the hairline.
+  /// The row grows when a large text scale needs it, plus the hairline. It is
+  /// never under the 48dp target: each tab cell is the row's full height.
   double heightFor(BuildContext context) {
     final label = AppTextStyles.dzTab(Theme.of(context), selected: true);
     final line =
         MediaQuery.textScalerOf(context).scale(label.fontSize ?? 15) *
         (label.height ?? 1.25);
-    final row = math.max(height, (line + gap + barHeight + AppSpacing.sm));
+    final row = math.max(
+      math.max(height, AppSpacing.minTapTarget),
+      line + gap + barHeight + AppSpacing.sm,
+    );
     return row.ceilToDouble() + AppSize.dzHeaderBorder;
   }
 }
@@ -741,9 +745,9 @@ class _DzTabBarState extends State<_DzTabBar>
         child: InkWell(
           key: _cellKeys[i],
           onTap: () {
-          HapticFeedback.selectionClick();
-          widget.onChanged(i);
-        },
+            HapticFeedback.selectionClick();
+            widget.onChanged(i);
+          },
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: spec.tabPadding),
             // The label sits on the underline's gap at the bottom of the
@@ -1065,4 +1069,28 @@ class _PinnedBarDelegate extends SliverPersistentHeaderDelegate {
           child: AppMainColumnBleed(bleed: inset, child: child),
         ),
       );
+}
+
+/// One page of a [TabBarView] kept alive while swiped out of sight: its
+/// state, cubit, cached rows and scroll offset survive a tab change, so going
+/// back to a tab asks nothing more.
+class AppKeepAliveTabPage extends StatefulWidget {
+  const AppKeepAliveTabPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AppKeepAliveTabPage> createState() => _AppKeepAliveTabPageState();
+}
+
+class _AppKeepAliveTabPageState extends State<AppKeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }

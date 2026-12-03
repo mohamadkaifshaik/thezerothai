@@ -258,6 +258,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
       );
       setState(() => _selected = offered[index]);
     }
+
     return Scaffold(
       backgroundColor: phone && Theme.of(context).brightness == Brightness.light
           ? AppPalette.pearl
@@ -304,37 +305,40 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                   controller: tabController,
                   children: [
                     for (final tab in offered)
-                      switch (tab) {
-                        HistoryTab.bookmarks =>
-                          _opened.contains(HistoryTab.bookmarks)
-                              ? _BookmarksTab(
-                                  key: const ValueKey('history-bookmarks'),
-                                  active: current == HistoryTab.bookmarks,
-                                  phone: phone,
-                                )
-                              : const PostListSkeleton(rows: 4),
-                        HistoryTab.history =>
-                          historyUid != null &&
-                                  showHistory &&
-                                  _opened.contains(HistoryTab.history)
-                              ? OpenedPostsTab(
-                                  key: ValueKey('history-opened-$historyUid'),
-                                  uid: historyUid,
-                                  phoneCubit: phone
-                                      ? _historyFor(historyUid)
-                                      : null,
-                                )
-                              : const PostListSkeleton(rows: 4),
-                        HistoryTab.likes =>
-                          likesOffered && _opened.contains(HistoryTab.likes)
-                              ? LikesTab(
-                                  key: const ValueKey('history-likes'),
-                                  active: current == HistoryTab.likes,
-                                  onUnavailable: _likesUnavailable,
-                                  phone: phone,
-                                )
-                              : const PostListSkeleton(rows: 4),
-                      },
+                      AppKeepAliveTabPage(
+                        key: ValueKey('history-page-${tab.name}'),
+                        child: switch (tab) {
+                          HistoryTab.bookmarks =>
+                            _opened.contains(HistoryTab.bookmarks)
+                                ? _BookmarksTab(
+                                    key: const ValueKey('history-bookmarks'),
+                                    active: current == HistoryTab.bookmarks,
+                                    phone: phone,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                          HistoryTab.history =>
+                            historyUid != null &&
+                                    showHistory &&
+                                    _opened.contains(HistoryTab.history)
+                                ? OpenedPostsTab(
+                                    key: ValueKey('history-opened-$historyUid'),
+                                    uid: historyUid,
+                                    phoneCubit: phone
+                                        ? _historyFor(historyUid)
+                                        : null,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                          HistoryTab.likes =>
+                            likesOffered && _opened.contains(HistoryTab.likes)
+                                ? LikesTab(
+                                    key: const ValueKey('history-likes'),
+                                    active: current == HistoryTab.likes,
+                                    onUnavailable: _likesUnavailable,
+                                    phone: phone,
+                                  )
+                                : const PostListSkeleton(rows: 4),
+                        },
+                      ),
                   ],
                 ),
               ),

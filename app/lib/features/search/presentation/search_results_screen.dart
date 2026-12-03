@@ -140,9 +140,8 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
     final same =
         _tabController != null &&
         _tabs.length == tabs.length &&
-        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]].every(
-          (e) => e,
-        );
+        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]]
+            .every((e) => e);
     final idx = tabs.indexOf(selected).clamp(0, tabs.length - 1);
     if (!same) {
       _tabs = tabs;
@@ -345,28 +344,31 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                   controller: _tabController,
                   children: [
                     for (final tab in tabs)
-                      _opened.contains(tab)
-                          ? _ResultsTab(
-                              key: ValueKey('${widget.query}|${tab.name}'),
-                              tab: tab,
-                              query: _query,
-                              people: people,
-                              previewPeople: previewPeople,
-                              follow: _follow,
-                              followsEnabled: followsOn,
-                              fromFollowing:
-                                  filtersOn &&
-                                  _fromFollowing &&
-                                  (phone || tab != SearchResultsTab.top),
-                              showFilter: filtersOn,
-                              onFilter: _setFromFollowing,
-                              visible: tab == selected,
-                              onSeeLatest: () =>
-                                  _select(SearchResultsTab.latest),
-                              onViewAllPeople: () =>
-                                  _select(SearchResultsTab.people),
-                            )
-                          : const PostListSkeleton(rows: 4),
+                      AppKeepAliveTabPage(
+                        key: ValueKey('search-page-${tab.name}'),
+                        child: _opened.contains(tab)
+                            ? _ResultsTab(
+                                key: ValueKey('${widget.query}|${tab.name}'),
+                                tab: tab,
+                                query: _query,
+                                people: people,
+                                previewPeople: previewPeople,
+                                follow: _follow,
+                                followsEnabled: followsOn,
+                                fromFollowing:
+                                    filtersOn &&
+                                    _fromFollowing &&
+                                    (phone || tab != SearchResultsTab.top),
+                                showFilter: filtersOn,
+                                onFilter: _setFromFollowing,
+                                visible: tab == selected,
+                                onSeeLatest: () =>
+                                    _select(SearchResultsTab.latest),
+                                onViewAllPeople: () =>
+                                    _select(SearchResultsTab.people),
+                              )
+                            : const PostListSkeleton(rows: 4),
+                      ),
                   ],
                 ),
               ),
