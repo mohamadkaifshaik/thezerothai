@@ -261,9 +261,8 @@ class _AttachmentTileState extends State<AttachmentTile> {
       final cubit = context.read<AttachmentsCubit>();
       final id = attachment.id;
       final source = cubit.previewOf(id);
-      // Save to gallery only where it works (Android), as the old editor
-      // did. Asked here, so an editor opened right after the pick never
-      // misses it.
+      // Save to gallery only where it works (Android). Asked here, so an
+      // editor opened right after the pick never misses it.
       final canSave =
           source != null &&
           await canSavePhotoToGallery().catchError((Object _) => false);
