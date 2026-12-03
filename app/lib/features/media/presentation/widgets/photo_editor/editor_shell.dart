@@ -7,6 +7,7 @@ import '../../../data/image_picker_service.dart';
 import '../../../domain/photo_edit.dart';
 import '../photo_editor.dart' show PhotoEditResult;
 import 'alt_text_mode.dart';
+import 'brush_mode.dart';
 import 'canvas_items.dart';
 import 'crop_mode.dart';
 import 'editor_chrome.dart';
@@ -185,6 +186,16 @@ class _EditorShellState extends State<EditorShell> {
           },
           onCancel: _cancelOf(EditorMode.text),
         );
+      case EditorMode.draw || EditorMode.blur:
+        return BrushMode(
+          kind: _mode == EditorMode.draw ? BrushKind.draw : BrushKind.blur,
+          session: _session,
+          onDone: (edit) {
+            _session.apply(edit);
+            _toMain();
+          },
+          onCancel: _cancelOf(_mode),
+        );
       case EditorMode.altText:
         return AltTextMode(
           session: _session,
@@ -250,8 +261,8 @@ class _EditorShellState extends State<EditorShell> {
                 (Icons.crop, 'Crop', EditorMode.crop),
                 // The other tools arrive with their modes.
                 (Icons.text_fields, 'Text', EditorMode.text),
-                (Icons.draw_outlined, 'Draw', null),
-                (Icons.blur_on, 'Blur', null),
+                (Icons.draw_outlined, 'Draw', EditorMode.draw),
+                (Icons.blur_on, 'Blur', EditorMode.blur),
                 (Icons.more_horiz, 'More', null),
               ])
                 Expanded(

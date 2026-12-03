@@ -20,13 +20,13 @@ void main() {
     }
     expect(find.text('Grok'), findsNothing);
     expect(find.bySemanticsLabel('Cancel'), findsOneWidget);
-    // Only Crop and Text so far; the other modes come in later tasks.
+    // All but More so far; it comes in a later task.
     for (final button in tester.widgetList<EditorToolButton>(
       find.byType(EditorToolButton),
     )) {
       expect(
         button.onPressed != null,
-        button.label == 'Crop' || button.label == 'Text',
+        button.label != 'More',
         reason: button.label,
       );
     }

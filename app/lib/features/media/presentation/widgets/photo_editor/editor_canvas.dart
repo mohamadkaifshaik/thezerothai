@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
+import '../../../domain/photo_edit.dart';
 import 'editor_session.dart';
 import 'layer_painter.dart';
 
@@ -37,7 +38,9 @@ class EditorViewport {
 /// around it. With [cropped] only the crop box of the edit shows; otherwise
 /// the whole rotated photo. [hidden] is a layer left out (the one a mode is
 /// editing; the instance in `edit.layers`). [overlay] is stacked over the
-/// whole canvas with the [EditorViewport] to place its controls.
+/// whole canvas with the [EditorViewport] to place its controls. [edit], when
+/// given, is shown in place of the session's (a mode's working edit, such as
+/// the strokes being drawn).
 class EditorCanvas extends StatelessWidget {
   const EditorCanvas({
     super.key,
@@ -45,9 +48,11 @@ class EditorCanvas extends StatelessWidget {
     this.cropped = true,
     this.hidden,
     this.overlay,
+    this.edit,
   });
 
   final EditorSession session;
+  final PhotoEdit? edit;
   final bool cropped;
   final EditLayer? hidden;
   final Widget Function(BuildContext, EditorViewport)? overlay;
@@ -61,7 +66,7 @@ class EditorCanvas extends StatelessWidget {
         builder: (context, _) {
           final photo = session.photo;
           if (photo == null) return _placeholder();
-          final edit = session.edit;
+          final edit = this.edit ?? session.edit;
           final painter = LayerPainter(
             photo: photo,
             edit: edit,
