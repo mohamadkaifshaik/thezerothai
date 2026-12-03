@@ -32,6 +32,14 @@ class EditorViewport {
   /// The photo's shorter side in local pixels: layer sizes are fractions of
   /// it.
   double get shortSide => photoRect.shortestSide;
+
+  /// The part of the photo [edit]'s crop shows, in local pixels.
+  Rect visibleRect(PhotoEdit edit) => Rect.fromLTRB(
+    photoRect.left + edit.left * photoRect.width,
+    photoRect.top + edit.top * photoRect.height,
+    photoRect.left + edit.right * photoRect.width,
+    photoRect.top + edit.bottom * photoRect.height,
+  );
 }
 
 /// The photo with its layers, fitted (contained) in the space given, black

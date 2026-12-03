@@ -50,15 +50,7 @@ class _RedactModeState extends State<RedactMode> {
   );
 
   /// The visible (cropped) photo in the canvas's local pixels.
-  Rect _visible(EditorViewport viewport) {
-    final pr = viewport.photoRect;
-    return Rect.fromLTRB(
-      pr.left + _base.left * pr.width,
-      pr.top + _base.top * pr.height,
-      pr.left + _base.right * pr.width,
-      pr.top + _base.bottom * pr.height,
-    );
-  }
+  Rect _visible(EditorViewport viewport) => viewport.visibleRect(_base);
 
   /// The point under [local], kept inside the crop.
   Offset _at(EditorViewport viewport, Offset local) {

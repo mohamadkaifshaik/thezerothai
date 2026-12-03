@@ -71,6 +71,12 @@ Future<LayerImages> decodeLayerImages(
   return out;
 }
 
+/// Whether [layer] is drawn from the mosaic under [style]: a Blur stroke, or
+/// a [RedactBox] when the redaction is a blur.
+bool isMosaicLayer(EditLayer layer, RedactStyle style) =>
+    layer is PixelateStroke ||
+    (layer is RedactBox && style == RedactStyle.blur);
+
 /// The rotated, filtered photo and any [CollageLayer] of [edit], scaled so the
 /// short side is 48 px. [LayerPainter] draws it back blocky under Blur.
 Future<ui.Image> mosaicOf(
@@ -255,11 +261,7 @@ class LayerPainter extends CustomPainter {
     }
 
     final mosaic = this.mosaic;
-    final blurred = layers.where(
-      (l) =>
-          l is PixelateStroke ||
-          (l is RedactBox && edit.redactStyle == RedactStyle.blur),
-    );
+    final blurred = layers.where((l) => isMosaicLayer(l, edit.redactStyle));
     if (mosaic != null && blurred.isNotEmpty) {
       canvas.saveLayer(bounds, Paint());
       final mask = Paint()..color = _white;
@@ -500,9 +502,7 @@ Future<PhotoMarkup?> flattenLayers(
 ) async {
   if (edit.layers.isEmpty) return null;
   final needsMosaic = edit.layers.any(
-    (l) =>
-        l is PixelateStroke ||
-        (l is RedactBox && edit.redactStyle == RedactStyle.blur),
+    (l) => isMosaicLayer(l, edit.redactStyle),
   );
   ui.Image? mosaic;
   ui.Picture? picture;

@@ -98,16 +98,8 @@ class _BrushModeState extends State<BrushMode> {
   }
 
   /// The visible (cropped) photo in the canvas's local pixels.
-  Rect _visible(EditorViewport viewport) {
-    final pr = viewport.photoRect;
-    final edit = widget.session.edit;
-    return Rect.fromLTRB(
-      pr.left + edit.left * pr.width,
-      pr.top + edit.top * pr.height,
-      pr.left + edit.right * pr.width,
-      pr.top + edit.bottom * pr.height,
-    );
-  }
+  Rect _visible(EditorViewport viewport) =>
+      viewport.visibleRect(widget.session.edit);
 
   LayerPoint _at(EditorViewport viewport, Offset local) {
     final p = viewport.toPhoto(local);

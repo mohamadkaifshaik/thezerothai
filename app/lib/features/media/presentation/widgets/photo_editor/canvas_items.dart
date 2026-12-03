@@ -72,16 +72,7 @@ class _CanvasItemsState extends State<CanvasItems> {
       Offset(_area.width / 2, _area.height - CanvasItems.trashLift - 32);
 
   /// The part of the photo the canvas shows (the crop), in local pixels.
-  Rect _visible(EditorViewport viewport) {
-    final pr = viewport.photoRect;
-    final edit = _session.edit;
-    return Rect.fromLTRB(
-      pr.left + edit.left * pr.width,
-      pr.top + edit.top * pr.height,
-      pr.left + edit.right * pr.width,
-      pr.top + edit.bottom * pr.height,
-    );
-  }
+  Rect _visible(EditorViewport viewport) => viewport.visibleRect(_session.edit);
 
   /// The topmost item drawn at [local], if any. Outside the crop nothing
   /// is drawn, so nothing is hit.

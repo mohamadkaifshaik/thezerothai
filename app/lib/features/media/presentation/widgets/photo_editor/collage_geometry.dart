@@ -137,9 +137,11 @@ class CollageFit {
 /// inferred, as nothing moved). Points and centres move; widths and
 /// sizes (fractions of the shorter side) scale with the picture. A
 /// [TextLayer]'s `size` scales and its `scale` (the user's pinch) is kept.
-/// Nothing is cut: a [RedactBox] or a stroke may spill over a neighbouring
-/// cell, but it stays on the picture it hides, so a layout that shows more
-/// of that picture still finds every redaction whole. A text or photo
+/// A layer with a recorded cell is never cut: a [RedactBox] or a stroke may
+/// spill over a neighbouring cell, but it stays on the picture it hides, so
+/// a layout that shows more of that picture still finds every redaction
+/// whole. Only a [RedactBox] with no cell is split, once, into its part
+/// over each cell (above); each part then records its cell. A text or photo
 /// that the user moves, pinches or turns loses its cell, and is placed
 /// again by where it lies.
 List<EditLayer> pinLayersToCollage(
