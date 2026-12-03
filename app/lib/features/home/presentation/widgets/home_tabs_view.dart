@@ -41,9 +41,8 @@ class _HomeTabsViewState extends State<HomeTabsView>
     final same =
         _controller != null &&
         _tabKeys.length == keys.length &&
-        [for (var i = 0; i < keys.length; i++) _tabKeys[i] == keys[i]].every(
-          (e) => e,
-        );
+        [for (var i = 0; i < keys.length; i++) _tabKeys[i] == keys[i]]
+            .every((e) => e);
     if (!same) {
       _tabKeys = keys;
       final initial = state.selectedIndex.clamp(0, keys.length - 1);
@@ -142,6 +141,7 @@ class _HomeTabsViewState extends State<HomeTabsView>
               children: [
                 _KeepAliveTab(
                   key: const ValueKey(kFollowingTabKey),
+                  active: selected == kFollowingTabKey,
                   child: widget.following(
                     context,
                     tabBar,
@@ -151,6 +151,7 @@ class _HomeTabsViewState extends State<HomeTabsView>
                 for (final tab in state.tabs)
                   _KeepAliveTab(
                     key: ValueKey(tab.key),
+                    active: tab.key == selected,
                     child: _visited.contains(tab.key)
                         ? HomeListTab(
                             tab: tab,
@@ -168,9 +169,18 @@ class _HomeTabsViewState extends State<HomeTabsView>
   }
 }
 
+/// A tab of the pager, kept alive (rows, cubit, scroll offset) while another
+/// tab is shown.
+///
+/// Only the [active] tab scrolls on the nested view's inner controller: the
+/// coordinator of a `NestedScrollView` moves every position attached to it,
+/// so a hidden tab left attached would scroll along with the visible one. A
+/// hidden tab's list keeps its offset on a controller of its own (the
+/// position carries its pixels over when it changes controller).
 class _KeepAliveTab extends StatefulWidget {
-  const _KeepAliveTab({super.key, required this.child});
+  const _KeepAliveTab({super.key, required this.active, required this.child});
 
+  final bool active;
   final Widget child;
 
   @override
@@ -185,6 +195,17 @@ class _KeepAliveTabState extends State<_KeepAliveTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return widget.child;
+    final inner = widget.active
+        ? PrimaryScrollController.maybeOf(context)
+        : null;
+    // The same widget type either way, so the tab is never rebuilt from
+    // scratch when it is shown or hidden.
+    return inner == null
+        ? PrimaryScrollController.none(child: widget.child)
+        : PrimaryScrollController(
+            controller: inner,
+            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
+            child: widget.child,
+          );
   }
 }
