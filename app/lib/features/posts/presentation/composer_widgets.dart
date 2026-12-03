@@ -445,10 +445,20 @@ class _AddVideoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final attachments = context.read<AttachmentsCubit>();
+    final repository = context.read<MediaRepository?>();
+    // X opens the editor as soon as one video is picked.
     Future<void> pick(bool fromFiles) => attachments.pickVideo(
       fromFiles: fromFiles,
-      chooseEdit: (path) async =>
-          context.mounted ? showVideoImportEditor(context, path) : null,
+      chooseProject: (path) async => context.mounted
+          ? showVideoEditor(
+              context,
+              path,
+              null,
+              opening: true,
+              transcribe: repository?.transcribeVideoAudio,
+              onSaveCopy: (project) => attachments.saveVideoCopy(path, project),
+            )
+          : null,
     );
     final color = mobileColor;
     final icon = color == null

@@ -49,6 +49,7 @@ class PendingPost {
     this.waitingForConnection = true,
     this.photosNotSaved = false,
     this.wasQueued = false,
+    this.video = false,
   });
 
   /// Unique per pending post (the optimistic row's id).
@@ -105,6 +106,9 @@ class PendingPost {
   /// the web): closing the app loses them, the text is kept.
   final bool photosNotSaved;
 
+  /// The attachment is a video: the row names the video, not photos.
+  final bool video;
+
   /// The post has waited at least once (the row announces that once; the
   /// attempts and waits that follow are not announced again).
   final bool wasQueued;
@@ -150,6 +154,7 @@ class PendingPost {
     waitingForConnection: waitingForConnection ?? this.waitingForConnection,
     photosNotSaved: photosNotSaved ?? this.photosNotSaved,
     wasQueued: wasQueued ?? this.wasQueued,
+    video: video,
   );
 }
 

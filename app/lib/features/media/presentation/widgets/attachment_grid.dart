@@ -13,6 +13,7 @@ import '../../data/photo_gallery.dart';
 import '../../data/media_repository.dart';
 import '../../data/video_source.dart';
 import '../../domain/unusual_aspect.dart';
+import '../../domain/video_edit.dart';
 import '../bloc/attachments_cubit.dart';
 import '../media_error_messages.dart';
 import 'alt_text_editor.dart';
@@ -289,30 +290,38 @@ class _AttachmentTileState extends State<AttachmentTile> {
     }
   }
 
+  /// Reopens the editor with every edit restored: on the picked file when
+  /// there is one (each Next re-encodes it), else on the posted clip.
   Future<void> _editVideo(BuildContext context) async {
     final cubit = context.read<AttachmentsCubit>();
     final repository = context.read<MediaRepository?>();
     final id = attachment.id;
-    final source = cubit.videoSourceOf(attachment);
-    if (source == null) return;
+    final original = await cubit.videoOriginalOf(id);
+    if (!context.mounted) return;
     final initial = cubit.videoEditOf(id);
-    var edit = initial;
-    await withVideoPreview(source.fullBytes, (path) async {
-      if (!context.mounted) return;
-      edit = await showVideoEditor(
-        context,
-        path,
-        initial,
-        savedLabels: attachment.image?.videoLabels ?? 0,
-        transcribe: repository?.transcribeVideoAudio,
-        onSaveCopy: (project) async {
-          final clip = await cubit.renderVideoEdit(source, project);
-          await withVideoPreview(clip.fullBytes, saveVideoToGallery);
-        },
-      );
-    });
-    if (edit != null && edit != initial && !cubit.isClosed) {
-      await cubit.applyVideoEdit(id, edit!);
+    Future<VideoProject?> open(String path) => showVideoEditor(
+      context,
+      path,
+      initial,
+      savedLabels: attachment.image?.videoLabels ?? 0,
+      transcribe: repository?.transcribeVideoAudio,
+      onSaveCopy: (project) async {
+        final clip = await cubit.renderVideoEdit(id, project);
+        await withVideoPreview(clip.fullBytes, saveVideoToGallery);
+      },
+    );
+    VideoProject? edit;
+    if (original != null) {
+      edit = await open(original.path);
+    } else {
+      final source = cubit.videoSourceOf(attachment);
+      if (source == null) return;
+      await withVideoPreview(source.fullBytes, (path) async {
+        if (context.mounted) edit = await open(path);
+      });
+    }
+    if (edit case final edit? when !cubit.isClosed) {
+      await cubit.applyVideoEdit(id, edit);
     }
   }
 

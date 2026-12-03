@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +14,9 @@ import (
 
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -65,6 +68,46 @@ func videoSampleCount(seconds float64) int {
 		return 0
 	}
 	return max(4, int(math.Ceil(seconds/20)))
+}
+
+// maxKeyframeSnap is how far back a sample may move to land on a keyframe. The app's encoders write one every 1 s
+// (Android) or 2 s (web), so their clips always snap; a clip with sparser keyframes keeps the exact seek.
+const maxKeyframeSnap = 3.0
+
+// videoSeekPositions returns the -ss value for each of samples evenly spaced times in a clip of duration seconds.
+// An exact seek decodes every frame from the previous keyframe up to the time: in the WebAssembly decoder that is
+// about 0.2 s per 1080p frame, so up to ~7 s per sample on a phone clip with a 1 s keyframe interval, and the four
+// samples of a short clip overran the 10 s budget. Seeking to the keyframe at or before the time decodes one frame.
+// The move is bounded by maxKeyframeSnap so the screened frames stay spread over the clip; beyond it, and before
+// the first keyframe, the exact time is kept. Times are the decoder's own (keyframes are its pts_time strings).
+func videoSeekPositions(duration float64, samples int, keyframes []string) []string {
+	type key struct {
+		at   float64
+		text string
+	}
+	var keys []key
+	for _, k := range keyframes {
+		if at, err := strconv.ParseFloat(k, 64); err == nil && !math.IsNaN(at) && !math.IsInf(at, 0) {
+			keys = append(keys, key{at, k})
+		}
+	}
+	slices.SortFunc(keys, func(a, b key) int { return cmp.Compare(a.at, b.at) })
+	positions := make([]string, samples)
+	for i := range positions {
+		at := duration * float64(i) / float64(samples)
+		positions[i] = fmt.Sprintf("%.6f", at)
+		// The last keyframe at or before the time.
+		j, _ := slices.BinarySearchFunc(keys, at, func(k key, t float64) int {
+			if k.at <= t {
+				return -1
+			}
+			return 1
+		})
+		if j > 0 && at-keys[j-1].at <= maxKeyframeSnap {
+			positions[i] = keys[j-1].text
+		}
+	}
+	return positions
 }
 
 func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
@@ -122,13 +165,26 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 	if videos != 1 || audios > 1 {
 		return nil, refuseInvalid("video_tracks")
 	}
+	// Keyframe times, so each sample decodes one frame rather than a whole group of pictures (videoSeekPositions).
+	keys, err := decoder.run(ctx, dir, "ffprobe", "-v", "error", "-f", "mov", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", "/clip.mp4")
+	if err != nil {
+		return nil, err
+	}
+	var keyframes []string
+	for line := range strings.Lines(string(keys)) {
+		if pts, flags, ok := strings.Cut(strings.TrimSpace(line), ","); ok && strings.HasPrefix(flags, "K") {
+			keyframes = append(keyframes, pts)
+		}
+	}
+	positions := videoSeekPositions(duration, samples, keyframes)
 	// Scale the number of sampled frames with clip length, retaining one bounded contact sheet.
 	cols := int(math.Ceil(math.Sqrt(float64(samples))))
 	rows := (samples + cols - 1) / cols
 	sheet := image.NewRGBA(image.Rect(0, 0, cols*320, rows*240))
 	for i := 0; i < samples; i++ {
-		pos := fmt.Sprintf("%.6f", duration*float64(i)/float64(samples))
-		frame, err := decoder.run(ctx, dir, "ffmpeg", "-v", "error", "-ss", pos, "-f", "mov", "-i", "/clip.mp4", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=320:240:force_original_aspect_ratio=decrease", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1")
+		// flags=area averages each output pixel over its source block, the right filter for an ~8x downscale; in the
+		// WebAssembly build it is also about 0.3 s a frame cheaper than the default bicubic.
+		frame, err := decoder.run(ctx, dir, "ffmpeg", "-v", "error", "-ss", positions[i], "-f", "mov", "-i", "/clip.mp4", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=320:240:force_original_aspect_ratio=decrease:flags=area", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1")
 		if err != nil {
 			return nil, err
 		}

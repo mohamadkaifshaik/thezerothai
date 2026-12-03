@@ -24,19 +24,45 @@ import 'layer_painter.dart';
 /// Done with blank text removes the edited layer, or adds nothing. X has no
 /// ✕ here: system back ([onCancel], called by the host's `PopScope`) drops the
 /// changes.
+/// Draws a picture and stacks `field` over it (see [TextMode.over]).
+typedef TextCanvasBuilder = Widget Function(
+  BuildContext context,
+  Widget Function(BuildContext, EditorViewport) field,
+);
+
 class TextMode extends StatefulWidget {
   const TextMode({
     super.key,
-    required this.session,
-    required this.onDone,
+    required EditorSession this.session,
+    required ValueChanged<PhotoEdit> this.onDone,
     required this.onCancel,
     this.editing,
-  });
+  }) : initial = null,
+       onText = null,
+       canvas = null;
 
-  final EditorSession session;
-  final ValueChanged<PhotoEdit> onDone;
+  /// The same screen over another picture (the video editor's frame):
+  /// [canvas] draws it and stacks the field given to it over it, placed by
+  /// the [EditorViewport] it passes. Done calls [onText] with the text, or
+  /// null when it is blank. [initial] is the text being edited; without it
+  /// the text starts centred.
+  const TextMode.over({
+    super.key,
+    required TextCanvasBuilder this.canvas,
+    required ValueChanged<TextLayer?> this.onText,
+    required this.onCancel,
+    this.initial,
+  }) : session = null,
+       onDone = null,
+       editing = null;
+
+  final EditorSession? session;
+  final ValueChanged<PhotoEdit>? onDone;
   final VoidCallback onCancel;
   final int? editing;
+  final TextLayer? initial;
+  final ValueChanged<TextLayer?>? onText;
+  final TextCanvasBuilder? canvas;
 
   @override
   State<TextMode> createState() => TextModeState();
@@ -81,8 +107,10 @@ class TextModeState extends State<TextMode> {
   TextLayer get layer => _style.copyWith(text: _controller.text);
 
   TextLayer? _initial() {
+    final session = widget.session;
+    if (session == null) return widget.initial;
     final i = widget.editing;
-    final layers = widget.session.edit.layers;
+    final layers = session.edit.layers;
     if (i == null || i < 0 || i >= layers.length) return null;
     final layer = layers[i];
     return layer is TextLayer ? layer : null;
@@ -90,7 +118,9 @@ class TextModeState extends State<TextMode> {
 
   /// X's defaults, centred on the visible (cropped) part of the photo.
   TextLayer _newLayer() {
-    final e = widget.session.edit;
+    final session = widget.session;
+    if (session == null) return const TextLayer('');
+    final e = session.edit;
     return TextLayer('', x: (e.left + e.right) / 2, y: (e.top + e.bottom) / 2);
   }
 
@@ -104,7 +134,12 @@ class TextModeState extends State<TextMode> {
   }
 
   void _done() {
-    final edit = widget.session.edit;
+    final session = widget.session;
+    if (session == null) {
+      widget.onText!(_controller.text.trim().isEmpty ? null : layer);
+      return;
+    }
+    final edit = session.edit;
     final layers = [...edit.layers];
     final i = layers.indexWhere((l) => identical(l, _original));
     final blank = _controller.text.trim().isEmpty;
@@ -117,7 +152,7 @@ class TextModeState extends State<TextMode> {
     } else if (!blank) {
       layers.add(layer);
     }
-    widget.onDone(edit.withLook(layers: layers));
+    widget.onDone!(edit.withLook(layers: layers));
   }
 
   void _restyle(TextLayer Function(TextLayer) change) =>
@@ -164,11 +199,18 @@ class TextModeState extends State<TextMode> {
                 return Stack(
                   children: [
                     Positioned.fill(
-                      child: EditorCanvas(
-                        session: widget.session,
-                        hidden: _original,
-                        overlay: (context, viewport) => _field(viewport, room),
-                      ),
+                      child: switch (widget.session) {
+                        final session? => EditorCanvas(
+                          session: session,
+                          hidden: _original,
+                          overlay: (context, viewport) =>
+                              _field(viewport, room),
+                        ),
+                        null => widget.canvas!(
+                          context,
+                          (context, viewport) => _field(viewport, room),
+                        ),
+                      },
                     ),
                     Positioned(
                       left: 8,

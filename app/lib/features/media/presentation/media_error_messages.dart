@@ -6,12 +6,17 @@ import '../../posts/domain/composer_attachment_rules.dart' show kFeatureGif;
 /// cap (backend `media_vision_units_daily`).
 const kMediaVisionUnitsDailyLimit = 'media_vision_units_daily';
 
-/// Friendly snackbar text for a failed photo upload (CreateUpload, the PUT
-/// to storage, or FinalizeUpload) while sending a post. Never the raw server
+/// Friendly snackbar text for a failed upload (CreateUpload, the PUT to
+/// storage, or FinalizeUpload) while sending a post. Never the raw server
 /// text. Degraded mode says text posts still work (`DEGRADED_MODE=nomedia`
-/// only stops new uploads, plan D8). [gif] words the answers that name the
-/// attachment for a GIF post.
-String uploadErrorMessage(AppException error, {bool gif = false}) {
+/// only stops new uploads, plan D8). [gif] and [video] word the answers that
+/// name the attachment for a GIF or a video post; otherwise they say photos.
+String uploadErrorMessage(
+  AppException error, {
+  bool gif = false,
+  bool video = false,
+}) {
+  if (video && !gif) return _videoUploadErrorMessage(error);
   return switch (error) {
     // The per-account daily Vision-units cap:
     // there is nothing to retry today.
@@ -52,6 +57,34 @@ String uploadErrorMessage(AppException error, {bool gif = false}) {
     _ => "Couldn't upload your photos. Please try again.",
   };
 }
+
+/// [uploadErrorMessage] for a post with a video: the same answers, naming
+/// the video.
+String _videoUploadErrorMessage(AppException error) => switch (error) {
+  // The cover is checked as an image.
+  RateLimitedException(limitName: kMediaVisionUnitsDailyLimit) =>
+    "You've reached today's image checks. Try again tomorrow.",
+  ScreeningUnavailableException() =>
+    "We couldn't check your video. Use Retry on its tile.",
+  QuotaExceededException() =>
+    "You've reached today's upload limit. Post without the video, or try "
+        'again tomorrow.',
+  final RateLimitedException e => rateLimitedMessage(e),
+  DegradedModeException() =>
+    'Video uploads are paused for a little while. You can still post '
+        'without the video.',
+  FeatureDisabledException() => "Videos aren't available right now.",
+  NetworkException() =>
+    'No connection. Your video was not sent; check your network and try '
+        'again.',
+  ValidationException(field: 'media', :final message) => message,
+  ValidationException() =>
+    "This video can't be uploaded. Remove it and try again.",
+  MediaNotReadyException() => "The video didn't finish uploading. Try again.",
+  UploadInterruptedException() => "The upload didn't finish. Try again.",
+  EmailNotVerifiedException() => 'Please verify your email address to post.',
+  _ => "Couldn't upload your video. Please try again.",
+};
 
 /// Friendly text for a failed avatar change (upload or UpdateProfile with
 /// `avatar_media_id`). Never the raw server text.

@@ -72,7 +72,13 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             try {
                                 val clip = File(path).canonicalFile
-                                check(clip.toPath().startsWith(cacheDir.canonicalFile.toPath()))
+                                // Only the app's own temp files: Dart's systemTemp is
+                                // codeCacheDir on Android, path_provider's is cacheDir.
+                                check(
+                                    listOf(cacheDir, codeCacheDir).any {
+                                        clip.toPath().startsWith(it.canonicalFile.toPath())
+                                    },
+                                )
                                 saveMedia(
                                     MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                                     "video/mp4", "Movies/Dzeroth", "mp4",

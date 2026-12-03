@@ -124,3 +124,39 @@ func TestPostVideoDurationLimits(t *testing.T) {
 		}
 	}
 }
+
+// A sample seeks to the keyframe at or before its time when one is close: decoding a whole group of pictures in
+// the WebAssembly decoder costs seconds per sample on a 1080p clip, one keyframe well under one.
+func TestVideoSeekPositions(t *testing.T) {
+	// A phone clip: keyframes every second from 0.1087, as the app's encoders write them (1 s Android, 2 s web).
+	phone := []string{"0.108700", "1.108044", "2.109344", "3.106767", "4.106289", "5.105478", "6.106378", "7.104200"}
+	for _, tc := range []struct {
+		name      string
+		duration  float64
+		samples   int
+		keyframes []string
+		want      []string
+	}{
+		{"snaps back to the nearest keyframe", 8, 4, phone, []string{"0.000000", "1.108044", "3.106767", "5.105478"}},
+		{"a time before the first keyframe keeps its exact seek", 8, 4, []string{"0.500000", "2.000000", "4.000000", "6.000000"},
+			[]string{"0.000000", "2.000000", "4.000000", "6.000000"}},
+		// A keyframe more than 3 s back would screen a frame far from the sample: seek exactly, as before.
+		{"sparse keyframes keep the exact seek", 20, 4, []string{"0.000000", "9.000000"},
+			[]string{"0.000000", "5.000000", "9.000000", "15.000000"}},
+		{"no keyframes listed keeps the exact seek", 8, 4, nil, []string{"0.000000", "2.000000", "4.000000", "6.000000"}},
+		{"unsorted or unreadable entries are ignored", 8, 2, []string{"4.000000", "N/A", "0.000000"},
+			[]string{"0.000000", "4.000000"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := videoSeekPositions(tc.duration, tc.samples, tc.keyframes)
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("got %v, want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}

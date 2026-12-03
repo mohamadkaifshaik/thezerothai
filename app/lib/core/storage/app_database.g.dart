@@ -5487,6 +5487,21 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isVideoMeta = const VerificationMeta(
+    'isVideo',
+  );
+  @override
+  late final GeneratedColumn<bool> isVideo = GeneratedColumn<bool>(
+    'is_video',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_video" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _draftIdMeta = const VerificationMeta(
     'draftId',
   );
@@ -5690,6 +5705,7 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
     communityId,
     beaconId,
     isGif,
+    isVideo,
     draftId,
     deleteDraftId,
     authorBytes,
@@ -5783,6 +5799,12 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
       context.handle(
         _isGifMeta,
         isGif.isAcceptableOrUnknown(data['is_gif']!, _isGifMeta),
+      );
+    }
+    if (data.containsKey('is_video')) {
+      context.handle(
+        _isVideoMeta,
+        isVideo.isAcceptableOrUnknown(data['is_video']!, _isVideoMeta),
       );
     }
     if (data.containsKey('draft_id')) {
@@ -5942,6 +5964,10 @@ class $UnsentPostEntriesTable extends UnsentPostEntries
         DriftSqlType.bool,
         data['${effectivePrefix}is_gif'],
       )!,
+      isVideo: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_video'],
+      )!,
       draftId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}draft_id'],
@@ -6032,6 +6058,10 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
   final String beaconId;
   final bool isGif;
 
+  /// The attachment is a video (its messages say video, not photos; kept on
+  /// the post because shed attachments leave no rows behind).
+  final bool isVideo;
+
   /// The unsent-post (draft) row this send belongs to, when it has one.
   final String? draftId;
   final String? deleteDraftId;
@@ -6071,6 +6101,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     required this.communityId,
     required this.beaconId,
     required this.isGif,
+    required this.isVideo,
     this.draftId,
     this.deleteDraftId,
     required this.authorBytes,
@@ -6099,6 +6130,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     map['community_id'] = Variable<String>(communityId);
     map['beacon_id'] = Variable<String>(beaconId);
     map['is_gif'] = Variable<bool>(isGif);
+    map['is_video'] = Variable<bool>(isVideo);
     if (!nullToAbsent || draftId != null) {
       map['draft_id'] = Variable<String>(draftId);
     }
@@ -6138,6 +6170,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       communityId: Value(communityId),
       beaconId: Value(beaconId),
       isGif: Value(isGif),
+      isVideo: Value(isVideo),
       draftId: draftId == null && nullToAbsent
           ? const Value.absent()
           : Value(draftId),
@@ -6181,6 +6214,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       communityId: serializer.fromJson<String>(json['communityId']),
       beaconId: serializer.fromJson<String>(json['beaconId']),
       isGif: serializer.fromJson<bool>(json['isGif']),
+      isVideo: serializer.fromJson<bool>(json['isVideo']),
       draftId: serializer.fromJson<String?>(json['draftId']),
       deleteDraftId: serializer.fromJson<String?>(json['deleteDraftId']),
       authorBytes: serializer.fromJson<Uint8List>(json['authorBytes']),
@@ -6211,6 +6245,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
       'communityId': serializer.toJson<String>(communityId),
       'beaconId': serializer.toJson<String>(beaconId),
       'isGif': serializer.toJson<bool>(isGif),
+      'isVideo': serializer.toJson<bool>(isVideo),
       'draftId': serializer.toJson<String?>(draftId),
       'deleteDraftId': serializer.toJson<String?>(deleteDraftId),
       'authorBytes': serializer.toJson<Uint8List>(authorBytes),
@@ -6239,6 +6274,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     String? communityId,
     String? beaconId,
     bool? isGif,
+    bool? isVideo,
     Value<String?> draftId = const Value.absent(),
     Value<String?> deleteDraftId = const Value.absent(),
     Uint8List? authorBytes,
@@ -6264,6 +6300,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     communityId: communityId ?? this.communityId,
     beaconId: beaconId ?? this.beaconId,
     isGif: isGif ?? this.isGif,
+    isVideo: isVideo ?? this.isVideo,
     draftId: draftId.present ? draftId.value : this.draftId,
     deleteDraftId: deleteDraftId.present
         ? deleteDraftId.value
@@ -6299,6 +6336,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
           : this.communityId,
       beaconId: data.beaconId.present ? data.beaconId.value : this.beaconId,
       isGif: data.isGif.present ? data.isGif.value : this.isGif,
+      isVideo: data.isVideo.present ? data.isVideo.value : this.isVideo,
       draftId: data.draftId.present ? data.draftId.value : this.draftId,
       deleteDraftId: data.deleteDraftId.present
           ? data.deleteDraftId.value
@@ -6347,6 +6385,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
           ..write('communityId: $communityId, ')
           ..write('beaconId: $beaconId, ')
           ..write('isGif: $isGif, ')
+          ..write('isVideo: $isVideo, ')
           ..write('draftId: $draftId, ')
           ..write('deleteDraftId: $deleteDraftId, ')
           ..write('authorBytes: $authorBytes, ')
@@ -6377,6 +6416,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
     communityId,
     beaconId,
     isGif,
+    isVideo,
     draftId,
     deleteDraftId,
     $driftBlobEquality.hash(authorBytes),
@@ -6406,6 +6446,7 @@ class UnsentPostRow extends DataClass implements Insertable<UnsentPostRow> {
           other.communityId == this.communityId &&
           other.beaconId == this.beaconId &&
           other.isGif == this.isGif &&
+          other.isVideo == this.isVideo &&
           other.draftId == this.draftId &&
           other.deleteDraftId == this.deleteDraftId &&
           $driftBlobEquality.equals(other.authorBytes, this.authorBytes) &&
@@ -6433,6 +6474,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
   final Value<String> communityId;
   final Value<String> beaconId;
   final Value<bool> isGif;
+  final Value<bool> isVideo;
   final Value<String?> draftId;
   final Value<String?> deleteDraftId;
   final Value<Uint8List> authorBytes;
@@ -6459,6 +6501,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     this.communityId = const Value.absent(),
     this.beaconId = const Value.absent(),
     this.isGif = const Value.absent(),
+    this.isVideo = const Value.absent(),
     this.draftId = const Value.absent(),
     this.deleteDraftId = const Value.absent(),
     this.authorBytes = const Value.absent(),
@@ -6486,6 +6529,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     this.communityId = const Value.absent(),
     this.beaconId = const Value.absent(),
     this.isGif = const Value.absent(),
+    this.isVideo = const Value.absent(),
     this.draftId = const Value.absent(),
     this.deleteDraftId = const Value.absent(),
     required Uint8List authorBytes,
@@ -6516,6 +6560,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     Expression<String>? communityId,
     Expression<String>? beaconId,
     Expression<bool>? isGif,
+    Expression<bool>? isVideo,
     Expression<String>? draftId,
     Expression<String>? deleteDraftId,
     Expression<Uint8List>? authorBytes,
@@ -6543,6 +6588,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
       if (communityId != null) 'community_id': communityId,
       if (beaconId != null) 'beacon_id': beaconId,
       if (isGif != null) 'is_gif': isGif,
+      if (isVideo != null) 'is_video': isVideo,
       if (draftId != null) 'draft_id': draftId,
       if (deleteDraftId != null) 'delete_draft_id': deleteDraftId,
       if (authorBytes != null) 'author_bytes': authorBytes,
@@ -6572,6 +6618,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     Value<String>? communityId,
     Value<String>? beaconId,
     Value<bool>? isGif,
+    Value<bool>? isVideo,
     Value<String?>? draftId,
     Value<String?>? deleteDraftId,
     Value<Uint8List>? authorBytes,
@@ -6599,6 +6646,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
       communityId: communityId ?? this.communityId,
       beaconId: beaconId ?? this.beaconId,
       isGif: isGif ?? this.isGif,
+      isVideo: isVideo ?? this.isVideo,
       draftId: draftId ?? this.draftId,
       deleteDraftId: deleteDraftId ?? this.deleteDraftId,
       authorBytes: authorBytes ?? this.authorBytes,
@@ -6647,6 +6695,9 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
     }
     if (isGif.present) {
       map['is_gif'] = Variable<bool>(isGif.value);
+    }
+    if (isVideo.present) {
+      map['is_video'] = Variable<bool>(isVideo.value);
     }
     if (draftId.present) {
       map['draft_id'] = Variable<String>(draftId.value);
@@ -6711,6 +6762,7 @@ class UnsentPostEntriesCompanion extends UpdateCompanion<UnsentPostRow> {
           ..write('communityId: $communityId, ')
           ..write('beaconId: $beaconId, ')
           ..write('isGif: $isGif, ')
+          ..write('isVideo: $isVideo, ')
           ..write('draftId: $draftId, ')
           ..write('deleteDraftId: $deleteDraftId, ')
           ..write('authorBytes: $authorBytes, ')
@@ -10782,6 +10834,7 @@ typedef $$UnsentPostEntriesTableCreateCompanionBuilder =
       Value<String> communityId,
       Value<String> beaconId,
       Value<bool> isGif,
+      Value<bool> isVideo,
       Value<String?> draftId,
       Value<String?> deleteDraftId,
       required Uint8List authorBytes,
@@ -10810,6 +10863,7 @@ typedef $$UnsentPostEntriesTableUpdateCompanionBuilder =
       Value<String> communityId,
       Value<String> beaconId,
       Value<bool> isGif,
+      Value<bool> isVideo,
       Value<String?> draftId,
       Value<String?> deleteDraftId,
       Value<Uint8List> authorBytes,
@@ -10879,6 +10933,11 @@ class $$UnsentPostEntriesTableFilterComposer
 
   ColumnFilters<bool> get isGif => $composableBuilder(
     column: $table.isGif,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isVideo => $composableBuilder(
+    column: $table.isVideo,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11012,6 +11071,11 @@ class $$UnsentPostEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isVideo => $composableBuilder(
+    column: $table.isVideo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get draftId => $composableBuilder(
     column: $table.draftId,
     builder: (column) => ColumnOrderings(column),
@@ -11130,6 +11194,9 @@ class $$UnsentPostEntriesTableAnnotationComposer
   GeneratedColumn<bool> get isGif =>
       $composableBuilder(column: $table.isGif, builder: (column) => column);
 
+  GeneratedColumn<bool> get isVideo =>
+      $composableBuilder(column: $table.isVideo, builder: (column) => column);
+
   GeneratedColumn<String> get draftId =>
       $composableBuilder(column: $table.draftId, builder: (column) => column);
 
@@ -11243,6 +11310,7 @@ class $$UnsentPostEntriesTableTableManager
                 Value<String> communityId = const Value.absent(),
                 Value<String> beaconId = const Value.absent(),
                 Value<bool> isGif = const Value.absent(),
+                Value<bool> isVideo = const Value.absent(),
                 Value<String?> draftId = const Value.absent(),
                 Value<String?> deleteDraftId = const Value.absent(),
                 Value<Uint8List> authorBytes = const Value.absent(),
@@ -11269,6 +11337,7 @@ class $$UnsentPostEntriesTableTableManager
                 communityId: communityId,
                 beaconId: beaconId,
                 isGif: isGif,
+                isVideo: isVideo,
                 draftId: draftId,
                 deleteDraftId: deleteDraftId,
                 authorBytes: authorBytes,
@@ -11297,6 +11366,7 @@ class $$UnsentPostEntriesTableTableManager
                 Value<String> communityId = const Value.absent(),
                 Value<String> beaconId = const Value.absent(),
                 Value<bool> isGif = const Value.absent(),
+                Value<bool> isVideo = const Value.absent(),
                 Value<String?> draftId = const Value.absent(),
                 Value<String?> deleteDraftId = const Value.absent(),
                 required Uint8List authorBytes,
@@ -11323,6 +11393,7 @@ class $$UnsentPostEntriesTableTableManager
                 communityId: communityId,
                 beaconId: beaconId,
                 isGif: isGif,
+                isVideo: isVideo,
                 draftId: draftId,
                 deleteDraftId: deleteDraftId,
                 authorBytes: authorBytes,
