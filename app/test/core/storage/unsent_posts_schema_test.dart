@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -67,13 +68,65 @@ void main() {
 
     expect(await db.readSetting('theme'), 'dark');
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 16);
+    expect(version.read<int>('user_version'), 17);
 
     final store = UnsentPostsStore(db, keepsPhotoBytes: true);
     await store.save(_post('u1', 'p1'), epoch: db.sessionEpoch.value);
     final back = await store.load('u1');
     expect(back.single.postId, 'p1');
     expect(back.single.photos, hasLength(1));
+  });
+
+  test('migrates a v16 database to v17: unsent posts keep their rows and '
+      'learn whether they hold a video', () async {
+    final dir = await Directory.systemTemp.createTemp('unsent-v16-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/app.sqlite');
+
+    // A current database with one stored post, turned back into v16.
+    final current = AppDatabase.forTesting(NativeDatabase(file));
+    await UnsentPostsStore(
+      current,
+      keepsPhotoBytes: true,
+    ).save(_post('u1', 'old'), epoch: current.sessionEpoch.value);
+    await current.close();
+
+    var downgraded = false;
+    final db = AppDatabase.forTesting(
+      NativeDatabase(
+        file,
+        setup: (raw) {
+          final columns = raw.select('PRAGMA table_info(unsent_post_entries)');
+          if (columns.any((c) => c['name'] == 'is_video')) {
+            raw.execute('ALTER TABLE unsent_post_entries DROP COLUMN is_video');
+            raw.execute('PRAGMA user_version = 16');
+            downgraded = true;
+          }
+        },
+      ),
+    );
+    addTearDown(db.close);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 17);
+    expect(downgraded, isTrue);
+
+    final store = UnsentPostsStore(db, keepsPhotoBytes: true);
+    final old = (await store.load('u1')).single;
+    expect(old.postId, 'old');
+    expect(old.video, isFalse);
+    await store.save(
+      UnsentPostRecord(
+        uid: 'u1',
+        postId: 'clip',
+        text: 'clip',
+        author: common.AuthorSnapshot(userId: 'u1', handle: 'hu1'),
+        createdAt: DateTime.now(),
+        video: true,
+      ),
+      epoch: db.sessionEpoch.value,
+    );
+    final back = await store.load('u1');
+    expect(back.firstWhere((r) => r.postId == 'clip').video, isTrue);
   });
 
   group('UnsentPostsStore', () {

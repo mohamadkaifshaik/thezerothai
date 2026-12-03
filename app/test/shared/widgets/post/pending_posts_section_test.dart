@@ -327,6 +327,59 @@ void main() {
       expect(find.text('Edit text only'), findsOneWidget);
     });
 
+    testWidgets('a video post names the video, not photos', (tester) async {
+      final video = PendingPost(
+        localId: 'v',
+        text: '',
+        author: common.AuthorSnapshot(userId: 'me', handle: 'me'),
+        createdAt: DateTime.utc(2026, 1, 1),
+        thumbnails: [
+          Uint8List.fromList([1]),
+        ],
+        photosTotal: 1,
+        video: true,
+      );
+      expect(
+        PendingPostStatusRow.statusText(
+          video.copyWith(status: PendingPostStatus.sending, uploading: true),
+        ),
+        'Uploading video...',
+      );
+      expect(
+        PendingPostStatusRow.statusText(
+          video.copyWith(
+            status: PendingPostStatus.waiting,
+            photosNotSaved: true,
+          ),
+        ),
+        'Waiting for connection. The video is lost if you close the app.',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PendingPostStatusRow(
+              post: video.copyWith(
+                status: PendingPostStatus.failed,
+                error: 'x',
+                keepsPhotos: false,
+              ),
+              onEdit: () {},
+            ),
+          ),
+        ),
+      );
+      final labels = [
+        for (final e in find.byType(Semantics).evaluate())
+          ?(e.widget as Semantics).properties.label,
+      ];
+      expect(labels, contains('Post: "Video post"'));
+      expect(
+        labels,
+        contains('Edit text of "Video post", the video will be removed'),
+      );
+      expect(labels.where((l) => l.toLowerCase().contains('photo')), isEmpty);
+    });
+
     testWidgets('Retry is hidden when only Edit makes sense', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

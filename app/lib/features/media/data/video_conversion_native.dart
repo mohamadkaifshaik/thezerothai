@@ -152,3 +152,131 @@ Future<void> withVideoPreview(
     await directory.delete(recursive: true);
   }
 }
+
+/// The size [file] is displayed at (its rotation applied), or null when it
+/// cannot be read.
+Future<({int width, int height})?> probeClipFrame(
+  XFile file, {
+  VideoTranscoder? transcoder,
+}) async {
+  final engine = transcoder ?? _defaultTranscoder;
+  Directory? directory;
+  try {
+    var input = file.path;
+    if (input.isEmpty || !await File(input).exists()) {
+      directory = await Directory.systemTemp.createTemp('probe-video-');
+      input = '${directory.path}/input';
+      await file.saveTo(input);
+    }
+    final probed = await engine.probe(input);
+    if (probed.width <= 0 || probed.height <= 0) return null;
+    return (width: probed.width, height: probed.height);
+  } catch (_) {
+    return null;
+  } finally {
+    await directory?.delete(recursive: true);
+  }
+}
+
+/// [count] small JPEG frames spread evenly over the first [duration] of the
+/// clip at [path], for the editor's filmstrip. Frames that cannot be read
+/// are left out.
+Future<List<Uint8List>> videoFilmstrip(
+  String path,
+  Duration duration,
+  int count, {
+  VideoTranscoder? transcoder,
+}) async {
+  final engine = transcoder ?? _defaultTranscoder;
+  final directory = await Directory.systemTemp.createTemp('filmstrip-');
+  try {
+    final frames = <Uint8List>[];
+    for (var i = 0; i < count; i++) {
+      final at = duration * ((i + 0.5) / count);
+      final output = File('${directory.path}/frame-$i.jpg');
+      try {
+        final ok = await engine.extractPoster(
+          inputPath: path,
+          outputPath: output.path,
+          at: at,
+          maxWidth: 160,
+        );
+        if (ok && await output.exists() && await output.length() > 0) {
+          frames.add(await output.readAsBytes());
+        }
+      } catch (_) {
+        // A frame the decoder refuses leaves a gap, not an error.
+      }
+    }
+    return frames;
+  } finally {
+    await directory.delete(recursive: true);
+  }
+}
+
+/// A copy of [picked] in a temporary folder of its own (see
+/// `PostVideoPipeline.keep`), keeping its extension.
+Future<XFile> keepPickedVideo(XFile picked) async {
+  final directory = await Directory.systemTemp.createTemp(_keptPrefix);
+  try {
+    final name = picked.path.isEmpty ? picked.name : picked.path;
+    final dot = name.lastIndexOf('.');
+    final extension =
+        dot >= 0 &&
+            RegExp(r'^\.[A-Za-z0-9]{1,5}$').hasMatch(name.substring(dot))
+        ? name.substring(dot)
+        : '.mp4';
+    final path = '${directory.path}/original$extension';
+    await picked.saveTo(path);
+    return XFile(path, mimeType: picked.mimeType, name: picked.name);
+  } catch (_) {
+    await directory.delete(recursive: true);
+    rethrow;
+  }
+}
+
+/// Deletes a copy made by [keepPickedVideo]; anything else is left alone.
+Future<void> releasePickedVideo(XFile kept) async {
+  final directory = File(kept.path).parent;
+  final name = directory.uri.pathSegments.where((s) => s.isNotEmpty).last;
+  if (!name.startsWith(_keptPrefix)) {
+    return;
+  }
+  try {
+    await directory.delete(recursive: true);
+  } on FileSystemException {
+    // Already gone.
+  }
+}
+
+const _keptPrefix = 'picked-video-';
+
+/// The frame at [at] of the clip at [path] as a JPEG at most [maxWidth]
+/// wide (the cover the photo editor opens on), or null when it cannot be
+/// read.
+Future<Uint8List?> videoFrameAt(
+  String path,
+  Duration at, {
+  int maxWidth = 1440,
+  VideoTranscoder? transcoder,
+}) async {
+  final engine = transcoder ?? _defaultTranscoder;
+  final directory = await Directory.systemTemp.createTemp('video-frame-');
+  try {
+    final output = File('${directory.path}/frame.jpg');
+    final ok = await engine.extractPoster(
+      inputPath: path,
+      outputPath: output.path,
+      at: at,
+      maxWidth: maxWidth,
+    );
+    if (!ok || !await output.exists() || await output.length() == 0) {
+      return null;
+    }
+    return await output.readAsBytes();
+  } catch (_) {
+    return null;
+  } finally {
+    await directory.delete(recursive: true);
+  }
+}

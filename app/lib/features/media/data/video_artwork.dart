@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/image_preflight.dart';
 import '../domain/video_edit.dart';
+import 'text_layer_paint.dart';
 
 Future<List<VideoLayer>> renderVideoLayers(
   VideoProject project,
@@ -16,13 +17,15 @@ Future<List<VideoLayer>> renderVideoLayers(
   final layers = <VideoLayer>[];
   final overlay = project.overlay;
   if (overlay != null) {
+    // Drawn on a transparent PNG the size of the frame and centred on it,
+    // so the text lands where the editor showed it on every transcoder.
+    final frame = Size(width.toDouble(), height.toDouble());
     layers.add((
-      png: await _textImage(overlay.text, width, height, overlay: overlay),
-      position:
-          project.captions.isNotEmpty &&
-              overlay.position == VideoTextPosition.bottom
-          ? VideoTextPosition.center
-          : overlay.position,
+      png: await _png(
+        frame,
+        (canvas) => paintTextLayer(canvas, frame, overlay),
+      ),
+      position: VideoTextPosition.center,
       start: null,
       end: null,
     ));
@@ -42,37 +45,24 @@ Future<List<VideoLayer>> renderVideoLayers(
   return layers;
 }
 
-TextStyle videoTextStyle(double shortest, {VideoOverlay? overlay}) => TextStyle(
-  color: Color(overlay?.color ?? 0xffffffff),
-  fontSize: shortest * .056 * (overlay?.size ?? 1),
-  fontWeight: switch (overlay?.style ?? VideoTextStyle.strong) {
-    VideoTextStyle.basic => FontWeight.w500,
-    VideoTextStyle.strong => FontWeight.w700,
-    VideoTextStyle.typewriter => FontWeight.w600,
-    VideoTextStyle.poster => FontWeight.w900,
-  },
-  fontFamily: overlay?.style == VideoTextStyle.typewriter ? 'monospace' : null,
+/// The captions' text on a frame whose shorter side is [shortest].
+TextStyle videoTextStyle(double shortest) => TextStyle(
+  color: AppPhotoEditor.white,
+  fontSize: shortest * .056,
+  fontWeight: FontWeight.w700,
 );
 
-Color videoTextBackground(VideoOverlay? overlay) =>
-    Color(overlay?.style == VideoTextStyle.poster ? 0xff16191f : 0xd9000000);
+/// The box behind each caption.
+const videoCaptionBackground = AppPhotoEditor.captionBox;
 
-Future<Uint8List> _textImage(
-  String text,
-  int width,
-  int height, {
-  VideoOverlay? overlay,
-}) async {
+Future<Uint8List> _textImage(String text, int width, int height) async {
   final shortest = math.min(width, height).toDouble();
   final padding = math.max(1.0, shortest * .018);
   final direction = RegExp(r'[\u0590-\u08ff]').hasMatch(text)
       ? ui.TextDirection.rtl
       : ui.TextDirection.ltr;
   final painter = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: videoTextStyle(shortest, overlay: overlay),
-    ),
+    text: TextSpan(text: text, style: videoTextStyle(shortest)),
     textAlign: TextAlign.center,
     textDirection: direction,
     maxLines: 4,
@@ -89,7 +79,7 @@ Future<Uint8List> _textImage(
           Offset.zero & size,
           Radius.circular(padding),
         ),
-        Paint()..color = videoTextBackground(overlay),
+        Paint()..color = videoCaptionBackground,
       );
       painter.paint(canvas, Offset(padding, padding));
     });
