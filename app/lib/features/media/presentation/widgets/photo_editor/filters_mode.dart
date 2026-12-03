@@ -138,18 +138,15 @@ class _FiltersModeState extends State<FiltersMode> {
   Widget _intensitySlider() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-      child: Row(
-        children: [
-          // The slider carries the name; the text is not read twice.
-          const ExcludeSemantics(
-            child: Text(
+      // One control: the slider, named by its text.
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            const Text(
               'Intensity',
               style: TextStyle(color: EditorColors.onButton, fontSize: 15),
             ),
-          ),
-          Expanded(
-            child: Semantics(
-              label: 'Intensity',
+            Expanded(
               child: Slider(
                 value: _intensity,
                 onChanged: (value) => setState(() => _intensity = value),
@@ -158,8 +155,8 @@ class _FiltersModeState extends State<FiltersMode> {
                 thumbColor: EditorColors.onButton,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

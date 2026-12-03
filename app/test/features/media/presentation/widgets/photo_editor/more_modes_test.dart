@@ -99,6 +99,13 @@ void main() {
       // X has no ✕ here.
       expect(find.byIcon(Icons.close), findsNothing);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      final semantics = tester.ensureSemantics();
+      // One control: the switch, named by the card's text.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^Auto-enhance'))),
+        isSemantics(hasToggledState: true, isToggled: false),
+      );
+      semantics.dispose();
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(previewed(tester)?.enhance, isTrue);
@@ -159,6 +166,10 @@ void main() {
         isSemantics(label: 'Warm', isSelected: true),
       );
       expect(previewed(tester)?.filter, PhotoFilter.warm);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Intensity')),
+        isSemantics(label: 'Intensity', isSlider: true),
+      );
 
       await dragToMiddle(tester);
       expect(intensity(tester), inInclusiveRange(0.4, 0.6));
