@@ -113,6 +113,14 @@ class _AppSearchFieldState extends State<AppSearchField> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocus);
+    // Mounted while the given focus node already has focus (a parent rebuilt
+    // its header around the field when it gained focus, e.g. Explore's
+    // Cancel): no focus change will come, so open the panel as one would.
+    if (_focus.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _focus.hasFocus && !_portal.isShowing) _onFocus();
+      });
+    }
   }
 
   @override
