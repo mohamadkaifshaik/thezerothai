@@ -39,7 +39,7 @@ func TestW640_BusyGIFSlotNeverConsumesAnAttemptAndWritesNothing(t *testing.T) {
 	e := newEnv(t, envOpts{gifWait: time.Millisecond, accountAge: time.Hour, maxAttempts: 3})
 	tg := e.createGIF(t, uidA, "busy", ContentTypeJPEG)
 	svc := e.svc.(*service)
-	svc.gifSlot <- struct{}{} // another GIF holds this instance's screening slot for the whole test
+	releaseSlots := holdAll(svc.gifSlot) // other GIFs hold every GIF slot of this instance for the whole test
 
 	for i := 1; i <= busyCalls; i++ {
 		_, err := e.finalizeErr(t, tg.MediaID)
@@ -59,7 +59,7 @@ func TestW640_BusyGIFSlotNeverConsumesAnAttemptAndWritesNothing(t *testing.T) {
 	}
 
 	// The slot frees up: the very same document screens normally and is READY, not REJECTED for attempts.
-	<-svc.gifSlot
+	releaseSlots()
 	r, err := e.finalizeErr(t, tg.MediaID)
 	if err != nil || r.Status != StatusReady {
 		t.Fatalf("after the slot freed: %+v, %v, want READY", r, err)
@@ -78,12 +78,12 @@ func TestW640_BusyGIFSlotDoesNotSpendTheUnitsCap(t *testing.T) {
 	e := newEnv(t, envOpts{gifWait: time.Millisecond, accountAge: time.Hour, newUnitsDay: 2})
 	tg := e.createGIF(t, uidA, "busy2", ContentTypeJPEG)
 	svc := e.svc.(*service)
-	svc.gifSlot <- struct{}{}
+	releaseSlots := holdAll(svc.gifSlot)
 	for range 5 {
 		_, err := e.finalizeErr(t, tg.MediaID)
 		_ = wantAPI(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY)
 	}
-	<-svc.gifSlot
+	releaseSlots()
 	if r, err := e.finalizeErr(t, tg.MediaID); err != nil || r.Status != StatusReady {
 		t.Fatalf("the one document's 2 units must still be available: %+v, %v", r, err)
 	}

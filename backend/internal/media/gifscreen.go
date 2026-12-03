@@ -17,17 +17,30 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
 
-// GIF screening glue: the per-instance semaphore, the object read, the deadlines, the panic
-// recover and the gif_screen log line around the pure sampler in gifscan.go.
+// GIF and video screening glue: the per-instance screening slots, the object read, the deadlines, the panic recover and
+// the gif_screen log line around the pure sampler in gifscan.go.
 //
-// Worst-case memory, per instance, whatever the request concurrency (the semaphore admits one GIF at a time and is held
-// from the object read until the sheet is encoded): the file 2 MiB + two canvases of GIF_MAX_EDGE squared RGBA
-// (1,280 x 1,280 x 4 = 6.3 MiB each, 12.5 MiB) + one decoded frame (<= 1.6 MiB paletted) + up to four tiles of
-// 640 x 480 RGBA (4.7 MiB) + the sheet (1,280 x 960 x 4 = 4.7 MiB) + its JPEG (< 0.5 MiB) = about 26 MiB live. A request
-// that has passed the semaphore then holds only the JPEG, its base64 and JSON copies (< 2 MiB) while Vision runs, so
-// 80 concurrent requests add at most about 160 MiB in the pathological case where all 80 wait on Vision at once,
-// which max-instances 3 and the 3-uid allowlist make unreachable at Stage 0. A refused bomb never allocates more
-// than the frame list (one small struct per frame, at most GIF_MAX_FRAMES).
+// Memory budget, per instance: Cloud Run 1 GiB, 1 vCPU, concurrency 80. Two slot kinds bound the heavy work: GIF_SCREEN_SLOTS
+// GIFs (default 2) and VIDEO_SCREEN_SLOTS videos (fixed at 1). At the slot limits:
+//   - one GIF, held from the object read until its contact sheet is encoded: the file 2 MiB + two canvases of GIF_MAX_EDGE
+//     squared RGBA (1,280 x 1,280 x 4 = 6.3 MiB each, 12.5 MiB) + one decoded frame (<= 1.6 MiB paletted) + up to four tiles of
+//     640 x 480 RGBA (4.7 MiB) + the sheet (1,280 x 960 x 4 = 4.7 MiB) + its JPEG (< 0.5 MiB) = about 26 MiB. Two GIFs: about 52 MiB.
+//   - one video, held from the clip's write until its contact sheet is encoded and the clip is removed (video.go): the clip in
+//     /tmp, which is in memory on Cloud Run, up to MaxVideoBytes 96 MiB; the ffmpeg WASM memory, up to 128 MiB
+//     (WithMemoryLimitPages(2048)); and the compiled module, not measured here (estimate 50 to 70 MiB; the embedded module is
+//     7.7 MB gzipped). About 275 to 295 MiB in all.
+//   - a request past the slots holds only its JPEG, base64 and JSON copies (< 2 MiB) while Vision answers. The count is not
+//     bounded by the slots: 80 concurrent requests waiting on Vision add at most about 160 MiB.
+//
+// Two GIFs and one video come to about 330 to 350 MiB. The caches (about 300 MiB, config.go) and the Go runtime and client
+// buffers take most of the rest of the 1 GiB. Check the Cloud Run memory metric after changing any of these limits.
+//
+// A GIF and a video may run at the same time on one vCPU. The memory fits. The CPU does not: the GIF decode deadline (2 s)
+// is wall time, so a sampler sharing the CPU with an ffmpeg run can expire and REJECT the GIF (refused_reason "deadline",
+// 0 units). That is the accepted cost of not making GIFs wait behind videos. Watch decode_ms and refused_reason=deadline in
+// the gif_screen logs after deploy before changing either limit.
+//
+// A refused bomb never allocates more than the frame list (one small struct per frame, at most GIF_MAX_FRAMES).
 
 // Default guard values; Deps zero values mean these.
 const (
@@ -35,14 +48,17 @@ const (
 	defaultGifMaxFrameArea  = int64(50_000_000)
 	defaultGifQueueWait     = 5 * time.Second
 	defaultGifDecodeTimeout = 2 * time.Second
+	defaultGifScreenSlots   = 2
+	defaultVideoScreenSlots = 1
 	gifReadTimeout          = 5 * time.Second
 	gifSheetOp              = "media/gif_screen"
 	gifMessageBusy          = "this GIF is being checked, please try again shortly"
 	gifLogMessage           = "gif_screen"
 )
 
-// errGifBusy: another GIF held the semaphore for GifQueueWait. FinalizeUpload answers it with MEDIA_NOT_READY before it claims the document (A5.1).
-var errGifBusy = errors.New("media: gif screening busy")
+// errScreenBusy: every slot of the GIF or the video semaphore stayed taken for GifQueueWait. FinalizeUpload answers it with
+// MEDIA_NOT_READY before it claims the document (A5.1).
+var errScreenBusy = errors.New("media: screening slots busy")
 
 // gifStats is what the gif_screen line reports.
 type gifStats struct {
@@ -69,24 +85,24 @@ func durationOr(v, def time.Duration) time.Duration {
 	return def
 }
 
-// acquireGif takes the per-instance GIF slot, waiting at most GifQueueWait. It returns errGifBusy on timeout and the
-// context's error if the request ended first.
-func (s *service) acquireGif(ctx context.Context) (release func(), err error) {
+// acquireSlot takes one slot of a screening semaphore (gifSlot or videoSlot), waiting at most GifQueueWait. It returns
+// errScreenBusy on timeout and the context's error if the request ended first.
+func (s *service) acquireSlot(ctx context.Context, slot chan struct{}) (release func(), err error) {
 	wctx, cancel := context.WithTimeout(ctx, durationOr(s.GifQueueWait, defaultGifQueueWait))
 	defer cancel()
 	select {
-	case s.gifSlot <- struct{}{}:
-		return func() { <-s.gifSlot }, nil
+	case slot <- struct{}{}:
+		return func() { <-slot }, nil
 	case <-wctx.Done():
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errGifBusy
+		return nil, errScreenBusy
 	}
 }
 
 // gifSheet reads the whole private GIF, pre-scans it, and returns the JPEG contact sheet of its sampled frames. The
-// error is a *gifRefusal (the GIF is rejected, 0 Vision units) or an infrastructure error. The caller took the slot (acquireGif, before its claim);
+// error is a *gifRefusal (the GIF is rejected, 0 Vision units) or an infrastructure error. The caller took a gifSlot (acquireSlot, before its claim);
 // release frees it as soon as the sheet is encoded or on any error.
 // 1 Class B read. A decoder panic is recovered into a refusal and reported to Error Reporting.
 func (s *service) gifSheet(ctx context.Context, d *Doc, gens verifiedGens, release func()) (sheet []byte, st gifStats, err error) {
