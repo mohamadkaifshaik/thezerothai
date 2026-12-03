@@ -23,6 +23,28 @@ import 'more_sheet.dart';
 import 'redact_mode.dart';
 import 'text_mode.dart';
 
+/// X's `Discard edits?` prompt: true for `Discard`, false for
+/// `Keep editing` or a dismiss.
+Future<bool> confirmDiscardEdits(BuildContext context) async {
+  final discard = await showAppMaterialDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Discard edits?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Keep editing'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Discard'),
+        ),
+      ],
+    ),
+  );
+  return discard ?? false;
+}
+
 /// The editor's screens: the main one and one per tool.
 enum EditorMode {
   main,
@@ -122,23 +144,8 @@ class _EditorShellState extends State<EditorShell> {
       Navigator.of(context).pop();
       return;
     }
-    final discard = await showAppMaterialDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard edits?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
-    );
-    if (discard == true && mounted) Navigator.of(context).pop();
+    final discard = await confirmDiscardEdits(context);
+    if (discard && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _next() async {

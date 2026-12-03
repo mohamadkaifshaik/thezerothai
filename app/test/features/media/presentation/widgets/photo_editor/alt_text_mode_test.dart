@@ -44,10 +44,15 @@ void main() {
     expect(h.closed, isFalse);
   });
 
-  testWidgets('system back cancels with nothing', (tester) async {
+  testWidgets('system back after typing asks, then Discard drops the text', (
+    tester,
+  ) async {
     final h = await openEditor(tester, isGif: true);
     await tester.enterText(find.byType(TextField), 'ignored');
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard edits?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(h.closed, isTrue);
     expect(h.result, isNull);

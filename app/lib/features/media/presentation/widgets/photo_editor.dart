@@ -103,11 +103,22 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
     preview: widget.preview,
   );
 
+  /// The Alt text screen's text as typed (only when it shows alone).
+  late String _draftAlt = widget.initialAlt;
+
   @override
   void initState() {
     super.initState();
     final source = widget.source;
     if (source != null) _session.load(source);
+  }
+
+  /// System back on the Alt text screen alone: as the editor's ✕, it closes
+  /// at once when the text is unchanged and otherwise asks first.
+  Future<void> _cancelAlt() async {
+    if (_draftAlt == widget.initialAlt || await confirmDiscardEdits(context)) {
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -119,12 +130,19 @@ class _PhotoEditorViewState extends State<PhotoEditorView> {
   @override
   Widget build(BuildContext context) {
     final Widget content = widget.source == null
-        ? AltTextMode(
-            session: _session,
-            onDone: (text) => Navigator.of(context)
-                .pop(PhotoEditResult(edit: widget.initialEdit, altText: text)),
-            // System back pops the route itself, with nothing.
-            onCancel: () => Navigator.of(context).pop(),
+        ? PopScope<Object?>(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _cancelAlt();
+            },
+            child: AltTextMode(
+              session: _session,
+              onChanged: (text) => _draftAlt = text,
+              onDone: (text) => Navigator.of(
+                context,
+              ).pop(PhotoEditResult(edit: widget.initialEdit, altText: text)),
+              onCancel: _cancelAlt,
+            ),
           )
         : EditorShell(
             session: _session,

@@ -8,18 +8,21 @@ import 'editor_session.dart';
 /// X's Alt text screen: the photo above a description field, a counter of
 /// [kMaxAltTextLength] (in runes, as `AttachmentsCubit.setAltText` counts),
 /// and Done, off over the limit. No ✕: system back is [onCancel] (the host's
-/// `PopScope` calls it).
+/// `PopScope` calls it). [onChanged] reports the text as it is typed (for a
+/// host that must know whether back would drop it).
 class AltTextMode extends StatefulWidget {
   const AltTextMode({
     super.key,
     required this.session,
     required this.onDone,
     required this.onCancel,
+    this.onChanged,
   });
 
   final EditorSession session;
   final ValueChanged<String> onDone;
   final VoidCallback onCancel;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<AltTextMode> createState() => _AltTextModeState();
@@ -67,6 +70,7 @@ class _AltTextModeState extends State<AltTextMode> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _text,
+                        onChanged: widget.onChanged,
                         autofocus: true,
                         minLines: 1,
                         maxLines: null,

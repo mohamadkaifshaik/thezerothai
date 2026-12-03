@@ -185,6 +185,55 @@ void main() {
     expect(h.result!.altText, 'a dancing cat');
   });
 
+  group('Alt text alone (a GIF): system back', () {
+    testWidgets('with the text unchanged closes with nothing', (tester) async {
+      final h = await openEditor(tester, isGif: true, alt: 'a cat');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard edits?'), findsNothing);
+      expect(h.closed, isTrue);
+      expect(h.result, isNull);
+    });
+
+    testWidgets('after typing asks; Keep editing stays, Discard closes', (
+      tester,
+    ) async {
+      final h = await openEditor(tester, isGif: true, alt: 'a cat');
+      await tester.enterText(find.byType(TextField), 'a dancing cat');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard edits?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(h.closed, isFalse);
+      expect(find.text('Alt text'), findsOneWidget);
+      expect(find.text('a dancing cat'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(h.closed, isTrue);
+      expect(h.result, isNull);
+    });
+
+    testWidgets('after typing the text back closes with nothing', (
+      tester,
+    ) async {
+      final h = await openEditor(tester, noSource: true, alt: 'a cat');
+      await tester.enterText(find.byType(TextField), 'a dog');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'a cat');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard edits?'), findsNothing);
+      expect(h.closed, isTrue);
+    });
+  });
+
   testWidgets('a missing source opens straight to Alt text', (tester) async {
     final h = await openEditor(tester, noSource: true, alt: 'old');
     expect(find.text('Alt text'), findsOneWidget);
