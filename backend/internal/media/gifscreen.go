@@ -36,9 +36,12 @@ import (
 // buffers take most of the rest of the 1 GiB. Check the Cloud Run memory metric after changing any of these limits.
 //
 // A GIF and a video may run at the same time on one vCPU. The memory fits. The CPU does not: the GIF decode deadline (2 s)
-// is wall time, so a sampler sharing the CPU with an ffmpeg run can expire and REJECT the GIF (refused_reason "deadline",
-// 0 units). That is the accepted cost of not making GIFs wait behind videos. Watch decode_ms and refused_reason=deadline in
-// the gif_screen logs after deploy before changing either limit.
+// is wall time, so a sampler sharing the CPU can expire. A deadline is evidence of a decode bomb only when the GIF had the
+// CPU to itself. When another screening was in flight during the decode (gifSheet), the expiry is NOT a rejection: the
+// call answers MEDIA_NOT_READY with 0 units, and the claim it took is released unassessed. That claim counts toward
+// MEDIA_MAX_SCREEN_RETRIES: screenAttempts (claims) reaches MEDIA_MAX_SCREEN_ATTEMPTS + MEDIA_MAX_SCREEN_RETRIES (3 + 5 = 8
+// by default) and attemptsExhausted then REJECTS the document (reasonAttempts). So a bomb that always runs contended is
+// still terminal, after 8 claims. A contended expiry is logged as refused_reason "deadline_contended".
 //
 // A refused bomb never allocates more than the frame list (one small struct per frame, at most GIF_MAX_FRAMES).
 
@@ -59,6 +62,10 @@ const (
 // errScreenBusy: every slot of the GIF or the video semaphore stayed taken for GifQueueWait. FinalizeUpload answers it with
 // MEDIA_NOT_READY before it claims the document (A5.1).
 var errScreenBusy = errors.New("media: screening slots busy")
+
+// errGifContended: the GIF decode deadline expired while another screening was in flight. It is retryable (MEDIA_NOT_READY,
+// 0 units, the claim released unassessed), not a rejection; see the header.
+var errGifContended = errors.New("media: gif decode deadline under contention")
 
 // gifStats is what the gif_screen line reports.
 type gifStats struct {
@@ -92,7 +99,12 @@ func (s *service) acquireSlot(ctx context.Context, slot chan struct{}) (release 
 	defer cancel()
 	select {
 	case slot <- struct{}{}:
-		return func() { <-slot }, nil
+		s.active.Add(1)
+		s.starts.Add(1)
+		return func() {
+			s.active.Add(-1)
+			<-slot
+		}, nil
 	case <-wctx.Done():
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -138,9 +150,18 @@ func (s *service) gifSheet(ctx context.Context, d *Doc, gens verifiedGens, relea
 
 	dctx, dcancel := context.WithTimeout(ctx, durationOr(s.GifDecodeTimeout, defaultGifDecodeTimeout))
 	defer dcancel()
+	// The decode is contended when another screening held a slot when it started (the GIF's own slot is the one held here)
+	// or acquired one while it ran (starts moves on every acquisition).
+	othersAtStart := s.active.Load() - 1
+	startsAtStart := s.starts.Load()
 	began := time.Now() // wall time for the log only; the deadline is the context's
 	sheet, st.sampled, err = sampleGIF(dctx, data, sc)
 	st.decodeMS = time.Since(began).Milliseconds()
+	var ref *gifRefusal
+	if errors.As(err, &ref) && ref.why == "deadline" && (othersAtStart > 0 || s.starts.Load() != startsAtStart) {
+		st.refused = "deadline_contended"
+		return nil, st, errGifContended
+	}
 	return sheet, st, err
 }
 

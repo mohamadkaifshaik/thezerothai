@@ -324,6 +324,11 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 			logger.SetRequestField(ctx, fieldScreenOutcome, "rejected_invalid")
 			r, rerr := s.reject(ctx, d, refusal.reason)
 			return r, spent, rerr
+		case errors.Is(err, errGifContended):
+			// The decode ran while another screening held the CPU, so its deadline is no evidence of a bomb: retry, 0 units. The claim is
+			// released unassessed, which counts it toward MEDIA_MAX_SCREEN_RETRIES (gifscreen.go header).
+			logger.SetRequestField(ctx, fieldScreenOutcome, "deadline_contended")
+			return Result{}, spent, mediaNotReady(d.ID, gifMessageBusy)
 		case isInvalidImage(err):
 			// Vision cannot decode the image: no retry can fix it, so it is terminal (the same answer as a bad magic number).
 			logger.SetRequestField(ctx, fieldScreenOutcome, "rejected_invalid")

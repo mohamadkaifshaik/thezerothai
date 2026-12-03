@@ -12,14 +12,16 @@ import (
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 )
 
-// holdAll takes every slot of a screening semaphore, as a set of other screenings would, and returns the func that frees them.
-func holdAll(slot chan struct{}) (release func()) {
-	n := cap(slot)
+// holdSlots takes n slots of a screening semaphore, as other screenings in flight would, and returns the func that frees them.
+// The holders count as in flight (service.active), so a GIF decode that runs meanwhile is contended.
+func (s *service) holdSlots(slot chan struct{}, n int) (release func()) {
 	for range n {
 		slot <- struct{}{}
+		s.active.Add(1)
 	}
 	return func() {
 		for range n {
+			s.active.Add(-1)
 			<-slot
 		}
 	}
@@ -74,7 +76,7 @@ func TestScreenSlots_TwoGIFsScreenAtOnce(t *testing.T) {
 func TestScreenSlots_GIFIsNotBlockedByARunningVideo(t *testing.T) {
 	e := newEnv(t, envOpts{gifWait: 20 * time.Millisecond})
 	tg := e.createGIFWith(t, uidA, "g", colourGIF(pxWhite, pxGreen))
-	release := holdAll(e.svc.(*service).videoSlot) // a video is being checked on this instance
+	release := e.svc.(*service).holdSlots(e.svc.(*service).videoSlot, 1) // a video is being checked on this instance
 	defer release()
 	if r := e.finalizeGIF(t, tg); r.Status != StatusReady {
 		t.Fatalf("GIF behind a video = %+v, want READY", r)
@@ -89,7 +91,7 @@ func TestScreenSlots_SecondVideoTimesOutBehindAVideo(t *testing.T) {
 	}
 	e := newEnv(t, envOpts{gifWait: 20 * time.Millisecond})
 	tg := e.createVideo(t, uidA, clip)
-	release := holdAll(e.svc.(*service).videoSlot)
+	release := e.svc.(*service).holdSlots(e.svc.(*service).videoSlot, 1)
 	defer release()
 	_, err = e.finalizeErr(t, tg.MediaID)
 	_ = wantAPI(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY)
@@ -120,5 +122,100 @@ func TestScreenSlots_AcquireWaitsThenTimesOut(t *testing.T) {
 	slot <- struct{}{} // held, and never freed
 	if _, err := short.acquireSlot(context.Background(), slot); !errors.Is(err, errScreenBusy) {
 		t.Fatalf("acquire on a held slot = %v, want errScreenBusy", err)
+	}
+}
+
+// cancelOnRead cancels the request context while the GIF is read, before its decode starts. The sampler then sees its
+// deadline as already passed, so the expiry is deterministic (a 1 ns timeout is not: the Windows clock can read the same
+// instant at both ends of it).
+type cancelOnRead struct {
+	*fakeObjects
+	cancel context.CancelFunc // nil = do not cancel
+}
+
+func (c *cancelOnRead) UploadHead(ctx context.Context, object string, n, generation int64) ([]byte, error) {
+	if c.cancel != nil && gifFullRead(object, n) {
+		c.cancel()
+	}
+	return c.fakeObjects.UploadHead(ctx, object, n, generation)
+}
+
+// finalizeDeadlinePassed finalizes one GIF whose decode deadline has passed by the time the sampler starts.
+func finalizeDeadlinePassed(t *testing.T, e *env, obj *cancelOnRead, id string) (Result, error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	obj.cancel = cancel
+	res, err := e.svc.FinalizeUpload(ctx, uidA, []FinalizeItem{{MediaID: id}})
+	obj.cancel = nil
+	if err != nil {
+		return Result{}, err
+	}
+	return res[0], nil
+}
+
+// newDeadlineEnv is an env whose object reads can cancel the request (cancelOnRead), and the object for it.
+func newDeadlineEnv(t *testing.T) (*env, *cancelOnRead) {
+	t.Helper()
+	var obj *cancelOnRead
+	e := newEnv(t, envOpts{gifWait: 20 * time.Millisecond, objects: func(f *fakeObjects) Objects {
+		obj = &cancelOnRead{fakeObjects: f}
+		return obj
+	}})
+	return e, obj
+}
+
+// A GIF decode whose deadline expires while another screening holds a slot is a retry, not a rejection: MEDIA_NOT_READY,
+// no units, the document PENDING with its claim released and one retry (claim without an assessment) counted.
+func TestScreenSlots_ContendedDeadlineIsRetryableNotRejected(t *testing.T) {
+	e, obj := newDeadlineEnv(t)
+	tg := e.createGIFWith(t, uidA, "c", colourGIF(pxWhite, pxGreen))
+	svc := e.svc.(*service)
+	release := svc.holdSlots(svc.gifSlot, 1) // another GIF is in flight during this decode
+	defer release()
+	_, err := finalizeDeadlinePassed(t, e, obj, tg.MediaID)
+	_ = wantAPI(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY)
+	if d := e.doc(tg.MediaID); d.Status != string(StatusPending) || d.ScreeningUntil != nil || d.ScreenAttempts != 1 || d.ScreenAssessed != 0 {
+		t.Fatalf("doc = %+v, want PENDING, claim released, 1 claim and 0 assessed", d)
+	}
+	if e.units() != 0 || len(e.mod.byteCalls) != 0 {
+		t.Fatalf("contended retry spent units %d or reached Vision (%d calls)", e.units(), len(e.mod.byteCalls))
+	}
+}
+
+// With nothing else in flight the same expiry is still a decode bomb and REJECTED, with no Vision spend.
+func TestScreenSlots_UncontendedDeadlineIsStillRejected(t *testing.T) {
+	e, obj := newDeadlineEnv(t)
+	tg := e.createGIFWith(t, uidA, "u", colourGIF(pxWhite, pxGreen))
+	r, err := finalizeDeadlinePassed(t, e, obj, tg.MediaID)
+	if err != nil || r.Status != StatusRejected || r.RejectionReason != reasonGifLarge {
+		t.Fatalf("uncontended deadline = %+v, want REJECTED %q", r, reasonGifLarge)
+	}
+	if e.units() != 0 {
+		t.Fatalf("units = %d, want 0", e.units())
+	}
+}
+
+// Contended expiries are retries, so they are bounded by the claims ceiling MEDIA_MAX_SCREEN_ATTEMPTS + MEDIA_MAX_SCREEN_RETRIES
+// (3 + 5 = 8 by default): the first 8 answer MEDIA_NOT_READY, and the 9th is REJECTED for attempts with no Vision call.
+func TestScreenSlots_ContendedRetriesHitTheClaimsCap(t *testing.T) {
+	e, obj := newDeadlineEnv(t)
+	tg := e.createGIFWith(t, uidA, "r", colourGIF(pxWhite, pxGreen))
+	svc := e.svc.(*service)
+	release := svc.holdSlots(svc.gifSlot, 1)
+	defer release()
+	for i := int64(1); i <= 8; i++ {
+		_, err := finalizeDeadlinePassed(t, e, obj, tg.MediaID)
+		_ = wantAPI(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY)
+		if d := e.doc(tg.MediaID); d.Status != string(StatusPending) || d.ScreenAttempts != i {
+			t.Fatalf("after contended retry %d: doc = %+v, want PENDING with %d claims", i, d, i)
+		}
+	}
+	r, err := finalizeDeadlinePassed(t, e, obj, tg.MediaID)
+	if err != nil || r.Status != StatusRejected || r.RejectionReason != reasonAttempts {
+		t.Fatalf("9th call = %+v, %v, want REJECTED %q", r, err, reasonAttempts)
+	}
+	if e.units() != 0 || len(e.mod.byteCalls) != 0 {
+		t.Fatalf("contended retries spent units %d or reached Vision (%d calls)", e.units(), len(e.mod.byteCalls))
 	}
 }

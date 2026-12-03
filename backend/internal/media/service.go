@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -36,7 +37,7 @@ const (
 	fieldConverged         = "finalize_converged"  // a lost finalize race answered with the winner's result
 	fieldBusy              = "finalize_busy"       // another call holds the screening claim (M-3): MEDIA_NOT_READY, no Vision units
 	fieldJoined            = "finalize_joined"     // answered with the result of a same-instance call already finalizing this image
-	fieldScreenOutcome     = "screen_outcome"      // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left)
+	fieldScreenOutcome     = "screen_outcome"      // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left), deadline_contended (a retry consumed: the GIF decode expired while another screening ran)
 	fieldScreenClaims      = "screen_claims"       // the doc's screenAttempts after this call's claim
 	fieldScreenAssessed    = "screen_assessed"     // the doc's screenAssessed after this call
 	fieldUnitsRefused      = "units_daily_refused" // media_vision_units_daily refused the call before the claim (A5.5)
@@ -119,6 +120,10 @@ type service struct {
 	// encoded and the clip is removed. Each is held by its own kind only.
 	gifSlot   chan struct{}
 	videoSlot chan struct{}
+	// active counts the screenings holding a slot of either kind right now; starts counts every slot acquisition, ever. A GIF's
+	// decode is contended when another screening was in flight at its start or a slot was acquired during it (gifSheet).
+	active atomic.Int32
+	starts atomic.Uint64
 	// unitsCap and unitsCapNew are the per-uid Vision-units daily cap (media_vision_units_daily, A5.5), established and new-account tiers; in memory
 	// per instance, reset by a restart.
 	unitsCap, unitsCapNew *ratelimit.DailyCap

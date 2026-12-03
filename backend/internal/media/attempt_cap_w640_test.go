@@ -39,7 +39,7 @@ func TestW640_BusyGIFSlotNeverConsumesAnAttemptAndWritesNothing(t *testing.T) {
 	e := newEnv(t, envOpts{gifWait: time.Millisecond, accountAge: time.Hour, maxAttempts: 3})
 	tg := e.createGIF(t, uidA, "busy", ContentTypeJPEG)
 	svc := e.svc.(*service)
-	releaseSlots := holdAll(svc.gifSlot) // other GIFs hold every GIF slot of this instance for the whole test
+	releaseSlots := svc.holdSlots(svc.gifSlot, cap(svc.gifSlot)) // other GIFs hold every GIF slot of this instance for the whole test
 
 	for i := 1; i <= busyCalls; i++ {
 		_, err := e.finalizeErr(t, tg.MediaID)
@@ -78,7 +78,7 @@ func TestW640_BusyGIFSlotDoesNotSpendTheUnitsCap(t *testing.T) {
 	e := newEnv(t, envOpts{gifWait: time.Millisecond, accountAge: time.Hour, newUnitsDay: 2})
 	tg := e.createGIF(t, uidA, "busy2", ContentTypeJPEG)
 	svc := e.svc.(*service)
-	releaseSlots := holdAll(svc.gifSlot)
+	releaseSlots := svc.holdSlots(svc.gifSlot, cap(svc.gifSlot))
 	for range 5 {
 		_, err := e.finalizeErr(t, tg.MediaID)
 		_ = wantAPI(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY)
