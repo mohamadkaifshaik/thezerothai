@@ -7,13 +7,14 @@ import (
 )
 
 // cacheCapacity mirrors identity.Cache's rationale (LRU-bounded memory independent of DAU).
-// Graph docs are ~3KB typical but can reach ~566KB for an account near every cap; sre-performance
-// watches instance memory rather than this package pre-emptively byte-weighting the cache.
-const cacheCapacity = 5_000
+// Graph docs are ~3KB typical but can reach ~566KB for an account near every cap, so the count bounds memory
+// only for typical accounts: 8,000 typical snapshots are about 24 MiB, while 8,000 worst-case ones would be about 4.5 GB.
+// sre-performance watches instance memory rather than this package pre-emptively byte-weighting the cache.
+const cacheCapacity = 8_000
 
-// edgeCapacity bounds the follow-edge answers: 5,000 pairs of two short strings and a bool,
-// about 200 B each, about 1 MiB.
-const edgeCapacity = 5_000
+// edgeCapacity bounds the follow-edge answers: 8,000 pairs of two short strings and a bool,
+// about 200 B each, about 1.6 MiB.
+const edgeCapacity = 8_000
 
 // edgeKey names one follows/{follower}_{followee} document. It is a struct, not the joined doc id, so no
 // uid can make two different pairs collide, and the order of the fields is the order of the edge (who

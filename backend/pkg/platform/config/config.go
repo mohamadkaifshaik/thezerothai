@@ -90,9 +90,17 @@ type Config struct {
 	CacheTTL time.Duration
 
 	// CachePostsEntries and CacheAuthorRecentEntries size the posts module's two instance caches:
-	// post docs by id (CACHE_POSTS_ENTRIES, default 20,000) and per-author newest root posts
-	// (CACHE_AUTHOR_RECENT_ENTRIES, default 1,000). Both must be > 0: the worst-case memory is
-	// entries x ~2.5 KiB (posts) and entries x 20 shared pointers, bounded within the ~150 MiB cache budget.
+	// post docs by id (CACHE_POSTS_ENTRIES, default 40,000) and per-author newest root posts
+	// (CACHE_AUTHOR_RECENT_ENTRIES, default 2,000). Both must be > 0. Worst-case memory: entries x ~2.5 KiB for posts
+	// (about 100 MiB at 40,000) and entries x 20 shared pointers for author-recent (under 1 MiB).
+	//
+	// Instance cache budget on a 1 GiB Cloud Run instance (the screening budget is in internal/media/gifscreen.go).
+	// The ceiling for all instance caches is about 300 MiB. At the defaults, a typical instance holds about 160 MiB:
+	// posts about 100 MiB, identity profiles about 18 MiB (30,000 x ~0.6 KiB) plus the other identity LRUs, graph snapshots
+	// about 24 MiB (8,000 x ~3 KiB typical), graph edges about 1.6 MiB, and suggestions about 24 MiB at 10 hydrated per viewer.
+	// Two entry bounds do not bound memory. Graph snapshots can reach about 566 KB each, so 8,000 of them could in theory
+	// reach about 4.5 GB; the count holds only for typical accounts. Suggestions at HydrateMax 50 reach about 120 MiB at
+	// 4,000 viewers. Watch the instance memory metric before raising either bound.
 	CachePostsEntries        int
 	CacheAuthorRecentEntries int
 
@@ -617,11 +625,11 @@ func Load() (Config, error) {
 			"config: CACHE_TTL %v must be positive: a zero or negative TTL makes the instance caches never expire, so a session cut or status change on one instance would stay hidden from the others",
 			cacheTTL)
 	}
-	cachePostsEntries, err := getInt("CACHE_POSTS_ENTRIES", 20_000)
+	cachePostsEntries, err := getInt("CACHE_POSTS_ENTRIES", 40_000)
 	if err != nil {
 		return Config{}, err
 	}
-	cacheAuthorRecentEntries, err := getInt("CACHE_AUTHOR_RECENT_ENTRIES", 1_000)
+	cacheAuthorRecentEntries, err := getInt("CACHE_AUTHOR_RECENT_ENTRIES", 2_000)
 	if err != nil {
 		return Config{}, err
 	}

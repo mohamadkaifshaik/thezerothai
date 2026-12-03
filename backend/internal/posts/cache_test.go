@@ -67,7 +67,7 @@ func TestCache_DefaultSizesBoundTheCaches(t *testing.T) {
 	if n := c.recent.Len(); n != DefaultAuthorRecentEntries {
 		t.Fatalf("author-recent entries = %d, want the default %d", n, DefaultAuthorRecentEntries)
 	}
-	if DefaultPostsEntries != 20_000 || DefaultAuthorRecentEntries != 1_000 {
+	if DefaultPostsEntries != 40_000 || DefaultAuthorRecentEntries != 2_000 {
 		t.Fatal("ADR-0010 D15 defaults changed")
 	}
 	small := NewCache(time.Hour, 3, 2)

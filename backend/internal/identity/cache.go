@@ -7,8 +7,11 @@ import (
 )
 
 const (
-	// cacheCapacity bounds memory for each LRU independent of DAU.
-	cacheCapacity = 20_000
+	// cacheCapacity bounds memory for each LRU independent of DAU. Profiles are the large entries (about 0.6 KiB each, the
+	// estimate the graph suggestion cache uses), so 30,000 profiles are about 18 MiB. Profiles are read on most RPCs (the
+	// account-status gate), so their hit rate is the one most sensitive to the working set. The nine small LRUs share the
+	// same count and cost a few MiB each at most.
+	cacheCapacity = 30_000
 	// unreadTTL matches the proto doc comment ("cached 30 s") for GetMe's notification count.
 	unreadTTL = 30 * time.Second
 	// pendingTTL bounds GetMe's pending_follow_request_count: at most 30 s stale on this instance, and
