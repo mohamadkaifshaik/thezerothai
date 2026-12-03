@@ -119,13 +119,14 @@ void main() {
 
   group('Edit seed photos', () {
     Future<AttachmentsCubit> heldPhotos() async {
-      final picker = FakeImagePicker()..next = [imageBytes('a')];
       final cubit = AttachmentsCubit(
-        picker: picker,
+        picker: FakeImagePicker(),
         processor: FakeImageProcessor(),
         uploader: MediaUploader(repository: MockMediaRepository()),
       );
-      await cubit.pick();
+      // Added, not picked: a sent post's photos carry no editor-opening
+      // signal (Post's uploads emitted long after the pick).
+      await cubit.addImages([imageBytes('a')]);
       await Future<void>.delayed(Duration.zero);
       return cubit;
     }
