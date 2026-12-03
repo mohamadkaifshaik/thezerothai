@@ -54,6 +54,10 @@ class EditorSession extends ChangeNotifier {
   /// The edit [mosaic] was made for.
   PhotoEdit? _mosaicFor;
 
+  /// What [photo] was decoded through: the global image cache keeps a copy
+  /// under it, evicted in [_release].
+  ImageProvider? _photoProvider;
+
   bool failed = false;
   bool _disposed = false;
 
@@ -200,12 +204,12 @@ class EditorSession extends ChangeNotifier {
         b.layers.whereType<PhotoLayer>().toList(),
       );
 
-  static Future<ui.Image> _decode(Uint8List source) {
+  Future<ui.Image> _decode(Uint8List source) {
     final completer = Completer<ui.Image>();
-    final stream = ResizeImage(
-      MemoryImage(source),
-      width: 1600,
-    ).resolve(ImageConfiguration.empty);
+    final provider = ResizeImage(MemoryImage(source), width: 1600);
+    _photoProvider?.evict();
+    _photoProvider = provider;
+    final stream = provider.resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {
@@ -227,6 +231,9 @@ class EditorSession extends ChangeNotifier {
   void _release() {
     photo?.dispose();
     photo = null;
+    // The cache's copy would outlive the editor.
+    _photoProvider?.evict();
+    _photoProvider = null;
     for (final image in images.values) {
       image.dispose();
     }

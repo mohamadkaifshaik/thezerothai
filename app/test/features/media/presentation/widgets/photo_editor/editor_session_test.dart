@@ -39,6 +39,21 @@ void main() {
     s.dispose();
   });
 
+  testWidgets('dispose evicts the decoded photo from the image cache', (
+    tester,
+  ) async {
+    final source = png(80, 60);
+    final s = make();
+    await tester.runAsync(() => s.load(source));
+    final key = await ResizeImage(
+      MemoryImage(source),
+      width: 1600,
+    ).obtainKey(ImageConfiguration.empty);
+    expect(imageCache.statusForKey(key).tracked, isTrue);
+    s.dispose();
+    expect(imageCache.statusForKey(key).tracked, isFalse);
+  });
+
   testWidgets('changed follows the edit and the alt', (tester) async {
     final s = make(alt: 'a');
     await tester.runAsync(() => s.load(png(80, 60)));
