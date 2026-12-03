@@ -52,7 +52,7 @@ void main() {
   });
 
   group('pinLayersToCollage', () {
-    test('a box moves with the photo and is cut to cell 1', () {
+    test('a box moves with the photo, whole', () {
       final fit = CollageFit.of(CollageLayout.sideBySide, _size);
       final out = pinLayersToCollage(
         const [RedactBox(0.45, 0.45, 0.55, 0.55)],
@@ -70,24 +70,43 @@ void main() {
         isTrue,
       );
 
-      // Half over the cut-away left edge: only the shown half is kept.
+      // Half over the cut-away left edge: never trimmed to the cell.
       final edge = pinLayersToCollage(
         const [RedactBox(0.2, 0.4, 0.3, 0.6)],
         size: _size,
         to: CollageLayout.sideBySide,
       );
-      final cut = edge.single as RedactBox;
-      expect(cut.left, near(fit.cell.left));
-      expect(cut.right, near(fit.toCanvas((x: 0.3, y: 0)).x));
+      final l = fit.toCanvas((x: 0.2, y: 0.4));
+      final r = fit.toCanvas((x: 0.3, y: 0.6));
+      expectBox(edge.single, RedactBox(l.x, l.y, r.x, r.y));
+      expect((edge.single as RedactBox).left, lessThan(fit.cell.left));
     });
 
-    test('a box only on the cut-away part of the photo is dropped', () {
-      final out = pinLayersToCollage(
-        const [RedactBox(0.02, 0.4, 0.1, 0.6)],
+    test('a box only on the cut-away part is kept, and comes back', () {
+      const hidden = RedactBox(0.02, 0.4, 0.1, 0.6);
+      final side = pinLayersToCollage(
+        const [hidden],
         size: _size,
         to: CollageLayout.sideBySide,
       );
-      expect(out, isEmpty);
+      final fit = CollageFit.of(CollageLayout.sideBySide, _size);
+      final a = fit.toCanvas((x: hidden.left, y: hidden.top));
+      final b = fit.toCanvas((x: hidden.right, y: hidden.bottom));
+      expectBox(side.single, RedactBox(a.x, a.y, b.x, b.y));
+      // A → B → A returns it where A had it.
+      final stacked = pinLayersToCollage(
+        side,
+        size: _size,
+        from: CollageLayout.sideBySide,
+        to: CollageLayout.stacked,
+      );
+      final back = pinLayersToCollage(
+        stacked,
+        size: _size,
+        from: CollageLayout.stacked,
+        to: CollageLayout.sideBySide,
+      );
+      expectBox(back.single, side.single as RedactBox);
     });
 
     test('strokes, texts and photos move; widths and sizes scale', () {

@@ -96,8 +96,10 @@ class CollageFit {
 ///
 /// Points and centres move; widths and sizes (fractions of the shorter
 /// side) scale with the photo. A [TextLayer]'s `size` scales and its `scale`
-/// (the user's pinch) is kept. A [RedactBox] is cut to cell 1 and dropped
-/// when nothing of it shows there; strokes are kept whole.
+/// (the user's pinch) is kept. Nothing is cut or dropped: a [RedactBox] or a
+/// stroke over a part of the photo that cell 1 does not show may spill over
+/// a neighbouring cell, but a later layout that shows more of the photo
+/// still finds every redaction whole.
 List<EditLayer> pinLayersToCollage(
   List<EditLayer> layers, {
   required Size size,
@@ -110,35 +112,27 @@ List<EditLayer> pinLayersToCollage(
   final into = CollageFit.of(to, size);
   return [
     for (final layer in kept)
-      ?_moved(
+      _moved(
         back == null ? layer : _moved(layer, back.toPhoto, 1 / back.scale),
         into.toCanvas,
         into.scale,
-        clip: into.cell,
       ),
   ];
 }
 
-/// [layer] with every point through [at] and every length times [k]; a
-/// [RedactBox] cut to [clip], or null when nothing of it is left.
-EditLayer? _moved(
-  EditLayer? layer,
+/// [layer] with every point through [at] and every length times [k].
+EditLayer _moved(
+  EditLayer layer,
   LayerPoint Function(LayerPoint) at,
-  double k, {
-  Rect? clip,
-}) {
+  double k,
+) {
   List<LayerPoint> all(List<LayerPoint> points) =>
       List.unmodifiable(points.map(at));
   switch (layer) {
-    case null || CollageLayer():
-      return null;
     case RedactBox(:final left, :final top, :final right, :final bottom):
       final a = at((x: left, y: top));
       final b = at((x: right, y: bottom));
-      var box = Rect.fromLTRB(a.x, a.y, b.x, b.y);
-      if (clip != null) box = box.intersect(clip);
-      if (box.width <= 0 || box.height <= 0) return null;
-      return RedactBox(box.left, box.top, box.right, box.bottom);
+      return RedactBox(a.x, a.y, b.x, b.y);
     case StrokeLayer s:
       return StrokeLayer(
         points: all(s.points),
@@ -154,5 +148,8 @@ EditLayer? _moved(
     case PhotoLayer l:
       final p = at((x: l.x, y: l.y));
       return l.copyWith(x: p.x, y: p.y, size: l.size * k);
+    // Left out by [pinLayersToCollage]; a collage fills the canvas anyway.
+    case CollageLayer():
+      return layer;
   }
 }

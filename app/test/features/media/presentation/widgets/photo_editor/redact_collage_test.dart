@@ -439,14 +439,22 @@ void main() {
         expect(box.bottom, moreOrLessEquals(expected.bottom, epsilon: 1e-6));
       }
 
-      RedactBox pinned(CollageLayout layout) {
+      /// [box] (photo fractions) where cell 1 of [layout] draws it, whole.
+      RedactBox pinned(RedactBox box, CollageLayout layout) {
         final fit = CollageFit.of(layout, size);
-        final a = fit.toCanvas((x: centre.left, y: centre.top));
-        final b = fit.toCanvas((x: centre.right, y: centre.bottom));
+        final a = fit.toCanvas((x: box.left, y: box.top));
+        final b = fit.toCanvas((x: box.right, y: box.bottom));
         return RedactBox(a.x, a.y, b.x, b.y);
       }
 
-      testWidgets('a box follows the photo into cell 1; a hidden one goes', (
+      void expectBoxes(List<EditLayer> layers, CollageLayout layout) {
+        final boxes = layers.whereType<RedactBox>().toList();
+        expect(boxes, hasLength(2));
+        expectBox(boxes[0], pinned(centre, layout));
+        expectBox(boxes[1], pinned(cutAway, layout));
+      }
+
+      testWidgets('boxes follow the photo into cell 1, the hidden one too', (
         tester,
       ) async {
         final h = await openEditor(
@@ -456,17 +464,14 @@ void main() {
         );
         final semantics = tester.ensureSemantics();
         await more(tester, 'Collage');
-        // The preview already shows it moved.
-        expectBox(
-          previewed(tester)!.layers.whereType<RedactBox>().single,
-          pinned(CollageLayout.sideBySide),
-        );
+        // The preview already shows them moved.
+        expectBoxes(previewed(tester)!.layers, CollageLayout.sideBySide);
         await fillCell(tester);
         semantics.dispose();
         final edit = await doneAndNext(tester, h);
-        expect(edit.layers, hasLength(2));
-        final box = edit.layers.whereType<RedactBox>().single;
-        expectBox(box, pinned(CollageLayout.sideBySide));
+        expect(edit.layers, hasLength(3));
+        expectBoxes(edit.layers, CollageLayout.sideBySide);
+        final box = edit.layers.whereType<RedactBox>().first;
         final cell = CollageFit.of(CollageLayout.sideBySide, size).cell;
         expect(
           cell.contains(
@@ -474,16 +479,18 @@ void main() {
           ),
           isTrue,
         );
+        // Never trimmed: the hidden box lies outside cell 1, whole.
+        expect(edit.layers.whereType<RedactBox>().last.left, lessThan(0));
         expect(edit.layers.whereType<CollageLayer>(), hasLength(1));
       });
 
-      testWidgets('a new layout moves it from the old cell 1, no drift', (
+      testWidgets('layout A to B and back to A returns A, no drift', (
         tester,
       ) async {
         final h = await openEditor(
           tester,
           picker: _Picker(),
-          initial: const PhotoEdit(layers: [centre]),
+          initial: const PhotoEdit(layers: [centre, cutAway]),
         );
         final semantics = tester.ensureSemantics();
         await more(tester, 'Collage');
@@ -493,23 +500,46 @@ void main() {
 
         await more(tester, 'Collage');
         await tapLabel(tester, 'Two photos stacked');
-        expectBox(
-          previewed(tester)!.layers.whereType<RedactBox>().single,
-          pinned(CollageLayout.stacked),
-        );
+        expectBoxes(previewed(tester)!.layers, CollageLayout.stacked);
         await tapLabel(tester, 'Grid of four photos');
         await tapLabel(tester, 'Two photos side by side');
-        expectBox(
-          previewed(tester)!.layers.whereType<RedactBox>().single,
-          pinned(CollageLayout.sideBySide),
-        );
+        expectBoxes(previewed(tester)!.layers, CollageLayout.sideBySide);
         await tapLabel(tester, 'Two photos stacked');
         semantics.dispose();
         final edit = await doneAndNext(tester, h);
-        expectBox(
-          edit.layers.whereType<RedactBox>().single,
-          pinned(CollageLayout.stacked),
+        expectBoxes(edit.layers, CollageLayout.stacked);
+      });
+
+      testWidgets('a later layout showing more still finds the box whole', (
+        tester,
+      ) async {
+        // Its left part is outside what side by side shows of the photo.
+        const partly = RedactBox(0.2, 0.4, 0.3, 0.6);
+        final side = CollageFit.of(CollageLayout.sideBySide, size);
+        expect(side.toCanvas((x: partly.left, y: 0)).x, lessThan(0));
+        final h = await openEditor(
+          tester,
+          picker: _Picker(),
+          initial: const PhotoEdit(layers: [partly]),
         );
+        final semantics = tester.ensureSemantics();
+        await more(tester, 'Collage');
+        await fillCell(tester);
+        await tapLabel(tester, 'Done');
+        await settleEditor(tester);
+        // Stacked shows the photo's full width.
+        await more(tester, 'Collage');
+        await tapLabel(tester, 'Two photos stacked');
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        final box = edit.layers.whereType<RedactBox>().single;
+        final fit = CollageFit.of(CollageLayout.stacked, size);
+        final a = fit.toPhoto((x: box.left, y: box.top));
+        final b = fit.toPhoto((x: box.right, y: box.bottom));
+        expect(a.x, lessThanOrEqualTo(partly.left + 1e-6));
+        expect(a.y, lessThanOrEqualTo(partly.top + 1e-6));
+        expect(b.x, greaterThanOrEqualTo(partly.right - 1e-6));
+        expect(b.y, greaterThanOrEqualTo(partly.bottom - 1e-6));
       });
     });
 
