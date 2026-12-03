@@ -18,6 +18,7 @@ import '../../../features/media/domain/processed_image.dart'
 import '../../../features/settings/presentation/bloc/data_usage_cubit.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'alt_text_chip.dart';
+import 'feed_autoplay.dart';
 import 'gif_badge.dart';
 import 'post_video.dart';
 import 'post_media_navigation.dart';
@@ -63,9 +64,11 @@ part 'post_community_gallery.dart';
 /// view and the photo viewer still load the full image.
 ///
 /// A GIF (`MediaRef.content_type == image/gif`) fills the same frame: its
-/// still `thumbUrl` with a "GIF" badge and a play control, and the full file
-/// is fetched only after a tap (a tap again stops it). Nothing autoplays, so
-/// reduced motion and a data saver are respected by construction.
+/// still `thumbUrl` with a "GIF" badge and a play control; the full file is
+/// fetched once a tap plays it (a tap again stops it) or feed autoplay
+/// starts it. Videos and GIFs autoplay only inside a [FeedAutoplayScope]
+/// (the app has one) and only as Settings > Data usage > Autoplay allows:
+/// never with Data saver or reduced motion ([autoplayAllowed]).
 /// The narrowest stored aspect (width / height) a tile trusts: 1:200. A real
 /// strip (X shows 38 x 2048 art uncropped, aspect 0.0186) keeps its own aspect
 /// in a row; a missing size or anything narrower reads as unknown (4:5). The
@@ -940,9 +943,10 @@ Widget _networkImage(
 }
 
 /// A GIF in a post: the still with a badge and a play control; the full file
-/// is requested only once the user taps play. A tap on the playing GIF
-/// returns to the still (the user's pause). The whole tile is the target
-/// (far over 48dp); the ALT chip stays a separate control.
+/// is requested only once the user taps play or autoplay starts it. A tap on
+/// the playing GIF returns to the still (the user's pause, kept until the GIF
+/// has left the screen). The whole tile is the target (far over 48dp); the
+/// ALT chip stays a separate control.
 class _GifTile extends StatefulWidget {
   const _GifTile({required this.media});
 
@@ -952,19 +956,59 @@ class _GifTile extends StatefulWidget {
   State<_GifTile> createState() => _GifTileState();
 }
 
-class _GifTileState extends State<_GifTile> {
-  bool _playing = false;
+class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
+  /// The viewer tapped play.
+  bool _tapped = false;
+
+  /// Autoplay has it on screen.
+  bool _auto = false;
+
+  /// The viewer stopped it: autoplay leaves it until it is off screen.
+  bool _stopped = false;
+
+  bool get _playing => !_stopped && (_tapped || _auto);
 
   common.MediaRef get media => widget.media;
+
+  @override
+  AutoplayKind get autoplayKind => AutoplayKind.gif;
+
+  @override
+  bool get canAutoplay =>
+      autoplaySettingAllows && media.url.isNotEmpty && !_stopped;
+
+  @override
+  void setAutoplay(bool on) {
+    if (on != _auto) setState(() => _auto = on);
+  }
+
+  @override
+  void release() {
+    if (!_stopped && !_tapped) return;
+    setState(() {
+      _stopped = false;
+      _tapped = false;
+    });
+  }
 
   void _toggle() {
     // Nothing to play without the full file (the still stays).
     if (media.url.isEmpty) return;
-    setState(() => _playing = !_playing);
+    setState(() {
+      if (_playing) {
+        _stopped = true;
+        _tapped = false;
+      } else {
+        _stopped = false;
+        _tapped = true;
+      }
+    });
+    autoplayChanged();
   }
 
   @override
   Widget build(BuildContext context) {
+    watchAutoplay(context);
     final colors = Theme.of(context).colorScheme;
     final blank = ColoredBox(color: colors.surfaceContainerHigh);
     final still = media.thumbUrl.isEmpty

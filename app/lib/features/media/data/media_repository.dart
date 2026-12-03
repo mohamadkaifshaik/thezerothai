@@ -160,10 +160,20 @@ class MediaRepository {
   /// landed) and is success; another 4xx from storage (expired or
   /// altered upload) is a [StorageRefusedException]; a 5xx is an
   /// [UnknownApiException] (transient).
-  Future<void> putObject(pb.SignedUpload target, Uint8List bytes) async {
-    final request = http.Request('PUT', Uri.parse(target.url))
-      ..headers.addAll(target.headers)
-      ..bodyBytes = bytes;
+  ///
+  /// With [onSent] the body is streamed in chunks and [onSent] gets the bytes
+  /// handed to the connection so far (the last call is the whole length), so
+  /// a large file can show its progress while it goes out.
+  Future<void> putObject(
+    pb.SignedUpload target,
+    Uint8List bytes, {
+    void Function(int sent)? onSent,
+  }) async {
+    final url = Uri.parse(target.url);
+    final http.BaseRequest request = onSent == null
+        ? (http.Request('PUT', url)..bodyBytes = bytes)
+        : _StreamedPut(url, bytes, onSent);
+    request.headers.addAll(target.headers);
     final int status;
     try {
       final timeout = request.headers['content-type'] == kVideoContentType
@@ -215,5 +225,34 @@ class MediaRepository {
       ),
     );
     return response.results;
+  }
+}
+
+/// A PUT whose body is pulled in [_chunk] pieces as the connection takes
+/// them, reporting each to [_onSent].
+class _StreamedPut extends http.BaseRequest {
+  _StreamedPut(Uri url, this._bytes, this._onSent) : super('PUT', url) {
+    contentLength = _bytes.length;
+  }
+
+  static const _chunk = 64 * 1024;
+
+  final Uint8List _bytes;
+  final void Function(int sent) _onSent;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_chunks());
+  }
+
+  Stream<List<int>> _chunks() async* {
+    for (var start = 0; start < _bytes.length; start += _chunk) {
+      final end = start + _chunk < _bytes.length
+          ? start + _chunk
+          : _bytes.length;
+      yield Uint8List.sublistView(_bytes, start, end);
+      _onSent(end);
+    }
   }
 }

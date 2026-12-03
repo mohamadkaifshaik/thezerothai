@@ -12,6 +12,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/network/service_paused_cubit.dart';
+import '../shared/widgets/post/feed_autoplay.dart';
 import '../core/router/app_router.dart';
 import '../core/router/screen_names.dart';
 import '../core/session/account_session_reset.dart';
@@ -1275,7 +1276,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                               fit: StackFit.expand,
                               children: [
                                 TabletRouteSnackBars(
-                                  child: child ?? const SizedBox.shrink(),
+                                  // Feed videos and GIFs that play on screen.
+                                  child: FeedAutoplayScope(
+                                    child: child ?? const SizedBox.shrink(),
+                                  ),
                                 ),
                                 ForegroundMessageBanner(
                                   alert: _foregroundMessageBanner,

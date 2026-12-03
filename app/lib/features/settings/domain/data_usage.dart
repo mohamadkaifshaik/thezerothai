@@ -36,6 +36,41 @@ enum HighQualityUploads {
   );
 }
 
+/// When videos and GIFs in feeds play by themselves while on screen
+/// (Settings > Data usage > Autoplay), as on X: videos muted, one at a time.
+enum AutoplayMedia {
+  mobileAndWifi('mobile_and_wifi', 'Mobile data & Wi-Fi'),
+  wifiOnly('wifi_only', 'Wi-Fi only'),
+  never('never', 'Never');
+
+  const AutoplayMedia(this.id, this.label);
+
+  /// The stored value.
+  final String id;
+  final String label;
+
+  static AutoplayMedia fromId(String? id) => values.firstWhere(
+    (v) => v.id == id,
+    orElse: () => AutoplayMedia.mobileAndWifi,
+  );
+}
+
+/// Whether feed videos and GIFs may start by themselves. Data saver always
+/// says no; otherwise [autoplay] decides, with [metered] (mobile data)
+/// switching "Wi-Fi only" off.
+bool feedMayAutoplay({
+  required bool dataSaver,
+  required AutoplayMedia autoplay,
+  required bool metered,
+}) {
+  if (dataSaver) return false;
+  return switch (autoplay) {
+    AutoplayMedia.mobileAndWifi => true,
+    AutoplayMedia.wifiOnly => !metered,
+    AutoplayMedia.never => false,
+  };
+}
+
 /// Whether the feed may load a photo's full `url` when its thumbnail is too
 /// small for the frame. False means the thumbnail only (the detail view and
 /// the photo viewer still load the full image on open).
