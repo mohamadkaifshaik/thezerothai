@@ -1,13 +1,16 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/crop_mode.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/layer_painter.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart' show CustomPaint;
 
 import 'editor_harness.dart';
 
@@ -130,6 +133,61 @@ void main() {
     final e = await doneAndNext(tester, h);
     expect(e.quarterTurns, 3);
   });
+
+  // The mosaic is made for the session's turns, so a rotated preview cannot
+  // use it: blur redactions show black there rather than unblurred.
+  for (final (name, layer) in <(String, EditLayer)>[
+    ('blur box', const RedactBox(0.25, 0.25, 0.75, 0.75)),
+    (
+      'blur stroke',
+      const PixelateStroke(points: [(x: 0.5, y: 0.5)], width: 0.3),
+    ),
+  ]) {
+    testWidgets('after Rotate the preview shows a $name black', (tester) async {
+      final red = Uint8List.fromList(
+        img.encodePng(
+          img.fill(
+            img.Image(width: 80, height: 60),
+            color: img.ColorRgb8(255, 0, 0),
+          ),
+        ),
+      );
+      await openEditor(
+        tester,
+        source: red,
+        initial: PhotoEdit(layers: [layer]),
+      );
+      await tapAndSettle(tester, 'Crop');
+      await tapButton(tester, 'Rotate');
+      final painter = tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byType(CropMode),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .map((w) => w.painter)
+          .whereType<LayerPainter>()
+          .single;
+      expect(painter.edit.quarterTurns, 3);
+      final pixel = await tester.runAsync(() async {
+        final size = painter.size;
+        final recorder = ui.PictureRecorder();
+        painter.paint(ui.Canvas(recorder), size);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
+          size.width.round(),
+          size.height.round(),
+        );
+        picture.dispose();
+        final data = (await image.toByteData())!;
+        final at = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
+        image.dispose();
+        return [for (var i = 0; i < 4; i++) data.getUint8(at + i)];
+      });
+      expect(pixel, [0, 0, 0, 255]);
+    });
+  }
 
   testWidgets('Square then Rotate keeps a square box on the rotated photo', (
     tester,

@@ -221,7 +221,7 @@ class _CropModeState extends State<CropMode>
       pr.top + _edit.bottom * pr.height,
     );
     // The mosaic was made for the session's turns; a rotated preview would
-    // place it wrongly.
+    // place it wrongly, so it shows the blur redactions black instead.
     final sameTurns = _edit.quarterTurns == session.edit.quarterTurns;
     final ratio = _preset.ratio;
 
@@ -259,6 +259,7 @@ class _CropModeState extends State<CropMode>
                   edit: _edit,
                   images: session.images,
                   mosaic: sameTurns ? session.mosaic : null,
+                  mosaicAsBlack: !sameTurns,
                 ),
               ),
             ),

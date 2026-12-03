@@ -173,6 +173,7 @@ class LayerPainter extends CustomPainter {
     this.mosaic,
     this.paintPhoto = true,
     this.hidden,
+    this.mosaicAsBlack = false,
   });
 
   final ui.Image photo;
@@ -182,6 +183,11 @@ class LayerPainter extends CustomPainter {
   /// From [mosaicOf]; without it Blur strokes and blur boxes are not drawn.
   final ui.Image? mosaic;
   final bool paintPhoto;
+
+  /// Draws Blur strokes and blur boxes opaque black instead of from
+  /// [mosaic]: for a preview the mosaic does not fit (Crop after Rotate), so
+  /// a redaction never shows what it hides. Never set when flattening.
+  final bool mosaicAsBlack;
 
   /// A layer not drawn (the one being edited). Matched by identity, so pass
   /// the instance that is in `edit.layers`.
@@ -293,7 +299,18 @@ class LayerPainter extends CustomPainter {
 
     final mosaic = this.mosaic;
     final blurred = layers.where((l) => isMosaicLayer(l, edit.redactStyle));
-    if (mosaic != null && blurred.isNotEmpty) {
+    if (mosaicAsBlack) {
+      final black = Paint()..color = _black;
+      for (final layer in blurred) {
+        switch (layer) {
+          case PixelateStroke(:final points, :final width):
+            _stroke(canvas, points.map(at).toList(), width * shortSide, black);
+          case RedactBox():
+            canvas.drawRect(_boxRect(layer, size), black);
+          default:
+        }
+      }
+    } else if (mosaic != null && blurred.isNotEmpty) {
       canvas.saveLayer(bounds, Paint());
       final mask = Paint()..color = _white;
       for (final layer in blurred) {
@@ -501,6 +518,7 @@ class LayerPainter extends CustomPainter {
       !identical(oldDelegate.images, images) ||
       !identical(oldDelegate.mosaic, mosaic) ||
       oldDelegate.paintPhoto != paintPhoto ||
+      oldDelegate.mosaicAsBlack != mosaicAsBlack ||
       !identical(oldDelegate.hidden, hidden);
 }
 
