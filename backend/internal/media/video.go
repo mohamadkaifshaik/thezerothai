@@ -48,6 +48,16 @@ var loadVideoDecoder = sync.OnceValues(func() (*videoDecoder, error) {
 	return &videoDecoder{rt, module}, nil
 })
 
+// WarmVideoDecoder compiles the ffmpeg module now. Compiling it takes 8 s or more on one vCPU, so leaving it to the
+// first video FinalizeUpload on an instance spends most of that request's 20 s deadline and the check fails with
+// moderation_unavailable until the client retries. Safe to call more than once and while screening runs: every caller
+// shares the one compile.
+func WarmVideoDecoder() (time.Duration, error) {
+	start := time.Now()
+	_, err := loadVideoDecoder()
+	return time.Since(start), err
+}
+
 func (v *videoDecoder) run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	var out bytes.Buffer
 	rc, err := wasm.Run(ctx, v.runtime, v.module, wasm.Args{Name: name, Args: args, Stdout: &out, Config: func(cfg wazero.ModuleConfig) wazero.ModuleConfig {

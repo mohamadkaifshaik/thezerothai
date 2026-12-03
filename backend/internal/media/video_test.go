@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // blue-clip.mp4 is one second of synthetic blue H.264 video, 64x48 at 8 fps.
@@ -158,5 +159,25 @@ func TestVideoSeekPositions(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Startup warms the decoder (cmd/api) so the first video FinalizeUpload on an instance does not compile it inside its
+// deadline; screening then reuses that compile instead of starting another.
+func TestWarmVideoDecoderIsShared(t *testing.T) {
+	if _, err := WarmVideoDecoder(); err != nil {
+		t.Fatalf("warm: %v", err)
+	}
+	took, err := WarmVideoDecoder()
+	if err != nil {
+		t.Fatalf("second warm: %v", err)
+	}
+	if took > time.Second {
+		t.Fatalf("second warm took %v; want the first compile reused", took)
+	}
+	first, _ := loadVideoDecoder()
+	second, _ := loadVideoDecoder()
+	if first == nil || first != second {
+		t.Fatal("screening must reuse the warmed decoder")
 	}
 }
