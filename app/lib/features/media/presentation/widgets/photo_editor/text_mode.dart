@@ -1,5 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart' as ep;
+// The picker is built on the old package:flutter/material, whose widgets look
+// up that library's localizations; nothing else here uses it.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as fm show DefaultMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/edit_layer.dart';
@@ -7,7 +12,6 @@ import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';
 import 'editor_chrome.dart';
 import 'editor_session.dart';
-import 'emoji_panel.dart';
 import 'layer_painter.dart';
 
 /// X's Text screen: the photo with the text being typed over it, the colour,
@@ -53,6 +57,10 @@ class TextModeState extends State<TextMode> {
 
   /// The emoji panel shows in place of the keyboard.
   bool _emoji = false;
+
+  /// Where emoji go while the panel is open: the field is unfocused then,
+  /// which clears its selection.
+  TextSelection _emojiAt = const TextSelection.collapsed(offset: -1);
 
   static const _white = 0xffffffff;
 
@@ -114,11 +122,21 @@ class TextModeState extends State<TextMode> {
   void _restyle(TextLayer Function(TextLayer) change) =>
       setState(() => _style = change(_style));
 
-  /// The panel replaces the keyboard (the field turns read-only, keeping
-  /// its cursor); closing it brings the keyboard back.
-  void _toggleEmoji() {
-    setState(() => _emoji = !_emoji);
-    if (!_emoji) _focus.requestFocus();
+  /// The panel replaces the keyboard: the field gives up focus (which
+  /// closes the keyboard on every platform, web included) and the caret is
+  /// remembered for the emoji. Closing it puts the caret back and refocuses.
+  void _toggleEmoji() => _emoji ? _closeEmoji() : _openEmoji();
+
+  void _openEmoji() {
+    _emojiAt = _controller.selection;
+    _focus.unfocus();
+    setState(() => _emoji = true);
+  }
+
+  void _closeEmoji() {
+    setState(() => _emoji = false);
+    if (_emojiAt.isValid) _controller.selection = _emojiAt;
+    _focus.requestFocus();
   }
 
   @override
@@ -133,8 +151,10 @@ class TextModeState extends State<TextMode> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // The canvas keeps its size under the keyboard; the field
-                // and the rails stay in the room above it.
+                // In the phone sheet the keyboard has already lifted (and
+                // shrunk) the editor, so the inset here is 0. A host that
+                // leaves the keyboard over the canvas gets the field and the
+                // rails kept in the room above it.
                 final room = Size(
                   constraints.maxWidth,
                   math.max(0, constraints.maxHeight - keyboard),
@@ -177,7 +197,7 @@ class TextModeState extends State<TextMode> {
           if (_emoji)
             SizedBox(
               height: _emojiHeight,
-              child: TextFieldTapRegion(child: EmojiPanel(onPicked: _insert)),
+              child: TextFieldTapRegion(child: _emojiPanel()),
             ),
         ],
       ),
@@ -226,8 +246,6 @@ class TextModeState extends State<TextMode> {
                   controller: _controller,
                   focusNode: _focus,
                   autofocus: true,
-                  readOnly: _emoji,
-                  showCursor: true,
                   maxLines: null,
                   keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
@@ -363,18 +381,57 @@ class TextModeState extends State<TextMode> {
     );
   }
 
-  /// Puts [emoji] in place of the selection (at the end when there is
-  /// none).
+  /// Puts [emoji] in place of the remembered selection (at the end when
+  /// there was none) and moves the caret past it.
   void _insert(String emoji) {
-    final value = _controller.value;
-    final selection = value.selection;
-    final start = selection.isValid ? selection.start : value.text.length;
-    final end = selection.isValid ? selection.end : value.text.length;
+    final text = _controller.text;
+    final valid = _emojiAt.isValid && _emojiAt.end <= text.length;
+    final start = valid ? _emojiAt.start : text.length;
+    final end = valid ? _emojiAt.end : text.length;
+    _emojiAt = TextSelection.collapsed(offset: start + emoji.length);
     _controller.value = TextEditingValue(
-      text: value.text.replaceRange(start, end, emoji),
-      selection: TextSelection.collapsed(offset: start + emoji.length),
+      text: text.replaceRange(start, end, emoji),
+      selection: _emojiAt,
     );
   }
+
+  /// X's emoji panel. The picker's widgets come from package:flutter/material
+  /// and need its localizations, which the app's material_ui does not give.
+  Widget _emojiPanel() {
+    return Localizations.override(
+      context: context,
+      delegates: const [fm.DefaultMaterialLocalizations.delegate],
+      child: ep.EmojiPicker(
+        onEmojiSelected: (_, emoji) => _insert(emoji.emoji),
+        config: _emojiConfig,
+      ),
+    );
+  }
+
+  /// Dark, as X's panel. No recents: they would need storage (and a plugin
+  /// in tests) for little gain.
+  static const _emojiConfig = ep.Config(
+    height: _emojiHeight,
+    emojiViewConfig: ep.EmojiViewConfig(
+      columns: 8,
+      backgroundColor: EditorColors.background,
+      buttonMode: ep.ButtonMode.NONE,
+    ),
+    categoryViewConfig: ep.CategoryViewConfig(
+      initCategory: ep.Category.SMILEYS,
+      recentTabBehavior: ep.RecentTabBehavior.NONE,
+      backgroundColor: EditorColors.background,
+      indicatorColor: EditorColors.accent,
+      iconColor: EditorColors.disabledPill,
+      iconColorSelected: EditorColors.accent,
+      backspaceColor: EditorColors.accent,
+    ),
+    bottomActionBarConfig: ep.BottomActionBarConfig(enabled: false),
+    skinToneConfig: ep.SkinToneConfig(
+      dialogBackgroundColor: EditorColors.button,
+      indicatorColor: EditorColors.disabledPill,
+    ),
+  );
 }
 
 /// A 44 dp touch target round a 34 dp circle, announced as [label].

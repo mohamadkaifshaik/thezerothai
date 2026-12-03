@@ -3,8 +3,9 @@ import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
-import 'package:dzeroth/features/media/presentation/widgets/photo_editor/emoji_panel.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/text_mode.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart'
+    show EmojiPicker;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,22 +127,41 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('Emoji shows the emoji panel and inserts at the cursor', (
-    tester,
-  ) async {
-    final h = await openText(tester);
-    final semantics = tester.ensureSemantics();
-    await tester.enterText(field(), 'Hi');
-    await tester.pump();
-    await tapLabel(tester, 'Emoji');
-    await settleEditor(tester);
-    expect(find.byType(EmojiPanel), findsOneWidget);
-    await tester.tap(find.text('😀').first);
-    await tester.pumpAndSettle();
-    expect(typed(tester), 'Hi😀');
-    expect(onlyText(await doneAndNext(tester, h)).text, 'Hi😀');
-    semantics.dispose();
-  });
+  testWidgets(
+    'Emoji swaps the keyboard for the panel, inserting at the caret',
+    (tester) async {
+      final h = await openText(tester);
+      final semantics = tester.ensureSemantics();
+      bool focused() => tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .widget
+          .focusNode
+          .hasFocus;
+      await tester.enterText(field(), 'Hi');
+      // The caret between H and i.
+      tester.widget<TextField>(field()).controller!.selection =
+          const TextSelection.collapsed(offset: 1);
+      await tester.pump();
+      await tapLabel(tester, 'Emoji');
+      await settleEditor(tester);
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      // Unfocused, so no keyboard on any platform.
+      expect(focused(), isFalse);
+      await tester.tap(find.text('😀').first);
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'H😀i');
+      await tester.tap(find.text('😃').first);
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'H😀😃i');
+      // A tap on the field brings the keyboard back.
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      expect(find.byType(EmojiPicker), findsNothing);
+      expect(focused(), isTrue);
+      expect(onlyText(await doneAndNext(tester, h)).text, 'H😀😃i');
+      semantics.dispose();
+    },
+  );
 
   testWidgets('Done with empty text adds nothing', (tester) async {
     final h = await openText(tester);
