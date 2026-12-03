@@ -157,6 +157,24 @@ void main() {
   });
 
   group('putObject', () {
+    test('streams a large body and reports the bytes sent', () async {
+      final target = uploadTarget('m1').full;
+      final bytes = Uint8List.fromList(
+        List.generate(200 * 1024, (i) => i % 251),
+      );
+      final sent = <int>[];
+
+      await repo.putObject(target, bytes, onSent: sent.add);
+
+      final request = puts.single as http.Request;
+      expect(request.bodyBytes, bytes);
+      expect(request.contentLength, bytes.length);
+      expect(request.headers['Content-MD5'], 'md5-m1');
+      expect(sent.length, greaterThan(1));
+      expect(sent, orderedEquals([...sent]..sort()));
+      expect(sent.last, bytes.length);
+    });
+
     test(
       'PUTs the bytes with exactly the signed headers and no auth',
       () async {
