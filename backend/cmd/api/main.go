@@ -19,6 +19,7 @@ import (
 	_ "go.uber.org/automaxprocs" // right-sizes GOMAXPROCS for the container's cgroup CPU limit
 
 	"github.com/dzeroth/dzeroth/backend/internal/apiserver"
+	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
@@ -84,6 +85,8 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		errCh <- nil
 	}()
 
+	go warmVideoDecoder(ctx, log)
+
 	select {
 	case <-ctx.Done():
 		log.Info("shutdown signal received")
@@ -100,4 +103,24 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("graceful shutdown: %w", err)
 	}
 	return nil
+}
+
+// videoWarmDelay lets the request that woke a cold instance finish before the compile shares its one vCPU.
+const videoWarmDelay = 3 * time.Second
+
+// warmVideoDecoder compiles the video screening decoder in the background, after startup, so the first video post on
+// a new instance does not pay the compile inside FinalizeUpload's deadline (media.WarmVideoDecoder). Startup itself
+// is not delayed: the compile runs after the server is listening.
+func warmVideoDecoder(ctx context.Context, log *slog.Logger) {
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(videoWarmDelay):
+	}
+	took, err := media.WarmVideoDecoder()
+	if err != nil {
+		log.Warn("video_decoder_warm_failed", "error", err.Error(), "took_ms", took.Milliseconds())
+		return
+	}
+	log.Info("video_decoder_warm", "took_ms", took.Milliseconds())
 }
