@@ -534,12 +534,106 @@ void main() {
         final edit = await doneAndNext(tester, h);
         final box = edit.layers.whereType<RedactBox>().single;
         final fit = CollageFit.of(CollageLayout.stacked, size);
-        final a = fit.toPhoto((x: box.left, y: box.top));
-        final b = fit.toPhoto((x: box.right, y: box.bottom));
+        final a = fit.toImage((x: box.left, y: box.top));
+        final b = fit.toImage((x: box.right, y: box.bottom));
         expect(a.x, lessThanOrEqualTo(partly.left + 1e-6));
         expect(a.y, lessThanOrEqualTo(partly.top + 1e-6));
         expect(b.x, greaterThanOrEqualTo(partly.right - 1e-6));
         expect(b.y, greaterThanOrEqualTo(partly.bottom - 1e-6));
+      });
+
+      /// [box] moved from the picture [from] draws to the one [to] draws.
+      RedactBox remap(RedactBox box, CollageFit from, CollageFit to) {
+        final a = to.toCanvas(from.toImage((x: box.left, y: box.top)));
+        final b = to.toCanvas(from.toImage((x: box.right, y: box.bottom)));
+        return RedactBox(a.x, a.y, b.x, b.y);
+      }
+
+      testWidgets('a box on an added image follows it into its new cell', (
+        tester,
+      ) async {
+        // The picker's 2000 x 1000 photo, shrunk to 1024 x 512.
+        const added = Size(1024, 512);
+        CollageFit cell2(CollageLayout layout) =>
+            CollageFit.cover(collageCells(layout, size)[1], added, size);
+        final h = await openEditor(tester, picker: _Picker());
+        final semantics = tester.ensureSemantics();
+        await more(tester, 'Collage');
+        await fillCell(tester);
+        await tapLabel(tester, 'Done');
+        await settleEditor(tester);
+
+        // Redact the middle of the added image, in cell 2 of side by side.
+        await more(tester, 'Redact');
+        final photo = photoRect(tester);
+        final middle = cell2(CollageLayout.sideBySide)
+            .toCanvas((x: 0.5, y: 0.5));
+        await tester.dragFrom(
+          Offset(
+            photo.left + middle.x * photo.width - 20,
+            photo.top + middle.y * photo.height - 20,
+          ),
+          const Offset(40, 40),
+        );
+        await tester.pumpAndSettle();
+        final box = previewed(tester)!.layers.whereType<RedactBox>().single;
+        await tapLabel(tester, 'Done');
+        await settleEditor(tester);
+
+        await more(tester, 'Collage');
+        await tapLabel(tester, 'Two photos stacked');
+        final moved = remap(
+          box,
+          cell2(CollageLayout.sideBySide),
+          cell2(CollageLayout.stacked),
+        );
+        expectBox(
+          previewed(tester)!.layers.whereType<RedactBox>().single,
+          moved,
+        );
+        // Back to side by side: where it was.
+        await tapLabel(tester, 'Two photos side by side');
+        expectBox(previewed(tester)!.layers.whereType<RedactBox>().single, box);
+        await tapLabel(tester, 'Two photos stacked');
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        expectBox(edit.layers.whereType<RedactBox>().single, moved);
+      });
+
+      testWidgets('on a photo turned a quarter, a centre box stays on it', (
+        tester,
+      ) async {
+        const box = RedactBox(0.4, 0.45, 0.6, 0.55);
+        // Turned left once, the 80 x 60 photo is 60 x 80.
+        const turned = Size(60, 80);
+        final h = await openEditor(
+          tester,
+          picker: _Picker(),
+          initial: const PhotoEdit(quarterTurns: 3, layers: [box]),
+        );
+        await more(tester, 'Collage');
+        final semantics = tester.ensureSemantics();
+        await fillCell(tester);
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        final stored = edit.layers.whereType<RedactBox>().single;
+        final fit = CollageFit.of(CollageLayout.sideBySide, turned);
+        final a = fit.toCanvas((x: box.left, y: box.top));
+        final b = fit.toCanvas((x: box.right, y: box.bottom));
+        expectBox(stored, RedactBox(a.x, a.y, b.x, b.y));
+        expect(
+          fit.cell.contains(
+            Offset(
+              (stored.left + stored.right) / 2,
+              (stored.top + stored.bottom) / 2,
+            ),
+          ),
+          isTrue,
+        );
+        // The same photo region: back on the photo it is the original box.
+        final p = fit.toImage((x: stored.left, y: stored.top));
+        final q = fit.toImage((x: stored.right, y: stored.bottom));
+        expectBox(RedactBox(p.x, p.y, q.x, q.y), box);
       });
     });
 

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -55,69 +56,174 @@ Rect coverRect(Rect cell, Size image) {
   );
 }
 
-/// How the edited photo sits in cell 1 of a collage, in fractions of the
-/// canvas (the photo's own rotated size): a photo point `p` is drawn at
-/// `centre + (p - 0.5) * scale`. The scale is the same on both axes, so
-/// lengths that are fractions of the shorter side scale by it too.
+/// How a picture sits in one collage cell, drawn by [coverRect]: a point of
+/// the picture (fractions of it) and the canvas fraction it is drawn at.
 @immutable
 class CollageFit {
-  const CollageFit._(this.centre, this.scale, this.cell);
+  const CollageFit._(this._drawn, this.cell, this.scale);
 
-  /// From the same cover math [LayerPainter] draws cell 1 with.
-  factory CollageFit.of(CollageLayout layout, Size size) {
-    final cell = collageCells(layout, size).first;
-    final drawn = coverRect(cell, size);
-    Offset fraction(Offset p) => Offset(p.dx / size.width, p.dy / size.height);
+  /// An [image]-sized picture covering [cell] (canvas pixels) on a [canvas].
+  factory CollageFit.cover(Rect cell, Size image, Size canvas) {
+    final drawn = coverRect(cell, image);
+    Rect fractions(Rect r) => Rect.fromLTRB(
+      r.left / canvas.width,
+      r.top / canvas.height,
+      r.right / canvas.width,
+      r.bottom / canvas.height,
+    );
     return CollageFit._(
-      fraction(drawn.center),
-      drawn.width / size.width,
-      Rect.fromPoints(fraction(cell.topLeft), fraction(cell.bottomRight)),
+      fractions(drawn),
+      fractions(cell),
+      drawn.width / image.width,
     );
   }
 
-  final Offset centre;
-  final double scale;
+  /// The edited photo (the canvas's own [size]) in cell 1 of [layout].
+  factory CollageFit.of(CollageLayout layout, Size size) =>
+      CollageFit.cover(collageCells(layout, size).first, size, size);
 
-  /// Cell 1, in canvas fractions.
+  /// The whole picture as drawn, in canvas fractions (it overflows [cell]).
+  final Rect _drawn;
+
+  /// The cell, in canvas fractions.
   final Rect cell;
 
-  LayerPoint toCanvas(LayerPoint p) =>
-      (x: centre.dx + (p.x - 0.5) * scale, y: centre.dy + (p.y - 0.5) * scale);
+  /// Canvas pixels per picture pixel: lengths drawn on the picture scale by
+  /// it.
+  final double scale;
 
-  LayerPoint toPhoto(LayerPoint q) =>
-      (x: (q.x - centre.dx) / scale + 0.5, y: (q.y - centre.dy) / scale + 0.5);
+  /// The centre of the picture as drawn, in canvas fractions.
+  Offset get centre => _drawn.center;
+
+  LayerPoint toCanvas(LayerPoint p) => (
+    x: _drawn.left + p.x * _drawn.width,
+    y: _drawn.top + p.y * _drawn.height,
+  );
+
+  LayerPoint toImage(LayerPoint q) => (
+    x: (q.x - _drawn.left) / _drawn.width,
+    y: (q.y - _drawn.top) / _drawn.height,
+  );
 }
 
-/// [layers] (any [CollageLayer] left out) moved so they stay on the same
-/// photo content when the photo goes into cell 1 of [to]: from cell 1 of
-/// [from], or from the whole canvas when [from] is null. The map always
-/// goes old cell → photo → new cell, so changing layouts never drifts; the
-/// same layout leaves the layers exactly as they are.
+/// [layers] (any [CollageLayer] left out) moved so each stays on the same
+/// picture content when the collage becomes [to] with [images] in cells
+/// 2..n (null for an empty cell).
 ///
-/// Points and centres move; widths and sizes (fractions of the shorter
-/// side) scale with the photo. A [TextLayer]'s `size` scales and its `scale`
-/// (the user's pinch) is kept. Nothing is cut or dropped: a [RedactBox] or a
-/// stroke over a part of the photo that cell 1 does not show may spill over
-/// a neighbouring cell, but a later layout that shows more of the photo
-/// still finds every redaction whole.
+/// Without [from] (no collage yet) everything is on the photo and goes into
+/// cell 1. Otherwise each layer belongs to the cell of [from] its anchor is
+/// in (or the nearest one): a box's centre, the centroid of a stroke's
+/// points, a text's or photo's centre. A layer on cell 1 follows the photo
+/// into the new cell 1; one on an added image follows that image into its
+/// new cell, or is dropped with the image when [to] has no room for it.
+/// [imageSize] gives an added image's pixel size; a layer whose image size
+/// is unknown is dropped, never moved as if it were on the photo.
+///
+/// Each move goes old cell → picture → new cell, so changing layouts never
+/// drifts; the same layout with the same images leaves the layers exactly
+/// as they are. Points and centres move; widths and sizes (fractions of
+/// the shorter side) scale with the picture. A [TextLayer]'s `size` scales
+/// and its `scale` (the user's pinch) is kept. Nothing is cut: a
+/// [RedactBox] or a stroke may spill over a neighbouring cell, but a layout
+/// that shows more of a picture still finds every redaction whole.
 List<EditLayer> pinLayersToCollage(
   List<EditLayer> layers, {
   required Size size,
-  CollageLayout? from,
+  CollageLayer? from,
   required CollageLayout to,
+  List<Uint8List?> images = const [],
+  Size? Function(Uint8List image)? imageSize,
 }) {
-  final kept = layers.where((l) => l is! CollageLayer);
-  if (from == to) return kept.toList();
-  final back = from == null ? null : CollageFit.of(from, size);
-  final into = CollageFit.of(to, size);
+  final kept = layers.where((l) => l is! CollageLayer).toList();
+  final newCells = collageCells(to, size);
+  if (from == null) {
+    final into = CollageFit.cover(newCells.first, size, size);
+    return [for (final l in kept) _moved(l, into.toCanvas, into.scale)];
+  }
+  if (from.layout == to && _same(from.images, images)) return kept;
+  final oldCells = collageCells(from.layout, size);
+  // The fits of each old cell's picture, there and in the new layout.
+  final fits = <int, (CollageFit, CollageFit)?>{};
+  (CollageFit, CollageFit)? fitsOf(int cell) => fits.putIfAbsent(cell, () {
+    if (cell == 0) {
+      return (
+        CollageFit.cover(oldCells.first, size, size),
+        CollageFit.cover(newCells.first, size, size),
+      );
+    }
+    final image = from.images[cell - 1];
+    final at = images.indexWhere((i) => identical(i, image));
+    final pixels = imageSize?.call(image);
+    if (at < 0 || at + 1 >= newCells.length || pixels == null) return null;
+    return (
+      CollageFit.cover(oldCells[cell], pixels, size),
+      CollageFit.cover(newCells[at + 1], pixels, size),
+    );
+  });
   return [
     for (final layer in kept)
-      _moved(
-        back == null ? layer : _moved(layer, back.toPhoto, 1 / back.scale),
-        into.toCanvas,
-        into.scale,
-      ),
+      if (fitsOf(_cellOf(layer, oldCells, size)) case (final old, final into))
+        _moved(
+          _moved(layer, old.toImage, 1 / old.scale),
+          into.toCanvas,
+          into.scale,
+        ),
   ];
+}
+
+bool _same(List<Uint8List> a, List<Uint8List?> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+/// The index of the cell (pixel [cells] on a [size] canvas) that [layer]'s
+/// anchor is in, or the nearest one when it is in a gutter or off the
+/// canvas.
+int _cellOf(EditLayer layer, List<Rect> cells, Size size) {
+  final LayerPoint anchor = switch (layer) {
+    RedactBox(:final left, :final top, :final right, :final bottom) => (
+      x: (left + right) / 2,
+      y: (top + bottom) / 2,
+    ),
+    StrokeLayer(:final points) ||
+    PixelateStroke(:final points) => _centroid(points),
+    TextLayer(:final x, :final y) ||
+    PhotoLayer(:final x, :final y) => (x: x, y: y),
+    CollageLayer() => (x: 0.5, y: 0.5),
+  };
+  final point = Offset(anchor.x * size.width, anchor.y * size.height);
+  var best = 0;
+  var nearest = double.infinity;
+  for (final (i, cell) in cells.indexed) {
+    final dx = math.max(
+      0.0,
+      math.max(cell.left - point.dx, point.dx - cell.right),
+    );
+    final dy = math.max(
+      0.0,
+      math.max(cell.top - point.dy, point.dy - cell.bottom),
+    );
+    final distance = dx * dx + dy * dy;
+    if (distance < nearest) {
+      nearest = distance;
+      best = i;
+    }
+  }
+  return best;
+}
+
+LayerPoint _centroid(List<LayerPoint> points) {
+  if (points.isEmpty) return (x: 0.5, y: 0.5);
+  var x = 0.0;
+  var y = 0.0;
+  for (final p in points) {
+    x += p.x;
+    y += p.y;
+  }
+  return (x: x / points.length, y: y / points.length);
 }
 
 /// [layer] with every point through [at] and every length times [k].

@@ -17,10 +17,10 @@ import 'layer_painter.dart';
 /// (`Add photo`) in each empty cell, `Divider colour` at the top left and
 /// the five layouts along the bottom. Done ([onDone]) is enabled once every
 /// cell has a photo; it replaces any earlier [CollageLayer] and shows the
-/// whole photo again ([kFullCrop]). The other layers move with the photo
-/// into cell 1 ([pinLayersToCollage]), in the preview too, so a redaction
-/// stays on what it hides. The ✕ and system back ([onCancel]) drop the
-/// changes.
+/// whole photo again ([kFullCrop]). The other layers move with the picture
+/// they lie on into its new cell ([pinLayersToCollage]), in the preview
+/// too, so a redaction stays on what it hides. The ✕ and system back
+/// ([onCancel]) drop the changes.
 ///
 /// [pickImage] gives one shrunk image, or null (cancelled, failed, or a
 /// pick already running; the host says why when it matters).
@@ -86,9 +86,31 @@ class _CollageModeState extends State<CollageMode> {
 
   bool get _full => _slots.every((s) => s != null);
 
+  /// Every earlier image still in a cell has a known size, so the layers on
+  /// it can follow it (until then Done waits; see [pinLayersToCollage]).
+  bool get _sizesKnown =>
+      _earlier?.images.every(
+        (image) =>
+            !_slots.any((s) => identical(s, image)) ||
+            _imageSize(image) != null,
+      ) ??
+      true;
+
+  /// A picked image's pixel size, once it is decoded (here or by the
+  /// session).
+  Size? _imageSize(Uint8List bytes) {
+    final image = _decoded[bytes] ?? widget.session.images[bytes];
+    return image == null
+        ? null
+        : Size(image.width.toDouble(), image.height.toDouble());
+  }
+
   /// The canvas: the photo's rotated size.
   Size? get _canvas {
     final photo = widget.session.photo;
+    // Unreachable: the shell opens Collage only once the photo is decoded,
+    // and the session keeps it until it is disposed.
+    assert(photo != null, 'Collage opened before the photo was decoded');
     if (photo == null) return null;
     final (w, h) = (photo.width.toDouble(), photo.height.toDouble());
     return widget.session.edit.quarterTurns.isOdd ? Size(h, w) : Size(w, h);
@@ -106,8 +128,10 @@ class _CollageModeState extends State<CollageMode> {
           ...pinLayersToCollage(
             edit.layers,
             size: canvas,
-            from: _earlier?.layout,
+            from: _earlier,
             to: _layout,
+            images: _slots,
+            imageSize: _imageSize,
           ),
         CollageLayer(layout: _layout, dividerColor: _divider, images: images),
       ],
@@ -115,7 +139,7 @@ class _CollageModeState extends State<CollageMode> {
   }
 
   void _done() {
-    if (!_full) return;
+    if (!_full || !_sizesKnown) return;
     widget.onDone(_working(_slots.cast<Uint8List>()));
   }
 
@@ -178,7 +202,7 @@ class _CollageModeState extends State<CollageMode> {
             ],
             title: 'Collage',
             actionLabel: 'Done',
-            onAction: _full ? _done : null,
+            onAction: _full && _sizesKnown ? _done : null,
           ),
           Expanded(
             child: Stack(
