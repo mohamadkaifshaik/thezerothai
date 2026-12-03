@@ -77,8 +77,8 @@ bool isMosaicLayer(EditLayer layer, RedactStyle style) =>
     layer is PixelateStroke ||
     (layer is RedactBox && style == RedactStyle.blur);
 
-/// The rotated, filtered photo and any [CollageLayer] of [edit], scaled so the
-/// short side is 48 px. [LayerPainter] draws it back blocky under Blur.
+/// The rotated, filtered photo, any [CollageLayer] and the [PhotoLayer]s of
+/// [edit] (what a redaction covers), scaled so the short side is 48 px. [LayerPainter] draws it back blocky under Blur.
 Future<ui.Image> mosaicOf(
   ui.Image photo,
   PhotoEdit edit,
@@ -239,15 +239,45 @@ class LayerPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// What [mosaicOf] pixelates: the photo, then any collage.
+  /// What [mosaicOf] pixelates: the photo, then any collage, then the photo
+  /// overlays (all that a redaction covers).
   void _paintBase(Canvas canvas, Size size) {
     _image(canvas, photo, Offset.zero & size, edit.quarterTurns, _photoPaint);
-    for (final layer in _visible) {
-      if (layer is CollageLayer) _collage(canvas, size, layer);
+    final layers = _visible.toList();
+    for (final layer in layers.whereType<CollageLayer>()) {
+      _collage(canvas, size, layer);
+    }
+    _photoLayers(canvas, size, layers);
+  }
+
+  /// The [PhotoLayer]s of [layers], in order.
+  void _photoLayers(Canvas canvas, Size size, List<EditLayer> layers) {
+    for (final layer in layers.whereType<PhotoLayer>()) {
+      final image = images[layer.bytes];
+      if (image == null) continue;
+      final fitted = _photoSize(layer, image, size.shortestSide);
+      canvas.save();
+      canvas.translate(layer.x * size.width, layer.y * size.height);
+      canvas.rotate(layer.angle);
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: fitted.width,
+          height: fitted.height,
+        ),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
     }
   }
 
-  /// The layers alone, over a transparent [size] canvas.
+  /// The layers alone, over a transparent [size] canvas. Bottom to top: any
+  /// collage, the photo overlays, the redactions (Blur strokes and blur
+  /// boxes from the mosaic, then black boxes), the drawing, the text. A
+  /// redaction therefore hides an overlay under it; text and the drawing
+  /// stay on top.
   void paintLayers(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     final shortSide = size.shortestSide;
@@ -259,6 +289,7 @@ class LayerPainter extends CustomPainter {
     for (final layer in layers.whereType<CollageLayer>()) {
       _collage(canvas, size, layer);
     }
+    _photoLayers(canvas, size, layers);
 
     final mosaic = this.mosaic;
     final blurred = layers.where((l) => isMosaicLayer(l, edit.redactStyle));
@@ -301,26 +332,6 @@ class LayerPainter extends CustomPainter {
         if (s.erase) paint.blendMode = BlendMode.clear;
         _stroke(canvas, s.points.map(at).toList(), s.width * shortSide, paint);
       }
-      canvas.restore();
-    }
-
-    for (final layer in layers.whereType<PhotoLayer>()) {
-      final image = images[layer.bytes];
-      if (image == null) continue;
-      final fitted = _photoSize(layer, image, shortSide);
-      canvas.save();
-      canvas.translate(layer.x * size.width, layer.y * size.height);
-      canvas.rotate(layer.angle);
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: fitted.width,
-          height: fitted.height,
-        ),
-        Paint()..filterQuality = FilterQuality.medium,
-      );
       canvas.restore();
     }
 

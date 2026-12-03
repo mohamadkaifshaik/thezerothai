@@ -62,10 +62,18 @@ void main() {
     final added = png(10, 20);
     await tester.runAsync(() async {
       await s.load(png(80, 60));
-      final mosaic = s.mosaic;
+      var mosaic = s.mosaic;
+      // A text is drawn over any redaction: the mosaic stays.
+      await s.apply(const PhotoEdit(layers: [TextLayer('x')]));
+      expect(identical(s.mosaic, mosaic), isTrue);
+      // A photo overlay is under the redactions: the mosaic includes it.
       await s.apply(PhotoEdit(layers: [PhotoLayer(added)]));
       expect(s.images[added]!.height, 20);
-      expect(identical(s.mosaic, mosaic), isTrue);
+      expect(identical(s.mosaic, mosaic), isFalse);
+      mosaic = s.mosaic;
+      await s.apply(PhotoEdit(layers: [PhotoLayer(added, x: 0.2)]));
+      expect(identical(s.mosaic, mosaic), isFalse);
+      mosaic = s.mosaic;
       await s.apply(s.edit.rotatedLeft());
       expect(s.mosaic!.width, 48);
       await s.apply(s.edit.withLook(filter: PhotoFilter.values.last));

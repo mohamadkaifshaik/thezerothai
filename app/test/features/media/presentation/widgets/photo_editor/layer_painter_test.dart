@@ -329,6 +329,124 @@ void main() {
     });
   });
 
+  group('redaction covers photo overlays', () {
+    /// A 40 x 40 PNG: solid [rgb], or a 2 px black and white checkerboard.
+    Uint8List overlayPng({List<int>? rgb}) {
+      final image = img.Image(width: 40, height: 40);
+      for (final p in image) {
+        if (rgb != null) {
+          p.setRgb(rgb[0], rgb[1], rgb[2]);
+        } else {
+          final on = (p.x ~/ 2 + p.y ~/ 2).isEven;
+          p.setRgb(on ? 255 : 0, on ? 255 : 0, on ? 255 : 0);
+        }
+      }
+      return Uint8List.fromList(img.encodePng(image));
+    }
+
+    testWidgets('a black box over a photo overlay hides it', (tester) async {
+      await tester.runAsync(() async {
+        final photo = await photoOf(480, 240);
+        // 0.4 of 240: a 96 px square at the centre (192..288, 72..168).
+        final overlay = PhotoLayer(
+          overlayPng(rgb: [255, 0, 0]),
+          x: 0.5,
+          y: 0.5,
+          size: 0.4,
+        );
+        final images = await decodeLayerImages([overlay]);
+        final png = (await flatten(
+          photo,
+          PhotoEdit(
+            layers: [overlay, const RedactBox(0.3, 0.2, 0.7, 0.8)],
+            redactStyle: RedactStyle.box,
+          ),
+          images: images,
+        ))!;
+        photo.dispose();
+        for (final image in images.values) {
+          image.dispose();
+        }
+        final p = png.getPixel(240, 120);
+        expect([p.r, p.g, p.b, p.a], [0, 0, 0, 255]);
+      });
+    });
+
+    testWidgets('a blur box over a photo overlay pixelates the overlay', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        // The mosaic is 96 x 48: every cell is exactly 5 px.
+        final photo = await photoOf(480, 240, gradient: true);
+        final overlay = PhotoLayer(overlayPng(), x: 0.5, y: 0.5, size: 0.4);
+        final images = await decodeLayerImages([overlay]);
+        final png = (await flatten(
+          photo,
+          PhotoEdit(layers: [overlay, const RedactBox(0.3, 0.2, 0.7, 0.8)]),
+          images: images,
+        ))!;
+        photo.dispose();
+        for (final image in images.values) {
+          image.dispose();
+        }
+        // Cells well inside the overlay (192..288, 72..168): the downscale
+        // blends the edge cells with the photo.
+        for (var cx = 40; cx < 57; cx++) {
+          for (var cy = 16; cy < 33; cy++) {
+            final first = png.getPixel(cx * 5 + 1, cy * 5 + 1);
+            for (var dx = 1; dx <= 3; dx++) {
+              for (var dy = 1; dy <= 3; dy++) {
+                final p = png.getPixel(cx * 5 + dx, cy * 5 + dy);
+                expect(
+                  [p.r, p.g, p.b, p.a],
+                  [first.r, first.g, first.b, first.a],
+                  reason:
+                      'cell ($cx, $cy) at +($dx, $dy): the checkerboard '
+                      'must not show through',
+                );
+              }
+            }
+            // The overlay's black and white average to a grey; the photo
+            // under it has red over 100 and green 40.
+            expect(
+              [first.r, first.g, first.b],
+              everyElement(closeTo(first.g, 8)),
+              reason: 'cell ($cx, $cy)',
+            );
+          }
+        }
+      });
+    });
+
+    testWidgets('text still draws above a black box', (tester) async {
+      await tester.runAsync(() async {
+        final photo = await photoOf(400, 200);
+        const text = TextLayer(
+          'Hello',
+          size: 0.1,
+          look: TextLook.plain,
+          color: 0xffff3b30,
+        );
+        final png = (await flatten(
+          photo,
+          const PhotoEdit(
+            layers: [text, RedactBox(0.1, 0.1, 0.9, 0.9)],
+            redactStyle: RedactStyle.box,
+          ),
+        ))!;
+        photo.dispose();
+        var red = 0;
+        for (var x = 120; x < 280; x++) {
+          for (var y = 80; y < 120; y++) {
+            final p = png.getPixel(x, y);
+            if (p.r > 200 && p.g < 100) red++;
+          }
+        }
+        expect(red, greaterThan(20));
+      });
+    });
+  });
+
   testWidgets('decoded images are reused and stale ones disposed', (
     tester,
   ) async {

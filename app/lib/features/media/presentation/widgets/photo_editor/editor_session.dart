@@ -190,9 +190,14 @@ class EditorSession extends ChangeNotifier {
       a.enhance != b.enhance ||
       a.filterIntensity != b.filterIntensity ||
       a.quarterTurns != b.quarterTurns ||
+      // The mosaic pixelates the collage and the photo overlays too.
       !listEquals(
         a.layers.whereType<CollageLayer>().toList(),
         b.layers.whereType<CollageLayer>().toList(),
+      ) ||
+      !listEquals(
+        a.layers.whereType<PhotoLayer>().toList(),
+        b.layers.whereType<PhotoLayer>().toList(),
       );
 
   static Future<ui.Image> _decode(Uint8List source) {
