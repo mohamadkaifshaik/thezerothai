@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import 'image_preflight.dart';
 import 'processed_image.dart';
 
 // The editable things drawn over a photo in the editor. They stay editable
@@ -435,12 +437,55 @@ const int kEmbeddedImageMaxEdge = 1024;
 /// [bytes] decoded, shrunk to at most [kEmbeddedImageMaxEdge] px on the long
 /// edge and re-encoded, off the UI thread: as a JPEG, or as a PNG when any
 /// pixel is transparent (a logo or sticker would get a black background as a
-/// JPEG). Throws
-/// [UnsupportedImageException] when the bytes are not an image.
+/// JPEG). On the web, where `compute` would run on the UI thread, see
+/// [shrinkEmbeddedImageOnWeb]. Throws [UnsupportedImageException] when the
+/// bytes are not an image, or are over the preflight bounds
+/// ([preflightImage]: checked before any decode).
 Future<Uint8List> shrinkEmbeddedImage(Uint8List bytes) async {
+  preflightImage(bytes);
+  if (kIsWeb) return shrinkEmbeddedImageOnWeb(bytes);
   final out = await compute(_shrinkEmbedded, bytes);
   if (out == null) throw const UnsupportedImageException();
   return out;
+}
+
+/// The web's [shrinkEmbeddedImage]: the engine's codec decodes [bytes]
+/// straight to at most [kEmbeddedImageMaxEdge] px on the long edge (the
+/// browser decodes off the Dart thread), and the result is stored as a PNG.
+/// No metadata survives the re-encode. Throws [UnsupportedImageException]
+/// as [shrinkEmbeddedImage] does.
+@visibleForTesting
+Future<Uint8List> shrinkEmbeddedImageOnWeb(Uint8List bytes) async {
+  preflightImage(bytes);
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    codec = await ui.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (width, height) {
+        // For a format whose header the preflight cannot read.
+        checkSourceDims(width, height);
+        if (math.max(width, height) <= kEmbeddedImageMaxEdge) {
+          return ui.TargetImageSize();
+        }
+        return width >= height
+            ? ui.TargetImageSize(width: kEmbeddedImageMaxEdge)
+            : ui.TargetImageSize(height: kEmbeddedImageMaxEdge);
+      },
+    );
+    image = (await codec.getNextFrame()).image;
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (png == null) throw const UnsupportedImageException();
+    return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+  } on UnsupportedImageException {
+    rethrow;
+  } catch (_) {
+    throw const UnsupportedImageException();
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+  }
 }
 
 /// Null when [bytes] do not decode; an error is not thrown across the isolate.

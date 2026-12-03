@@ -2,10 +2,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
+import 'package:dzeroth/features/media/domain/image_preflight.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+
+import '../../../support/raster_fakes.dart';
 
 void main() {
   group('TextLayer', () {
@@ -238,5 +241,72 @@ void main() {
         );
       },
     );
+
+    test('refuses a header over 50 MP before any decode', () async {
+      // A header only: decoding it would fail differently.
+      await expectLater(
+        shrinkEmbeddedImage(fakeJpeg(12000, 9000)),
+        throwsA(same(tooLargeSource)),
+      );
+      await expectLater(
+        shrinkEmbeddedImage(webpVp8x(10000, 10000)),
+        throwsA(same(tooLargeSource)),
+      );
+    });
+  });
+
+  // The web path: `compute` has no isolate there, so the engine's codec
+  // shrinks the image (off the Dart thread) and it is stored as a PNG.
+  group('shrinkEmbeddedImageOnWeb', () {
+    testWidgets('caps the long edge at 1024 px and encodes a PNG', (
+      tester,
+    ) async {
+      final out = await tester.runAsync(
+        () => shrinkEmbeddedImageOnWeb(
+          Uint8List.fromList(
+            img.encodePng(img.Image(width: 3000, height: 1500)),
+          ),
+        ),
+      );
+      expect(out!.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+      final decoded = img.decodePng(out)!;
+      expect((decoded.width, decoded.height), (1024, 512));
+    });
+
+    testWidgets('a tall image is capped on its height; a small one is kept', (
+      tester,
+    ) async {
+      final tall = await tester.runAsync(
+        () => shrinkEmbeddedImageOnWeb(
+          Uint8List.fromList(
+            img.encodePng(img.Image(width: 500, height: 2000)),
+          ),
+        ),
+      );
+      final tallPng = img.decodePng(tall!)!;
+      expect((tallPng.width, tallPng.height), (256, 1024));
+      final small = await tester.runAsync(
+        () => shrinkEmbeddedImageOnWeb(
+          Uint8List.fromList(img.encodePng(img.Image(width: 40, height: 20))),
+        ),
+      );
+      final smallPng = img.decodePng(small!)!;
+      expect((smallPng.width, smallPng.height), (40, 20));
+    });
+
+    testWidgets('refuses an oversized header and bytes that do not decode', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await expectLater(
+          shrinkEmbeddedImageOnWeb(fakeJpeg(12000, 9000)),
+          throwsA(same(tooLargeSource)),
+        );
+        await expectLater(
+          shrinkEmbeddedImageOnWeb(Uint8List.fromList([1, 2, 3, 4])),
+          throwsA(isA<UnsupportedImageException>()),
+        );
+      });
+    });
   });
 }
