@@ -264,18 +264,51 @@ class MediaUploader {
     try {
       // Each reservation and finalization RPC accepts at most four items.
       const batchSize = 4;
-      final outcomes = <UploadOutcome>[];
-      for (var start = 0; start < jobs.length; start += batchSize) {
-        outcomes.addAll(
-          await _upload(
-            purpose: purpose,
-            jobs: jobs.sublist(start, math.min(start + batchSize, jobs.length)),
-            onProgress: onProgress,
-            check: check,
-          ),
-        );
+      // Two batches run at once, each its own CreateUpload, PUTs and
+      // FinalizeUpload. A post of 20 photos then takes three rounds instead of
+      // five. Two is the bound because the server counts requests per user
+      // (10 a minute for CreateUpload, shared with CreatePost, and 10 for
+      // FinalizeUpload), so a third concurrent batch would only add bursts
+      // that can hit those limits; the Vision cost is per photo and does not
+      // change with concurrency. Two batches also hold at most eight photos'
+      // bytes in memory at once.
+      const batchesInFlight = 2;
+      final batches = [
+        for (var start = 0; start < jobs.length; start += batchSize)
+          jobs.sublist(start, math.min(start + batchSize, jobs.length)),
+      ];
+      final outcomes = List<List<UploadOutcome>?>.filled(batches.length, null);
+      var next = 0;
+      Object? failure;
+      StackTrace? failureStack;
+      // A batch that fails as a whole stops the others from starting. The
+      // ones already in flight are awaited, so nothing is still on the wire
+      // when this call reports the failure.
+      Future<void> worker() async {
+        while (failure == null && next < batches.length) {
+          final index = next++;
+          try {
+            outcomes[index] = await _upload(
+              purpose: purpose,
+              jobs: batches[index],
+              onProgress: onProgress,
+              check: check,
+            );
+          } catch (error, stack) {
+            failure ??= error;
+            failureStack ??= stack;
+          }
+        }
       }
-      return outcomes;
+
+      await Future.wait([
+        for (var i = 0; i < math.min(batchesInFlight, batches.length); i++)
+          worker(),
+      ]);
+      if (failure != null) {
+        Error.throwWithStackTrace(failure!, failureStack ?? StackTrace.current);
+      }
+      return [for (final batch in outcomes) ...batch!];
     } on _Stopped {
       throw const UploadInterruptedException('The upload was stopped.');
     }
