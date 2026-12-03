@@ -174,7 +174,11 @@ class _CanvasItemsState extends State<CanvasItems> {
     if (move.overTrash) {
       layers.removeAt(i);
     } else if (move.layer != move.original) {
-      layers[i] = move.layer;
+      // Handled by the user, the item may now be on another collage cell's
+      // picture: it forgets its cell and is placed again by where it lies
+      // (see pinLayersToCollage). A pinch or turn moves its centre too (the
+      // fingers' focal point drifts), so any change counts, not just a drag.
+      layers[i] = move.layer.withCell(null);
     } else {
       return;
     }

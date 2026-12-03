@@ -23,6 +23,7 @@ void main() {
         a.copyWith(y: 0.4),
         a.copyWith(scale: 2),
         a.copyWith(angle: 1),
+        a.copyWith(cell: 0),
       ];
       for (final c in changed) {
         expect(c, isNot(a));
@@ -132,6 +133,40 @@ void main() {
       expect(identical(p.bytes, bytes), isTrue);
       final c = CollageLayer(layout: CollageLayout.grid, images: [bytes]);
       expect(identical(c.rotatedLeft(), c), isTrue);
+    });
+  });
+
+  group('cell', () {
+    final bytes = Uint8List(4);
+    final layers = <EditLayer>[
+      const TextLayer('hi'),
+      const StrokeLayer(points: [(x: 0.2, y: 0.3)], color: 1, width: 0.1),
+      const PixelateStroke(points: [(x: 0.2, y: 0.3)], width: 0.1),
+      const RedactBox(0.1, 0.2, 0.3, 0.4),
+      PhotoLayer(bytes),
+    ];
+
+    test('defaults to null; layers differing only in it are unequal', () {
+      for (final l in layers) {
+        expect(l.cell, isNull);
+        final pinned = l.withCell(1);
+        expect(pinned.cell, 1);
+        expect(pinned, isNot(l));
+        expect(pinned, l.withCell(1));
+        expect(pinned.hashCode, l.withCell(1).hashCode);
+        expect(pinned.withCell(null), l);
+      }
+    });
+
+    test('kept by copyWith and rotatedLeft', () {
+      expect(const TextLayer('hi', cell: 2).copyWith(x: 0.1).cell, 2);
+      expect(PhotoLayer(bytes, cell: 2).copyWith(x: 0.1).cell, 2);
+      for (final l in layers) {
+        expect(l.withCell(2).rotatedLeft().cell, 2);
+      }
+      final c = CollageLayer(layout: CollageLayout.grid, images: [bytes]);
+      expect(c.cell, isNull);
+      expect(identical(c.withCell(1), c), isTrue);
     });
   });
 

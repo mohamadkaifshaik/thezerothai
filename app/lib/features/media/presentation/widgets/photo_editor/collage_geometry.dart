@@ -110,22 +110,35 @@ class CollageFit {
 /// picture content when the collage becomes [to] with [images] in cells
 /// 2..n (null for an empty cell).
 ///
-/// Without [from] (no collage yet) everything is on the photo and goes into
-/// cell 1. Otherwise each layer belongs to the cell of [from] its anchor is
-/// in (or the nearest one): a box's centre, the centroid of a stroke's
-/// points, a text's or photo's centre. A layer on cell 1 follows the photo
-/// into the new cell 1; one on an added image follows that image into its
-/// new cell, or is dropped with the image when [to] has no room for it.
-/// [imageSize] gives an added image's pixel size; a layer whose image size
-/// is unknown is dropped, never moved as if it were on the photo.
+/// Which picture a layer is on is recorded in its [EditLayer.cell], and
+/// only here: 0 for the photo, k for the k-th image of [from]. Without
+/// [from] (no collage yet) everything is on the photo: it goes into cell 1
+/// with cell 0. With [from], a layer's own cell wins over where it lies,
+/// since a layer on the photo can lie in another cell's rect (on the part
+/// of the photo cell 1's cover crop cuts away). A layer with no cell was
+/// made, or moved by hand, while [from] showed: it belongs to the cell of
+/// [from] its anchor is in, or the nearest one (a box's centre, the
+/// centroid of a stroke's points, a text's or photo's centre), as that is
+/// the picture the user saw there.
+///
+/// A layer on the photo follows it into the new cell 1; one on an added
+/// image follows that image (by identity in [images]) into its new cell.
+/// It is dropped with its image when [to] has no room for it, when the
+/// image is no longer in [images], when its cell is past [from]'s images,
+/// or when [imageSize] does not know the image's size; it is never moved
+/// as if it were on the photo. Every layer it moves carries its cell.
 ///
 /// Each move goes old cell → picture → new cell, so changing layouts never
-/// drifts; the same layout with the same images leaves the layers exactly
-/// as they are. Points and centres move; widths and sizes (fractions of
-/// the shorter side) scale with the picture. A [TextLayer]'s `size` scales
-/// and its `scale` (the user's pinch) is kept. Nothing is cut: a
-/// [RedactBox] or a stroke may spill over a neighbouring cell, but a layout
-/// that shows more of a picture still finds every redaction whole.
+/// drifts. The same layout with the same images returns the layers
+/// untouched (the same instances, a null cell included: it can still be
+/// inferred, as nothing moved). Points and centres move; widths and
+/// sizes (fractions of the shorter side) scale with the picture. A
+/// [TextLayer]'s `size` scales and its `scale` (the user's pinch) is kept.
+/// Nothing is cut: a [RedactBox] or a stroke may spill over a neighbouring
+/// cell, but it stays on the picture it hides, so a layout that shows more
+/// of that picture still finds every redaction whole. A text or photo
+/// that the user moves, pinches or turns loses its cell, and is placed
+/// again by where it lies.
 List<EditLayer> pinLayersToCollage(
   List<EditLayer> layers, {
   required Size size,
@@ -138,7 +151,9 @@ List<EditLayer> pinLayersToCollage(
   final newCells = collageCells(to, size);
   if (from == null) {
     final into = CollageFit.cover(newCells.first, size, size);
-    return [for (final l in kept) _moved(l, into.toCanvas, into.scale)];
+    return [
+      for (final l in kept) _moved(l, into.toCanvas, into.scale).withCell(0),
+    ];
   }
   if (from.layout == to && _same(from.images, images)) return kept;
   final oldCells = collageCells(from.layout, size);
@@ -151,6 +166,9 @@ List<EditLayer> pinLayersToCollage(
         CollageFit.cover(newCells.first, size, size),
       );
     }
+    if (cell < 0 || cell > from.images.length || cell >= oldCells.length) {
+      return null;
+    }
     final image = from.images[cell - 1];
     final at = images.indexWhere((i) => identical(i, image));
     final pixels = imageSize?.call(image);
@@ -162,12 +180,13 @@ List<EditLayer> pinLayersToCollage(
   });
   return [
     for (final layer in kept)
-      if (fitsOf(_cellOf(layer, oldCells, size)) case (final old, final into))
-        _moved(
-          _moved(layer, old.toImage, 1 / old.scale),
-          into.toCanvas,
-          into.scale,
-        ),
+      if (layer.cell ?? _cellOf(layer, oldCells, size) case final cell)
+        if (fitsOf(cell) case (final old, final into))
+          _moved(
+            _moved(layer, old.toImage, 1 / old.scale),
+            into.toCanvas,
+            into.scale,
+          ).withCell(cell),
   ];
 }
 

@@ -182,6 +182,23 @@ void main() {
     expect(onlyText(await doneAndNext(tester, h)).text, 'Hey');
   });
 
+  testWidgets('editing a text keeps its collage cell', (tester) async {
+    final h = await openEditor(
+      tester,
+      initial: const PhotoEdit(layers: [TextLayer('Hi', cell: 2)]),
+    );
+    await tester.tapAt(photoCentre(tester));
+    await tester.pumpAndSettle();
+    await tester.enterText(field(), 'Hey');
+    final semantics = tester.ensureSemantics();
+    await tapLabel(tester, 'Text style');
+    semantics.dispose();
+    final layer = onlyText(await doneAndNext(tester, h));
+    expect(layer.text, 'Hey');
+    expect(layer.look, TextLook.plain);
+    expect(layer.cell, 2);
+  });
+
   testWidgets('emptying an edited text removes it', (tester) async {
     final h = await openEditor(
       tester,
@@ -248,6 +265,24 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a dragged text forgets its collage cell', (tester) async {
+    final h = await openEditor(
+      tester,
+      initial: const PhotoEdit(layers: [TextLayer('Hi', cell: 0)]),
+    );
+    final gesture = await tester.startGesture(photoCentre(tester));
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await gesture.up();
+    await settleEditor(tester);
+    await tapAndSettle(tester, 'Next');
+    final layer = onlyText(h.result!.edit);
+    expect(layer.x, greaterThan(0.55));
+    expect(layer.cell, isNull);
+  });
+
   testWidgets('dragging a text to the trash removes it', (tester) async {
     final h = await openEditor(
       tester,
@@ -273,7 +308,7 @@ void main() {
   testWidgets('a two-finger pinch scales a text', (tester) async {
     final h = await openEditor(
       tester,
-      initial: const PhotoEdit(layers: [TextLayer('Hi')]),
+      initial: const PhotoEdit(layers: [TextLayer('Hi', cell: 0)]),
     );
     final c = photoCentre(tester);
     // Both fingers on the text, 40 apart, spread to 80.
@@ -291,6 +326,8 @@ void main() {
     final layer = onlyText(h.result!.edit);
     expect(layer.scale, inInclusiveRange(1.8, 2.2));
     expect(layer.x, moreOrLessEquals(0.5, epsilon: 0.01));
+    // Handled by the user: placed again by where it lies.
+    expect(layer.cell, isNull);
   });
 
   testWidgets('system back in text mode discards the typed text', (

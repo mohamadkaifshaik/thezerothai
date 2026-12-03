@@ -84,6 +84,17 @@ sealed class EditLayer {
   /// This layer on the photo turned one quarter anticlockwise: every point
   /// `(x, y)` goes to `(y, 1 - x)` and every angle turns by `-π/2`.
   EditLayer rotatedLeft();
+
+  /// The collage cell whose picture this layer is on: 0 for the edited photo
+  /// (cell 1), k ≥ 1 for the k-th added image (cell k + 1). Null when not yet
+  /// known: a layer made, or moved by hand, since the last collage. Only
+  /// `pinLayersToCollage` sets it; it then wins over where the layer lies,
+  /// because a layer on the photo can lie in another cell's rect (the part
+  /// of the photo the cover crop cuts away).
+  int? get cell => null;
+
+  /// This layer with [cell] (null to forget it).
+  EditLayer withCell(int? cell);
 }
 
 final class TextLayer extends EditLayer {
@@ -97,6 +108,7 @@ final class TextLayer extends EditLayer {
     this.y = 0.5,
     this.scale = 1,
     this.angle = 0,
+    this.cell,
   });
 
   final String text;
@@ -115,6 +127,10 @@ final class TextLayer extends EditLayer {
   /// Radians, clockwise.
   final double angle;
 
+  @override
+  final int? cell;
+
+  /// A null [cell] keeps this one; [withCell] clears it.
   TextLayer copyWith({
     String? text,
     TextFont? font,
@@ -125,6 +141,7 @@ final class TextLayer extends EditLayer {
     double? y,
     double? scale,
     double? angle,
+    int? cell,
   }) => TextLayer(
     text ?? this.text,
     font: font ?? this.font,
@@ -135,6 +152,21 @@ final class TextLayer extends EditLayer {
     y: y ?? this.y,
     scale: scale ?? this.scale,
     angle: angle ?? this.angle,
+    cell: cell ?? this.cell,
+  );
+
+  @override
+  TextLayer withCell(int? cell) => TextLayer(
+    text,
+    font: font,
+    color: color,
+    look: look,
+    size: size,
+    x: x,
+    y: y,
+    scale: scale,
+    angle: angle,
+    cell: cell,
   );
 
   @override
@@ -152,11 +184,12 @@ final class TextLayer extends EditLayer {
       other.x == x &&
       other.y == y &&
       other.scale == scale &&
-      other.angle == angle;
+      other.angle == angle &&
+      other.cell == cell;
 
   @override
   int get hashCode =>
-      Object.hash(text, font, color, look, size, x, y, scale, angle);
+      Object.hash(text, font, color, look, size, x, y, scale, angle, cell);
 }
 
 /// A brush stroke, or an eraser stroke that clears earlier strokes.
@@ -166,6 +199,7 @@ final class StrokeLayer extends EditLayer {
     required this.color,
     required this.width,
     this.erase = false,
+    this.cell,
   });
 
   final List<LayerPoint> points;
@@ -176,11 +210,24 @@ final class StrokeLayer extends EditLayer {
   final bool erase;
 
   @override
+  final int? cell;
+
+  @override
+  StrokeLayer withCell(int? cell) => StrokeLayer(
+    points: points,
+    color: color,
+    width: width,
+    erase: erase,
+    cell: cell,
+  );
+
+  @override
   StrokeLayer rotatedLeft() => StrokeLayer(
     points: _turnAllLeft(points),
     color: color,
     width: width,
     erase: erase,
+    cell: cell,
   );
 
   @override
@@ -189,15 +236,17 @@ final class StrokeLayer extends EditLayer {
       other.color == color &&
       other.width == width &&
       other.erase == erase &&
+      other.cell == cell &&
       listEquals(other.points, points);
 
   @override
-  int get hashCode => Object.hash(color, width, erase, Object.hashAll(points));
+  int get hashCode =>
+      Object.hash(color, width, erase, cell, Object.hashAll(points));
 }
 
 /// A stroke of Blur mode: the photo is pixelated under it.
 final class PixelateStroke extends EditLayer {
-  const PixelateStroke({required this.points, required this.width});
+  const PixelateStroke({required this.points, required this.width, this.cell});
 
   final List<LayerPoint> points;
 
@@ -205,27 +254,42 @@ final class PixelateStroke extends EditLayer {
   final double width;
 
   @override
+  final int? cell;
+
+  @override
+  PixelateStroke withCell(int? cell) =>
+      PixelateStroke(points: points, width: width, cell: cell);
+
+  @override
   PixelateStroke rotatedLeft() =>
-      PixelateStroke(points: _turnAllLeft(points), width: width);
+      PixelateStroke(points: _turnAllLeft(points), width: width, cell: cell);
 
   @override
   bool operator ==(Object other) =>
       other is PixelateStroke &&
       other.width == width &&
+      other.cell == cell &&
       listEquals(other.points, points);
 
   @override
-  int get hashCode => Object.hash(width, Object.hashAll(points));
+  int get hashCode => Object.hash(width, cell, Object.hashAll(points));
 }
 
 /// A redacted rectangle; drawn in `PhotoEdit.redactStyle`.
 final class RedactBox extends EditLayer {
-  const RedactBox(this.left, this.top, this.right, this.bottom);
+  const RedactBox(this.left, this.top, this.right, this.bottom, {this.cell});
 
   final double left;
   final double top;
   final double right;
   final double bottom;
+
+  @override
+  final int? cell;
+
+  @override
+  RedactBox withCell(int? cell) =>
+      RedactBox(left, top, right, bottom, cell: cell);
 
   @override
   RedactBox rotatedLeft() {
@@ -236,6 +300,7 @@ final class RedactBox extends EditLayer {
       math.min(a.y, b.y),
       math.max(a.x, b.x),
       math.max(a.y, b.y),
+      cell: cell,
     );
   }
 
@@ -245,10 +310,11 @@ final class RedactBox extends EditLayer {
       other.left == left &&
       other.top == top &&
       other.right == right &&
-      other.bottom == bottom;
+      other.bottom == bottom &&
+      other.cell == cell;
 
   @override
-  int get hashCode => Object.hash(left, top, right, bottom);
+  int get hashCode => Object.hash(left, top, right, bottom, cell);
 }
 
 /// An added photo placed over the edited one. [bytes] compare by `identical`.
@@ -259,6 +325,7 @@ final class PhotoLayer extends EditLayer {
     this.y = 0.5,
     this.size = 0.4,
     this.angle = 0,
+    this.cell,
   });
 
   /// From [shrinkEmbeddedImage].
@@ -274,19 +341,29 @@ final class PhotoLayer extends EditLayer {
   /// Radians, clockwise.
   final double angle;
 
+  @override
+  final int? cell;
+
+  /// A null [cell] keeps this one; [withCell] clears it.
   PhotoLayer copyWith({
     Uint8List? bytes,
     double? x,
     double? y,
     double? size,
     double? angle,
+    int? cell,
   }) => PhotoLayer(
     bytes ?? this.bytes,
     x: x ?? this.x,
     y: y ?? this.y,
     size: size ?? this.size,
     angle: angle ?? this.angle,
+    cell: cell ?? this.cell,
   );
+
+  @override
+  PhotoLayer withCell(int? cell) =>
+      PhotoLayer(bytes, x: x, y: y, size: size, angle: angle, cell: cell);
 
   @override
   PhotoLayer rotatedLeft() =>
@@ -299,10 +376,12 @@ final class PhotoLayer extends EditLayer {
       other.x == x &&
       other.y == y &&
       other.size == size &&
-      other.angle == angle;
+      other.angle == angle &&
+      other.cell == cell;
 
   @override
-  int get hashCode => Object.hash(identityHashCode(bytes), x, y, size, angle);
+  int get hashCode =>
+      Object.hash(identityHashCode(bytes), x, y, size, angle, cell);
 }
 
 /// The edited photo in the first cell of [layout], with [images] in the
@@ -323,6 +402,10 @@ final class CollageLayer extends EditLayer {
   /// A collage fills the whole photo, so a turn leaves it as it is.
   @override
   CollageLayer rotatedLeft() => this;
+
+  /// A collage is on no cell.
+  @override
+  CollageLayer withCell(int? cell) => this;
 
   @override
   bool operator ==(Object other) {

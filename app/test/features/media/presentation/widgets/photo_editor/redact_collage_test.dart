@@ -230,6 +230,26 @@ void main() {
       expect((decoded.width, decoded.height), (1024, 512));
     });
 
+    testWidgets('a dragged photo forgets its collage cell', (tester) async {
+      final h = await openEditor(
+        tester,
+        initial: PhotoEdit(layers: [PhotoLayer(_wide, cell: 0)]),
+      );
+      await settlePick(tester);
+      final photo = photoRect(tester);
+      final gesture = await tester.startGesture(photo.center);
+      await gesture.moveBy(const Offset(0, -20));
+      await tester.pump();
+      await gesture.moveBy(Offset(photo.width / 4, 0));
+      await tester.pump();
+      await gesture.up();
+      await settleEditor(tester);
+      await tapAndSettle(tester, 'Next');
+      final layer = h.result!.edit.layers.single as PhotoLayer;
+      expect(layer.x, greaterThan(0.6));
+      expect(layer.cell, isNull);
+    });
+
     testWidgets('goes in the middle of the crop', (tester) async {
       final h = await openEditor(
         tester,
@@ -540,6 +560,41 @@ void main() {
         expect(a.y, lessThanOrEqualTo(partly.top + 1e-6));
         expect(b.x, greaterThanOrEqualTo(partly.right - 1e-6));
         expect(b.y, greaterThanOrEqualTo(partly.bottom - 1e-6));
+      });
+
+      testWidgets("a photo box in cell 1's cut-away part stays on it", (
+        tester,
+      ) async {
+        // Side by side draws it at the canvas centre, inside cell 2's rect.
+        const hidden = RedactBox(0.8, 0.4, 0.95, 0.6);
+        final drawn = pinned(hidden, CollageLayout.sideBySide);
+        expect(
+          collageCells(CollageLayout.sideBySide, size)[1].left,
+          lessThan((drawn.left + drawn.right) / 2 * size.width),
+        );
+        final h = await openEditor(
+          tester,
+          picker: _Picker(),
+          initial: const PhotoEdit(layers: [hidden]),
+        );
+        final semantics = tester.ensureSemantics();
+        await more(tester, 'Collage');
+        await fillCell(tester);
+        await tapLabel(tester, 'Done');
+        await settleEditor(tester);
+        // Stacked shows the photo's full width: the box must still hide
+        // photo x 0.8..0.95, y 0.4..0.6, not move over the added image.
+        await more(tester, 'Collage');
+        await tapLabel(tester, 'Two photos stacked');
+        expectBox(
+          previewed(tester)!.layers.whereType<RedactBox>().single,
+          pinned(hidden, CollageLayout.stacked),
+        );
+        semantics.dispose();
+        final edit = await doneAndNext(tester, h);
+        final box = edit.layers.whereType<RedactBox>().single;
+        expectBox(box, pinned(hidden, CollageLayout.stacked));
+        expect(box.cell, 0);
       });
 
       /// [box] moved from the picture [from] draws to the one [to] draws.

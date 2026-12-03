@@ -18,9 +18,13 @@ import 'layer_painter.dart';
 /// the five layouts along the bottom. Done ([onDone]) is enabled once every
 /// cell has a photo; it replaces any earlier [CollageLayer] and shows the
 /// whole photo again ([kFullCrop]). The other layers move with the picture
-/// they lie on into its new cell ([pinLayersToCollage]), in the preview
-/// too, so a redaction stays on what it hides. The ✕ and system back
-/// ([onCancel]) drop the changes.
+/// they are on into its new cell ([pinLayersToCollage]), in the preview
+/// too. Which picture that is comes from the cell each layer recorded at
+/// the last collage (a layer on the photo can lie over another cell, on
+/// the part of the photo the cover crop cuts away), or, for a layer made,
+/// or moved by hand, since, from the cell it lies in. So a redaction stays on what it hides;
+/// it is dropped only with an added image the new layout leaves out. The
+/// ✕ and system back ([onCancel]) drop the changes.
 ///
 /// [pickImage] gives one shrunk image, or null (cancelled, failed, or a
 /// pick already running; the host says why when it matters).

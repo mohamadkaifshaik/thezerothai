@@ -363,5 +363,106 @@ void main() {
       final out = _pin(const [box], CollageLayout.grid, CollageLayout.grid);
       expect(identical(out.single, box), isTrue);
     });
+
+    test('a photo box in cell 1\'s cut-away part stays on the photo', () {
+      // On the photo before any collage; side by side draws it at the
+      // canvas centre, inside cell 2's rect (over image a).
+      const box = RedactBox(0.8, 0.4, 0.95, 0.6);
+      final side = _pin(const [box], null, CollageLayout.sideBySide);
+      final centreX =
+          ((side.single as RedactBox).left + (side.single as RedactBox).right) /
+          2 *
+          _size.width;
+      expect(
+        collageCells(CollageLayout.sideBySide, _size)[1].left,
+        lessThan(centreX),
+      );
+      expect(side.single.cell, 0);
+
+      final stacked = _pin(
+        side,
+        CollageLayout.sideBySide,
+        CollageLayout.stacked,
+      );
+      final direct = _pin(const [box], null, CollageLayout.stacked);
+      expectBox(stacked.single, direct.single as RedactBox);
+      expect(stacked.single.cell, 0);
+      // Still over photo x 0.8..0.95, y 0.4..0.6 (stacked shows it all).
+      expectBox(
+        onImage(
+          CollageFit.of(CollageLayout.stacked, _size),
+          stacked.single as RedactBox,
+        ),
+        box,
+      );
+    });
+
+    test('an explicit cell wins over where the anchor lies', () {
+      final photoSide = CollageFit.of(CollageLayout.sideBySide, _size);
+      // Centred at x 0.7, inside cell 2's rect, but on the photo.
+      const box = RedactBox(0.65, 0.4, 0.75, 0.6, cell: 0);
+      final out = _pin(
+        const [box],
+        CollageLayout.sideBySide,
+        CollageLayout.grid,
+      );
+      expectBox(
+        out.single,
+        drawn(
+          CollageFit.of(CollageLayout.grid, _size),
+          onImage(photoSide, box),
+        ),
+      );
+      expect(out.single.cell, 0);
+
+      // The same box with no cell was drawn after the collage, on image a.
+      const unowned = RedactBox(0.65, 0.4, 0.75, 0.6);
+      final onA = _pin(
+        const [unowned],
+        CollageLayout.sideBySide,
+        CollageLayout.grid,
+      );
+      expectBox(
+        onA.single,
+        drawn(
+          _imageFit(CollageLayout.grid, 0),
+          onImage(_imageFit(CollageLayout.sideBySide, 0), unowned),
+        ),
+      );
+      expect(onA.single.cell, 1);
+    });
+
+    test('every layer comes out with its resolved cell', () {
+      const stroke = StrokeLayer(
+        points: [(x: 0.2, y: 0.5)],
+        color: 0xffffffff,
+        width: 0.01,
+      );
+      const pixels = PixelateStroke(points: [(x: 0.8, y: 0.5)], width: 0.02);
+      const text = TextLayer('hi', x: 0.2, y: 0.5);
+      final photo = PhotoLayer(Uint8List(1), x: 0.8, y: 0.5);
+      final first = _pin(
+        [stroke, pixels, text, photo],
+        null,
+        CollageLayout.sideBySide,
+      );
+      expect([for (final l in first) l.cell], [0, 0, 0, 0]);
+      final again = _pin(
+        [stroke, pixels, text, photo],
+        CollageLayout.sideBySide,
+        CollageLayout.stacked,
+      );
+      expect([for (final l in again) l.cell], [0, 1, 0, 1]);
+    });
+
+    test('a cell past the earlier collage\'s images is dropped', () {
+      const box = RedactBox(0.1, 0.1, 0.2, 0.2, cell: 3);
+      final out = _pin(
+        const [box],
+        CollageLayout.sideBySide,
+        CollageLayout.grid,
+      );
+      expect(out, isEmpty);
+    });
   });
 }
