@@ -101,7 +101,9 @@ class _EditorShellState extends State<EditorShell> {
   /// The More sheet is open.
   bool _moreOpen = false;
 
-  /// A pick for Add photo or Collage is running; another is ignored.
+  /// A pick for Add photo or Collage is running; another is ignored. On the
+  /// main screen the tools are off meanwhile, so Add photo's result always
+  /// lands there.
   bool _picking = false;
 
   /// The text Text mode edits (its index in the layers); null adds one.
@@ -118,12 +120,18 @@ class _EditorShellState extends State<EditorShell> {
     _editingText = null;
   });
 
-  void _open(EditorMode mode) => setState(() => _mode = mode);
+  void _open(EditorMode mode) {
+    if (_picking) return;
+    setState(() => _mode = mode);
+  }
 
-  void _editText(int index) => setState(() {
-    _mode = EditorMode.text;
-    _editingText = index;
-  });
+  void _editText(int index) {
+    if (_picking) return;
+    setState(() {
+      _mode = EditorMode.text;
+      _editingText = index;
+    });
+  }
 
   /// What [mode]'s ✕ does, and system back while it is open. Every mode
   /// keeps its changes to itself until Done, so leaving one discards them.
@@ -206,7 +214,7 @@ class _EditorShellState extends State<EditorShell> {
   /// when it fails; a failure shows `Can't use that photo.`
   Future<Uint8List?> _pickEmbedded() async {
     if (_picking) return null;
-    _picking = true;
+    setState(() => _picking = true);
     try {
       final picked = await widget.picker.pickImages(limit: 1);
       if (picked.isEmpty) return null;
@@ -219,7 +227,7 @@ class _EditorShellState extends State<EditorShell> {
       _cantUse();
       return null;
     } finally {
-      _picking = false;
+      if (mounted) setState(() => _picking = false);
     }
   }
 
@@ -378,7 +386,7 @@ class _EditorShellState extends State<EditorShell> {
 
   Widget _main(BuildContext context) {
     final canFinish = !_finishing && (_session.ready || _session.failed);
-    final canEdit = !_finishing && _session.ready;
+    final canEdit = !_finishing && !_picking && _session.ready;
     final warning = widget.warning;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

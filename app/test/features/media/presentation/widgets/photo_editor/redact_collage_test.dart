@@ -6,7 +6,9 @@ import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/collage_geometry.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/collage_mode.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/crop_mode.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_canvas.dart';
+import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_chrome.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -262,6 +264,35 @@ void main() {
       final layer = h.result!.edit.layers.single as PhotoLayer;
       expect(layer.x, moreOrLessEquals(0.75));
       expect(layer.y, moreOrLessEquals(0.4));
+    });
+
+    testWidgets('while the pick runs the tools are off; the photo lands', (
+      tester,
+    ) async {
+      final picker = _Picker()..gate = Completer<void>();
+      final h = await openEditor(tester, picker: picker);
+      await more(tester, 'Add photo');
+      expect(picker.calls, 1);
+      for (final button in tester.widgetList<EditorToolButton>(
+        find.byType(EditorToolButton),
+      )) {
+        expect(button.onPressed, isNull, reason: button.label);
+      }
+      await tester.tap(find.text('Crop'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(CropMode), findsNothing);
+      expect(find.text('Edit image'), findsOneWidget);
+
+      picker.gate!.complete();
+      await settlePick(tester);
+      expect(find.text('Edit image'), findsOneWidget);
+      for (final button in tester.widgetList<EditorToolButton>(
+        find.byType(EditorToolButton),
+      )) {
+        expect(button.onPressed, isNotNull, reason: button.label);
+      }
+      await tapAndSettle(tester, 'Next');
+      expect(h.result!.edit.layers.single, isA<PhotoLayer>());
     });
 
     testWidgets('a cancelled pick does nothing', (tester) async {
