@@ -62,6 +62,7 @@ void main() {
   late FakeImagePicker picker;
 
   setUp(() {
+    stubPhotoGallery();
     posts = _Posts();
     picker = FakeImagePicker();
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
@@ -134,6 +135,7 @@ void main() {
     picker.next = [imageBytes('a')];
     await open(tester, ReplyStart.photo);
     await tester.pumpAndSettle();
+    await closeAutoOpenedEditor(tester);
     expect(picker.calls, 1);
     expect(find.byType(AttachmentGrid), findsOneWidget);
     expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
@@ -151,6 +153,7 @@ void main() {
     picker.next = [imageBytes('a')];
     await open(tester, ReplyStart.photo);
     await tester.pumpAndSettle();
+    await closeAutoOpenedEditor(tester);
     expect(find.byType(AttachmentGrid), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -222,9 +225,7 @@ void main() {
         'on a tap (no auto-open)', (tester) async {
       await open(tester, ReplyStart.text);
       expect(picker.calls, 0);
-      picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['a']);
       expect(picker.calls, 1);
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
     });
@@ -236,9 +237,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(picker.calls, 1);
       expect(find.byType(AttachmentGrid), findsOneWidget);
-      picker.next = [imageBytes('b')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['b']);
       expect(picker.calls, 2);
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
     });
@@ -247,12 +246,11 @@ void main() {
       picker.next = [imageBytes('a')];
       await open(tester, ReplyStart.photo);
       await tester.pumpAndSettle();
+      await closeAutoOpenedEditor(tester);
       await tester.tap(find.byTooltip('Remove photo 1'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsNothing);
-      picker.next = [imageBytes('b')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['b']);
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
     });
   });

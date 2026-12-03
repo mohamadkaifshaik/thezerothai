@@ -84,6 +84,7 @@ void main() {
   late GoRouter router;
 
   setUp(() {
+    stubPhotoGallery();
     drafts = FakeDraftsRepository();
     posts = _MockPostsRepository();
     media = MockMediaRepository();
@@ -234,9 +235,7 @@ void main() {
       tester,
     ) async {
       await open(tester, features: {kFeaturePosts, kFeatureMedia});
-      picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['a']);
       await cancel(tester);
       expect(find.text('Discard this post?'), findsOneWidget);
       expect(find.text('Your photos will not be saved.'), findsOneWidget);
@@ -346,9 +345,7 @@ void main() {
     testWidgets('with photos the prompt adds the photos line', (tester) async {
       await open(tester, features: {...flags, kFeatureMedia});
       await type(tester, 'with a picture');
-      picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['a']);
       await cancel(tester);
       expect(find.text('Save post?'), findsOneWidget);
       expect(find.text(kDraftsPhotosNote), findsOneWidget);
@@ -361,9 +358,7 @@ void main() {
       tester,
     ) async {
       await open(tester, features: {...flags, kFeatureMedia});
-      picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, picker, ['a']);
       await cancel(tester);
       expect(find.text('Discard this post?'), findsOneWidget);
       expect(find.text('Save post?'), findsNothing);

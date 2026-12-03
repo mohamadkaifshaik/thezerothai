@@ -73,9 +73,9 @@ void main() {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // Added, not picked: a single pick would open the editor by itself.
     if (tags.isNotEmpty) {
-      picker.next = [for (final t in tags) imageBytes(t)];
-      await c.pick();
+      await c.addImages([for (final t in tags) imageBytes(t)]);
     }
     await tester.pumpWidget(
       MaterialApp(

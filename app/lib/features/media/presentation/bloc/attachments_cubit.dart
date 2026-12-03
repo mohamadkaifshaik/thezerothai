@@ -124,9 +124,16 @@ class AttachmentsState {
     this.items = const [],
     this.pickFailed = false,
     this.refusal,
+    this.autoEditId,
   });
 
   final List<Attachment> items;
+
+  /// The photo whose editor opens by itself: one photo picked into an empty
+  /// composer, as on X. A one-shot signal: there is no `copyWith` and no
+  /// `==`, so every later emit (a new state) drops it, and the tile that
+  /// opens the editor consumes it ([AttachmentsCubit.autoEditShown]).
+  final String? autoEditId;
 
   /// Why the last GIF was refused before any upload ("GIFs can be up to
   /// 2 MB."); the screen tells the user once ([AttachmentsCubit.refusalShown]).
@@ -216,6 +223,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     if (_picking || state.hasGif || state.hasVideo) return;
     final room = kMaxPostImages - state.photoCount;
     if (room <= 0) return;
+    final wasEmpty = state.isEmpty;
     _picking = true;
     try {
       final List<Uint8List> files;
@@ -239,8 +247,33 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         return;
       }
       await addImages(files);
+      if (wasEmpty && files.length == 1) _signalAutoEdit();
     } finally {
       _picking = false;
+    }
+  }
+
+  /// After a single photo was picked into an empty composer: names it so its
+  /// tile opens the editor, but only while it is the composer's one photo,
+  /// still a photo, ready and has what the editor shows (a photo removed or
+  /// refused while it was prepared opens nothing).
+  void _signalAutoEdit() {
+    if (isClosed || state.items.length != 1) return;
+    final photo = state.items.single;
+    if (photo.kind != AttachmentKind.photo ||
+        photo.status != AttachmentStatus.ready ||
+        previewOf(photo.id) == null) {
+      return;
+    }
+    emit(AttachmentsState(items: state.items, autoEditId: photo.id));
+  }
+
+  /// The tile opened the editor [AttachmentsState.autoEditId] asked for: it
+  /// is not opened again (a tile mounted later, after a rotation, sees none).
+  /// Keeps the same items, so the grid does not rebuild.
+  void autoEditShown() {
+    if (state.autoEditId != null && !isClosed) {
+      emit(AttachmentsState(items: state.items));
     }
   }
 

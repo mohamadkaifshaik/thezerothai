@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dzeroth/features/media/data/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
@@ -291,6 +293,98 @@ void main() {
       cubit.applyEdit(id, rotate, '');
       await pumpEventQueue();
       expect(processor.edits.last, rotate);
+    });
+  });
+
+  group('autoEditId (the editor opens after a single pick)', () {
+    /// Every state [c] emits while [action] runs.
+    Future<List<AttachmentsState>> statesDuring(
+      AttachmentsCubit c,
+      Future<void> Function() action,
+    ) async {
+      final states = <AttachmentsState>[];
+      final sub = c.stream.listen(states.add);
+      await action();
+      await pumpEventQueue();
+      await sub.cancel();
+      return states;
+    }
+
+    test('one photo into an empty composer names it', () async {
+      final states = await statesDuring(cubit, () => addPhotos(['a']));
+      expect(cubit.state.autoEditId, isNotNull);
+      expect(cubit.state.autoEditId, cubit.state.items.single.id);
+      expect(cubit.state.items.single.status, AttachmentStatus.ready);
+      // Only the last state carries it.
+      expect(
+        [for (final s in states) s.autoEditId != null],
+        [for (var i = 0; i < states.length; i++) i == states.length - 1],
+      );
+    });
+
+    test('two photos never name one', () async {
+      final states = await statesDuring(cubit, () => addPhotos(['a', 'b']));
+      expect(states, isNotEmpty);
+      expect(states.where((s) => s.autoEditId != null), isEmpty);
+    });
+
+    test('one more photo after one is attached never names one', () async {
+      await addPhotos(['a']);
+      cubit.autoEditShown();
+      final states = await statesDuring(cubit, () => addPhotos(['b']));
+      expect(cubit.state.items, hasLength(2));
+      expect(states.where((s) => s.autoEditId != null), isEmpty);
+    });
+
+    test('a GIF never names one', () async {
+      final c = AttachmentsCubit(
+        picker: picker,
+        processor: processor,
+        uploader: MediaUploader(repository: repo),
+        gifPreparer: FakeGifPreparer(),
+        gifEnabled: true,
+      );
+      addTearDown(c.close);
+      picker.next = [Uint8List.fromList('GIF89a'.codeUnits)];
+      final states = await statesDuring(c, c.pick);
+      expect(c.state.items.single.isGif, isTrue);
+      expect(states.where((s) => s.autoEditId != null), isEmpty);
+    });
+
+    test('a photo removed while it processes never names one', () async {
+      final gated = FakeImageProcessor(gated: true);
+      final c = AttachmentsCubit(
+        picker: picker,
+        processor: gated,
+        uploader: MediaUploader(repository: repo),
+      );
+      addTearDown(c.close);
+      picker.next = [imageBytes('a')];
+      final states = await statesDuring(c, () async {
+        final picking = c.pick();
+        await pumpEventQueue();
+        expect(c.state.items.single.status, AttachmentStatus.processing);
+        c.remove(c.state.items.single.id);
+        await picking;
+      });
+      expect(c.state.isEmpty, isTrue);
+      expect(states.where((s) => s.autoEditId != null), isEmpty);
+    });
+
+    test('any later emit drops it', () async {
+      await addPhotos(['a']);
+      final id = cubit.state.items.single.id;
+      expect(cubit.state.autoEditId, id);
+      cubit.setAltText(id, 'a cat');
+      expect(cubit.state.autoEditId, isNull);
+    });
+
+    test('autoEditShown consumes it and keeps the same items', () async {
+      await addPhotos(['a']);
+      final items = cubit.state.items;
+      cubit.autoEditShown();
+      expect(cubit.state.autoEditId, isNull);
+      expect(identical(cubit.state.items, items), isTrue);
     });
   });
 }

@@ -73,6 +73,7 @@ void main() {
   const both = {kFeaturePosts, kFeatureScheduledPosts};
 
   setUp(() {
+    stubPhotoGallery();
     repo = _MockPostsRepository();
     media = MockMediaRepository();
     picker = FakeImagePicker();
@@ -250,11 +251,8 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> addPhotos(WidgetTester tester, List<String> tags) async {
-    picker.next = [for (final t in tags) imageBytes(t)];
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
-  }
+  Future<void> addPhotos(WidgetTester tester, List<String> tags) =>
+      pickPhotos(tester, picker, tags);
 
   group('gating', () {
     testWidgets('needs both posts and scheduled_posts', (tester) async {

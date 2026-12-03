@@ -38,6 +38,7 @@ void main() {
   late GoRouter router;
 
   setUp(() {
+    stubPhotoGallery();
     posts = _Posts();
     picker = FakeImagePicker();
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
@@ -118,9 +119,7 @@ void main() {
 
   testWidgets('a photo alone enables Reply', (tester) async {
     await open(tester);
-    picker.next = [imageBytes('a')];
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
+    await pickPhotos(tester, picker, ['a']);
     expect(tester.widget<AppPillButton>(pill('Reply')).onPressed, isNotNull);
   });
 
@@ -208,9 +207,7 @@ void main() {
 
   testWidgets('photo preview: 180 dp, remove and + ALT', (tester) async {
     await open(tester);
-    picker.next = [imageBytes('a')];
-    await tester.tap(find.byTooltip('Add photos'));
-    await tester.pumpAndSettle();
+    await pickPhotos(tester, picker, ['a']);
     final remove = find.byTooltip('Remove photo 1');
     expect(remove, findsOneWidget);
     expect(find.text('+ ALT'), findsOneWidget);

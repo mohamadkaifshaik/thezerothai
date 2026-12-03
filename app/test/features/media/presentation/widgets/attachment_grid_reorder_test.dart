@@ -21,6 +21,7 @@ void main() {
   late AttachmentsCubit cubit;
 
   setUp(() {
+    stubPhotoGallery();
     picker = FakeImagePicker();
     processor = FakeImageProcessor();
     cubit = AttachmentsCubit(
@@ -43,8 +44,10 @@ void main() {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    picker.next = [for (final t in tags) imageBytes(t)];
-    await tester.runAsync(cubit.pick);
+    // Added, not picked: a single pick would open the editor by itself.
+    await tester.runAsync(
+      () => cubit.addImages([for (final t in tags) imageBytes(t)]),
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(brightness: Brightness.light),

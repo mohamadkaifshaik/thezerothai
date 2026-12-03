@@ -34,6 +34,7 @@ void main() {
   late FakeDraftsRepository drafts;
 
   setUp(() {
+    stubPhotoGallery();
     posts = _MockPostsRepository();
     drafts = FakeDraftsRepository();
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
@@ -188,9 +189,7 @@ void main() {
       tester,
     ) async {
       final rig = await pumpW6Composer(tester, posts: posts, drafts: drafts);
-      rig.picker.next = [imageBytes('a')];
-      await tester.tap(find.byTooltip('Add photos'));
-      await tester.pumpAndSettle();
+      await pickPhotos(tester, rig.picker, ['a']);
       await tester.enterText(find.byType(TextField), 'look at this');
       await tester.pump();
       await leave(tester);
