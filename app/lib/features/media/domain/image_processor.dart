@@ -80,11 +80,20 @@ class IsolateImageProcessor implements ImageProcessor {
       bytes,
       purpose,
       quality ?? ImageQuality.high,
-      edit,
+      isolateEdit(edit),
     ));
     return cancellation == null ? work : cancellation.guard(work);
   }
 }
+
+/// [edit] as sent to the isolate: without its layers, which processors never
+/// read (they draw the flattened [PhotoEdit.markup]); the embedded images
+/// would only be copied across for nothing. Null and layer-free edits come
+/// back as they are.
+@visibleForTesting
+PhotoEdit? isolateEdit(PhotoEdit? edit) => edit == null || edit.layers.isEmpty
+    ? edit
+    : edit.withLook(layers: const []);
 
 ProcessedImage _run((Uint8List, ImagePurpose, ImageQuality, PhotoEdit?) args) =>
     processImageSync(args.$1, args.$2, quality: args.$3, edit: args.$4);
