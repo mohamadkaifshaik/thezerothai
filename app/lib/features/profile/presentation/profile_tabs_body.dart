@@ -382,6 +382,9 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     final tab = math.max(0, specs.indexWhere((s) => s.id == _tabId));
     final spec = specs[tab];
     final canCompose = canComposeAt(context, AppRouter.homePath);
+    // Read here, in build: the feeds below are built inside nested builder
+    // callbacks, where `context.select` is not allowed.
+    final homeReferenceStyle = isFeatureEnabled(context, kFeatureUiShell);
     Widget pager({
       required Widget Function(BuildContext context, _ProfileTabSpec tab)
       bodyBuilder,
@@ -477,10 +480,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
 
                   Widget feed({required bool pinCovered}) => TimelineFeedView(
                     nested: true,
-                    homeReferenceStyle: isFeatureEnabled(
-                      context,
-                      kFeatureUiShell,
-                    ),
+                    homeReferenceStyle: homeReferenceStyle,
                     fillViewport: page.fillViewport,
                     // Phone: the Media tab is the design's 3-column grid.
                     entriesSliverBuilder: page.id == _mediaTabId
@@ -628,4 +628,3 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     );
   }
 }
-
