@@ -154,14 +154,20 @@ class TextModeState extends State<TextMode> {
                       top: 8,
                       width: _button,
                       height: rail,
-                      child: _palette ? _colours() : _controls(rail),
+                      // Taps on the controls are not taps outside the field
+                      // (which unfocus it on web and desktop).
+                      child: TextFieldTapRegion(
+                        child: _palette ? _colours() : _controls(rail),
+                      ),
                     ),
                     Positioned(
                       right: 8,
                       top: 8,
                       width: _button,
                       height: rail,
-                      child: SingleChildScrollView(child: _fonts()),
+                      child: TextFieldTapRegion(
+                        child: SingleChildScrollView(child: _fonts()),
+                      ),
                     ),
                   ],
                 );
@@ -171,7 +177,7 @@ class TextModeState extends State<TextMode> {
           if (_emoji)
             SizedBox(
               height: _emojiHeight,
-              child: EmojiPanel(onPicked: _insert),
+              child: TextFieldTapRegion(child: EmojiPanel(onPicked: _insert)),
             ),
         ],
       ),

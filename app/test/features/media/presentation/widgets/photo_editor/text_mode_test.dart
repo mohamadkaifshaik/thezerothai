@@ -300,4 +300,25 @@ void main() {
     expect(field().hitTestable(), findsOneWidget);
     expect(tester.getRect(field()).bottom, lessThanOrEqualTo(308));
   });
+
+  testWidgets(
+    'the controls keep the field focused where a tap outside unfocuses',
+    (tester) async {
+      await openText(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.enterText(field(), 'Hi');
+      bool focused() => tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .widget
+          .focusNode
+          .hasFocus;
+      expect(focused(), isTrue);
+      for (final label in ['Text style', 'Poster', 'Text colour', 'Green']) {
+        await tapLabel(tester, label);
+        expect(focused(), isTrue, reason: label);
+      }
+      semantics.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }
