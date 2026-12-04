@@ -361,6 +361,44 @@ void main() {
         trendsBefore + 1,
       );
     });
+
+    testWidgets('pull to refresh works beside For you too (the tabbed view)', (
+      tester,
+    ) async {
+      final repo = _repo();
+      await _open(
+        tester,
+        repo: repo,
+        extra: const {
+          'trending_posts',
+          'trending_media',
+          'location',
+          'beacons',
+        },
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppTabBar),
+          matching: find.text('Trending'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final trendsBefore = repo.calls
+          .where((c) => c.startsWith('trends'))
+          .length;
+      final postsBefore = repo.explorePostsTokens.length;
+      await tester.fling(
+        find.byType(FeedPostRow).first,
+        const Offset(0, 500),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(repo.explorePostsTokens.length, postsBefore + 1);
+      expect(
+        repo.calls.where((c) => c.startsWith('trends')).length,
+        trendsBefore + 1,
+      );
+    });
   });
 
   group('scroll', () {

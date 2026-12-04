@@ -302,6 +302,23 @@ void main() {
       }
     });
 
+    testWidgets('pull to refresh refreshes the tab on screen', (tester) async {
+      await openHome(tester);
+      clearInteractions(timeline);
+
+      await tester.fling(find.text('post 3'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      verify(() => timeline.refresh(home)).called(1);
+      verifyNever(() => timeline.refresh(friends));
+
+      await _select(tester, 'list:L1');
+      clearInteractions(timeline);
+      await tester.fling(find.text('post 11'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      verify(() => timeline.refresh(friends)).called(1);
+      verifyNever(() => timeline.refresh(home));
+    });
+
     testWidgets('no list timeline is asked for before its tab is opened', (
       tester,
     ) async {

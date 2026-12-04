@@ -207,6 +207,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('pull to refresh', () {
+    testWidgets('For you refreshes Nearby and the trends', (tester) async {
+      beacons.nearby.add(row(1));
+      final search = FakeSearchRepository();
+      await open(tester, search: search);
+      beacons.calls.clear();
+      search.calls.clear();
+
+      await tester.fling(
+        find.byType(CustomScrollView).first,
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(beacons.calls, contains('nearby'));
+      expect(search.calls.where((c) => c.startsWith('trends:')), isNotEmpty);
+    });
+
+    testWidgets('Trending refreshes the trends, not Nearby', (tester) async {
+      beacons.nearby.add(row(1));
+      final search = FakeSearchRepository();
+      await open(tester, search: search);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppTabBar),
+          matching: find.text('Trending'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      beacons.calls.clear();
+      search.calls.clear();
+
+      await tester.fling(
+        find.byType(CustomScrollView).last,
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(beacons.calls, isNot(contains('nearby')));
+      expect(search.calls.where((c) => c.startsWith('trends:')), isNotEmpty);
+    });
+  });
+
   group('which tabs show', () {
     testWidgets('location and beacons: For you includes the Nearby preview', (
       tester,

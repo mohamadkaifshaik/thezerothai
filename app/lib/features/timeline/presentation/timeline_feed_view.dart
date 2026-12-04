@@ -31,6 +31,7 @@ import 'timeline_error_messages.dart';
 import 'widgets/feed_post_row.dart';
 import 'widgets/new_posts_pill.dart';
 import '../../../shared/widgets/post/timeline_gap_row.dart';
+import '../../../shared/widgets/primitives/nested_refresh.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 
@@ -437,9 +438,15 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
               fit: StackFit.expand,
               children: [
                 if (widget.nested)
-                  NotificationListener<ScrollNotification>(
-                    onNotification: _onNestedScroll,
-                    child: scrollView,
+                  // The screen's NestedRefresh refreshes this feed while it
+                  // is the tab on screen.
+                  NestedRefreshTarget(
+                    active: widget.active,
+                    onRefresh: cubit.refresh,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: _onNestedScroll,
+                      child: scrollView,
+                    ),
                   )
                 else
                   RefreshIndicator(onRefresh: cubit.refresh, child: scrollView),

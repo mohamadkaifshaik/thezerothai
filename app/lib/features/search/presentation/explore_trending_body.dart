@@ -10,6 +10,7 @@ import '../../../core/widgets/explore_retap_signal.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/nested_refresh.dart';
 import 'bloc/trending_paged_cubit.dart';
 import 'bloc/trends_cubit.dart';
 import 'trending_sections_model.dart';
@@ -47,7 +48,12 @@ class ExploreTrendingBody extends StatefulWidget {
     required this.postsOn,
     required this.mediaOn,
     this.pinnedTopBarHeight = 0,
+    this.active = true,
   });
+
+  /// Its tab is the one on screen: inside a [NestedScrollView] ([topBar]
+  /// null), Explore's [NestedRefresh] refreshes it while it is.
+  final bool active;
 
   final TrendingSectionsModel model;
 
@@ -287,8 +293,18 @@ class _ExploreTrendingBodyState extends State<ExploreTrendingBody> {
     final pinnedAbove = widget.exploreTabBar == null
         ? widget.pinnedTopBarHeight
         : AppTabBar.heightFor(context);
-    return RefreshIndicator(
-      onRefresh: () => _refresh(section),
+    final Widget Function({required Widget child}) refresher =
+        widget.topBar == null
+        ? ({required child}) => NestedRefreshTarget(
+            active: widget.active,
+            onRefresh: () => _refresh(section),
+            child: child,
+          )
+        : ({required child}) => RefreshIndicator(
+            onRefresh: () => _refresh(section),
+            child: child,
+          );
+    return refresher(
       child: TrendingSectionScroll(
         cubit: cubit,
         controller: widget.topBar == null ? null : _scroll,
