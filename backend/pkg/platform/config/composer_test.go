@@ -18,7 +18,7 @@ func TestLoad_ComposerDefaults(t *testing.T) {
 	}
 	want := ComposerConfig{
 		PollMaxChoices: 4, PollChoiceMaxCodepoints: 25, PollMinDuration: 5 * time.Minute, PollMaxDuration: 168 * time.Hour,
-		PollVoteTTLAfterClose: 720 * time.Hour, PollViewerVotesKept: 500, GifMaxFrames: 300, GifMaxEdge: 1280, GifMaxFrameAreaSum: 50_000_000, MediaMaxScreenAttempts: 3, MediaMaxScreenRetries: 5, MediaVisionUnitsPerDay: 30, MediaVisionUnitsPerDayNewAccount: 6, PollVoteChangesMax: 5,
+		PollVoteTTLAfterClose: 720 * time.Hour, PollViewerVotesKept: 500, GifMaxFrames: 300, GifMaxEdge: 1280, GifMaxFrameAreaSum: 50_000_000, GifScreenSlots: 2, VideoScreenSlots: 1, MediaMaxScreenAttempts: 3, MediaMaxScreenRetries: 5, MediaVisionUnitsPerDay: 30, MediaVisionUnitsPerDayNewAccount: 6, PollVoteChangesMax: 5,
 	}
 	if cfg.Composer != want {
 		t.Errorf("Composer = %+v, want %+v", cfg.Composer, want)
@@ -117,7 +117,7 @@ func TestLoad_ComposerOverrides(t *testing.T) {
 		"POLL_MAX_CHOICES": "3", "POLL_CHOICE_MAX_CODEPOINTS": "30", "POLL_MIN_DURATION": "10m", "POLL_MAX_DURATION": "48h",
 		"POLL_VOTE_TTL_AFTER_CLOSE": "48h", "POLL_VIEWER_VOTES_KEPT": "200", "RATE_LIMIT_POLL_VOTE_PER_MIN": "7",
 		"GIF_MAX_FRAMES": "100", "GIF_MAX_EDGE": "640",
-		"GIF_MAX_FRAME_AREA_SUM": "1000000", "MEDIA_MAX_SCREEN_ATTEMPTS": "5", "MEDIA_MAX_SCREEN_RETRIES": "0", "MEDIA_VISION_UNITS_PER_DAY": "100", "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT": "20", "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN": "4", "POLL_VOTE_CHANGES_MAX": "0",
+		"GIF_MAX_FRAME_AREA_SUM": "1000000", "GIF_SCREEN_SLOTS": "4", "VIDEO_SCREEN_SLOTS": "1", "MEDIA_MAX_SCREEN_ATTEMPTS": "5", "MEDIA_MAX_SCREEN_RETRIES": "0", "MEDIA_VISION_UNITS_PER_DAY": "100", "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT": "20", "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN": "4", "POLL_VOTE_CHANGES_MAX": "0",
 	} {
 		t.Setenv(k, v)
 	}
@@ -127,7 +127,7 @@ func TestLoad_ComposerOverrides(t *testing.T) {
 	}
 	want := ComposerConfig{
 		PollMaxChoices: 3, PollChoiceMaxCodepoints: 30, PollMinDuration: 10 * time.Minute, PollMaxDuration: 48 * time.Hour,
-		PollVoteTTLAfterClose: 48 * time.Hour, PollViewerVotesKept: 200, GifMaxFrames: 100, GifMaxEdge: 640, GifMaxFrameAreaSum: 1_000_000, MediaMaxScreenAttempts: 5, MediaMaxScreenRetries: 0, MediaVisionUnitsPerDay: 100, MediaVisionUnitsPerDayNewAccount: 20, PollVoteChangesMax: 0,
+		PollVoteTTLAfterClose: 48 * time.Hour, PollViewerVotesKept: 200, GifMaxFrames: 100, GifMaxEdge: 640, GifMaxFrameAreaSum: 1_000_000, GifScreenSlots: 4, VideoScreenSlots: 1, MediaMaxScreenAttempts: 5, MediaMaxScreenRetries: 0, MediaVisionUnitsPerDay: 100, MediaVisionUnitsPerDayNewAccount: 20, PollVoteChangesMax: 0,
 	}
 	if cfg.Composer != want {
 		t.Errorf("Composer = %+v, want %+v", cfg.Composer, want)
@@ -152,6 +152,7 @@ func TestLoad_ComposerBounds(t *testing.T) {
 		{"RATE_LIMIT_POLL_VOTE_PER_MIN", "0"}, {"RATE_LIMIT_POLL_VOTE_PER_MIN", "-1"},
 		{"GIF_MAX_FRAMES", "0"}, {"GIF_MAX_FRAMES", "1001"}, {"GIF_MAX_EDGE", "0"}, {"GIF_MAX_EDGE", "4097"},
 		{"GIF_MAX_FRAME_AREA_SUM", "0"}, {"GIF_MAX_FRAME_AREA_SUM", "200000001"},
+		{"GIF_SCREEN_SLOTS", "0"}, {"GIF_SCREEN_SLOTS", "5"}, {"VIDEO_SCREEN_SLOTS", "0"}, {"VIDEO_SCREEN_SLOTS", "2"},
 		{"MEDIA_MAX_SCREEN_ATTEMPTS", "0"}, {"MEDIA_MAX_SCREEN_ATTEMPTS", "11"},
 		{"MEDIA_MAX_SCREEN_RETRIES", "-1"}, {"MEDIA_MAX_SCREEN_RETRIES", "11"}, {"MEDIA_VISION_UNITS_PER_DAY", "1"}, {"MEDIA_VISION_UNITS_PER_DAY", "201"},
 		{"MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", "1"}, {"MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", "61"}, {"RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", "0"},

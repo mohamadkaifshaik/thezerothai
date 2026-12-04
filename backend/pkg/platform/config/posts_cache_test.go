@@ -2,15 +2,15 @@ package config
 
 import "testing"
 
-// TestLoad_PostsCacheSizes: defaults 20,000 / 1,000, overridable, and <= 0 fails fast (rule 11).
+// TestLoad_PostsCacheSizes: defaults 40,000 / 2,000, overridable, and <= 0 fails fast (rule 11).
 func TestLoad_PostsCacheSizes(t *testing.T) {
 	clearEnv(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.CachePostsEntries != 20_000 || cfg.CacheAuthorRecentEntries != 1_000 {
-		t.Fatalf("defaults = %d / %d, want 20000 / 1000", cfg.CachePostsEntries, cfg.CacheAuthorRecentEntries)
+	if cfg.CachePostsEntries != 40_000 || cfg.CacheAuthorRecentEntries != 2_000 {
+		t.Fatalf("defaults = %d / %d, want 40000 / 2000", cfg.CachePostsEntries, cfg.CacheAuthorRecentEntries)
 	}
 
 	clearEnv(t)

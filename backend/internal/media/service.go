@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -36,11 +37,11 @@ const (
 	fieldConverged         = "finalize_converged"  // a lost finalize race answered with the winner's result
 	fieldBusy              = "finalize_busy"       // another call holds the screening claim (M-3): MEDIA_NOT_READY, no Vision units
 	fieldJoined            = "finalize_joined"     // answered with the result of a same-instance call already finalizing this image
-	fieldScreenOutcome     = "screen_outcome"      // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left)
+	fieldScreenOutcome     = "screen_outcome"      // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left), deadline_contended (a retry consumed: the GIF decode expired while another screening ran)
 	fieldScreenClaims      = "screen_claims"       // the doc's screenAttempts after this call's claim
 	fieldScreenAssessed    = "screen_assessed"     // the doc's screenAssessed after this call
 	fieldUnitsRefused      = "units_daily_refused" // media_vision_units_daily refused the call before the claim (A5.5)
-	fieldGifBusy           = "gif_busy"            // the GIF slot stayed busy for GifQueueWait: no claim, no write (A5.1)
+	fieldGifBusy           = "gif_busy"            // the GIF or video slot stayed busy for GifQueueWait: no claim, no write (A5.1)
 )
 
 // mediaIDPattern is the media id shape (19-digit zero-padded Snowflake decimal, like post ids).
@@ -95,7 +96,12 @@ type Deps struct {
 	// units a day this instance allows (A5.5). 0 means 60 and 12.
 	VisionUnitsPerDay           int64
 	VisionUnitsPerDayNewAccount int64
-	// GifQueueWait is how long a GIF waits for the per-instance screening slot before MEDIA_NOT_READY (0 = 5 s) and
+	// GifScreenSlots is GIF_SCREEN_SLOTS: GIFs read and sampled at once on this instance (0 = 2). VideoScreenSlots is
+	// VIDEO_SCREEN_SLOTS: videos checked at once (0 = 1; the memory budget in gifscreen.go holds one video). A GIF never waits
+	// behind a video and the reverse.
+	GifScreenSlots   int
+	VideoScreenSlots int
+	// GifQueueWait is how long a GIF or video waits for its per-instance screening slot before MEDIA_NOT_READY (0 = 5 s) and
 	// GifDecodeTimeout the sampler's deadline (0 = 2 s). Overridable for tests.
 	GifQueueWait     time.Duration
 	GifDecodeTimeout time.Duration
@@ -109,8 +115,15 @@ type service struct {
 	// flight collapses concurrent FinalizeUpload calls for one media id on this instance (M-3, part a); the
 	// screening claim (part b) covers the other instances.
 	flight singleflight.Group
-	// gifSlot is the GIF screening semaphore (capacity 1): at most one GIF is read and sampled at a time on this instance.
-	gifSlot chan struct{}
+	// gifSlot and videoSlot are the screening semaphores (GifScreenSlots and VideoScreenSlots): a GIF holds one gifSlot from its
+	// object read until its contact sheet is encoded; a video holds one videoSlot from its clip's write until its contact sheet is
+	// encoded and the clip is removed. Each is held by its own kind only.
+	gifSlot   chan struct{}
+	videoSlot chan struct{}
+	// active counts the screenings holding a slot of either kind right now; starts counts every slot acquisition, ever. A GIF's
+	// decode is contended when another screening was in flight at its start or a slot was acquired during it (gifSheet).
+	active atomic.Int32
+	starts atomic.Uint64
 	// unitsCap and unitsCapNew are the per-uid Vision-units daily cap (media_vision_units_daily, A5.5), established and new-account tiers; in memory
 	// per instance, reset by a restart.
 	unitsCap, unitsCapNew *ratelimit.DailyCap
@@ -139,8 +152,14 @@ func New(d Deps) (Service, error) {
 	if d.VisionUnitsPerDayNewAccount <= 0 {
 		d.VisionUnitsPerDayNewAccount = defaultVisionUnitsPerDayNewAccount
 	}
+	if d.GifScreenSlots <= 0 {
+		d.GifScreenSlots = defaultGifScreenSlots
+	}
+	if d.VideoScreenSlots <= 0 {
+		d.VideoScreenSlots = defaultVideoScreenSlots
+	}
 	return &service{
-		Deps: d, gifSlot: make(chan struct{}, 1),
+		Deps: d, gifSlot: make(chan struct{}, d.GifScreenSlots), videoSlot: make(chan struct{}, d.VideoScreenSlots),
 		unitsCap: ratelimit.NewDailyCap(d.VisionUnitsPerDay).WithClock(d.Now), unitsCapNew: ratelimit.NewDailyCap(d.VisionUnitsPerDayNewAccount).WithClock(d.Now),
 	}, nil
 }

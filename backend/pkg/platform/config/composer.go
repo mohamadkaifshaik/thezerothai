@@ -28,6 +28,11 @@ const (
 	gifFramesCeiling    = 1000
 	gifEdgeCeiling      = 4096
 	gifFrameAreaCeiling = 200_000_000
+	// gifScreenSlotsCeiling bounds GIF_SCREEN_SLOTS: each GIF in flight holds about 26 MiB (internal/media/gifscreen.go), so 4 is about 104 MiB.
+	gifScreenSlotsCeiling = 4
+	// videoScreenSlotsCeiling bounds VIDEO_SCREEN_SLOTS at 1: one video check (a clip up to 96 MiB, the WASM memory up to 128 MiB and the
+	// compiled module) is what the 1 GiB instance budget holds. A second video needs that budget re-derived, not an env var.
+	videoScreenSlotsCeiling = 1
 	// mediaScreenAttemptsCeiling bounds MEDIA_MAX_SCREEN_ATTEMPTS: every attempt can bill up to 2 Vision units (H-3).
 	mediaScreenAttemptsCeiling = 10
 	// mediaScreenRetriesCeiling bounds MEDIA_MAX_SCREEN_RETRIES: with the attempts it sets the claims
@@ -65,6 +70,10 @@ type ComposerConfig struct {
 	GifMaxFrames       int
 	GifMaxEdge         int
 	GifMaxFrameAreaSum int
+	// GifScreenSlots is GIF_SCREEN_SLOTS (default 2, 1..4): GIFs read and sampled at once on one instance. VideoScreenSlots is
+	// VIDEO_SCREEN_SLOTS (default 1, 1..1): videos checked at once. Each kind has its own slots, so one never waits for the other.
+	GifScreenSlots   int
+	VideoScreenSlots int
 	// MediaMaxScreenAttempts is MEDIA_MAX_SCREEN_ATTEMPTS (default 3, 1..10): the most screening attempts (FinalizeUpload
 	// claims) one media document gets; after that it is REJECTED with no further Vision call (security H-3).
 	// MediaMaxScreenAttempts, revised later: the attempts that produced a valid assessment without ending
@@ -95,6 +104,8 @@ func loadComposer() (ComposerConfig, error) {
 		{&c.GifMaxFrames, "GIF_MAX_FRAMES", 300, 1, gifFramesCeiling},
 		{&c.GifMaxEdge, "GIF_MAX_EDGE", 1280, 1, gifEdgeCeiling},
 		{&c.GifMaxFrameAreaSum, "GIF_MAX_FRAME_AREA_SUM", 50_000_000, 1, gifFrameAreaCeiling},
+		{&c.GifScreenSlots, "GIF_SCREEN_SLOTS", 2, 1, gifScreenSlotsCeiling},
+		{&c.VideoScreenSlots, "VIDEO_SCREEN_SLOTS", 1, 1, videoScreenSlotsCeiling},
 		{&c.MediaMaxScreenAttempts, "MEDIA_MAX_SCREEN_ATTEMPTS", 3, 1, mediaScreenAttemptsCeiling},
 		{&c.MediaMaxScreenRetries, "MEDIA_MAX_SCREEN_RETRIES", 5, 0, mediaScreenRetriesCeiling},
 		{&c.MediaVisionUnitsPerDay, "MEDIA_VISION_UNITS_PER_DAY", 30, 2, mediaVisionUnitsDayCeiling},
