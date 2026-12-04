@@ -503,8 +503,9 @@ class _ReplyPhoneToolbar extends StatelessWidget {
                   child: tools,
                 ),
               if (problem == PostDraftProblem.tooManyLines ||
-                  problem == PostDraftProblem.forbiddenCharacter)
-                DraftProblemHint(problem: problem)
+                  problem == PostDraftProblem.forbiddenCharacter ||
+                  problem == PostDraftProblem.tooLong)
+                DraftProblemHint(problem: problem, limit: draft.maxCodePoints)
               else
                 const Spacer(),
               Padding(
