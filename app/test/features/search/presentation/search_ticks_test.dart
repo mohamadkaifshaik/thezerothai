@@ -1,20 +1,36 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
 import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fake_search_repository.dart';
+import '../../../support/free_upsell_repository.dart';
 import '../../../support/geometry.dart';
 import '../../../support/posts_fixtures.dart';
 import '../../../support/search_field_rig.dart';
 import '../../../support/theme_harness.dart';
 import '../../../support/verified_ticks.dart';
+
+class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 const _long =
     'A very long display name that would fill the whole card and much more';
@@ -263,6 +279,102 @@ void main() {
       await tester.tap(find.byType(VerifiedBadge));
       await tester.pumpAndSettle();
       expect(find.byType(VerifiedSheet), findsOneWidget);
+      expect(people, isEmpty);
+    });
+
+    // The sheet takes focus, the field loses it and the panel (with the
+    // tick that opened the sheet) goes away: Get Plus must still open the
+    // upsell.
+    testWidgets("Get Plus from a suggestion's tick opens the upsell", (
+      tester,
+    ) async {
+      final auth = _MockAuth();
+      when(() => auth.state).thenReturn(
+        AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'a',
+            emailVerified: true,
+            isPasswordProvider: false,
+          ),
+        ),
+      );
+      final subscription = SubscriptionCubit(
+        repository: FreeUpsellRepository(),
+        sessionEpoch: SessionEpoch(),
+        now: () => DateTime.now().toUtc(),
+      );
+      addTearDown(subscription.close);
+      await subscription.setAccount('a');
+      final onboarding = MockSearchOnboardingBloc();
+      whenListen(
+        onboarding,
+        const Stream<OnboardingState>.empty(),
+        initialState: const OnboardingState(
+          enabledFeatures: {'search', 'trends'},
+        ),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: AppSearchField(
+                  onSubmitted: (_, _) {},
+                  onPersonSelected: (_, p) => people.add(p.user.handle),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: AppRouter.premiumPath,
+            builder: (_, _) => const Scaffold(body: Text('PREMIUM')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      repo.peopleResult = SearchPeopleResult(users: [person(subscriber: true)]);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<SearchRepository>.value(value: repo),
+            RepositoryProvider<RecentSearchesStore>.value(
+              value: FakeRecentSearchesStore(),
+            ),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<OnboardingBloc>.value(value: onboarding),
+              BlocProvider<AuthBloc>.value(value: auth),
+              BlocProvider<SubscriptionCubit>.value(value: subscription),
+            ],
+            child: MaterialApp.router(
+              theme: appLightTheme,
+              routerConfig: router,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), '@go');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('@gopher'), findsOneWidget);
+
+      await tester.tap(find.byType(VerifiedBadge));
+      await tester.pumpAndSettle();
+      expect(find.text('Get Plus'), findsOneWidget);
+      await tester.tap(find.text('Get Plus'));
+      await tester.pumpAndSettle();
+      expect(find.text('PREMIUM'), findsOneWidget);
       expect(people, isEmpty);
     });
   });

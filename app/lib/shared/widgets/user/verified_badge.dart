@@ -115,15 +115,20 @@ class _Tick extends StatelessWidget {
 /// subscriber's tick a "Get Plus" button when the viewer can buy Plus here
 /// (`subscriptionCanUpsell`). Get Plus closes the sheet, then opens the
 /// upsell.
+///
+/// The upsell opens from the root navigator's context: the tick may be gone
+/// by then (a search suggestion's panel closes when the sheet takes focus).
 Future<void> showVerifiedSheet(BuildContext context, VerifiedKind kind) async {
   final canUpsell =
       kind == VerifiedKind.person && subscriptionCanUpsell(context);
+  final opener =
+      Navigator.maybeOf(context, rootNavigator: true)?.context ?? context;
   final getPlus = await showAppSheet<bool>(
     context: context,
     semanticLabel: kind.label,
     builder: (_) => VerifiedSheet(kind: kind, canUpsell: canUpsell),
   );
-  if (getPlus == true && context.mounted) openPlusUpsell(context);
+  if (getPlus == true && opener.mounted) openPlusUpsell(opener);
 }
 
 /// The content of [showVerifiedSheet]. Pops `true` for Get Plus.
