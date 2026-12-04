@@ -157,41 +157,8 @@ class _ThreadListState extends State<_ThreadList> {
             !replyKnownNotAllowed(last);
         final tailIds = {for (final v in tail) v.post.postId};
         final postAndReplies = phone && !selfThread;
-        final replies = [
-          for (final reply in state.visibleReplies)
-            if (!tailIds.contains(reply.post.postId)) reply,
-        ];
+        final replies = _orderedReplies(context, state, exclude: tailIds);
         final sortByTop = state.sort == pb.ReplySort.REPLY_SORT_TOP;
-        // When server-side sort is active (TOP / NEWEST) and returned replies,
-        // the server already returned the exact sorted page — never auto-drain
-        // every page. Fall back to local sorting of the loaded replies when the
-        // initial UNSPECIFIED load is active or when structured sort fell back
-        // to client-side sorting (e.g. unbackfilled docs or nested reply view).
-        if (state.sort == pb.ReplySort.REPLY_SORT_UNSPECIFIED ||
-            state.clientSorted) {
-          final engagement = sortByTop && engagementEnabled
-              ? context.watch<EngagementCubit?>()?.state
-              : null;
-          int likes(pb.PostView view) {
-            final entry = engagement?.entries[view.post.postId];
-            return entry != null && entry.matches(view)
-                ? entry.likeCount ?? view.post.likeCount.toInt()
-                : view.post.likeCount.toInt();
-          }
-
-          replies.sort((a, b) {
-            if (sortByTop) {
-              final byLikes = likes(b).compareTo(likes(a));
-              if (byLikes != 0) return byLikes;
-            }
-            final byTime = b.post.createdAt.toDateTime().compareTo(
-              a.post.createdAt.toDateTime(),
-            );
-            return byTime == 0
-                ? b.post.postId.compareTo(a.post.postId)
-                : byTime;
-          });
-        }
         void onRelationship(graph.Relationship r) =>
             cubit.setAuthorHidden(r.userId, hidden: r.blocking || r.muting);
         Future<void> replyTo(pb.PostView view) async {
@@ -460,6 +427,52 @@ class _ThreadListState extends State<_ThreadList> {
   }
 }
 
+/// The replies [state] shows, without [exclude] (the author's chain under
+/// the open post), in the order the sort asks for.
+///
+/// When server-side sort is active (TOP / NEWEST) and returned replies, the
+/// server already returned the exact sorted page — never auto-drain every
+/// page. Fall back to local sorting of the loaded replies when the initial
+/// UNSPECIFIED load is active or when structured sort fell back to
+/// client-side sorting (e.g. unbackfilled docs or nested reply view): newest
+/// first, most liked first under Top (live like counts included).
+List<pb.PostView> _orderedReplies(
+  BuildContext context,
+  ThreadState state, {
+  Set<String> exclude = const {},
+}) {
+  final replies = [
+    for (final reply in state.visibleReplies)
+      if (!exclude.contains(reply.post.postId)) reply,
+  ];
+  if (state.sort != pb.ReplySort.REPLY_SORT_UNSPECIFIED &&
+      !state.clientSorted) {
+    return replies;
+  }
+  final sortByTop = state.sort == pb.ReplySort.REPLY_SORT_TOP;
+  final engagement = sortByTop && isFeatureEnabled(context, kFeatureEngagement)
+      ? context.watch<EngagementCubit?>()?.state
+      : null;
+  int likes(pb.PostView view) {
+    final entry = engagement?.entries[view.post.postId];
+    return entry != null && entry.matches(view)
+        ? entry.likeCount ?? view.post.likeCount.toInt()
+        : view.post.likeCount.toInt();
+  }
+
+  replies.sort((a, b) {
+    if (sortByTop) {
+      final byLikes = likes(b).compareTo(likes(a));
+      if (byLikes != 0) return byLikes;
+    }
+    final byTime = b.post.createdAt.toDateTime().compareTo(
+      a.post.createdAt.toDateTime(),
+    );
+    return byTime == 0 ? b.post.postId.compareTo(a.post.postId) : byTime;
+  });
+  return replies;
+}
+
 /// Shared nested reply rows across Single Post, Thread, and Reply View.
 Widget _nestedReplies({
   required List<_ReplyEntry> entries,
@@ -524,12 +537,16 @@ class _RepliesHeading extends StatelessWidget {
     required this.more,
     required this.top,
     required this.onToggle,
+    this.showSort = true,
   });
 
   final int count;
   final bool more;
   final bool top;
   final VoidCallback onToggle;
+
+  /// Offer Top / Newest (nothing to sort with no replies).
+  final bool showSort;
 
   @override
   Widget build(BuildContext context) {
@@ -556,30 +573,33 @@ class _RepliesHeading extends StatelessWidget {
                 header: true,
                 child: Text(label, style: AppTextStyles.dzButtonS(theme)),
               ),
-              OutlinedButton(
-                onPressed: onToggle,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: theme.brightness == Brightness.light
-                      ? AppPalette.white
-                      : theme.colorScheme.surface,
-                  foregroundColor: theme.colorScheme.onSurface,
-                  side: BorderSide(color: AppPostDetail.controlBorder(context)),
-                  shape: const StadiumBorder(),
-                  textStyle: AppTextStyles.dzMeta(theme)
-                      .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+              if (showSort)
+                OutlinedButton(
+                  onPressed: onToggle,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: theme.brightness == Brightness.light
+                        ? AppPalette.white
+                        : theme.colorScheme.surface,
+                    foregroundColor: theme.colorScheme.onSurface,
+                    side: BorderSide(
+                      color: AppPostDetail.controlBorder(context),
+                    ),
+                    shape: const StadiumBorder(),
+                    textStyle: AppTextStyles.dzMeta(theme)
+                        .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(top ? 'Top' : 'Newest'),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.keyboard_arrow_down, size: 14),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(top ? 'Top' : 'Newest'),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.keyboard_arrow_down, size: 14),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

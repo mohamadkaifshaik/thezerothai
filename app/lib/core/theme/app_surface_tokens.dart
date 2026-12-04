@@ -405,6 +405,13 @@ abstract final class AppArticleReader {
   static const double followHeight = 34;
   static const double followPadding = 15;
   static const double followTextSize = 13;
+
+  /// The floating action pill: its widest, its gap to the screen's sides
+  /// and bottom, and the space left under the last reply so the pill never
+  /// covers it.
+  static const double pillMaxWidth = 480;
+  static const double pillMargin = 16;
+  static const double pillReserve = 88;
 }
 
 /// Account pages (Change handle, Download my data, Delete account) and the

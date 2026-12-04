@@ -22,18 +22,28 @@ import '../../media/media_cache_key.dart';
 /// image at all (no URL: a text card, so a feed of cover-less articles stays
 /// compact). Every text is bounded, so long titles, long unbroken words and a
 /// missing excerpt never overflow.
+///
+/// A tap opens the reader, unless [openOnTap] is false (the reply page,
+/// where leaving would drop the draft).
 class ArticlePreviewCard extends StatelessWidget {
-  const ArticlePreviewCard({super.key, required this.article});
+  const ArticlePreviewCard({
+    super.key,
+    required this.article,
+    this.openOnTap = true,
+  });
 
   final pb.ArticlePreview article;
+  final bool openOnTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final title = article.title.trim();
     return Semantics(
-      button: true,
-      label: 'Read article: ${title.isEmpty ? articleCardUntitled : title}',
+      button: openOnTap,
+      label: openOnTap
+          ? 'Read article: ${title.isEmpty ? articleCardUntitled : title}'
+          : 'Article: ${title.isEmpty ? articleCardUntitled : title}',
       child: Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -44,7 +54,9 @@ class ArticlePreviewCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: InkWell(
-          onTap: () => context.push(AppRouter.articlePath(article.articleId)),
+          onTap: openOnTap
+              ? () => context.push(AppRouter.articlePath(article.articleId))
+              : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= AppSize.articleCardWideWidth;

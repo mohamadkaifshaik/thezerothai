@@ -3,10 +3,20 @@ part of 'thread_screen.dart';
 /// Below the replies: the viewer's reply in flight, then the page state
 /// (spinner / inline retry / "Show more replies" / empty guidance).
 class _Footer extends StatelessWidget {
-  const _Footer({required this.state, required this.empty});
+  const _Footer({
+    required this.state,
+    required this.empty,
+    this.showComposerPending = true,
+    this.emptySubtitle = 'Start the conversation below.',
+  });
 
   final ThreadState state;
   final bool empty;
+
+  /// Show the docked composer's reply in flight (needs a [ComposerCubit]
+  /// above). A page with no composer of its own turns it off.
+  final bool showComposerPending;
+  final String emptySubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -52,35 +62,36 @@ class _Footer extends StatelessWidget {
         ),
       );
     } else if (empty) {
-      page = const AppEmptyView(
+      page = AppEmptyView(
         icon: Icons.chat_bubble_outline,
         title: 'No replies yet',
-        subtitle: 'Start the conversation below.',
+        subtitle: emptySubtitle,
       );
     } else {
       page = const SizedBox.shrink();
     }
     return Column(
       children: [
-        BlocBuilder<ComposerCubit, ComposerState>(
-          buildWhen: (a, b) => a.isSubmitting != b.isSubmitting,
-          builder: (context, composer) => composer.isSubmitting
-              ? Column(
-                  children: [
-                    PendingPostRow(
-                      text: composer.draft.text,
-                      author: viewerAuthorSnapshot(
-                        context.read<OnboardingBloc>().state.profile,
+        if (showComposerPending)
+          BlocBuilder<ComposerCubit, ComposerState>(
+            buildWhen: (a, b) => a.isSubmitting != b.isSubmitting,
+            builder: (context, composer) => composer.isSubmitting
+                ? Column(
+                    children: [
+                      PendingPostRow(
+                        text: composer.draft.text,
+                        author: viewerAuthorSnapshot(
+                          context.read<OnboardingBloc>().state.profile,
+                        ),
+                        // The spinner on the button is the one live
+                        // announcement ("Sending reply").
+                        semanticsLabel: null,
                       ),
-                      // The spinner on the button is the one live
-                      // announcement ("Sending reply").
-                      semanticsLabel: null,
-                    ),
-                    const Divider(height: 1),
-                  ],
-                )
-              : const SizedBox.shrink(),
-        ),
+                      const Divider(height: 1),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         _BackgroundReplies(state: state),
         page,
       ],

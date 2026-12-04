@@ -12,6 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/reply_composer_screen.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
@@ -169,6 +170,60 @@ void main() {
       ),
     );
     expect(text.maxLines, AppReplyPage.targetMaxLines);
+  });
+
+  // An article post carries its cover in `media` and its title as the text
+  // (or a caption): the page shows the article card, as the feed does.
+  group('an article post', () {
+    const title = 'Dzeroth want to become Google of social media';
+    void stubArticle({String text = 'what suroj'}) {
+      final view = postView(1, text: text);
+      view.post.media.add(
+        common.MediaRef(mediaId: 'cover', thumbUrl: 'https://t/cover'),
+      );
+      view.post.article = pb.ArticlePreview(
+        articleId: 'a1',
+        title: title,
+        excerpt: 'conglomerate Alphabet Inc. in 2015',
+        readMinutes: 2,
+      );
+      when(() => posts.getPost(any())).thenAnswer((_) async => view);
+    }
+
+    final target = find.byKey(const ValueKey('reply-target'));
+
+    testWidgets('shows its article card, not the bare cover', (tester) async {
+      stubArticle();
+      await open(tester);
+      Finder inTarget(Finder finder) =>
+          find.descendant(of: target, matching: finder);
+      expect(inTarget(find.text('what suroj')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('reply-target-article')),
+        findsOneWidget,
+      );
+      expect(inTarget(find.text('ARTICLE · 2 MIN READ')), findsOneWidget);
+      expect(inTarget(find.text(title)), findsOneWidget);
+      expect(
+        inTarget(find.text('conglomerate Alphabet Inc. in 2015')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('reply-target-media')), findsNothing);
+
+      // The card does not open the article: the draft stays.
+      await tester.tap(inTarget(find.text(title)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reply-target')), findsOneWidget);
+    });
+
+    testWidgets('a caption that is the title is shown once', (tester) async {
+      stubArticle(text: title);
+      await open(tester);
+      expect(
+        find.descendant(of: target, matching: find.text(title)),
+        findsOneWidget,
+      );
+    });
   });
 
   // The answered post's author: the tick after the name, before the handle

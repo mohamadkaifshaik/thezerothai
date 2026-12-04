@@ -331,6 +331,12 @@ class _ReplyTargetPost extends StatelessWidget {
     final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final post = parent.post;
     final author = post.author;
+    // An article post's cover is its media and its title often its text:
+    // the article card shows both (as PostCard does), so neither repeats.
+    final article = post.hasArticle() ? post.article : null;
+    final text = article != null && post.text.trim() == article.title.trim()
+        ? ''
+        : post.text;
     final name = author.displayName.isEmpty
         ? '@${author.handle}'
         : author.displayName;
@@ -412,13 +418,13 @@ class _ReplyTargetPost extends StatelessWidget {
                       ],
                     ),
                     // A media-only post leaves no empty line above its media.
-                    if (post.text.trim().isNotEmpty) ...[
+                    if (text.trim().isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Text.rich(
                         TextSpan(
                           children: [
                             for (final span in parsePostText(
-                              post.text,
+                              text,
                               post.mentions,
                             ))
                               TextSpan(
@@ -441,7 +447,16 @@ class _ReplyTargetPost extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (post.media.isNotEmpty)
+                    if (article != null)
+                      Padding(
+                        key: const ValueKey('reply-target-article'),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: ArticlePreviewCard(
+                          article: article,
+                          openOnTap: false,
+                        ),
+                      )
+                    else if (post.media.isNotEmpty)
                       Padding(
                         key: const ValueKey('reply-target-media'),
                         padding: const EdgeInsets.only(top: AppSpacing.sm),

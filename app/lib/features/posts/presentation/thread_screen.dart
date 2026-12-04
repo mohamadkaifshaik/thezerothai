@@ -60,6 +60,7 @@ import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 part 'thread_context.dart';
 part 'thread_footer.dart';
 part 'thread_list.dart';
+part 'thread_replies_section.dart';
 part 'thread_replies_phone.dart';
 part 'thread_view.dart';
 

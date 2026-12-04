@@ -133,6 +133,7 @@ void main() {
     Set<String> features = const {'engagement', 'replies', 'quotes'},
     ThemeData? theme,
     ShareLinks? shareLinks,
+    String? shareUrl,
   }) async {
     whenListen(
       onboarding,
@@ -150,7 +151,11 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: width,
-                child: PostEngagementBar(view: view, showReply: showReply),
+                child: PostEngagementBar(
+                  view: view,
+                  showReply: showReply,
+                  shareUrl: shareUrl,
+                ),
               ),
             ),
           ),
@@ -615,6 +620,23 @@ void main() {
     expect((pushedExtra as pb.EmbeddedPost).text, 'original');
   });
 
+  group('quotePreviewOf', () {
+    test('keeps the article of an article post', () {
+      final view = postView(1, text: 'what suroj');
+      view.post.article = pb.ArticlePreview(
+        articleId: 'a1',
+        title: 'Dzeroth want to become Google',
+      );
+      final preview = quotePreviewOf(view);
+      expect(preview.hasArticle(), isTrue);
+      expect(preview.article.title, 'Dzeroth want to become Google');
+    });
+
+    test('a plain post has no article', () {
+      expect(quotePreviewOf(postView(1)).hasArticle(), isFalse);
+    });
+  });
+
   group('share (W2-8)', () {
     late List<String> clipboard;
     late _FakeNativeShare native;
@@ -685,6 +707,23 @@ void main() {
 
       expect(clipboard, ['https://dzeroth.com/post/${postId(1)}']);
       expect(find.text('Copied to clipboard'), findsOneWidget);
+    });
+
+    testWidgets('a share link override is the link Copy link copies', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _view(),
+        shareLinks: links,
+        shareUrl: 'https://dzeroth.com/articles/a1',
+      );
+      await tester.tap(byActionIcon(Icons.ios_share));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy link'));
+      await tester.pumpAndSettle();
+
+      expect(clipboard, ['https://dzeroth.com/articles/a1']);
     });
 
     testWidgets('a REPOST row shares the original, at 1200dp too', (

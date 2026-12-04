@@ -24,13 +24,15 @@ import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/scroll_constants.dart';
+import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
-import '../../engagement/domain/bookmarks_feature_flag.dart';
-import '../../engagement/presentation/bloc/bookmarks_cubit.dart';
+import '../../engagement/domain/engagement_feature_flag.dart';
+import '../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../engagement/presentation/widgets/post_engagement_bar.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/domain/graph_feature_flag.dart';
@@ -41,6 +43,11 @@ import '../../media/data/media_uploader.dart';
 import '../../media/domain/image_processor.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
+import '../../posts/domain/posts_feature_flag.dart';
+import '../../posts/presentation/bloc/reply_sender.dart';
+import '../../posts/presentation/bloc/thread_cubit.dart';
+import '../../posts/presentation/thread_screen.dart'
+    show PostRepliesSliver, threadShowsPost;
 import '../../posts/domain/reply_audience.dart';
 import '../../posts/presentation/post_subscription_policy.dart';
 import '../../premium/presentation/plus_upsell.dart';
@@ -57,7 +64,7 @@ import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/primitives/app_surface.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
-import '../../../shared/widgets/post/post_share_menu.dart';
+import '../../../shared/widgets/post/post_action_bar.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
@@ -73,6 +80,7 @@ part 'articles_toolbar.dart';
 part 'articles_block_editors.dart';
 part 'articles_reader.dart';
 part 'articles_reader_actions.dart';
+part 'articles_conversation.dart';
 part 'articles_blocks.dart';
 part 'articles_publish_dialog.dart';
 
@@ -174,6 +182,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// when the library appears or goes beside it (crossing 840 or 1200dp):
   /// the same element is re-parented, so focus, selection and scroll stay.
   final _bodyKey = GlobalKey(debugLabel: 'article-body');
+
+  /// The phone reader's article (cover to end mark), whose height the
+  /// reading progress and the pill measure against.
+  final _articleKey = GlobalKey(debugLabel: 'article');
 
   @override
   void initState() {

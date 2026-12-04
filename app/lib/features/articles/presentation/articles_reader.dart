@@ -146,45 +146,86 @@ extension _ArticlesReader on _ArticlesScreenState {
         ),
       );
     if (!phone) return SingleChildScrollView(child: content);
-    return _ArticleReadingProgress(
-      key: ValueKey(record.draft.id),
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [_phoneCover(record.coverUrl), content],
+    // A published article has its post: the action pill floats over the
+    // page and the replies follow the article's end.
+    final conversation =
+        record.published &&
+        context.read<PostsRepository?>() != null &&
+        GoRouter.maybeOf(context) != null;
+    // Read here, in this screen's build: [page] runs in the conversation's.
+    final actionsOn =
+        context.read<EngagementCubit?>() != null &&
+        _readerFeature(context, kFeatureEngagement);
+    final shareUrl = ShareLinksScope.maybeOf(context)
+        ?.articleUrl(record.draft.id);
+    Widget page(PostView? view, {required bool replies, ThreadCubit? thread}) {
+      final pill = view != null && actionsOn
+          ? _ArticleActionPill(
+              view: view,
+              shareUrl: shareUrl,
+              onReply: () => unawaited(_replyToArticle(view, thread)),
+            )
+          : null;
+      final article = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _phoneCover(record.coverUrl),
+          content,
+          if (conversation) const _ArticleEndMark(),
+        ],
+      );
+      return _ArticleReadingProgress(
+        key: ValueKey(record.draft.id),
+        articleKey: _articleKey,
+        pill: pill,
+        child: LayoutBuilder(
+          builder: (context, constraints) => CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: KeyedSubtree(
+                  key: _articleKey,
+                  // Alone, the article fills the page; with replies they
+                  // follow it at once.
+                  child: conversation
+                      ? article
+                      : ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: article,
+                        ),
                 ),
               ),
-              if (record.published && GoRouter.maybeOf(context) != null)
-                SafeArea(
-                  top: false,
-                  child: Column(
-                    children: [
-                      TextButton(
-                        onPressed: () => context.push('/post/${record.postId}'),
-                        child: const Text('View conversation'),
-                      ),
-                      TextButton(
-                        onPressed: () => context.go(
-                          '${AppRouter.articlePath(record.draft.id)}${widget.focus ? '' : '/focus'}',
-                        ),
-                        child: Text(
-                          widget.focus ? 'Exit focus mode' : 'Focus mode',
-                        ),
-                      ),
-                    ],
-                  ),
+              if (replies) const PostRepliesSliver(),
+              // Room to scroll the last reply out from under the pill.
+              if (pill != null)
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppArticleReader.pillReserve),
                 ),
+              const ShellBottomInsetSliver(),
             ],
           ),
         ),
-      ),
+      );
+    }
+
+    if (!conversation) return page(null, replies: false);
+    return _ArticleConversation(
+      key: ValueKey(record.postId),
+      postId: record.postId,
+      builder: (context, view, replies) =>
+          page(view, replies: replies, thread: context.read<ThreadCubit?>()),
     );
+  }
+
+  /// Reply from the pill: the reply page, then the reply in [thread]'s list.
+  Future<void> _replyToArticle(PostView view, ThreadCubit? thread) async {
+    final created = await context.push<PostView>(
+      AppRouter.composeReplyPath(view.post.postId),
+    );
+    if (created != null && thread != null && !thread.isClosed) {
+      thread.replyPosted(created);
+    }
   }
 
   Widget _phoneCover(String url) {
@@ -464,9 +505,24 @@ class _ArticleCoverRings extends CustomPainter {
   bool shouldRepaint(_ArticleCoverRings oldDelegate) => false;
 }
 
+/// The phone reader's frame: the reading progress over the page and, when
+/// given, the floating [pill] over its bottom.
+///
+/// Both measure the article ([articleKey], cover to end mark), not the
+/// replies below it: the progress is full once the article's end is in view.
+/// The pill slides away while reading down the article and comes back
+/// scrolling up, at the top, and from the article's end on (as the top bar
+/// does, an iOS bounce past the end is not a scroll up).
 class _ArticleReadingProgress extends StatefulWidget {
-  const _ArticleReadingProgress({super.key, required this.child});
+  const _ArticleReadingProgress({
+    super.key,
+    required this.articleKey,
+    this.pill,
+    required this.child,
+  });
 
+  final GlobalKey articleKey;
+  final Widget? pill;
   final Widget child;
 
   @override
@@ -476,9 +532,46 @@ class _ArticleReadingProgress extends StatefulWidget {
 
 class _ArticleReadingProgressState extends State<_ArticleReadingProgress> {
   double _progress = 0;
+  bool _pillShown = true;
+
+  bool _onScroll(ScrollUpdateNotification event) {
+    final metrics = event.metrics;
+    if (event.depth != 0 ||
+        metrics.axis != Axis.vertical ||
+        metrics.maxScrollExtent <= 0) {
+      return false;
+    }
+    final box = widget.articleKey.currentContext?.findRenderObject();
+    final articleHeight = box is RenderBox && box.hasSize
+        ? box.size.height
+        : metrics.maxScrollExtent + metrics.viewportDimension;
+    // The scroll offset at which the article's end reaches the bottom.
+    final end = articleHeight - metrics.viewportDimension;
+    final progress = end <= 0 ? 1.0 : (metrics.pixels / end).clamp(0.0, 1.0);
+    final delta = event.scrollDelta ?? 0;
+    var shown = _pillShown;
+    if (metrics.pixels <= metrics.minScrollExtent || metrics.pixels >= end) {
+      shown = true;
+    } else if (metrics.pixels <= metrics.maxScrollExtent) {
+      if (delta > 0) shown = false;
+      if (delta < 0) shown = true;
+    }
+    if (progress != _progress || shown != _pillShown) {
+      setState(() {
+        _progress = progress;
+        _pillShown = shown;
+      });
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final pill = widget.pill;
+    final page = NotificationListener<ScrollUpdateNotification>(
+      onNotification: _onScroll,
+      child: widget.child,
+    );
     return Column(
       children: [
         LinearProgressIndicator(
@@ -491,24 +584,69 @@ class _ArticleReadingProgressState extends State<_ArticleReadingProgress> {
           stopIndicatorRadius: 0,
           semanticsLabel: 'Reading progress',
         ),
+        // Always a Stack, so the page keeps its scroll position when the
+        // pill arrives (the post loads after the article).
         Expanded(
-          child: NotificationListener<ScrollUpdateNotification>(
-            onNotification: (event) {
-              if (event.depth != 0 || event.metrics.maxScrollExtent <= 0) {
-                return false;
-              }
-              final progress =
-                  (event.metrics.pixels / event.metrics.maxScrollExtent).clamp(
-                    0.0,
-                    1.0,
-                  );
-              if (progress != _progress) setState(() => _progress = progress);
-              return false;
-            },
-            child: widget.child,
+          child: Stack(
+            children: [
+              Positioned.fill(child: page),
+              if (pill != null)
+                PositionedDirectional(
+                  start: AppArticleReader.pillMargin,
+                  end: AppArticleReader.pillMargin,
+                  bottom: 0,
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.only(
+                      bottom: AppArticleReader.pillMargin,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppArticleReader.pillMaxWidth,
+                        ),
+                        child: _SlidingPill(shown: _pillShown, child: pill),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// [child] in place while [shown], else slid down off the screen (instantly
+/// under the platform's reduce-motion setting), out of touch and of the
+/// accessibility tree.
+class _SlidingPill extends StatelessWidget {
+  const _SlidingPill({required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return IgnorePointer(
+      ignoring: !shown,
+      child: ExcludeSemantics(
+        excluding: !shown,
+        child: AnimatedSlide(
+          offset: shown ? Offset.zero : const Offset(0, 2),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: duration,
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

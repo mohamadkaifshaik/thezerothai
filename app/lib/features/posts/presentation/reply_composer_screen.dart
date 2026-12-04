@@ -21,6 +21,7 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/post/conversation_row.dart';
 import '../../../shared/widgets/post/post_card.dart';
+import '../../../shared/widgets/post/article_preview_card.dart';
 import '../../../shared/widgets/post/post_media.dart' show PostMediaPreview;
 import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
