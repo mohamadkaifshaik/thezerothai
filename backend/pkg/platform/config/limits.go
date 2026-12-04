@@ -3,7 +3,7 @@ package config
 import "time"
 
 // RateLimitConfig holds the in-memory token-bucket limits. Approximate per instance
-// (effective ceiling is ~limit x max-instances).
+// (effective ceiling is ~limit x max-instances: x6 in prod, x3 in dev).
 type RateLimitConfig struct {
 	PerUserPerMinute            int
 	TimelinePerUserPerMinute    int
@@ -11,13 +11,13 @@ type RateLimitConfig struct {
 	LikesPerUserPerMinute       int
 	PerIPPerMinute              int
 
-	// Posts/timeline per-procedure buckets. GetHomeTimeline uses TimelinePerUserPerMinute (6) and
+	// Posts/timeline per-procedure buckets. GetHomeTimeline uses TimelinePerUserPerMinute (15) and
 	// GetPost uses PerUserPerMinute (the 60/min default).
 	UserTimelinePerMinute int // GetUserTimeline, env RATE_LIMIT_USER_TIMELINE_PER_MIN, default 30
 	PostCreatePerMinute   int // CreatePost, env RATE_LIMIT_POST_CREATE_PER_MIN, default 10
 	PostDeletePerMinute   int // DeletePost, env RATE_LIMIT_POST_DELETE_PER_MIN, default 20
 	// MediaFinalizePerMinute is the FinalizeUpload bucket, env RATE_LIMIT_MEDIA_FINALIZE_PER_MIN, default 10, per
-	// instance (30 with 3). CreateUpload stays on PostCreatePerMinute, so retries cannot starve new uploads and the reverse.
+	// instance (60 with 6). CreateUpload stays on PostCreatePerMinute, so retries cannot starve new uploads and the reverse.
 	MediaFinalizePerMinute int
 	// ReportPerMinute is the ReportContent bucket, env RATE_LIMIT_REPORT_PER_MIN, default 5.
 	ReportPerMinute int
@@ -33,32 +33,32 @@ type RateLimitConfig struct {
 	// (security review M-1). An already bookmarked Add and a Remove of a missing bookmark reserve no quota but each
 	// store an idempotency doc, so the 30/min bucket alone left them unbounded.
 	//
-	// Default 1,500: a full clear-out of the BOOKMARKS_MAX_PER_USER 1,000 cap plus room for adds, retries and undo churn. The cap is per instance, so with 3 instances an account can make at most 4,500 calls a day.
+	// Default 1,500: a full clear-out of the BOOKMARKS_MAX_PER_USER 1,000 cap plus room for adds, retries and undo churn. The cap is per instance, so with 6 instances an account can make at most 9,000 calls a day.
 	BookmarkMutationsPerDay int64
 
 	// MessagesSendPerUserPerMinute is the SendMessage bucket, env RATE_LIMIT_MESSAGES_SEND_PER_MIN, default 20;
 	// MessagesReadPerUserPerMinute is the bucket shared by ListConversations, ListMessages and MarkConversationRead, env
-	// RATE_LIMIT_MESSAGES_READ_PER_MIN, default 30. Both are per instance (60/min and 90/min with 3 instances).
+	// RATE_LIMIT_MESSAGES_READ_PER_MIN, default 30. Both are per instance (120/min and 180/min with 6 instances).
 	MessagesSendPerUserPerMinute int
 	MessagesReadPerUserPerMinute int
 	// DMSuggestionsPerUserPerMinute is the ListMessageSuggestions bucket (F30), env RATE_LIMIT_DM_SUGGESTIONS_PER_MIN, default
-	// 10, per instance (30 per minute with 3). No daily cap: one call reads at most about 27 source documents plus
+	// 10, per instance (60 per minute with 6). No daily cap: one call reads at most about 27 source documents plus
 	// cache-first profiles and follow edges.
 	DMSuggestionsPerUserPerMinute int
 	// MessagesShareCheckPerUserPerMinute is the CheckPostShare bucket, env RATE_LIMIT_MESSAGES_SHARE_CHECK_PER_MIN, default
-	// 10 per instance (30 with 3): tighter than the send bucket (20), because the check is the side-effect-free,
+	// 10 per instance (60 with 6): tighter than the send bucket (20), because the check is the side-effect-free,
 	// recipient-free form of a share's answer. Its own bucket, so checks never drain sends (one check precedes the sends of
 	// one share action).
 	MessagesShareCheckPerUserPerMinute int
 
 	// NotificationsListPerUserPerMinute is the ListNotifications bucket, env RATE_LIMIT_NOTIFICATIONS_LIST_PER_MIN,
-	// default 30 per instance (90 with 3), the read-bucket norm (messages, lists, communities and beacons reads are 30).
+	// default 30 per instance (180 with 6), the read-bucket norm (messages, lists, communities and beacons reads are 30).
 	// Normal use is far below it: the client refreshes every 60 s, and a scroll fetches one 20-row page at a time.
 	// It bounds the read cost per call: up to 50 rows, plus, for a caller whose blockedBy overflowed, one
 	// graph.BlockLookup of up to 100 graph docs (cache first). Before, the RPC fell back to the 60/min default.
 	NotificationsListPerUserPerMinute int
 
-	// GetMePerUserPerMinute is the GetMe bucket, env RATE_LIMIT_GET_ME_PER_MIN, default 60 per instance (180 with 3), the
+	// GetMePerUserPerMinute is the GetMe bucket, env RATE_LIMIT_GET_ME_PER_MIN, default 60 per instance (360 with 6), the
 	// value it shared before (above the read-bucket norm of 30: the app refreshes GetMe in bursts during onboarding).
 	// GetMe used to fall back to the 60/min default, shared with every unmapped RPC. On a 30 s cache miss its unread
 	// badge costs up to about 100 reads for a caller with any block or mute (notifications.UnreadBadge), and the
@@ -69,13 +69,13 @@ type RateLimitConfig struct {
 	GetMePerUserPerMinute int
 
 	// CreatorInsightsPerUserPerMinute is the GetCreatorInsights bucket (F2), env RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN,
-	// default 10 per instance (30 with 3). One call reads 56 days of users/{uid}/dailyStats (up to 4 shard docs a day) in one range query plus one
+	// default 10 per instance (60 with 6). One call reads 56 days of users/{uid}/dailyStats (up to 4 shard docs a day) in one range query plus one
 	// top-posts query (Limit 5); the Creator Studio screen calls it once per open and on pull-to-refresh. No daily cap.
 	CreatorInsightsPerUserPerMinute int
 
 	// MessagesSendsPerDay is the in-memory daily cap on SendMessage calls (one counter per uid per instance,
 	// ratelimit.DailyCap), env MESSAGES_SENDS_PER_DAY, default 300, logged as limit_name "messages_daily".
-	// Worst case per account: 300 x 3 instances = 900 messages a day. The new-account value is Messaging.NewAccountSendsPerDay.
+	// Worst case per account: 300 x 6 instances = 1,800 messages a day. The new-account value is Messaging.NewAccountSendsPerDay.
 	MessagesSendsPerDay int64
 
 	// MessagesShareChecksPerDay is the in-memory daily cap on CheckPostShare calls (one counter per uid per instance,
@@ -86,16 +86,16 @@ type RateLimitConfig struct {
 	// MessagesMarkReadPerDay is the in-memory daily cap on MarkConversationRead calls (one counter per uid per instance,
 	// ratelimit.DailyCap), env MESSAGES_MARK_READ_PER_DAY, default 500, logged as limit_name "messages_mark_read_daily"
 	// (security review M-1). Every call on an existing entry writes, a repeat included, and the call sat on the 60/min
-	// default bucket (180/min at 3 instances). Default 500: a few dozen thread opens and
-	// foreground pushes a day for an active user, with a wide margin. The cap is per instance, so with 3 instances
-	// an account can make at most 1,500 calls a day.
+	// default bucket (360/min at 6 instances). Default 500: a few dozen thread opens and
+	// foreground pushes a day for an active user, with a wide margin. The cap is per instance, so with 6 instances
+	// an account can make at most 3,000 calls a day.
 	MessagesMarkReadPerDay int64
 
 	// MessagesMutationsPerDay is the in-memory daily cap shared by AcceptMessageRequest and DeleteConversation (one counter per
 	// uid per instance, ratelimit.DailyCap), env MESSAGES_MUTATIONS_PER_DAY, default 500, logged as limit_name
 	// "messages_mutation_daily" (M-1). Sized like GraphMutationsPerDay (500): both are state changes on a social edge,
-	// idempotent by state, and a person answers a handful of requests a day. A repeat writes nothing; the cap is per instance, so with 3 instances
-	// an account can make at most 1,500 calls a day, and real work is bounded
+	// idempotent by state, and a person answers a handful of requests a day. A repeat writes nothing; the cap is per instance, so with 6 instances
+	// an account can make at most 3,000 calls a day, and real work is bounded
 	// further by the requests there are to answer (3 unanswered per sender, 20 new conversations per sender per day).
 	MessagesMutationsPerDay int64
 
@@ -124,8 +124,8 @@ type RateLimitConfig struct {
 	// ListsWritePerUserPerMinute is the bucket shared by the six list mutations (CreateList, UpdateList, DeleteList, AddListMember,
 	// RemoveListMember and SetHomeTabs), env RATE_LIMIT_LISTS_WRITE_PER_MIN, default 30; ListsReadPerUserPerMinute is GetList,
 	// ListUserLists and ListListMembers, env RATE_LIMIT_LISTS_READ_PER_MIN, default 30; ListTimelinePerUserPerMinute is
-	// GetListTimeline, env RATE_LIMIT_LIST_TIMELINE_PER_MIN, default 12 (tabs switch quickly; Home stays 6). All per instance, so
-	// 90, 90 and 36 per minute with 3 instances.
+	// GetListTimeline, env RATE_LIMIT_LIST_TIMELINE_PER_MIN, default 12 (tabs switch quickly; Home has its own 15/min bucket). All per instance, so
+	// 180, 180 and 72 per minute with 6 instances.
 	ListsWritePerUserPerMinute   int
 	ListsReadPerUserPerMinute    int
 	ListTimelinePerUserPerMinute int
@@ -134,7 +134,7 @@ type RateLimitConfig struct {
 	// JoinCommunity, LeaveCommunity, HideCommunityPost, RestoreCommunityPost, SetMemberRole), env RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN,
 	// default 20; CommunitiesReadPerUserPerMinute is GetCommunity, ListCommunities, ListMyCommunities, ListCommunityMembers and
 	// ListModerationLog, env RATE_LIMIT_COMMUNITIES_READ_PER_MIN, default 30; CommunityTimelinePerUserPerMinute is GetCommunityTimeline, env
-	// RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, default 12. All per instance, so 60, 90 and 36 per minute with 3 instances.
+	// RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, default 12. All per instance, so 120, 180 and 72 per minute with 6 instances.
 	CommunitiesWritePerUserPerMinute  int
 	CommunitiesReadPerUserPerMinute   int
 	CommunityTimelinePerUserPerMinute int
@@ -143,7 +143,7 @@ type RateLimitConfig struct {
 	// RATE_LIMIT_BEACONS_WRITE_PER_MIN, default 10; BeaconsActionPerUserPerMinute is shared by RequestToJoin,
 	// WithdrawJoinRequest, RespondToJoinRequest, LeaveBeacon and RemoveParticipant, env RATE_LIMIT_BEACONS_ACTION_PER_MIN,
 	// default 20; BeaconsReadPerUserPerMinute is shared by GetBeacon, ListBeacons, ListMyBeacons and ListParticipants, env
-	// RATE_LIMIT_BEACONS_READ_PER_MIN, default 30. All per instance (x3 with 3 instances); docs/beacons-plan.md section 5.
+	// RATE_LIMIT_BEACONS_READ_PER_MIN, default 30. All per instance (x6 with 6 instances); docs/beacons-plan.md section 5.
 	BeaconsWritePerUserPerMinute  int
 	BeaconsActionPerUserPerMinute int
 	BeaconsReadPerUserPerMinute   int
@@ -151,8 +151,8 @@ type RateLimitConfig struct {
 	// LocationReadPerUserPerMinute is the bucket shared by GetLocationSettings and ListAreas, env
 	// RATE_LIMIT_LOCATION_READ_PER_MIN, default 30; LocationWritePerUserPerMinute is the SetArea bucket, env
 	// RATE_LIMIT_LOCATION_WRITE_PER_MIN, default 6; LocationClearPerUserPerMinute is the ClearArea bucket, env
-	// RATE_LIMIT_LOCATION_CLEAR_PER_MIN, default 30, so a burst of SetArea never delays a withdrawal. Per instance (x3 with
-	// 3 instances); location design 2026-11-15 5.4.
+	// RATE_LIMIT_LOCATION_CLEAR_PER_MIN, default 30, so a burst of SetArea never delays a withdrawal. Per instance (x6 with
+	// 6 instances); location design 2026-11-15 5.4.
 	LocationReadPerUserPerMinute  int
 	LocationWritePerUserPerMinute int
 	LocationClearPerUserPerMinute int
@@ -160,8 +160,8 @@ type RateLimitConfig struct {
 	// KeysWritePerUserPerMinute is the bucket shared by RegisterKeyDevice, RemoveKeyDevice and UploadKeyPackages, env
 	// RATE_LIMIT_KEYS_WRITE_PER_MIN, default 20; KeysReadPerUserPerMinute is ListMyKeyDevices and GetKeyDevices, env
 	// RATE_LIMIT_KEYS_READ_PER_MIN, default 60; KeysClaimPerUserPerMinute is ClaimKeyPackages alone, env
-	// RATE_LIMIT_KEYS_CLAIM_PER_MIN, default 20 (a claim consumes another user's one-time packages). Per instance (x3 with
-	// 3 instances); the key directory (keys.proto).
+	// RATE_LIMIT_KEYS_CLAIM_PER_MIN, default 20 (a claim consumes another user's one-time packages). Per instance (x6 with
+	// 6 instances); the key directory (keys.proto).
 	KeysWritePerUserPerMinute int
 	KeysReadPerUserPerMinute  int
 	KeysClaimPerUserPerMinute int
@@ -169,27 +169,27 @@ type RateLimitConfig struct {
 	// SuggestionsPerUserPerMinute is the ListSuggestedUsers bucket, env RATE_LIMIT_SUGGESTIONS_PER_MIN, default 10;
 	// LikesListPerUserPerMinute is ListLikedPosts, env RATE_LIMIT_LIKES_LIST_PER_MIN, default 10; ProfileRelationshipPerUserPerMinute
 	// is GetProfileRelationship, env RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN, default 60. All are per instance, so the
-	// effective ceiling is x max-instances (30, 30 and 180 per minute with 3).
+	// effective ceiling is x max-instances (60, 60 and 360 per minute with 6).
 	SuggestionsPerUserPerMinute         int
 	LikesListPerUserPerMinute           int
 	ProfileRelationshipPerUserPerMinute int
 
 	// SearchPeoplePerUserPerMinute is SearchPeople, env RATE_LIMIT_SEARCH_PEOPLE_PER_MIN, default 30;
 	// SearchPostsPerUserPerMinute is SearchPosts, env RATE_LIMIT_SEARCH_POSTS_PER_MIN, default 20. Both per instance, so the
-	// effective ceiling is x max-instances (90 and 60 per minute with 3). GetTrends uses the PerUserPerMinute default bucket.
+	// effective ceiling is x max-instances (180 and 120 per minute with 6). GetTrends uses the PerUserPerMinute default bucket.
 	SearchPeoplePerUserPerMinute int
 	SearchPostsPerUserPerMinute  int
 	// SearchDirectoryPerUserPerMinute is the one bucket SearchLists and SearchCommunities share (F20, F21), env
-	// RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN, default 20, per instance (60 per minute with 3). No daily cap: each call is one
+	// RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN, default 20, per instance (120 per minute with 6). No daily cap: each call is one
 	// query of at most 20 documents.
 	SearchDirectoryPerUserPerMinute int
 
 	// PollVotePerUserPerMinute is the VotePoll bucket, env RATE_LIMIT_POLL_VOTE_PER_MIN, default 30, per
-	// instance (90 per minute with 3).
+	// instance (180 per minute with 6).
 	PollVotePerUserPerMinute int
 
-	// SharesPerUserPerMinute is the RecordPostShare bucket, env RATE_LIMIT_SHARES_PER_MIN, default 20, per instance (60 per
-	// minute with 3). SharesRecordedPerDay is its in-memory daily call cap (one counter per uid per instance,
+	// SharesPerUserPerMinute is the RecordPostShare bucket, env RATE_LIMIT_SHARES_PER_MIN, default 20, per instance (120 per
+	// minute with 6). SharesRecordedPerDay is its in-memory daily call cap (one counter per uid per instance,
 	// ratelimit.DailyCap), env SHARES_RECORDED_PER_DAY, default 300, logged as limit_name "shares_daily"; it counts every
 	// call, a repeat share included. The once-per-account marker already bounds counter writes per account to the number of
 	// distinct posts it can see (shares design §4.7).
@@ -197,7 +197,7 @@ type RateLimitConfig struct {
 	SharesRecordedPerDay   int64
 
 	// ImpressionsPerUserPerMinute is the RecordImpressions bucket, env RATE_LIMIT_IMPRESSIONS_PER_MIN, default 6, per
-	// instance (18 per minute with 3; the client flushes every 30 s and on pause). ImpressionsRecordedPerDay is its
+	// instance (36 per minute with 6; the client flushes every 30 s and on pause). ImpressionsRecordedPerDay is its
 	// in-memory daily call cap (one counter per uid per instance, ratelimit.DailyCap), env IMPRESSIONS_RECORDED_PER_DAY,
 	// default 500, logged as limit_name "impressions_daily"; it counts every call. With at most 50 ids per call it bounds
 	// one account to 25,000 impression checks (50 reads and 100 writes per call at worst) per instance and IST day; the
@@ -259,7 +259,7 @@ type RateLimitConfig struct {
 	KeysSessionRevokesPerDay int64
 
 	// FollowRequestsRespondPerUserPerMinute is RespondToFollowRequest, env
-	// RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN, default 60, per instance (180 with 3). ListFollowRequests shares the graph
+	// RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN, default 60, per instance (360 with 6). ListFollowRequests shares the graph
 	// list bucket (GraphListPerMinute).
 	FollowRequestsRespondPerUserPerMinute int
 
@@ -270,8 +270,8 @@ type RateLimitConfig struct {
 	// per account.
 	//
 	// Default 100. A real user changes their profile a handful of times a day (name, bio, avatar, location, website,
-	// pin, plus retries), so 100 is generous. The cap is per instance, so with 3 instances an account
-	// can make at most 300 calls a day, each writing at most once (not at all when nothing changes).
+	// pin, plus retries), so 100 is generous. The cap is per instance, so with 6 instances an account
+	// can make at most 600 calls a day, each writing at most once (not at all when nothing changes).
 	ProfileUpdatesPerDay int64
 
 	// PreAuthIPPerMinute is the coarse, pre-auth per-IP token bucket (M1):
@@ -291,7 +291,7 @@ type RateLimitConfig struct {
 	// limit_name "graph_mutation_daily" (security review M2). It bounds replays and no-ops,
 	// which reserve no Firestore quota but still read documents.
 	//
-	// Default 500. The cap is per instance, so with 3 instances an account can make at most 1,500 calls a day,
+	// Default 500. The cap is per instance, so with 6 instances an account can make at most 3,000 calls a day,
 	// far below what replay loops at the per-minute buckets allowed before the cap. Legitimate use fits with room: 200 follows +
 	// 200 blocks/mutes (the Firestore quotas) plus their undos is under 500.
 	GraphMutationsPerDay int64

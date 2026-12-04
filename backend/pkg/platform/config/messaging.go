@@ -13,7 +13,7 @@ type MessagingConfig struct {
 	// (MESSAGES_REQUEST_MAX_UNANSWERED, default 3), enforced exactly in the send transaction.
 	RequestMaxUnanswered int
 	// PushesPerRecipientPerHour caps message pushes to one recipient (MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR, default 200;
-	// per instance, 600/h with 3). Messages are still stored; only the FCM send is skipped.
+	// per instance, 1200/h with 6). Messages are still stored; only the FCM send is skipped.
 	PushesPerRecipientPerHour int
 	// ConversationCacheEntries is the size of the per-instance conversation cache (CACHE_MESSAGING_CONVERSATION_ENTRIES,
 	// default 5,000).

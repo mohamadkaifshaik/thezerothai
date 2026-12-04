@@ -17,8 +17,8 @@ const maxTrackedDailyKeys = 100_000
 // building block Limiter itself is built on, just with day-boundary semantics a token bucket cannot
 // express). It counts calls (Allow) or units (AllowN) against the same per-key counter. Approximate by design: the bound is per instance
 // LIFETIME, not per day. The counter lives in memory, so it resets whenever a Cloud Run instance scales to zero
-// and a new one starts, and a key can touch several lifetimes in one IST day (3 on a steady day, up to 6 on a
-// rollout day, many more if an attacker idle-cycles instances). The same accepted trade-off as every other in-memory limiter here (no Redis at Stage 0).
+// and a new one starts, and a key can touch several lifetimes in one IST day (about max-instances on a steady day, 6 in prod; up to twice that on a
+// rollout day, 12 in prod; many more if an attacker idle-cycles instances). The same accepted trade-off as every other in-memory limiter here (no Redis at Stage 0).
 type DailyCap struct {
 	limit int64
 	items *cache.LRU[string, *dailyCounter]

@@ -117,7 +117,7 @@
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
 //   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community.
 //     Nothing is written.
-//   - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 3 instances):
+//   - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
 //   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
 //   - RATE_LIMIT_COMMUNITIES_READ_PER_MIN (30): GetCommunity, ListCommunities, ListMyCommunities,
 //     ListCommunityMembers, SearchCommunityMembers, ListModerationLog;
