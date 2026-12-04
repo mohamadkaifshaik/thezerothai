@@ -119,13 +119,17 @@ void main() {
     // app's fonts and the real icon font.
     setUpAll(() async {
       await loadAppFonts();
+      // `flutter test` copies the icon font into the unit test assets (the
+      // SDK's own copy is not downloaded everywhere, e.g. on CI).
+      final font = [
+        File('build/unit_test_assets/fonts/MaterialIcons-Regular.otf'),
+        File(
+          '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+          'material_fonts/materialicons-regular.otf',
+        ),
+      ].firstWhere((f) => f.existsSync());
       final icons = FontLoader('MaterialIcons')
-        ..addFont(
-          File(
-            '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
-            'material_fonts/materialicons-regular.otf',
-          ).readAsBytes().then(ByteData.sublistView),
-        );
+        ..addFont(font.readAsBytes().then(ByteData.sublistView));
       await icons.load();
     });
 
