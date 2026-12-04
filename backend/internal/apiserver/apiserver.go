@@ -664,7 +664,13 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if !ok {
 		return nil, nil, errors.New("sign-in quarantine: the identity service does not implement identity.SignInBaselineProvider")
 	}
-	chain := chainInterceptors(chainDeps{
+	// Verified ticks (FEATURE_VERIFIED_TICKS): identity's batched, 60 s cached users/{uid} read. The dev Plus grant
+	// (BILLING_DEV_PLUS_UIDS) shows the blue tick too; billing is wired below, after the route table this chain feeds,
+	// so the grant is bound late like subscriptionPostLimit (assigned before Build returns, never while serving).
+	var devPlusGranted func(uid string) bool
+	tickSource := identity.NewTickSource(identity.FirestoreTickGetter(fsClient), time.Now,
+		func(uid string) bool { return devPlusGranted != nil && devPlusGranted(uid) })
+	chain := chainWithTicks(chainDeps{
 		log: log, projectID: cfg.ProjectID,
 		appCheck: appCheckVerifier, appCheckMode: authn.Mode(cfg.AppCheck),
 		idVerifier:           idVerifier,
@@ -679,7 +685,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
 		publicIDs: publicIDs,
-	})
+	}, ticksInterceptor(featureFlags, tickSource, log))
 	if cfg.Env == "prod" || cfg.Env == "dev" {
 		chain = append(chain, mediaMod.delivery.interceptor())
 	}
@@ -713,6 +719,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return nil, nil, err
 	}
 	subscriptionPostLimit = billingMod.postLimit
+	devPlusGranted = billingMod.devPlus
 	// /health is the canonical path: Cloud Run's Google front end reserves URL paths ending in "z" on
 	// *.run.app, so external requests to /healthz never reach the container. /healthz stays as an alias.
 	routes.public("/health", http.HandlerFunc(health.Handler()))

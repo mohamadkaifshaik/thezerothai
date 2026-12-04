@@ -501,18 +501,12 @@ class _ProfileHero extends StatelessWidget {
             TextSpan(
               children: [
                 TextSpan(text: profile.displayName),
-                if (profile.subscriptionVerified) ...[
+                if (_verifiedKind(profile) case final kind?) ...[
                   const TextSpan(text: '  '),
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
-                    child: Semantics(
-                      label: 'Verified subscription account',
-                      child: const Icon(
-                        Icons.verified,
-                        size: AppIconSize.sm,
-                        color: AppPalette.tealElectric,
-                      ),
-                    ),
+                    // On the navy band in both themes.
+                    child: VerifiedBadge(kind: kind, onDark: true),
                   ),
                 ],
                 if (profile.isPrivate) ...[

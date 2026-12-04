@@ -1,0 +1,154 @@
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
+import '../../../support/posts_fixtures.dart';
+
+class _MockGraphRepository extends Mock implements GraphRepository {}
+
+final _now = DateTime.now().toUtc();
+
+pb.PostView _view({bool brand = false, bool subscriber = false}) => pb.PostView(
+  post: pb.Post(
+    postId: postId(7),
+    text: 'hello',
+    author: common.AuthorSnapshot(
+      userId: 'u1',
+      handle: 'acme',
+      displayName: 'Acme',
+      verified: brand,
+      subscriptionVerified: subscriber,
+    ),
+    createdAt: Timestamp.fromDateTime(
+      _now.subtract(const Duration(minutes: 5)),
+    ),
+  ),
+);
+
+/// The tick after the author's name on a post: person for
+/// `subscriptionVerified`, brand for `verified` (brand wins), in the feed
+/// row and on the opened post, and the author button reads it out.
+void main() {
+  late _MockGraphRepository graph;
+
+  setUp(() {
+    graph = _MockGraphRepository();
+    when(() => graph.cached(any())).thenReturn(null);
+  });
+
+  Future<List<String>> open(
+    WidgetTester tester,
+    pb.PostView view, {
+    bool focal = false,
+  }) async {
+    final opened = <String>[];
+    await tester.pumpWidget(
+      RepositoryProvider<GraphRepository>.value(
+        value: graph,
+        child: MaterialApp(
+          theme: appLightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PostCard(
+                view: view,
+                viewerUserId: 'u0abcdefghijklmnopqrstuvw2',
+                now: _now,
+                focal: focal,
+                graphActionsEnabled: false,
+                onOpenProfile: opened.add,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return opened;
+  }
+
+  VerifiedKind? shownKind(WidgetTester tester) {
+    final badges = find.byType(VerifiedBadge);
+    final count = badges.evaluate().length;
+    expect(count, lessThanOrEqualTo(1));
+    return count == 0 ? null : tester.widget<VerifiedBadge>(badges).kind;
+  }
+
+  for (final focal in [false, true]) {
+    group(focal ? 'opened post' : 'feed row', () {
+      testWidgets('person for author.subscriptionVerified', (tester) async {
+        await open(tester, _view(subscriber: true), focal: focal);
+        expect(shownKind(tester), VerifiedKind.person);
+      });
+
+      testWidgets('brand for author.verified', (tester) async {
+        await open(tester, _view(brand: true), focal: focal);
+        expect(shownKind(tester), VerifiedKind.brand);
+      });
+
+      testWidgets('brand when both arrive', (tester) async {
+        await open(tester, _view(brand: true, subscriber: true), focal: focal);
+        expect(shownKind(tester), VerifiedKind.brand);
+      });
+
+      testWidgets('none otherwise', (tester) async {
+        await open(tester, _view(), focal: focal);
+        expect(shownKind(tester), isNull);
+      });
+    });
+  }
+
+  group('the author button reads the tick', () {
+    testWidgets('Verified subscriber', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, _view(subscriber: true));
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Acme, Verified subscriber, @acme')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp(r'\bverified\b')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('Verified brand', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, _view(brand: true, subscriber: true));
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Acme, Verified brand, @acme')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('Verified subscriber')),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('no tick, no word', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, _view());
+      expect(find.bySemanticsLabel(RegExp(r'^Acme, @acme')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('verified', caseSensitive: false)),
+        findsNothing,
+      );
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('tapping the tick opens its sheet, not the profile', (
+    tester,
+  ) async {
+    final opened = await open(tester, _view(brand: true));
+    await tester.tap(find.byType(VerifiedBadge));
+    await tester.pumpAndSettle();
+    expect(find.text('Verified brand'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+}

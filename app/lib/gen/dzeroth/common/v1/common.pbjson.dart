@@ -99,6 +99,13 @@ const AuthorSnapshot$json = {
     {'1': 'verified', '3': 5, '4': 1, '5': 8, '10': 'verified'},
     {'1': 'is_private', '3': 6, '4': 1, '5': 8, '10': 'isPrivate'},
     {'1': 'public_id', '3': 7, '4': 1, '5': 9, '8': {}, '10': 'publicId'},
+    {
+      '1': 'subscription_verified',
+      '3': 8,
+      '4': 1,
+      '5': 8,
+      '10': 'subscriptionVerified'
+    },
   ],
 };
 
@@ -108,7 +115,8 @@ final $typed_data.Uint8List authorSnapshotDescriptor = $convert.base64Decode(
     'xlGAIgASgJUgZoYW5kbGUSIQoMZGlzcGxheV9uYW1lGAMgASgJUgtkaXNwbGF5TmFtZRIdCgph'
     'dmF0YXJfdXJsGAQgASgJUglhdmF0YXJVcmwSGgoIdmVyaWZpZWQYBSABKAhSCHZlcmlmaWVkEh'
     '0KCmlzX3ByaXZhdGUYBiABKAhSCWlzUHJpdmF0ZRIhCglwdWJsaWNfaWQYByABKAlCBOjgGANS'
-    'CHB1YmxpY0lk');
+    'CHB1YmxpY0lkEjMKFXN1YnNjcmlwdGlvbl92ZXJpZmllZBgIIAEoCFIUc3Vic2NyaXB0aW9uVm'
+    'VyaWZpZWQ=');
 
 @$core.Deprecated('Use mediaRefDescriptor instead')
 const MediaRef$json = {

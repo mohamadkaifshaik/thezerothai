@@ -63,6 +63,7 @@ import 'post_moderation_control.dart';
 import 'post_pin_control.dart';
 import 'post_views_stat.dart';
 import '../user/protected_badge.dart';
+import '../user/verified_badge.dart';
 import '../user/follow_button.dart';
 import 'protected_post_box.dart';
 import 'unavailable_post_box.dart';
@@ -592,10 +593,14 @@ class PostCard extends StatelessWidget {
         ? AppSize.avatarLg
         : AppSpacing.minTapTarget;
 
+    final verifiedKind = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final authorLabel = [
       displayName,
       if (protectedAuthor) 'protected account',
-      if (author.verified) 'verified',
+      if (verifiedKind != null) verifiedKind.label,
       if (authorHandle != null) '@$authorHandle',
       // The open post reads its full time from the line below instead.
       if (spokenTime.isNotEmpty && !asFocal) spokenTime,
@@ -663,13 +668,13 @@ class PostCard extends StatelessWidget {
                 ? _FocalAuthorLines(
                     displayName: displayName,
                     handle: authorHandle,
-                    verified: author.verified,
+                    verified: verifiedKind,
                     protected: protectedAuthor,
                   )
                 : _AuthorLine(
                     displayName: displayName,
                     handle: authorHandle,
-                    verified: author.verified,
+                    verified: verifiedKind,
                     protected: protectedAuthor,
                     time: shortTime,
                     homeReferenceStyle: homeReferenceStyle,

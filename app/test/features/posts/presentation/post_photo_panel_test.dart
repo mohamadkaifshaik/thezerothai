@@ -25,6 +25,7 @@ import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,13 +90,15 @@ void main() {
     bool liked = false,
     bool reposted = false,
     bool verified = false,
+    bool subscriber = false,
     ReplyPermission? permission,
     List<String> alts = const [''],
   }) {
     final v = postView(1, text: text, authorId: authorId);
     v.post.author
       ..displayName = 'Harbour Daily'
-      ..verified = verified;
+      ..verified = verified
+      ..subscriptionVerified = subscriber;
     for (var i = 0; i < alts.length; i++) {
       v.post.media.add(
         common.MediaRef(
@@ -220,6 +223,23 @@ void main() {
     testWidgets('no badge for an unverified author', (tester) async {
       await open(tester, view());
       expect(find.byIcon(Icons.verified), findsNothing);
+    });
+
+    testWidgets('a brand has the teal tick, a subscriber the blue one, at '
+        'the panel size', (tester) async {
+      await open(tester, view(verified: true, subscriber: true));
+      expect(
+        tester.widget<VerifiedBadge>(find.byType(VerifiedBadge)).kind,
+        VerifiedKind.brand,
+      );
+      await open(tester, view(subscriber: true));
+      final badge = tester.widget<VerifiedBadge>(find.byType(VerifiedBadge));
+      expect(badge.kind, VerifiedKind.person);
+      expect(badge.size, AppIconSize.sm);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.verified)).color,
+        AppPhotoPanel.verified,
+      );
     });
 
     testWidgets('a tap on the name opens the profile', (tester) async {
@@ -761,6 +781,16 @@ void main() {
         tester.getTopLeft(find.byIcon(Icons.verified)).dx,
         greaterThan(tester.getTopLeft(find.textContaining('Harbour')).dx),
       );
+    });
+
+    testWidgets('a subscriber has the blue tick after the name', (
+      tester,
+    ) async {
+      await openPhone(tester, view(subscriber: true));
+      final badge = tester.widget<VerifiedBadge>(find.byType(VerifiedBadge));
+      expect(badge.kind, VerifiedKind.person);
+      expect(badge.size, AppIconSize.sm);
+      expect(find.textContaining('Harbour Daily'), findsOneWidget);
     });
 
     testWidgets('the avatar and the name open the profile', (tester) async {

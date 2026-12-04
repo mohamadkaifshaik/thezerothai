@@ -134,6 +134,10 @@ type backends struct {
 	publicIDLookup publicIDStore
 	// sessionCuts serves `identity sessions clear-cut`: identity's field-level delete of users/{uid}.sessionsValidAfter.
 	sessionCuts sessionCutClearer
+	// brandVerifier and handles serve `identity brand-verify|brand-unverify`: identity's field-level write of
+	// users/{uid}.verified and its handles/{handleLower} lookup.
+	brandVerifier brandVerifier
+	handles       handleResolver
 	// authBaselineStore and authBaselineClient serve `identity auth-baseline backfill|rebaseline`.
 	authBaselineStore  identity.AuthBaselineStore
 	authBaselineClient identity.AuthBaselineClient
@@ -251,6 +255,8 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		publicIDBackfill:   identityRepo,
 		publicIDLookup:     identityRepo,
 		sessionCuts:        identityRepo,
+		brandVerifier:      identityRepo,
+		handles:            identityRepo,
 		authBaselineStore:  identityRepo,
 		authBaselineClient: authClient,
 		close:              func() { _ = client.Close() },
@@ -273,7 +279,7 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -284,7 +290,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	cmd, rest := args[0], args[1:]
 	if cmd == "identity" {
-		// `opsctl identity sessions clear-cut --project P --user U`: its own flags, validated before anything is opened.
+		// `opsctl identity sessions clear-cut --project P --user U` and `opsctl identity brand-verify|brand-unverify ...`:
+		// their own flags, validated before anything is opened.
 		return identityCommand(ctx, rest, in, out, errOut, open, now)
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)

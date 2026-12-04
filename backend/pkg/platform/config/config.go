@@ -441,6 +441,11 @@ type Config struct {
 	// profile-snapshot-refresh job. FEATURE_PROFILE_SNAPSHOT[_ALLOWLIST|_PERCENT],
 	// default off in every environment (UpdateProfile/ChangeHandle themselves are not gated).
 	FeatureProfileSnapshot flags.Spec
+	// FeatureVerifiedTicks is the server flag (wire name `verified_ticks`) gating the verified ticks on accounts: the
+	// brand (teal) and paid-subscriber (blue) ticks the response interceptor fills (pkg/platform/ticks).
+	// FEATURE_VERIFIED_TICKS[_ALLOWLIST|_PERCENT], default off in every environment; off clears both fields on every
+	// response and reads nothing.
+	FeatureVerifiedTicks flags.Spec
 
 	// ExportBucket is EXPORT_BUCKET, the private account-export bucket. Default `<project>-exports`,
 	// the name Terraform gives it.
@@ -1097,6 +1102,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureVerifiedTicks, err := flags.LoadSpec("VERIFIED_TICKS", "verified_ticks", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	// Replies are off everywhere until the founder ramps them.
 	featureReplies, err := flags.LoadSpec("REPLIES", "replies", flags.Off)
 	if err != nil {
@@ -1509,6 +1518,7 @@ func Load() (Config, error) {
 		FeatureAnalytics:             featureAnalytics,
 		FeatureRemovedIDs:            featureRemovedIDs,
 		FeatureProfileSnapshot:       featureProfileSnapshot,
+		FeatureVerifiedTicks:         featureVerifiedTicks,
 		FeatureReplies:               featureReplies,
 		AccountDeleteReauthMaxAge:    reauthMaxAge,
 		ExportBucket:                 getenv("EXPORT_BUCKET", projectID+"-exports"),

@@ -897,6 +897,34 @@ variable "feature_profile_snapshot_percent" {
   }
 }
 
+variable "feature_verified_ticks" {
+  description = "FEATURE_VERIFIED_TICKS rollout mode for the verified ticks on accounts (brand teal, paid-subscriber blue): off | allowlist | percent | on. Default off; ramp deliberately."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_verified_ticks)
+    error_message = "feature_verified_ticks must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_verified_ticks_allowlist" {
+  description = "FEATURE_VERIFIED_TICKS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_verified_ticks_percent" {
+  description = "FEATURE_VERIFIED_TICKS_PERCENT: 0-100, only meaningful when feature_verified_ticks = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_verified_ticks_percent >= 0 && var.feature_verified_ticks_percent <= 100 && floor(var.feature_verified_ticks_percent) == var.feature_verified_ticks_percent
+    error_message = "feature_verified_ticks_percent must be an integer 0-100."
+  }
+}
+
 # ---- Scheduled posts. The sweep job lives in prod only; envs/dev has no Scheduler job.
 
 variable "publish_scheduled_schedule" {

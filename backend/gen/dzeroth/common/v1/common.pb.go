@@ -338,7 +338,8 @@ type AuthorSnapshot struct {
 	DisplayName string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Public avatar thumbnail URL (96 px). Empty when the user has no avatar.
 	AvatarUrl string `protobuf:"bytes,4,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	Verified  bool   `protobuf:"varint,5,opt,name=verified,proto3" json:"verified,omitempty"`
+	// Teal tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
+	Verified bool `protobuf:"varint,5,opt,name=verified,proto3" json:"verified,omitempty"`
 	// True when the account protects its posts. A display hint for the lock
 	// badge, never an access decision.
 	// Set ONLY on live rows: `graph.v1.UserListItem.user` in every graph user list (ListFollowers, ListFollowing,
@@ -354,9 +355,11 @@ type AuthorSnapshot struct {
 	// public id; an account that has none (erased, or not yet given one) is sent as the placeholder id
 	// "uzzzzzzzzzzzzzzzzzzzzzzzzzz" in both, which names nobody (render it as an unavailable account). With the flag off
 	// for the caller it is "" and clients use user_id.
-	PublicId      string `protobuf:"bytes,7,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PublicId string `protobuf:"bytes,7,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
+	// Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
+	SubscriptionVerified bool `protobuf:"varint,8,opt,name=subscription_verified,json=subscriptionVerified,proto3" json:"subscription_verified,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *AuthorSnapshot) Reset() {
@@ -436,6 +439,13 @@ func (x *AuthorSnapshot) GetPublicId() string {
 		return x.PublicId
 	}
 	return ""
+}
+
+func (x *AuthorSnapshot) GetSubscriptionVerified() bool {
+	if x != nil {
+		return x.SubscriptionVerified
+	}
+	return false
 }
 
 // A moderated, publicly readable image. URLs are immutable and cacheable forever.
@@ -708,7 +718,7 @@ var File_dzeroth_common_v1_common_proto protoreflect.FileDescriptor
 
 const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1edzeroth/common/v1/common.proto\x12\x11dzeroth.common.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1egoogle/protobuf/duration.proto\"\xe7\x01\n" +
+	"\x1edzeroth/common/v1/common.proto\x12\x11dzeroth.common.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1egoogle/protobuf/duration.proto\"\x9c\x02\n" +
 	"\x0eAuthorSnapshot\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -718,7 +728,8 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\bverified\x18\x05 \x01(\bR\bverified\x12\x1d\n" +
 	"\n" +
 	"is_private\x18\x06 \x01(\bR\tisPrivate\x12!\n" +
-	"\tpublic_id\x18\a \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\"\xff\x01\n" +
+	"\tpublic_id\x18\a \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\x123\n" +
+	"\x15subscription_verified\x18\b \x01(\bR\x14subscriptionVerified\"\xff\x01\n" +
 	"\bMediaRef\x12\x19\n" +
 	"\bmedia_id\x18\x01 \x01(\tR\amediaId\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1b\n" +

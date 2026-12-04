@@ -82,6 +82,9 @@ type billingModule struct {
 	postLimit      func(context.Context, string) (int, error)
 	publishArticle func(context.Context, string) error
 	recover        trendsStep
+	// devPlus is the BILLING_DEV_PLUS_UIDS grant (withDevPlus): true for an allowlisted uid. Nil outside dev/local or
+	// with an empty allowlist. The verified ticks read it to show those uids the blue tick.
+	devPlus func(uid string) bool
 }
 
 func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billingBindings *billing.FirestoreBindings) (billingModule, error) {
@@ -174,6 +177,7 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 		return billingModule{}, err
 	}
 	if granted != nil {
+		m.devPlus = granted
 		billingServer.WithPlusOverride(granted)
 		log.Warn("billing_dev_plus", "env", cfg.Env, "uids", len(cfg.BillingDevPlusUIDs))
 	}

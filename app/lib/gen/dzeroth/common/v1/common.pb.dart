@@ -37,6 +37,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     $core.bool? verified,
     $core.bool? isPrivate,
     $core.String? publicId,
+    $core.bool? subscriptionVerified,
   }) {
     final result = AuthorSnapshot._();
     if (userId != null) result.userId = userId;
@@ -46,6 +47,8 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     if (verified != null) result.verified = verified;
     if (isPrivate != null) result.isPrivate = isPrivate;
     if (publicId != null) result.publicId = publicId;
+    if (subscriptionVerified != null)
+      result.subscriptionVerified = subscriptionVerified;
     return result;
   }
 
@@ -70,6 +73,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'verified')
     ..aOB(6, _omitFieldNames ? '' : 'isPrivate')
     ..aOS(7, _omitFieldNames ? '' : 'publicId')
+    ..aOB(8, _omitFieldNames ? '' : 'subscriptionVerified')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -133,6 +137,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearAvatarUrl() => $_clearField(4);
 
+  /// Teal tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
   @$pb.TagNumber(5)
   $core.bool get verified => $_getBF(4);
   @$pb.TagNumber(5)
@@ -173,6 +178,16 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
   $core.bool hasPublicId() => $_has(6);
   @$pb.TagNumber(7)
   void clearPublicId() => $_clearField(7);
+
+  /// Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
+  @$pb.TagNumber(8)
+  $core.bool get subscriptionVerified => $_getBF(7);
+  @$pb.TagNumber(8)
+  set subscriptionVerified($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSubscriptionVerified() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSubscriptionVerified() => $_clearField(8);
 }
 
 /// A moderated, publicly readable image. URLs are immutable and cacheable forever.

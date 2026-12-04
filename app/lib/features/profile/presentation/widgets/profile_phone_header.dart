@@ -285,18 +285,11 @@ class _ProfilePhoneHeader extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(text: profile.displayName),
-                    if (profile.subscriptionVerified) ...[
+                    if (_verifiedKind(profile) case final kind?) ...[
                       const TextSpan(text: '  '),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
-                        child: Semantics(
-                          label: 'Verified subscription account',
-                          child: Icon(
-                            Icons.verified,
-                            size: AppIconSize.sm,
-                            color: colors.primary,
-                          ),
-                        ),
+                        child: VerifiedBadge(kind: kind),
                       ),
                     ],
                     if (profile.isPrivate) ...[
