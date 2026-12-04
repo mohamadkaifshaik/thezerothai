@@ -3,6 +3,7 @@ package ticks
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -22,8 +23,9 @@ type Lookup interface {
 // (brand, teal) and subscription_verified (person, blue). It must see Firebase uids, so it runs inside the public-id
 // translation.
 //
-//   - enabled says whether ticks are on for the caller (read from ctx). Off (or nil, or a nil lookup) sets both fields
-//     false on every account and reads nothing, which also clears any stale stored verified.
+//   - Ticks are served only to a request that is Capable (CapabilityHeader exactly "1") and for which enabled says
+//     ticks are on for the caller (read from ctx). Not capable, off (or nil, or a nil lookup) sets both fields false on
+//     every account and reads nothing, which also clears any stale stored verified.
 //   - The lookup gets at most lookupTimeout of its own, so a slow store delays a response by that much at most.
 //   - A lookup error (that timeout included) serves the response with both fields false everywhere and logs one
 //     warning at log (nil means slog.Default()), or none when the request's context is already done; the RPC never
@@ -32,6 +34,17 @@ type Lookup interface {
 //     response passes through untouched, and streaming handlers are not intercepted.
 func NewInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog.Logger) connect.UnaryInterceptorFunc {
 	return newInterceptor(lookup, enabled, log, lookupTimeout)
+}
+
+// CapabilityHeader is the request header an app build sends when it draws ticks correctly (brand teal, person blue).
+// Older builds draw verified and subscription_verified in the wrong colours, so a request without it is served exactly
+// as with the flag off. It carries no user data. The app sends it lowercase (x-dz-ticks); Go canonicalises the key.
+const CapabilityHeader = "X-Dz-Ticks"
+
+// Capable reports whether h says its app understands ticks: CapabilityHeader is exactly "1". Absent, empty or any
+// other value is not capable.
+func Capable(h http.Header) bool {
+	return h.Get(CapabilityHeader) == "1"
 }
 
 // lookupTimeout bounds one response's tick lookup. It runs after the handler has finished, and lookup failures are
@@ -58,7 +71,8 @@ func newInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog
 			if !m.IsValid() || !w.reachable(m.Descriptor()) {
 				return resp, nil
 			}
-			on := lookup != nil && enabled != nil && enabled(ctx)
+			// The capability header is checked before the flag: an app that cannot draw ticks never costs a flag read.
+			on := lookup != nil && enabled != nil && Capable(req.Header()) && enabled(ctx)
 			w.fill(ctx, m, on, lookup, timeout, log, req.Spec().Procedure)
 			return resp, nil
 		}

@@ -545,6 +545,7 @@ common.AuthorSnapshot _messageRecipient(identity.Profile profile) =>
           ? profile.avatarThumbUrl
           : profile.avatarUrl,
       verified: profile.verified,
+      subscriptionVerified: profile.subscriptionVerified,
       isPrivate: profile.isPrivate,
     );
 

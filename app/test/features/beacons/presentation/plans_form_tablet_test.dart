@@ -17,6 +17,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/plan_tips.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/moderation/domain/reports_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 
 import '../../../support/ui_tooltip_finder.dart';
@@ -358,6 +359,40 @@ void main() {
         expect(_inDialogPreview(find.text(kPlanPreviewUntitled)), findsOne);
       });
     });
+
+    // The organiser's snapshot keeps both tick bits (brand and subscriber).
+    for (final (brand, subscriber) in const [(false, true), (true, false)]) {
+      testWidgets('create: the organiser keeps verified=$brand and '
+          'subscriptionVerified=$subscriber', (tester) async {
+        final rig = PlansTabletRig();
+        await rig.pump(
+          tester,
+          location: AppRouter.planNewPath,
+          realForms: true,
+          viewer: identity.Profile(
+            userId: 'u-alice',
+            handle: 'alice',
+            displayName: 'Alice A',
+            verified: brand,
+            subscriptionVerified: subscriber,
+          ),
+        );
+        await _peek(tester, () async {
+          final organiser = tester
+              .widget<PlanPreview>(
+                find.descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(PlanPreview),
+                ),
+              )
+              .beacon
+              .organiser;
+          expect(organiser.handle, 'alice');
+          expect(organiser.verified, brand);
+          expect(organiser.subscriptionVerified, subscriber);
+        });
+      });
+    }
 
     testWidgets('edit: the text, the seats and the status follow, as the '
         'server would store them', (tester) async {

@@ -22,6 +22,7 @@ import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/post/conversation_row.dart';
 import '../../../shared/widgets/post/post_card.dart';
 import '../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/character_counter.dart';
 import '../../media/data/gif_source.dart';

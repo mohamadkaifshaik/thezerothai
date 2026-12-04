@@ -12,6 +12,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../beacons/data/beacons_repository.dart';
 import '../../../beacons/presentation/widgets/beacon_row.dart';
 import '../../../graph/data/graph_repository.dart';
@@ -180,6 +181,10 @@ class _PeerCardState extends State<_PeerCard> {
     final peer = widget.peer;
     final hasName = peer.displayName.isNotEmpty;
     final name = hasName ? peer.displayName : '@${peer.handle}';
+    final verified = verifiedKindOf(
+      brand: peer.verified,
+      subscriber: peer.subscriptionVerified,
+    );
     final cubit = _relationship;
     return AppSurface(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -191,12 +196,24 @@ class _PeerCardState extends State<_PeerCard> {
             child: AppAvatar(url: peer.avatarUrl, radius: AppSpacing.xl),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          // The name wraps first; the tick after it stays.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (verified != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                VerifiedBadge(kind: verified),
+              ],
+            ],
           ),
           if (hasName && peer.handle.isNotEmpty)
             Text(

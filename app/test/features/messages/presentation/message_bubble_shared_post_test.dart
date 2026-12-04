@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/messaging_fixtures.dart';
 import '../../../support/theme_harness.dart';
+import '../../../support/verified_ticks.dart';
 
 const _postId = '1234567890123456789';
 const _url = 'https://dzeroth.com/post/$_postId';
@@ -176,6 +177,35 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('dzeroth.com')), findsNothing);
       handle.dispose();
     });
+
+    // The bubble excludes the card's own label, so the tick the card draws
+    // is said here: once, right after the name.
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets('semantics: ${tickCaseName(brand, subscriber, kind)}', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        final card = _card();
+        withTick(card.author, brand: brand, subscriber: subscriber);
+        await pumpThemed(tester, bubble(_shared(card: card)));
+
+        expect(shownTick(tester), kind);
+        expect(
+          find.bySemanticsLabel(
+            kind == null
+                ? 'Sam Rivera shared a post, by Wren Writer, @writer, '
+                      'the original words, 5 minutes ago'
+                : 'Sam Rivera shared a post, by Wren Writer, ${kind.label}, '
+                      '@writer, the original words, 5 minutes ago',
+          ),
+          findsOneWidget,
+        );
+        if (kind == null) {
+          expect(find.bySemanticsLabel(RegExp('Verified')), findsNothing);
+        }
+        handle.dispose();
+      });
+    }
 
     testWidgets('semantics: own caption then the card', (tester) async {
       final handle = tester.ensureSemantics();

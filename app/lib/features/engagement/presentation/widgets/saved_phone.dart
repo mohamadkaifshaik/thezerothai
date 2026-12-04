@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 
 const _buttonShadow = BoxShadow(
   color: AppShadows.navy10,
@@ -260,6 +261,10 @@ class SavedPhoneRow extends StatelessWidget {
     final name = author.displayName.isEmpty
         ? author.handle
         : author.displayName;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final created = repost
         ? (post.embedded.hasCreatedAt() ? post.embedded.createdAt : null)
         : (post.hasCreatedAt() ? post.createdAt : null);
@@ -322,6 +327,16 @@ class SavedPhoneRow extends StatelessWidget {
                             text: name,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
+                          if (verified != null)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpacing.xs,
+                                ),
+                                child: VerifiedBadge(kind: verified),
+                              ),
+                            ),
                           if (metadata.isNotEmpty)
                             TextSpan(
                               text: ' $metadata',

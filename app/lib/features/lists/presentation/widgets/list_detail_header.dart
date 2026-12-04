@@ -8,6 +8,7 @@ import '../../../../shared/widgets/post/post_card.dart' show PostLinkPreview;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_rings.dart';
 import '../../../../shared/widgets/primitives/pin_to_home.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/lists_feature_flag.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import 'list_follow_button.dart';
@@ -144,6 +145,10 @@ class ListDetailHeader extends StatelessWidget {
     final ownerName = owner.displayName.isEmpty
         ? '@${owner.handle}'
         : owner.displayName;
+    final ownerTick = verifiedKindOf(
+      brand: owner.verified,
+      subscriber: owner.subscriptionVerified,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -176,7 +181,12 @@ class ListDetailHeader extends StatelessWidget {
         if (owner.userId.isNotEmpty)
           Semantics(
             button: true,
-            label: 'List by $ownerName, @${owner.handle}',
+            // The tick's own node is excluded with the rest: it is said here.
+            label: [
+              'List by $ownerName',
+              ?ownerTick?.label,
+              '@${owner.handle}',
+            ].join(', '),
             excludeSemantics: true,
             onTap: onOwner,
             child: InkWell(
@@ -199,6 +209,11 @@ class ListDetailHeader extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (ownerTick != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      // The hero is dark in every theme.
+                      VerifiedBadge(kind: ownerTick, onDark: true),
+                    ],
                     const SizedBox(width: AppSpacing.xs),
                     Flexible(
                       child: Text(

@@ -12,6 +12,7 @@ import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/post/embedded_post_card.dart';
 import '../../../../shared/widgets/primitives/browser_context_menu_guard.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/e2ee/encrypted_messaging.dart';
 import '../e2ee/encrypted_thread_items.dart';
@@ -695,6 +696,11 @@ String _sharedPostLabel(posts.EmbeddedPost post) {
       : author.displayName;
   return [
     'by $name',
+    // The card's tick is excluded with the rest of it: it is said here.
+    ?verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    )?.label,
     if (author.displayName.isNotEmpty) '@${author.handle}',
     if (post.text.isNotEmpty) post.text,
     if (post.media.isNotEmpty) 'with ${post.media.length} photos',

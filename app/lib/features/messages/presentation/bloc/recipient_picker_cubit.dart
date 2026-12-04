@@ -179,6 +179,7 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
         verified: profile.verified,
+        subscriptionVerified: profile.subscriptionVerified,
         isPrivate: profile.isPrivate,
       );
     } on AppException catch (error, stack) {

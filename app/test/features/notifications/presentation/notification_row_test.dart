@@ -3,7 +3,10 @@ import 'package:dzeroth/features/notifications/presentation/widgets/notification
 import 'package:dzeroth/shared/widgets/post/post_card.dart' show postCardGutter;
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
+    as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -293,5 +296,174 @@ void main() {
     await tester.pumpWidget(wrap(unread: true, textScale: 2));
 
     expect(tester.takeException(), isNull);
+  });
+
+  // The tick after the subject actor's name (only the first named actor of a
+  // grouped row): person for `subscriptionVerified`, brand for `verified`
+  // (brand wins), spoken once in the row's label.
+  group('the verified tick', () {
+    pb.Notification ticked({
+      bool brand = false,
+      bool subscriber = false,
+      int actorCount = 1,
+      String displayName = 'Alice',
+    }) {
+      final n = notif(
+        'n',
+        minutesAgo: 5,
+        actorCount: actorCount,
+        displayName: displayName,
+      );
+      n.actor
+        ..verified = brand
+        ..subscriptionVerified = subscriber;
+      return n;
+    }
+
+    Future<void> pumpRow(
+      WidgetTester tester,
+      pb.Notification n, {
+      double width = 360,
+      double textScale = 1,
+      VoidCallback? onTap,
+    }) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(width, 800),
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: NotificationRow(
+                  notification: n,
+                  unread: false,
+                  now: kNotifBase,
+                  onTap: onTap ?? () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// The sentence as drawn, the tick as `[tick]`.
+    String sentence(WidgetTester tester) {
+      final text = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(NotificationRow),
+          matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.maxLines == kNotificationTextLines,
+          ),
+        ),
+      );
+      final out = StringBuffer();
+      text.text.visitChildren((span) {
+        if (span is WidgetSpan) {
+          out.write('[tick]');
+        } else if (span is TextSpan) {
+          out.write(span.text ?? '');
+        }
+        return true;
+      });
+      return out.toString();
+    }
+
+    for (final (brand, subscriber, kind) in const [
+      (false, true, VerifiedKind.person),
+      (true, false, VerifiedKind.brand),
+      (true, true, VerifiedKind.brand),
+      (false, false, null),
+    ]) {
+      testWidgets('verified=$brand subscriptionVerified=$subscriber shows '
+          '${kind?.name ?? 'no tick'}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpRow(tester, ticked(brand: brand, subscriber: subscriber));
+        final badges = find.byType(VerifiedBadge);
+        expect(badges, kind == null ? findsNothing : findsOneWidget);
+        if (kind != null) {
+          expect(tester.widget<VerifiedBadge>(badges).kind, kind);
+        }
+        expect(
+          sentence(tester),
+          kind == null ? 'Alice followed you' : 'Alice[tick] followed you',
+        );
+        expect(
+          tester.getSemantics(find.byType(NotificationRow)).label,
+          kind == null
+              ? 'Alice followed you, 5 minutes ago'
+              : 'Alice, ${kind.label}, followed you, 5 minutes ago',
+        );
+        expect(
+          find.bySemanticsLabel(RegExp('Verified')),
+          kind == null ? findsNothing : findsOneWidget,
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final width in const [360.0, 1024.0]) {
+      testWidgets('at $width a grouped row ticks only the first named actor', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpRow(
+          tester,
+          ticked(subscriber: true, actorCount: 3),
+          width: width,
+        );
+        expect(find.byType(VerifiedBadge), findsOneWidget);
+        expect(sentence(tester), 'Alice[tick] and 2 others followed you');
+        expect(
+          tester.getSemantics(find.byType(NotificationRow)).label,
+          'Alice, Verified subscriber, and 2 others followed you, '
+          '5 minutes ago',
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final textScale in const [1.0, 2.0]) {
+      testWidgets('a long name with the tick at 320dp x$textScale: no '
+          'overflow, clamped', (tester) async {
+        await pumpRow(
+          tester,
+          ticked(
+            brand: true,
+            actorCount: 3,
+            displayName: List.filled(12, 'Verylongname').join(' '),
+          ),
+          width: 320,
+          textScale: textScale,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(VerifiedBadge), findsOneWidget);
+      });
+    }
+
+    testWidgets('a tap on the tick opens its sheet; elsewhere the row still '
+        'opens', (tester) async {
+      var taps = 0;
+      await pumpRow(tester, ticked(brand: true), onTap: () => taps++);
+
+      await tester.tap(find.byType(VerifiedBadge));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsOneWidget);
+      expect(taps, 0);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsNothing);
+
+      await tester.tap(find.byType(AppTileIcon));
+      expect(taps, 1);
+    });
   });
 }

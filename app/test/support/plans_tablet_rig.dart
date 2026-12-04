@@ -158,6 +158,9 @@ class PlansTabletRig {
     bool realForms = false,
     bool profile = true,
 
+    /// The caller's profile when [profile] is true (null: Alice A).
+    identity.Profile? viewer,
+
     /// Provided as the app's `ShareLinksScope` (null: no Share action).
     ShareLinks? shareLinks,
 
@@ -180,11 +183,12 @@ class PlansTabletRig {
       status: OnboardingStatus.ready,
       enabledFeatures: set,
       profile: profile
-          ? identity.Profile(
-              userId: 'u-alice',
-              handle: 'alice',
-              displayName: 'Alice A',
-            )
+          ? viewer ??
+                identity.Profile(
+                  userId: 'u-alice',
+                  handle: 'alice',
+                  displayName: 'Alice A',
+                )
           : null,
     );
     final onboarding = _MockOnboardingBloc();

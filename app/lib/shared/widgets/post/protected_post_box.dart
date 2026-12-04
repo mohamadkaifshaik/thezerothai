@@ -5,6 +5,7 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import '../primitives/app_avatar.dart';
+import '../user/verified_badge.dart';
 
 /// Whether [view] is a REPOST whose original the server withheld because its
 /// author protects their posts (`EMBED_VIEWER_STATE_PROTECTED`). Other viewers
@@ -117,10 +118,16 @@ class ProtectedPostBox extends StatelessWidget {
     final name = author.displayName.isEmpty
         ? '@${author.handle}'
         : author.displayName;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     return Semantics(
       container: true,
       label: [
         name,
+        // The tick's own node is excluded with the rest: it is said here.
+        ?verified?.label,
         if (author.handle.isNotEmpty) '@${author.handle}',
         message,
       ].join(', '),
@@ -155,6 +162,10 @@ class ProtectedPostBox extends StatelessWidget {
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
+                        if (verified != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          VerifiedBadge(kind: verified),
+                        ],
                         if (author.displayName.isNotEmpty &&
                             author.handle.isNotEmpty) ...[
                           const SizedBox(width: AppSpacing.xs),

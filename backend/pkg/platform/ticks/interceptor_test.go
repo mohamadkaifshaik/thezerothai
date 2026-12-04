@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -75,14 +76,27 @@ func standardTicks() *fakeLookup {
 	return &fakeLookup{ticks: map[string]Tick{"u-brand": TickBrand, "u-person": TickPerson}}
 }
 
-// run sends resp through the interceptor as the handler's answer.
+// capableReq is a request from an app build that understands ticks: it sends the capability header.
+func capableReq() *connect.Request[timelinev1.GetHomeTimelineRequest] {
+	req := connect.NewRequest(&timelinev1.GetHomeTimelineRequest{})
+	req.Header().Set(CapabilityHeader, "1")
+	return req
+}
+
+// run sends resp through the interceptor as the handler's answer to a capable request.
 func run[T any](t *testing.T, lookup Lookup, enabled func(context.Context) bool, log *slog.Logger, resp *T) (connect.AnyResponse, error) {
+	t.Helper()
+	return runReq(t, lookup, enabled, log, resp, capableReq())
+}
+
+// runReq is run with the request given.
+func runReq[T any](t *testing.T, lookup Lookup, enabled func(context.Context) bool, log *slog.Logger, resp *T, req connect.AnyRequest) (connect.AnyResponse, error) {
 	t.Helper()
 	ic := NewInterceptor(lookup, enabled, log)
 	next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return connect.NewResponse(resp), nil
 	}
-	return ic(next)(context.Background(), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+	return ic(next)(context.Background(), req)
 }
 
 func author(uid string, brand, person bool) *commonv1.AuthorSnapshot {
@@ -225,6 +239,82 @@ func TestFlagOffClearsBothFieldsAndDoesNoLookup(t *testing.T) {
 	}
 }
 
+// An app build that does not send the capability header draws ticks in the wrong colours, so its requests are served
+// exactly as with the flag off: both fields false everywhere (stale stored values included), no lookup, no log, and
+// the flag is not even read.
+func TestRequestWithoutTheCapabilityHeaderGetsNoTicksAndNoLookup(t *testing.T) {
+	lk := standardTicks()
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	flagReads := 0
+	enabled := func(context.Context) bool { flagReads++; return true }
+
+	resp := homeTimeline()
+	resp.Posts[0].Post.Author.Verified = true // a stale frozen copy
+	resp.Posts[0].Post.Embedded = &postsv1.EmbeddedPost{Author: author("u-brand", true, true)}
+	if _, err := runReq(t, lk, enabled, log, resp, connect.NewRequest(&timelinev1.GetHomeTimelineRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	for _, pv := range resp.GetPosts() {
+		wantAuthor(t, "post", pv.GetPost().GetAuthor(), false, false)
+		if e := pv.GetPost().GetEmbedded(); e != nil {
+			wantAuthor(t, "embedded", e.GetAuthor(), false, false)
+		}
+	}
+
+	prof := &identityv1.GetMeResponse{Profile: &identityv1.Profile{UserId: "u-brand", Verified: true, SubscriptionVerified: true}}
+	if _, err := runReq(t, lk, enabled, log, prof, connect.NewRequest(&identityv1.GetMeRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if prof.GetProfile().GetVerified() || prof.GetProfile().GetSubscriptionVerified() {
+		t.Errorf("profile ticks not cleared without the capability header: %v", prof.GetProfile())
+	}
+
+	if n := lk.callCount(); n != 0 {
+		t.Errorf("lookup calls = %d, want 0", n)
+	}
+	if flagReads != 0 {
+		t.Errorf("flag read %d times, want 0 (the header is checked first)", flagReads)
+	}
+	if out := buf.String(); out != "" {
+		t.Errorf("log = %q, want nothing", out)
+	}
+}
+
+// Only exactly "1" is capable; any other value is treated like no header at all.
+func TestCapabilityValueOtherThanOneIsNotCapable(t *testing.T) {
+	for _, v := range []string{"2", "", " 1", "1 ", "true", "01"} {
+		h := http.Header{}
+		h.Set(CapabilityHeader, v)
+		if Capable(h) {
+			t.Errorf("Capable(%q) = true, want false", v)
+		}
+
+		lk := standardTicks()
+		resp := homeTimeline()
+		req := connect.NewRequest(&timelinev1.GetHomeTimelineRequest{})
+		req.Header()[CapabilityHeader] = []string{v} // raw, so Set cannot trim or drop it
+		if _, err := runReq(t, lk, on, nil, resp, req); err != nil {
+			t.Fatal(err)
+		}
+		if n := lk.callCount(); n != 0 {
+			t.Errorf("value %q: lookup calls = %d, want 0", v, n)
+		}
+		for _, pv := range resp.GetPosts() {
+			wantAuthor(t, fmt.Sprintf("value %q", v), pv.GetPost().GetAuthor(), false, false)
+		}
+	}
+	if Capable(nil) || Capable(http.Header{}) {
+		t.Error("an absent header is capable, want not")
+	}
+	// The app sends the header name in lowercase; Go canonicalises it.
+	h := http.Header{}
+	h.Set("x-dz-ticks", "1")
+	if !Capable(h) {
+		t.Error(`Capable(x-dz-ticks: 1) = false, want true`)
+	}
+}
+
 func TestLookupErrorServesTheResponseWithNoTicks(t *testing.T) {
 	lk := standardTicks()
 	// A lookup error may quote a document path; the log must still carry no user id.
@@ -267,7 +357,7 @@ func TestCancelledRequestLookupErrorIsNotLogged(t *testing.T) {
 	next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return connect.NewResponse(resp), nil
 	}
-	got, err := NewInterceptor(lk, on, log)(next)(ctx, connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+	got, err := NewInterceptor(lk, on, log)(next)(ctx, capableReq())
 	if err != nil {
 		t.Fatalf("err = %v, want the response served", err)
 	}
@@ -317,7 +407,7 @@ func TestSlowLookupIsBoundedAndServedWithoutTicks(t *testing.T) {
 	done := make(chan result, 1)
 	start := time.Now()
 	go func() {
-		got, err := ic(next)(context.Background(), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+		got, err := ic(next)(context.Background(), capableReq())
 		done <- result{got, err}
 	}()
 	var r result
@@ -438,7 +528,7 @@ func TestErrorResponsePassesThroughUntouched(t *testing.T) {
 	next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 		return connect.NewResponse(resp), handlerErr
 	}
-	_, err := ic(next)(context.Background(), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+	_, err := ic(next)(context.Background(), capableReq())
 	if err != handlerErr {
 		t.Errorf("err = %v, want the handler's", err)
 	}
@@ -462,7 +552,7 @@ func TestConcurrentResponsesAreSafe(t *testing.T) {
 			next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 				return connect.NewResponse(resp), nil
 			}
-			if _, err := ic(next)(context.Background(), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{})); err != nil {
+			if _, err := ic(next)(context.Background(), capableReq()); err != nil {
 				t.Error(err)
 				return
 			}

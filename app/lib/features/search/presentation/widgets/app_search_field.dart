@@ -11,6 +11,7 @@ import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/telemetry/usage_reporter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/recent_searches_store.dart';
@@ -601,6 +602,13 @@ class _Panel extends StatelessWidget {
     final bold = theme.textTheme.bodyLarge?.copyWith(
       fontWeight: FontWeight.w700,
     );
+    final person = e.person?.user;
+    final verified = person == null
+        ? null
+        : verifiedKindOf(
+            brand: person.verified,
+            subscriber: person.subscriptionVerified,
+          );
     final (String label, Widget lead, Widget body) = switch (e.kind) {
       _Kind.submit => (
         'Search for ${e.value}',
@@ -644,7 +652,12 @@ class _Panel extends StatelessWidget {
         ),
       ),
       _Kind.person => (
-        '${e.person!.user.displayName}, @${e.person!.user.handle}',
+        // The row's one label: the tick's own node is excluded with the rest.
+        [
+          e.person!.user.displayName,
+          ?verified?.label,
+          '@${e.person!.user.handle}',
+        ].join(', '),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: ExcludeSemantics(
@@ -654,11 +667,22 @@ class _Panel extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              e.person!.user.displayName,
-              style: bold,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            // The name gives way first; the tick after it stays.
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    e.person!.user.displayName,
+                    style: bold,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (verified != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  VerifiedBadge(kind: verified),
+                ],
+              ],
             ),
             Text(
               '@${e.person!.user.handle}',

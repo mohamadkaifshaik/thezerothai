@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_chip.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/beacon_labels.dart';
 import '../beacon_icons.dart';
 import 'area_label.dart';
@@ -62,6 +63,10 @@ class PlanSummary extends StatelessWidget {
     final b = beacon;
     final untitled = b.title.isEmpty && titlePlaceholder != null;
     final noVenue = b.venue.isEmpty && venuePlaceholder != null;
+    final organiserTick = verifiedKindOf(
+      brand: b.organiser.verified,
+      subscriber: b.organiser.subscriptionVerified,
+    );
     final open = b.status == pb.BeaconStatus.BEACON_STATUS_OPEN;
     final title = theme.textTheme.displaySmall?.copyWith(
       color: untitled ? AppPalette.mutedOnDark : AppPalette.pearl,
@@ -211,11 +216,23 @@ class PlanSummary extends StatelessWidget {
                                   color: muted,
                                 ),
                               ),
-                              Text(
-                                b.organiser.displayName.isEmpty
-                                    ? b.organiser.handle
-                                    : b.organiser.displayName,
-                                style: theme.textTheme.titleSmall,
+                              // The name wraps first; the tick after it
+                              // stays.
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      b.organiser.displayName.isEmpty
+                                          ? b.organiser.handle
+                                          : b.organiser.displayName,
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                  ),
+                                  if (organiserTick != null) ...[
+                                    const SizedBox(width: AppSpacing.xs),
+                                    VerifiedBadge(kind: organiserTick),
+                                  ],
+                                ],
                               ),
                               Text(
                                 '@${b.organiser.handle}',

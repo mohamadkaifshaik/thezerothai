@@ -7,6 +7,7 @@ import '../../../features/posts/domain/post_text_parser.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../format/relative_time.dart';
 import '../primitives/app_avatar.dart';
+import '../user/verified_badge.dart';
 import 'poll_card.dart';
 import 'post_card_link_preview.dart';
 import 'post_media.dart';
@@ -82,6 +83,10 @@ class EmbeddedPostCard extends StatelessWidget {
     final name = author.displayName.isEmpty
         ? '@${author.handle}'
         : author.displayName;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final reference = now ?? DateTime.now();
     final created = embedded.hasCreatedAt()
         ? embedded.createdAt.toDateTime()
@@ -115,6 +120,10 @@ class EmbeddedPostCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
+                if (verified != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  VerifiedBadge(kind: verified),
+                ],
                 const SizedBox(width: AppSpacing.xs),
                 Flexible(
                   child: Text(
@@ -176,6 +185,8 @@ class EmbeddedPostCard extends StatelessWidget {
       button: onTap != null,
       label: [
         'Quoted post by $name',
+        // The tick's own node is excluded with the rest: it is said here.
+        ?verified?.label,
         '@${author.handle}',
         if (spoken.isNotEmpty) spoken,
         if (embedded.text.isNotEmpty) embedded.text,

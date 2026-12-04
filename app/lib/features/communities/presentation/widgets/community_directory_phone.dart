@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../domain/community_role.dart';
 import 'community_member_actions.dart';
@@ -177,6 +178,10 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
     final name = user.displayName.isEmpty
         ? '@${user.handle}'
         : user.displayName;
+    final verified = verifiedKindOf(
+      brand: user.verified,
+      subscriber: user.subscriptionVerified,
+    );
     final primary = actions.isEmpty ? null : actions.last;
     final label = switch (primary) {
       CommunityMemberAction.ban => 'Ban',
@@ -261,16 +266,29 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                 spacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontSize: 15,
-                      height: 18 / 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0,
-                    ),
+                  // One Wrap child: the name gives way first and the tick
+                  // stays on its line; the lock and chip wrap as before.
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            height: 18 / 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ),
+                      if (verified != null) ...[
+                        const SizedBox(width: 4),
+                        VerifiedBadge(kind: verified),
+                      ],
+                    ],
                   ),
                   if (user.isPrivate) const ProtectedBadge(),
                   if (role == CommunityRole.banned)

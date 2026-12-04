@@ -338,6 +338,15 @@ class _ReplyTargetPost extends StatelessWidget {
     final time = created == null
         ? ''
         : formatRelativeTime(created, DateTime.now());
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
+    final meta = [
+      if (author.handle.isNotEmpty && author.displayName.isNotEmpty)
+        ' @${author.handle}',
+      if (time.isNotEmpty) ' · $time',
+    ].join();
     final base = AppTextStyles.dzBody(theme)
         .copyWith(fontSize: AppReplyPage.metaSize, letterSpacing: 0);
     return IntrinsicHeight(
@@ -375,30 +384,38 @@ class _ReplyTargetPost extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: name,
-                          style: TextStyle(
+                  // The name and the handle and time share the width
+                  // (PostCard's author line): each ellipsizes within its
+                  // half, and the tick after the name always stays.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: base.copyWith(
                             color: ink,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        TextSpan(
-                          text: [
-                            if (author.handle.isNotEmpty &&
-                                author.displayName.isNotEmpty)
-                              ' @${author.handle}',
-                            if (time.isNotEmpty) ' · $time',
-                          ].join(),
-                          style: TextStyle(color: muted),
-                        ),
+                      ),
+                      if (verified != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        VerifiedBadge(kind: verified),
                       ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: base,
+                      if (meta.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: base.copyWith(color: muted),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text.rich(

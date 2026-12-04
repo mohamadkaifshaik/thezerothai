@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_notice_banner.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/beacon_labels.dart';
 import '../../domain/beacon_text_rules.dart';
 import '../../domain/beacons_feature_flag.dart';
@@ -52,6 +53,10 @@ class PlanDetailPhone extends StatelessWidget {
     final theme = Theme.of(context);
     final organiser = beacon.organiser;
     final name = planOrganiserName(beacon);
+    final verified = verifiedKindOf(
+      brand: organiser.verified,
+      subscriber: organiser.subscriptionVerified,
+    );
     final border = Border.all(color: planDetailDivider(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +86,18 @@ class PlanDetailPhone extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: _valueStyle(theme)),
+                        // The name wraps first; the tick after it stays.
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(name, style: _valueStyle(theme)),
+                            ),
+                            if (verified != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              VerifiedBadge(kind: verified),
+                            ],
+                          ],
+                        ),
                         Text('Organiser', style: _metaStyle(theme)),
                       ],
                     ),

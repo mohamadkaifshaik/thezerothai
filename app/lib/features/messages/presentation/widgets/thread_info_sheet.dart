@@ -5,6 +5,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/app_side_sheet.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../e2ee/encryption_copy.dart';
 
 /// The name of the chat info sheet, and the tooltip of the button opening
@@ -124,6 +125,10 @@ class _ProfileCard extends StatelessWidget {
     final theme = Theme.of(context);
     final hasName = peer.displayName.isNotEmpty;
     final name = hasName ? peer.displayName : '@${peer.handle}';
+    final verified = verifiedKindOf(
+      brand: peer.verified,
+      subscriber: peer.subscriptionVerified,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -138,12 +143,24 @@ class _ProfileCard extends StatelessWidget {
             child: AppAvatar(url: peer.avatarUrl, radius: AppSpacing.xl),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          // The name wraps first; the tick after it stays.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (verified != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                VerifiedBadge(kind: verified),
+              ],
+            ],
           ),
           if (hasName && peer.handle.isNotEmpty)
             Text(

@@ -22,7 +22,8 @@ type ticksFlags interface {
 
 // ticksInterceptor fills the ticks of every account in a response from lookup while verified_ticks is on for the
 // caller: the verified uid authn.IDTokenInterceptor put on the context, or the empty uid for an unauthenticated call,
-// exactly as the handlers evaluate their flags. Off, it clears both fields and reads nothing.
+// exactly as the handlers evaluate their flags. Off, or for a request without ticks.CapabilityHeader (an app build that
+// draws ticks in the wrong colours), it clears both fields and reads nothing.
 func ticksInterceptor(fl ticksFlags, lookup ticks.Lookup, log *slog.Logger) connect.Interceptor {
 	return ticks.NewInterceptor(lookup, func(ctx context.Context) bool {
 		uid, _ := authn.UIDFromContext(ctx)

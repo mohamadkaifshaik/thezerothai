@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 
 /// One participant (R12, the designs' PlanPeople): a 44 dp avatar, name,
 /// @handle and, on a request row for the organiser, the note. The text area
@@ -55,7 +56,17 @@ class ParticipantRow extends StatelessWidget {
     final title = rosterRole == 'Organiser' ? '$name (you)' : name;
     final detail = rosterRole ?? '@${u.handle}';
     final note = showNote ? participant.note : '';
-    final spoken = [title, detail, if (note.isNotEmpty) note].join(', ');
+    final verified = verifiedKindOf(
+      brand: u.verified,
+      subscriber: u.subscriptionVerified,
+    );
+    // The tick's own node is excluded with the rest: it is said here.
+    final spoken = [
+      title,
+      ?verified?.label,
+      detail,
+      if (note.isNotEmpty) note,
+    ].join(', ');
     final row = Row(
       children: [
         Expanded(
@@ -107,19 +118,31 @@ class ParticipantRow extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: phoneStyle
-                                  ? TextStyle(
-                                      fontFamily: AppFonts.body,
-                                      fontSize: 15,
-                                      height: 18 / 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: theme.colorScheme.onSurface,
-                                    )
-                                  : theme.textTheme.titleSmall,
+                            // The name gives way first; the tick after it
+                            // stays.
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: phoneStyle
+                                        ? TextStyle(
+                                            fontFamily: AppFonts.body,
+                                            fontSize: 15,
+                                            height: 18 / 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: theme.colorScheme.onSurface,
+                                          )
+                                        : theme.textTheme.titleSmall,
+                                  ),
+                                ),
+                                if (verified != null) ...[
+                                  const SizedBox(width: AppSpacing.xs),
+                                  VerifiedBadge(kind: verified),
+                                ],
+                              ],
                             ),
                             Text(
                               detail,

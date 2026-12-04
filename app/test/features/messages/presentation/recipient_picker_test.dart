@@ -33,6 +33,7 @@ import '../../../support/fake_people_source.dart';
 import '../../../support/fake_send_repository.dart';
 import '../../../support/messaging_fixtures.dart';
 import '../../../support/thread_test_support.dart';
+import '../../../support/verified_ticks.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -237,6 +238,34 @@ void main() {
 
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
     });
+  });
+
+  // The row excludes the UserListRow's own semantics, so the tick it draws
+  // is said in the row's label: once, right after the name.
+  group('a row speaks its tick', () {
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+        final handle = tester.ensureSemantics();
+        final ada = person(1, handle: 'ada_l', name: 'Ada Lovelace');
+        withTick(ada.user, brand: brand, subscriber: subscriber);
+        final rig = _Rig(source: FakePeopleSource(people: [ada]));
+        await rig.open(tester);
+
+        expect(shownTick(tester), kind);
+        expect(
+          find.bySemanticsLabel(
+            kind == null
+                ? 'Message Ada Lovelace, @ada_l'
+                : 'Message Ada Lovelace, ${kind.label}, @ada_l',
+          ),
+          findsOneWidget,
+        );
+        if (kind == null) {
+          expect(find.bySemanticsLabel(RegExp('Verified')), findsNothing);
+        }
+        handle.dispose();
+      });
+    }
   });
 
   group('typing without search', () {
@@ -618,6 +647,39 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(source.calls, 1, reason: 'no second call after the limit');
     });
+
+    // A draft DM to a subscriber or a brand opened from "Message @handle"
+    // shows their tick in the thread header.
+    for (final (brand, subscriber) in const [
+      (false, true),
+      (true, false),
+      (false, false),
+    ]) {
+      test('resolveHandle keeps verified=$brand and '
+          'subscriptionVerified=$subscriber', () async {
+        final identityRepo = _MockIdentity();
+        when(() => identityRepo.getProfile(handle: 'zed_9')).thenAnswer(
+          (_) async => identity.Profile(
+            userId: 'u-zed',
+            handle: 'zed_9',
+            displayName: 'Zed',
+            verified: brand,
+            subscriptionVerified: subscriber,
+          ),
+        );
+        final cubit = RecipientPickerCubit(
+          source: FakePeopleSource(),
+          identityRepository: identityRepo,
+          searchEnabled: false,
+          ownUserId: _me,
+        );
+        addTearDown(cubit.close);
+        final peer = await cubit.resolveHandle('zed_9');
+        expect(peer, isNotNull);
+        expect(peer!.verified, brand);
+        expect(peer.subscriptionVerified, subscriber);
+      });
+    }
   });
 }
 

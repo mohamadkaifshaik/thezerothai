@@ -31,6 +31,12 @@ final _levelDefinition = RegExp(
 /// A string literal of the header name.
 final _headerLiteral = RegExp('[\'"]x-dz-client[\'"]', caseSensitive: false);
 
+/// A string literal of the ticks capability header name.
+final _ticksHeaderLiteral = RegExp(
+  '[\'"]x-dz-ticks[\'"]',
+  caseSensitive: false,
+);
+
 String _code(String source) => source
     .split('\n')
     .map((line) {
@@ -57,6 +63,13 @@ Map<String, int> headerLiterals(Map<String, String> sources) => {
   for (final e in sources.entries)
     if (_headerLiteral.allMatches(_code(e.value)).isNotEmpty)
       e.key: _headerLiteral.allMatches(_code(e.value)).length,
+};
+
+/// Files (by path) that spell the ticks header name, from [sources].
+Map<String, int> ticksHeaderLiterals(Map<String, String> sources) => {
+  for (final e in sources.entries)
+    if (_ticksHeaderLiteral.allMatches(_code(e.value)).isNotEmpty)
+      e.key: _ticksHeaderLiteral.allMatches(_code(e.value)).length,
 };
 
 /// A construction of a Connect transport (`Transport(` not preceded by a word
@@ -107,6 +120,12 @@ void main() {
 
   test('the header name is spelled once, in app_build.dart', () {
     expect(headerLiterals(_libSources()), {_appBuild: 1});
+  });
+
+  test('the ticks header name is spelled once, in app_build.dart', () {
+    // A second spelling could drift from the one the interceptor sends, and
+    // the server would then serve this build no ticks.
+    expect(ticksHeaderLiterals(_libSources()), {_appBuild: 1});
   });
 
   test('a Connect Transport is constructed only in api_client.dart', () {
@@ -179,6 +198,14 @@ void main() {
         'lib/other.dart': 'h.set("x-dz-client", ["9"]);',
       };
       expect(headerLiterals(sources), {_appBuild: 1, 'lib/other.dart': 1});
+    });
+
+    test('reports a second spelling of the ticks header name', () {
+      final sources = {
+        _appBuild: "const kTicksHeader = 'x-dz-ticks';",
+        'lib/other.dart': 'h.set("X-Dz-Ticks", ["1"]);',
+      };
+      expect(ticksHeaderLiterals(sources), {_appBuild: 1, 'lib/other.dart': 1});
     });
 
     test('reports a second transport construction', () {
