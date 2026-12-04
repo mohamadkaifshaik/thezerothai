@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -280,6 +282,68 @@ func TestCancelledRequestLookupErrorIsNotLogged(t *testing.T) {
 	}
 	if out := buf.String(); out != "" {
 		t.Errorf("log = %q, want nothing for a cancelled request", out)
+	}
+}
+
+// blockingLookup answers only when its ctx is done (or the test ends), like a Firestore read that hangs.
+type blockingLookup struct{ release chan struct{} }
+
+func (b blockingLookup) TicksFor(ctx context.Context, uids []string) (map[string]Tick, error) {
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("users/%s: %w", uids[0], ctx.Err())
+	case <-b.release:
+		return nil, errors.New("released by the test")
+	}
+}
+
+// A slow lookup is cut off by the interceptor's own time limit: the response is served on time without ticks, and
+// because the request itself was not cancelled, the timeout is one warning.
+func TestSlowLookupIsBoundedAndServedWithoutTicks(t *testing.T) {
+	lk := blockingLookup{release: make(chan struct{})}
+	t.Cleanup(func() { close(lk.release) })
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	resp := homeTimeline()
+	resp.Posts[1].Post.Author.SubscriptionVerified = true
+	next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
+		return connect.NewResponse(resp), nil
+	}
+	ic := newInterceptor(lk, on, log, 20*time.Millisecond)
+	type result struct {
+		resp connect.AnyResponse
+		err  error
+	}
+	done := make(chan result, 1)
+	start := time.Now()
+	go func() {
+		got, err := ic(next)(context.Background(), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+		done <- result{got, err}
+	}()
+	var r result
+	select {
+	case r = <-done:
+	case <-time.After(time.Second):
+		t.Fatal("interceptor still waiting on the lookup after 1 s")
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Errorf("served after %v, want well under 1 s", elapsed)
+	}
+	if r.err != nil {
+		t.Fatalf("err = %v, want the response served", r.err)
+	}
+	if r.resp == nil || r.resp.Any() != proto.Message(resp) {
+		t.Fatalf("response = %v, want the handler's", r.resp)
+	}
+	for _, pv := range resp.GetPosts() {
+		wantAuthor(t, "post", pv.GetPost().GetAuthor(), false, false)
+	}
+	out := buf.String()
+	if c := strings.Count(out, "\n"); c != 1 || !strings.Contains(out, "level=WARN") {
+		t.Errorf("log = %q, want exactly one warning", out)
+	}
+	if strings.Contains(out, "u-") {
+		t.Errorf("log = %q carries user ids", out)
 	}
 }
 

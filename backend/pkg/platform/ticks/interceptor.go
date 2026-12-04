@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -23,11 +24,22 @@ type Lookup interface {
 //
 //   - enabled says whether ticks are on for the caller (read from ctx). Off (or nil, or a nil lookup) sets both fields
 //     false on every account and reads nothing, which also clears any stale stored verified.
-//   - A lookup error serves the response with both fields false everywhere and logs one warning at log (nil means
-//     slog.Default()), or none when the request's context is already done; the RPC never fails for ticks.
+//   - The lookup gets at most lookupTimeout of its own, so a slow store delays a response by that much at most.
+//   - A lookup error (that timeout included) serves the response with both fields false everywhere and logs one
+//     warning at log (nil means slog.Default()), or none when the request's context is already done; the RPC never
+//     fails for ticks.
 //   - A response type that cannot hold an account is not walked (reachability is cached per message type), an error
 //     response passes through untouched, and streaming handlers are not intercepted.
 func NewInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog.Logger) connect.UnaryInterceptorFunc {
+	return newInterceptor(lookup, enabled, log, lookupTimeout)
+}
+
+// lookupTimeout bounds one response's tick lookup. It runs after the handler has finished, and lookup failures are
+// not cached, so without it a slow Firestore would add its whole latency to every response that carries an account.
+const lookupTimeout = 400 * time.Millisecond
+
+// newInterceptor is NewInterceptor with the lookup's time limit as a parameter, so tests can make it short.
+func newInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog.Logger, timeout time.Duration) connect.UnaryInterceptorFunc {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -47,7 +59,7 @@ func NewInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog
 				return resp, nil
 			}
 			on := lookup != nil && enabled != nil && enabled(ctx)
-			w.fill(ctx, m, on, lookup, log, req.Spec().Procedure)
+			w.fill(ctx, m, on, lookup, timeout, log, req.Spec().Procedure)
 			return resp, nil
 		}
 	}
@@ -59,8 +71,9 @@ type target struct {
 	f tickFields
 }
 
-// fill sets the ticks of every target within m: from lookup when on, otherwise (or on a lookup error) none.
-func (w *walker) fill(ctx context.Context, m protoreflect.Message, on bool, lookup Lookup, log *slog.Logger, procedure string) {
+// fill sets the ticks of every target within m: from lookup (given at most timeout) when on, otherwise (or on a
+// lookup error) none.
+func (w *walker) fill(ctx context.Context, m protoreflect.Message, on bool, lookup Lookup, timeout time.Duration, log *slog.Logger, procedure string) {
 	found := w.collect(m, nil)
 	if len(found) == 0 {
 		return
@@ -86,9 +99,13 @@ func (w *walker) fill(ctx context.Context, m protoreflect.Message, on bool, look
 			}
 		}
 		if len(ids) > 0 {
+			lctx, cancel := context.WithTimeout(ctx, timeout)
 			var err error
-			if got, err = lookup.TicksFor(ctx, ids); err != nil {
-				// A cancelled or timed-out request is the caller going away, not a failing lookup: no warning.
+			got, err = lookup.TicksFor(lctx, ids)
+			cancel()
+			if err != nil {
+				// A cancelled or timed-out request is the caller going away, not a failing lookup: no warning. The
+				// request's ctx is checked, not lctx, so the lookup running out of its own time is still a warning.
 				if ctx.Err() == nil {
 					log.WarnContext(ctx, "ticks: lookup failed; serving the response without ticks",
 						"procedure", procedure, "err", redact(err, ids))
