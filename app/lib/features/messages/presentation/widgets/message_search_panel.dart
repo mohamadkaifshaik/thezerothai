@@ -9,6 +9,7 @@ import '../../../../core/widgets/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/messaging_repository.dart';
@@ -386,6 +387,10 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     final name = peer.displayName.isEmpty
         ? '@${peer.handle}'
         : peer.displayName;
+    final verified = verifiedKindOf(
+      brand: peer.verified,
+      subscriber: peer.subscriptionVerified,
+    );
     final open = widget.onOpenConversation;
     return Semantics(
       header: true,
@@ -404,12 +409,23 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
               children: [
                 AppAvatar(url: peer.avatarUrl, radius: 14, name: name),
                 const SizedBox(width: AppSpacing.sm),
+                // The name gives way first; the tick after it stays.
                 Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      if (verified != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        VerifiedBadge(kind: verified),
+                      ],
+                    ],
                   ),
                 ),
               ],

@@ -134,6 +134,12 @@ class _PhoneRequestRow extends StatelessWidget {
         : user.displayName.isEmpty
         ? '@${user.handle}'
         : user.displayName;
+    final verified = gone
+        ? null
+        : verifiedKindOf(
+            brand: user.verified,
+            subscriber: user.subscriptionVerified,
+          );
     final bio = item.bio.trim();
     final subtitle = bio.isEmpty ? '@${user.handle}' : '@${user.handle} · $bio';
     final avatar = AppAvatar(
@@ -166,6 +172,11 @@ class _PhoneRequestRow extends StatelessWidget {
                 ),
               ),
             ),
+            // The name gives way first; the tick and the lock stay.
+            if (verified != null) ...[
+              const SizedBox(width: 4),
+              VerifiedBadge(kind: verified),
+            ],
             if (user.isPrivate && !gone) ...[
               const SizedBox(width: 4),
               const ProtectedBadge(),

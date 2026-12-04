@@ -12,6 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/user/protected_badge.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -23,6 +24,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../support/geometry.dart';
 import '../../../support/suggestions_fixtures.dart' show suggestedUser;
 import '../../../support/theme_harness.dart';
+import '../../../support/verified_ticks.dart';
 
 Finder answer(String label) => find.byWidgetPredicate(
   (widget) =>
@@ -653,5 +655,45 @@ void main() {
       final avatar = tester.getRect(find.byType(AppAvatar));
       expect(row.right - avatar.right, 16);
     });
+  });
+
+  // The phone row: the tick after the name, before the lock.
+  group('the verified tick', () {
+    graph.UserListItem ticked({
+      bool brand = false,
+      bool subscriber = false,
+      bool isPrivate = false,
+      String? name,
+    }) {
+      final item = request(1, isPrivate: isPrivate, name: name);
+      withTick(item.user, brand: brand, subscriber: subscriber);
+      return item;
+    }
+
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+        stubList([
+          page([ticked(brand: brand, subscriber: subscriber)]),
+        ]);
+        await open(tester);
+        expect(shownTick(tester), kind);
+      });
+    }
+
+    forEachThemeAndWidth('a long name with the tick and the lock: the name '
+        'gives way, both badges stay', (tester, env) async {
+      const long =
+          'A very long display name that would fill the whole row and more';
+      stubList([
+        page([ticked(isPrivate: true, name: long, subscriber: true)]),
+      ]);
+      await open(tester, env: env);
+      expectNoOverflow(tester);
+      if (env.size.width >= AppBreakpoints.mobile) return;
+      expectTickAfterName(tester, find.text(long), env.size.width);
+      final tick = tester.getRect(find.byType(VerifiedBadge));
+      final lock = tester.getRect(find.byType(ProtectedBadge));
+      expect(tick.right, lessThanOrEqualTo(lock.left));
+    }, textScales: kMatrixTextScalesLarge);
   });
 }

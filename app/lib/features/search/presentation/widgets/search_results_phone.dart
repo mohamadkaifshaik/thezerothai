@@ -13,6 +13,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/post_card.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/search_query.dart';
 import '../../domain/search_results_tab.dart';
 import '../../domain/search_routes.dart';
@@ -189,17 +190,7 @@ class SearchResultsPhonePeople extends StatelessWidget {
                               diameter: 48,
                               fontSize: 16,
                             ),
-                            Text(
-                              item.user.displayName.isEmpty
-                                  ? '@${item.user.handle}'
-                                  : item.user.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.dzButtonS(theme).copyWith(
-                                color: light ? AppPostDetail.inkLight : null,
-                                height: 17 / 14,
-                              ),
-                            ),
+                            _cardName(theme, light, item),
                             Text(
                               '@${item.user.handle}',
                               maxLines: 1,
@@ -216,6 +207,39 @@ class SearchResultsPhonePeople extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  /// The card's name, then the verified tick; the name gives way first.
+  static Widget _cardName(
+    ThemeData theme,
+    bool light,
+    graph.UserListItem item,
+  ) {
+    final user = item.user;
+    final verified = verifiedKindOf(
+      brand: user.verified,
+      subscriber: user.subscriptionVerified,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            user.displayName.isEmpty ? '@${user.handle}' : user.displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.dzButtonS(theme).copyWith(
+              color: light ? AppPostDetail.inkLight : null,
+              height: 17 / 14,
+            ),
+          ),
+        ),
+        if (verified != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          VerifiedBadge(kind: verified),
+        ],
       ],
     );
   }
@@ -244,6 +268,10 @@ class SearchResultsPhonePost extends StatelessWidget {
     final author = post.author;
     final handle = '@${author.handle}';
     final name = author.displayName.isEmpty ? handle : author.displayName;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final created = post.hasCreatedAt() ? post.createdAt.toDateTime() : null;
     final now = DateTime.now();
     final metadata = TextSpan(
@@ -292,6 +320,16 @@ class SearchResultsPhonePost extends StatelessWidget {
                             text: name,
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
+                          if (verified != null)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpacing.xs,
+                                ),
+                                child: VerifiedBadge(kind: verified),
+                              ),
+                            ),
                           metadata,
                         ],
                       ),

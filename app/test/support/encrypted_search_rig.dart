@@ -41,6 +41,7 @@ class EncryptedSearchRig {
     FakeEncryptedMessaging? port,
     this.conversations = const [],
     this.messages = const {},
+    this.openConversations = false,
   }) : port = port ?? FakeEncryptedMessaging(),
        device = FakeEncryptionDevice(
          status: vaultStatus,
@@ -81,11 +82,18 @@ class EncryptedSearchRig {
   final List<pb.Conversation> conversations;
   final Map<String, List<pb.Message>> messages;
 
+  /// The panel's group headers open their conversation (into
+  /// [openedConversations]); false leaves them inert, as before.
+  final bool openConversations;
+
   /// Every error handed to the unexpected-error reporter.
   final List<Object> reported = [];
 
   /// Every hit the panel opened.
   final List<MessageSearchHit> opened = [];
+
+  /// Every conversation a group header opened.
+  final List<String> openedConversations = [];
 
   late bool _flagOn = flag == E2eeFlag.on;
   final StreamController<OnboardingState> _flagChanges =
@@ -145,6 +153,9 @@ class EncryptedSearchRig {
                     debounce: Duration.zero,
                     onClose: () {},
                     onOpenHit: opened.add,
+                    onOpenConversation: openConversations
+                        ? openedConversations.add
+                        : null,
                   ),
                 ),
               ),

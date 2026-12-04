@@ -15,6 +15,7 @@ import 'package:dzeroth/features/posts/presentation/reply_composer_screen.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +24,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../support/media_fixtures.dart';
 import '../../../support/posts_fixtures.dart';
+import '../../../support/verified_ticks.dart';
 
 class _Posts extends Mock implements PostsRepository {}
 
@@ -167,6 +169,42 @@ void main() {
       ),
     );
     expect(text.maxLines, AppReplyPage.targetMaxLines);
+  });
+
+  // The answered post's author: the tick after the name, before the handle
+  // and time; a long name gives way, the tick stays.
+  group('the verified tick', () {
+    void stubParent({
+      String name = 'Hana',
+      bool brand = false,
+      bool subscriber = false,
+    }) {
+      final view = postView(1, text: 'Ship it');
+      view.post.author.displayName = name;
+      withTick(view.post.author, brand: brand, subscriber: subscriber);
+      when(() => posts.getPost(any())).thenAnswer((_) async => view);
+    }
+
+    final target = find.byKey(const ValueKey('reply-target'));
+
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+        stubParent(brand: brand, subscriber: subscriber);
+        await open(tester);
+        expect(shownTick(tester, within: target), kind);
+      });
+    }
+
+    testWidgets('a long name gives way to the tick', (tester) async {
+      const long =
+          'A very long display name that would fill the whole line and more';
+      stubParent(name: long, subscriber: true);
+      await open(tester);
+      expect(tester.takeException(), isNull);
+      expectTickAfterName(tester, find.text(long), 390);
+      final tick = tester.getRect(find.byType(VerifiedBadge));
+      expect(tick.right, lessThanOrEqualTo(tester.getRect(target).right));
+    });
   });
 
   group('counter', () {
