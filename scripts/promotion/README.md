@@ -64,9 +64,9 @@ scripts print flag names and entry counts, and `test/run.sh` fails if any fixtur
 - Whether `gcloud run deploy --no-traffic` preserves or changes latest-routing; whether `update-traffic` preserves tags.
   The scripts do not assume either: `check-traffic.sh` re-asserts state after each operation.
 - Whether index readiness is checkable with the CI identity; whether unauthenticated smoke checks work with the API-key/auth setup.
-- Dev `max_instances`: ADR-0007 says 1 for dev, but no env sets `max_instance_count`, so dev runs the module default
-  (3, `modules/cloud-run-api/variables.tf`) and the live revision confirms `maxScale=3`. The ceiling encodes the live
-  value (3); either the ADR or Terraform should change, as a separate decision.
+- Dev `max_instances`: ADR-0007 says 1 for dev, but the design is now 3. `envs/dev/main.tf` sets `max_instance_count = 3`
+  (prod keeps the module default, 6, `modules/cloud-run-api/variables.tf`), and the live revision confirmed `maxScale=3`
+  (2026-10-19). The ceiling of 3 encodes that design; ADR-0007 is the stale part, and updating it is a separate decision.
 - The v0.4.0 release notes said "dev destroyed 2026-10-10". Dev is live; the sentence refers to ops alert policies being
   prod-only. The wording is stale and should be corrected in the docs PR.
 
@@ -86,10 +86,10 @@ Known limits (unchanged): only `containers[0]` is inspected (the service has one
 trust-on-first-use; field names of live gcloud JSON were checked against the dev service and revision, not against every gcloud version.
 
 ## Scaling ceiling (2026-10-19)
-`max_instances` is a cost cap, so it is checked as `1 <= maxScale <= ceiling`, not equality. Dev's Terraform now sets maxScale 1
-(#169, applied 2026-10-19; new revisions have 1) while the serving revision `api-00144-xt7` still has 3. The ceiling stays 3
-so that revision remains a valid rollback target; tighten it to 1 in a reviewed PR once no revision with maxScale 3 can be a
-`last-good` target.
+`max_instances` is a cost cap, so it is checked as `1 <= maxScale <= ceiling`, not equality. The ceiling is per env in
+`flag-ceiling.json`: dev `max_instances` 3, prod 6 (matching `envs/dev/main.tf` `max_instance_count = 3` and the module default
+of 6). Dev is 3 by design, not a leftover: the earlier plan to tighten dev to maxScale 1 (#169, applied 2026-10-19) is superseded.
+Changing either ceiling is a reviewed PR.
 
 ## promote-dev.sh (PR 2a, UNWIRED: no workflow calls it yet)
 Orchestrates one dev promotion from validated pieces: validate serving state and that the previous image still exists in Artifact

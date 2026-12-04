@@ -2350,7 +2350,7 @@ class GraphServiceApi {
   /// the caller's relationship to the requester. Idempotency is by natural key and state: idempotency_key is
   /// validated, not stored.
   /// Flag: as ListFollowRequests. Rate limit: RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN, 60/min/uid per instance (at
-  /// most 180/min with 3 instances); no daily cap (responses are bounded by the requests that exist).
+  /// most 360/min with 6 instances); no daily cap (responses are bounded by the requests that exist).
   /// requester_user_id: [A-Za-z0-9-]{1,128}.
   $async.Future<RespondToFollowRequestResponse> respondToFollowRequest(
           $pb.ClientContext? ctx, RespondToFollowRequestRequest request) =>
@@ -2415,7 +2415,7 @@ class GraphServiceApi {
   /// Staleness: the edge is cached 60 s per (caller, target) on the instance; this instance evicts the pair when the
   /// target follows or unfollows the caller and on a Block either way; other instances converge within 60 s.
   /// Flag: FEATURE_GRAPH, like every GraphService RPC. Rate limit: RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN,
-  /// 60/min/uid per instance (at most 180/min with 3 instances).
+  /// 60/min/uid per instance (at most 360/min with 6 instances).
   /// The target's status comes from the identity directory, cache-first and usually warm from the header's GetProfile.
   /// user_id: [A-Za-z0-9-]{1,128}.
   $async.Future<GetProfileRelationshipResponse> getProfileRelationship(
@@ -2432,7 +2432,7 @@ class GraphServiceApi {
   /// since is unset. Results may change once a day per caller; the client caches them 24 h.
   /// Needs FEATURE_FOLLOW_SUGGESTIONS (wire name "follow_suggestions") on for the caller, and FEATURE_GRAPH; else
   /// FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "follow_suggestions", before any lookup.
-  /// Rate limit: RATE_LIMIT_SUGGESTIONS_PER_MIN, 10/min/uid per instance (30/min with 3 instances); no daily cap.
+  /// Rate limit: RATE_LIMIT_SUGGESTIONS_PER_MIN, 10/min/uid per instance (60/min with 6 instances); no daily cap.
   /// The result is cached per viewer on the instance for 1 h.
   $async.Future<ListSuggestedUsersResponse> listSuggestedUsers(
           $pb.ClientContext? ctx, ListSuggestedUsersRequest request) =>

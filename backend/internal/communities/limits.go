@@ -1,7 +1,7 @@
 package communities
 
 // Names of the in-memory daily caps (RATE_LIMITED metadata["limit"], communities.proto). Limits are per instance, so
-// the effective limit is x max-instances (3).
+// the effective limit is x max-instances (x6 in prod).
 const (
 	// LimitModActionsDaily (COMMUNITY_MOD_ACTIONS_PER_DAY, 200) is shared by HideCommunityPost and
 	// SetMemberRole (bans go through it), per actor; RestoreCommunityPost is not capped; wired in apiserver.RateLimitConfig.

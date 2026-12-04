@@ -3224,7 +3224,7 @@ class IdentityServiceApi {
   /// write. The display_name, bio and avatar path is unchanged. A location, website or pin change does not enqueue the author-snapshot job
   /// (none of them is in AuthorSnapshot). Field rules are on the request fields.
   /// A request that changes nothing writes nothing. Per-uid daily call cap
-  /// PROFILE_UPDATES_PER_DAY, 100 calls/uid/IST day per instance (300 with 3) => RATE_LIMITED,
+  /// PROFILE_UPDATES_PER_DAY, 100 calls/uid/IST day per instance (600 with 6) => RATE_LIMITED,
   /// metadata["limit"] = "profile_update_daily", retry_after = time to IST midnight, before any lookup.
   /// Replaced and removed images: a commit that replaced or removed the avatar
   /// hands the old image to a best-effort retire step after the commit (the old URLs come from the document the

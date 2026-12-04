@@ -151,7 +151,7 @@ variable "labels" {
 variable "min_instance_count" {
   description = <<-EOT
     SERVICE-level minimum instances (ADR-0022). 0 = scale to zero (Stage 0, the only value allowed without an ADR).
-    1 = no cold start on the first instance, about INR 936/month idle, credit mode only until credit_mode_until.
+    1 = no cold start on the first instance, about INR 936/month idle at 512Mi (the memory share roughly doubles at 1Gi, not re-priced here), credit mode only until credit_mode_until.
     Never set a revision-level minimum: it warms every tagged revision. Changing it needs a PR note with the cost impact.
   EOT
   type        = number

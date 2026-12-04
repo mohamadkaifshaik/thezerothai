@@ -679,65 +679,65 @@ func Load() (Config, error) {
 		{"RATE_LIMIT_USER_TIMELINE_PER_MIN", 30, &rl.UserTimelinePerMinute},
 		{"RATE_LIMIT_POST_CREATE_PER_MIN", 10, &rl.PostCreatePerMinute},
 		{"RATE_LIMIT_POST_DELETE_PER_MIN", 20, &rl.PostDeletePerMinute},
-		// FinalizeUpload has its own bucket, split from CreateUpload's (10/min per instance, 30 with 3).
+		// FinalizeUpload has its own bucket, split from CreateUpload's (10/min per instance, 60 with 6).
 		{"RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", 10, &rl.MediaFinalizePerMinute},
 		{"RATE_LIMIT_REPORT_PER_MIN", 5, &rl.ReportPerMinute},
 		// AddBookmark and RemoveBookmark share one bucket (30/min); ListBookmarks has its own (10/min).
 		{"RATE_LIMIT_BOOKMARKS_PER_MIN", 30, &rl.BookmarksPerUserPerMinute},
 		{"RATE_LIMIT_BOOKMARKS_LIST_PER_MIN", 10, &rl.BookmarksListPerUserPerMinute},
 		// ListSuggestedUsers 10/min, ListLikedPosts 10/min, GetProfileRelationship 60/min (all per instance).
-		// SearchPeople 30/min and SearchPosts 20/min (per instance, 90 and 60 with 3). GetTrends uses the default bucket.
+		// SearchPeople 30/min and SearchPosts 20/min (per instance, 180 and 120 with 6). GetTrends uses the default bucket.
 		{"RATE_LIMIT_SEARCH_PEOPLE_PER_MIN", 30, &rl.SearchPeoplePerUserPerMinute},
-		// VotePoll 30/min per instance (90 with 3).
+		// VotePoll 30/min per instance (180 with 6).
 		{"RATE_LIMIT_POLL_VOTE_PER_MIN", 30, &rl.PollVotePerUserPerMinute},
-		// RecordPostShare 20/min per instance (60 with 3).
+		// RecordPostShare 20/min per instance (120 with 6).
 		{"RATE_LIMIT_SHARES_PER_MIN", 20, &rl.SharesPerUserPerMinute},
-		// RecordImpressions 6/min per instance (18 with 3): the client flushes every 30 s and on pause.
+		// RecordImpressions 6/min per instance (36 with 6): the client flushes every 30 s and on pause.
 		{"RATE_LIMIT_IMPRESSIONS_PER_MIN", 6, &rl.ImpressionsPerUserPerMinute},
 		{"RATE_LIMIT_SEARCH_POSTS_PER_MIN", 20, &rl.SearchPostsPerUserPerMinute},
-		// SearchLists and SearchCommunities share one bucket, 20/min per instance (60 with 3).
+		// SearchLists and SearchCommunities share one bucket, 20/min per instance (120 with 6).
 		{"RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN", 20, &rl.SearchDirectoryPerUserPerMinute},
 		{"RATE_LIMIT_SUGGESTIONS_PER_MIN", 10, &rl.SuggestionsPerUserPerMinute},
 		{"RATE_LIMIT_LIKES_LIST_PER_MIN", 10, &rl.LikesListPerUserPerMinute},
 		{"RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN", 60, &rl.ProfileRelationshipPerUserPerMinute},
-		// RespondToFollowRequest 60/min per instance (180 with 3). ListFollowRequests uses the graph list bucket.
+		// RespondToFollowRequest 60/min per instance (360 with 6). ListFollowRequests uses the graph list bucket.
 		{"RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN", 60, &rl.FollowRequestsRespondPerUserPerMinute},
-		// SendMessage 20/min (per instance, 60 with 3); the read RPCs (lists, polls, mark-read) 30/min.
+		// SendMessage 20/min (per instance, 120 with 6); the read RPCs (lists, polls, mark-read) 30/min.
 		{"RATE_LIMIT_MESSAGES_SEND_PER_MIN", 20, &rl.MessagesSendPerUserPerMinute},
 		{"RATE_LIMIT_MESSAGES_READ_PER_MIN", 30, &rl.MessagesReadPerUserPerMinute},
-		// ListMessageSuggestions (F30) has its own bucket, 10/min per instance (30 with 3).
+		// ListMessageSuggestions (F30) has its own bucket, 10/min per instance (60 with 6).
 		{"RATE_LIMIT_DM_SUGGESTIONS_PER_MIN", 10, &rl.DMSuggestionsPerUserPerMinute},
-		// CheckPostShare has its own bucket, 10/min per instance (30 with 3).
+		// CheckPostShare has its own bucket, 10/min per instance (60 with 6).
 		{"RATE_LIMIT_MESSAGES_SHARE_CHECK_PER_MIN", 10, &rl.MessagesShareCheckPerUserPerMinute},
 		// Encrypted conversations: CommitConversation 20/min; the four sync RPCs (ListConversationCommits, ListEpochMessages,
-		// ListWelcomes, AckWelcomes) share 60/min (per instance, x3).
+		// ListWelcomes, AckWelcomes) share 60/min (per instance, x6).
 		{"RATE_LIMIT_MESSAGES_COMMIT_PER_MIN", 20, &rl.MessagesCommitPerUserPerMinute},
 		{"RATE_LIMIT_MESSAGES_SYNC_PER_MIN", 60, &rl.MessagesSyncPerUserPerMinute},
-		// ListNotifications 30/min per instance (90 with 3); it used to fall back to the 60/min default.
+		// ListNotifications 30/min per instance (180 with 6); it used to fall back to the 60/min default.
 		{"RATE_LIMIT_NOTIFICATIONS_LIST_PER_MIN", 30, &rl.NotificationsListPerUserPerMinute},
-		// GetMe 30/min per instance (90 with 3); it used to fall back to the 60/min default (L1: the badge's read cost).
+		// GetMe 60/min per instance (360 with 6); it used to fall back to the 60/min default (L1: the badge's read cost).
 		{"RATE_LIMIT_GET_ME_PER_MIN", 60, &rl.GetMePerUserPerMinute},
-		// GetCreatorInsights 10/min per instance (30 with 3): one call reads up to 56 days (4 shard docs each) plus a 5-post query.
+		// GetCreatorInsights 10/min per instance (60 with 6): one call reads up to 56 days (4 shard docs each) plus a 5-post query.
 		{"RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN", 10, &rl.CreatorInsightsPerUserPerMinute},
 		// The six list mutations 30/min, GetList / ListUserLists / ListListMembers 30/min, GetListTimeline 12/min (all per
-		// instance, x3 with 3 instances).
+		// instance, x6 with 6 instances).
 		{"RATE_LIMIT_LISTS_WRITE_PER_MIN", 30, &rl.ListsWritePerUserPerMinute},
 		{"RATE_LIMIT_LISTS_READ_PER_MIN", 30, &rl.ListsReadPerUserPerMinute},
 		{"RATE_LIMIT_LIST_TIMELINE_PER_MIN", 12, &rl.ListTimelinePerUserPerMinute},
-		// The seven community mutations 20/min, the five community reads 30/min, GetCommunityTimeline 12/min (per instance, x3).
+		// The seven community mutations 20/min, the five community reads 30/min, GetCommunityTimeline 12/min (per instance, x6).
 		{"RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN", 20, &rl.CommunitiesWritePerUserPerMinute},
 		{"RATE_LIMIT_COMMUNITIES_READ_PER_MIN", 30, &rl.CommunitiesReadPerUserPerMinute},
 		{"RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN", 12, &rl.CommunityTimelinePerUserPerMinute},
-		// Beacons: Create/Update/Cancel 10/min, the five participation actions 20/min, the four reads 30/min (per instance, x3).
+		// Beacons: Create/Update/Cancel 10/min, the five participation actions 20/min, the four reads 30/min (per instance, x6).
 		{"RATE_LIMIT_BEACONS_WRITE_PER_MIN", 10, &rl.BeaconsWritePerUserPerMinute},
 		{"RATE_LIMIT_BEACONS_ACTION_PER_MIN", 20, &rl.BeaconsActionPerUserPerMinute},
 		{"RATE_LIMIT_BEACONS_READ_PER_MIN", 30, &rl.BeaconsReadPerUserPerMinute},
-		// Location: GetLocationSettings and ListAreas 30/min, SetArea 6/min, ClearArea 30/min on its own (per instance, x3).
+		// Location: GetLocationSettings and ListAreas 30/min, SetArea 6/min, ClearArea 30/min on its own (per instance, x6).
 		{"RATE_LIMIT_LOCATION_READ_PER_MIN", 30, &rl.LocationReadPerUserPerMinute},
 		{"RATE_LIMIT_LOCATION_WRITE_PER_MIN", 6, &rl.LocationWritePerUserPerMinute},
 		{"RATE_LIMIT_LOCATION_CLEAR_PER_MIN", 30, &rl.LocationClearPerUserPerMinute},
 		// Key directory: Register/Remove/Upload 20/min, ListMyKeyDevices and GetKeyDevices 60/min, ClaimKeyPackages 20/min
-		// (per instance, x3).
+		// (per instance, x6).
 		{"RATE_LIMIT_KEYS_WRITE_PER_MIN", 20, &rl.KeysWritePerUserPerMinute},
 		{"RATE_LIMIT_KEYS_READ_PER_MIN", 60, &rl.KeysReadPerUserPerMinute},
 		{"RATE_LIMIT_KEYS_CLAIM_PER_MIN", 20, &rl.KeysClaimPerUserPerMinute},
