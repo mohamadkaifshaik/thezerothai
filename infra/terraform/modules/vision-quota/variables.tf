@@ -6,12 +6,14 @@ variable "project_id" {
 variable "safe_search_requests_per_minute" {
   description = <<-EOT
     Project-wide cap on SAFE_SEARCH_DETECTION requests per minute (and on the umbrella Vision request counter).
-    Default 30 = ~3.3x the realistic peak minute at credit-mode volumes (~3,000 DAU, one SAFE_SEARCH call per
-    uploaded image: about 9 calls at the busiest minute).
+    Default 90. Every photo, GIF and video now costs 2 calls (the full image or contact sheet, and the thumbnail),
+    so the old 30 (sized for one call per image, ~9 at the busiest minute) allowed only ~15 media checks a minute
+    project-wide, fewer than the API's 6 instances can screen in parallel (one video check every ~10 s each is
+    ~72 calls a minute). 90 covers that with headroom and stays a hard bill guard (security review M-A).
     The Vision default is 1,800. Raise it if finalizes start failing with RESOURCE_EXHAUSTED from vision.googleapis.com.
   EOT
   type        = number
-  default     = 30
+  default     = 90
 
   validation {
     condition     = var.safe_search_requests_per_minute >= 10 && var.safe_search_requests_per_minute <= 1800

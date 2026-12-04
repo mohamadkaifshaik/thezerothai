@@ -82,9 +82,10 @@ type ComposerConfig struct {
 	// MediaMaxScreenRetries is MEDIA_MAX_SCREEN_RETRIES (default 5, 0..10): the claimed attempts that produced no valid assessment (an
 	// outage, a timeout, a billed-but-invalid answer). With MediaMaxScreenAttempts it sets the crash-safe claims ceiling on screenAttempts (3 + 5 = 8).
 	MediaMaxScreenRetries int
-	// MediaVisionUnitsPerDay and MediaVisionUnitsPerDayNewAccount are MEDIA_VISION_UNITS_PER_DAY (default 60, 2..200) and
-	// MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT (default 12, 2..60): the per-uid Vision units one instance lets a uid spend per IST day
-	// (media_vision_units_daily; 180 and 36 effective at 3 instances). Charged before the claim.
+	// MediaVisionUnitsPerDay and MediaVisionUnitsPerDayNewAccount are MEDIA_VISION_UNITS_PER_DAY (default 30, 2..200) and
+	// MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT (default 6, 2..60): the per-uid Vision units one instance lets a uid spend per IST day
+	// (media_vision_units_daily; about 180 and 36 effective at prod's max 6 instances, the effective cap it had at 3 instances and 60/12).
+	// Charged before the claim.
 	MediaVisionUnitsPerDay           int
 	MediaVisionUnitsPerDayNewAccount int
 }
@@ -107,8 +108,8 @@ func loadComposer() (ComposerConfig, error) {
 		{&c.VideoScreenSlots, "VIDEO_SCREEN_SLOTS", 1, 1, videoScreenSlotsCeiling},
 		{&c.MediaMaxScreenAttempts, "MEDIA_MAX_SCREEN_ATTEMPTS", 3, 1, mediaScreenAttemptsCeiling},
 		{&c.MediaMaxScreenRetries, "MEDIA_MAX_SCREEN_RETRIES", 5, 0, mediaScreenRetriesCeiling},
-		{&c.MediaVisionUnitsPerDay, "MEDIA_VISION_UNITS_PER_DAY", 60, 2, mediaVisionUnitsDayCeiling},
-		{&c.MediaVisionUnitsPerDayNewAccount, "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", 12, 2, mediaVisionUnitsDayNewAccountCeiling},
+		{&c.MediaVisionUnitsPerDay, "MEDIA_VISION_UNITS_PER_DAY", 30, 2, mediaVisionUnitsDayCeiling},
+		{&c.MediaVisionUnitsPerDayNewAccount, "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", 6, 2, mediaVisionUnitsDayNewAccountCeiling},
 	} {
 		v, err := getInt(f.key, f.def)
 		if err != nil {

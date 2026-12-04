@@ -18,7 +18,7 @@ func TestLoad_ComposerDefaults(t *testing.T) {
 	}
 	want := ComposerConfig{
 		PollMaxChoices: 4, PollChoiceMaxCodepoints: 25, PollMinDuration: 5 * time.Minute, PollMaxDuration: 168 * time.Hour,
-		PollVoteTTLAfterClose: 720 * time.Hour, PollViewerVotesKept: 500, GifMaxFrames: 300, GifMaxEdge: 1280, GifMaxFrameAreaSum: 50_000_000, GifScreenSlots: 2, VideoScreenSlots: 1, MediaMaxScreenAttempts: 3, MediaMaxScreenRetries: 5, MediaVisionUnitsPerDay: 60, MediaVisionUnitsPerDayNewAccount: 12, PollVoteChangesMax: 5,
+		PollVoteTTLAfterClose: 720 * time.Hour, PollViewerVotesKept: 500, GifMaxFrames: 300, GifMaxEdge: 1280, GifMaxFrameAreaSum: 50_000_000, GifScreenSlots: 2, VideoScreenSlots: 1, MediaMaxScreenAttempts: 3, MediaMaxScreenRetries: 5, MediaVisionUnitsPerDay: 30, MediaVisionUnitsPerDayNewAccount: 6, PollVoteChangesMax: 5,
 	}
 	if cfg.Composer != want {
 		t.Errorf("Composer = %+v, want %+v", cfg.Composer, want)

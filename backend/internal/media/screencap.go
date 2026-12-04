@@ -32,8 +32,8 @@ const (
 	// defaultScreenRetries is MEDIA_MAX_SCREEN_RETRIES.
 	defaultScreenRetries = 5
 	// defaultVisionUnitsPerDay and defaultVisionUnitsPerDayNewAccount are the per-instance media_vision_units_daily limits.
-	defaultVisionUnitsPerDay           = 60
-	defaultVisionUnitsPerDayNewAccount = 12
+	defaultVisionUnitsPerDay           = 30
+	defaultVisionUnitsPerDayNewAccount = 6
 	// limitVisionUnitsDaily is the limit_name / metadata["limit"] of a refusal by the per-uid Vision-units cap.
 	limitVisionUnitsDaily = "media_vision_units_daily"
 	// screeningRetryAfter is the retry_after of the screening UNAVAILABLE; the client retries the same FinalizeUpload after it.
