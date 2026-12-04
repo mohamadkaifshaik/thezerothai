@@ -1183,28 +1183,33 @@ void main() {
         expect(find.byType(VerifiedSheet), findsOneWidget);
       });
 
-      for (final dark in [false, true]) {
-        for (final scale in [1.0, 2.0]) {
-          testWidgets('a long name ellipsizes and the tick stays at 320dp '
-              '(dark: $dark, text scale $scale)', (tester) async {
-            const long =
-                'A very long display name that would fill the whole header';
-            await pump(
+      // 300dp is the narrowest screen the file opens the drawer on (255dp).
+      for (final size in [const Size(320, 640), const Size(300, 700)]) {
+        for (final dark in [false, true]) {
+          for (final scale in [1.0, 2.0]) {
+            testWidgets('a long name ellipsizes and the tick stays at '
+                '${size.width.toInt()}dp (dark: $dark, text scale $scale)', (
               tester,
-              profile: ticked(name: long, subscriber: true),
-              brightness: dark ? Brightness.dark : Brightness.light,
-              textScale: scale,
-              size: const Size(320, 640),
-            );
-            await openDrawer(tester);
+            ) async {
+              const long =
+                  'A very long display name that would fill the whole header';
+              await pump(
+                tester,
+                profile: ticked(name: long, subscriber: true),
+                brightness: dark ? Brightness.dark : Brightness.light,
+                textScale: scale,
+                size: size,
+              );
+              await openDrawer(tester);
 
-            expectNoOverflow(tester);
-            expectTickAfterName(
-              tester,
-              find.text(long),
-              tester.getRect(find.byType(Drawer)).right,
-            );
-          });
+              expectNoOverflow(tester);
+              expectTickAfterName(
+                tester,
+                find.text(long),
+                tester.getRect(find.byType(Drawer)).right,
+              );
+            });
+          }
         }
       }
     });
