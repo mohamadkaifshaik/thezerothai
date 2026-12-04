@@ -495,6 +495,9 @@ locals {
     { name = "FEATURE_PROFILE_SNAPSHOT", value = var.feature_profile_snapshot },
     { name = "FEATURE_PROFILE_SNAPSHOT_ALLOWLIST", value = var.feature_profile_snapshot_allowlist },
     { name = "FEATURE_PROFILE_SNAPSHOT_PERCENT", value = tostring(var.feature_profile_snapshot_percent) },
+    { name = "FEATURE_VERIFIED_TICKS", value = var.feature_verified_ticks },
+    { name = "FEATURE_VERIFIED_TICKS_ALLOWLIST", value = var.feature_verified_ticks_allowlist },
+    { name = "FEATURE_VERIFIED_TICKS_PERCENT", value = tostring(var.feature_verified_ticks_percent) },
   ]
 }
 
