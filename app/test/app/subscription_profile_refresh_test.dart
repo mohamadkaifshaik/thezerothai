@@ -143,6 +143,29 @@ void main() {
       },
     );
 
+    test('a restore after a failed status check reloads when it finds a '
+        'paid plan, though there was no earlier answer', () {
+      expect(
+        run((emit, _, _) {
+          emit(busy('a', SubscriptionPhase.loading));
+          emit(busy('a', SubscriptionPhase.unavailable));
+          emit(busy('a', SubscriptionPhase.purchasing));
+          emit(busy('a', SubscriptionPhase.verifying));
+          emit(ready('a', paid('a')));
+        }),
+        ['a', 'a'],
+      );
+      expect(
+        run((emit, _, _) {
+          emit(busy('a', SubscriptionPhase.unavailable));
+          emit(busy('a', SubscriptionPhase.purchasing));
+          emit(ready('a', free('a')));
+        }),
+        isEmpty,
+        reason: 'a restore that finds nothing changes nothing',
+      );
+    });
+
     test('an uncertain tier is not a change', () {
       expect(
         run((emit, _, _) {

@@ -93,10 +93,14 @@ extension _ArticlesReader on _ArticlesScreenState {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // No display name: @handle is the name (as on
+                            // phones), with the tick after it, and not twice.
                             _authorName(
                               record,
                               Text(
-                                _record!.authorName,
+                                _record!.authorName.isEmpty
+                                    ? '@${_record!.authorHandle}'
+                                    : _record!.authorName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleSmall?.copyWith(
@@ -104,12 +108,13 @@ extension _ArticlesReader on _ArticlesScreenState {
                                 ),
                               ),
                             ),
-                            Text(
-                              '@${_record!.authorHandle}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            if (_record!.authorName.isNotEmpty)
+                              Text(
+                                '@${_record!.authorHandle}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),

@@ -581,18 +581,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final StreamSubscription<OnboardingState> _onboardingSub;
 
   // A purchase, lapse or refund reloads the own profile, so the own tick
-  // follows the plan (the subscription session is the signed-in account's).
-  late final SubscriptionProfileRefresh? _tickRefresh = switch (_subscription) {
-    final subscription? => SubscriptionProfileRefresh(
-      states: subscription.stream,
-      refresh: (uid) {
-        if (uid == _accountUid) {
-          widget.onboardingBloc.add(const OnboardingRefreshRequested());
-        }
-      },
-    ),
-    null => null,
-  };
+  // follows the plan; set in initState.
+  SubscriptionProfileRefresh? _tickRefresh;
   StreamSubscription<void>? _publicIdsSub;
   StreamSubscription<RelationshipChange>? _relationshipChangesSub;
   StreamSubscription<String>? _repliedPostsSub;
@@ -774,7 +764,19 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     // starts push once the notifications flag is on. Never a GetMe of its
     // own: the badge costs 0 extra reads.
     _onboardingSub = widget.onboardingBloc.stream.listen(_onOnboarding);
-    _tickRefresh; // Starts listening to the subscription session.
+    // Before the first setAccount (in _onOnboarding below), so the first
+    // answer is seen. The subscription session is the signed-in account's.
+    _tickRefresh = switch (_subscription) {
+      final subscription? => SubscriptionProfileRefresh(
+        states: subscription.stream,
+        refresh: (uid) {
+          if (uid == _accountUid) {
+            widget.onboardingBloc.add(const OnboardingRefreshRequested());
+          }
+        },
+      ),
+      null => null,
+    };
     _publicIdsSub = widget.publicIdTransition?.wiped.listen(
       (_) => _onPublicIdsFlipped(),
     );

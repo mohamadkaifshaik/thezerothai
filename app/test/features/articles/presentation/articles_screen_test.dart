@@ -691,6 +691,13 @@ void main() {
         });
       }
 
+      testWidgets('$label: with no display name the tick follows @handle, '
+          'shown once', (tester) async {
+        await pumpReader(tester, width: width, name: '', subscriber: true);
+        expect(find.text('@falkon'), findsOneWidget);
+        expectTickAfterName(tester, find.text('@falkon'), width);
+      });
+
       testWidgets('$label: a long name gives way to the tick', (tester) async {
         const long =
             'A very long author name that would fill the whole byline and '

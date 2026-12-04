@@ -195,7 +195,9 @@ const kTickCacheSettle = Duration(seconds: 65);
 ///   uncertain one (unknown, or checked too long ago) and states with no
 ///   answer (loading, purchasing, verifying) change nothing.
 /// - The first definite answer of an account is a starting point, not a
-///   change; an answer about another account is ignored.
+///   change, unless it follows a purchase or a restore (the status check
+///   before it failed): a paid answer then reloads. An answer about another
+///   account is ignored.
 /// - Signing out, switching accounts and [dispose] cancel a pending second
 ///   call. One pending call at most: a newer change replaces it.
 class SubscriptionProfileRefresh {
@@ -215,6 +217,10 @@ class SubscriptionProfileRefresh {
   bool? _paid;
   Timer? _again;
 
+  /// A purchase or a restore started for [_uid] since its last definite
+  /// answer.
+  bool _transacting = false;
+
   void _onState(SubscriptionState state) {
     final uid = state.uid;
     if (uid != _uid) {
@@ -222,7 +228,9 @@ class SubscriptionProfileRefresh {
       _again = null;
       _uid = uid;
       _paid = null;
+      _transacting = false;
     }
+    if (state.phase == SubscriptionPhase.purchasing) _transacting = true;
     final access = state.access;
     if (uid == null || access == null || access.uid != uid) return;
     final paid = switch (access.effectiveTier(_now())) {
@@ -231,8 +239,10 @@ class SubscriptionProfileRefresh {
       _ => null,
     };
     if (paid == null) return;
-    final before = _paid;
+    // No earlier answer, but a purchase or restore ran: it was not paid.
+    final before = _paid ?? (_transacting ? false : null);
     _paid = paid;
+    _transacting = false;
     if (before == null || before == paid) return;
     _refresh(uid);
     _again?.cancel();
