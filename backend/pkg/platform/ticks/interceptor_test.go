@@ -252,6 +252,37 @@ func TestLookupErrorServesTheResponseWithNoTicks(t *testing.T) {
 	}
 }
 
+// A lookup that fails because the caller went away is not a warning: the response is still cleared and served, and
+// nothing is logged.
+func TestCancelledRequestLookupErrorIsNotLogged(t *testing.T) {
+	lk := standardTicks()
+	lk.err = context.Canceled
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	resp := homeTimeline()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	next := func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
+		return connect.NewResponse(resp), nil
+	}
+	got, err := NewInterceptor(lk, on, log)(next)(ctx, connect.NewRequest(&timelinev1.GetHomeTimelineRequest{}))
+	if err != nil {
+		t.Fatalf("err = %v, want the response served", err)
+	}
+	if got == nil || got.Any() != proto.Message(resp) {
+		t.Fatalf("response = %v, want the handler's", got)
+	}
+	for _, pv := range resp.GetPosts() {
+		wantAuthor(t, "post", pv.GetPost().GetAuthor(), false, false)
+	}
+	if lk.callCount() != 1 {
+		t.Errorf("lookup calls = %d, want 1", lk.callCount())
+	}
+	if out := buf.String(); out != "" {
+		t.Errorf("log = %q, want nothing for a cancelled request", out)
+	}
+}
+
 func TestEmptyUserIDGetsNoTickAndNoLookup(t *testing.T) {
 	lk := &fakeLookup{ticks: map[string]Tick{"": TickBrand}}
 	resp := &graphv1.ListFollowersResponse{Users: []*graphv1.UserListItem{{User: author("", true, true)}}}

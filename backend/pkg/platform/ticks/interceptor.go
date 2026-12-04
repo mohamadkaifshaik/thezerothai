@@ -24,7 +24,7 @@ type Lookup interface {
 //   - enabled says whether ticks are on for the caller (read from ctx). Off (or nil, or a nil lookup) sets both fields
 //     false on every account and reads nothing, which also clears any stale stored verified.
 //   - A lookup error serves the response with both fields false everywhere and logs one warning at log (nil means
-//     slog.Default()); the RPC never fails for ticks.
+//     slog.Default()), or none when the request's context is already done; the RPC never fails for ticks.
 //   - A response type that cannot hold an account is not walked (reachability is cached per message type), an error
 //     response passes through untouched, and streaming handlers are not intercepted.
 func NewInterceptor(lookup Lookup, enabled func(context.Context) bool, log *slog.Logger) connect.UnaryInterceptorFunc {
@@ -88,8 +88,11 @@ func (w *walker) fill(ctx context.Context, m protoreflect.Message, on bool, look
 		if len(ids) > 0 {
 			var err error
 			if got, err = lookup.TicksFor(ctx, ids); err != nil {
-				log.WarnContext(ctx, "ticks: lookup failed; serving the response without ticks",
-					"procedure", procedure, "err", redact(err, ids))
+				// A cancelled or timed-out request is the caller going away, not a failing lookup: no warning.
+				if ctx.Err() == nil {
+					log.WarnContext(ctx, "ticks: lookup failed; serving the response without ticks",
+						"procedure", procedure, "err", redact(err, ids))
+				}
 				got = nil
 			}
 		}
