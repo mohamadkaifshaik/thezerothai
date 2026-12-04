@@ -80,6 +80,11 @@ type Profile struct {
 	// globally off). Zero = no cut. Written only by SessionCuts.EndSessionsBefore (it only moves forward) and cleared
 	// only by `opsctl identity sessions clear-cut`. Carried so the 60 s cache has it and a whole-document rewrite keeps it.
 	SessionsValidAfter time.Time
+	// PlusUntil and PlusVerifiedAt are billing's users/{uid}.plusUntil and .plusVerifiedAt, zero = absent. Identity never
+	// sets them (billing writes them field-level; the blue tick reads them through TickSource): they are carried only so
+	// a whole-document rewrite keeps them. Never serialized to clients or exports.
+	PlusUntil      time.Time
+	PlusVerifiedAt time.Time
 }
 
 // SessionCuts is the account's session cut, for the composition root: keys' REMOTE removal writes it (as
