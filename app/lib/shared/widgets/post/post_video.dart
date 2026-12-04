@@ -46,6 +46,10 @@ class _PostVideoState extends State<PostVideo>
   /// Autoplay wants this clip playing.
   bool _autoActive = false;
 
+  /// Autoplay loaded the clip ahead and has not played it yet: the poster
+  /// and play button stay until it does.
+  bool _loadedAhead = false;
+
   /// Autoplay could not load the clip: the poster and play button stay,
   /// without an error the viewer never asked for.
   bool _autoFailed = false;
@@ -100,6 +104,21 @@ class _PostVideoState extends State<PostVideo>
       !_autoFailed &&
       !_userPaused;
 
+  /// Only feed tiles that open the viewer on a tap: a tap on one never
+  /// starts the clip here, so a clip loaded ahead is only ever played by
+  /// autoplay.
+  @override
+  bool get canPreload =>
+      _player == null &&
+      widget.onOpen != null &&
+      !widget.communityReferenceStyle;
+
+  @override
+  void preload() {
+    if (!canPreload) return;
+    _start(auto: true, ahead: true);
+  }
+
   @override
   void setAutoplay(bool on) {
     _autoActive = on;
@@ -108,6 +127,7 @@ class _PostVideoState extends State<PostVideo>
       if (player != null && player.value.isPlaying) player.pause();
       return;
     }
+    if (_loadedAhead) setState(() => _loadedAhead = false);
     if (player == null) {
       _start(auto: true);
     } else if (player.value.isInitialized && !player.value.isPlaying) {
@@ -126,6 +146,7 @@ class _PostVideoState extends State<PostVideo>
     setState(() {
       _player = null;
       _autoStarted = false;
+      _loadedAhead = false;
     });
     player.dispose();
   }
@@ -170,7 +191,8 @@ class _PostVideoState extends State<PostVideo>
     }
   }
 
-  Future<void> _start({bool auto = false}) async {
+  /// [ahead]: autoplay is loading the clip before it plays it.
+  Future<void> _start({bool auto = false, bool ahead = false}) async {
     final previous = _player;
     if (previous != null && !previous.value.hasError) return;
     final coordinator = autoplay;
@@ -183,6 +205,7 @@ class _PostVideoState extends State<PostVideo>
       _player = player;
       _failed = false;
       _autoStarted = auto;
+      _loadedAhead = ahead;
       if (!auto) _userPaused = false;
     });
     if (widget.communityReferenceStyle) {
@@ -221,6 +244,7 @@ class _PostVideoState extends State<PostVideo>
         if (auto) {
           _autoFailed = true;
           _autoStarted = false;
+          _loadedAhead = false;
         } else {
           _failed = true;
         }
@@ -396,7 +420,8 @@ class _PostVideoState extends State<PostVideo>
 
   Widget _buildPlayer(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final player = _player;
+    // A clip loaded ahead shows as not started until autoplay plays it.
+    final player = _loadedAhead ? null : _player;
     if (widget.communityReferenceStyle) {
       return player == null
           ? _communityPlayer()

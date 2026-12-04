@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell_fab.dart';
 import '../../../../shared/widgets/post/post_list_skeleton.dart';
+import '../../../../shared/widgets/primitives/nested_refresh.dart';
 import '../../../lists/domain/home_tab_entry.dart';
 import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
@@ -16,7 +17,9 @@ import 'home_top_bar.dart';
 ///
 /// Uses a [NestedScrollView] with [HomeTopBar] + [HomeTabBar] in the header
 /// and a [TabBarView] in the body so users can swipe horizontally between
-/// Home tabs while the teal active indicator animates in sync.
+/// Home tabs while the teal active indicator animates in sync. Pulling down
+/// refreshes the tab on screen ([NestedRefresh]: a tab's own indicator never
+/// sees the nested scroll's overscroll).
 class HomeTabsView extends StatefulWidget {
   const HomeTabsView({super.key, required this.following});
 
@@ -115,52 +118,54 @@ class _HomeTabsViewState extends State<HomeTabsView>
         return ShellFab(
           action: null,
           suppressFallback: communityArtboard,
-          child: NestedScrollView(
-            floatHeaderSlivers: true,
-            headerSliverBuilder: (context, _) {
-              final slivers = HomeTopBar.slivers(
-                context,
-                phoneTitle: communitySelected ? 'Home' : 'Posts',
-                pinned: true,
-                tabBar: tabBar,
-                community: communityArtboard,
-              );
-              return [
-                if (slivers.length > 1)
-                  ...slivers.sublist(0, slivers.length - 1),
-                SliverOverlapAbsorber(
-                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                    context,
+          child: NestedRefresh(
+            child: NestedScrollView(
+              floatHeaderSlivers: true,
+              headerSliverBuilder: (context, _) {
+                final slivers = HomeTopBar.slivers(
+                  context,
+                  phoneTitle: communitySelected ? 'Home' : 'Posts',
+                  pinned: true,
+                  tabBar: tabBar,
+                  community: communityArtboard,
+                );
+                return [
+                  if (slivers.length > 1)
+                    ...slivers.sublist(0, slivers.length - 1),
+                  SliverOverlapAbsorber(
+                    handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                      context,
+                    ),
+                    sliver: slivers.last,
                   ),
-                  sliver: slivers.last,
-                ),
-              ];
-            },
-            body: TabBarView(
-              controller: controller,
-              children: [
-                _KeepAliveTab(
-                  key: const ValueKey(kFollowingTabKey),
-                  active: selected == kFollowingTabKey,
-                  child: widget.following(
-                    context,
-                    tabBar,
-                    selected == kFollowingTabKey,
-                  ),
-                ),
-                for (final tab in state.tabs)
+                ];
+              },
+              body: TabBarView(
+                controller: controller,
+                children: [
                   _KeepAliveTab(
-                    key: ValueKey(tab.key),
-                    active: tab.key == selected,
-                    child: _visited.contains(tab.key)
-                        ? HomeListTab(
-                            tab: tab,
-                            active: tab.key == selected,
-                            includeTopBar: false,
-                          )
-                        : const PostListSkeleton(rows: 4),
+                    key: const ValueKey(kFollowingTabKey),
+                    active: selected == kFollowingTabKey,
+                    child: widget.following(
+                      context,
+                      tabBar,
+                      selected == kFollowingTabKey,
+                    ),
                   ),
-              ],
+                  for (final tab in state.tabs)
+                    _KeepAliveTab(
+                      key: ValueKey(tab.key),
+                      active: tab.key == selected,
+                      child: _visited.contains(tab.key)
+                          ? HomeListTab(
+                              tab: tab,
+                              active: tab.key == selected,
+                              includeTopBar: false,
+                            )
+                          : const PostListSkeleton(rows: 4),
+                    ),
+                ],
+              ),
             ),
           ),
         );

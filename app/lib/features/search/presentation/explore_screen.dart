@@ -8,6 +8,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/nested_refresh.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../beacons/presentation/bloc/nearby_plans_cubit.dart';
@@ -25,6 +26,7 @@ import '../domain/search_feature_flags.dart';
 import '../../media/domain/media_feature_flag.dart';
 import '../data/search_repository.dart';
 import 'bloc/explore_media_cubit.dart';
+import 'bloc/trends_cubit.dart';
 import 'widgets/explore_media_section.dart';
 import 'explore_trending_body.dart';
 import 'trending_sections_model.dart';
@@ -343,12 +345,25 @@ class _ExploreScreenState extends State<ExploreScreen>
         ),
       );
     }
+    // In the tabbed view, pulling down refreshes the page on screen: the
+    // trends, and for For you the Nearby plans and the people to follow.
+    final peopleOn = isFollowSuggestionsEnabled(context);
+    Future<void> refreshTrends({bool nearbyToo = false}) => Future.wait([
+      if (nearbyToo && nearby != null) nearby.load(),
+      if (trends) context.read<TrendsCubit>().ensureLoaded(force: true),
+      if (peopleOn) ExplorePeopleSection.reload(context),
+    ]);
+    Widget nestedPage(ExploreTab pageTab, Widget page) => NestedRefreshTarget(
+      active: pageTab == tab,
+      onRefresh: () => refreshTrends(nearbyToo: pageTab == ExploreTab.forYou),
+      child: page,
+    );
     Widget buildPageFor(ExploreTab pageTab, {required bool includeHeader}) {
       if (pageTab == ExploreTab.communities) {
         return const SizedBox.shrink();
       }
       if (pageTab == ExploreTab.forYou) {
-        return CustomScrollView(
+        final page = CustomScrollView(
           key: const PageStorageKey('explore-for-you'),
           slivers: [
             if (includeHeader) ...header,
@@ -361,6 +376,7 @@ class _ExploreScreenState extends State<ExploreScreen>
             const ShellBottomInsetSliver(),
           ],
         );
+        return includeHeader ? page : nestedPage(pageTab, page);
       }
       if (newTrending) {
         final model = _trending ??= TrendingSectionsModel(
@@ -386,6 +402,7 @@ class _ExploreScreenState extends State<ExploreScreen>
           trendsOn: trends,
           postsOn: postsOn && pageTab != ExploreTab.media,
           mediaOn: trendingMediaOn && pageTab != ExploreTab.latest,
+          active: pageTab == tab,
         );
       }
       Widget scroll = CustomScrollView(
@@ -408,21 +425,23 @@ class _ExploreScreenState extends State<ExploreScreen>
       if (media != null) {
         scroll = ExploreMediaStarter(cubit: media, child: scroll);
       }
-      return scroll;
+      return includeHeader ? scroll : nestedPage(pageTab, scroll);
     }
 
     if (showBar && tabController != null) {
       return Scaffold(
         body: _ClosesSuggestionsOnScroll(
-          child: NestedScrollView(
-            floatHeaderSlivers: true,
-            headerSliverBuilder: (context, _) => header,
-            body: TabBarView(
-              controller: tabController,
-              children: [
-                for (final t in tabs)
-                  buildPageFor(t, includeHeader: false),
-              ],
+          // A page's own indicator never sees the nested scroll's overscroll.
+          child: NestedRefresh(
+            child: NestedScrollView(
+              floatHeaderSlivers: true,
+              headerSliverBuilder: (context, _) => header,
+              body: TabBarView(
+                controller: tabController,
+                children: [
+                  for (final t in tabs) buildPageFor(t, includeHeader: false),
+                ],
+              ),
             ),
           ),
         ),

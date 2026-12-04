@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dzeroth/features/media/data/platform_video_transcoder.dart';
 import 'package:dzeroth/features/media/data/video_conversion.dart';
 import 'package:dzeroth/features/media/data/video_conversion_native.dart';
@@ -20,6 +22,9 @@ class _FakeVideoTranscoder implements VideoTranscoder {
     durationSeconds: 12.5,
   );
 
+  /// What the platform writes.
+  List<int> output = [0, 0, 0, 24, 102, 116, 121, 112];
+
   @override
   Future<void> transcode({
     required String inputPath,
@@ -29,7 +34,7 @@ class _FakeVideoTranscoder implements VideoTranscoder {
     required ProcessingCancellation cancellation,
   }) async {
     transcodeCalled = true;
-    await File(outputPath).writeAsBytes(Uint8List.fromList([0, 0, 0, 24, 102, 116, 121, 112]));
+    await File(outputPath).writeAsBytes(Uint8List.fromList(output));
   }
 
   @override
@@ -86,6 +91,57 @@ void main() {
     expect(clipDimensions(converted.metadata), (width: 1280, height: 720));
     expect(converted.poster, isNotEmpty);
     expect(converted.fullMd5, isNotEmpty);
+  });
+
+  test('the free space the muxer left is not uploaded, and the checksum is '
+      'of what is', () async {
+    List<int> box(String type, List<int> payload) => [
+      ...[0, 0, (8 + payload.length) >> 8, (8 + payload.length) & 255],
+      ...type.codeUnits,
+      ...payload,
+    ];
+    // One track with one chunk, at [offset].
+    List<int> moovAt(int offset) {
+      const flags = [0, 0, 0, 0], count = [0, 0, 0, 1];
+      final stco = box('stco', [
+        ...flags,
+        ...count,
+        0,
+        0,
+        offset >> 8,
+        offset & 255,
+      ]);
+      final stbl = box('stbl', stco);
+      return box('moov', box('trak', box('mdia', box('minf', stbl))));
+    }
+
+    // ftyp 16, moov 60, free 1000, mdat: the sample at 1084.
+    final ftyp = box('ftyp', 'isom\x00\x00\x02\x00'.codeUnits);
+    final moov = moovAt(1084);
+    final fake = _FakeVideoTranscoder()
+      ..output = [
+        ...ftyp,
+        ...moov,
+        ...box('free', List.filled(992, 0)),
+        ...box('mdat', 'clip'.codeUnits),
+      ];
+    expect(ftyp.length + moov.length + 1000 + 8, 1084);
+    final temp = await Directory.systemTemp.createTemp('transcoder-test-');
+    addTearDown(() => temp.delete(recursive: true));
+    final input = await File('${temp.path}/in.mp4').writeAsBytes([1, 2, 3, 4]);
+
+    final converted = await convertClip(
+      XFile(input.path),
+      ProcessingCancellation(),
+      transcoder: fake,
+    );
+
+    expect(converted.video, [
+      ...ftyp,
+      ...moovAt(84),
+      ...box('mdat', 'clip'.codeUnits),
+    ]);
+    expect(converted.fullMd5, base64Encode(md5.convert(converted.video).bytes));
   });
 
   test('extractCaptionSegments delegates each window to VideoTranscoder', () async {

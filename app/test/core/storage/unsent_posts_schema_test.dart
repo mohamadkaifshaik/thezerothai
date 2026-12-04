@@ -129,6 +129,42 @@ void main() {
     expect(back.firstWhere((r) => r.postId == 'clip').video, isTrue);
   });
 
+  // A database stamped with an older version that already has the columns
+  // the upgrade adds (a local build made from work in progress, before the
+  // version bump). The upgrade must not fail on them: a failed upgrade puts
+  // the whole cache in memory, and with it the encrypted vault's markers.
+  for (final from in [15, 16]) {
+    test('migrates a v$from database that already has the newer columns to '
+        'v17, keeping its rows', () async {
+      final dir = await Directory.systemTemp.createTemp('unsent-dup-v$from-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/app.sqlite');
+
+      // A current database (every column present) with one stored post and
+      // one setting, stamped back to [from] without dropping anything.
+      final current = AppDatabase.forTesting(NativeDatabase(file));
+      await UnsentPostsStore(
+        current,
+        keepsPhotoBytes: true,
+      ).save(_post('u1', 'kept'), epoch: current.sessionEpoch.value);
+      await current.writeSetting('theme', 'dark');
+      await current.customStatement('PRAGMA user_version = $from');
+      await current.close();
+
+      final db = AppDatabase.forTesting(NativeDatabase(file));
+      addTearDown(db.close);
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 17);
+      expect(await db.readSetting('theme'), 'dark');
+      final kept = (await UnsentPostsStore(
+        db,
+        keepsPhotoBytes: true,
+      ).load('u1')).single;
+      expect(kept.postId, 'kept');
+      expect(kept.video, isFalse);
+    });
+  }
+
   group('UnsentPostsStore', () {
     late AppDatabase db;
     late UnsentPostsStore store;

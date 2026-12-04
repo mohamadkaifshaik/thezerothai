@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import '../domain/processing_cancellation.dart';
 import '../domain/video_edit.dart';
 import '../domain/video_transcoder.dart';
+import 'mp4_compact.dart';
 import 'platform_video_transcoder.dart';
 import 'video_conversion.dart';
 
@@ -57,6 +58,7 @@ Future<ConvertedClip> convertClip(
     if (!await video.exists() || await video.length() == 0) {
       throw const FormatException(unreadableClip);
     }
+    await _dropFreeSpace(video.path);
     cancellation.throwIfCancelled();
     final probed = await engine.probe(video.path);
     final info = jsonEncode({
@@ -134,6 +136,16 @@ Future<List<Uint8List>> extractCaptionSegments(
     await directory.delete(recursive: true);
   }
 }
+
+/// Rewrites the clip without the free space its muxer left (see
+/// [withoutFreeBoxes]), so viewers start it a round trip sooner. Reads and
+/// writes in another isolate: a clip may be up to [maxClipBytes].
+Future<void> _dropFreeSpace(String path) => Isolate.run(() {
+  final file = File(path);
+  final bytes = file.readAsBytesSync();
+  final compact = withoutFreeBoxes(bytes);
+  if (!identical(compact, bytes)) file.writeAsBytesSync(compact, flush: true);
+});
 
 Future<String> _checksum(String path) => Isolate.run(
   () async =>

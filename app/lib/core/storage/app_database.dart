@@ -567,7 +567,8 @@ class AppDatabase extends _$AppDatabase {
       // v7 -> v8: the last known message-request count. A database
       // older than v7 just got the table above, already with the column.
       if (from == 7) {
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
           messagingStateEntries,
           messagingStateEntries.requestCount,
         );
@@ -579,13 +580,23 @@ class AppDatabase extends _$AppDatabase {
       // v9 -> v10: the pending send key. A database older than v9 just
       // got the table above, already with the columns, so only v9 adds them.
       if (from == 9) {
-        await m.addColumn(composerDraftEntries, composerDraftEntries.sendKey);
-        await m.addColumn(composerDraftEntries, composerDraftEntries.sendKind);
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
+          composerDraftEntries,
+          composerDraftEntries.sendKey,
+        );
+        await _addColumnIfMissing(
+          m,
+          composerDraftEntries,
+          composerDraftEntries.sendKind,
+        );
+        await _addColumnIfMissing(
+          m,
           composerDraftEntries,
           composerDraftEntries.sendPublishAt,
         );
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
           composerDraftEntries,
           composerDraftEntries.sendStartedAt,
         );
@@ -595,7 +606,8 @@ class AppDatabase extends _$AppDatabase {
       // and so needs it in the old table too. A database older than v9 just
       // got the table above in its current shape.
       if (from >= 9 && from < 12) {
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
           composerDraftEntries,
           composerDraftEntries.communityId,
         );
@@ -611,7 +623,8 @@ class AppDatabase extends _$AppDatabase {
       // v12 -> v13: cache the server-authoritative subscription verification
       // entitlement so offline profile renders preserve the same badge state.
       if (from < 13) {
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
           profileCacheEntries,
           profileCacheEntries.subscriptionVerified,
         );
@@ -629,17 +642,41 @@ class AppDatabase extends _$AppDatabase {
       }
       // Earlier upgrades created the table from the current schema above.
       if (from == 15) {
-        await m.addColumn(
+        await _addColumnIfMissing(
+          m,
           unsentPostPhotoEntries,
           unsentPostPhotoEntries.videoLabels,
         );
       }
       // v16 -> v17: an unsent post records that its attachment is a video.
       if (from >= 15 && from < 17) {
-        await m.addColumn(unsentPostEntries, unsentPostEntries.isVideo);
+        await _addColumnIfMissing(
+          m,
+          unsentPostEntries,
+          unsentPostEntries.isVideo,
+        );
       }
     },
   );
+
+  /// Adds [column] to [table] unless the table already has it. A database
+  /// stamped with an older version can already hold a newer column (a local
+  /// build made before the version bump); adding it again throws, the open
+  /// fails, and the app runs on an in-memory cache that also keeps the
+  /// encrypted vault's markers from persisting, so the vault never opens.
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final existing = await customSelect(
+      'PRAGMA table_info("${table.actualTableName}")',
+    ).get();
+    if (existing.any((row) => row.read<String>('name') == column.name)) {
+      return;
+    }
+    await m.addColumn(table, column);
+  }
 
   /// The saved export of [uid], if any. A row of another uid is treated as
   /// absent and deleted (a shared device must never resume someone else's).

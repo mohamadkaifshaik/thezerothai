@@ -512,3 +512,77 @@ class _ArticleReadingProgressState extends State<_ArticleReadingProgress> {
     );
   }
 }
+
+/// The phone reader's top bar, which scrolls away as the article scrolls
+/// down and comes back as it scrolls up (the [band] behind the status bar
+/// stays). With no [bar], just [child].
+class _ScrollAwayBar extends StatefulWidget {
+  const _ScrollAwayBar({this.band, this.bar, required this.child});
+
+  final PreferredSizeWidget? band;
+  final PreferredSizeWidget? bar;
+  final Widget child;
+
+  @override
+  State<_ScrollAwayBar> createState() => _ScrollAwayBarState();
+}
+
+class _ScrollAwayBarState extends State<_ScrollAwayBar> {
+  /// How much of the bar is scrolled away, 0 to its height.
+  double _hidden = 0;
+
+  bool _onScroll(ScrollUpdateNotification notification) {
+    final bar = widget.bar;
+    final delta = notification.scrollDelta;
+    // The article's own scroll only: not a sideways one or one inside it.
+    if (bar == null ||
+        delta == null ||
+        notification.depth != 0 ||
+        notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final metrics = notification.metrics;
+    // Past the end (an iOS bounce): the page springing back is not the
+    // reader scrolling up.
+    if (metrics.pixels > metrics.maxScrollExtent) return false;
+    final height = bar.preferredSize.height;
+    final hidden = metrics.pixels <= metrics.minScrollExtent
+        ? 0.0
+        : (_hidden + delta).clamp(0.0, height);
+    if (hidden != _hidden) setState(() => _hidden = hidden);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = widget.bar;
+    if (bar == null) return widget.child;
+    final height = bar.preferredSize.height;
+    return Column(
+      children: [
+        if (widget.band != null) widget.band!,
+        MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              heightFactor: 1 - _hidden / height,
+              child: SizedBox(height: height, child: bar),
+            ),
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: _onScroll,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
