@@ -164,6 +164,18 @@ void main() {
         isEmpty,
         reason: 'a restore that finds nothing changes nothing',
       );
+      expect(
+        run((emit, _, _) {
+          emit(busy('a', SubscriptionPhase.unavailable));
+          emit(busy('a', SubscriptionPhase.purchasing));
+          emit(busy('a', SubscriptionPhase.unavailable));
+          emit(busy('a', SubscriptionPhase.loading));
+          emit(ready('a', paid('a')));
+        }),
+        isEmpty,
+        reason: 'a restore that failed is over: a later first answer is only '
+            'a starting point',
+      );
     });
 
     test('an uncertain tier is not a change', () {

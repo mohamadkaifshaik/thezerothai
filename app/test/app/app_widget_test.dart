@@ -4,6 +4,7 @@ import '../support/fake_network_type_service.dart';
 
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart'
     as identity_pb;
 
@@ -12,6 +13,7 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/app/app_widget.dart';
+import 'package:dzeroth/app/session_wiring.dart' show kTickCacheSettle;
 import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
@@ -286,6 +288,81 @@ void main() {
     authStates.add(const AuthState(status: AuthStatus.unauthenticated));
     await tester.pump();
     verify(billing.clearSession).called(1);
+  });
+
+  group('your own tick follows your plan', () {
+    late MockSubscriptionRepository billing;
+    var paid = false;
+
+    Future<SubscriptionCubit> signedInFree(WidgetTester tester) async {
+      paid = false;
+      billing = MockSubscriptionRepository();
+      when(() => billing.getAccess(any())).thenAnswer((call) async {
+        final uid = call.positionalArguments.first as String;
+        final now = DateTime.now().toUtc();
+        return paid
+            ? SubscriptionAccess(
+                uid: uid,
+                tier: SubscriptionTier.plus,
+                verification: SubscriptionVerification.verified,
+                verifiedAt: now,
+                validUntil: now.add(const Duration(hours: 1)),
+              )
+            : SubscriptionAccess(
+                uid: uid,
+                tier: SubscriptionTier.free,
+                verification: SubscriptionVerification.noSubscription,
+              );
+      });
+      when(() => billing.restore(any())).thenAnswer((_) async {
+        paid = true;
+        return const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);
+      });
+      await pump(
+        tester,
+        auth: const AuthState(status: AuthStatus.authenticated, user: user),
+        onboarding: const OnboardingState(status: OnboardingStatus.loading),
+        subscriptionRepository: billing,
+      );
+      onboardingStates.add(
+        ready().copyWith(profile: identity_pb.Profile(userId: user.uid)),
+      );
+      await tester.pump();
+      await tester.pump();
+      verify(() => billing.getAccess(user.uid)).called(1);
+      clearInteractions(onboardingBloc);
+      return tester.element(find.byType(MaterialApp)).read<SubscriptionCubit>();
+    }
+
+    testWidgets('a restore that finds Plus reloads the profile at once and '
+        'once more after the tick cache', (tester) async {
+      final subscription = await signedInFree(tester);
+      unawaited(subscription.restore());
+      await tester.pump();
+      await tester.pump();
+      verify(() => onboardingBloc.add(const OnboardingRefreshRequested()))
+          .called(1);
+
+      await tester.pump(kTickCacheSettle);
+      verify(() => onboardingBloc.add(const OnboardingRefreshRequested()))
+          .called(1);
+    });
+
+    testWidgets('signing out before the second reload cancels it', (
+      tester,
+    ) async {
+      final subscription = await signedInFree(tester);
+      unawaited(subscription.restore());
+      await tester.pump();
+      await tester.pump();
+      verify(() => onboardingBloc.add(const OnboardingRefreshRequested()))
+          .called(1);
+
+      authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+      await tester.pump();
+      await tester.pump(kTickCacheSettle);
+      verifyNever(() => onboardingBloc.add(const OnboardingRefreshRequested()));
+    });
   });
 
   testWidgets('billing starts at the cached-profile emit of a warm start '
