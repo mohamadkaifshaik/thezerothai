@@ -761,6 +761,9 @@ class MainShell extends StatelessWidget {
                     handle: ownHandle,
                     avatarUrl: ownProfile?.avatarThumbUrl ?? '',
                     onTap: () => context.go(AppRouter.profilePath(ownHandle)),
+                    verified: ownProfile?.verified ?? false,
+                    subscriptionVerified:
+                        ownProfile?.subscriptionVerified ?? false,
                   ),
             links: sideLinks,
           ),

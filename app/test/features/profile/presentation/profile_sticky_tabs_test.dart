@@ -9,6 +9,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
+import 'package:dzeroth/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:dzeroth/features/profile/presentation/profile_screen.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
@@ -18,6 +19,7 @@ import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -29,6 +31,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 
 import '../../../support/profile_hero_finders.dart';
 import '../../../support/timeline_fixtures.dart';
+import '../../../support/verified_ticks.dart';
 
 class _MockIdentityRepository extends Mock implements IdentityRepository {}
 
@@ -77,7 +80,13 @@ void main() {
 
   /// [own] = the viewer's profile (`viewer-uid`), else `target-uid`. Both
   /// tabs get 30 rows so each can scroll.
-  void arrange({bool own = true, bool withCreated = true}) {
+  void arrange({
+    bool own = true,
+    bool withCreated = true,
+    String name = 'Kaif',
+    bool brand = false,
+    bool subscriber = false,
+  }) {
     final uid = own ? 'viewer-uid' : 'target-uid';
     whenListen(
       onboardingBloc,
@@ -91,10 +100,12 @@ void main() {
       (_) async => identity.Profile(
         userId: uid,
         handle: 'kaif',
-        displayName: 'Kaif',
+        displayName: name,
         bio: 'Builds things.',
         postsCount: Int64(30),
         createdAt: withCreated ? created : null,
+        verified: brand,
+        subscriptionVerified: subscriber,
       ),
     );
     when(() => graphRepository.profileRelationshipFor(uid)).thenAnswer(
@@ -532,6 +543,87 @@ void main() {
       handle.dispose();
     });
   });
+  group('the app bar title tick', () {
+    Finder inBar(Finder finder) =>
+        find.descendant(of: find.byType(AppBar), matching: finder);
+
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+        arrange(brand: brand, subscriber: subscriber);
+        await open(tester);
+        await scrollUp(tester, 1500);
+        expect(fade(tester), 1);
+
+        expect(shownTick(tester, within: find.byType(AppBar)), kind);
+        if (kind != null) {
+          final bar = tester.getRect(find.byType(AppBar));
+          final tick = tester.getRect(inBar(find.byType(VerifiedBadge)));
+          final name = tester.getRect(inBar(find.text('Kaif')));
+          expect(tick.left, greaterThanOrEqualTo(name.right - 0.01));
+          expect(tick.right, lessThanOrEqualTo(bar.right));
+          // The bar has filled with the page surface: not the navy band.
+          expect(
+            tester
+                .widget<VerifiedBadge>(inBar(find.byType(VerifiedBadge)))
+                .onDark,
+            isFalse,
+          );
+        }
+      });
+    }
+
+    testWidgets('fades with the name: hidden over the hero', (tester) async {
+      arrange(subscriber: true);
+      await open(tester);
+
+      expect(fade(tester), 0);
+      expect(
+        find.descendant(of: nameKey, matching: find.byType(VerifiedBadge)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('your own profile reloads with Plus: the tick appears', (
+      tester,
+    ) async {
+      arrange();
+      await open(tester);
+      await scrollUp(tester, 1500);
+      expect(shownTick(tester, within: find.byType(AppBar)), isNull);
+
+      final cubit = tester.element(find.byType(AppBar)).read<ProfileCubit>();
+      cubit.profileUpdated(
+        cubit.state.profile!.copyWith((p) => p.subscriptionVerified = true),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        shownTick(tester, within: find.byType(AppBar)),
+        VerifiedKind.person,
+      );
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('320dp at text scale $scale: a long name ellipsizes and the '
+          'tick stays', (tester) async {
+        const long = 'A very long display name that would fill the whole bar';
+        arrange(name: long, subscriber: true);
+        await open(tester, size: const Size(320, 900), textScale: scale);
+        await scrollUp(tester, 1500);
+
+        expect(tester.takeException(), isNull);
+        final tick = tester.getRect(inBar(find.byType(VerifiedBadge)));
+        expect(
+          tick.left,
+          greaterThanOrEqualTo(
+            tester.getRect(inBar(find.text(long))).right - 0.01,
+          ),
+        );
+        expect(tick.right, lessThanOrEqualTo(320));
+      });
+    }
+  });
+
   group('Joined row', () {
     testWidgets('own profile: "Joined March 2026" under the bio', (
       tester,

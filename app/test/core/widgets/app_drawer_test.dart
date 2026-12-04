@@ -13,6 +13,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +25,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../support/geometry.dart';
 import '../../support/suggestions_fixtures.dart' show suggestedUser;
 import '../../support/theme_harness.dart';
+import '../../support/verified_ticks.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -1117,6 +1119,94 @@ void main() {
       });
       expect(onAvatarButton, isTrue);
       expect(find.byType(AppDrawer), findsNothing);
+    });
+
+    group('your own tick in the header', () {
+      identity.Profile ticked({
+        String name = 'Alice A',
+        bool brand = false,
+        bool subscriber = false,
+      }) => identity.Profile(
+        userId: 'u-alice',
+        handle: 'alice',
+        displayName: name,
+        verified: brand,
+        subscriptionVerified: subscriber,
+      );
+
+      for (final (brand, subscriber, kind) in kTickCases) {
+        testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+          await pump(
+            tester,
+            profile: ticked(brand: brand, subscriber: subscriber),
+          );
+          await openDrawer(tester);
+
+          expect(shownTick(tester, within: find.byType(AppDrawer)), kind);
+          if (kind != null) {
+            expectTickAfterName(
+              tester,
+              find.text('Alice A'),
+              tester.getRect(find.byType(Drawer)).right,
+            );
+          }
+        });
+      }
+
+      testWidgets('without a display name the tick follows the @handle name', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          profile: identity.Profile(handle: 'bob', subscriptionVerified: true),
+        );
+        await openDrawer(tester);
+
+        expect(
+          shownTick(tester, within: find.byType(AppDrawer)),
+          VerifiedKind.person,
+        );
+        expectTickAfterName(
+          tester,
+          find.text('@bob').first,
+          tester.getRect(find.byType(Drawer)).right,
+        );
+      });
+
+      testWidgets('a tap on the tick opens its sheet', (tester) async {
+        await pump(tester, profile: ticked(brand: true));
+        await openDrawer(tester);
+
+        await tester.tap(find.byType(VerifiedBadge));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VerifiedSheet), findsOneWidget);
+      });
+
+      for (final dark in [false, true]) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('a long name ellipsizes and the tick stays at 320dp '
+              '(dark: $dark, text scale $scale)', (tester) async {
+            const long =
+                'A very long display name that would fill the whole header';
+            await pump(
+              tester,
+              profile: ticked(name: long, subscriber: true),
+              brightness: dark ? Brightness.dark : Brightness.light,
+              textScale: scale,
+              size: const Size(320, 640),
+            );
+            await openDrawer(tester);
+
+            expectNoOverflow(tester);
+            expectTickAfterName(
+              tester,
+              find.text(long),
+              tester.getRect(find.byType(Drawer)).right,
+            );
+          });
+        }
+      }
     });
 
     for (final dark in [false, true]) {

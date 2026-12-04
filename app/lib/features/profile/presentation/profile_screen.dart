@@ -20,6 +20,7 @@ import '../../../core/widgets/context_pane_slots.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../core/router/compose_gate.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
@@ -250,7 +251,9 @@ class _ProfileViewState extends State<_ProfileView> {
           a.status != b.status ||
           a.profile?.handle != b.profile?.handle ||
           a.profile?.displayName != b.profile?.displayName ||
-          a.profile?.postsCount != b.profile?.postsCount,
+          a.profile?.postsCount != b.profile?.postsCount ||
+          a.profile?.verified != b.profile?.verified ||
+          a.profile?.subscriptionVerified != b.profile?.subscriptionVerified,
       builder: (context, state) {
         final heroShown = state.status == ProfileStatus.ready;
         final theme = Theme.of(context);
@@ -264,17 +267,35 @@ class _ProfileViewState extends State<_ProfileView> {
         } else {
           final showCount = isFeatureEnabled(context, kFeaturePosts);
           final count = profile.postsCount.toInt();
+          final tick = verifiedKindOf(
+            brand: profile.verified,
+            subscriber: profile.subscriptionVerified,
+          );
           title = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                profile.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              // The tick follows the name and fades with it. It is only
+              // seen once the bar has filled with the page surface, so it
+              // is never on the navy band (no `onDark`). The name
+              // ellipsizes, the tick stays.
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      profile.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (tick != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    VerifiedBadge(kind: tick),
+                  ],
+                ],
               ),
               if (showCount)
                 Text(
