@@ -60,8 +60,14 @@ func verifiedTicksRegistry(mode flags.Mode, allow ...string) *flags.Registry {
 
 // TestTicks_InterceptorRunsInsideThePublicIDTranslator: through the chain Build wires (chainWithTicks over the real
 // chainInterceptors) with FEATURE_PUBLIC_IDS on for the caller, the tick lookup is asked about the Firebase uid (it runs
-// inside the public-id translation), and the client receives the public id with its tick.
+// inside the public-id translation), and the client receives the public id with its tick. A client that does not send
+// the capability header gets the public id with no tick, and the lookup is never asked.
 func TestTicks_InterceptorRunsInsideThePublicIDTranslator(t *testing.T) {
+	t.Run("capable", func(t *testing.T) { testTicksInsidePublicIDs(t, true) })
+	t.Run("no capability header", func(t *testing.T) { testTicksInsidePublicIDs(t, false) })
+}
+
+func testTicksInsidePublicIDs(t *testing.T, capable bool) {
 	const tok = "tok"
 	caller, author := pidUID(1), pidUID(2)
 	pub, err := publicIDsInterceptor(publicIDsRegistry(flags.On), &fakePublicIDs{}, time.Now)
@@ -99,24 +105,36 @@ func TestTicks_InterceptorRunsInsideThePublicIDTranslator(t *testing.T) {
 	c := connect.NewClient[timelinev1.GetUserTimelineRequest, timelinev1.GetUserTimelineResponse](srv.Client(), srv.URL+proc)
 	req := connect.NewRequest(&timelinev1.GetUserTimelineRequest{UserId: pidPub(2)})
 	req.Header().Set("Authorization", "Bearer "+tok)
+	if capable {
+		req.Header().Set("x-dz-ticks", "1") // as the app sends it
+	}
 	resp, err := c.CallUnary(context.Background(), req)
 	if err != nil {
 		t.Fatalf("call: %v", err)
 	}
-	if got := lookup.seen(); !slices.Equal(got, []string{author}) {
-		t.Errorf("lookup asked about %q, want only the Firebase uid %q", got, author)
-	}
 	a := resp.Msg.GetPosts()[0].GetPost().GetAuthor()
 	if a.GetUserId() != pidPub(2) {
 		t.Errorf("client saw user_id %q, want the public id %q", a.GetUserId(), pidPub(2))
+	}
+	if !capable {
+		if got := lookup.seen(); len(got) != 0 {
+			t.Errorf("lookup asked about %q without the capability header, want never asked", got)
+		}
+		if a.GetSubscriptionVerified() || a.GetVerified() {
+			t.Errorf("client saw verified=%v subscription_verified=%v without the capability header, want no tick", a.GetVerified(), a.GetSubscriptionVerified())
+		}
+		return
+	}
+	if got := lookup.seen(); !slices.Equal(got, []string{author}) {
+		t.Errorf("lookup asked about %q, want only the Firebase uid %q", got, author)
 	}
 	if !a.GetSubscriptionVerified() || a.GetVerified() {
 		t.Errorf("client saw verified=%v subscription_verified=%v, want the blue tick only", a.GetVerified(), a.GetSubscriptionVerified())
 	}
 }
 
-// TestTicks_EnabledPerCaller: the interceptor reads verified_ticks for the verified caller uid, and an unauthenticated
-// caller is evaluated with the empty uid like every other flag (on: ticks; allowlist: none).
+// TestTicks_EnabledPerCaller: for a capable request, the interceptor reads verified_ticks for the verified caller uid,
+// and an unauthenticated caller is evaluated with the empty uid like every other flag (on: ticks; allowlist: none).
 func TestTicks_EnabledPerCaller(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -141,7 +159,9 @@ func TestTicks_EnabledPerCaller(t *testing.T) {
 			h := ic.WrapUnary(func(context.Context, connect.AnyRequest) (connect.AnyResponse, error) {
 				return connect.NewResponse(resp), nil
 			})
-			if _, err := h(callerCtx(tc.caller), connect.NewRequest(&timelinev1.GetUserTimelineRequest{})); err != nil {
+			req := connect.NewRequest(&timelinev1.GetUserTimelineRequest{})
+			req.Header().Set(ticks.CapabilityHeader, "1")
+			if _, err := h(callerCtx(tc.caller), req); err != nil {
 				t.Fatal(err)
 			}
 			if got := resp.GetPosts()[0].GetPost().GetAuthor().GetVerified(); got != tc.want {

@@ -3,6 +3,8 @@ package httpcors_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/httpcors"
@@ -71,5 +73,28 @@ func TestWrap_PreflightAllowsAuthorizationAndAppCheckHeaders(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Headers"); got == "" {
 		t.Error("expected Access-Control-Allow-Headers to be set on the preflight response")
+	}
+}
+
+// The app sends x-dz-ticks (it understands verified ticks) on every call: a local web build calling the API
+// cross-origin must not be refused at the preflight.
+func TestWrap_PreflightAllowsTheTicksCapabilityHeader(t *testing.T) {
+	h := httpcors.Wrap([]string{"https://app.example.com"}, okHandler())
+	req := httptest.NewRequest(http.MethodOptions, "/dzeroth.timeline.v1.TimelineService/GetHomeTimeline", nil)
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "x-dz-ticks")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
+		t.Fatalf("preflight status = %d, want 200/204", rec.Code)
+	}
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
+		t.Errorf("Access-Control-Allow-Origin = %q, want the origin (a refused preflight sets none)", got)
+	}
+	allowed := strings.ToLower(strings.Join(rec.Header().Values("Access-Control-Allow-Headers"), ","))
+	if !slices.Contains(strings.Split(strings.ReplaceAll(allowed, " ", ""), ","), "x-dz-ticks") {
+		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-ticks", allowed)
 	}
 }
