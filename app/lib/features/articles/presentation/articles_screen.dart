@@ -42,6 +42,8 @@ import '../../media/domain/image_processor.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/reply_audience.dart';
+import '../../posts/presentation/post_subscription_policy.dart';
+import '../../premium/presentation/plus_upsell.dart';
 import '../../posts/presentation/post_error_messages.dart'
     show kReplyAudienceUnavailableMessage;
 import '../domain/article.dart';
@@ -329,6 +331,9 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       : error is FeatureDisabledException &&
             error.feature == kFeatureReplyAudience
       ? kReplyAudienceUnavailableMessage
+      // Never the server's text; the upsell dialog covers buyable Plus.
+      : error is SubscriptionRequiredException
+      ? kPlusUnavailableArticleMessage
       : error is AppException
       ? error.message
       : 'Could not load or save this article. Please try again.';

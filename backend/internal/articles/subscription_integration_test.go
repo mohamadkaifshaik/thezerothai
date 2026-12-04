@@ -4,6 +4,7 @@ package articles
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -12,7 +13,9 @@ import (
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
 	av "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"google.golang.org/api/option"
 )
@@ -57,8 +60,9 @@ func TestFirestoreSubscriptionGateAndReplacedReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := connect.NewRequest(&av.PublishArticleRequest{ArticleId: id, ExpectedRevision: 1, IdempotencyKey: "subscription-test-key"})
-	if _, err = s.PublishArticle(actx, request); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("missing verifier: %v", err)
+	_, err = s.PublishArticle(actx, request)
+	if ae := (*apierr.Error)(nil); !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED {
+		t.Fatalf("missing verifier: want SUBSCRIPTION_REQUIRED, got %v", err)
 	}
 	draft, err := base.get(ctx, id)
 	if err != nil || draft.Published || draft.PendingKey != "" || p.calls != 0 {

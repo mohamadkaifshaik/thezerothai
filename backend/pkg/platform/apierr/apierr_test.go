@@ -89,3 +89,10 @@ func TestValidation_SetsFieldMetadata(t *testing.T) {
 		t.Errorf("Metadata[field] = %q", err.Metadata["field"])
 	}
 }
+
+func TestSubscriptionRequired(t *testing.T) {
+	err := SubscriptionRequired("articles")
+	if err.Code != connect.CodePermissionDenied || err.Reason != commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED || err.Metadata["feature"] != "articles" {
+		t.Fatalf("got code=%v reason=%v metadata=%v", err.Code, err.Reason, err.Metadata)
+	}
+}

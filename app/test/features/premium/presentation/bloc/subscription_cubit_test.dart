@@ -29,10 +29,12 @@ SubscriptionAccess _free(String uid, {bool sales = false}) =>
 
 class _Repository
     implements SubscriptionRepository, HostedSubscriptionRepository {
+  bool storeUi = true;
   @override
-  bool get hasStoreUi => true;
+  bool get hasStoreUi => storeUi;
   Future<SubscriptionAccess> Function(String) access = (uid) async =>
       _free(uid);
+  int accessLoads = 0;
   Future<SubscriptionPurchaseResult> Function() transaction = () async =>
       const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
   int resets = 0;
@@ -57,13 +59,18 @@ class _Repository
   void clearSession() => resets++;
 
   @override
-  Future<SubscriptionAccess> getAccess(String uid) => access(uid);
+  Future<SubscriptionAccess> getAccess(String uid) {
+    accessLoads++;
+    return access(uid);
+  }
 
   @override
   Future<List<SubscriptionOffering>> getOfferings(String uid) async {
     offeringLoads++;
-    return [_offering];
+    return offerings;
   }
+
+  List<SubscriptionOffering> offerings = [_offering];
 
   @override
   Future<SubscriptionPurchaseResult> purchase(
@@ -356,5 +363,131 @@ void main() {
     );
     await buying;
     expect(cubit.state.phase, SubscriptionPhase.verifying);
+  });
+
+  group('upsell', () {
+    test(
+      'canUpsell is true for verified Free with purchases and store UI',
+      () async {
+        repo.access = (uid) async => _free(uid, sales: true);
+        await cubit.setAccount('a');
+        expect(cubit.canUpsell(), isTrue);
+      },
+    );
+
+    test('canUpsell is false without store UI', () async {
+      repo
+        ..storeUi = false
+        ..access = (uid) async => _free(uid, sales: true);
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
+
+    test('canUpsell is false when purchases are unavailable', () async {
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
+
+    test('canUpsell is false for Plus', () async {
+      repo.access = (uid) async => SubscriptionAccess(
+        uid: uid,
+        tier: SubscriptionTier.plus,
+        verification: SubscriptionVerification.verified,
+        verifiedAt: _now,
+        validUntil: _now.add(const Duration(minutes: 10)),
+        purchasesAvailable: true,
+      );
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
+
+    test('canUpsell is false for another uid', () async {
+      repo.access = (uid) async => _free('b', sales: true);
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
+
+    test('canUpsell is false while signed out', () {
+      expect(cubit.canUpsell(), isFalse);
+    });
+
+    test('canUpsell is false with nothing to sell', () async {
+      repo
+        ..offerings = []
+        ..access = (uid) async => _free(uid, sales: true);
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
+  });
+
+  group('refreshIfStale', () {
+    late DateTime clock;
+    late SubscriptionCubit timed;
+    setUp(() {
+      clock = _now;
+      timed = SubscriptionCubit(
+        repository: repo,
+        sessionEpoch: epoch,
+        now: () => clock,
+      );
+    });
+    tearDown(() => timed.close());
+
+    test('refreshIfStale refetches after 10 minutes', () async {
+      await timed.setAccount('a');
+      expect(repo.accessLoads, 1);
+      clock = _now.add(const Duration(minutes: 11));
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, 2);
+    });
+
+    test('refreshIfStale does nothing when fresh', () async {
+      await timed.setAccount('a');
+      clock = _now.add(const Duration(minutes: 5));
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, 1);
+    });
+
+    test('refreshIfStale retries after a failed fetch', () async {
+      repo.access = (uid) async => throw StateError('offline');
+      await timed.setAccount('a');
+      repo.access = (uid) async => _free(uid);
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, 2);
+      expect(timed.state.phase, SubscriptionPhase.ready);
+    });
+
+    test('refreshIfStale runs one fetch at a time', () async {
+      await timed.setAccount('a');
+      clock = _now.add(const Duration(minutes: 11));
+      final gate = Completer<void>();
+      repo.access = (uid) async {
+        await gate.future;
+        return _free(uid);
+      };
+      final first = timed.refreshIfStale();
+      final second = timed.refreshIfStale();
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(repo.accessLoads, 2);
+    });
+
+    test('refreshIfStale refetches while a purchase is verifying', () async {
+      repo.access = (uid) async => _free(uid, sales: true);
+      repo.transaction = () async =>
+          const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
+      await timed.setAccount('a');
+      await timed.purchase(_offering);
+      expect(timed.state.phase, SubscriptionPhase.verifying);
+      final loads = repo.accessLoads;
+      clock = _now.add(const Duration(minutes: 11));
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, loads + 1);
+    });
+
+    test('refreshIfStale does nothing while signed out', () async {
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, 0);
+    });
   });
 }

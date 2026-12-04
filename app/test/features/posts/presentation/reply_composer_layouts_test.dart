@@ -246,6 +246,25 @@ void main() {
         expect(find.bySemanticsLabel('Characters over the limit: 1'), findsOne);
         expect(tester.widget<AppPillButton>(_reply).onPressed, isNull);
       });
+
+      testWidgets('too many lines: the hint shows beside the counter', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          width: c.width,
+          height: c.height,
+          flags: c.flags,
+          cold: c.cold,
+        );
+        await tester.enterText(
+          find.byType(TextField),
+          List.filled(11, 'x').join('\n'),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Posts can have at most 10 lines.'), findsOneWidget);
+      });
     });
   }
 

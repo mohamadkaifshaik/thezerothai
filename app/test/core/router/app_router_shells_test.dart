@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
@@ -5,6 +7,7 @@ import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
 import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
+import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +64,44 @@ void main() {
 
       expect(find.byType(PremiumDialog), findsNothing);
       expect(app.path, AppRouter.homePath);
+    });
+
+    testWidgets('an upsell push opens /premium with shells off', (
+      tester,
+    ) async {
+      await pumpShellsApp(tester, flags: const {});
+      final home = tester.element(find.byType(Scaffold).first);
+      openPlusUpsell(home);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PremiumDialog), findsOneWidget);
+    });
+
+    testWidgets("the upsell dialog's Upgrade opens /premium", (tester) async {
+      await pumpShellsApp(tester, flags: const {});
+      final home = tester.element(find.byType(Scaffold).first);
+      unawaited(showPlusUpsellDialog(home));
+      await tester.pumpAndSettle();
+      expect(find.text(kPlusUpsellText), findsOneWidget);
+
+      await tester.tap(find.text('Upgrade'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(find.byType(PremiumDialog), findsOneWidget);
+    });
+
+    testWidgets("the upsell dialog's Not now closes it", (tester) async {
+      await pumpShellsApp(tester, flags: const {});
+      final home = tester.element(find.byType(Scaffold).first);
+      unawaited(showPlusUpsellDialog(home));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(find.byType(PremiumDialog), findsNothing);
     });
   });
 

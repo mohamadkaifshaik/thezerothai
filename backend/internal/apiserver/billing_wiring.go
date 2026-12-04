@@ -169,6 +169,14 @@ func wireBilling(cfg config.Config, log *slog.Logger, routes *routeTable, billin
 	if cfg.Degraded == config.DegradedReadonly {
 		billingServer = billing.NewServer(nil, billingBindings, nil)
 	}
+	m, granted, err := withDevPlus(m, cfg.BillingDevPlusUIDs)
+	if err != nil {
+		return billingModule{}, err
+	}
+	if granted != nil {
+		billingServer.WithPlusOverride(granted)
+		log.Warn("billing_dev_plus", "env", cfg.Env, "uids", len(cfg.BillingDevPlusUIDs))
+	}
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return billingv1connect.NewBillingServiceHandler(billingServer, o...)
 	})

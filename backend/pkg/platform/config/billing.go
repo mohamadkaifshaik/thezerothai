@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,4 +31,35 @@ func loadBillingSandbox(env string) (BillingSandboxConfig, error) {
 		return BillingSandboxConfig{}, fmt.Errorf("config: billing sandbox requires a RevenueCat secret API key")
 	}
 	return BillingSandboxConfig{Enabled: true, SecretAPIKey: key}, nil
+}
+
+// maxBillingDevPlusUIDs bounds BILLING_DEV_PLUS_UIDS: it is a short list of test accounts, not a grant mechanism.
+const maxBillingDevPlusUIDs = 50
+
+var firebaseUID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+// loadBillingDevPlus reads BILLING_DEV_PLUS_UIDS: comma-separated Firebase uids (not public ids) that the API treats
+// as verified Plus without RevenueCat, so subscription-gated features can be developed and tested before the store is
+// set up. Refused outside ENV=dev and ENV=local, so it can never grant anything in production.
+func loadBillingDevPlus(env string) ([]string, error) {
+	raw := splitCSV(os.Getenv("BILLING_DEV_PLUS_UIDS"))
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if env != "dev" && env != "local" {
+		return nil, fmt.Errorf("config: BILLING_DEV_PLUS_UIDS is only allowed with ENV=dev or ENV=local")
+	}
+	if len(raw) > maxBillingDevPlusUIDs {
+		return nil, fmt.Errorf("config: BILLING_DEV_PLUS_UIDS lists %d uids, at most %d", len(raw), maxBillingDevPlusUIDs)
+	}
+	var out []string
+	for _, uid := range raw {
+		if !firebaseUID.MatchString(uid) {
+			return nil, fmt.Errorf("config: BILLING_DEV_PLUS_UIDS entry %q is not a Firebase uid", uid)
+		}
+		if !slices.Contains(out, uid) {
+			out = append(out, uid)
+		}
+	}
+	return out, nil
 }

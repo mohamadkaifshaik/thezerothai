@@ -527,6 +527,8 @@ module "cloud_run_api" {
   extra_env_vars = concat([
     { name = "MEDIA_UPLOAD_BUCKET", value = module.media_buckets.upload_bucket_name },
     { name = "MEDIA_BUCKET", value = module.media_buckets.media_bucket_name },
+    # Dev-only: these Firebase uids get Plus without RevenueCat. The API refuses to start with it set in prod.
+    { name = "BILLING_DEV_PLUS_UIDS", value = var.billing_dev_plus_uids },
     ],
     local.graph_env_vars,
     local.posts_env_vars,

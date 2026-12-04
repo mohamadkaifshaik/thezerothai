@@ -526,6 +526,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                   : null,
                               problem: DraftProblemHint(
                                 problem: state.draft.problem,
+                                limit: state.draft.maxCodePoints,
                               ),
                               counter: CharacterCounter.ring(
                                 remaining: state.draft.remaining,
@@ -658,7 +659,8 @@ class _ReplyFooter extends StatelessWidget {
         child: Row(
           children: [
             ?tools,
-            Expanded(child: problem),
+            // The hint is an Expanded itself: it needs a Flex parent.
+            Expanded(child: Row(children: [problem])),
             counter,
             if (reply case final reply?) ...[
               const SizedBox(width: AppSpacing.smd),

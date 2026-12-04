@@ -236,7 +236,12 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 46),
                   child: Row(
-                    children: [DraftProblemHint(problem: state.draft.problem)],
+                    children: [
+                      DraftProblemHint(
+                        problem: state.draft.problem,
+                        limit: state.draft.maxCodePoints,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -297,7 +302,10 @@ class _ReplyComposerState extends State<_ReplyComposer> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      DraftProblemHint(problem: state.draft.problem),
+                      DraftProblemHint(
+                        problem: state.draft.problem,
+                        limit: state.draft.maxCodePoints,
+                      ),
                       CharacterCounter(remaining: state.draft.remaining),
                     ],
                   ),

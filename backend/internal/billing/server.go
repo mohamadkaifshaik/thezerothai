@@ -24,6 +24,14 @@ type Server struct {
 	reconciler       *Reconciler
 	now              func() time.Time
 	purchasableTiers map[Tier]bool
+	plusOverride     func(uid string) bool
+}
+
+// WithPlusOverride makes GetMySubscription report a verified Plus subscription, never purchasable, for every uid
+// granted reports true, without a binding or a provider call. The composition root sets it only from the dev/local
+// BILLING_DEV_PLUS_UIDS allowlist; nil (the default) changes nothing.
+func (s *Server) WithPlusOverride(granted func(uid string) bool) {
+	s.plusOverride = granted
 }
 
 // EnableSandboxPurchases is restricted to a sandbox identity service. The
@@ -104,6 +112,16 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 	uid, err := caller(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if s.plusOverride != nil && s.plusOverride(uid) {
+		now := s.now()
+		return connect.NewResponse(&billingv1.GetMySubscriptionResponse{
+			PolicyVersion:     PolicyVersion,
+			Tier:              billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS,
+			VerificationState: billingv1.VerificationState_VERIFICATION_STATE_VERIFIED,
+			VerifiedAt:        timestamppb.New(now),
+			AccessUntil:       timestamppb.New(now.Add(MaxVerificationAge)),
+		}), nil
 	}
 	out := &billingv1.GetMySubscriptionResponse{PolicyVersion: PolicyVersion, VerificationState: billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE}
 	if s.bindings == nil {

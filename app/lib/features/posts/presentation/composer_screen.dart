@@ -1427,7 +1427,10 @@ class _ComposerViewState extends State<_ComposerView> {
                                     : toolRow,
                               ),
                             ),
-                            DraftProblemHint(problem: state.draft.problem),
+                            DraftProblemHint(
+                              problem: state.draft.problem,
+                              limit: state.draft.maxCodePoints,
+                            ),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

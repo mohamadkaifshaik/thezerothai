@@ -21,13 +21,23 @@ Set<ShellKind> kVisibleShells = Set.unmodifiable(ShellKind.values);
 /// so a push restored by web Back / Forward arrives without it (security
 /// review M-1).
 final class ShellPush {
-  const ShellPush._();
+  const ShellPush._({this.upsell = false});
+
+  /// True for [kUpsellPushExtra]: an in-app "Upgrade" tap, which opens the
+  /// Subscriptions dialog even with `shells` off for the caller.
+  final bool upsell;
 }
 
 /// What [AppRouter.premiumPath] must be pushed with: it is a dialog reachable
 /// only by `push` from inside the app. A typed URL, a reload, a cold start or
 /// a browser history restore carries no such extra and never shows it.
 const kShellPushExtra = ShellPush._();
+
+/// What an in-app Plus upsell ("Upgrade") pushes [AppRouter.premiumPath]
+/// with. Like [kShellPushExtra] it only exists for an in-app push, so a typed
+/// URL or a restored history entry still never opens the dialog; unlike it,
+/// it does not need the `shells` flag.
+const kUpsellPushExtra = ShellPush._(upsell: true);
 
 /// One entry point to a shell: a drawer row (under 600 dp) and an item of the
 /// rail's More menu (600 dp and up).

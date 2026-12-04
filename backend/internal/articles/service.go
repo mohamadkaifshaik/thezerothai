@@ -398,7 +398,8 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 	// independently confirm that this is still a completed publication.
 	if !current.Published || current.PendingKey != m.GetIdempotencyKey() {
 		if s.publishingAccess == nil {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("article subscription verification unavailable"))
+			// Billing is not configured: nobody can be verified as Plus, which is the same answer as Free.
+			return nil, apierr.SubscriptionRequired("articles")
 		}
 		if err = s.publishingAccess(ctx, uid); err != nil {
 			return nil, err

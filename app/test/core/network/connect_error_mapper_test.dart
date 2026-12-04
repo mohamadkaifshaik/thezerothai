@@ -26,6 +26,28 @@ connect.ConnectException _withDetail(
 }
 
 void main() {
+  test('maps SUBSCRIPTION_REQUIRED with its feature', () {
+    final mapped = mapConnectError(
+      _withDetail(
+        connect.Code.permissionDenied,
+        'publishing requires a Plus subscription',
+        common.ErrorDetail(
+          reason: common.ErrorReason.ERROR_REASON_SUBSCRIPTION_REQUIRED,
+          message: 'publishing requires a Plus subscription',
+          metadata: {'feature': 'articles'}.entries,
+        ),
+      ),
+    );
+    expect(
+      mapped,
+      isA<SubscriptionRequiredException>().having(
+        (e) => e.feature,
+        'feature',
+        'articles',
+      ),
+    );
+  });
+
   group('HTTP 403 from the front end (ADR-0022 pause)', () {
     test('connect-dart HTTP 403 fallback maps to ServicePausedException', () {
       final mapped = mapConnectError(

@@ -50,6 +50,8 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   final DateTime Function() _now;
   int _generation = 0;
   SubscriptionPhase? _awaitingPurchase;
+  DateTime? _fetchedAt;
+  Future<void>? _inFlight;
 
   /// Call from auth-session wiring, including a direct A-to-B switch. Old
   /// requests may finish, but their result cannot enter the next account's UI.
@@ -57,6 +59,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     if (isClosed) return;
     _generation++;
     _awaitingPurchase = null;
+    _fetchedAt = null;
     _repository.clearSession();
     if (uid == null || uid.isEmpty) {
       emit(const SubscriptionState());
@@ -98,6 +101,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
           ? await _repository.getOfferings(uid)
           : const <SubscriptionOffering>[];
       if (!_current(uid, generation, epoch)) return;
+      _fetchedAt = _now();
       emit(
         SubscriptionState(
           phase: _awaitingPurchase ?? SubscriptionPhase.ready,
@@ -111,6 +115,41 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
       }
     }
+  }
+
+  /// Whether to offer the Plus upsell: the signed-in account's status is
+  /// loaded and verified Free, the server says Plus can be bought, there is
+  /// an offering to buy, and this build has a store to buy it in. False
+  /// whenever any of that is unknown.
+  bool canUpsell() {
+    final access = state.access;
+    return !isClosed &&
+        state.phase == SubscriptionPhase.ready &&
+        state.uid != null &&
+        access != null &&
+        access.uid == state.uid &&
+        access.purchasesAvailable &&
+        state.offerings.isNotEmpty &&
+        access.effectiveTier(_now()) == SubscriptionTier.free &&
+        hasStoreUi;
+  }
+
+  /// Re-fetches status when the last successful fetch is older than [maxAge]
+  /// (or none succeeded), so a verified status (valid for 15 minutes) does not
+  /// lapse while the app stays open. One fetch at a time; nothing while signed
+  /// out, loading or mid-purchase. A purchase that is verifying is refetched,
+  /// so Plus arrives without a manual refresh once the server confirms it.
+  Future<void> refreshIfStale({Duration maxAge = const Duration(minutes: 10)}) {
+    if (_inFlight case final running?) return running;
+    final fetched = _fetchedAt;
+    if (isClosed ||
+        state.uid == null ||
+        state.phase == SubscriptionPhase.loading ||
+        state.phase == SubscriptionPhase.purchasing ||
+        (fetched != null && _now().difference(fetched) < maxAge)) {
+      return Future.value();
+    }
+    return _inFlight = refresh().whenComplete(() => _inFlight = null);
   }
 
   Future<void> purchase(SubscriptionOffering offering) async {
