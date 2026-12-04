@@ -1,0 +1,128 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/posts/presentation/post_subscription_policy.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+class _Repository
+    implements SubscriptionRepository, HostedSubscriptionRepository {
+  int accessLoads = 0;
+
+  @override
+  bool get hasStoreUi => true;
+
+  @override
+  Future<SubscriptionAccess> getAccess(String uid) async {
+    accessLoads++;
+    return SubscriptionAccess(
+      uid: uid,
+      tier: SubscriptionTier.free,
+      verification: SubscriptionVerification.noSubscription,
+      purchasesAvailable: true,
+    );
+  }
+
+  @override
+  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [];
+
+  @override
+  void clearSession() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+AuthState _signedIn(String uid) => AuthState(
+  status: AuthStatus.authenticated,
+  user: AppUser(uid: uid, emailVerified: true, isPasswordProvider: false),
+);
+
+void main() {
+  late _MockAuth auth;
+  late _Repository repo;
+  late DateTime clock;
+  late SubscriptionCubit cubit;
+
+  setUp(() {
+    auth = _MockAuth();
+    repo = _Repository();
+    clock = DateTime.utc(2026, 12, 4, 10);
+    cubit = SubscriptionCubit(
+      repository: repo,
+      sessionEpoch: SessionEpoch(),
+      now: () => clock,
+    );
+  });
+  tearDown(() => cubit.close());
+
+  Future<BuildContext> pump(
+    WidgetTester tester, {
+    bool withCubit = true,
+  }) async {
+    late BuildContext captured;
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: auth),
+          if (withCubit) BlocProvider<SubscriptionCubit>.value(value: cubit),
+        ],
+        child: Builder(
+          builder: (context) {
+            captured = context;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    return captured;
+  }
+
+  testWidgets('subscriptionCanUpsell follows the signed-in account', (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionCanUpsell(context), isTrue);
+  });
+
+  testWidgets('subscriptionCanUpsell is false for another signed-in account', (
+    tester,
+  ) async {
+    when(() => auth.state).thenReturn(_signedIn('b'));
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(subscriptionCanUpsell(context), isFalse);
+  });
+
+  testWidgets('subscriptionCanUpsell is false without a cubit', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    final context = await pump(tester, withCubit: false);
+    expect(subscriptionCanUpsell(context), isFalse);
+  });
+
+  testWidgets('subscriptionPostLimit refreshes stale status', (tester) async {
+    when(() => auth.state).thenReturn(_signedIn('a'));
+    await cubit.setAccount('a');
+    final context = await pump(tester);
+    expect(repo.accessLoads, 1);
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 1, reason: 'fresh status is not refetched');
+    clock = clock.add(const Duration(minutes: 11));
+    subscriptionPostLimit(context);
+    await tester.pump();
+    expect(repo.accessLoads, 2);
+  });
+}
