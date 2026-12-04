@@ -8,6 +8,7 @@
 	featureNotifications, err := flags.LoadSpec("NOTIFICATIONS", "notifications", flags.Off)
 	featureMedia, err := flags.LoadSpec("MEDIA", "media", flags.Off)
 	featureProfileSnapshot, err := flags.LoadSpec("PROFILE_SNAPSHOT", "profile_snapshot", flags.Off)
+	featureVerifiedTicks, err := flags.LoadSpec("VERIFIED_TICKS", "verified_ticks", flags.Off)
 	featureReplies, err := flags.LoadSpec("REPLIES", "replies", flags.Off)
 	featureReports, err := flags.LoadSpec("REPORTS", "reports", flags.Off)
 	featureEngagement, err := flags.LoadSpec("ENGAGEMENT", "engagement", flags.Off)
