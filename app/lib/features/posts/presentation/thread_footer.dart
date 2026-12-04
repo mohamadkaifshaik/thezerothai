@@ -81,10 +81,112 @@ class _Footer extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
+        _BackgroundReplies(state: state),
         page,
       ],
     );
   }
+}
+
+/// The viewer's replies with media that are uploading or failed (the reply
+/// page closed at once and the [ReplySender] carries them), to a post this
+/// thread shows. Each goes once it is sent: the thread takes the reply in.
+class _BackgroundReplies extends StatelessWidget {
+  const _BackgroundReplies({required this.state});
+
+  final ThreadState state;
+
+  static ReplySender? _senderOf(BuildContext context) {
+    try {
+      return context.read<ReplySender>();
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sender = _senderOf(context);
+    if (sender == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<List<PendingReply>>(
+      valueListenable: sender.replies,
+      builder: (context, replies, _) {
+        final here = [
+          for (final r in replies)
+            if (r.status != PendingReplyStatus.sent &&
+                threadShowsPost(state, r.replyToPostId))
+              r,
+        ];
+        if (here.isEmpty) return const SizedBox.shrink();
+        final author = viewerAuthorSnapshot(
+          context.read<OnboardingBloc>().state.profile,
+        );
+        final theme = Theme.of(context);
+        return Column(
+          children: [
+            for (final r in here) ...[
+              PendingPostRow(
+                key: ValueKey('background-reply-${r.localId}'),
+                text: r.text,
+                author: author,
+                thumbnails: r.thumbnails,
+                semanticsLabel: r.status == PendingReplyStatus.failed
+                    ? 'Reply not sent'
+                    : 'Sending your reply',
+                statusText: switch (r.status) {
+                  PendingReplyStatus.failed => r.error ?? 'Not sent.',
+                  _ when r.uploading =>
+                    r.video
+                        ? 'Uploading video...'
+                        : r.photosTotal == 1
+                        ? 'Uploading photo...'
+                        : 'Uploading ${r.photosDone + 1} of '
+                              '${r.photosTotal}...',
+                  _ => 'Replying...',
+                },
+              ),
+              if (r.status == PendingReplyStatus.failed)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: postCardGutterOf(context) + kPostAvatarInset,
+                    bottom: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => sender.retry(r.localId),
+                        child: const Text('Retry'),
+                      ),
+                      TextButton(
+                        onPressed: () => sender.dismiss(r.localId),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        child: const Text('Discard'),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 1),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Whether [state] shows the post [postId] (the open post, its context, the
+/// author's chain or a loaded reply): a reply to it belongs to this thread.
+bool threadShowsPost(ThreadState state, String postId) {
+  if (postId.isEmpty) return false;
+  bool same(pb.PostView? v) => v != null && v.post.postId == postId;
+  return same(state.focal) ||
+      same(state.parent) ||
+      same(state.root) ||
+      state.authorThread.any(same) ||
+      state.replies.any(same) ||
+      state.subReplies.values.any((list) => list.any(same));
 }
 
 /// Docked below the thread on phones and inline on wider screens.

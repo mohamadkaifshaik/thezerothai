@@ -196,10 +196,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(
-            tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
-            isTrue,
-          );
+          // Phones open the reply page for the open post (not the docked bar).
+          expect(find.text('Reply target ${postId(1)}'), findsOneWidget);
         } else {
           expect(
             tester.getRect(_entry).top,

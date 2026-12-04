@@ -41,6 +41,10 @@ class _ThreadBodyState extends State<_ThreadBody> {
     );
     final list = _ThreadList(
       onReply: canReply ? _replyFocus.requestFocus : null,
+      // Phones open the reply page (with photo, GIF and the post above); the
+      // docked bar stays for a quick text reply. Wider windows focus the
+      // composer right under the post.
+      replyOpensComposer: compact,
       inlineComposer: canReply && !compact ? composer : null,
     );
     if (!compact || !canReply) return list;
@@ -59,11 +63,16 @@ class _ThreadBodyState extends State<_ThreadBody> {
 class _ThreadList extends StatefulWidget {
   const _ThreadList({
     this.onReply,
+    this.replyOpensComposer = false,
     this.inlineComposer,
   });
 
   /// Reply on the open post; null leaves the default (opens the post).
   final VoidCallback? onReply;
+
+  /// Reply on the open post opens the reply composer page instead of calling
+  /// [onReply] (which still says whether replying is offered at all).
+  final bool replyOpensComposer;
 
   /// The reply composer placed right under the open post (wide screens).
   final Widget? inlineComposer;
@@ -317,7 +326,11 @@ class _ThreadListState extends State<_ThreadList> {
                               reportsEnabled: reportsEnabled,
                               engagementEnabled: engagementEnabled,
                               showReply: widget.onReply != null,
-                              onReply: widget.onReply,
+                              onReply:
+                                  widget.onReply != null &&
+                                      widget.replyOpensComposer
+                                  ? () => unawaited(replyTo(focal))
+                                  : widget.onReply,
                               onDelete: cubit.deletePost,
                               onRelationshipChanged: onRelationship,
                             ),

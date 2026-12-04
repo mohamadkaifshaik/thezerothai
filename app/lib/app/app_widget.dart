@@ -110,6 +110,7 @@ import '../features/posts/data/posts_repository.dart';
 import '../features/posts/domain/posts_feature_flag.dart';
 import '../features/posts/presentation/bloc/pending_posts_cubit.dart';
 import '../features/posts/presentation/bloc/post_sender.dart';
+import '../features/posts/presentation/bloc/reply_sender.dart';
 import '../features/timeline/data/timeline_repository.dart';
 import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
@@ -340,6 +341,59 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ),
     ),
   );
+  // Sends replies with photos or a video after their composer closed (the
+  // reply page does not wait for the upload); sign-out stops and forgets them.
+  late final ReplySender _replySender = ReplySender(
+    repository: widget.postsRepository,
+    sessionEpoch: widget.database.sessionEpoch,
+    usage: widget.usage,
+    onUnexpectedError: reportUnexpectedError,
+  );
+  StreamSubscription<PendingReply>? _replySub;
+
+  /// The background reply's snackbars: "Sending", then "Sent" with View, or
+  /// the failure with Retry.
+  void _onReplyChange(PendingReply reply) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    final SnackBar bar;
+    switch (reply.status) {
+      case PendingReplyStatus.sending:
+        bar = SnackBar(
+          content: Text(
+            reply.video
+                ? 'Sending your reply. The video is uploading…'
+                : 'Sending your reply…',
+          ),
+          duration: const Duration(seconds: 3),
+        );
+      case PendingReplyStatus.sent:
+        final id = reply.created?.post.postId ?? '';
+        bar = SnackBar(
+          content: const Text('Your reply was sent.'),
+          action: id.isEmpty
+              ? null
+              : SnackBarAction(
+                  label: 'View',
+                  onPressed: () =>
+                      _appRouter.router.push(AppRouter.postPath(id)),
+                ),
+        );
+      case PendingReplyStatus.failed:
+        bar = SnackBar(
+          content: Text('Reply not sent. ${reply.error ?? ''}'.trim()),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => _replySender.retry(reply.localId),
+          ),
+        );
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(bar);
+  }
+
   // Processed photo bytes of unsent posts, device only (schema v15).
   late final UnsentPostsStore _unsent = UnsentPostsStore(widget.database);
   // The session's like/repost overlay; sign-out forgets it.
@@ -622,6 +676,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         () => _messengerKey.currentState?.clearSnackBars(),
       )
       ..register('post sender', _postSender.reset)
+      ..register('reply sender', _replySender.reset)
       ..register('pending posts', _pendingPosts.clear)
       ..register('engagement', () {
         _engagement.reset();
@@ -705,6 +760,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _accountUid = widget.authBloc.state.user?.uid;
     _registerAccountState();
+    _replySub = _replySender.changes.listen(_onReplyChange);
     // The create-plan form's remembered choices live in the account-scoped
     // settings; a sign-out or an account switch ends the epoch and forgets
     // them in memory too.
@@ -845,11 +901,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final showPreviews = _socialPreviews.state;
     final (String title, String subtitle, IconData icon) = showPreviews
         ? _describeSocialPush(message)
-        : (
-            'New notification',
-            'Tap to view',
-            Icons.notifications_none_rounded,
-          );
+        : ('New notification', 'Tap to view', Icons.notifications_none_rounded);
     _foregroundMessageBanner.value = ForegroundMessageAlert(
       id: ++_foregroundBannerSeq,
       title: title,
@@ -864,79 +916,66 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final actorName = actor != null && actor.displayName.trim().isNotEmpty
         ? actor.displayName.trim()
         : (actor != null && actor.handle.isNotEmpty ? '@${actor.handle}' : '');
-    final (String fallbackTitle, String action, IconData icon) =
-        switch (message.type) {
-          'reply' => (
-            'New reply',
-            'Replied to your post',
-            Icons.chat_bubble_outline_rounded,
-          ),
-          'mention' => (
-            'New mention',
-            'Mentioned you in a post',
-            Icons.alternate_email_rounded,
-          ),
-          'quote' => (
-            'New quote',
-            'Quoted your post',
-            Icons.format_quote_rounded,
-          ),
-          'like' => (
-            'New like',
-            'Liked your post',
-            Icons.favorite_border_rounded,
-          ),
-          'repost' => (
-            'New repost',
-            'Reposted your post',
-            Icons.repeat_rounded,
-          ),
-          'follow' => (
-            'New follower',
-            'Started following you',
-            Icons.person_add_alt_1_outlined,
-          ),
-          'follow_request' => (
-            'New follow request',
-            'Requested to follow you',
-            Icons.person_add_outlined,
-          ),
-          'follow_accepted' => (
-            'Follow request accepted',
-            'Accepted your follow request',
-            Icons.check_circle_outline_rounded,
-          ),
-          'beacon_request' => (
-            'New join request',
-            'Asked to join your plan',
-            Icons.event_outlined,
-          ),
-          'beacon_accepted' => (
-            'Request accepted',
-            'Accepted your plan request',
-            Icons.event_available_outlined,
-          ),
-          'beacon_cancelled' => (
-            'Plan cancelled',
-            'A plan you joined was cancelled',
-            Icons.event_busy_outlined,
-          ),
-          'beacon_updated' => (
-            'Plan updated',
-            'A plan you joined was updated',
-            Icons.event_note_outlined,
-          ),
-          _ => (
-            'New notification',
-            'Tap to view',
-            Icons.notifications_none_rounded,
-          ),
-        };
-    return (
-      actorName.isNotEmpty ? actorName : fallbackTitle,
-      action,
-      icon,
-    );
+    final (
+      String fallbackTitle,
+      String action,
+      IconData icon,
+    ) = switch (message.type) {
+      'reply' => (
+        'New reply',
+        'Replied to your post',
+        Icons.chat_bubble_outline_rounded,
+      ),
+      'mention' => (
+        'New mention',
+        'Mentioned you in a post',
+        Icons.alternate_email_rounded,
+      ),
+      'quote' => ('New quote', 'Quoted your post', Icons.format_quote_rounded),
+      'like' => ('New like', 'Liked your post', Icons.favorite_border_rounded),
+      'repost' => ('New repost', 'Reposted your post', Icons.repeat_rounded),
+      'follow' => (
+        'New follower',
+        'Started following you',
+        Icons.person_add_alt_1_outlined,
+      ),
+      'follow_request' => (
+        'New follow request',
+        'Requested to follow you',
+        Icons.person_add_outlined,
+      ),
+      'follow_accepted' => (
+        'Follow request accepted',
+        'Accepted your follow request',
+        Icons.check_circle_outline_rounded,
+      ),
+      'beacon_request' => (
+        'New join request',
+        'Asked to join your plan',
+        Icons.event_outlined,
+      ),
+      'beacon_accepted' => (
+        'Request accepted',
+        'Accepted your plan request',
+        Icons.event_available_outlined,
+      ),
+      'beacon_cancelled' => (
+        'Plan cancelled',
+        'A plan you joined was cancelled',
+        Icons.event_busy_outlined,
+      ),
+      'beacon_updated' => (
+        'Plan updated',
+        'A plan you joined was updated',
+        Icons.event_note_outlined,
+      ),
+      _ => (
+        'New notification',
+        'Tap to view',
+        Icons.notifications_none_rounded,
+      ),
+    };
+    return (actorName.isNotEmpty ? actorName : fallbackTitle, action, icon);
   }
 
   final ValueNotifier<ForegroundMessageAlert?> _foregroundMessageBanner =
@@ -1013,7 +1052,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     final apiUserId = state.myUserId;
     final shown = state.profile?.userId;
     if (shown == null) _previousAccountProfile = null;
-    if (state.profile case final profile? when shown != _previousAccountProfile) {
+    if (state.profile case final profile?
+        when shown != _previousAccountProfile) {
       _userSummaries.putProfile(profile);
     }
     // Onboarding starts only after the session cache/epoch has been claimed.
@@ -1093,6 +1133,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     unawaited(_encryptionStatus?.close());
     _resetHolder?.dispose();
     unawaited(_postSender.dispose());
+    unawaited(_replySub?.cancel());
+    unawaited(_replySender.dispose());
     _pendingPosts.close();
     _engagement.close();
     _polls?.close();
@@ -1154,6 +1196,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider<DraftsRepository>.value(value: _drafts),
         RepositoryProvider<UnsentPostsStore>.value(value: _unsent),
         RepositoryProvider<PostSender>.value(value: _postSender),
+        RepositoryProvider<ReplySender>.value(value: _replySender),
         RepositoryProvider<PostHistoryRepository>.value(value: _postHistory),
         RepositoryProvider<UnexpectedErrorReporter>.value(
           value: reportUnexpectedError,

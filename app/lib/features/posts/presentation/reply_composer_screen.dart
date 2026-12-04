@@ -21,6 +21,7 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/post/conversation_row.dart';
 import '../../../shared/widgets/post/post_card.dart';
+import '../../../shared/widgets/post/post_media.dart' show PostMediaPreview;
 import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
@@ -45,6 +46,7 @@ import '../domain/reply_pickers.dart';
 import '../domain/reply_start.dart';
 import '../domain/viewer_author_snapshot.dart';
 import 'bloc/composer_cubit.dart';
+import 'bloc/reply_sender.dart';
 import 'widgets/composer_extras_buttons.dart' show ComposerGifButton;
 import 'composer_route.dart';
 import 'composer_screen.dart';
@@ -120,6 +122,8 @@ class ReplyComposerScreen extends StatelessWidget {
             onUnexpectedError: attachments == null
                 ? null
                 : context.read<UnexpectedErrorReporter>(),
+            // A reply with media closes at once and sends in the background.
+            replySender: attachments == null ? null : _replySenderOf(context),
           ),
           child: _ReplyEditor(
             parent: view,
@@ -132,6 +136,15 @@ class ReplyComposerScreen extends StatelessWidget {
       );
     },
   );
+
+  /// The session's [ReplySender], when the app provides one.
+  static ReplySender? _replySenderOf(BuildContext context) {
+    try {
+      return context.read<ReplySender>();
+    } on Object {
+      return null;
+    }
+  }
 
   /// A reply holds an [AttachmentsCubit] (photos, a GIF) only when the
   /// composer offers pickers: `media` on and replying allowed. Otherwise it is
@@ -318,6 +331,10 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           _leaveOnce();
         } else if (state.status == ComposerStatus.posted) {
           _leaveOnce(state.created);
+        } else if (state.status == ComposerStatus.handedOff) {
+          // The reply sender uploads and sends it; the thread shows it as it
+          // goes and takes it in once it exists.
+          _leaveOnce();
         } else if (state.error != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(replyErrorMessage(state.error!))),
@@ -408,6 +425,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                         children: [
                                           PostCard(
                                             indentBody: true,
+                                            compactMedia: true,
                                             view: widget.parent,
                                             // Own posts are told apart (no "Ask to
                                             // join" on the viewer's own plan, the

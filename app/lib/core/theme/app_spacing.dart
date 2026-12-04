@@ -360,6 +360,18 @@ abstract final class AppSize {
   /// held to this: X's rows reach [postMediaRowMaxHeightFraction] x column.
   static const double postMediaMaxSingleHeight = 520;
 
+  /// A reply's media in the thread is held to this height at every width (a
+  /// 9:16 photo is 158 x 280 instead of filling the screen); its width shrinks
+  /// to keep the ratio, so nothing is cropped. Rows of several are held to
+  /// [postMediaReplyRowHeight].
+  static const double postMediaReplyMaxHeight = 280;
+  static const double postMediaReplyRowHeight = 200;
+
+  /// The post being answered, previewed in the reply composer: smaller still,
+  /// so the field stays on screen.
+  static const double postMediaPreviewMaxHeight = 200;
+  static const double postMediaPreviewRowHeight = 120;
+
   /// The gap between tiles in the media row.
   static const double postMediaRowGap = 4;
 

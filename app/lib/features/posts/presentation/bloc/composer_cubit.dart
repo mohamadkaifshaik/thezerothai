@@ -30,6 +30,7 @@ import '../../domain/schedule_rules.dart';
 import '../../domain/post_intent.dart';
 import 'pending_posts_cubit.dart';
 import 'post_sender.dart';
+import 'reply_sender.dart';
 
 part 'composer_claims.dart';
 part 'composer_drafts.dart';
@@ -110,6 +111,7 @@ class ComposerCubit extends Cubit<ComposerState>
        _repository = postsRepository,
        _pending = pending,
        _sender = sender,
+       _replySender = null,
        _resumeKey = resumeKey,
        _author = author,
        _attachments = attachments,
@@ -168,6 +170,11 @@ class ComposerCubit extends Cubit<ComposerState>
     this.gifFlag = false,
     this.mediaOn = false,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
+
+    /// When given, a reply with attachments is handed to it on Reply and the
+    /// composer closes at once (the upload and CreatePost run in the
+    /// background); a text-only reply is still sent here.
+    ReplySender? replySender,
   }) : _postTextLimit = postTextLimit,
        quoteOfPostId = '',
        _session = sessionEpoch ?? SessionEpoch(),
@@ -175,6 +182,7 @@ class ComposerCubit extends Cubit<ComposerState>
        _repository = postsRepository,
        _pending = null,
        _sender = null,
+       _replySender = replySender,
        _resumeKey = null,
        _author = null,
        _attachments = attachments,
@@ -397,6 +405,8 @@ class ComposerCubit extends Cubit<ComposerState>
   final PendingPostsCubit? _pending;
   @override
   final PostSender? _sender;
+  @override
+  final ReplySender? _replySender;
   @override
   final ({String key, DateTime startedAt})? _resumeKey;
   @override

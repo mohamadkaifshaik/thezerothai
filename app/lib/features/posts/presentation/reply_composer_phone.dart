@@ -349,125 +349,130 @@ class _ReplyTargetPost extends StatelessWidget {
     ].join();
     final base = AppTextStyles.dzBody(theme)
         .copyWith(fontSize: AppReplyPage.metaSize, letterSpacing: 0);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: AppThread.avatar,
-            child: Column(
-              children: [
-                AppAvatar(
-                  url: author.avatarUrl,
-                  radius: AppThread.avatar / 2,
-                  name: author.displayName,
-                ),
-                Expanded(
-                  child: Container(
-                    key: const ValueKey('reply-rail'),
-                    width: AppThread.railWidth,
-                    margin: const EdgeInsets.symmetric(
-                      vertical: AppThread.railGap,
-                    ),
-                    color: light
-                        ? AppReplyPage.rail
-                        : theme.colorScheme.outline,
-                  ),
-                ),
-              ],
-            ),
+    // The rail is laid out against the row's height by the Stack (not an
+    // IntrinsicHeight: the media preview below cannot report intrinsic sizes).
+    return Stack(
+      children: [
+        PositionedDirectional(
+          start: (AppThread.avatar - AppThread.railWidth) / 2,
+          top: AppThread.avatar + AppThread.railGap,
+          bottom: AppThread.railGap,
+          width: AppThread.railWidth,
+          child: ColoredBox(
+            key: const ValueKey('reply-rail'),
+            color: light ? AppReplyPage.rail : theme.colorScheme.outline,
           ),
-          const SizedBox(width: AppReplyPage.columnGap),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppReplyPage.bodyTop),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The name and the handle and time share the width
-                  // (PostCard's author line): each ellipsizes within its
-                  // half, and the tick after the name always stays.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: base.copyWith(
-                            color: ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (verified != null) ...[
-                        const SizedBox(width: AppSpacing.xs),
-                        VerifiedBadge(kind: verified),
-                      ],
-                      if (meta.isNotEmpty)
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppAvatar(
+              url: author.avatarUrl,
+              radius: AppThread.avatar / 2,
+              name: author.displayName,
+            ),
+            const SizedBox(width: AppReplyPage.columnGap),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppReplyPage.bodyTop),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The name and the handle and time share the width
+                    // (PostCard's author line): each ellipsizes within its
+                    // half, and the tick after the name always stays.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
                         Flexible(
                           child: Text(
-                            meta,
+                            name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: base.copyWith(color: muted),
+                            style: base.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        for (final span in parsePostText(
-                          post.text,
-                          post.mentions,
-                        ))
-                          TextSpan(
-                            text: span.text,
-                            style: span.kind == PostSpanKind.plain
-                                ? null
-                                : TextStyle(
-                                    color: accent,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                        if (verified != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          VerifiedBadge(kind: verified),
+                        ],
+                        if (meta.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: base.copyWith(color: muted),
+                            ),
                           ),
                       ],
                     ),
-                    maxLines: AppReplyPage.targetMaxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: base.copyWith(
-                      height: AppReplyPage.targetLine / AppReplyPage.metaSize,
-                      color: light ? AppReplyPage.targetInk : ink,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Replying to ',
-                      children: [
+                    // A media-only post leaves no empty line above its media.
+                    if (post.text.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text.rich(
                         TextSpan(
-                          text: '@${author.handle}',
-                          style: TextStyle(
-                            color: accent,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          children: [
+                            for (final span in parsePostText(
+                              post.text,
+                              post.mentions,
+                            ))
+                              TextSpan(
+                                text: span.text,
+                                style: span.kind == PostSpanKind.plain
+                                    ? null
+                                    : TextStyle(
+                                        color: accent,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                              ),
+                          ],
                         ),
-                      ],
+                        maxLines: AppReplyPage.targetMaxLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: base.copyWith(
+                          height:
+                              AppReplyPage.targetLine / AppReplyPage.metaSize,
+                          color: light ? AppReplyPage.targetInk : ink,
+                        ),
+                      ),
+                    ],
+                    if (post.media.isNotEmpty)
+                      Padding(
+                        key: const ValueKey('reply-target-media'),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: PostMediaPreview(media: post.media),
+                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text.rich(
+                      TextSpan(
+                        text: 'Replying to ',
+                        children: [
+                          TextSpan(
+                            text: '@${author.handle}',
+                            style: TextStyle(
+                              color: accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: base.copyWith(
+                        fontSize: AppReplyPage.replyingToSize,
+                        color: muted,
+                      ),
                     ),
-                    style: base.copyWith(
-                      fontSize: AppReplyPage.replyingToSize,
-                      color: muted,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

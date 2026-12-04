@@ -168,6 +168,12 @@ mixin _ComposerSubmit on _ComposerHost {
     if (sender != null && background) {
       return _handOff(sender, claim: claim, text: text, poll: poll);
     }
+    // A reply with photos, a GIF or a video: the upload can take a while, so
+    // the reply page closes now and the reply sender carries it.
+    final replySender = _replySender;
+    if (replySender != null && replyToPostId.isNotEmpty && _hasAttached) {
+      return _handOffReply(replySender, text: text);
+    }
 
     // On-device previews for the optimistic row (taken before upload).
     final thumbnails = [
@@ -286,6 +292,26 @@ mixin _ComposerSubmit on _ComposerHost {
   /// closes; the status row on Home carries the post). The unsent-post row,
   /// when there is one, stays until the post succeeded, so a kill mid-send
   /// loses nothing; autosave stops without deleting it.
+  void _handOffReply(ReplySender sender, {required String text}) {
+    final attachments = _attachments!;
+    if (!_mediaGatesOpen()) return;
+    // The last synchronous check before the sender owns the reply.
+    if (!_mayStillSend()) return;
+    sender.start(
+      ReplySendJob(
+        replyToPostId: replyToPostId,
+        text: text,
+        attachments: attachments,
+        thumbnails: [
+          for (final a in attachments.state.items)
+            if (a.previewBytes != null) a.previewBytes!,
+        ],
+      ),
+    );
+    if (isClosed) return;
+    emit(state.copyWith(status: ComposerStatus.handedOff, clearError: true));
+  }
+
   Future<void> _handOff(
     PostSender sender, {
     required ({String? key, bool reused, bool refused}) claim,

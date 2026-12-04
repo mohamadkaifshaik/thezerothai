@@ -112,6 +112,11 @@ void main() {
           builder: (context, state) =>
               PostDetailScreen(postId: state.pathParameters['id']!),
         ),
+        GoRoute(
+          path: '/compose/reply/:id',
+          builder: (context, state) =>
+              Scaffold(body: Text('reply page ${state.pathParameters['id']}')),
+        ),
       ],
     );
     await tester.pumpWidget(
@@ -340,7 +345,8 @@ void main() {
     }
 
     for (final size in const [Size(390, 844), Size(1440, 900)]) {
-      testWidgets('Reply on the open post focuses the reply entry '
+      testWidgets('Reply on the open post opens the reply page on phones and '
+          'focuses the reply entry on wide screens '
           '(${size.width.toInt()})', (tester) async {
         stubThread(
           () async => pb.GetThreadResponse(
@@ -365,6 +371,11 @@ void main() {
         );
         await tester.pump();
 
+        if (size.width < AppBreakpoints.mobile) {
+          await tester.pumpAndSettle();
+          expect(find.text('reply page ${postId(1)}'), findsOneWidget);
+          return;
+        }
         final field = tester.widget<TextField>(
           find.ancestor(
             of: find.text('Post your reply'),

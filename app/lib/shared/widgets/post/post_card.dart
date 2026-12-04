@@ -140,9 +140,16 @@ class PostCard extends StatelessWidget {
     this.nestedReply = false,
     this.replyLead,
     this.replyStatus,
+    this.compactMedia = false,
   });
 
   final pb.PostView view;
+
+  /// A reply in the thread: its photos and videos are held to
+  /// [AppSize.postMediaReplyMaxHeight] (rows to
+  /// [AppSize.postMediaReplyRowHeight]) at their own ratio, so a tall picture
+  /// does not take over the conversation.
+  final bool compactMedia;
 
   /// A reply in the phone thread (screen 41), used with
   /// [replyReferenceStyle] and [indentBody]: reply and like with counts, the
@@ -539,6 +546,8 @@ class PostCard extends StatelessWidget {
             (!isRepost && _post.hasCommunity()),
         insetStart: insetStart,
         insetEnd: insetEnd,
+        maxHeight: compactMedia ? AppSize.postMediaReplyMaxHeight : null,
+        maxRowHeight: compactMedia ? AppSize.postMediaReplyRowHeight : null,
         onOpenImage: (index) => context.push(
           AppRouter.postPhotoPath(
             isRepost ? embedded!.postId : _post.postId,

@@ -24,7 +24,11 @@ class PendingPostRow extends StatelessWidget {
     this.now,
     this.thumbnails = const [],
     this.semanticsLabel = 'Sending your post',
+    this.statusText,
   });
+
+  /// Replaces the "Posting..." line (a reply: "Uploading video...").
+  final String? statusText;
 
   final String text;
   final common.AuthorSnapshot? author;
@@ -106,11 +110,12 @@ class PendingPostRow extends StatelessWidget {
               bottom: AppSpacing.sm,
             ),
             child: Text(
-              thumbnails.isEmpty
-                  ? 'Posting...'
-                  : thumbnails.length == 1
-                  ? 'Posting with 1 photo...'
-                  : 'Posting with ${thumbnails.length} photos...',
+              statusText ??
+                  (thumbnails.isEmpty
+                      ? 'Posting...'
+                      : thumbnails.length == 1
+                      ? 'Posting with 1 photo...'
+                      : 'Posting with ${thumbnails.length} photos...'),
               style: Theme.of(context).textTheme.labelSmall,
             ),
           ),
