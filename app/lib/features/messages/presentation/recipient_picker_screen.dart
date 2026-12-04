@@ -19,6 +19,7 @@ import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
@@ -983,7 +984,16 @@ class _PickerRow extends StatelessWidget {
     final name = user.displayName.isEmpty
         ? '@${user.handle}'
         : user.displayName;
-    final who = user.displayName.isEmpty ? name : '$name, @${user.handle}';
+    // The row's tick is excluded with the rest of it: it is said here,
+    // right after the name.
+    final who = [
+      name,
+      ?verifiedKindOf(
+        brand: user.verified,
+        subscriber: user.subscriptionVerified,
+      )?.label,
+      if (user.displayName.isNotEmpty) '@${user.handle}',
+    ].join(', ');
     final Widget trailing = share
         ? SharePostRowTrailing(recipient: chosen)
         : AppPillButton(

@@ -384,8 +384,9 @@ class _ReplyTargetPost extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // The name gives way first; the tick after it stays and
-                  // the handle and time take what is left.
+                  // The name and the handle and time share the width
+                  // (PostCard's author line): each ellipsizes within its
+                  // half, and the tick after the name always stays.
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,

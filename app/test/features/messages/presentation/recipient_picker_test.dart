@@ -33,6 +33,7 @@ import '../../../support/fake_people_source.dart';
 import '../../../support/fake_send_repository.dart';
 import '../../../support/messaging_fixtures.dart';
 import '../../../support/thread_test_support.dart';
+import '../../../support/verified_ticks.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -237,6 +238,34 @@ void main() {
 
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
     });
+  });
+
+  // The row excludes the UserListRow's own semantics, so the tick it draws
+  // is said in the row's label: once, right after the name.
+  group('a row speaks its tick', () {
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets(tickCaseName(brand, subscriber, kind), (tester) async {
+        final handle = tester.ensureSemantics();
+        final ada = person(1, handle: 'ada_l', name: 'Ada Lovelace');
+        withTick(ada.user, brand: brand, subscriber: subscriber);
+        final rig = _Rig(source: FakePeopleSource(people: [ada]));
+        await rig.open(tester);
+
+        expect(shownTick(tester), kind);
+        expect(
+          find.bySemanticsLabel(
+            kind == null
+                ? 'Message Ada Lovelace, @ada_l'
+                : 'Message Ada Lovelace, ${kind.label}, @ada_l',
+          ),
+          findsOneWidget,
+        );
+        if (kind == null) {
+          expect(find.bySemanticsLabel(RegExp('Verified')), findsNothing);
+        }
+        handle.dispose();
+      });
+    }
   });
 
   group('typing without search', () {
