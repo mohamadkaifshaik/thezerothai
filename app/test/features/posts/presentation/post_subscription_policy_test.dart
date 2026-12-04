@@ -65,7 +65,7 @@ void main() {
   setUp(() {
     auth = _MockAuth();
     repo = _Repository();
-    clock = DateTime.utc(2026, 12, 4, 10);
+    clock = DateTime.now().toUtc();
     cubit = SubscriptionCubit(
       repository: repo,
       sessionEpoch: SessionEpoch(),
