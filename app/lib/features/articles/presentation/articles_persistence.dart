@@ -234,7 +234,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           mounted &&
           subscriptionCanUpsell(context);
       if (error is SubscriptionRequiredException) _retryOptions = null;
-      if (upsell) unawaited(showPlusUpsellDialog(context));
+      if (upsell && mounted) unawaited(showPlusUpsellDialog(context));
       if (error is FeatureDisabledException &&
           error.feature == kFeatureReplyAudience) {
         _retryOptions = null;
