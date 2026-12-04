@@ -29,10 +29,11 @@ type sessionCutClearer interface {
 	ClearSessionCut(ctx context.Context, uid string) (time.Time, error)
 }
 
-// identityCommand dispatches `opsctl identity sessions ...` and `opsctl identity auth-baseline ...`.
+// identityCommand dispatches `opsctl identity sessions ...`, `opsctl identity auth-baseline ...` and
+// `opsctl identity brand-verify|brand-unverify ...`.
 func identityCommand(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer, open opener, now func() time.Time) int {
 	if len(args) < 1 {
-		fmt.Fprintf(errOut, "usage:\n%s%s", identitySessionsUsage, identityAuthBaselineUsage)
+		fmt.Fprintf(errOut, "usage:\n%s%s%s", identitySessionsUsage, identityAuthBaselineUsage, identityBrandUsage)
 		return 2
 	}
 	switch args[0] {
@@ -40,8 +41,10 @@ func identityCommand(ctx context.Context, args []string, in io.Reader, out, errO
 		return identitySessionsCommand(ctx, args[1:], in, out, errOut, open, now)
 	case "auth-baseline":
 		return identityAuthBaselineCommand(ctx, args[1:], in, out, errOut, open, now)
+	case "brand-verify", "brand-unverify":
+		return identityBrandCommand(ctx, args[0], args[1:], in, out, errOut, open, now)
 	default:
-		fmt.Fprintf(errOut, "usage:\n%s%s", identitySessionsUsage, identityAuthBaselineUsage)
+		fmt.Fprintf(errOut, "usage:\n%s%s%s", identitySessionsUsage, identityAuthBaselineUsage, identityBrandUsage)
 		return 2
 	}
 }
