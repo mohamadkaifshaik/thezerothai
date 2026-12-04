@@ -118,9 +118,12 @@ class RpcArticlesRepository implements ArticlesRepository {
         try {
           return await _api.articles.saveArticle(
             pb.SaveArticleRequest(
+              // No author_id: the server saves as the caller. A draft's
+              // authorId can be the Firebase uid (create()) or an id of the
+              // other kind across a public_ids flip, and with public_ids on
+              // any value that is not a public id is a VALIDATION error.
               article: pb.Article(
                 articleId: draft.id,
-                authorId: draft.authorId,
                 revision: Int64(draft.revision),
                 title: draft.title,
                 bodyJson: draft.bodyJson,

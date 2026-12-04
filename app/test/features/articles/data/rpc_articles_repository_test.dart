@@ -158,6 +158,32 @@ void main() {
 
   group('save', () {
     final draft = ArticleDraft(id: 'a' * 32, authorId: 'alice', revision: 1);
+    test(
+      'never sends author_id: the server takes the caller, and with '
+      'public_ids on any non-public id there is a VALIDATION error',
+      () async {
+        Object? sent;
+        final capturing = RpcArticlesRepository(
+          apiClient: ApiClient.withTransport(
+            FakeTransport((procedure, input) async {
+              sent = input;
+              return pb.SaveArticleResponse(
+                article: pb.Article(articleId: 'a' * 32, authorId: 'u0public'),
+              );
+            }),
+          ),
+          store: store,
+          gate: PostsFeatureGate(isPostsEnabled: () => true),
+          currentUid: () => 'firebase-uid',
+          isReplyAudienceEnabled: () => false,
+        );
+        final created = await capturing.create();
+        expect((sent! as pb.SaveArticleRequest).article.hasAuthorId(), isFalse);
+        expect(created.draft.authorId, 'u0public');
+        await capturing.save(draft, expectedRevision: 1);
+        expect((sent! as pb.SaveArticleRequest).article.hasAuthorId(), isFalse);
+      },
+    );
     test('a stale revision (ABORTED) is an ArticleRevisionConflict', () async {
       reply.completeError(
         connect.ConnectException(connect.Code.aborted, 'article changed'),
