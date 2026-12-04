@@ -4,7 +4,7 @@ part of 'post_card.dart';
 List<Widget> _nameWithBadges(
   ThemeData theme, {
   required String displayName,
-  required bool verified,
+  required VerifiedKind? verified,
   required bool protected,
   TextStyle? style,
 }) => [
@@ -16,13 +16,9 @@ List<Widget> _nameWithBadges(
       style: style ?? theme.textTheme.titleSmall,
     ),
   ),
-  if (verified) ...[
+  if (verified != null) ...[
     const SizedBox(width: AppSpacing.xs),
-    Icon(
-      Icons.verified,
-      size: AppIconSize.sm,
-      color: theme.colorScheme.primary,
-    ),
+    VerifiedBadge(kind: verified),
   ],
   if (protected) ...[
     const SizedBox(width: AppSpacing.xs),
@@ -42,7 +38,7 @@ class _FocalAuthorLines extends StatelessWidget {
 
   final String displayName;
   final String? handle;
-  final bool verified;
+  final VerifiedKind? verified;
   final bool protected;
 
   @override
@@ -94,7 +90,7 @@ class _AuthorLine extends StatelessWidget {
 
   final String displayName;
   final String? handle;
-  final bool verified;
+  final VerifiedKind? verified;
   final bool protected;
   final String time;
   final bool homeReferenceStyle;

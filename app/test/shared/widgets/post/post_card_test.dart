@@ -511,7 +511,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('Alice A, verified, @alice, 5 minutes ago'),
+        find.bySemanticsLabel('Alice A, Verified brand, @alice, 5 minutes ago'),
         findsOneWidget,
       );
       expect(find.bySemanticsLabel('Open profile of @alice'), findsOneWidget);

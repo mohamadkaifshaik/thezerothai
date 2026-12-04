@@ -18,6 +18,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/post_action_bar.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../engagement/presentation/widgets/post_engagement_bar.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/graph_feature_flag.dart';
@@ -157,6 +158,10 @@ class _AuthorRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final author = post.author;
     final theme = Theme.of(context);
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final viewerId = context.read<OnboardingBloc>().state.myUserId;
     final showFollow =
         isFeatureEnabled(context, kFeatureGraph) &&
@@ -199,13 +204,9 @@ class _AuthorRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (author.verified) ...[
+                    if (verified != null) ...[
                       const SizedBox(width: AppSpacing.xs),
-                      const Icon(
-                        Icons.verified,
-                        size: AppIconSize.sm,
-                        color: AppPhotoPanel.verified,
-                      ),
+                      VerifiedBadge(kind: verified),
                     ],
                     if (author.handle.isNotEmpty) ...[
                       const SizedBox(width: AppSpacing.xs),
@@ -573,6 +574,10 @@ class _PhonePanelState extends State<_PhonePanel> {
     final altShown = _altShown && alt.isNotEmpty;
     final caption = post.text.trim();
     const badge = AppIconSize.sm;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
     final trailing = <Widget>[
       if (_showsFollow(context, author)) _FollowControl(author: author),
       if (alt.isNotEmpty)
@@ -654,24 +659,22 @@ class _PhonePanelState extends State<_PhonePanel> {
                               ),
                               recognizer: canOpen ? _nameTap : null,
                             ),
-                            if (author.verified)
-                              const WidgetSpan(
+                            if (verified != null)
+                              WidgetSpan(
                                 alignment: PlaceholderAlignment.middle,
                                 child: Padding(
-                                  padding: EdgeInsetsDirectional.only(
+                                  padding: const EdgeInsetsDirectional.only(
                                     start: AppSpacing.xs,
                                   ),
-                                  child: Icon(
-                                    Icons.verified,
+                                  child: VerifiedBadge(
+                                    kind: verified,
                                     size: badge,
-                                    color: AppPhotoPanel.verified,
-                                    semanticLabel: 'Verified',
                                   ),
                                 ),
                               ),
                           ],
                           leadPlaceholders: [
-                            if (author.verified)
+                            if (verified != null)
                               const PlaceholderDimensions(
                                 size: Size(badge + AppSpacing.xs, badge),
                                 alignment: PlaceholderAlignment.middle,

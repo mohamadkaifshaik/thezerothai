@@ -11,4 +11,5 @@ common.AuthorSnapshot viewerAuthorSnapshot(identity.Profile? profile) =>
       displayName: profile?.displayName ?? '',
       avatarUrl: profile?.avatarThumbUrl ?? '',
       verified: profile?.verified ?? false,
+      subscriptionVerified: profile?.subscriptionVerified ?? false,
     );

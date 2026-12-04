@@ -33,6 +33,7 @@ import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../shared/widgets/post/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/app_chip.dart';
@@ -47,6 +48,12 @@ part 'profile_phone_header.dart';
 /// ring and the plain counts (the Edit profile preview keeps it); [hero] is
 /// the navy hero of the Profile mocks (the screen opts in).
 enum ProfileHeaderStyle { classic, hero }
+
+/// The tick after the name (brand wins), for the three header looks.
+VerifiedKind? _verifiedKind(identity.Profile profile) => verifiedKindOf(
+  brand: profile.verified,
+  subscriber: profile.subscriptionVerified,
+);
 
 /// The profile header: avatar, display name, `@handle`, bio, follower/
 /// following counts, and (for other users, when the graph flag is on) a
@@ -370,18 +377,11 @@ class _ProfileHeaderBody extends StatelessWidget {
                           TextSpan(
                             children: [
                               TextSpan(text: profile.displayName),
-                              if (profile.subscriptionVerified) ...[
+                              if (_verifiedKind(profile) case final kind?) ...[
                                 const TextSpan(text: '  '),
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.middle,
-                                  child: Semantics(
-                                    label: 'Verified subscription account',
-                                    child: Icon(
-                                      Icons.verified,
-                                      size: AppIconSize.sm,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
+                                  child: VerifiedBadge(kind: kind),
                                 ),
                               ],
                               if (profile.isPrivate) ...[
