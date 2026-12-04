@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_badge.dart' show AppUnreadDot;
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/encrypted_messaging.dart'
     show ConversationPreview, PreviewKind;
@@ -163,6 +164,10 @@ class ConversationRow extends StatelessWidget {
         : handle.isNotEmpty
         ? handle
         : kUnavailableAccountName;
+    final verified = verifiedKindOf(
+      brand: peer.verified,
+      subscriber: peer.subscriptionVerified,
+    );
     final unread = conversation.unreadCount > 0;
     final silent = conversation.silent;
     final snippet = conversationSnippet(
@@ -177,6 +182,8 @@ class ConversationRow extends StatelessWidget {
         : formatRelativeTimeSpoken(activity, now);
     final label = [
       name,
+      // The tick's own node is excluded with the rest: it is said here.
+      ?verified?.label,
       if (peer.displayName.isNotEmpty && handle.isNotEmpty) handle,
       if (snippet.isNotEmpty) snippet,
       if (spokenTime.isNotEmpty) spokenTime,
@@ -234,18 +241,29 @@ class ConversationRow extends StatelessWidget {
                           : CrossAxisAlignment.center,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
+                        // The name gives way first; the tick after it stays.
                         Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: phoneInbox
-                                ? theme.textTheme.bodyLarge?.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: ink,
-                                  )
-                                : theme.textTheme.titleSmall,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: phoneInbox
+                                      ? theme.textTheme.bodyLarge?.copyWith(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: ink,
+                                        )
+                                      : theme.textTheme.titleSmall,
+                                ),
+                              ),
+                              if (verified != null) ...[
+                                const SizedBox(width: AppSpacing.xs),
+                                VerifiedBadge(kind: verified),
+                              ],
+                            ],
                           ),
                         ),
                         if (shortTime.isNotEmpty) ...[

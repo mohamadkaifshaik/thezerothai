@@ -19,8 +19,14 @@ class ThreadPeerHeader extends StatelessWidget {
     final hasName = peer.displayName.isNotEmpty;
     final name = hasName ? peer.displayName : '@${peer.handle}';
     final canOpen = peer.handle.isNotEmpty;
+    final verified = verifiedKindOf(
+      brand: peer.verified,
+      subscriber: peer.subscriptionVerified,
+    );
     final label = [
       name,
+      // The tick's own node is excluded with the rest: it is said here.
+      ?verified?.label,
       if (encrypted)
         'End-to-end encrypted'
       else if (hasName && peer.handle.isNotEmpty)
@@ -44,16 +50,27 @@ class ThreadPeerHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: encrypted
-                      ? theme.textTheme.titleMedium?.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        )
-                      : theme.textTheme.titleMedium,
+                // The name gives way first; the tick after it stays.
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: encrypted
+                            ? theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              )
+                            : theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    if (verified != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      VerifiedBadge(kind: verified),
+                    ],
+                  ],
                 ),
                 if (encrypted)
                   Row(

@@ -32,6 +32,7 @@ import '../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_sheet.dart';
 import '../../../shared/widgets/post/post_card.dart' show launchPostLink;
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/domain/graph_feature_flag.dart';

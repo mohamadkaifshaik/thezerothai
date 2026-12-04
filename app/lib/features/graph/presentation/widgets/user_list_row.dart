@@ -11,6 +11,7 @@ import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../data/graph_repository.dart';
 import '../bloc/relationship_cubit.dart';
 import '../bloc/relationship_state.dart';
@@ -135,6 +136,10 @@ class UserListRow extends StatelessWidget {
         : (user.handle.isNotEmpty
               ? '@${user.handle}'
               : (gone ? kUnavailableAccountName : '@'));
+    final verified = verifiedKindOf(
+      brand: user.verified,
+      subscriber: user.subscriptionVerified,
+    );
     final bio = item.bio.trim();
     final handle = '@${user.handle}';
     final handleLine = exploreSuggestion && bio.isNotEmpty
@@ -227,7 +232,8 @@ class UserListRow extends StatelessWidget {
                     // A hint from the server: false draws nothing and
                     // never means "public". The name ellipsizes first so the lock
                     // stays; the row wraps the control before the column is too
-                    // narrow for the lock.
+                    // narrow for the lock. The verified tick sits between the
+                    // name and the lock and is never dropped.
                     LayoutBuilder(
                       builder: (context, box) {
                         final badge =
@@ -248,6 +254,10 @@ class UserListRow extends StatelessWidget {
                                     : theme.textTheme.titleSmall,
                               ),
                             ),
+                            if (verified != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              VerifiedBadge(kind: verified),
+                            ],
                             if (badge) ...[
                               const SizedBox(width: AppSpacing.xs),
                               const ProtectedBadge(),

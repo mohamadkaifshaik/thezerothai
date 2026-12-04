@@ -11,6 +11,7 @@ import '../../../../shared/widgets/post/post_card.dart' show postCardGutterOf;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_badge.dart';
 import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/notification_location.dart';
 
@@ -139,12 +140,19 @@ class NotificationRow extends StatelessWidget {
     final spokenTime = created == null
         ? ''
         : formatRelativeTimeSpoken(created, now);
+    // The tick of the subject actor (the first named one of a grouped row).
+    final verified = verifiedKindOf(
+      brand: actor.verified,
+      subscriber: actor.subscriptionVerified,
+    );
     final others = notification.actorCount - 1;
-    final subject = !phone || others <= 0
-        ? name
+    // What follows the name in the subject: the phone row names the others
+    // here, the wider rows in [verb].
+    final subjectTail = !phone || others <= 0
+        ? ''
         : others == 1
-        ? '$name and 1 other'
-        : '$name and $others others';
+        ? ' and 1 other'
+        : ' and $others others';
     final details = subjectText;
     final type = notification.type;
     final verb = !phone
@@ -155,8 +163,11 @@ class NotificationRow extends StatelessWidget {
             _ => _notificationVerb(type),
           }}';
     final excerpt = phone && !isPlanType(type) ? details : null;
+    // The tick's own node is excluded with the sentence: it is said here,
+    // after the name.
+    final spokenName = verified == null ? name : '$name, ${verified.label},';
     final label = [
-      '$subject$verb',
+      '$spokenName$subjectTail$verb',
       ?excerpt,
       if (notification.actorCount > 1 && notification.actors.length > 1)
         notification.actors
@@ -242,12 +253,27 @@ class NotificationRow extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: subject,
                                   style: body?.copyWith(
                                     fontWeight: !phone && unread
                                         ? FontWeight.w800
                                         : FontWeight.w700,
                                   ),
+                                  children: [
+                                    TextSpan(text: name),
+                                    if (verified != null)
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: AppSpacing.xs,
+                                              ),
+                                          child: VerifiedBadge(kind: verified),
+                                        ),
+                                      ),
+                                    if (subjectTail.isNotEmpty)
+                                      TextSpan(text: subjectTail),
+                                  ],
                                 ),
                                 TextSpan(
                                   text: verb,

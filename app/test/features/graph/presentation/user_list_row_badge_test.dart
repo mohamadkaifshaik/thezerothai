@@ -6,6 +6,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/user/protected_badge.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,9 +29,14 @@ void main() {
     required bool isPrivate,
     String? name,
     graph.FollowState follow = graph.FollowState.FOLLOW_STATE_NONE,
+    bool brand = false,
+    bool subscriber = false,
   }) {
     final base = suggestedUser(1, follow: follow);
-    base.user.isPrivate = isPrivate;
+    base.user
+      ..isPrivate = isPrivate
+      ..verified = brand
+      ..subscriptionVerified = subscriber;
     if (name != null) base.user.displayName = name;
     return base;
   }
@@ -274,6 +280,96 @@ void main() {
         view(pb.Visibility.VISIBILITY_PUBLIC, authorPrivate: true),
       );
       expect(find.byType(ProtectedBadge), findsNothing);
+    });
+  });
+
+  // The tick after the name: person for `subscriptionVerified`, brand for
+  // `verified` (brand wins), before the lock.
+  group('the verified tick', () {
+    VerifiedKind? shownKind(WidgetTester tester) {
+      final badges = find.byType(VerifiedBadge);
+      final count = badges.evaluate().length;
+      expect(count, lessThanOrEqualTo(1));
+      return count == 0 ? null : tester.widget<VerifiedBadge>(badges).kind;
+    }
+
+    for (final (brand, subscriber, kind) in const [
+      (false, true, VerifiedKind.person),
+      (true, false, VerifiedKind.brand),
+      (true, true, VerifiedKind.brand),
+      (false, false, null),
+    ]) {
+      testWidgets('verified=$brand subscriptionVerified=$subscriber shows '
+          '${kind?.name ?? 'no tick'}', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await open(
+          tester,
+          item(isPrivate: false, brand: brand, subscriber: subscriber),
+        );
+        expect(shownKind(tester), kind);
+        expect(
+          find.bySemanticsLabel(RegExp('^Verified (subscriber|brand)\$')),
+          kind == null ? findsNothing : findsOneWidget,
+        );
+        semantics.dispose();
+      });
+    }
+
+    forEachThemeAndWidth('a long name with the tick and the lock: the name '
+        'gives way, both badges stay, nothing overflows', (tester, env) async {
+      await open(
+        tester,
+        item(isPrivate: true, name: long, subscriber: true),
+        env: env,
+      );
+      expectNoOverflow(tester);
+      final tick = tester.getRect(find.byType(VerifiedBadge));
+      final lock = tester.getRect(find.byType(ProtectedBadge));
+      final name = tester.getRect(find.text(long));
+      final button = tester.getRect(find.byType(FollowPill));
+      // After the name, before the lock, on screen, clear of the button.
+      expect(tick.left, greaterThanOrEqualTo(name.right));
+      expect(tick.right, lessThanOrEqualTo(lock.left));
+      expect(tick.right, lessThanOrEqualTo(env.size.width));
+      expect(tick.overlaps(button), isFalse);
+    }, textScales: kMatrixTextScalesLarge);
+
+    testWidgets('the tick keeps the row at its height', (tester) async {
+      await open(tester, item(isPrivate: true));
+      final plain = tester.getSize(find.byType(UserListRow)).height;
+      await open(tester, item(isPrivate: true, subscriber: true));
+      expect(find.byType(VerifiedBadge), findsOneWidget);
+      expect(tester.getSize(find.byType(UserListRow)).height, plain);
+    });
+
+    testWidgets('a tap on the tick opens its sheet; elsewhere the row still '
+        'opens the profile', (tester) async {
+      var opened = 0;
+      await pumpThemed(
+        tester,
+        RepositoryProvider<GraphRepository>.value(
+          value: graphRepo,
+          child: UserListRow(
+            item: item(isPrivate: false, brand: true),
+            onProfileTap: () => opened++,
+          ),
+        ),
+        size: const Size(360, 400),
+      );
+
+      await tester.tap(find.byType(VerifiedBadge));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsOneWidget);
+      expect(find.text('Verified brand'), findsOneWidget);
+      expect(opened, 0);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsNothing);
+
+      await tester.tap(find.text('@user1'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
     });
   });
 }

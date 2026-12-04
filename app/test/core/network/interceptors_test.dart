@@ -80,22 +80,34 @@ void main() {
       );
     });
 
-    test('adds only x-request-id and x-dz-client', () async {
+    test('adds only x-request-id, x-dz-client and x-dz-ticks', () async {
       final sent = await send(
         const RequestMetadataInterceptor(platform: _android),
       );
       final names = {for (final e in sent.headers.entries) e.name};
-      expect(names, {'x-request-id', 'x-dz-client'});
+      expect(names, {'x-request-id', 'x-dz-client', 'x-dz-ticks'});
     });
 
-    test('a retried request still carries it on every attempt', () async {
-      final seen = <String?>[];
+    // The server fills the verified ticks only for a build that says it
+    // draws them; an old build without the header gets none.
+    test('every request carries x-dz-ticks: 1', () async {
+      for (final platform in [_android, _web, _ios]) {
+        final sent = await send(RequestMetadataInterceptor(platform: platform));
+        expect(sent.headers['x-dz-ticks'], '1');
+      }
+    });
+
+    test('a retried request still carries both on every attempt', () async {
+      final seen = <(String?, String?)>[];
       var attempts = 0;
       final chain = const RequestMetadataInterceptor(platform: _android)
           .call<String, String>(
             const RetryInterceptor(baseDelay: Duration.zero)
                 .call<String, String>((request) async {
-                  seen.add(request.headers['x-dz-client']);
+                  seen.add((
+                    request.headers['x-dz-client'],
+                    request.headers['x-dz-ticks'],
+                  ));
                   if (++attempts < 3) {
                     throw connect.ConnectException(
                       connect.Code.unavailable,
@@ -121,7 +133,7 @@ void main() {
 
       await chain(request);
 
-      expect(seen, List.filled(3, 'android/$kClientLevel'));
+      expect(seen, List.filled(3, ('android/$kClientLevel', '1')));
     });
   });
 

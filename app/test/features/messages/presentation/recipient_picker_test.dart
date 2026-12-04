@@ -618,6 +618,39 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(source.calls, 1, reason: 'no second call after the limit');
     });
+
+    // A draft DM to a subscriber or a brand opened from "Message @handle"
+    // shows their tick in the thread header.
+    for (final (brand, subscriber) in const [
+      (false, true),
+      (true, false),
+      (false, false),
+    ]) {
+      test('resolveHandle keeps verified=$brand and '
+          'subscriptionVerified=$subscriber', () async {
+        final identityRepo = _MockIdentity();
+        when(() => identityRepo.getProfile(handle: 'zed_9')).thenAnswer(
+          (_) async => identity.Profile(
+            userId: 'u-zed',
+            handle: 'zed_9',
+            displayName: 'Zed',
+            verified: brand,
+            subscriptionVerified: subscriber,
+          ),
+        );
+        final cubit = RecipientPickerCubit(
+          source: FakePeopleSource(),
+          identityRepository: identityRepo,
+          searchEnabled: false,
+          ownUserId: _me,
+        );
+        addTearDown(cubit.close);
+        final peer = await cubit.resolveHandle('zed_9');
+        expect(peer, isNotNull);
+        expect(peer!.verified, brand);
+        expect(peer.subscriptionVerified, subscriber);
+      });
+    }
   });
 }
 

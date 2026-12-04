@@ -3,7 +3,9 @@ import 'package:dzeroth/core/session/user_ids.dart'
 import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/conversation_row.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -284,4 +286,130 @@ void main() {
       greaterThanOrEqualTo(72),
     );
   }, textScales: kMatrixTextScalesLarge);
+
+  // The tick after the peer's name: person for `subscriptionVerified`, brand
+  // for `verified` (brand wins), spoken once in the row's label.
+  group('the verified tick', () {
+    pb.Conversation ticked({bool brand = false, bool subscriber = false}) {
+      final c = conv('a', snippet: 'hello');
+      c.peer
+        ..verified = brand
+        ..subscriptionVerified = subscriber;
+      return c;
+    }
+
+    for (final (brand, subscriber, kind) in const [
+      (false, true, VerifiedKind.person),
+      (true, false, VerifiedKind.brand),
+      (true, true, VerifiedKind.brand),
+      (false, false, null),
+    ]) {
+      testWidgets('verified=$brand subscriptionVerified=$subscriber shows '
+          '${kind?.name ?? 'no tick'}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpRow(
+          tester,
+          ConversationRow(
+            conversation: ticked(brand: brand, subscriber: subscriber),
+            now: now,
+          ),
+        );
+        final badges = find.byType(VerifiedBadge);
+        expect(badges, kind == null ? findsNothing : findsOneWidget);
+        if (kind != null) {
+          expect(tester.widget<VerifiedBadge>(badges).kind, kind);
+        }
+        expect(
+          tester.getSemantics(find.byType(ConversationRow)).label,
+          kind == null
+              ? 'Peer a, @peera, hello, 5 minutes ago'
+              : 'Peer a, ${kind.label}, @peera, hello, 5 minutes ago',
+        );
+        expect(
+          find.bySemanticsLabel(RegExp('Verified')),
+          kind == null ? findsNothing : findsOneWidget,
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final phoneInbox in [false, true]) {
+      forEachThemeAndWidth('phoneInbox=$phoneInbox: a long name with the '
+          'tick gives way, the tick and time stay', (tester, env) async {
+        final long = ticked(subscriber: true);
+        long.peer.displayName =
+            'A very long display name that cannot possibly fit';
+        await pumpThemed(
+          tester,
+          ConversationRow(conversation: long, now: now, phoneInbox: phoneInbox),
+          brightness: env.brightness,
+          size: env.size,
+          textScale: env.textScale,
+        );
+        expect(tester.takeException(), isNull);
+        final tick = tester.getRect(find.byType(VerifiedBadge));
+        final name = tester.getRect(find.text(long.peer.displayName));
+        final time = tester.getRect(find.text('5m'));
+        expect(tick.left, greaterThanOrEqualTo(name.right));
+        expect(tick.right, lessThanOrEqualTo(time.left));
+      }, textScales: kMatrixTextScalesLarge);
+    }
+
+    testWidgets('the tick keeps the row at 74dp', (tester) async {
+      await pumpRow(
+        tester,
+        ConversationRow(conversation: ticked(brand: true), now: now),
+      );
+      expect(find.byType(VerifiedBadge), findsOneWidget);
+      expect(tester.getSize(find.byType(ConversationRow)).height, 74);
+    });
+
+    for (final phoneInbox in [false, true]) {
+      testWidgets('phoneInbox=$phoneInbox: the tick moves neither the name '
+          'nor the time', (tester) async {
+        Future<(Rect, Rect, double)> measure(pb.Conversation c) async {
+          await pumpRow(
+            tester,
+            ConversationRow(conversation: c, now: now, phoneInbox: phoneInbox),
+            width: 360,
+          );
+          return (
+            tester.getRect(find.text('Peer a')),
+            tester.getRect(find.text('5m')),
+            tester.getSize(find.byType(ConversationRow)).height,
+          );
+        }
+
+        final plain = await measure(ticked());
+        final withTick = await measure(ticked(subscriber: true));
+        expect(find.byType(VerifiedBadge), findsOneWidget);
+        expect(withTick, plain);
+      });
+    }
+
+    testWidgets('a tap on the tick opens its sheet; elsewhere the row still '
+        'opens the conversation', (tester) async {
+      var taps = 0;
+      await pumpRow(
+        tester,
+        ConversationRow(
+          conversation: ticked(brand: true),
+          now: now,
+          onTap: () => taps++,
+        ),
+      );
+
+      await tester.tap(find.byType(VerifiedBadge));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsOneWidget);
+      expect(taps, 0);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(VerifiedSheet), findsNothing);
+
+      await tester.tap(find.text('hello'));
+      expect(taps, 1);
+    });
+  });
 }

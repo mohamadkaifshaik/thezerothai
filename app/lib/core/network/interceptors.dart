@@ -13,9 +13,10 @@ import 'request_session.dart';
 /// Adds a fresh `X-Request-Id` to every call, so backend logs and client
 /// error reports can be correlated (the health and logging rule), and the
 /// `x-dz-client` capability header (`<platform>/<level>`, see
-/// `core/app_build.dart`) so a server floor can tell old builds from new ones.
-/// Both are set here, outermost and before any auth work, so they are on every
-/// call, signed in or not, and on every retry attempt.
+/// `core/app_build.dart`) so a server floor can tell old builds from new ones,
+/// and `x-dz-ticks: 1` so the server fills the verified ticks this build
+/// draws. All are set here, outermost and before any auth work, so they are on
+/// every call, signed in or not, and on every retry attempt.
 final class RequestMetadataInterceptor {
   const RequestMetadataInterceptor({this.platform = clientPlatformName});
 
@@ -30,6 +31,7 @@ final class RequestMetadataInterceptor {
     return (request) {
       request.headers.set('x-request-id', [_uuid.v4()]);
       request.headers.set(kClientHeader, [clientHeaderValue(platform())]);
+      request.headers.set(kTicksHeader, [kTicksValue]);
       return next(request);
     };
   }

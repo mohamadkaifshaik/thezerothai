@@ -181,6 +181,9 @@ void main() {
     late _MockOnboarding onboarding;
     late FakeSendRepository messaging;
 
+    /// The person the draft route was opened with.
+    common.AuthorSnapshot? drafted;
+
     setUp(() {
       identityRepository = _MockIdentity();
       onboarding = _MockOnboarding();
@@ -224,11 +227,10 @@ void main() {
           ),
           GoRoute(
             path: '/messages/new/draft',
-            builder: (context, state) => Scaffold(
-              body: Text(
-                'draft ${(state.extra! as common.AuthorSnapshot).userId}',
-              ),
-            ),
+            builder: (context, state) {
+              final peer = drafted = state.extra! as common.AuthorSnapshot;
+              return Scaffold(body: Text('draft ${peer.userId}'));
+            },
           ),
           GoRoute(
             path: '/messages/:id',
@@ -268,6 +270,31 @@ void main() {
 
       expect(find.text('draft target-uid'), findsOneWidget);
     });
+
+    // The draft's header shows the person's tick: the copy keeps both bits.
+    for (final (brand, subscriber) in const [(false, true), (true, false)]) {
+      testWidgets('the draft keeps verified=$brand and '
+          'subscriptionVerified=$subscriber', (tester) async {
+        when(() => identityRepository.getProfile(handle: 'kaif')).thenAnswer(
+          (_) async => identity.Profile(
+            userId: 'target-uid',
+            handle: 'kaif',
+            displayName: 'Kaif Shaik',
+            verified: brand,
+            subscriptionVerified: subscriber,
+          ),
+        );
+        drafted = null;
+        await openScreen(tester, features: const {'graph', 'messaging'});
+
+        await tester.tap(heroMessage());
+        await tester.pumpAndSettle();
+
+        expect(find.text('draft target-uid'), findsOneWidget);
+        expect(drafted!.verified, brand);
+        expect(drafted!.subscriptionVerified, subscriber);
+      });
+    }
 
     testWidgets('messaging on and a conversation is cached: it opens, no '
         'draft', (tester) async {

@@ -280,6 +280,8 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
               handle: handle,
               displayName: profile.displayName,
               avatarUrl: profile.avatarThumbUrl,
+              verified: profile.verified,
+              subscriptionVerified: profile.subscriptionVerified,
             ),
     );
   }
