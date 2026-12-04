@@ -179,6 +179,13 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       );
       return;
     }
+    // Free with Plus on sale: offer Plus instead of a dialog the server
+    // would refuse. Unknown status falls through; the server decides.
+    refreshSubscriptionIfStale(context);
+    if (subscriptionCanUpsell(context)) {
+      await showPlusUpsellDialog(context);
+      return;
+    }
     final record = _record!;
     final options = await showAppMaterialDialog<_PublishOptions>(
       context: context,
@@ -220,6 +227,14 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       // the gate remembers the answer), even if the refresh below fails. A
       // record still marked pending would re-lock the dialog and resend the
       // refused policy, so it stops being pending here too.
+      // SUBSCRIPTION_REQUIRED is refused before anything is pending
+      // server-side: nothing to lock for the next try.
+      final upsell =
+          error is SubscriptionRequiredException &&
+          mounted &&
+          subscriptionCanUpsell(context);
+      if (error is SubscriptionRequiredException) _retryOptions = null;
+      if (upsell) unawaited(showPlusUpsellDialog(context));
       if (error is FeatureDisabledException &&
           error.feature == kFeatureReplyAudience) {
         _retryOptions = null;
@@ -229,7 +244,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           _record = current.withPublicationRefused();
         }
       }
-      if (mounted) setState(() => _error = _message(error));
+      if (mounted && !upsell) setState(() => _error = _message(error));
       try {
         final refreshed = await _repository.get(record.draft.id);
         if (mounted) {

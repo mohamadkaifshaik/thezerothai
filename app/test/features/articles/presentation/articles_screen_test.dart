@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
@@ -22,6 +23,14 @@ import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
 import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -950,8 +959,9 @@ void main() {
       );
     Future<GoRouter> pumpEditor(
       WidgetTester tester,
-      _Repository repository,
-    ) async {
+      _Repository repository, {
+      Widget Function(Widget child)? wrap,
+    }) async {
       final router = GoRouter(
         initialLocation: '/compose/articles/edit/draft',
         routes: [
@@ -967,12 +977,11 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(
-        RepositoryProvider<ArticlesRepository>.value(
-          value: repository,
-          child: MaterialApp.router(routerConfig: router),
-        ),
+      final app = RepositoryProvider<ArticlesRepository>.value(
+        value: repository,
+        child: MaterialApp.router(routerConfig: router),
       );
+      await tester.pumpWidget(wrap == null ? app : wrap(app));
       await tester.pumpAndSettle();
       return router;
     }
@@ -989,6 +998,134 @@ void main() {
     }
 
     final dropdown = find.byType(DropdownButtonFormField<ReplyAudience>);
+
+    /// Signed in as 'owner' with a loaded Free status; [canBuy] is whether
+    /// the server says Plus can be bought.
+    Future<Widget Function(Widget)> subscribed({required bool canBuy}) async {
+      final auth = _MockAuth();
+      when(() => auth.state).thenReturn(
+        const AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'owner',
+            emailVerified: true,
+            isPasswordProvider: false,
+          ),
+        ),
+      );
+      final cubit = SubscriptionCubit(
+        repository: _SubscriptionRepository(canBuy: canBuy),
+        sessionEpoch: SessionEpoch(),
+      );
+      addTearDown(cubit.close);
+      await cubit.setAccount('owner');
+      return (child) => MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: auth),
+          BlocProvider<SubscriptionCubit>.value(value: cubit),
+        ],
+        child: child,
+      );
+    }
+
+    testWidgets('a Free user who can upsell gets the upsell instead of the '
+        'publish dialog', (tester) async {
+      final repository = publishable();
+      await pumpEditor(
+        tester,
+        repository,
+        wrap: await subscribed(canBuy: true),
+      );
+      await tester.tap(find.text('Publish').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(kPlusUpsellText), findsOneWidget);
+      expect(find.text('Publish Article'), findsNothing);
+      expect(repository.publishedAudiences, isEmpty);
+
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text(kPlusUpsellText), findsNothing);
+      expect(repository.publishedAudiences, isEmpty);
+    });
+
+    testWidgets('a refusal with upsell available opens the upsell', (
+      tester,
+    ) async {
+      // Plus could not be bought when Publish was tapped, so the dialog
+      // opened; by the refusal it can be (status refreshed meanwhile).
+      final repository = publishable()
+        ..publishError = const SubscriptionRequiredException(
+          'publishing requires a Plus subscription',
+          feature: 'articles',
+        );
+      final canBuy = _SubscriptionRepository(canBuy: false);
+      final auth = _MockAuth();
+      when(() => auth.state).thenReturn(
+        const AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'owner',
+            emailVerified: true,
+            isPasswordProvider: false,
+          ),
+        ),
+      );
+      final cubit = SubscriptionCubit(
+        repository: canBuy,
+        sessionEpoch: SessionEpoch(),
+      );
+      addTearDown(cubit.close);
+      await cubit.setAccount('owner');
+      await pumpEditor(
+        tester,
+        repository,
+        wrap: (child) => MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: auth),
+            BlocProvider<SubscriptionCubit>.value(value: cubit),
+          ],
+          child: child,
+        ),
+      );
+      await openDialog(tester);
+      canBuy.canBuy = true;
+      await tester.runAsync(cubit.refresh);
+      await confirm(tester);
+
+      expect(repository.publishedAudiences, hasLength(1));
+      expect(find.text(kPlusUpsellText), findsOneWidget);
+      expect(
+        find.text('publishing requires a Plus subscription'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('refusal without a cubit shows unavailable copy', (
+      tester,
+    ) async {
+      final repository = publishable()
+        ..publishError = const SubscriptionRequiredException(
+          'publishing requires a Plus subscription',
+          feature: 'articles',
+        );
+      await pumpEditor(tester, repository);
+      await openDialog(tester);
+      await confirm(tester);
+
+      expect(find.text(kPlusUnavailableArticleMessage), findsOneWidget);
+      expect(
+        kPlusUnavailableArticleMessage,
+        "Publishing articles needs Plus, which isn't available yet.",
+      );
+      expect(find.text(kPlusUpsellText), findsNothing);
+      // Not locked as a pending publication: the next try opens the dialog
+      // with its choices again.
+      repository.publishError = null;
+      await openDialog(tester);
+      await confirm(tester);
+      expect(repository.publishedAudiences, hasLength(2));
+    });
 
     testWidgets('with reply_audience off the dialog offers no restricted '
         'choice and publishes as Everyone', (tester) async {
@@ -1169,4 +1306,32 @@ void main() {
       });
     });
   });
+}
+
+class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+class _SubscriptionRepository
+    implements SubscriptionRepository, HostedSubscriptionRepository {
+  _SubscriptionRepository({required this.canBuy});
+  bool canBuy;
+
+  @override
+  bool get hasStoreUi => true;
+
+  @override
+  Future<SubscriptionAccess> getAccess(String uid) async => SubscriptionAccess(
+    uid: uid,
+    tier: SubscriptionTier.free,
+    verification: SubscriptionVerification.noSubscription,
+    purchasesAvailable: canBuy,
+  );
+
+  @override
+  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [];
+
+  @override
+  void clearSession() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

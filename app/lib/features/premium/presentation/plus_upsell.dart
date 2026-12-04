@@ -9,6 +9,11 @@ import '../../../shared/widgets/primitives/app_dialog.dart';
 /// bought (`subscriptionCanUpsell`).
 const kPlusUpsellText = 'Upgrade to Plus to write longer posts and articles.';
 
+/// Shown when publishing an article is refused for Plus and Plus cannot be
+/// bought here.
+const kPlusUnavailableArticleMessage =
+    "Publishing articles needs Plus, which isn't available yet.";
+
 /// Opens the Subscriptions dialog from an in-app "Upgrade" tap.
 void openPlusUpsell(BuildContext context) {
   context.push(AppRouter.premiumPath, extra: kUpsellPushExtra);
