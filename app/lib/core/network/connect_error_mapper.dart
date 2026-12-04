@@ -99,6 +99,14 @@ AppException mapConnectError(Object error) {
           feature: (feature == null || feature.isEmpty) ? null : feature,
           updateRequired: detail.metadata['update_required'] == 'true',
         );
+      // The action needs Plus. The caller decides between the upsell and a
+      // neutral message (from its own subscription status); never retry.
+      case common.ErrorReason.ERROR_REASON_SUBSCRIPTION_REQUIRED:
+        final feature = detail.metadata['feature'];
+        return SubscriptionRequiredException(
+          message,
+          feature: (feature == null || feature.isEmpty) ? null : feature,
+        );
       // Account-deletion plan Q5: the sign-in is too old for a sensitive
       // call. The caller re-authenticates once and retries with the same key.
       case common.ErrorReason.ERROR_REASON_REAUTH_REQUIRED:

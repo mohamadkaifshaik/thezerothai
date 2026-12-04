@@ -169,6 +169,14 @@ final class FeatureDisabledException extends AppException {
   final bool updateRequired;
 }
 
+/// The action needs an active Plus subscription
+/// (`ERROR_REASON_SUBSCRIPTION_REQUIRED`, PERMISSION_DENIED). [feature] names
+/// it ("articles"). Show the Plus upsell where Plus can be bought; never retry.
+final class SubscriptionRequiredException extends AppException {
+  const SubscriptionRequiredException(super.message, {this.feature});
+  final String? feature;
+}
+
 /// The caller's sign-in is too old for this sensitive call (e.g.
 /// `DeleteAccount` and `RequestAccountExport`, `ERROR_REASON_REAUTH_REQUIRED`).
 /// Both re-authenticate up front, so this is rare (clock skew). Force an
