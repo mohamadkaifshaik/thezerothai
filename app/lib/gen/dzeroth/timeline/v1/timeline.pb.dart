@@ -1045,7 +1045,7 @@ class TimelineServiceApi {
   /// so none is hidden; a REPOST whose original is by a protected author the caller does not follow is dropped, and a
   /// QUOTE of such a post is kept with embed_viewer_state = PROTECTED and its embed stripped of text and media.
   /// Authors are queried in chunks of 30; following is capped at 5,000.
-  /// Rate limit: 6 calls/min/uid (in memory). Deadline 10 s.
+  /// Rate limit: RATE_LIMIT_TIMELINE_PER_MIN, 15 calls/min/uid per instance (90 with 6 instances). Deadline 10 s.
   /// A since_token refresh also consults the instance-cached removal log (removed_ids, behind FEATURE_REMOVED_IDS; the
   /// log is not consulted while that flag is off). The shared log refresh runs once per instance per CACHE_TTL, detached
   /// from the caller. Only a token older than the instance's log cache reads for the caller, with one bounded window
@@ -1108,7 +1108,7 @@ class TimelineServiceApi {
   /// list is the list's header (lists.v1.ListInfo) on every response, read with the list.
   /// Flags: FEATURE_LISTS (wire name "lists", else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] =
   /// "lists", before any lookup) and FEATURE_POSTS as for Home; removed_ids behind FEATURE_REMOVED_IDS.
-  /// Rate limit: RATE_LIMIT_LIST_TIMELINE_PER_MIN, 12 calls/min/uid per instance (36 with 3 instances). Deadline 10 s.
+  /// Rate limit: RATE_LIMIT_LIST_TIMELINE_PER_MIN, 12 calls/min/uid per instance (72 with 6 instances). Deadline 10 s.
   /// The shared removal-log refresh is detached, as for Home. A since_token older than the instance's removal-log cache
   /// adds one window query (lists have at most 180 members, so it always applies).
   $async.Future<GetListTimelineResponse> getListTimeline(
@@ -1151,7 +1151,7 @@ class TimelineServiceApi {
   /// the caller's member doc: the client labels the community's Home tab from it.
   /// Flags: FEATURE_COMMUNITIES (wire name "communities", else FAILED_PRECONDITION + FEATURE_DISABLED,
   /// metadata["feature"] = "communities", before any lookup) and FEATURE_POSTS as for Home.
-  /// Rate limit: RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, 12 calls/min/uid per instance (36 with 3 instances). Deadline 10 s.
+  /// Rate limit: RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, 12 calls/min/uid per instance (72 with 6 instances). Deadline 10 s.
   $async.Future<GetCommunityTimelineResponse> getCommunityTimeline(
           $pb.ClientContext? ctx, GetCommunityTimelineRequest request) =>
       _client.invoke<GetCommunityTimelineResponse>(ctx, 'TimelineService',

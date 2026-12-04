@@ -63,7 +63,7 @@ const (
 	// MaxFullBytes and MaxThumbBytes are the signed x-goog-content-length-range upper bounds (POST and AVATAR).
 	MaxFullBytes  = 2 << 20
 	MaxThumbBytes = 256 << 10
-	// MaxDimension bounds the declared width/height (the client resizes to <= 1600 px; this is a sanity bound).
+	// MaxDimension bounds the declared width/height (the client resizes to <= 2048 px; this is a sanity bound).
 	MaxDimension = 4096
 	// MaxPixels bounds width x height of a verified image (FinalizeUpload reads the real size, B14). It is the square of
 	// MaxDimension, so it never refuses a size CreateUpload accepted; a tighter cap would have to be declared there too.

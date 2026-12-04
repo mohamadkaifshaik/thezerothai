@@ -25,11 +25,11 @@ variable "enable_auth_admin_alert" {
 # 20, raised from 5 when C4 started counting session revokes (H1). Why 20: deletions stay rare (~9/month), but every
 # REMOTE device removal that cuts sessions now adds one revoke_sessions event, and one honest user tidying up old phones
 # can remove several devices in a row. Session revokes are capped at 3/day per (uid, cut) with a per-uid daily backstop
-# (KEYS_SESSION_REVOKES_PER_DAY = 50, #1147), after which capped events emit keys_session_revoke_capped (dedicated alert
+# (KEYS_SESSION_REVOKES_PER_DAY = 50, #1147), both counted per instance (in memory: the prod ceiling is x6), after which capped events emit keys_session_revoke_capped (dedicated alert
 # at threshold 1). 20 in an hour leaves headroom for honest device cleanup plus a few deletions/refusals without paging,
 # while still paging on bursts or client retry loops. Lower it again if revokes move to their own alert.
 variable "auth_admin_alert_per_hour" {
-  description = "ADR-0011 control C4: alert when Firebase Auth mutations in a rolling hour exceed this. Counts one event per deletion (op=delete ok), per session revoke (op=revoke_sessions ok or capped, H1) and per C1 refusal. Deletions are ~9/month; revokes are capped at 3/day per (uid, cut) with a 50/day per-uid backstop, so 20 in an hour is abnormal."
+  description = "ADR-0011 control C4: alert when Firebase Auth mutations in a rolling hour exceed this. Counts one event per deletion (op=delete ok), per session revoke (op=revoke_sessions ok or capped, H1) and per C1 refusal. Deletions are ~9/month; revokes are capped at 3/day per (uid, cut) with a 50/day per-uid backstop (both per instance, so up to x6 across prod instances), so 20 in an hour is abnormal."
   type        = number
   default     = 20
 }

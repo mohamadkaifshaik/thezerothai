@@ -176,7 +176,7 @@ type EngagementServiceClient interface {
 	// Needs FEATURE_LIKES_LIST (wire name "likes_list") on for the caller, and FEATURE_POSTS; it does not need
 	// FEATURE_ENGAGEMENT (it lists likes made while that was on). Otherwise FAILED_PRECONDITION + FEATURE_DISABLED,
 	// metadata["feature"] = "likes_list", before any lookup. Rate limit: RATE_LIMIT_LIKES_LIST_PER_MIN, 10/min/uid per instance
-	// (at most 30/min with 3 instances).
+	// (at most 60/min with 6 instances).
 	// Rows are dropped after the read, as in ListBookmarks: the post is missing, hidden by a moderator, or its author
 	// (or a QUOTE's or REPOST's embedded author) is blocked by, blocks, or is muted by the caller. Nothing is pruned
 	// (the like path owns recent[]), so a page may be short or empty while next_page_token is non-empty: keep
@@ -193,7 +193,7 @@ type EngagementServiceClient interface {
 	// author included, can list who voted or for what; no notification is sent.
 	// Order (each refusal writes nothing):
 	//  1. Interceptors, before any handler read: per-uid bucket RATE_LIMIT_POLL_VOTE_PER_MIN (30/min per instance, at
-	//     most 90/min with 3 instances) => RESOURCE_EXHAUSTED + RATE_LIMITED. There is no daily vote cap.
+	//     most 180/min with 6 instances) => RESOURCE_EXHAUSTED + RATE_LIMITED. There is no daily vote cap.
 	//     DEGRADED_MODE=readonly => UNAVAILABLE + DEGRADED_MODE.
 	//  2. Flags, before any lookup: FEATURE_ENGAGEMENT on for the caller and FEATURE_POLLS not globally off (a caller outside a
 	//     "polls" allowlist may vote in an existing poll); else FAILED_PRECONDITION + FEATURE_DISABLED,
@@ -242,7 +242,7 @@ type EngagementServiceClient interface {
 	// shares (MessagingService.SendMessage shared_post_id) into one marker, so one account can move a post's count by at
 	// most 1 however it shares and however often it calls. The author's own shares are never counted.
 	// Order (each refusal writes nothing):
-	//  1. Interceptors: per-uid bucket RATE_LIMIT_SHARES_PER_MIN (20/min per instance, at most 60/min with 3 instances)
+	//  1. Interceptors: per-uid bucket RATE_LIMIT_SHARES_PER_MIN (20/min per instance, at most 120/min with 6 instances)
 	//     and the in-memory daily cap SHARES_RECORDED_PER_DAY (300 per uid per instance, counting every call) =>
 	//     RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"] = "shares_daily" for the cap. DEGRADED_MODE=readonly =>
 	//     UNAVAILABLE + DEGRADED_MODE.
@@ -533,7 +533,7 @@ type EngagementServiceHandler interface {
 	// Needs FEATURE_LIKES_LIST (wire name "likes_list") on for the caller, and FEATURE_POSTS; it does not need
 	// FEATURE_ENGAGEMENT (it lists likes made while that was on). Otherwise FAILED_PRECONDITION + FEATURE_DISABLED,
 	// metadata["feature"] = "likes_list", before any lookup. Rate limit: RATE_LIMIT_LIKES_LIST_PER_MIN, 10/min/uid per instance
-	// (at most 30/min with 3 instances).
+	// (at most 60/min with 6 instances).
 	// Rows are dropped after the read, as in ListBookmarks: the post is missing, hidden by a moderator, or its author
 	// (or a QUOTE's or REPOST's embedded author) is blocked by, blocks, or is muted by the caller. Nothing is pruned
 	// (the like path owns recent[]), so a page may be short or empty while next_page_token is non-empty: keep
@@ -550,7 +550,7 @@ type EngagementServiceHandler interface {
 	// author included, can list who voted or for what; no notification is sent.
 	// Order (each refusal writes nothing):
 	//  1. Interceptors, before any handler read: per-uid bucket RATE_LIMIT_POLL_VOTE_PER_MIN (30/min per instance, at
-	//     most 90/min with 3 instances) => RESOURCE_EXHAUSTED + RATE_LIMITED. There is no daily vote cap.
+	//     most 180/min with 6 instances) => RESOURCE_EXHAUSTED + RATE_LIMITED. There is no daily vote cap.
 	//     DEGRADED_MODE=readonly => UNAVAILABLE + DEGRADED_MODE.
 	//  2. Flags, before any lookup: FEATURE_ENGAGEMENT on for the caller and FEATURE_POLLS not globally off (a caller outside a
 	//     "polls" allowlist may vote in an existing poll); else FAILED_PRECONDITION + FEATURE_DISABLED,
@@ -599,7 +599,7 @@ type EngagementServiceHandler interface {
 	// shares (MessagingService.SendMessage shared_post_id) into one marker, so one account can move a post's count by at
 	// most 1 however it shares and however often it calls. The author's own shares are never counted.
 	// Order (each refusal writes nothing):
-	//  1. Interceptors: per-uid bucket RATE_LIMIT_SHARES_PER_MIN (20/min per instance, at most 60/min with 3 instances)
+	//  1. Interceptors: per-uid bucket RATE_LIMIT_SHARES_PER_MIN (20/min per instance, at most 120/min with 6 instances)
 	//     and the in-memory daily cap SHARES_RECORDED_PER_DAY (300 per uid per instance, counting every call) =>
 	//     RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"] = "shares_daily" for the cap. DEGRADED_MODE=readonly =>
 	//     UNAVAILABLE + DEGRADED_MODE.

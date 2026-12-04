@@ -144,18 +144,18 @@ locals {
     { name = "FEATURE_POSTS_PERCENT", value = tostring(var.feature_posts_percent) },
     { name = "TIMELINE_SETTLE_WINDOW", value = "15s" }, # validated >= 15s at startup (3 x the 5 s CreatePost deadline)
     { name = "TIMELINE_TOKEN_TTL", value = "720h" },
-    { name = "CACHE_POSTS_ENTRIES", value = "20000" },
-    { name = "CACHE_AUTHOR_RECENT_ENTRIES", value = "1000" },
+    { name = "CACHE_POSTS_ENTRIES", value = "40000" },
+    { name = "CACHE_AUTHOR_RECENT_ENTRIES", value = "2000" },
     { name = "RATE_LIMIT_TIMELINE_PER_MIN", value = "15" },
     { name = "HOT_COUNTER_THRESHOLD", value = "50" },
     { name = "RATE_LIMIT_USER_TIMELINE_PER_MIN", value = "30" },
     { name = "RATE_LIMIT_POST_CREATE_PER_MIN", value = "10" },
     { name = "RATE_LIMIT_POST_DELETE_PER_MIN", value = "20" },
-    { name = "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", value = "10" },      # FinalizeUpload's own bucket (W6-40, ADR-0029 Amendment 1 A5.5); config.go default
-    { name = "MEDIA_MAX_SCREEN_RETRIES", value = "5" },                # Security review L-5: claimed screening attempts with no valid assessment; config/composer.go default, startup range 0..10
-    { name = "MEDIA_VISION_UNITS_PER_DAY", value = "60" },             # per-uid Vision units per IST day, per instance (180 at 3 instances); config/composer.go default, startup range 2..200
-    { name = "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", value = "12" }, # the same for accounts inside the new-account window; config/composer.go default, startup range 2..60
-    { name = "POLL_VOTE_CHANGES_MAX", value = "5" },                   # vote changes per voter per poll (ADR-0029 Amendment 1 A2.2; security review L-3); 0 = votes final again (kill switch); config/composer.go default, startup range 0..20
+    { name = "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", value = "10" },     # FinalizeUpload's own bucket (W6-40, ADR-0029 Amendment 1 A5.5); config.go default
+    { name = "MEDIA_MAX_SCREEN_RETRIES", value = "5" },               # Security review L-5: claimed screening attempts with no valid assessment; config/composer.go default, startup range 0..10
+    { name = "MEDIA_VISION_UNITS_PER_DAY", value = "30" },            # per-uid Vision units per IST day, per instance (~180 at prod's max 6, as 60 was at 3); config/composer.go default, startup range 2..200
+    { name = "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", value = "6" }, # the same for accounts inside the new-account window (~36 at max 6); config/composer.go default, startup range 2..60
+    { name = "POLL_VOTE_CHANGES_MAX", value = "5" },                  # vote changes per voter per poll (ADR-0029 Amendment 1 A2.2; security review L-3); 0 = votes final again (kill switch); config/composer.go default, startup range 0..20
   ]
 }
 
