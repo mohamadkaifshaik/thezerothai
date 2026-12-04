@@ -35,7 +35,15 @@ class _Repository
   );
 
   @override
-  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [];
+  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [
+    const SubscriptionOffering(
+      packageIdentifier: 'plus-monthly',
+      productIdentifier: 'test-plus',
+      tier: SubscriptionTier.plus,
+      localizedPrice: 'localized-store-price',
+      billingPeriod: 'monthly',
+    ),
+  ];
 
   @override
   void clearSession() {}

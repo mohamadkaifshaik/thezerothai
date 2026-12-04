@@ -51,3 +51,12 @@ bool subscriptionCanUpsell(BuildContext context) {
 void refreshSubscriptionIfStale(BuildContext context) {
   unawaited(context.read<SubscriptionCubit?>()?.refreshIfStale());
 }
+
+/// Re-fetches the subscription status now (joining a fetch already running),
+/// for a decision that must not rest on a cached Free status. A no-op without
+/// a subscription cubit.
+Future<void> refreshSubscriptionNow(BuildContext context) async {
+  await context.read<SubscriptionCubit?>()?.refreshIfStale(
+    maxAge: Duration.zero,
+  );
+}

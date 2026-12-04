@@ -1049,6 +1049,48 @@ void main() {
       expect(repository.publishedAudiences, isEmpty);
     });
 
+    testWidgets('a user who just bought Plus elsewhere gets the publish '
+        'dialog, not the upsell', (tester) async {
+      final repository = publishable();
+      final subscriptions = _SubscriptionRepository(canBuy: true);
+      final auth = _MockAuth();
+      when(() => auth.state).thenReturn(
+        const AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'owner',
+            emailVerified: true,
+            isPasswordProvider: false,
+          ),
+        ),
+      );
+      final cubit = SubscriptionCubit(
+        repository: subscriptions,
+        sessionEpoch: SessionEpoch(),
+      );
+      addTearDown(cubit.close);
+      await cubit.setAccount('owner');
+      expect(cubit.canUpsell(), isTrue, reason: 'cached as Free');
+      // Bought on another device a moment ago: the cache is still fresh.
+      subscriptions.plus = true;
+      await pumpEditor(
+        tester,
+        repository,
+        wrap: (child) => MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: auth),
+            BlocProvider<SubscriptionCubit>.value(value: cubit),
+          ],
+          child: child,
+        ),
+      );
+      await openDialog(tester);
+
+      expect(find.text(kPlusUpsellText), findsNothing);
+      await confirm(tester);
+      expect(repository.publishedAudiences, hasLength(1));
+    });
+
     testWidgets('a refusal with upsell available opens the upsell', (
       tester,
     ) async {
@@ -1314,20 +1356,38 @@ class _SubscriptionRepository
     implements SubscriptionRepository, HostedSubscriptionRepository {
   _SubscriptionRepository({required this.canBuy});
   bool canBuy;
+  bool plus = false;
 
   @override
   bool get hasStoreUi => true;
 
   @override
-  Future<SubscriptionAccess> getAccess(String uid) async => SubscriptionAccess(
-    uid: uid,
-    tier: SubscriptionTier.free,
-    verification: SubscriptionVerification.noSubscription,
-    purchasesAvailable: canBuy,
-  );
+  Future<SubscriptionAccess> getAccess(String uid) async => plus
+      ? SubscriptionAccess(
+          uid: uid,
+          tier: SubscriptionTier.plus,
+          verification: SubscriptionVerification.verified,
+          verifiedAt: DateTime.now(),
+          validUntil: DateTime.now().add(const Duration(minutes: 15)),
+          purchasesAvailable: canBuy,
+        )
+      : SubscriptionAccess(
+          uid: uid,
+          tier: SubscriptionTier.free,
+          verification: SubscriptionVerification.noSubscription,
+          purchasesAvailable: canBuy,
+        );
 
   @override
-  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [];
+  Future<List<SubscriptionOffering>> getOfferings(String uid) async => [
+    const SubscriptionOffering(
+      packageIdentifier: 'plus-monthly',
+      productIdentifier: 'test-plus',
+      tier: SubscriptionTier.plus,
+      localizedPrice: 'localized-store-price',
+      billingPeriod: 'monthly',
+    ),
+  ];
 
   @override
   void clearSession() {}

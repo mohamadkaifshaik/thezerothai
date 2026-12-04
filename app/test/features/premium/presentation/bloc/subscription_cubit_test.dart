@@ -67,8 +67,10 @@ class _Repository
   @override
   Future<List<SubscriptionOffering>> getOfferings(String uid) async {
     offeringLoads++;
-    return [_offering];
+    return offerings;
   }
+
+  List<SubscriptionOffering> offerings = [_offering];
 
   @override
   Future<SubscriptionPurchaseResult> purchase(
@@ -408,6 +410,14 @@ void main() {
     test('canUpsell is false while signed out', () {
       expect(cubit.canUpsell(), isFalse);
     });
+
+    test('canUpsell is false with nothing to sell', () async {
+      repo
+        ..offerings = []
+        ..access = (uid) async => _free(uid, sales: true);
+      await cubit.setAccount('a');
+      expect(cubit.canUpsell(), isFalse);
+    });
   });
 
   group('refreshIfStale', () {
@@ -460,6 +470,19 @@ void main() {
       gate.complete();
       await Future.wait([first, second]);
       expect(repo.accessLoads, 2);
+    });
+
+    test('refreshIfStale refetches while a purchase is verifying', () async {
+      repo.access = (uid) async => _free(uid, sales: true);
+      repo.transaction = () async =>
+          const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
+      await timed.setAccount('a');
+      await timed.purchase(_offering);
+      expect(timed.state.phase, SubscriptionPhase.verifying);
+      final loads = repo.accessLoads;
+      clock = _now.add(const Duration(minutes: 11));
+      await timed.refreshIfStale();
+      expect(repo.accessLoads, loads + 1);
     });
 
     test('refreshIfStale does nothing while signed out', () async {

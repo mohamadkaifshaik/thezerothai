@@ -180,8 +180,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       return;
     }
     // Free with Plus on sale: offer Plus instead of a dialog the server
-    // would refuse. Unknown status falls through; the server decides.
-    refreshSubscriptionIfStale(context);
+    // would refuse. Decided on a fresh status (Plus may have been bought on
+    // another device); unknown status falls through and the server decides.
+    await refreshSubscriptionNow(context);
+    if (!mounted) return;
     if (subscriptionCanUpsell(context)) {
       await showPlusUpsellDialog(context);
       return;
@@ -227,8 +229,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       // the gate remembers the answer), even if the refresh below fails. A
       // record still marked pending would re-lock the dialog and resend the
       // refused policy, so it stops being pending here too.
-      // SUBSCRIPTION_REQUIRED is refused before anything is pending
-      // server-side: nothing to lock for the next try.
+      // SUBSCRIPTION_REQUIRED: a fresh publish is refused before anything is
+      // pending, so nothing locks the next try. A retry of a publication
+      // already pending stays pending server-side; the refresh below brings
+      // that state back.
       final upsell =
           error is SubscriptionRequiredException &&
           mounted &&
