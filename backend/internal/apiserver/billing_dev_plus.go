@@ -2,18 +2,16 @@ package apiserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"connectrpc.com/connect"
 
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 // withDevPlus wraps the billing hooks so the BILLING_DEV_PLUS_UIDS allowlist (dev/local only, enforced by config.Load)
 // gets Plus capabilities without RevenueCat. Every other uid gets exactly the answer it got before: the inner hook's,
-// or, where billing is not configured, the same answer as a nil hook (280 runes; publishing Unavailable). granted is
+// or, where billing is not configured, the same answer as a nil hook (280 runes; publishing SUBSCRIPTION_REQUIRED). granted is
 // nil when the allowlist is empty, and then m is returned unchanged.
 func withDevPlus(m billingModule, uids []string) (billingModule, func(string) bool, error) {
 	if len(uids) == 0 {
@@ -44,7 +42,7 @@ func withDevPlus(m billingModule, uids []string) (billingModule, func(string) bo
 		case granted(uid):
 			return nil
 		case publish == nil:
-			return connect.NewError(connect.CodeUnavailable, errors.New("article subscription verification unavailable"))
+			return apierr.SubscriptionRequired("articles")
 		}
 		return publish(ctx, uid)
 	}

@@ -7,7 +7,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 func TestDevPlusGrantsOnlyAllowlistedUIDs(t *testing.T) {
@@ -29,8 +31,8 @@ func TestDevPlusGrantsOnlyAllowlistedUIDs(t *testing.T) {
 		if n, err := m.postLimit(ctx, "other"); err != nil || n != 280 {
 			t.Fatalf("other post limit = %d, %v; want 280", n, err)
 		}
-		if err := m.publishArticle(ctx, "other"); connect.CodeOf(err) != connect.CodeUnavailable {
-			t.Fatalf("other publish: %v; want Unavailable as without the override", err)
+		if err := m.publishArticle(ctx, "other"); !isSubscriptionRequired(err) {
+			t.Fatalf("other publish: %v; want SUBSCRIPTION_REQUIRED as without the override", err)
 		}
 	})
 	t.Run("billing configured: others go through it", func(t *testing.T) {
@@ -65,4 +67,20 @@ func TestDevPlusGrantsOnlyAllowlistedUIDs(t *testing.T) {
 			t.Fatalf("accepted public id %q", pub)
 		}
 	})
+}
+
+// isSubscriptionRequired reports whether err is the typed "needs Plus" refusal.
+func isSubscriptionRequired(err error) bool {
+	var ae *apierr.Error
+	return errors.As(err, &ae) && ae.Code == connect.CodePermissionDenied &&
+		ae.Reason == commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED && ae.Metadata["feature"] == "articles"
+}
+
+// billingErrCode is the Connect code of err, whether it is a *connect.Error or an *apierr.Error.
+func billingErrCode(err error) connect.Code {
+	var ae *apierr.Error
+	if errors.As(err, &ae) {
+		return ae.Code
+	}
+	return connect.CodeOf(err)
 }

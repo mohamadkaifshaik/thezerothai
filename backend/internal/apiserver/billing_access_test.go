@@ -85,8 +85,11 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 				t.Fatalf("limit=%d err=%v", limit, err)
 			}
 			err = access.publishArticle(context.Background(), "owner")
-			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && connect.CodeOf(err) != tc.wantCode) {
+			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && billingErrCode(err) != tc.wantCode) {
 				t.Fatalf("publication err=%v", err)
+			}
+			if tc.wantCode == connect.CodePermissionDenied && !isSubscriptionRequired(err) {
+				t.Fatalf("publication refusal is not SUBSCRIPTION_REQUIRED: %v", err)
 			}
 		})
 	}

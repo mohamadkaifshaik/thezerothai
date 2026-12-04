@@ -223,6 +223,11 @@ const (
 	// Code FAILED_PRECONDITION. Checked before the per-account rate limits. A client built before this value sees
 	// UNSPECIFIED (a generic error), so enforcement waits for a client floor.
 	ErrorReason_ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED ErrorReason = 27
+	// PERMISSION_DENIED: the action needs an active Plus subscription the caller does not have, or that cannot be
+	// verified as active because billing is not configured. metadata["feature"] names it: "articles". Show the Plus
+	// upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
+	// built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
+	ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED ErrorReason = 28
 )
 
 // Enum value maps for ErrorReason.
@@ -256,6 +261,7 @@ var (
 		25: "ERROR_REASON_DEVICE_REMOVED",
 		26: "ERROR_REASON_SESSION_ENDED",
 		27: "ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED",
+		28: "ERROR_REASON_SUBSCRIPTION_REQUIRED",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":                0,
@@ -286,6 +292,7 @@ var (
 		"ERROR_REASON_DEVICE_REMOVED":             25,
 		"ERROR_REASON_SESSION_ENDED":              26,
 		"ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED": 27,
+		"ERROR_REASON_SUBSCRIPTION_REQUIRED":      28,
 	}
 )
 
@@ -738,7 +745,7 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\vHomeTabKind\x12\x1d\n" +
 	"\x19HOME_TAB_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12HOME_TAB_KIND_LIST\x10\x01\x12\x1b\n" +
-	"\x17HOME_TAB_KIND_COMMUNITY\x10\x02*\xc1\a\n" +
+	"\x17HOME_TAB_KIND_COMMUNITY\x10\x02*\xe9\a\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ERROR_REASON_VALIDATION\x10\x01\x12\x1d\n" +
@@ -768,7 +775,8 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	" ERROR_REASON_ENCRYPTION_REQUIRED\x10\x18\x12\x1f\n" +
 	"\x1bERROR_REASON_DEVICE_REMOVED\x10\x19\x12\x1e\n" +
 	"\x1aERROR_REASON_SESSION_ENDED\x10\x1a\x12+\n" +
-	"'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED\x10\x1bBCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1;commonv1b\x06proto3"
+	"'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED\x10\x1b\x12&\n" +
+	"\"ERROR_REASON_SUBSCRIPTION_REQUIRED\x10\x1cBCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1;commonv1b\x06proto3"
 
 var (
 	file_dzeroth_common_v1_common_proto_rawDescOnce sync.Once

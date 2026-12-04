@@ -232,6 +232,13 @@ class ErrorReason extends $pb.ProtobufEnum {
       ErrorReason._(
           27, _omitEnumNames ? '' : 'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED');
 
+  /// PERMISSION_DENIED: the action needs an active Plus subscription the caller does not have, or that cannot be
+  /// verified as active because billing is not configured. metadata["feature"] names it: "articles". Show the Plus
+  /// upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
+  /// built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
+  static const ErrorReason ERROR_REASON_SUBSCRIPTION_REQUIRED = ErrorReason._(
+      28, _omitEnumNames ? '' : 'ERROR_REASON_SUBSCRIPTION_REQUIRED');
+
   static const $core.List<ErrorReason> values = <ErrorReason>[
     ERROR_REASON_UNSPECIFIED,
     ERROR_REASON_VALIDATION,
@@ -261,10 +268,11 @@ class ErrorReason extends $pb.ProtobufEnum {
     ERROR_REASON_DEVICE_REMOVED,
     ERROR_REASON_SESSION_ENDED,
     ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
+    ERROR_REASON_SUBSCRIPTION_REQUIRED,
   ];
 
   static final $core.List<ErrorReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 27);
+      $pb.ProtobufEnum.$_initByValueList(values, 28);
   static ErrorReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

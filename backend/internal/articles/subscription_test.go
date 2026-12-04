@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 func TestPaidPublicationRejectionDoesNotFreezeDraft(t *testing.T) {
@@ -50,8 +53,9 @@ func TestUnconfiguredPublishingAccessFailsClosed(t *testing.T) {
 	save(t, s, ctx)
 	s.WithPublishingAccess(nil)
 	_, err := s.PublishArticle(ctx, publication())
-	if connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("unconfigured verifier accepted publication: %v", err)
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodePermissionDenied || ae.Reason != commonv1.ErrorReason_ERROR_REASON_SUBSCRIPTION_REQUIRED || ae.Metadata["feature"] != "articles" {
+		t.Fatalf("unconfigured verifier: want SUBSCRIPTION_REQUIRED, got %v", err)
 	}
 	a, err := repo.get(ctx, testID)
 	if err != nil || a.Published || a.PendingKey != "" || p.calls != 0 {

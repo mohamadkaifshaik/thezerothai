@@ -250,4 +250,9 @@ enum ErrorReason {
   // Code FAILED_PRECONDITION. Checked before the per-account rate limits. A client built before this value sees
   // UNSPECIFIED (a generic error), so enforcement waits for a client floor.
   ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED = 27;
+  // PERMISSION_DENIED: the action needs an active Plus subscription the caller does not have, or that cannot be
+  // verified as active because billing is not configured. metadata["feature"] names it: "articles". Show the Plus
+  // upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
+  // built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
+  ERROR_REASON_SUBSCRIPTION_REQUIRED = 28;
 }
