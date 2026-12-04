@@ -26,10 +26,32 @@ func (r *FirestoreBindings) readVerification(ctx context.Context, tx *firestore.
 	if err != nil {
 		return d, ErrUnavailable
 	}
-	state, err := u.DataAt("status")
-	if err != nil || state != "ACTIVE" {
+	if !accountActive(u) {
 		return d, ErrOwnership
 	}
+	d, err = r.readBinding(tx, uid)
+	if err != nil {
+		return d, err
+	}
+	if v, err := u.DataAt("plusVerifiedAt"); err == nil {
+		if at, ok := v.(time.Time); ok {
+			d.plusVerifiedAt = at
+		}
+	}
+	return d, nil
+}
+
+// accountActive says whether a users/{uid} snapshot has status ACTIVE.
+func accountActive(u *firestore.DocumentSnapshot) bool {
+	state, err := u.DataAt("status")
+	return err == nil && state == "ACTIVE"
+}
+
+// readBinding reads uid's private binding and checks that its reverse mapping points back at uid. It does not look
+// at the account: readVerification gates on ACTIVE first, and stageWebhook also reads the binding of an account that
+// is not ACTIVE, so a refund still clears its plusUntil.
+func (r *FirestoreBindings) readBinding(tx *firestore.Transaction, uid string) (verificationDocument, error) {
+	var d verificationDocument
 	s, err := tx.Get(r.client.Collection("billingCustomers").Doc(uid))
 	if status.Code(err) == codes.NotFound {
 		return d, ErrNotFound
@@ -39,11 +61,6 @@ func (r *FirestoreBindings) readVerification(ctx context.Context, tx *firestore.
 	}
 	if s.DataTo(&d) != nil {
 		return d, ErrUnavailable
-	}
-	if v, err := u.DataAt("plusVerifiedAt"); err == nil {
-		if at, ok := v.(time.Time); ok {
-			d.plusVerifiedAt = at
-		}
 	}
 	b := Binding{d.UID, d.CustomerID, d.Environment, d.CreatedAt}
 	if !validBinding(b) || b.UID != uid {

@@ -111,7 +111,18 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 		if !ok || !validUID(candidate) {
 			return ErrOwnership
 		}
-		d, err := r.readVerification(ctx, tx, candidate)
+		// Read users/{uid} directly rather than through readVerification: an account that is not ACTIVE (SUSPENDED,
+		// DELETING) still has its plusUntil cleared, or it would show a refunded tick again once reactivated.
+		u, err := tx.Get(r.client.Collection("users").Doc(candidate))
+		if status.Code(err) == codes.NotFound {
+			// No account: nothing to clear, and Update would fail (Set would create a ghost doc). Consume it.
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		active := accountActive(u)
+		d, err := r.readBinding(tx, candidate)
 		if errors.Is(err, ErrOwnership) || errors.Is(err, ErrNotFound) {
 			return nil
 		}
@@ -119,6 +130,10 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 			return err
 		}
 		if d.Environment != e.Environment || d.CustomerID != customer {
+			if !active {
+				// As before this fix: a mismatch on an account that is not ACTIVE is consumed, not retried.
+				return nil
+			}
 			return ErrOwnership
 		}
 		ref := r.client.Collection("billingCustomers").Doc(candidate)
@@ -135,7 +150,9 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 				if rec.BodyHash != e.BodyHash {
 					return ErrInvalidInput
 				}
-				if work.Pending {
+				// Only an ACTIVE account is read back: an inactive one would fail verification and turn the
+				// redelivery into a retry loop.
+				if work.Pending && active {
 					uid = candidate
 				}
 				return nil
@@ -148,21 +165,29 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 		if len(receipts) > webhookReceiptLimit {
 			receipts = receipts[len(receipts)-webhookReceiptLimit:]
 		}
-		uid = candidate
 		// Clear the blue tick fail-closed until a verification commits again.
-		// readVerification read users/{uid} in this transaction and requires it
-		// to exist, so Update (never Set) cannot create a deleted account's doc.
+		// users/{uid} was read in this transaction and exists, so Update (never
+		// Set) cannot create a deleted account's doc.
 		if err := tx.Update(r.client.Collection("users").Doc(candidate), []firestore.Update{{Path: "plusUntil", Value: firestore.Delete}}); err != nil {
 			return err
 		}
 		// Fence in-flight verification and remove the old projection immediately.
-		return tx.Update(ref, []firestore.Update{
+		// The generation bump also fences a verification begun before a suspension
+		// from committing the pre-refund plusUntil after reactivation.
+		updates := []firestore.Update{
 			{Path: "verificationGeneration", Value: d.Generation + 1},
 			{Path: "verifiedSnapshot", Value: firestore.Delete},
-			{Path: "webhookPending", Value: true},
 			{Path: "webhookVersion", Value: work.Version + 1},
 			{Path: "webhookReceipts", Value: receipts},
-		})
+		}
+		if active {
+			// An account that is not ACTIVE cannot be verified, so it gets no
+			// pending work (AcceptEvent and the recovery sweep would fail on it
+			// until reactivation); its own next reconcile restores the tick.
+			uid = candidate
+			updates = append(updates, firestore.Update{Path: "webhookPending", Value: true})
+		}
+		return tx.Update(ref, updates)
 	})
 	if err != nil {
 		return "", ErrUnavailable
