@@ -93,18 +93,28 @@ extension _ArticlesReader on _ArticlesScreenState {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _record!.authorName,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                            // No display name: @handle is the name (as on
+                            // phones), with the tick after it, and not twice.
+                            _authorName(
+                              record,
+                              Text(
+                                _record!.authorName.isEmpty
+                                    ? '@${_record!.authorHandle}'
+                                    : _record!.authorName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                            Text(
-                              '@${_record!.authorHandle}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                            if (_record!.authorName.isNotEmpty)
+                              Text(
+                                '@${_record!.authorHandle}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -224,14 +234,19 @@ extension _ArticlesReader on _ArticlesScreenState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                name,
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: 14,
-                  height: 17 / 14,
-                  fontWeight: FontWeight.w700,
-                  color: _readerInk(context),
+              _authorName(
+                record,
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.body,
+                    fontSize: 14,
+                    height: 17 / 14,
+                    fontWeight: FontWeight.w700,
+                    color: _readerInk(context),
+                  ),
                 ),
               ),
               Text(
@@ -262,6 +277,23 @@ extension _ArticlesReader on _ArticlesScreenState {
             repository: graphRepository,
           ),
         ],
+      ],
+    );
+  }
+
+  /// The byline's [name] and, for a verified author, the tick after it
+  /// (brand wins); a long name ellipsizes and the tick stays.
+  Widget _authorName(ArticleRecord record, Text name) {
+    final tick = verifiedKindOf(
+      brand: record.authorVerified,
+      subscriber: record.authorSubscriptionVerified,
+    );
+    if (tick == null) return name;
+    return Row(
+      children: [
+        Flexible(child: name),
+        const SizedBox(width: AppSpacing.xs),
+        VerifiedBadge(kind: tick),
       ],
     );
   }

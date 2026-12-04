@@ -15,6 +15,7 @@ import '../../features/posts/domain/posts_feature_flag.dart';
 import '../router/shell_entries.dart';
 import '../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../shared/widgets/primitives/app_avatar.dart';
+import '../../shared/widgets/user/verified_badge.dart';
 import '../feature_flags/feature_flags.dart';
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
@@ -174,6 +175,10 @@ class _AccountHeader extends StatelessWidget {
     final name = profile.displayName.isEmpty
         ? '@${profile.handle}'
         : profile.displayName;
+    final tick = verifiedKindOf(
+      brand: profile.verified,
+      subscriber: profile.subscriptionVerified,
+    );
     const glow = AppSize.drawerGlow;
     return Stack(
       children: [
@@ -243,13 +248,25 @@ class _AccountHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        // Your own tick after the name: the name
+                        // ellipsizes, the tick stays.
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (tick != null) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              VerifiedBadge(kind: tick),
+                            ],
+                          ],
                         ),
                         Text(
                           '@${profile.handle}',
@@ -299,7 +316,12 @@ class _AccountHeader extends StatelessWidget {
     Navigator.of(context).pop();
     context.push(
       path,
-      extra: GraphListExtra(userId: who.userId, displayName: who.displayName),
+      extra: GraphListExtra(
+        userId: who.userId,
+        displayName: who.displayName,
+        verified: who.verified,
+        subscriptionVerified: who.subscriptionVerified,
+      ),
     );
   }
 }

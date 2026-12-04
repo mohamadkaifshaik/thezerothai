@@ -156,6 +156,56 @@ void main() {
     expect(record.publishedAt, publishedAt);
   });
 
+  for (final (brand, subscriber) in [(false, true), (true, false)]) {
+    test(
+      'get maps the author tick bits (verified=$brand '
+      'subscriptionVerified=$subscriber) and the record keeps them',
+      () async {
+        reply.complete(
+          pb.GetArticleResponse(
+            article: pb.Article(articleId: 'a' * 32, authorId: 'alice'),
+            post: posts.PostView(
+              post: posts.Post(
+                author: common.AuthorSnapshot(
+                  userId: 'alice',
+                  handle: 'alice',
+                  displayName: 'Alice',
+                  verified: brand,
+                  subscriptionVerified: subscriber,
+                ),
+              ),
+            ),
+          ),
+        );
+        final record = await repo.get('a' * 32);
+        for (final r in [
+          record,
+          record.withImages(const {}),
+          record.withPublicationRefused(),
+        ]) {
+          expect(r.authorVerified, brand);
+          expect(r.authorSubscriptionVerified, subscriber);
+        }
+      },
+    );
+  }
+
+  test('an article with no author bits has no tick', () async {
+    reply.complete(
+      pb.GetArticleResponse(
+        article: pb.Article(articleId: 'a' * 32, authorId: 'alice'),
+        post: posts.PostView(
+          post: posts.Post(
+            author: common.AuthorSnapshot(userId: 'alice', handle: 'alice'),
+          ),
+        ),
+      ),
+    );
+    final record = await repo.get('a' * 32);
+    expect(record.authorVerified, isFalse);
+    expect(record.authorSubscriptionVerified, isFalse);
+  });
+
   group('save', () {
     final draft = ArticleDraft(id: 'a' * 32, authorId: 'alice', revision: 1);
     test(

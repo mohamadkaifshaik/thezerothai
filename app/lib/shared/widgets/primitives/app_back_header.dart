@@ -12,8 +12,10 @@ import 'app_main_column.dart';
 /// conversation header's avatar, name and handle); [title] is then only the
 /// accessible name of the header. [subtitle] puts one muted line under the
 /// title (the viewer's @handle, "3 pending", the plan a People page is
-/// about). [actions] sit at the end (an overflow menu); all default to
-/// nothing, so existing callers are unchanged.
+/// about). [titleTrailing] sits right after the title text on its line (a
+/// verified tick; a long title ellipsizes before it). [actions] sit at the
+/// end (an overflow menu); all default to nothing, so existing callers are
+/// unchanged.
 class AppBackHeader extends StatelessWidget {
   const AppBackHeader({
     super.key,
@@ -23,6 +25,7 @@ class AppBackHeader extends StatelessWidget {
     this.backIcon,
     this.titleContent,
     this.subtitle,
+    this.titleTrailing,
     this.actions = const [],
     this.leading,
     this.verticalPadding = AppSpacing.sm,
@@ -40,6 +43,7 @@ class AppBackHeader extends StatelessWidget {
   final IconData? backIcon;
   final Widget? titleContent;
   final String? subtitle;
+  final Widget? titleTrailing;
   final List<Widget> actions;
 
   /// Replaces the back button (a root destination leads with the account
@@ -116,6 +120,21 @@ class AppBackHeader extends StatelessWidget {
     );
   }
 
-  Text _titleText(TextStyle? style) =>
-      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+  Widget _titleText(TextStyle? style) {
+    final text = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    final trailing = titleTrailing;
+    if (trailing == null) return text;
+    return Row(
+      children: [
+        Flexible(child: text),
+        const SizedBox(width: AppSpacing.xs),
+        trailing,
+      ],
+    );
+  }
 }

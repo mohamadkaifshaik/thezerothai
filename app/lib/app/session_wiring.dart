@@ -15,6 +15,8 @@ import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../features/onboarding/presentation/bloc/onboarding_event.dart';
 import '../features/onboarding/presentation/bloc/onboarding_state.dart';
 import '../features/posts/domain/posts_feature_flag.dart';
+import '../features/premium/domain/subscription_models.dart';
+import '../features/premium/presentation/bloc/subscription_cubit.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/timeline/data/timeline_repository.dart';
 
@@ -174,6 +176,89 @@ class ResumeFlagsRefresh {
   }
 
   Future<void> dispose() => _sub.cancel();
+}
+
+/// How long after a subscription change the profile is asked for once more:
+/// the server's tick lookup is cached for 60 s per instance and cannot be
+/// invalidated, so the first `GetMe` after the change may still carry the
+/// old tick ([SubscriptionProfileRefresh]).
+const kTickCacheSettle = Duration(seconds: 65);
+
+/// Your own tick follows your plan: when the signed-in account's verified
+/// tier goes from free to paid (a purchase) or from paid to free (a lapse or
+/// a refund), [refresh] is called for that account at once and once more
+/// after [kTickCacheSettle], so the own profile (and with it the drawer,
+/// the account chip and the side card) shows the new tick without waiting
+/// for the next stale refresh.
+///
+/// - Only a definite tier counts (plus or premium is paid, free is free); an
+///   uncertain one (unknown, or checked too long ago) and states with no
+///   answer (loading, purchasing, verifying) change nothing.
+/// - The first definite answer of an account is a starting point, not a
+///   change, unless it follows a purchase, a restore or a visit to the
+///   subscription manager (the status check before it failed): a paid
+///   answer then reloads. A transaction that ends unavailable is over. An
+///   answer about another account is ignored.
+/// - Signing out, switching accounts and [dispose] cancel a pending second
+///   call. One pending call at most: a newer change replaces it.
+class SubscriptionProfileRefresh {
+  SubscriptionProfileRefresh({
+    required Stream<SubscriptionState> states,
+    required void Function(String uid) refresh,
+    DateTime Function() now = DateTime.now,
+  }) : _refresh = refresh,
+       _now = now {
+    _sub = states.listen(_onState);
+  }
+
+  final void Function(String uid) _refresh;
+  final DateTime Function() _now;
+  late final StreamSubscription<SubscriptionState> _sub;
+  String? _uid;
+  bool? _paid;
+  Timer? _again;
+
+  /// A purchase, a restore or the subscription manager started for [_uid]
+  /// since its last definite answer, and has not ended unavailable.
+  bool _transacting = false;
+
+  void _onState(SubscriptionState state) {
+    final uid = state.uid;
+    if (uid != _uid) {
+      _again?.cancel();
+      _again = null;
+      _uid = uid;
+      _paid = null;
+      _transacting = false;
+    }
+    if (state.phase == SubscriptionPhase.unavailable) _transacting = false;
+    if (state.phase == SubscriptionPhase.purchasing) _transacting = true;
+    final access = state.access;
+    if (uid == null || access == null || access.uid != uid) return;
+    final paid = switch (access.effectiveTier(_now())) {
+      SubscriptionTier.plus || SubscriptionTier.premium => true,
+      SubscriptionTier.free => false,
+      _ => null,
+    };
+    if (paid == null) return;
+    // No earlier answer, but a purchase or restore ran: it was not paid.
+    final before = _paid ?? (_transacting ? false : null);
+    _paid = paid;
+    _transacting = false;
+    if (before == null || before == paid) return;
+    _refresh(uid);
+    _again?.cancel();
+    _again = Timer(kTickCacheSettle, () {
+      _again = null;
+      if (_uid == uid) _refresh(uid);
+    });
+  }
+
+  Future<void> dispose() {
+    _again?.cancel();
+    _again = null;
+    return _sub.cancel();
+  }
 }
 
 /// Reports an unexpected (non-user) error. One shared hook, wired from

@@ -677,6 +677,8 @@ class _HeroStats extends StatelessWidget {
                 extra: GraphListExtra(
                   userId: profile.userId,
                   displayName: profile.displayName,
+                  verified: profile.verified,
+                  subscriptionVerified: profile.subscriptionVerified,
                 ),
               )
             : null,
@@ -693,6 +695,8 @@ class _HeroStats extends StatelessWidget {
                 extra: GraphListExtra(
                   userId: profile.userId,
                   displayName: profile.displayName,
+                  verified: profile.verified,
+                  subscriptionVerified: profile.subscriptionVerified,
                 ),
               )
             : null,

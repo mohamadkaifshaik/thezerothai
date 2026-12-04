@@ -8,6 +8,7 @@ import '../../features/auth/presentation/request_sign_out.dart';
 import '../../features/graph/data/graph_repository.dart';
 import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../shared/widgets/primitives/app_avatar.dart';
+import '../../shared/widgets/user/verified_badge.dart';
 import '../router/app_router.dart';
 import 'app_drawer.dart'
     show
@@ -20,8 +21,9 @@ import '../theme/app_theme.dart';
 enum _AccountAction { profile, followRequests, settings, signOut }
 
 /// The account chip at the bottom of the navigation rail on wide layouts:
-/// the 40dp avatar with, when [extended], the display name, the handle and a
-/// "more" glyph, as wide as the Post pill, with a pill-shaped highlight.
+/// the 40dp avatar with, when [extended], the display name (and your own
+/// verified tick after it), the handle and a "more" glyph, as wide as the
+/// Post pill, with a pill-shaped highlight.
 /// Tapping it opens a menu with Profile, Follow requests (a protected
 /// account, with its pending count), Settings and Sign out (the destinations
 /// that are not in the rail), like the drawer on phones.
@@ -42,6 +44,10 @@ class AppAccountChip extends StatelessWidget {
     final name = profile.displayName.isEmpty
         ? '@${profile.handle}'
         : profile.displayName;
+    final tick = verifiedKindOf(
+      brand: profile.verified,
+      subscriber: profile.subscriptionVerified,
+    );
     final avatar = AppAvatar(
       url: profile.avatarThumbUrl,
       radius: AppSize.avatarMd / 2,
@@ -102,11 +108,24 @@ class AppAccountChip extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
+                            // Your own tick after the name: the name
+                            // ellipsizes, the tick stays. A tap on it opens
+                            // its sheet, not the menu.
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                ),
+                                if (tick != null) ...[
+                                  const SizedBox(width: AppSpacing.xs),
+                                  VerifiedBadge(kind: tick),
+                                ],
+                              ],
                             ),
                             Text(
                               '@${profile.handle}',

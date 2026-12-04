@@ -1,16 +1,22 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/graph/domain/graph_list_extra.dart';
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../support/geometry.dart';
+import '../../../support/verified_ticks.dart';
 
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 
@@ -392,6 +398,138 @@ void main() {
 
       expect(find.text('This list is protected'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
+    });
+  });
+
+  group('the title tick', () {
+    void stubEmpty(String userId) {
+      when(
+        () => graphRepository.listFollowers(
+          userId: userId,
+          pageSize: any(named: 'pageSize'),
+          pageToken: any(named: 'pageToken'),
+        ),
+      ).thenAnswer((_) async => const GraphPage(items: [], nextPageToken: ''));
+      when(
+        () => graphRepository.listFollowing(
+          userId: userId,
+          pageSize: any(named: 'pageSize'),
+          pageToken: any(named: 'pageToken'),
+        ),
+      ).thenAnswer((_) async => const GraphPage(items: [], nextPageToken: ''));
+    }
+
+    Finder header() => find.byType(AppBackHeader);
+
+    for (final (brand, subscriber, kind) in kTickCases) {
+      testWidgets('from the extra: ${tickCaseName(brand, subscriber, kind)}', (
+        tester,
+      ) async {
+        stubEmpty('target-uid');
+        await tester.pumpWidget(
+          wrap(
+            GraphListScreen.forRoute(
+              handle: 'kaif',
+              extra: GraphListExtra(
+                userId: 'target-uid',
+                displayName: 'Kaif',
+                verified: brand,
+                subscriptionVerified: subscriber,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(of: header(), matching: find.text('Kaif')),
+          findsOneWidget,
+        );
+        expect(shownTick(tester, within: header()), kind);
+        if (kind != null) {
+          expectTickAfterName(tester, find.text('Kaif'), 800);
+        }
+      });
+    }
+
+    testWidgets('a nameless extra puts the tick after the @handle title', (
+      tester,
+    ) async {
+      stubEmpty('target-uid');
+      await tester.pumpWidget(
+        wrap(
+          GraphListScreen.forRoute(
+            handle: 'kaif',
+            extra: const GraphListExtra(
+              userId: 'target-uid',
+              displayName: '',
+              subscriptionVerified: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(shownTick(tester, within: header()), VerifiedKind.person);
+      expectTickAfterName(tester, find.text('@kaif'), 800);
+    });
+
+    for (final extra in <Object?>[null, 'not an extra']) {
+      testWidgets('a deep link (extra: $extra) titles @handle with no tick, '
+          'even for a verified profile', (tester) async {
+        when(() => identityRepository.getProfile(handle: 'kaif')).thenAnswer(
+          (_) async => identity.Profile(
+            userId: 'resolved-uid',
+            handle: 'kaif',
+            displayName: 'Kaif',
+            verified: true,
+            subscriptionVerified: true,
+          ),
+        );
+        stubEmpty('resolved-uid');
+        await tester.pumpWidget(
+          wrap(GraphListScreen.forRoute(handle: 'kaif', extra: extra)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(of: header(), matching: find.text('@kaif')),
+          findsOneWidget,
+        );
+        expect(shownTick(tester, within: header()), isNull);
+        expect(find.byType(VerifiedBadge), findsNothing);
+      });
+    }
+
+    testWidgets('a long name gives way to the tick at 320 and 2x text', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 700);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const long =
+          'A very long display name that would fill the whole header and '
+          'then some more words again';
+      stubEmpty('target-uid');
+      await tester.pumpWidget(
+        wrap(
+          GraphListScreen.forRoute(
+            handle: 'kaif',
+            extra: const GraphListExtra(
+              userId: 'target-uid',
+              displayName: long,
+              verified: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expectNoOverflow(tester);
+      expectTickAfterName(tester, find.text(long), 320);
     });
   });
 }
