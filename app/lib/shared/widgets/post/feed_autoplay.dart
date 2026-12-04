@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,12 +10,26 @@ import '../../../features/settings/presentation/bloc/data_usage_cubit.dart';
 /// How much of a tile must be on screen for it to start by itself.
 const double kAutoplayVisibleFraction = 0.5;
 
+/// The fastest a list may move (logical pixels a second) for a new clip to
+/// start on it: a slow drag or a list held under the finger starts the clip
+/// most on screen, as on X; a fling or a quick swipe does not.
+const double kAutoplayMaxScrollSpeed = 800;
+
+/// How soon to look again while a list moves fast: a list that stops under
+/// a still finger sends no more scroll events, and its clip should start.
+const Duration _recheckWhileFast = Duration(milliseconds: 100);
+
 /// Feed autoplay, as on X and Instagram: the video most on screen (at least
 /// half of it) plays muted and looped, one at a time; GIFs at least half on
-/// screen animate. Nothing new starts while a list is moving, the playing
+/// screen animate. Nothing new starts while a list moves fast (see
+/// [kAutoplayMaxScrollSpeed]), the playing
 /// video pauses once under half of it shows, and a tile fully off screen
 /// drops what it loaded. Settings > Data usage > Autoplay (and Data saver)
 /// decide whether anything starts; see [autoplayAllowed].
+///
+/// The next video loads (without playing) as soon as any of it shows, even
+/// while the list moves fast, so it starts as soon as the list slows instead
+/// of a network round trip and a buffer later. One loads ahead at a time.
 ///
 /// One per app ([FeedAutoplayScope]); without a scope nothing autoplays.
 class FeedAutoplay {
@@ -39,6 +55,13 @@ class FeedAutoplay {
   final _tiles = <AutoplayTile, List<ScrollableState>>{};
   final _gifs = <AutoplayTile>{};
   AutoplayTile? _video;
+
+  /// The video loading ahead of playing.
+  AutoplayTile? _ahead;
+
+  /// Where each followed list was at the last look, and how fast it moved.
+  final _motion = <ScrollPosition, ({double pixels, Duration at, bool fast})>{};
+  Timer? _recheck;
   bool _queued = false;
   bool _disposed = false;
 
@@ -68,6 +91,7 @@ class FeedAutoplay {
     _tiles.remove(tile);
     _gifs.remove(tile);
     if (_video == tile) _video = null;
+    if (_ahead == tile) _ahead = null;
     schedule();
   }
 
@@ -91,13 +115,12 @@ class FeedAutoplay {
     _queued = false;
     if (_disposed) return;
     final shown = <AutoplayTile, double>{};
-    var scrolling = false;
     for (final MapEntry(key: tile, value: scrollables) in _tiles.entries) {
       shown[tile] = tile.mounted && tile.onStage
           ? _visibleFraction(tile.context, scrollables)
           : 0;
-      scrolling |= scrollables.any((s) => s.position.isScrollingNotifier.value);
     }
+    final fast = _movingFast();
     double eligible(AutoplayTile tile) =>
         tile.canAutoplay ? shown[tile] ?? 0 : 0;
 
@@ -106,7 +129,7 @@ class FeedAutoplay {
       _video = null;
       current.setAutoplay(false);
     }
-    if (_video == null && !scrolling) {
+    if (_video == null && !fast) {
       AutoplayTile? best;
       for (final tile in _tiles.keys) {
         if (tile.autoplayKind != AutoplayKind.video) continue;
@@ -119,7 +142,35 @@ class FeedAutoplay {
       }
       if (best != null) {
         _video = best;
+        if (_ahead == best) _ahead = null;
         best.setAutoplay(true);
+      }
+    }
+
+    // Load the next video once any of it shows, moving or not.
+    final ahead = _ahead;
+    if (ahead != null && (ahead == _video || eligible(ahead) == 0)) {
+      _ahead = null;
+      // Settings that now forbid it, or a load that failed: drop it even if
+      // it is still on screen.
+      if (ahead != _video) ahead.release();
+    }
+    if (_ahead == null) {
+      AutoplayTile? next;
+      for (final tile in _tiles.keys) {
+        if (tile.autoplayKind != AutoplayKind.video ||
+            tile == _video ||
+            !tile.canPreload) {
+          continue;
+        }
+        final fraction = eligible(tile);
+        if (fraction > 0 && (next == null || fraction > eligible(next))) {
+          next = tile;
+        }
+      }
+      if (next != null) {
+        _ahead = next;
+        next.preload();
       }
     }
 
@@ -129,7 +180,7 @@ class FeedAutoplay {
       final on =
           fraction > 0 &&
           (_gifs.contains(tile) ||
-              (fraction >= kAutoplayVisibleFraction && !scrolling));
+              (fraction >= kAutoplayVisibleFraction && !fast));
       if (on == _gifs.contains(tile)) continue;
       on ? _gifs.add(tile) : _gifs.remove(tile);
       tile.setAutoplay(on);
@@ -138,6 +189,38 @@ class FeedAutoplay {
     for (final tile in _tiles.keys.toList()) {
       if ((shown[tile] ?? 0) == 0 && tile != _video) tile.release();
     }
+  }
+
+  /// Whether any followed list is moving faster than
+  /// [kAutoplayMaxScrollSpeed] since the last look. While one is, looks again
+  /// shortly, so a list that stops under a still finger starts its clip.
+  bool _movingFast() {
+    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    final positions = {
+      for (final scrollables in _tiles.values)
+        for (final scrollable in scrollables) scrollable.position,
+    };
+    _motion.removeWhere((position, _) => !positions.contains(position));
+    var any = false;
+    for (final position in positions) {
+      final pixels = position.hasPixels ? position.pixels : 0.0;
+      final last = _motion[position];
+      var fast = false;
+      if (position.isScrollingNotifier.value && last != null) {
+        final moved = (pixels - last.pixels).abs();
+        final elapsed = now - last.at;
+        fast = elapsed > Duration.zero
+            ? moved * Duration.microsecondsPerSecond / elapsed.inMicroseconds >
+                  kAutoplayMaxScrollSpeed
+            // Within one frame: any movement is too fast to judge.
+            : moved > 0 || last.fast;
+      }
+      _motion[position] = (pixels: pixels, at: now, fast: fast);
+      any |= fast;
+    }
+    _recheck?.cancel();
+    _recheck = any ? Timer(_recheckWhileFast, schedule) : null;
+    return any;
   }
 
   /// The share of [context]'s box inside every enclosing scroll view and the
@@ -176,6 +259,7 @@ class FeedAutoplay {
 
   void dispose() {
     _disposed = true;
+    _recheck?.cancel();
     for (final tile in _tiles.keys.toList()) {
       _detach(tile);
     }
@@ -201,7 +285,14 @@ abstract interface class AutoplayTile {
 
   void setAutoplay(bool on);
 
-  /// It is fully off screen: drop what autoplay loaded.
+  /// It can load its clip ahead of playing and has not loaded it yet.
+  bool get canPreload;
+
+  /// Load the clip without playing it, so [setAutoplay] can start it at once.
+  void preload();
+
+  /// It is fully off screen (or may no longer autoplay): drop what autoplay
+  /// loaded.
   void release();
 }
 
@@ -233,6 +324,12 @@ mixin AutoplayTileState<T extends StatefulWidget> on State<T>
 
   @override
   bool get onStage => _onStage;
+
+  @override
+  bool get canPreload => false;
+
+  @override
+  void preload() {}
 
   @override
   void didChangeDependencies() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/features/settings/domain/data_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -34,11 +36,23 @@ class _Players {
   final all = <FakeVideoController>[];
   bool fail = false;
 
+  /// Clips (by name) whose loading waits for their completer.
+  final loading = <String, Completer<void>>{};
+
   VideoPlayerController create(Uri url) {
-    final player = FakeVideoController(url, fails: fail);
+    final name = url.pathSegments.last.split('.').first;
+    final player = FakeVideoController(
+      url,
+      fails: fail,
+      loaded: loading[name]?.future,
+    );
     all.add(player);
     return player;
   }
+
+  /// Every player made for [name].
+  Iterable<FakeVideoController> made(String name) =>
+      all.where((player) => player.dataSource.contains('/$name.'));
 
   FakeVideoController? of(String name) {
     for (final player in all.reversed) {
@@ -156,10 +170,17 @@ void main() {
 
   group('videos', () {
     testWidgets('the clip most on screen plays muted and looped, one at a '
-        'time', (tester) async {
+        'time, and the next one on screen loads without playing', (
+      tester,
+    ) async {
       await pumpFeed(tester, [_video('a'), _video('b')]);
-      // b is 78% on screen too, but only one clip plays.
-      expect(players.all, hasLength(1));
+      // b is 78% on screen too, but only one clip plays; b loads so it can
+      // start the moment it is the one most on screen, and keeps its poster
+      // and play button until then.
+      expect(players.all, hasLength(2));
+      final b = players.of('b')!;
+      expect(b.value.isInitialized, isTrue);
+      expect(b.value.isPlaying, isFalse);
       final a = players.of('a')!;
       expect(a.value.isPlaying, isTrue);
       expect(a.value.volume, 0);
@@ -179,6 +200,8 @@ void main() {
       expect(a.value.isPlaying, isFalse);
       expect(a.disposed, isTrue);
       expect(players.playing('b'), isTrue);
+      // The clip that loaded ahead plays; it is not loaded again.
+      expect(players.made('b'), hasLength(1));
     });
 
     testWidgets('a clip under half on screen pauses', (tester) async {
@@ -193,18 +216,85 @@ void main() {
       expect(players.all, hasLength(1));
     });
 
-    testWidgets('nothing new starts while the list is moving', (tester) async {
+    testWidgets('a clip starts under a slow drag, as on X', (tester) async {
       await pumpFeed(tester, [_video('a'), _video('b')]);
       final drag = await tester.startGesture(const Offset(200, 400));
-      for (var i = 0; i < 5; i++) {
-        await drag.moveBy(const Offset(0, -80));
-        await tester.pump();
+      // 200 dp a second: a slides under half, b is fully on screen.
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       expect(players.playing('a'), isFalse);
-      expect(players.of('b'), isNull);
+      expect(players.playing('b'), isTrue);
+      expect(players.made('b'), hasLength(1));
       await drag.up();
       await tester.pumpAndSettle();
       expect(players.playing('b'), isTrue);
+    });
+
+    testWidgets('a fast swipe starts nothing new; the clip starts once the '
+        'finger holds still', (tester) async {
+      await pumpFeed(tester, [_video('a'), _video('b')]);
+      final drag = await tester.startGesture(const Offset(200, 400));
+      // 5000 dp a second.
+      for (var i = 0; i < 5; i++) {
+        await drag.moveBy(const Offset(0, -80));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(players.playing('a'), isFalse);
+      expect(players.playing('b'), isFalse);
+      // b loaded on the way, so it is ready.
+      expect(players.of('b')!.value.isInitialized, isTrue);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(players.playing('b'), isTrue);
+      expect(players.made('b'), hasLength(1));
+      await drag.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('nothing new starts while a fling is fast', (tester) async {
+      await pumpFeed(tester, [_video('a'), _video('b')]);
+      await tester.fling(find.byType(ListView), const Offset(0, -300), 4000);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(players.playing('a'), isFalse);
+        expect(players.playing('b'), isFalse);
+      }
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a clip that comes on screen while the list is moving loads '
+        'before it plays', (tester) async {
+      await pumpFeed(tester, [_video('a'), _video('b'), _video('c')]);
+      expect(players.of('c'), isNull);
+      final drag = await tester.startGesture(const Offset(200, 600));
+      for (var i = 0; i < 12; i++) {
+        await drag.moveBy(const Offset(0, -80));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // a and b have left the screen; c (at 1250) is on it.
+      final c = players.of('c')!;
+      expect(c.value.isInitialized, isTrue);
+      expect(c.value.isPlaying, isFalse);
+      expect(players.of('b')!.disposed, isTrue);
+      await drag.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a clip still loading when it is picked plays as soon as it '
+        'has loaded', (tester) async {
+      final loading = players.loading['b'] = Completer<void>();
+      await pumpFeed(tester, [_video('a'), _video('b')]);
+      expect(players.of('b')!.value.isInitialized, isFalse);
+      scroll.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(players.playing('b'), isFalse);
+
+      loading.complete();
+      await tester.pumpAndSettle();
+      expect(players.playing('b'), isTrue);
+      expect(players.made('b'), hasLength(1));
     });
 
     testWidgets('the sound button unmutes this clip and the next ones', (

@@ -8,16 +8,21 @@ class FakeVideoController extends VideoPlayerController {
     super.url, {
     this.length = const Duration(seconds: 12),
     this.fails = false,
+    this.loaded,
   }) : super.networkUrl();
 
   final Duration length;
 
   /// [initialize] throws, as a clip the device cannot load.
   final bool fails;
+
+  /// When set, [initialize] waits for it, as a clip still on its way.
+  final Future<void>? loaded;
   bool disposed = false;
 
   @override
   Future<void> initialize() async {
+    await loaded;
     if (fails) throw StateError('cannot load');
     value = value.copyWith(
       isInitialized: true,
