@@ -1,15 +1,19 @@
+import 'dart:io';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../../../support/app_fonts.dart';
 import '../../../support/posts_fixtures.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
@@ -48,6 +52,8 @@ void main() {
     WidgetTester tester,
     pb.PostView view, {
     bool focal = false,
+    bool home = false,
+    bool reply = false,
   }) async {
     final opened = <String>[];
     await tester.pumpWidget(
@@ -62,6 +68,8 @@ void main() {
                 viewerUserId: 'u0abcdefghijklmnopqrstuvw2',
                 now: _now,
                 focal: focal,
+                homeReferenceStyle: home,
+                replyReferenceStyle: reply,
                 graphActionsEnabled: false,
                 onOpenProfile: opened.add,
               ),
@@ -103,6 +111,37 @@ void main() {
       });
     });
   }
+
+  group('the tick sits on the middle of the name', () {
+    // The home feed and replies line the name up on the text baseline: an
+    // icon's baseline is its bottom edge, which lifted the tick above the
+    // name there (and only there). The test font hides it: measure with the
+    // app's fonts and the real icon font.
+    setUpAll(() async {
+      await loadAppFonts();
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(
+          File(
+            '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+            'material_fonts/materialicons-regular.otf',
+          ).readAsBytes().then(ByteData.sublistView),
+        );
+      await icons.load();
+    });
+
+    for (final (style, home, reply) in [
+      ('feed row', false, false),
+      ('home feed', true, false),
+      ('reply', false, true),
+    ]) {
+      testWidgets(style, (tester) async {
+        await open(tester, _view(subscriber: true), home: home, reply: reply);
+        final name = tester.getRect(find.text('Acme'));
+        final tick = tester.getRect(find.byType(VerifiedBadge));
+        expect(tick.center.dy, moreOrLessEquals(name.center.dy, epsilon: 0.5));
+      });
+    }
+  });
 
   group('the author button reads the tick', () {
     testWidgets('Verified subscriber', (tester) async {

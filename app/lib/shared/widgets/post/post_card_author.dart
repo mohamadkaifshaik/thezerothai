@@ -1,30 +1,132 @@
 part of 'post_card.dart';
 
-/// The display name, then the verified and protected badges.
+/// The display name, then the verified and protected badges. In a row
+/// aligned on the text baseline ([onBaseline]) the badges sit on the middle
+/// of the name's line, as in the rows aligned on their centres.
 List<Widget> _nameWithBadges(
   ThemeData theme, {
   required String displayName,
   required VerifiedKind? verified,
   required bool protected,
   TextStyle? style,
-}) => [
-  Flexible(
-    child: Text(
-      displayName,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: style ?? theme.textTheme.titleSmall,
+  bool onBaseline = false,
+}) {
+  final nameStyle = style ?? theme.textTheme.titleSmall;
+  Widget badge(Widget glyph) =>
+      onBaseline ? _CentredOnLine(style: nameStyle, child: glyph) : glyph;
+  return [
+    Flexible(
+      child: Text(
+        displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: nameStyle,
+      ),
     ),
-  ),
-  if (verified != null) ...[
-    const SizedBox(width: AppSpacing.xs),
-    VerifiedBadge(kind: verified),
-  ],
-  if (protected) ...[
-    const SizedBox(width: AppSpacing.xs),
-    const ProtectedBadge(),
-  ],
-];
+    if (verified != null) ...[
+      const SizedBox(width: AppSpacing.xs),
+      badge(VerifiedBadge(kind: verified)),
+    ],
+    if (protected) ...[
+      const SizedBox(width: AppSpacing.xs),
+      badge(const ProtectedBadge()),
+    ],
+  ];
+}
+
+/// Gives a badge the baseline that centres it on a line of [style] text, for
+/// a row aligned on the text baseline. An icon's own baseline is the bottom
+/// of its glyph, which sat the tick above the name.
+class _CentredOnLine extends StatelessWidget {
+  const _CentredOnLine({required this.style, required this.child});
+
+  final TextStyle? style;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _CentredOnLineBox(
+    style: DefaultTextStyle.of(context).style.merge(style),
+    textScaler: MediaQuery.textScalerOf(context),
+    child: child,
+  );
+}
+
+class _CentredOnLineBox extends SingleChildRenderObjectWidget {
+  const _CentredOnLineBox({
+    required this.style,
+    required this.textScaler,
+    required super.child,
+  });
+
+  final TextStyle style;
+  final TextScaler textScaler;
+
+  @override
+  _RenderCentredOnLine createRenderObject(BuildContext context) =>
+      _RenderCentredOnLine(style, textScaler);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderCentredOnLine renderObject,
+  ) {
+    renderObject
+      ..style = style
+      ..textScaler = textScaler;
+  }
+}
+
+class _RenderCentredOnLine extends RenderProxyBox {
+  _RenderCentredOnLine(this._style, this._textScaler);
+
+  TextStyle _style;
+  set style(TextStyle value) {
+    if (value == _style) return;
+    _style = value;
+    _line = null;
+    markNeedsLayout();
+  }
+
+  TextScaler _textScaler;
+  set textScaler(TextScaler value) {
+    if (value == _textScaler) return;
+    _textScaler = value;
+    _line = null;
+    markNeedsLayout();
+  }
+
+  /// The line's height and its baseline from the top.
+  ({double height, double baseline})? _line;
+
+  ({double height, double baseline}) get _metrics => _line ??= () {
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: _style),
+      textDirection: TextDirection.ltr,
+      textScaler: _textScaler,
+    )..layout();
+    final line = (
+      height: painter.height,
+      baseline: painter.computeDistanceToActualBaseline(
+        TextBaseline.alphabetic,
+      ),
+    );
+    painter.dispose();
+    return line;
+  }();
+
+  double _baselineFor(double height) =>
+      _metrics.baseline - _metrics.height / 2 + height / 2;
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _baselineFor(size.height);
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => _baselineFor(getDryLayout(constraints).height);
+}
 
 /// The opened post's author: the name (and badges) over the handle, with no
 /// relative time (the full time sits under the post).
@@ -127,6 +229,7 @@ class _AuthorLine extends StatelessWidget {
           displayName: displayName,
           verified: verified,
           protected: protected,
+          onBaseline: homeReferenceStyle || replyReferenceStyle,
           style: threadReferenceStyle
               ? threadStyle.copyWith(fontWeight: FontWeight.w700)
               : replyReferenceStyle
