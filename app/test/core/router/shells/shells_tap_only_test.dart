@@ -86,7 +86,37 @@ void main() {
         'core/router/app_router.dart',
         'core/router/routes/premium_route.dart',
         'core/router/shell_entries.dart',
+        // The Plus upsell's "Upgrade" tap (also a user tap, see below).
+        'features/premium/presentation/plus_upsell.dart',
       });
+    });
+
+    test('the upsell pushes it once, with kUpsellPushExtra only', () {
+      final upsell = _code(
+        File('lib/features/premium/presentation/plus_upsell.dart'),
+      );
+      expect(
+        RegExp(r'\.(push|go|replace|pushReplacement)\w*\(')
+            .allMatches(upsell)
+            .length,
+        1,
+      );
+      expect(
+        upsell,
+        contains(
+          'context.push(AppRouter.premiumPath, extra: kUpsellPushExtra)',
+        ),
+      );
+      expect(
+        {
+          for (final f in lib)
+            if (RegExp(r'\bkUpsellPushExtra\b').hasMatch(_code(f))) _name(f),
+        },
+        {
+          'core/router/shell_entries.dart',
+          'features/premium/presentation/plus_upsell.dart',
+        },
+      );
     });
 
     test('the router never navigates to it; shell_entries pushes it once', () {

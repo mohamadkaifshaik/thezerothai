@@ -567,18 +567,22 @@ class AppRouter {
         loc != callsPath) {
       return null;
     }
+    if (loc == premiumPath) {
+      return _premiumPushAllowed(extra) ? null : homePath;
+    }
     if (!_onboardingBloc.state.enabledFeatures.contains(kFeatureShells)) {
       return homePath;
     }
-    if (loc == premiumPath && !_premiumPushAllowed(extra)) return homePath;
     return null;
   }
 
-  /// The Premium dialog shows only for an in-app push ([kShellPushExtra]) and
-  /// with `shells` on for the caller.
+  /// The Premium dialog shows only for an in-app push: an upsell tap
+  /// ([kUpsellPushExtra]) always, the shell entry ([kShellPushExtra]) with
+  /// `shells` on for the caller.
   bool _premiumPushAllowed(Object? extra) =>
       extra is ShellPush &&
-      _onboardingBloc.state.enabledFeatures.contains(kFeatureShells);
+      (extra.upsell ||
+          _onboardingBloc.state.enabledFeatures.contains(kFeatureShells));
 
   /// `/messages`, `/messages/requests`, `/messages/new` (it matches the
   /// thread pattern), `/messages/new/draft` and `/messages/<id>` redirect Home
