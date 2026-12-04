@@ -107,6 +107,7 @@ func wireMedia(cfg config.Config, log *slog.Logger, fs *firestore.Client, featur
 		NewAccountWindow: cfg.Quota.NewAccountWindow,
 		ScreenThumb:      cfg.VisionScreenThumb, GifMaxEdge: cfg.Composer.GifMaxEdge,
 		GifMaxFrames: cfg.Composer.GifMaxFrames, GifMaxFrameAreaSum: int64(cfg.Composer.GifMaxFrameAreaSum),
+		GifScreenSlots: cfg.Composer.GifScreenSlots, VideoScreenSlots: cfg.Composer.VideoScreenSlots,
 		MediaMaxScreenAttempts: cfg.Composer.MediaMaxScreenAttempts,
 		MediaMaxScreenRetries:  &cfg.Composer.MediaMaxScreenRetries,
 		VisionUnitsPerDay:      int64(cfg.Composer.MediaVisionUnitsPerDay), VisionUnitsPerDayNewAccount: int64(cfg.Composer.MediaVisionUnitsPerDayNewAccount),

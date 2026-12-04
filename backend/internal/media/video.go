@@ -210,15 +210,18 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-func (s *service) screenVideo(ctx context.Context, d *Doc, gens verifiedGens, release func()) (screenResult, error) {
+// videoContactSheet writes the verified clip to a private temporary directory and returns the contact sheet of its frames.
+// The clip is removed before it returns: on Cloud Run /tmp is in memory, so the clip's memory is gone when the caller
+// releases the video slot, and it is not held through the Vision calls.
+func (s *service) videoContactSheet(ctx context.Context, d *Doc, gens verifiedGens) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "clip-")
 	if err != nil {
-		return screenResult{refundable: 2}, err
+		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	f, err := os.OpenFile(filepath.Join(dir, "clip.mp4"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return screenResult{refundable: 2}, err
+		return nil, err
 	}
 	written, err := s.Objects.WriteUploadTo(ctx, d.UploadPath, d.Bytes, gens.full, f)
 	closeErr := f.Close()
@@ -226,15 +229,21 @@ func (s *service) screenVideo(ctx context.Context, d *Doc, gens verifiedGens, re
 		err = refuseInvalid("video_changed")
 	}
 	if err != nil {
-		return screenResult{refundable: 2}, err
+		return nil, err
 	}
 	if closeErr != nil {
-		return screenResult{refundable: 2}, closeErr
+		return nil, closeErr
 	}
 	if written != d.Bytes {
-		return screenResult{refundable: 2}, refuseInvalid("video_size")
+		return nil, refuseInvalid("video_size")
 	}
-	sheet, err := videoSheet(ctx, dir, d)
+	return videoSheet(ctx, dir, d)
+}
+
+// screenVideo checks a video by its contact sheet (videoContactSheet). The caller's video slot is released as soon as the
+// sheet is encoded and the clip is gone (release), before the Vision calls.
+func (s *service) screenVideo(ctx context.Context, d *Doc, gens verifiedGens, release func()) (screenResult, error) {
+	sheet, err := s.videoContactSheet(ctx, d, gens)
 	release()
 	if err != nil {
 		return screenResult{refundable: 2}, err

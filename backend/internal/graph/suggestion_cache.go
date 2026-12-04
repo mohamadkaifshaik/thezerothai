@@ -8,10 +8,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 )
 
-// suggestionCacheCapacity bounds the per-viewer ListSuggestedUsers results on one instance: at most HydrateMax (50)
-// profiles of about 0.6 KB each per viewer, 2,000 viewers is about 3 MB at the default 10 and 60 MB at the cap, far
-// under the 512 MiB instance. The LRU, not DAU, bounds memory.
-const suggestionCacheCapacity = 2_000
+// suggestionCacheCapacity bounds the per-viewer ListSuggestedUsers results on one instance: at most HydrateMax
+// profiles of about 0.6 KB each per viewer. 4,000 viewers are about 24 MiB at the default HydrateMax of 10 and about
+// 120 MiB at the cap of 50, more than the posts cache (config.go holds the instance budget). The LRU, not DAU, bounds memory.
+const suggestionCacheCapacity = 4_000
 
 // suggestionEntry is one viewer's cached ListSuggestedUsers answer: the hydrated rows (up to HydrateMax, best first,
 // each already past the exclusion matrix), so a warm call costs no read and a removal refills from the tail.

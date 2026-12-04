@@ -7,10 +7,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 )
 
-// Default cache sizes, overridden by CACHE_POSTS_ENTRIES / CACHE_AUTHOR_RECENT_ENTRIES.
+// Default cache sizes, overridden by CACHE_POSTS_ENTRIES / CACHE_AUTHOR_RECENT_ENTRIES (config.go holds the budget).
 const (
-	DefaultPostsEntries        = 20_000
-	DefaultAuthorRecentEntries = 1_000
+	DefaultPostsEntries        = 40_000
+	DefaultAuthorRecentEntries = 2_000
 )
 
 // Cache is posts' instance cache: post docs by id, and per-author recent root posts. Both are

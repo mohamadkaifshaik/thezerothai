@@ -523,7 +523,8 @@ func (g *gateObjects) UploadHead(ctx context.Context, object string, n, generati
 
 func TestGIFScreen_BusySlotAnswersMediaNotReadyWithoutSpend(t *testing.T) {
 	gate := &gateObjects{entered: make(chan struct{}), release: make(chan struct{})}
-	e := newEnv(t, envOpts{gifWait: 30 * time.Millisecond, objects: func(f *fakeObjects) Objects { gate.fakeObjects = f; return gate }})
+	// One GIF slot, so A holding it leaves B with nothing to take.
+	e := newEnv(t, envOpts{gifWait: 30 * time.Millisecond, gifSlots: 1, objects: func(f *fakeObjects) Objects { gate.fakeObjects = f; return gate }})
 	a := e.createGIFWith(t, uidA, "a", colourGIF(pxWhite, pxGreen))
 	b := e.createGIFWith(t, uidA, "b", colourGIF(pxGreen, pxWhite))
 
@@ -563,7 +564,8 @@ func TestGIFScreen_BusySlotAnswersMediaNotReadyWithoutSpend(t *testing.T) {
 	}
 }
 
-func TestGIFScreen_TwoGIFsRunOneAfterAnotherAndBothFinish(t *testing.T) {
+// Four GIFs against the default two GIF slots: at most two are read and sampled at once, and all four finish inside the request deadline.
+func TestGIFScreen_AtMostTwoGIFsAtOnceAndAllFinish(t *testing.T) {
 	gate := &gateObjects{}
 	e := newEnv(t, envOpts{objects: func(f *fakeObjects) Objects { gate.fakeObjects = f; return gate }})
 	var targets []UploadTarget
@@ -593,8 +595,8 @@ func TestGIFScreen_TwoGIFsRunOneAfterAnotherAndBothFinish(t *testing.T) {
 			t.Fatalf("GIF %d = %+v", i, r)
 		}
 	}
-	if gate.maxSeen.Load() != 1 {
-		t.Fatalf("up to %d GIFs were read and sampled at once, want 1", gate.maxSeen.Load())
+	if got := gate.maxSeen.Load(); got > 2 {
+		t.Fatalf("%d GIFs were read and sampled at once, want at most 2 (GIF_SCREEN_SLOTS default)", got)
 	}
 	if got := e.repo.vision[monthKey(testNow)]; got != 8 {
 		t.Fatalf("vision units = %d, want 2 per GIF", got)
