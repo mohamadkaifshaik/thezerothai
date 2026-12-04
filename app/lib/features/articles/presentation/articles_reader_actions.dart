@@ -1,11 +1,24 @@
 part of 'articles_screen.dart';
 
 extension _PhoneArticleActions on _ArticlesScreenState {
+  /// The band behind the status bar over the phone reader: its colour and
+  /// status bar style are the bar's, and it stays when the bar scrolls away.
+  AppBar _phoneReaderBand() => AppBar(
+    toolbarHeight: 0,
+    automaticallyImplyLeading: false,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    backgroundColor: _lightReader(context) ? AppPalette.pearl : null,
+    foregroundColor: _readerInk(context),
+  );
+
   AppBar _phoneReaderBar({required bool read}) {
     final record = _loading ? null : _record;
     final links = ShareLinksScope.maybeOf(context);
     final ink = _readerInk(context);
     return AppBar(
+      // Under [_phoneReaderBand], in the body: it scrolls away.
+      primary: false,
       toolbarHeight: AppArticleReader.toolbarHeight,
       leadingWidth: AppArticleReader.toolbarInset + AppArticleReader.actionSize,
       titleSpacing: AppArticleReader.toolbarGap,

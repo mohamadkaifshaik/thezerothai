@@ -414,8 +414,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         backgroundColor: phoneReader && _lightReader(context)
             ? AppPalette.pearl
             : null,
+        // The phone reader's bar is in the body: it scrolls away reading
+        // down and comes back scrolling up.
         appBar: phoneReader
-            ? _phoneReaderBar(read: read)
+            ? null
             : AppBar(
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 surfaceTintColor: Colors.transparent,
@@ -451,78 +453,82 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                     ..._draftActions(phone: phone, read: read),
                 ],
               ),
-        body: Column(
-          children: [
-            if (_conflict != null)
-              AppSurface(
-                key: const Key('article-conflict'),
-                margin: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  0,
+        body: _ScrollAwayBar(
+          band: phoneReader ? _phoneReaderBand() : null,
+          bar: phoneReader ? _phoneReaderBar(read: read) : null,
+          child: Column(
+            children: [
+              if (_conflict != null)
+                AppSurface(
+                  key: const Key('article-conflict'),
+                  margin: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Changed elsewhere. This article was edited on another '
+                        'device or tab. Keep your version, or reload the saved one?',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          AppPillButton(
+                            label: 'Reload',
+                            variant: AppButtonVariant.outline,
+                            compact: true,
+                            onPressed: _reloadServer,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          AppPillButton(
+                            label: 'Keep mine',
+                            compact: true,
+                            onPressed: _keepMine,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Changed elsewhere. This article was edited on another '
-                      'device or tab. Keep your version, or reload the saved one?',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        AppPillButton(
-                          label: 'Reload',
-                          variant: AppButtonVariant.outline,
-                          compact: true,
-                          onPressed: _reloadServer,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AppPillButton(
-                          label: 'Keep mine',
-                          compact: true,
-                          onPressed: _keepMine,
-                        ),
-                      ],
-                    ),
-                  ],
+              if (_error != null)
+                AppNoticeBanner(
+                  message: _error!,
+                  onRetry:
+                      _error == _draftLimitText ||
+                          _error == articleDraftLimitMessage
+                      ? null
+                      : () => _record != null && _dirty ? _save() : _load(),
+                  actionLabel:
+                      _error == _draftLimitText ||
+                          _error == articleDraftLimitMessage
+                      ? 'Dismiss'
+                      : null,
+                  onAction:
+                      _error == _draftLimitText ||
+                          _error == articleDraftLimitMessage
+                      ? () => setState(() => _error = null)
+                      : null,
+                ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => _withLibrary(
+                    constraints,
+                    body,
+                    tablet: tablet,
+                    sides: sides,
+                    rtl: rtl,
+                  ),
                 ),
               ),
-            if (_error != null)
-              AppNoticeBanner(
-                message: _error!,
-                onRetry:
-                    _error == _draftLimitText ||
-                        _error == articleDraftLimitMessage
-                    ? null
-                    : () => _record != null && _dirty ? _save() : _load(),
-                actionLabel:
-                    _error == _draftLimitText ||
-                        _error == articleDraftLimitMessage
-                    ? 'Dismiss'
-                    : null,
-                onAction:
-                    _error == _draftLimitText ||
-                        _error == articleDraftLimitMessage
-                    ? () => setState(() => _error = null)
-                    : null,
-              ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) => _withLibrary(
-                  constraints,
-                  body,
-                  tablet: tablet,
-                  sides: sides,
-                  rtl: rtl,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
