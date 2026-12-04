@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -14,6 +15,9 @@ type verificationDocument struct {
 	bindingDocument
 	Generation int64    `firestore:"verificationGeneration"`
 	Snapshot   Snapshot `firestore:"verifiedSnapshot"`
+	// plusVerifiedAt is read from users/{uid}, not from the binding document;
+	// it orders plusUntil writes so an older verification never wins.
+	plusVerifiedAt time.Time
 }
 
 func (r *FirestoreBindings) readVerification(ctx context.Context, tx *firestore.Transaction, uid string) (verificationDocument, error) {
@@ -35,6 +39,11 @@ func (r *FirestoreBindings) readVerification(ctx context.Context, tx *firestore.
 	}
 	if s.DataTo(&d) != nil {
 		return d, ErrUnavailable
+	}
+	if v, err := u.DataAt("plusVerifiedAt"); err == nil {
+		if at, ok := v.(time.Time); ok {
+			d.plusVerifiedAt = at
+		}
 	}
 	b := Binding{d.UID, d.CustomerID, d.Environment, d.CreatedAt}
 	if !validBinding(b) || b.UID != uid {
@@ -114,7 +123,22 @@ func (r *FirestoreBindings) CommitVerification(ctx context.Context, b Binding, g
 		if d.Generation != generation || d.CustomerID != b.CustomerID || d.Environment != b.Environment || !d.CreatedAt.Equal(b.CreatedAt) {
 			return ErrOwnership
 		}
-		return tx.Update(r.client.Collection("billingCustomers").Doc(b.UID), []firestore.Update{{Path: "verifiedSnapshot", Value: s}})
+		if err := tx.Update(r.client.Collection("billingCustomers").Doc(b.UID), []firestore.Update{{Path: "verifiedSnapshot", Value: s}}); err != nil {
+			return err
+		}
+		if d.plusVerifiedAt.After(s.VerifiedAt) {
+			return nil
+		}
+		// readVerification read users/{uid} in this transaction and requires it
+		// to exist, so Update (never Set) cannot create a deleted account's doc.
+		var until any = firestore.Delete
+		if t, ok := PaidUntil(b, s); ok {
+			until = t
+		}
+		return tx.Update(r.client.Collection("users").Doc(b.UID), []firestore.Update{
+			{Path: "plusUntil", Value: until},
+			{Path: "plusVerifiedAt", Value: s.VerifiedAt},
+		})
 	})
 	if err != nil {
 		return ErrUnavailable

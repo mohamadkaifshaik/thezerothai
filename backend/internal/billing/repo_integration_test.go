@@ -69,3 +69,89 @@ func TestFirestoreBindingReplayAndErasure(t *testing.T) {
 		t.Fatalf("erase: %v", err)
 	}
 }
+
+func readPlusFields(t *testing.T, ctx context.Context, c *firestore.Client, uid string) (until, verifiedAt time.Time, hasUntil bool) {
+	t.Helper()
+	snap, err := c.Collection("users").Doc(uid).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := snap.Data()
+	until, hasUntil = data["plusUntil"].(time.Time)
+	verifiedAt, _ = data["plusVerifiedAt"].(time.Time)
+	return until, verifiedAt, hasUntil
+}
+
+func TestCommitVerificationRecordsPlusUntil(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires isolated demo-dzeroth-local emulator")
+	}
+	ctx := context.Background()
+	c, err := firestore.NewClient(ctx, "demo-dzeroth-local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	r := NewFirestoreBindings(c)
+	setup := func(t *testing.T) Binding {
+		b := testBinding()
+		b.UID = "billing-" + strings.ReplaceAll(t.Name(), "/", "-")
+		if _, err := c.Collection("users").Doc(b.UID).Set(ctx, map[string]any{"status": "ACTIVE"}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _, _ = r.Run(ctx, b.UID, nil); _, _ = c.Collection("users").Doc(b.UID).Delete(ctx) })
+		if _, err := r.EnsureBinding(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	commit := func(t *testing.T, b Binding, s Snapshot) {
+		t.Helper()
+		_, generation, err := r.BeginVerification(ctx, b.UID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.CommitVerification(ctx, b, generation, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	t.Run("committing a Plus snapshot sets plusUntil and plusVerifiedAt", func(t *testing.T) {
+		b := setup(t)
+		until := now.Add(30 * 24 * time.Hour)
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now, Grants: []Grant{{PlusEntitlement, until}}})
+		got, verifiedAt, ok := readPlusFields(t, ctx, c, b.UID)
+		if !ok || !got.Equal(until) || !verifiedAt.Equal(now) {
+			t.Fatalf("plusUntil = %v (%v), plusVerifiedAt = %v; want %v, %v", got, ok, verifiedAt, until, now)
+		}
+	})
+
+	t.Run("committing a snapshot without a paid grant deletes plusUntil", func(t *testing.T) {
+		b := setup(t)
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now, Grants: []Grant{{PlusEntitlement, now.Add(time.Hour)}}})
+		later := now.Add(time.Minute)
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: later})
+		_, verifiedAt, ok := readPlusFields(t, ctx, c, b.UID)
+		if ok || !verifiedAt.Equal(later) {
+			t.Fatalf("plusUntil present = %v, plusVerifiedAt = %v; want absent, %v", ok, verifiedAt, later)
+		}
+	})
+
+	t.Run("an older verification never overwrites plusUntil", func(t *testing.T) {
+		b := setup(t)
+		t1, t2 := now.Add(-time.Minute), now
+		until2 := t2.Add(30 * 24 * time.Hour)
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: t2, Grants: []Grant{{PremiumEntitlement, until2}}})
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: t1, Grants: []Grant{{PlusEntitlement, t1.Add(time.Hour)}}})
+		got, verifiedAt, ok := readPlusFields(t, ctx, c, b.UID)
+		if !ok || !got.Equal(until2) || !verifiedAt.Equal(t2) {
+			t.Fatalf("plusUntil = %v (%v), plusVerifiedAt = %v; want %v, %v", got, ok, verifiedAt, until2, t2)
+		}
+		// An older verification without a paid grant must not clear it either.
+		commit(t, b, Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: t1})
+		if got, _, ok := readPlusFields(t, ctx, c, b.UID); !ok || !got.Equal(until2) {
+			t.Fatalf("older free verification cleared plusUntil: %v (%v)", got, ok)
+		}
+	})
+}

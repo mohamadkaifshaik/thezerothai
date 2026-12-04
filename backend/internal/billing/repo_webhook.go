@@ -149,6 +149,12 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 			receipts = receipts[len(receipts)-webhookReceiptLimit:]
 		}
 		uid = candidate
+		// Clear the blue tick fail-closed until a verification commits again.
+		// readVerification read users/{uid} in this transaction and requires it
+		// to exist, so Update (never Set) cannot create a deleted account's doc.
+		if err := tx.Update(r.client.Collection("users").Doc(candidate), []firestore.Update{{Path: "plusUntil", Value: firestore.Delete}}); err != nil {
+			return err
+		}
 		// Fence in-flight verification and remove the old projection immediately.
 		return tx.Update(ref, []firestore.Update{
 			{Path: "verificationGeneration", Value: d.Generation + 1},
