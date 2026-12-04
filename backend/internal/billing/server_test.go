@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	billingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1"
@@ -102,5 +103,25 @@ func TestProductionStatusDoesNotAdoptSandboxBinding(t *testing.T) {
 	got, err := s.GetMySubscription(ctx, connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
 	if err != nil || got.Msg.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE || got.Msg.PurchasesAvailable {
 		t.Fatal("production status adopted a sandbox binding")
+	}
+}
+
+func TestPlusOverrideReportsVerifiedPlusWithoutBilling(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	s := NewServer(nil, nil, nil) // dev today: no bindings, no reconciler.
+	s.now = func() time.Time { return now }
+	s.WithPlusOverride(func(uid string) bool { return uid == "tester" })
+	r, err := s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: "tester"}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := r.Msg
+	if m.Tier != billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS || m.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_VERIFIED ||
+		m.PurchasesAvailable || !m.VerifiedAt.AsTime().Equal(now) || !m.AccessUntil.AsTime().Equal(now.Add(MaxVerificationAge)) || m.PolicyVersion != PolicyVersion {
+		t.Fatalf("allowlisted caller: %v", m)
+	}
+	r, err = s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: "other"}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+	if err != nil || r.Msg.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_UNAVAILABLE || r.Msg.Tier == billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS {
+		t.Fatalf("other caller: %v, %v", r, err)
 	}
 }

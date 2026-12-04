@@ -199,7 +199,9 @@ jobs:
           API_BASE_URL: /api
           RECAPTCHA_SITE_KEY: ${{ vars.DEV_RECAPTCHA_SITE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.DEV_GOOGLE_WEB_CLIENT_ID }}
-          BILLING_STATUS_ENABLED: ${{ vars.DEV_BILLING_CONFIG_ENABLED }}
+          # DEV_BILLING_STATUS_ENABLED shows subscription status without RevenueCat (needed for BILLING_DEV_PLUS_UIDS
+          # testers to get the long-post limit in the app); DEV_BILLING_CONFIG_ENABLED also deploys real billing.
+          BILLING_STATUS_ENABLED: ${{ vars.DEV_BILLING_CONFIG_ENABLED == 'true' || vars.DEV_BILLING_STATUS_ENABLED == 'true' }}
         run: |
           flutter build web --release \
             --dart-define=USE_EMULATORS=false \

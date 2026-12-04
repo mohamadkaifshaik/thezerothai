@@ -32,6 +32,9 @@ const MaxTimelineTokenTTL = 2160 * time.Hour
 type Config struct {
 	BillingSandbox BillingSandboxConfig
 	BillingWebhook BillingWebhookConfig
+	// BillingDevPlusUIDs (BILLING_DEV_PLUS_UIDS) are Firebase uids treated as verified Plus without RevenueCat. Empty
+	// unless ENV is dev or local; Load refuses it anywhere else.
+	BillingDevPlusUIDs []string
 	// Port is the HTTP listen port. Cloud Run sets PORT explicitly in dev/prod; defaults to 8081 in local
 	// dev (M10) so it never collides with the Firestore emulator's fixed port 8080 (firebase.json).
 	Port string
@@ -1402,8 +1405,13 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	billingDevPlus, err := loadBillingDevPlus(env)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		BillingSandbox:               billingSandbox,
+		BillingDevPlusUIDs:           billingDevPlus,
 		BillingWebhook:               billingWebhook,
 		Port:                         getenv("PORT", portDefault),
 		ProjectID:                    projectID,

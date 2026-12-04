@@ -2115,3 +2115,9 @@ variable "sign_in_quarantine_mode" {
     error_message = "sign_in_quarantine_mode must be one of: monitor, enforce."
   }
 }
+
+variable "billing_dev_plus_uids" {
+  description = "BILLING_DEV_PLUS_UIDS: comma-separated Firebase uids (not public ids, not a secret), at most 50, that the API treats as verified Plus without RevenueCat (long posts, article publishing). Dev only: the API refuses it outside ENV=dev/local."
+  type        = string
+  default     = ""
+}
