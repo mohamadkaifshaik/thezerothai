@@ -14,6 +14,8 @@ class ArticleRecord {
     this.authorName = '',
     this.authorHandle = '',
     this.authorAvatar = '',
+    this.authorVerified = false,
+    this.authorSubscriptionVerified = false,
     this.publicationPending = false,
     this.publicationCaption = '',
     this.publicationReplyPolicy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
@@ -31,6 +33,12 @@ class ArticleRecord {
   final String authorName;
   final String authorHandle;
   final String authorAvatar;
+
+  /// The author's server-filled tick bits (`AuthorSnapshot.verified`, a
+  /// brand, and `subscription_verified`, a Plus subscriber), for the
+  /// reader's byline. Only a read (GetArticle) carries them.
+  final bool authorVerified;
+  final bool authorSubscriptionVerified;
   final bool publicationPending;
   final String publicationCaption;
 
@@ -68,6 +76,8 @@ class ArticleRecord {
     authorName: authorName,
     authorHandle: authorHandle,
     authorAvatar: authorAvatar,
+    authorVerified: authorVerified,
+    authorSubscriptionVerified: authorSubscriptionVerified,
     publicationCaption: publicationCaption,
     publicationReplyPolicy: publicationReplyPolicy,
     excerpt: excerpt,
@@ -85,6 +95,8 @@ class ArticleRecord {
     authorName: authorName,
     authorHandle: authorHandle,
     authorAvatar: authorAvatar,
+    authorVerified: authorVerified,
+    authorSubscriptionVerified: authorSubscriptionVerified,
     publicationPending: publicationPending,
     publicationCaption: publicationCaption,
     publicationReplyPolicy: publicationReplyPolicy,

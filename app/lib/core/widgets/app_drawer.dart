@@ -316,7 +316,12 @@ class _AccountHeader extends StatelessWidget {
     Navigator.of(context).pop();
     context.push(
       path,
-      extra: GraphListExtra(userId: who.userId, displayName: who.displayName),
+      extra: GraphListExtra(
+        userId: who.userId,
+        displayName: who.displayName,
+        verified: who.verified,
+        subscriptionVerified: who.subscriptionVerified,
+      ),
     );
   }
 }

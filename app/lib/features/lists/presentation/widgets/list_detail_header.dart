@@ -480,11 +480,47 @@ class _PhoneListHero extends StatelessWidget {
     final hasOwner = owner.userId.isNotEmpty && owner.handle.isNotEmpty;
     final visibility = list.isPrivate ? 'Private' : 'Public';
     final description = list.description.trim();
-    final metadata = [
+    final ownerTick = hasOwner
+        ? verifiedKindOf(
+            brand: owner.verified,
+            subscriber: owner.subscriptionVerified,
+          )
+        : null;
+    final lead = [
       if (description.isNotEmpty) description,
-      if (hasOwner) 'By @${owner.handle} · $visibility' else visibility,
+      if (hasOwner) 'By @${owner.handle}',
     ].join(' ');
-    final text = Text(metadata, style: _metadata);
+    final tail = hasOwner
+        ? ' · $visibility'
+        : lead.isEmpty
+        ? visibility
+        : ' $visibility';
+    // The tick follows @handle. Its own node is excluded with the rest of
+    // the owner link: the link's label says it, once, after the handle.
+    final metadata = ownerTick == null
+        ? '$lead$tail'
+        : '$lead, ${ownerTick.label}$tail';
+    final text = ownerTick == null
+        ? Text(metadata, style: _metadata)
+        : Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: lead),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.xs,
+                    ),
+                    // The hero is navy in every theme.
+                    child: VerifiedBadge(kind: ownerTick, onDark: true),
+                  ),
+                ),
+                TextSpan(text: tail),
+              ],
+            ),
+            style: _metadata,
+          );
     final canPin =
         !state.pinBusy &&
         (state.pinned || (!state.pinFull && !state.pinWriteUnavailable));

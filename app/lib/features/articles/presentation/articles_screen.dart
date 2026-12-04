@@ -59,6 +59,7 @@ import '../../../shared/widgets/primitives/app_surface.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/post/post_share_menu.dart';
 import '../../../shared/widgets/user/follow_button.dart';
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';

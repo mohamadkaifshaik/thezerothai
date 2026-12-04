@@ -354,6 +354,8 @@ class _ProfilePhoneHeader extends StatelessWidget {
       extra: GraphListExtra(
         userId: profile.userId,
         displayName: profile.displayName,
+        verified: profile.verified,
+        subscriptionVerified: profile.subscriptionVerified,
       ),
     );
     return Wrap(

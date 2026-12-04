@@ -2,6 +2,7 @@ import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/graph/domain/graph_list_extra.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
@@ -23,9 +24,11 @@ class MockModerationRepository extends Mock implements ModerationRepository {}
 /// text, themes and widths, and the semantics that must not change.
 void main() {
   late MockGraphRepository graphRepository;
+  Object? lastExtra;
 
   setUp(() {
     graphRepository = MockGraphRepository();
+    lastExtra = null;
     when(() => graphRepository.cached(any())).thenReturn(null);
   });
 
@@ -54,6 +57,7 @@ void main() {
     Brightness brightness = Brightness.dark,
     Size size = const Size(390, 844),
     double textScale = 1,
+    ProfileHeaderStyle style = ProfileHeaderStyle.classic,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -74,17 +78,24 @@ void main() {
                     : null,
                 showPostsCount: showPostsCount,
                 onEditProfile: onEditProfile,
+                style: style,
               ),
             ),
           ),
         ),
         GoRoute(
           path: '/profile/:handle/following',
-          builder: (_, _) => const Text('following page'),
+          builder: (_, state) {
+            lastExtra = state.extra;
+            return const Text('following page');
+          },
         ),
         GoRoute(
           path: '/profile/:handle/followers',
-          builder: (_, _) => const Text('followers page'),
+          builder: (_, state) {
+            lastExtra = state.extra;
+            return const Text('followers page');
+          },
         ),
       ],
     );
@@ -215,6 +226,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.state.uri.path, AppRouter.followersPath('alice'));
     });
+
+    // Each place that opens the lists hands over the tick bits, for the
+    // list page's title: the classic header, the wide hero and the phone
+    // hero (each builds its own GraphListExtra).
+    for (final (look, style, size) in [
+      ('classic', ProfileHeaderStyle.classic, const Size(390, 844)),
+      ('wide hero', ProfileHeaderStyle.hero, const Size(1024, 900)),
+      ('phone hero', ProfileHeaderStyle.hero, const Size(390, 900)),
+    ]) {
+      for (final (brand, subscriber) in [(false, true), (true, false)]) {
+        testWidgets('$look: the counts pass verified=$brand '
+            'subscriptionVerified=$subscriber to the lists', (tester) async {
+          final router = await open(
+            tester,
+            profile: profileOf()
+              ..verified = brand
+              ..subscriptionVerified = subscriber,
+            style: style,
+            size: size,
+          );
+          final extra = isA<GraphListExtra>()
+              .having((e) => e.userId, 'userId', 'u-alice')
+              .having((e) => e.displayName, 'displayName', 'Alice Archer')
+              .having((e) => e.verified, 'verified', brand)
+              .having(
+                (e) => e.subscriptionVerified,
+                'subscriptionVerified',
+                subscriber,
+              );
+          Finder count(String key, String text) =>
+              style == ProfileHeaderStyle.classic
+              ? find.text(text)
+              : find.byKey(ValueKey('profile-stat-$key'));
+
+          await tester.tap(count('following', '54 Following'));
+          await tester.pumpAndSettle();
+          expect(find.text('following page'), findsOneWidget);
+          expect(lastExtra, extra);
+
+          router.pop();
+          await tester.pumpAndSettle();
+          await tester.tap(count('followers', '128 Followers'));
+          await tester.pumpAndSettle();
+          expect(find.text('followers page'), findsOneWidget);
+          expect(lastExtra, extra);
+        });
+      }
+    }
 
     testWidgets('showPostsCount toggles the Posts count', (tester) async {
       await open(tester, showPostsCount: false);

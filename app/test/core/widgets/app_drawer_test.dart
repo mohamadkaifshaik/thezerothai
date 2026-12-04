@@ -1035,6 +1035,32 @@ void main() {
       expect(lastExtra, _aliceExtra);
     });
 
+    for (final (brand, subscriber) in [(false, true), (true, false)]) {
+      testWidgets('the counts pass verified=$brand '
+          'subscriptionVerified=$subscriber to the lists', (tester) async {
+        await pump(
+          tester,
+          profile: _alice.deepCopy()
+            ..verified = brand
+            ..subscriptionVerified = subscriber,
+        );
+        await openDrawer(tester);
+        await tester.tap(find.text('12 Followers', findRichText: true));
+        await tester.pumpAndSettle();
+        expect(find.text('followers list'), findsOneWidget);
+        expect(
+          lastExtra,
+          _aliceExtra
+              .having((e) => e.verified, 'verified', brand)
+              .having(
+                (e) => e.subscriptionVerified,
+                'subscriptionVerified',
+                subscriber,
+              ),
+        );
+      });
+    }
+
     testWidgets('without a profile there is no account block and no Profile '
         'row, only Settings', (tester) async {
       await pump(tester);

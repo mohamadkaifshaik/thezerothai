@@ -76,6 +76,8 @@ class RpcArticlesRepository implements ArticlesRepository {
       authorName: author.displayName,
       authorHandle: author.handle,
       authorAvatar: author.avatarUrl,
+      authorVerified: author.verified,
+      authorSubscriptionVerified: author.subscriptionVerified,
       publicationPending: record.publicationPending,
       publicationCaption: record.publicationCaption,
       publicationReplyPolicy: record.publicationReplyPolicy,

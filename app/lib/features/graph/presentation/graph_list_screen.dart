@@ -9,8 +9,10 @@ import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/user/verified_badge.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../data/graph_repository.dart';
+import '../domain/graph_list_extra.dart';
 import 'bloc/user_list_cubit.dart';
 import 'widgets/paged_user_list.dart';
 
@@ -29,7 +31,33 @@ class GraphListScreen extends StatefulWidget {
     this.displayName,
     this.initialTab = GraphListTab.followers,
     this.viewerUserId,
+    this.verified = false,
+    this.subscriptionVerified = false,
   });
+
+  /// The screen for a route's [extra]: a [GraphListExtra] gives the uid,
+  /// the display name and the tick bits; anything else (a deep link or a
+  /// reload carries none) resolves the uid and titles the page `@handle`
+  /// with no tick.
+  factory GraphListScreen.forRoute({
+    Key? key,
+    required String handle,
+    required Object? extra,
+    GraphListTab initialTab = GraphListTab.followers,
+    String? viewerUserId,
+  }) {
+    final known = extra is GraphListExtra ? extra : null;
+    return GraphListScreen(
+      key: key,
+      handle: handle,
+      userId: known?.userId,
+      displayName: known?.displayName,
+      verified: known?.verified ?? false,
+      subscriptionVerified: known?.subscriptionVerified ?? false,
+      initialTab: initialTab,
+      viewerUserId: viewerUserId,
+    );
+  }
 
   final String handle;
   final String? userId;
@@ -37,6 +65,12 @@ class GraphListScreen extends StatefulWidget {
   /// The person's display name: the title, with `@handle` under it. Null
   /// (or empty) titles the page `@handle` alone.
   final String? displayName;
+
+  /// The person's tick bits (`Profile.verified`, a brand, and
+  /// `subscription_verified`, a Plus subscriber): the tick after the title.
+  /// Both false (a deep link) shows none.
+  final bool verified;
+  final bool subscriptionVerified;
   final GraphListTab initialTab;
 
   /// The signed-in user: on their own list everyone in Followers follows
@@ -100,6 +134,10 @@ class _GraphListScreenState extends State<GraphListScreen> {
   Widget _frame({required Widget body, Widget? tabs}) {
     final name = widget.displayName;
     final named = name != null && name.isNotEmpty;
+    final tick = verifiedKindOf(
+      brand: widget.verified,
+      subscriber: widget.subscriptionVerified,
+    );
     return Scaffold(
       body: SafeArea(
         // The floating bar overlays the page: the scroll view runs behind
@@ -111,6 +149,7 @@ class _GraphListScreenState extends State<GraphListScreen> {
               AppBackHeader(
                 title: named ? name : '@${widget.handle}',
                 subtitle: named ? '@${widget.handle}' : null,
+                titleTrailing: tick == null ? null : VerifiedBadge(kind: tick),
                 onBack: _back,
               ),
               ?tabs,

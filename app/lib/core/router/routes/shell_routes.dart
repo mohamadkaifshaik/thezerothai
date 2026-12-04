@@ -25,7 +25,6 @@ import '../../../features/lists/presentation/list_members_screen.dart';
 import '../../../features/lists/presentation/manage_pinned_screen.dart';
 import '../../../features/lists/presentation/lists_screen.dart';
 import '../../../features/lists/presentation/user_lists_screen.dart';
-import '../../../features/graph/domain/graph_list_extra.dart';
 import '../../../features/graph/presentation/follow_requests_screen.dart';
 import '../../../features/graph/presentation/graph_list_screen.dart';
 import '../../../features/graph/presentation/managed_accounts_screen.dart';
@@ -300,35 +299,25 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
     ),
     GoRoute(
       path: '/profile/:handle/followers',
-      builder: (context, state) {
-        final extra = state.extra;
-        final known = extra is GraphListExtra ? extra : null;
-        return AuthGate(
-          child: GraphListScreen(
-            handle: state.pathParameters['handle']!,
-            userId: known?.userId,
-            displayName: known?.displayName,
-            initialTab: GraphListTab.followers,
-            viewerUserId: onboardingBloc.state.myUserId,
-          ),
-        );
-      },
+      builder: (context, state) => AuthGate(
+        child: GraphListScreen.forRoute(
+          handle: state.pathParameters['handle']!,
+          extra: state.extra,
+          initialTab: GraphListTab.followers,
+          viewerUserId: onboardingBloc.state.myUserId,
+        ),
+      ),
     ),
     GoRoute(
       path: '/profile/:handle/following',
-      builder: (context, state) {
-        final extra = state.extra;
-        final known = extra is GraphListExtra ? extra : null;
-        return AuthGate(
-          child: GraphListScreen(
-            handle: state.pathParameters['handle']!,
-            userId: known?.userId,
-            displayName: known?.displayName,
-            initialTab: GraphListTab.following,
-            viewerUserId: onboardingBloc.state.myUserId,
-          ),
-        );
-      },
+      builder: (context, state) => AuthGate(
+        child: GraphListScreen.forRoute(
+          handle: state.pathParameters['handle']!,
+          extra: state.extra,
+          initialTab: GraphListTab.following,
+          viewerUserId: onboardingBloc.state.myUserId,
+        ),
+      ),
     ),
     GoRoute(
       path: AppRouter.settingsPath,

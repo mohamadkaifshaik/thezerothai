@@ -39,6 +39,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
@@ -53,6 +54,8 @@ import '../../../support/app_fonts.dart';
 import '../../../support/beacons_rig.dart' show FakeOnboardingBloc;
 import '../../../support/fake_articles_server.dart';
 import '../../../support/fake_transport.dart';
+import '../../../support/geometry.dart';
+import '../../../support/verified_ticks.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 
@@ -620,6 +623,83 @@ void main() {
     await tester.drag(reader, const Offset(0, 200));
     await tester.pumpAndSettle();
     expect(progress(), lessThan(scrolled));
+  });
+
+  group('the author tick in the reader byline', () {
+    Future<void> pumpReader(
+      WidgetTester tester, {
+      required double width,
+      String name = 'Falkon1',
+      bool brand = false,
+      bool subscriber = false,
+    }) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final repository = _Repository()
+        ..record = ArticleRecord(
+          draft: ArticleDraft(
+            id: 'draft',
+            authorId: 'owner',
+            title: 'How to plan a walk',
+            blocks: [
+              ArticleBlock(
+                kind: ArticleBlockKind.paragraph,
+                runs: [ArticleTextRun(text: 'Pick a route.')],
+              ),
+            ],
+          ),
+          updatedAt: DateTime.now().toUtc(),
+          authorName: name,
+          authorHandle: 'falkon',
+          authorVerified: brand,
+          authorSubscriptionVerified: subscriber,
+          postId: 'post',
+        );
+      await tester.pumpWidget(
+        RepositoryProvider<ArticlesRepository>.value(
+          value: repository,
+          child: const MaterialApp(
+            home: ArticlesScreen(articleId: 'draft', reader: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final (label, width) in [('phone', 390.0), ('wide', 1280.0)]) {
+      for (final (brand, subscriber, kind) in kTickCases) {
+        testWidgets('$label: ${tickCaseName(brand, subscriber, kind)}', (
+          tester,
+        ) async {
+          await pumpReader(
+            tester,
+            width: width,
+            brand: brand,
+            subscriber: subscriber,
+          );
+          expect(shownTick(tester), kind);
+          if (kind != null) {
+            expect(
+              tester.widget<VerifiedBadge>(find.byType(VerifiedBadge)).onDark,
+              isFalse,
+              reason: 'the reader follows the theme',
+            );
+            expectTickAfterName(tester, find.text('Falkon1'), width);
+          }
+        });
+      }
+
+      testWidgets('$label: a long name gives way to the tick', (tester) async {
+        const long =
+            'A very long author name that would fill the whole byline and '
+            'much more besides, and then some more words again and again';
+        await pumpReader(tester, width: width, name: long, subscriber: true);
+        expectNoOverflow(tester);
+        expectTickAfterName(tester, find.text(long), width);
+      });
+    }
   });
 
   Future<void> pumpEditor(WidgetTester tester, _Repository repository) async {
