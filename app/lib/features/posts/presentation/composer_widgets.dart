@@ -409,26 +409,34 @@ class _PlanPreview extends StatelessWidget {
 /// passed, or a plain line after a page reload (the server still embeds the
 /// original). It lives in the scroll area under the input, never above it.
 class _QuotePreview extends StatelessWidget {
-  const _QuotePreview({required this.preview});
+  const _QuotePreview({required this.preview, this.inTextColumn = false});
 
   final pb.EmbeddedPost? preview;
+
+  /// The phone page: inside the text column (already inset), in its colours.
+  final bool inTextColumn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
     final quoted = preview;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
+      padding: inTextColumn
+          ? const EdgeInsets.only(top: AppSpacing.sm)
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
       child: quoted == null
           ? Text(
               'Quoting a post',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: inTextColumn && light
+                    ? AppPostDetail.mutedLight
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             )
           : EmbeddedPostCard(embedded: quoted, maxTextLines: 4),

@@ -164,7 +164,7 @@ class ComposerScreen extends StatelessWidget {
         appBar: AppBar(
           leading: IconButton(
             tooltip: 'Close',
-            icon: const Icon(Icons.close),
+            icon: const DzIcon(DzIcons.close, size: 22),
             onPressed: () => context.canPop()
                 ? context.pop()
                 : context.go(AppRouter.homePath),
@@ -933,7 +933,17 @@ class _ComposerViewState extends State<_ComposerView> {
                             mobilePost: true,
                           ),
                         ),
+                      // Under the comment and its photos, lined up with the
+                      // text like the post on the phone reply page.
+                      if (mobilePost && isQuote)
+                        _QuotePreview(
+                          preview: widget.quotePreview,
+                          inTextColumn: true,
+                        ),
+                      // A prompt for a new post; a quote keeps the quoted
+                      // post right under the comment.
                       if (mobilePost &&
+                          !isQuote &&
                           context.read<TrendsCubit?>() != null &&
                           isFeatureEnabled(context, kFeatureSearch) &&
                           isFeatureEnabled(context, kFeatureTrends))
@@ -1124,10 +1134,9 @@ class _ComposerViewState extends State<_ComposerView> {
         final phone =
             ComposerPresentationScope.of(context) ==
             ComposerPresentation.fullScreen;
+        // A quote is a root post: on a phone it gets the same page.
         final mobilePost =
-            phone &&
-            !isQuote &&
-            MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+            phone && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         final theme = Theme.of(context);
         final light = theme.brightness == Brightness.light;
         final toolsColor = light
@@ -1328,8 +1337,9 @@ class _ComposerViewState extends State<_ComposerView> {
                                     ),
                                     // The quoted post sits below the input
                                     // and scrolls with it, so the keyboard
-                                    // never hides what is being typed.
-                                    if (isQuote)
+                                    // never hides what is being typed. On a
+                                    // phone it is in the text column.
+                                    if (isQuote && !mobilePost)
                                       _QuotePreview(
                                         preview: widget.quotePreview,
                                       ),

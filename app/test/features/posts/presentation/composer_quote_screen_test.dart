@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/shared/widgets/post/embedded_post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
@@ -23,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/dz_finders.dart';
 import '../../../support/posts_fixtures.dart';
 
 class MockPostsRepository extends Mock implements PostsRepository {}
@@ -153,8 +156,32 @@ void main() {
     expect(find.text('Add a comment'), findsOneWidget);
     expect(find.text('Original Author'), findsOneWidget);
     expect(find.text('the quoted words'), findsOneWidget);
-    expect(find.text('280'), findsOneWidget);
+    // The phone page's counter, like a new post's.
+    expect(find.text('0/280'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('on a phone it is the new post page: Dz icons, the quoted '
+      'post in the text column, no trending tags', (tester) async {
+    features({'engagement', 'quotes'});
+    await open(tester, quote: quoted, withPreview: preview);
+
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(findDz(DzIcons.close), findsOneWidget);
+    expect(find.text('TRENDING TAGS'), findsNothing);
+    // The card lines up with the comment, past the avatar, under it.
+    final field = tester.getRect(find.byType(TextField));
+    final card = tester.getRect(find.byType(EmbeddedPostCard));
+    expect(card.left, field.left);
+    expect(card.top, greaterThanOrEqualTo(field.bottom));
+  });
+
+  testWidgets('on a tablet the quote keeps the dialog layout', (tester) async {
+    features({'engagement', 'quotes'});
+    await open(tester, quote: quoted, withPreview: preview, width: 800);
+
+    expect(find.text('280'), findsOneWidget);
+    expect(find.text('the quoted words'), findsOneWidget);
   });
 
   testWidgets('with the keyboard open the input is above the quote and '
@@ -250,7 +277,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'a' * 281);
     await tester.pump();
 
-    expect(find.text('-1'), findsOneWidget);
+    expect(find.text('281/280'), findsOneWidget);
     expect(
       tester
           .widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Post'))
