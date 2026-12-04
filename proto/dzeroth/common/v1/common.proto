@@ -33,6 +33,7 @@ message AuthorSnapshot {
   string display_name = 3;
   // Public avatar thumbnail URL (96 px). Empty when the user has no avatar.
   string avatar_url = 4;
+  // Teal tick: a brand verified by the team. Set by the server at read time (FEATURE_VERIFIED_TICKS).
   bool verified = 5;
   // True when the account protects its posts. A display hint for the lock
   // badge, never an access decision.
@@ -50,6 +51,8 @@ message AuthorSnapshot {
   // "uzzzzzzzzzzzzzzzzzzzzzzzzzz" in both, which names nobody (render it as an unavailable account). With the flag off
   // for the caller it is "" and clients use user_id.
   string public_id = 7 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_PUBLIC_ID];
+  // Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
+  bool subscription_verified = 8;
 }
 
 // A moderated, publicly readable image. URLs are immutable and cacheable forever.
