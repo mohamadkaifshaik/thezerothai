@@ -227,6 +227,10 @@ void main() {
     );
     expect(region.value.statusBarIconBrightness, Brightness.light);
     expect(region.value.statusBarColor, Colors.transparent);
+    expect(region.value.statusBarBrightness, Brightness.dark);
+    // The navigation bar is left as the app set it.
+    expect(region.value.systemNavigationBarColor, isNull);
+    expect(region.value.systemNavigationBarIconBrightness, isNull);
   });
 
   testWidgets('round Close and More options, no counter, no arrows', (

@@ -117,9 +117,13 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
     // back arrow.
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     // White status bar icons over the black stage, whatever the app's theme.
+    // Status bar fields only: the navigation bar fields stay null, so the
+    // viewer leaves the nav bar as the app set it (Android skips nulls).
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
+      value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: AppColors.photoBackground,
