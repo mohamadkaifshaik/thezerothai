@@ -120,8 +120,15 @@ class ComposerScreen extends StatelessWidget {
     this.draftId = '',
     this.communityId = '',
     this.edit,
+    this.photo,
     @visibleForTesting this.scheduleClock,
   });
+
+  /// A photo to open the new post with (`ComposePhotoSeed`, the photo
+  /// viewer's "Post Photo"; the route passes it only for a new root post).
+  /// Added while photos are offered and no edited post's photos come along;
+  /// added, not picked, so the photo editor does not open by itself.
+  final Uint8List? photo;
 
   /// A failed background post being edited (the status row's Edit): the
   /// composer opens on its text, audience, poll and community, and on its
@@ -253,24 +260,29 @@ class ComposerScreen extends StatelessWidget {
         if (mediaEnabled)
           BlocProvider<AttachmentsCubit>(
             // Edit on a failed post brings its photos (and their uploads).
-            create: (context) =>
-                reusable ??
-                AttachmentsCubit(
-                  picker: context.read<ImagePickerService>(),
-                  processor: context.read<ImageProcessor>(),
-                  uploader: MediaUploader(
-                    repository: context.read<MediaRepository>(),
-                    onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-                  ),
-                  // Only a composer that offers GIFs needs the GIF pieces.
-                  gifSource: featureEnabledSnapshot(context, kFeatureGif)
-                      ? context.read<GifSource>()
-                      : null,
-                  gifPreparer: featureEnabledSnapshot(context, kFeatureGif)
-                      ? context.read<GifPreparer>()
-                      : null,
-                  gifEnabled: featureEnabledSnapshot(context, kFeatureGif),
+            create: (context) {
+              if (reusable != null) return reusable;
+              final cubit = AttachmentsCubit(
+                picker: context.read<ImagePickerService>(),
+                processor: context.read<ImageProcessor>(),
+                uploader: MediaUploader(
+                  repository: context.read<MediaRepository>(),
+                  onUnexpectedError: context.read<UnexpectedErrorReporter>(),
                 ),
+                // Only a composer that offers GIFs needs the GIF pieces.
+                gifSource: featureEnabledSnapshot(context, kFeatureGif)
+                    ? context.read<GifSource>()
+                    : null,
+                gifPreparer: featureEnabledSnapshot(context, kFeatureGif)
+                    ? context.read<GifPreparer>()
+                    : null,
+                gifEnabled: featureEnabledSnapshot(context, kFeatureGif),
+              );
+              // The seeded photo (the photo viewer's "Post Photo").
+              final seeded = photo;
+              if (seeded != null) unawaited(cubit.addImages([seeded]));
+              return cubit;
+            },
           ),
         BlocProvider<ComposerCubit>(
           create: (context) => ComposerCubit(

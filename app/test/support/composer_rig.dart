@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
+import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -101,6 +102,11 @@ Future<W6ComposerRig> pumpW6Composer(
 
   /// Wraps the whole app (extra providers a home page needs).
   Widget Function(Widget app)? wrapApp,
+
+  /// Mounts the app's real `/compose` route (`AppRouter.composeRoute()`,
+  /// which reads `?quote=` and the route extras) in place of the bare
+  /// `ComposerScreen` route.
+  bool realComposeRoute = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -164,16 +170,19 @@ Future<W6ComposerRig> pumpW6Composer(
         builder: (context, state) =>
             home?.call(context) ?? const Scaffold(body: Text('home page')),
       ),
-      GoRoute(
-        path: '/compose',
-        builder: (context, state) => ComposerScreen(
-          draftId: state.uri.queryParameters['draft'] ?? '',
-          edit: state.extra is PostEditSeed
-              ? state.extra as PostEditSeed
-              : null,
-          scheduleClock: () => scheduleNow,
+      if (realComposeRoute)
+        AppRouter.composeRoute()
+      else
+        GoRoute(
+          path: '/compose',
+          builder: (context, state) => ComposerScreen(
+            draftId: state.uri.queryParameters['draft'] ?? '',
+            edit: state.extra is PostEditSeed
+                ? state.extra as PostEditSeed
+                : null,
+            scheduleClock: () => scheduleNow,
+          ),
         ),
-      ),
       GoRoute(
         path: '/post/:id',
         builder: (context, state) =>

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../theme/app_theme.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
+import '../../../features/posts/domain/compose_photo_seed.dart';
 import '../../../features/posts/domain/reply_start.dart';
 import '../../../features/posts/presentation/bloc/post_sender.dart'
     show PostEditSeed;
@@ -77,6 +78,14 @@ GoRoute buildComposeRoute() => GoRoute(
     // Only a well-formed plan id (19 digits) attaches a plan, and never to a
     // quote (the server refuses the pair).
     final planId = quoteId.isEmpty && _postIdPattern.hasMatch(plan) ? plan : '';
+    // A photo to attach (the photo viewer's "Post Photo"): only to a new
+    // root post, never to a quote or a plan.
+    final photo = quoteId.isEmpty && planId.isEmpty
+        ? switch (state.extra) {
+            final ComposePhotoSeed seed => seed.bytes,
+            _ => null,
+          }
+        : null;
     return ComposerPage<void>(
       // What go_router's default `MaterialPage` carried.
       key: state.pageKey,
@@ -106,6 +115,7 @@ GoRoute buildComposeRoute() => GoRoute(
                 : null,
             planId: planId,
             edit: seed,
+            photo: photo,
             planPreview: planId.isNotEmpty && state.extra is pb.BeaconPreview
                 ? state.extra as pb.BeaconPreview
                 : null,
