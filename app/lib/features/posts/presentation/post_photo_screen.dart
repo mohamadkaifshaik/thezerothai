@@ -547,7 +547,16 @@ class _PhotoViewerState extends State<_PhotoViewer>
       case PhotoSheetAction.save:
         await _save(item);
       case PhotoSheetAction.share:
-        await _withPhotoBytes(item, widget.photoIo.share);
+        // The viewer's rect: an iPad in a narrow window is a "phone" here,
+        // and its share popover needs an anchor.
+        final box = this.context.findRenderObject() as RenderBox?;
+        final anchor = box != null && box.hasSize
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null;
+        await _withPhotoBytes(
+          item,
+          (bytes) => widget.photoIo.share(bytes, anchor: anchor),
+        );
     }
   }
 
