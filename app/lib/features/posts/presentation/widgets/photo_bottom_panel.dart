@@ -635,7 +635,9 @@ class _PhoneReplyBar extends StatelessWidget {
 ///
 /// The pill row's first and last controls sit flush with the content edges
 /// and their 48 dp tap areas hang 4 dp into the side padding, so the
-/// [AppTapAreaHost] is outside the padding: its bounds hold those rings.
+/// [AppTapAreaHost] is outside the side padding (its bounds hold those
+/// rings) and inside the vertical padding and the scroll view (a control
+/// scrolled out of view takes no tap).
 class _PhonePanel extends StatefulWidget {
   const _PhonePanel({
     required this.view,
@@ -853,65 +855,21 @@ class _AltCard extends StatelessWidget {
   );
 }
 
-/// The phone viewer's "More options" (screen 37's … button in the header).
-/// It holds what the phone footer has no room for: View post, and the reply
-/// bar's starts (Reply when there is no action row; reply with a photo, a
-/// GIF or an emoji), each behind the same flags as before.
+/// The phone viewer's "More options": X's round grey ⋮ button at the top
+/// end of the viewer, opening Save photo (only with [onSave]: the device can
+/// save and the item is not a GIF) and View post.
 class PhotoMoreMenu extends StatelessWidget {
-  const PhotoMoreMenu({
-    super.key,
-    required this.view,
-    required this.engagement,
-    required this.onViewPost,
-  });
+  const PhotoMoreMenu({super.key, required this.onViewPost, this.onSave});
 
-  final pb.PostView view;
-
-  /// The `engagement` flag: with it the footer's action row has Reply.
-  final bool engagement;
   final VoidCallback onViewPost;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
-    final postId = view.post.postId;
-    final replies = photoRepliesAllowed(context, view);
-    var photo = false;
-    var gif = false;
-    if (replies) {
-      final posts = context.read<PostsRepository>();
-      final pickers = ReplyPickers(
-        mediaFlag: isFeatureEnabled(context, kFeatureMedia),
-        gifFlag: isFeatureEnabled(context, kFeatureGif),
-        mediaSub: posts.subFeatureEnabled(kPostsSubFeatureMedia),
-        gifSub: posts.subFeatureEnabled(kFeatureGif),
-      );
-      photo = pickers.photo;
-      gif = pickers.gif;
-    }
-    void reply(ReplyStart start) =>
-        context.push(AppRouter.composeReplyPath(postId, start: start));
+    final save = onSave;
     final entries = <(String, Widget, VoidCallback)>[
+      if (save != null) ('Save photo', const DzIcon(DzIcons.download), save),
       ('View post', const Icon(Icons.open_in_new), onViewPost),
-      if (replies && !engagement)
-        ('Reply', const DzIcon(DzIcons.reply), () => reply(ReplyStart.text)),
-      if (photo)
-        (
-          'Reply with a photo',
-          const Icon(Icons.image_outlined),
-          () => reply(ReplyStart.photo),
-        ),
-      if (gif)
-        (
-          'Reply with a GIF',
-          const Icon(Icons.gif_box_outlined),
-          () => reply(ReplyStart.gif),
-        ),
-      if (replies)
-        (
-          'Reply with an emoji',
-          const Icon(Icons.emoji_emotions_outlined),
-          () => reply(ReplyStart.emoji),
-        ),
     ];
     return Theme(
       data: appDarkTheme,
@@ -920,13 +878,10 @@ class PhotoMoreMenu extends StatelessWidget {
         onSelected: (i) => entries[i].$3(),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(AppPostsLayout.photoButton),
+          backgroundColor: AppPhotoPanel.pill,
           foregroundColor: AppColors.onPhotoBackground,
         ),
-        icon: const DzIcon(
-          DzIcons.more,
-          size: AppIconSize.md,
-          color: AppColors.onPhotoBackground,
-        ),
+        icon: const Icon(Icons.more_vert, color: AppColors.onPhotoBackground),
         itemBuilder: (_) => [
           for (var i = 0; i < entries.length; i++)
             PopupMenuItem<int>(
