@@ -279,7 +279,12 @@ class PostActionBar extends StatelessWidget {
             shape: squareShape,
             active: bookmarked,
             fillsWhenActive: true,
-            activeColor: viewer ? AppPhotoPanel.bookmarked : null,
+            // X's blue in the phone viewer's pills; teal elsewhere.
+            activeColor: pills
+                ? AppPhotoPanel.bookmarkedPhone
+                : viewer
+                ? AppPhotoPanel.bookmarked
+                : null,
             onPressed: actions.onBookmark,
           );
     final shareShown =
@@ -539,20 +544,21 @@ class _ActionButtonState extends State<_ActionButton>
   }
 
   /// [box] on the grey pill or circle of [_ActionButton.shape], if any.
+  /// The shape is the [Material] the action's ink paints on, so the hover
+  /// and the keyboard focus highlight show on top of the grey (an opaque
+  /// box between them and the nearest Material would hide them).
   Widget _shaped(Widget box) => switch (widget.shape) {
     _ActionShape.none => box,
-    _ActionShape.pill => DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppPhotoPanel.pill,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
+    _ActionShape.pill => Material(
+      color: AppPhotoPanel.pill,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: box,
     ),
-    _ActionShape.circle => DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppPhotoPanel.pill,
-        shape: BoxShape.circle,
-      ),
+    _ActionShape.circle => Material(
+      color: AppPhotoPanel.pill,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
       child: box,
     ),
   };

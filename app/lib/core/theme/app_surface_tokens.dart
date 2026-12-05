@@ -25,13 +25,22 @@ abstract final class AppPickerLayout {
 }
 
 /// The photo viewer's bottom panel, as X's phone app draws it over black
-/// (measured on x.com): muted grey for idle icons and counts, and X's pink,
-/// green and blue for liked, reposted and bookmarked.
+/// (measured on x.com): muted grey for idle icons and counts, X's pink and
+/// green for liked and reposted, and the app's teal for bookmarked (X's blue
+/// in the phone viewer's pills, [bookmarkedPhone]).
 abstract final class AppPhotoPanel {
   static const Color muted = Color(0xFF71767B);
   static const Color liked = Color(0xFFF91880);
   static const Color reposted = Color(0xFF00BA7C);
   static const Color bookmarked = AppPalette.tealElectric;
+
+  /// X's blue for a saved bookmark in the phone viewer's pills (sampled on
+  /// the device).
+  static const Color bookmarkedPhone = Color(0xFF1D9BF0);
+
+  /// The phone viewer's ⋮ menu: X's near-black surface, no border (sampled
+  /// on the device).
+  static const Color menu = Color(0xFF0B0B0C);
 
   /// The "Post your reply" pill and its icon buttons.
   static const Color replyField = Color(0xFF202327);
@@ -42,6 +51,19 @@ abstract final class AppPhotoPanel {
 
   /// X's reply bar under the phone viewer (sampled on the device).
   static const Color replyBar = Color(0xFF141414);
+
+  /// The phone reply bar's outline (X: one device pixel, so a hairline).
+  static const Color replyBarOutline = Color(0xFF2F3336);
+
+  /// The phone reply bar's least height and its side margins (X: 55 dp tall,
+  /// 8 dp from the screen's sides).
+  static const double replyBarHeight = 55;
+  static const double replyBarMargin = AppSpacing.sm;
+
+  /// The hold sheet's rows (X): 56 dp tall, the icon's box 32 dp in, so its
+  /// glyph lands about 35 dp from the edge.
+  static const double sheetRowHeight = 56;
+  static const double sheetIconInset = 32;
 
   /// The panel is dark in both themes, so the dark theme's teal accent (the
   /// link colour of the feeds) is the one that reads on it.
@@ -98,9 +120,9 @@ abstract final class AppPostsLayout {
   static const double photoScrimBottomHeight = 220;
 
   /// The phone viewer: where its round Close and More options sit in the
-  /// safe area's top corners (`10px 8px`).
+  /// safe area's top corners (10 dp down; 20 dp in, as on X).
   static const double photoHeaderPadV = 10;
-  static const double photoHeaderPadH = AppSpacing.sm;
+  static const double photoHeaderPadH = 20;
 
   /// The ALT chip (30 tall, 1.5 white border, radius 8, 12/800) and the alt
   /// text card above the row (navy, radius 12, 14/20).

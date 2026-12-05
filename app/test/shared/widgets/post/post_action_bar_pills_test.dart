@@ -18,6 +18,8 @@ Future<List<String>> _pump(
   double width = 390,
   double textScale = 1,
   bool bookmarked = false,
+  PostActionBarLayout layout = PostActionBarLayout.pills,
+  PostActionBarStyle style = PostActionBarStyle.photoViewerPhone,
 }) async {
   tester.view.physicalSize = Size(width, 400);
   tester.view.devicePixelRatio = 1;
@@ -38,8 +40,8 @@ Future<List<String>> _pump(
               child: Align(
                 alignment: Alignment.topCenter,
                 child: PostActionBar(
-                  layout: PostActionBarLayout.pills,
-                  style: PostActionBarStyle.photoViewerPhone,
+                  layout: layout,
+                  style: style,
                   iconSize: AppPhotoPanel.actionIcon,
                   replyCount: 122,
                   repostCount: 61,
@@ -65,12 +67,12 @@ Future<List<String>> _pump(
   return taps;
 }
 
-/// The grey shape drawn behind [icon].
+/// The grey shape drawn behind [icon]: the [Material] its ink paints on.
 Finder _shapeOf(DzIconData icon) =>
-    find.ancestor(of: findDz(icon), matching: find.byType(DecoratedBox)).first;
+    find.ancestor(of: findDz(icon), matching: find.byType(Material)).first;
 
-BoxDecoration _decorationOf(WidgetTester tester, DzIconData icon) =>
-    tester.widget<DecoratedBox>(_shapeOf(icon)).decoration as BoxDecoration;
+Material _materialOf(WidgetTester tester, DzIconData icon) =>
+    tester.widget<Material>(_shapeOf(icon));
 
 void main() {
   test('the photo panel tokens are X\'s', () {
@@ -93,13 +95,9 @@ void main() {
     final pills = [DzIcons.reply, DzIcons.repost, DzIcons.like];
     final rects = [for (final i in pills) tester.getRect(_shapeOf(i))];
     for (var n = 0; n < pills.length; n++) {
-      final decoration = _decorationOf(tester, pills[n]);
-      expect(decoration.color, AppPhotoPanel.pill, reason: '$n');
-      expect(
-        decoration.borderRadius,
-        BorderRadius.circular(AppRadius.pill),
-        reason: '$n',
-      );
+      final material = _materialOf(tester, pills[n]);
+      expect(material.color, AppPhotoPanel.pill, reason: '$n');
+      expect(material.shape, const StadiumBorder(), reason: '$n');
       expect(rects[n].height, AppPhotoPanel.pillHeight, reason: '$n');
       expect(rects[n].width, moreOrLessEquals(rects.first.width), reason: '$n');
       // Glyph and count centred in the pill.
@@ -143,9 +141,9 @@ void main() {
     await _pump(tester, bookmarked: true);
     for (final i in [DzIcons.save, DzIcons.share]) {
       expect(tester.getSize(_shapeOf(i)), const Size(40, 40));
-      final decoration = _decorationOf(tester, i);
-      expect(decoration.shape, BoxShape.circle);
-      expect(decoration.color, AppPhotoPanel.pill);
+      final material = _materialOf(tester, i);
+      expect(material.shape, const CircleBorder());
+      expect(material.color, AppPhotoPanel.pill);
       // The glyph is centred.
       expect(
         tester.getCenter(findDz(i)),
@@ -154,7 +152,52 @@ void main() {
     }
     final save = tester.widget<DzIcon>(findDz(DzIcons.save));
     expect(save.fill, 1);
+    // X's blue when saved, in the phone pills only.
+    expect(save.color, AppPhotoPanel.bookmarkedPhone);
+    expect(AppPhotoPanel.bookmarkedPhone, const Color(0xFF1D9BF0));
+  });
+
+  testWidgets('the wide viewer keeps its teal saved bookmark', (tester) async {
+    await _pump(
+      tester,
+      bookmarked: true,
+      layout: PostActionBarLayout.spread,
+      style: PostActionBarStyle.photoViewer,
+    );
+    final save = tester.widget<DzIcon>(findDz(DzIcons.save));
     expect(save.color, AppPhotoPanel.bookmarked);
+    expect(AppPhotoPanel.bookmarked, AppPalette.tealElectric);
+  });
+
+  testWidgets('the ink (hover, keyboard focus) paints on the grey shape, '
+      'not under it', (tester) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await _pump(tester);
+    for (final i in dzActionIcons) {
+      // The nearest Material above each action's InkResponse is its grey
+      // shape, so nothing opaque sits between the ink and the eye.
+      final ink = find
+          .ancestor(of: findDz(i), matching: find.byType(InkResponse))
+          .first;
+      final material = tester.widget<Material>(
+        find.ancestor(of: ink, matching: find.byType(Material)).first,
+      );
+      expect(material.color, AppPhotoPanel.pill);
+    }
+    // A focused pill paints the focus highlight on that Material.
+    final like = tester.element(findDz(DzIcons.like));
+    Focus.of(like).requestFocus();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      Material.of(like) as RenderObject,
+      paints..circle(color: Theme.of(like).focusColor),
+    );
   });
 
   testWidgets('every control has a 48 dp tap area', (tester) async {

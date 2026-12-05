@@ -947,7 +947,7 @@ void main() {
         final reply = find
             .ancestor(
               of: inRow(Icons.chat_bubble_outline),
-              matching: find.byType(DecoratedBox),
+              matching: find.byType(Material),
             )
             .first;
         await tester.tapAt(tester.getCenter(reply).translate(-23.5, 0));
@@ -1116,7 +1116,7 @@ void main() {
       final pill = find
           .ancestor(
             of: inRow(Icons.chat_bubble_outline),
-            matching: find.byType(DecoratedBox),
+            matching: find.byType(Material),
           )
           .first;
       // Bring the reply pill's centre into the bottom padding.
