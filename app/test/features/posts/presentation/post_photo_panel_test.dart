@@ -829,6 +829,41 @@ void main() {
       expect(find.text('POST ${postId(1)}'), findsOneWidget);
     });
 
+    testWidgets('the caption tap area is 48 dp; its ring opens the post, '
+        'the author row keeps its own taps', (tester) async {
+      await openPhone(tester, view());
+      final caption = find.text('A harbour at dawn.');
+      expect(
+        tapAreaOf(tester, caption).height,
+        greaterThanOrEqualTo(AppSpacing.minTapTarget),
+      );
+      final box = tester.getRect(caption);
+      // Just above and just below the one-line text box, in its ring.
+      for (final at in [
+        box.topCenter.translate(0, -6),
+        box.bottomCenter.translate(0, 6),
+      ]) {
+        await openPhone(tester, view());
+        await tester.tapAt(at);
+        await settle(tester);
+        expect(find.text('POST ${postId(1)}'), findsOneWidget, reason: '$at');
+      }
+      // The author row's bottom edge, inside the caption's ring: the author
+      // row takes it.
+      await openPhone(tester, view());
+      final author = find
+          .ancestor(
+            of: find.text('Harbour Daily'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      final bottom = tester.getRect(author).bottom;
+      expect(bottom, greaterThan(box.top - AppSpacing.minTapTarget / 2));
+      await tester.tapAt(Offset(box.center.dx, bottom - 2));
+      await settle(tester);
+      expect(find.text('PROFILE u1'), findsOneWidget);
+    });
+
     group('ALT', () {
       Finder chip() => find.byKey(const ValueKey('photo-alt-chip'));
       Finder card() => find.byKey(const ValueKey('photo-alt-card'));
@@ -1098,6 +1133,62 @@ void main() {
         expect(find.text('Post your reply'), findsNothing);
         expect(find.byTooltip('Expand reply'), findsNothing);
       });
+    });
+
+    testWidgets('a pill scrolled under the padding takes no tap', (
+      tester,
+    ) async {
+      // A long alt text opened: the panel scrolls well past its cap.
+      await open(
+        tester,
+        view(
+          text: _longText,
+          verified: true,
+          alts: [List.filled(4, _longText).join(' ')],
+        ),
+        features: const {'posts', 'engagement', 'replies', 'graph', 'media'},
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await tester.tap(find.byKey(const ValueKey('photo-alt-chip')));
+      await settle(tester);
+      final scroll = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(PhotoBottomPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // Only the reply bar comes after the pills, so they can never be
+      // scrolled up under the 24 dp top padding; they do pass under the
+      // 8 dp bottom padding (here at scroll 0 they are far below it).
+      final bottom = tester.getBottomLeft(find.byType(PhotoBottomPanel)).dy;
+      final pill = find
+          .ancestor(
+            of: inRow(Icons.chat_bubble_outline),
+            matching: find.byType(DecoratedBox),
+          )
+          .first;
+      // Bring the reply pill's centre into the bottom padding.
+      final at = bottom - AppSpacing.sm / 2;
+      final delta = tester.getCenter(pill).dy - at;
+      expect(delta, greaterThan(0));
+      expect(
+        scroll.position.pixels + delta,
+        lessThanOrEqualTo(scroll.position.maxScrollExtent),
+      );
+      scroll.position.jumpTo(scroll.position.pixels + delta);
+      await tester.pump();
+      final target = Offset(tester.getCenter(pill).dx, at);
+      expect(tester.getRect(pill).contains(target), isTrue);
+      await tester.tapAt(target);
+      await settle(tester);
+      expect(
+        find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
+        findsNothing,
+      );
+      expect(find.byType(PhotoBottomPanel), findsOneWidget);
     });
 
     testWidgets('the panel draws the bottom scrim', (tester) async {

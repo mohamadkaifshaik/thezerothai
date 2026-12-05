@@ -382,17 +382,21 @@ class _ClampedTextState extends State<_ClampedText> {
     );
     final onTap = widget.onTap;
     if (onTap != null) {
-      // The caption stays readable to screen readers as the link's value.
-      return Semantics(
-        link: true,
-        label: 'Open post',
-        value: widget.text,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+      // Drawn as tall as its lines, tapped as at least 48 dp (the ring
+      // above and below is reached through the panel's AppTapAreaHost). The
+      // caption stays readable to screen readers as the link's value.
+      return AppTapArea(
+        child: Semantics(
+          link: true,
+          label: 'Open post',
+          value: widget.text,
+          excludeSemantics: true,
           onTap: onTap,
-          child: text(maxLines: _lines),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: text(maxLines: _lines),
+          ),
         ),
       );
     }
@@ -668,77 +672,83 @@ class _PhonePanelState extends State<_PhonePanel> {
         decoration: const BoxDecoration(
           gradient: AppGradients.photoScrimBottom,
         ),
-        child: AppTapAreaHost(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xl,
-              AppSpacing.md,
-              AppSpacing.sm,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                // Its own padding (above and below) is inside the 60%.
-                maxHeight: math.max(
-                  0,
-                  MediaQuery.sizeOf(context).height * kPhotoPanelMaxFraction -
-                      AppSpacing.xl -
-                      AppSpacing.sm,
-                ),
+        child: Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.xl,
+            bottom: AppSpacing.sm,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              // Its own padding (above and below) is inside the 60%.
+              maxHeight: math.max(
+                0,
+                MediaQuery.sizeOf(context).height * kPhotoPanelMaxFraction -
+                    AppSpacing.xl -
+                    AppSpacing.sm,
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (strip != null) ...[
-                      strip,
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    if (altShown) ...[
-                      _AltCard(text: alt),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    _AuthorRow(post: post, phone: true),
-                    if (caption.isNotEmpty || alt.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: caption.isEmpty
-                                ? const SizedBox.shrink()
-                                : _ClampedText(
-                                    text: post.text,
-                                    onTap: () => context.push(
-                                      AppRouter.postPath(post.postId),
+            ),
+            // The host is inside the scroll view, so a control scrolled out
+            // of view takes no tap, and around the side padding, so its
+            // bounds hold the pill row's outer rings.
+            child: SingleChildScrollView(
+              child: AppTapAreaHost(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (strip != null) ...[
+                        strip,
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (altShown) ...[
+                        _AltCard(text: alt),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      _AuthorRow(post: post, phone: true),
+                      if (caption.isNotEmpty || alt.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: caption.isEmpty
+                                  ? const SizedBox.shrink()
+                                  : _ClampedText(
+                                      text: post.text,
+                                      onTap: () => context.push(
+                                        AppRouter.postPath(post.postId),
+                                      ),
                                     ),
-                                  ),
-                          ),
-                          if (alt.isNotEmpty) ...[
-                            const SizedBox(width: AppSpacing.sm),
-                            _AltChip(
-                              shown: altShown,
-                              onPressed: () =>
-                                  setState(() => _altShown = !_altShown),
                             ),
+                            if (alt.isNotEmpty) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              _AltChip(
+                                shown: altShown,
+                                onPressed: () =>
+                                    setState(() => _altShown = !_altShown),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
+                      if (widget.engagement) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        PostEngagementBar(
+                          view: widget.view,
+                          style: PostActionBarStyle.photoViewerPhone,
+                          layout: PostActionBarLayout.pills,
+                          iconSize: AppPhotoPanel.actionIcon,
+                        ),
+                      ],
+                      if (replies) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        _PhoneReplyBar(postId: post.postId),
+                      ],
                     ],
-                    if (widget.engagement) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      PostEngagementBar(
-                        view: widget.view,
-                        style: PostActionBarStyle.photoViewerPhone,
-                        layout: PostActionBarLayout.pills,
-                        iconSize: AppPhotoPanel.actionIcon,
-                      ),
-                    ],
-                    if (replies) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      _PhoneReplyBar(postId: post.postId),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
