@@ -120,13 +120,20 @@ void main() {
 
   /// A 400 x 800 feed of [refs], each followed by 400 dp of other content: a
   /// 16:9 clip is 225 dp tall, so the second item starts at 625.
-  Widget feed(List<common.MediaRef> refs, {bool hiddenTab = false}) {
+  /// Like Home, it builds a screen ahead. [gap]: the other content after
+  /// each item.
+  Widget feed(
+    List<common.MediaRef> refs, {
+    bool hiddenTab = false,
+    double gap = 400,
+  }) {
     Widget list = ListView(
       controller: scroll,
+      scrollCacheExtent: const ScrollCacheExtent.viewport(1),
       children: [
         for (final (i, ref) in refs.indexed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 400),
+            padding: EdgeInsets.only(bottom: gap),
             child: PostMedia(postId: 'p$i', media: [ref]),
           ),
         const SizedBox(height: 2000),
@@ -143,13 +150,14 @@ void main() {
     bool noSettings = false,
     bool reduceMotion = false,
     bool hiddenTab = false,
+    double gap = 400,
   }) async {
     tester.view
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final usage = noSettings ? null : cubit ?? await settings(tester);
-    final page = feed(refs, hiddenTab: hiddenTab);
+    final page = feed(refs, hiddenTab: hiddenTab, gap: gap);
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, app) => MediaQuery(
@@ -280,6 +288,68 @@ void main() {
       expect(players.of('b')!.disposed, isTrue);
       await drag.up();
       await tester.pumpAndSettle();
+    });
+
+    group('the next clip below the screen', () {
+      // With a 700 dp gap, b starts at 925: 125 dp under the 800 dp screen.
+      testWidgets('loads before any of it shows, and plays at once when '
+          'scrolled in', (tester) async {
+        await pumpFeed(tester, [_video('a'), _video('b')], gap: 700);
+        expect(players.playing('a'), isTrue);
+        final b = players.of('b')!;
+        expect(b.value.isInitialized, isTrue);
+        expect(b.value.isPlaying, isFalse);
+
+        scroll.jumpTo(800);
+        await tester.pump();
+        await tester.pump();
+        expect(players.playing('b'), isTrue);
+        expect(players.made('b'), hasLength(1));
+      });
+
+      testWidgets('is not loaded more than a screen below', (tester) async {
+        // b starts at 1825: over a screen under the 800 dp screen.
+        await pumpFeed(tester, [_video('a'), _video('b')], gap: 1600);
+        expect(players.of('b'), isNull);
+        // Within a screen of the visible area now (still off screen).
+        scroll.jumpTo(300);
+        await tester.pumpAndSettle();
+        expect(players.of('b')!.value.isPlaying, isFalse);
+        expect(players.of('b')!.disposed, isFalse);
+        // Back up: out of reach again, dropped.
+        scroll.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(players.of('b')!.disposed, isTrue);
+      });
+
+      testWidgets('is dropped once its route is covered', (tester) async {
+        await pumpFeed(tester, [_video('a'), _video('b')], gap: 700);
+        final b = players.of('b')!;
+        expect(b.disposed, isFalse);
+        unawaited(
+          tester
+              .state<NavigatorState>(find.byType(Navigator))
+              .push(
+                MaterialPageRoute<void>(builder: (_) => const Text('cover')),
+              ),
+        );
+        await tester.pumpAndSettle();
+        expect(b.disposed, isTrue);
+      });
+
+      testWidgets('waits behind Data saver', (tester) async {
+        final usage = await settings(
+          tester,
+          saved: {DataUsageCubit.dataSaverKey: 'true'},
+        );
+        await pumpFeed(
+          tester,
+          [_video('a'), _video('b')],
+          gap: 700,
+          cubit: usage,
+        );
+        expect(players.all, isEmpty);
+      });
     });
 
     testWidgets('a clip still loading when it is picked plays as soon as it '

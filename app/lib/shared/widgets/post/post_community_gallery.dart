@@ -16,7 +16,9 @@ class _CommunityGallery extends StatefulWidget {
 }
 
 class _CommunityGalleryState extends State<_CommunityGallery> {
-  final PageController _controller = PageController();
+  /// Opens on the first page; a kept page would be read from the feed's own
+  /// PageStorage slot.
+  final PageController _controller = PageController(keepPage: false);
   int _page = 0;
 
   @override

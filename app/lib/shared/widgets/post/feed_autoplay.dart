@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../features/settings/presentation/bloc/data_usage_cubit.dart';
+import 'video_dock.dart';
 
 /// How much of a tile must be on screen for it to start by itself.
 const double kAutoplayVisibleFraction = 0.5;
@@ -27,9 +28,13 @@ const Duration _recheckWhileFast = Duration(milliseconds: 100);
 /// drops what it loaded. Settings > Data usage > Autoplay (and Data saver)
 /// decide whether anything starts; see [autoplayAllowed].
 ///
-/// The next video loads (without playing) as soon as any of it shows, even
-/// while the list moves fast, so it starts as soon as the list slows instead
-/// of a network round trip and a buffer later. One loads ahead at a time.
+/// The next video loads (without playing) before it arrives: once any of it
+/// shows, or, with none showing, while it is within a screen below the
+/// list's visible area (feeds build that far ahead). Even while the list
+/// moves fast, so a clip a swipe brings in starts as soon as the list slows
+/// instead of a network round trip and a buffer later. One loads ahead at a
+/// time; it is dropped once it leaves that reach, its route is covered or
+/// its tab hidden.
 ///
 /// One per app ([FeedAutoplayScope]); without a scope nothing autoplays.
 class FeedAutoplay {
@@ -64,6 +69,16 @@ class FeedAutoplay {
   Timer? _recheck;
   bool _queued = false;
   bool _disposed = false;
+
+  /// The mini-player is playing ([VideoDock]): no feed clip plays (the one
+  /// that was is stopped); GIFs and loading ahead carry on.
+  bool get suspended => _suspended;
+  bool _suspended = false;
+  set suspended(bool value) {
+    if (value == _suspended) return;
+    _suspended = value;
+    schedule();
+  }
 
   void register(AutoplayTile tile) {
     _tiles[tile] = const [];
@@ -123,9 +138,20 @@ class FeedAutoplay {
     final fast = _movingFast();
     double eligible(AutoplayTile tile) =>
         tile.canAutoplay ? shown[tile] ?? 0 : 0;
+    // How far below the visible area each tile off screen sits, for those
+    // within a screen of it.
+    final below = <AutoplayTile, double>{};
+    for (final MapEntry(key: tile, value: scrollables) in _tiles.entries) {
+      if ((shown[tile] ?? 0) > 0 || !tile.mounted || !tile.onStage) continue;
+      final distance = _distanceBelow(tile.context, scrollables);
+      if (distance != null) below[tile] = distance;
+    }
+    bool withinReach(AutoplayTile tile) =>
+        tile.canAutoplay && (eligible(tile) > 0 || below.containsKey(tile));
+    double playable(AutoplayTile tile) => _suspended ? 0 : eligible(tile);
 
     final current = _video;
-    if (current != null && eligible(current) < kAutoplayVisibleFraction) {
+    if (current != null && playable(current) < kAutoplayVisibleFraction) {
       _video = null;
       current.setAutoplay(false);
     }
@@ -133,10 +159,10 @@ class FeedAutoplay {
       AutoplayTile? best;
       for (final tile in _tiles.keys) {
         if (tile.autoplayKind != AutoplayKind.video) continue;
-        final fraction = eligible(tile);
+        final fraction = playable(tile);
         // The first one wins a tie: the one higher up the list.
         if (fraction >= kAutoplayVisibleFraction &&
-            (best == null || fraction > eligible(best))) {
+            (best == null || fraction > playable(best))) {
           best = tile;
         }
       }
@@ -147,9 +173,9 @@ class FeedAutoplay {
       }
     }
 
-    // Load the next video once any of it shows, moving or not.
+    // Load the next video before it arrives, moving or not.
     final ahead = _ahead;
-    if (ahead != null && (ahead == _video || eligible(ahead) == 0)) {
+    if (ahead != null && (ahead == _video || !withinReach(ahead))) {
       _ahead = null;
       // Settings that now forbid it, or a load that failed: drop it even if
       // it is still on screen.
@@ -166,6 +192,18 @@ class FeedAutoplay {
         final fraction = eligible(tile);
         if (fraction > 0 && (next == null || fraction > eligible(next))) {
           next = tile;
+        }
+      }
+      // None showing: the nearest one below the visible area.
+      if (next == null) {
+        for (final MapEntry(key: tile, value: distance) in below.entries) {
+          if (tile.autoplayKind != AutoplayKind.video ||
+              tile == _video ||
+              !tile.canAutoplay ||
+              !tile.canPreload) {
+            continue;
+          }
+          if (next == null || distance < below[next]!) next = tile;
         }
       }
       if (next != null) {
@@ -187,7 +225,9 @@ class FeedAutoplay {
     }
 
     for (final tile in _tiles.keys.toList()) {
-      if ((shown[tile] ?? 0) == 0 && tile != _video) tile.release();
+      if ((shown[tile] ?? 0) == 0 && tile != _video && tile != _ahead) {
+        tile.release();
+      }
     }
   }
 
@@ -255,6 +295,40 @@ class FeedAutoplay {
     }
     if (visible.width <= 0 || visible.height <= 0) return 0;
     return visible.width * visible.height / area;
+  }
+
+  /// How far (logical pixels) [context]'s box starts below the visible area
+  /// of every enclosing scroll view and the window, when that is at most the
+  /// area's height (one screen) and the box is across from it, not off to a
+  /// side in a sideways row; else null.
+  static double? _distanceBelow(
+    BuildContext context,
+    List<ScrollableState> scrollables,
+  ) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final rect = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    final view = View.of(context);
+    var visible = Offset.zero & (view.physicalSize / view.devicePixelRatio);
+    for (final scrollable in scrollables) {
+      final viewport = scrollable.context.findRenderObject();
+      if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) {
+        continue;
+      }
+      visible = visible.intersect(
+        MatrixUtils.transformRect(
+          viewport.getTransformTo(null),
+          Offset.zero & viewport.size,
+        ),
+      );
+    }
+    if (visible.width <= 0 || visible.height <= 0) return null;
+    if (rect.right <= visible.left || rect.left >= visible.right) return null;
+    final distance = rect.top - visible.bottom;
+    return distance >= 0 && distance <= visible.height ? distance : null;
   }
 
   void dispose() {
@@ -389,8 +463,23 @@ class _FeedAutoplayScopeState extends State<FeedAutoplayScope> {
     createController: widget.createController,
   );
 
+  VideoDock? _dock;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final dock = VideoDockScope.maybeOf(context);
+    if (dock == _dock) return;
+    _dock?.removeListener(_syncDock);
+    _dock = dock?..addListener(_syncDock);
+    _syncDock();
+  }
+
+  void _syncDock() => _autoplay.suspended = _dock?.shown ?? false;
+
   @override
   void dispose() {
+    _dock?.removeListener(_syncDock);
     _autoplay.dispose();
     super.dispose();
   }

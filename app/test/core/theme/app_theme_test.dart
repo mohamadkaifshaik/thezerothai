@@ -19,14 +19,15 @@ const _themeLibraryFiles = {
 
 /// Source files under `lib/` that must obey the colour rules (everything
 /// except generated code and the theme library itself).
-Iterable<File> _appSources() => Directory('lib')
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .where((f) {
-      final p = f.path.replaceAll('\\', '/');
-      return !p.startsWith('lib/gen/') && !_themeLibraryFiles.contains(p);
-    });
+Iterable<File> _appSources() =>
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .where((f) {
+          final p = f.path.replaceAll('\\', '/');
+          return !p.startsWith('lib/gen/') && !_themeLibraryFiles.contains(p);
+        });
 
 /// [fg] composited over [bg] (contrast() ignores alpha).
 Color _over(Color fg, Color bg) => Color.alphaBlend(fg, bg);
@@ -112,9 +113,12 @@ void main() {
         textOnEveryStep(app.accentText, 'accentText');
         textOnEveryStep(app.text2, 'text2');
         textOnEveryStep(colors.error, 'error (danger text)');
-        // State colours also tint the action counts, so they are text-safe.
-        textOnEveryStep(app.like, 'like');
-        textOnEveryStep(app.repost, 'repost');
+        // Like and repost are X's exact pink and green in both themes, by
+        // the owner's decision (2026-12-05): an accepted exception to 4.5:1
+        // for the action icons and their counts, as in X. Every other state
+        // colour stays text-safe.
+        expect(app.like, AppEngagement.liked);
+        expect(app.repost, AppEngagement.reposted);
         textOnEveryStep(app.live, 'live');
         textOnEveryStep(app.recommendation, 'recommendation');
         textOnEveryStep(app.positive, 'positive');
@@ -287,8 +291,8 @@ void main() {
     expect(app.selectedIndicator, AppPalette.tealElectric);
     expect(app.uiBorder, AppPalette.uiBorderOnDark);
     expect(app.hairline, AppPalette.hairlineDark);
-    expect(app.like, AppPalette.dangerOnDark);
-    expect(app.repost, AppPalette.tealElectric);
+    expect(app.like, AppEngagement.liked);
+    expect(app.repost, AppEngagement.reposted);
     expect(app.live, AppPalette.dangerOnDark);
     expect(app.recommendation, AppPalette.tealElectric);
   });
@@ -321,8 +325,8 @@ void main() {
     expect(app.uiBorder, AppPalette.uiBorderOnLight);
     expect(app.hairline, AppPalette.hairlineLight);
     expect(app.text2, AppPalette.text2);
-    expect(app.like, AppPalette.danger);
-    expect(app.repost, AppPalette.tealText);
+    expect(app.like, AppEngagement.liked);
+    expect(app.repost, AppEngagement.reposted);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
   });

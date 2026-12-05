@@ -152,9 +152,9 @@ void main() {
     }
     final save = tester.widget<DzIcon>(findDz(DzIcons.save));
     expect(save.fill, 1);
-    // X's blue when saved, in the phone pills only.
-    expect(save.color, AppPhotoPanel.bookmarkedPhone);
-    expect(AppPhotoPanel.bookmarkedPhone, const Color(0xFF1D9BF0));
+    // The app's teal when saved, as everywhere.
+    expect(save.color, AppEngagement.bookmarked);
+    expect(AppEngagement.bookmarked, AppPalette.tealElectric);
   });
 
   testWidgets('the wide viewer keeps its teal saved bookmark', (tester) async {

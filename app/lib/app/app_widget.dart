@@ -13,6 +13,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/network/service_paused_cubit.dart';
 import '../shared/widgets/post/feed_autoplay.dart';
+import '../shared/widgets/post/video_dock.dart';
+import '../shared/widgets/post/video_dock_overlay.dart';
 import '../core/router/app_router.dart';
 import '../core/router/screen_names.dart';
 import '../core/session/account_session_reset.dart';
@@ -1154,6 +1156,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _undoSend.close();
     _socialPreviews.close();
     _foregroundMessageBanner.dispose();
+    _videoDock.dispose();
     if (widget.networkTypeService == null) _networkType.dispose();
     if (widget.ownPrivacyStore == null) _ownPrivacy.dispose();
     _pushOptIn.close();
@@ -1175,6 +1178,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   }
 
   late final ScreenViewTracker _screenViews;
+
+  /// The mini-player, over every route (and picture-in-picture on Android).
+  final _videoDock = VideoDock();
 
   late final AppRouter _appRouter = AppRouter(
     authBloc: widget.authBloc,
@@ -1333,26 +1339,40 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                         child: AppTextSizeScope(
                           child: _PausedOverlay(
                             // Same tree at every width and flag state.
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                TabletRouteSnackBars(
-                                  // Feed videos and GIFs that play on screen.
-                                  child: FeedAutoplayScope(
-                                    child: child ?? const SizedBox.shrink(),
+                            child: VideoDockScope(
+                              dock: _videoDock,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  TabletRouteSnackBars(
+                                    // Feed videos and GIFs that play on screen.
+                                    child: FeedAutoplayScope(
+                                      child: child ?? const SizedBox.shrink(),
+                                    ),
                                   ),
-                                ),
-                                ForegroundMessageBanner(
-                                  alert: _foregroundMessageBanner,
-                                  onOpen: (convId) => _appRouter.router.push(
-                                    AppRouter.messagePath(convId),
+                                  ForegroundMessageBanner(
+                                    alert: _foregroundMessageBanner,
+                                    onOpen: (convId) => _appRouter.router.push(
+                                      AppRouter.messagePath(convId),
+                                    ),
+                                    onOpenRoute: (route) =>
+                                        _appRouter.router.push(route),
+                                    onDismiss: () =>
+                                        _foregroundMessageBanner.value = null,
                                   ),
-                                  onOpenRoute: (route) =>
-                                      _appRouter.router.push(route),
-                                  onDismiss: () =>
-                                      _foregroundMessageBanner.value = null,
-                                ),
-                              ],
+                                  // Last: in picture-in-picture it is the
+                                  // whole (small) window.
+                                  VideoDockOverlay(
+                                    onExpand: (video) => _appRouter.router.push(
+                                      AppRouter.postPhotoPath(
+                                        video.postId,
+                                        video.index + 1,
+                                      ),
+                                      extra: const <String, List<int>>{},
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

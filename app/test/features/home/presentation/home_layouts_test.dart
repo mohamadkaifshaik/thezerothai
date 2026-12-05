@@ -274,19 +274,18 @@ void main() {
       );
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
-      expect(find.text(HomeComposerEntry.promptLabel), findsOneWidget);
+      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
     });
 
-    testWidgets('tablet: a Home title, the Post button, the inline card', (
+    testWidgets('tablet: a Home title, no entry row, the inline card', (
       tester,
     ) async {
       await open(tester, _sizes['tablet']!);
       expect(inHome(find.text('Home')), findsOneWidget);
       expect(find.text('DZEROTH'), findsNothing);
-      expect(
-        inHome(find.widgetWithText(AppPillButton, 'Post')),
-        findsOneWidget,
-      );
+      // No "What's your plan?" row (or its Post button): the shell posts.
+      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(find.byType(WhoToFollowCard), findsOneWidget);
     });
 
@@ -295,10 +294,8 @@ void main() {
     ) async {
       await open(tester, _sizes['desktop']!);
       expect(inHome(find.text('Home')), findsOneWidget);
-      expect(
-        inHome(find.widgetWithText(AppPillButton, 'Post')),
-        findsOneWidget,
-      );
+      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(inHome(find.byType(WhoToFollowCard)), findsNothing);
       expect(find.text('You might like'), findsOneWidget);
     });

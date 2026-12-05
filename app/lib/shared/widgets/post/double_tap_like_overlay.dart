@@ -32,22 +32,25 @@ class _DoubleTapLikeOverlayState extends State<DoubleTapLikeOverlay>
   );
   late final Animation<double> _scale = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 0.4, end: 1.18).chain(
-        CurveTween(curve: Curves.easeOutBack),
-      ),
+      tween: Tween(
+        begin: 0.4,
+        end: 1.18,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
       weight: 35,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 1.18, end: 1.0).chain(
-        CurveTween(curve: Curves.easeInOut),
-      ),
+      tween: Tween(
+        begin: 1.18,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
       weight: 25,
     ),
     TweenSequenceItem(tween: ConstantTween(1.0), weight: 20),
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 0.85).chain(
-        CurveTween(curve: Curves.easeIn),
-      ),
+      tween: Tween(
+        begin: 1.0,
+        end: 0.85,
+      ).chain(CurveTween(curve: Curves.easeIn)),
       weight: 20,
     ),
   ]).animate(_controller);
@@ -100,9 +103,8 @@ class _DoubleTapLikeOverlayState extends State<DoubleTapLikeOverlay>
                 color: AppColors.onPhotoBackground,
                 shadows: [
                   Shadow(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.scrim.withValues(alpha: 0.35),
+                    color: Theme.of(context).colorScheme.scrim
+                        .withValues(alpha: 0.35),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),

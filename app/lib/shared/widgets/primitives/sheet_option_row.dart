@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// One 48dp row of a bottom sheet: a leading icon and a label, with an
-/// optional [trailing] widget (a radio, a check). Used by the repost sheet
-/// and the "Who can reply?" sheet; no default list tile.
+/// One row of a bottom sheet, the app's one sheet row (the video viewer's
+/// design, used by every action sheet): at least 56 dp, a leading icon and
+/// a label in the body type, an optional muted [subtitle] under it and an
+/// optional [trailing] widget (a radio, a check). Its colours come from the
+/// theme, so it is white on the viewers' black sheets and follows the app
+/// theme elsewhere.
 ///
 /// With [selected] set the row is one choice of a mutually exclusive group:
 /// it is announced as selected or not. A selected row shows its label and a
@@ -17,17 +20,28 @@ import '../../../core/theme/app_theme.dart';
 class SheetOptionRow extends StatelessWidget {
   const SheetOptionRow({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.label,
     required this.onTap,
+    this.subtitle,
     this.trailing,
     this.selected,
     this.role,
-  });
+  }) : assert(
+         (icon == null) != (leading == null),
+         'Give icon or leading, not both',
+       );
 
-  final IconData icon;
+  /// The leading glyph; or [leading] for one that is not an [IconData]
+  /// (a `DzIcon`), drawn at the same size and colour.
+  final IconData? icon;
+  final Widget? leading;
   final String label;
   final VoidCallback? onTap;
+
+  /// A second line under the label (a setting's value: "On", "Off").
+  final String? subtitle;
   final Widget? trailing;
   final bool? selected;
   final SemanticsRole? role;
@@ -53,13 +67,15 @@ class SheetOptionRow extends StatelessWidget {
       enabled: enabled,
       selected: selected,
       inMutuallyExclusiveGroup: selected == null ? null : true,
-      label: label,
+      label: subtitle == null ? label : '$label, $subtitle',
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
+          constraints: const BoxConstraints(
+            minHeight: AppPhotoPanel.sheetRowHeight,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -67,18 +83,33 @@ class SheetOptionRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: AppIconSize.lg,
-                  color: enabled && isSelected ? accent : tint,
+                IconTheme.merge(
+                  data: IconThemeData(
+                    size: AppIconSize.lg,
+                    color: enabled && isSelected ? accent : tint,
+                  ),
+                  child: leading ?? Icon(icon),
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: labelColor,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: labelColor,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: tint ?? theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 if (end != null) ...[const SizedBox(width: AppSpacing.md), end],

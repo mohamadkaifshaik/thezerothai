@@ -54,6 +54,8 @@ void main() {
     removed = StreamController<String>.broadcast();
     addTearDown(removed.close);
     posts = MockPostsRepository();
+    // The phone reply bar's Photo button asks.
+    when(() => posts.subFeatureEnabled(any())).thenReturn(true);
     when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
     graph = _MockGraph();
     when(() => graph.cached(any())).thenReturn(null);

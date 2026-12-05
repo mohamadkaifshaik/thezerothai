@@ -32,6 +32,19 @@ import '../../domain/reply_start.dart';
 import '../../data/posts_repository.dart';
 import '../../../../core/session/user_ids.dart';
 
+/// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
+/// box.
+const double _kTapInset =
+    (AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2;
+
+/// The phone viewers' padding around their round top controls' 48 dp boxes
+/// (Close and More options), at the top corners of the safe area: it takes
+/// [_kTapInset] off so the circles land on X's edges (20 dp in, 10 dp down).
+const EdgeInsets kPhotoPhoneHeaderPadding = EdgeInsets.symmetric(
+  horizontal: AppPostsLayout.photoHeaderPadH - _kTapInset,
+  vertical: AppPostsLayout.photoHeaderPadV - _kTapInset,
+);
+
 /// The most of the screen's height the bottom panel may take; the photo keeps
 /// the rest, so it always has a box to be drawn in.
 const double kPhotoPanelMaxFraction = 0.6;
@@ -59,14 +72,19 @@ bool photoRepliesAllowed(BuildContext context, pb.PostView view) =>
 /// [phone] picks the phone viewer's panel (X's phone app, under 600 dp):
 /// the same scrim, padding and 60% cap, with [strip] on top, the handle
 /// under the name, the grey Follow pill, the caption opening the post on a
-/// tap (with the ALT chip for [altText] at the end of its row), X's grey
-/// action pills with counts and X's reply bar (Photo, Emoji, Expand).
+/// tap (with the ALT chip for [altText] at the end of its row), the plain
+/// action icons with their counts and X's reply bar (Photo, Emoji, Expand).
+///
+/// [replyBar] false leaves out "Post your reply" (the video viewer: X has
+/// none there).
 class PhotoBottomPanel extends StatelessWidget {
   const PhotoBottomPanel({
     super.key,
     required this.view,
     required this.engagement,
     this.phone = false,
+    this.replyBar = true,
+    this.sideBySide = false,
     this.altText = '',
     this.strip,
   });
@@ -74,6 +92,11 @@ class PhotoBottomPanel extends StatelessWidget {
   final pb.PostView view;
   final bool engagement;
   final bool phone;
+  final bool replyBar;
+
+  /// A landscape phone (the video viewer's full screen, as X's): the author
+  /// and caption on the left, the actions beside them on the right.
+  final bool sideBySide;
 
   /// The alt text of the photo on screen; empty draws no ALT chip.
   final String altText;
@@ -88,14 +111,16 @@ class PhotoBottomPanel extends StatelessWidget {
       return _PhonePanel(
         view: view,
         engagement: engagement,
+        replyBar: replyBar,
+        sideBySide: sideBySide,
         altText: altText,
         strip: strip,
       );
     }
     final post = view.post;
-    final replies = photoRepliesAllowed(context, view);
+    final replies = replyBar && photoRepliesAllowed(context, view);
     return Theme(
-      data: appDarkTheme,
+      data: appViewerTheme,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: AppGradients.photoScrimBottom,
@@ -543,8 +568,8 @@ class _ReplyBar extends StatelessWidget {
 /// X's reply bar under the phone viewer: a rounded [AppPhotoPanel.replyBar]
 /// box, at least [AppPhotoPanel.replyBarHeight] tall with a hairline
 /// [AppPhotoPanel.replyBarOutline], holding the viewer's 32 dp avatar, a
-/// muted "Post your reply" and white Photo (with `media`), Emoji and Expand
-/// buttons (48 dp IconButtons inside the box). The field and Expand open
+/// muted "Post your reply" and teal Photo (with `media`), Emoji and Expand
+/// buttons with a soft teal glow (48 dp IconButtons inside the box). The field and Expand open
 /// the reply composer for this post; Photo and Emoji open it with their
 /// picker ([ReplyStart]). No GIF button (X has none here).
 class _PhoneReplyBar extends StatelessWidget {
@@ -569,7 +594,7 @@ class _PhoneReplyBar extends StatelessWidget {
         ?.copyWith(fontSize: 15, color: AppPhotoPanel.muted);
     Widget icon(IconData data, String label, ReplyStart start) => IconButton(
       tooltip: label,
-      icon: Icon(data, color: AppColors.onPhotoBackground),
+      icon: Icon(data, color: AppPhotoPanel.accent),
       onPressed: () => _open(context, start),
     );
     return DecoratedBox(
@@ -644,27 +669,29 @@ class _PhoneReplyBar extends StatelessWidget {
 /// padding and 60% cap (scrolling inside it), holding top to bottom the
 /// gallery [strip], the alt text card while ALT is on, the author row
 /// (handle under the name, the grey Follow pill), the caption (two lines; a
-/// tap opens the post) with the ALT chip at the end of its row, X's grey
-/// action pills with counts and X's reply bar.
+/// tap opens the post) with the ALT chip at the end of its row, the plain
+/// action icons spread across the row with their counts (no grey pills:
+/// the owner's choice, 2026-12-05) and X's reply bar.
 ///
 /// Everything but the reply bar has 16 dp side padding; the reply bar has
-/// X's 8 dp. The pill row's first and last controls sit flush with the
-/// content edges and their 48 dp tap areas hang 4 dp into the side padding,
-/// so the [AppTapAreaHost] is outside all the side padding (its bounds, the
-/// panel's full width, hold those rings) and inside the vertical padding and
-/// the scroll view (a control scrolled out of view takes no tap). The reply
-/// bar's buttons are full 48 dp IconButtons inside its box, so they have no
-/// ring outside it.
+/// X's 8 dp. The [AppTapAreaHost] is outside all the side padding and inside
+/// the vertical padding and the scroll view (a control scrolled out of view
+/// takes no tap). The reply bar's buttons are full 48 dp IconButtons inside
+/// its box, so they have no ring outside it.
 class _PhonePanel extends StatefulWidget {
   const _PhonePanel({
     required this.view,
     required this.engagement,
+    required this.replyBar,
+    required this.sideBySide,
     required this.altText,
     required this.strip,
   });
 
   final pb.PostView view;
   final bool engagement;
+  final bool replyBar;
+  final bool sideBySide;
   final String altText;
   final Widget? strip;
 
@@ -683,19 +710,20 @@ class _PhonePanelState extends State<_PhonePanel> {
     final alt = widget.altText.trim();
     final altShown = _altShown && alt.isNotEmpty;
     final caption = post.text.trim();
-    final replies = photoRepliesAllowed(context, widget.view);
+    final replies =
+        widget.replyBar && photoRepliesAllowed(context, widget.view);
     final strip = widget.strip;
+    // Without the reply bar (the video viewer) the action row sits right
+    // on the scrubber below it, as X's does.
+    final bottom = widget.replyBar ? AppSpacing.sm : 0.0;
     return Theme(
-      data: appDarkTheme,
+      data: appViewerTheme,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: AppGradients.photoScrimBottom,
         ),
         child: Padding(
-          padding: const EdgeInsets.only(
-            top: AppSpacing.xl,
-            bottom: AppSpacing.sm,
-          ),
+          padding: EdgeInsets.only(top: AppSpacing.xl, bottom: bottom),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               // Its own padding (above and below) is inside the 60%.
@@ -703,7 +731,7 @@ class _PhonePanelState extends State<_PhonePanel> {
                 0,
                 MediaQuery.sizeOf(context).height * kPhotoPanelMaxFraction -
                     AppSpacing.xl -
-                    AppSpacing.sm,
+                    bottom,
               ),
             ),
             // The host is inside the scroll view, so a control scrolled out
@@ -731,40 +759,82 @@ class _PhonePanelState extends State<_PhonePanel> {
                             _AltCard(text: alt),
                             const SizedBox(height: AppSpacing.sm),
                           ],
-                          _AuthorRow(post: post, phone: true),
-                          if (caption.isNotEmpty || alt.isNotEmpty) ...[
-                            const SizedBox(height: AppSpacing.sm),
+                          if (widget.sideBySide)
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Expanded(
-                                  child: caption.isEmpty
-                                      ? const SizedBox.shrink()
-                                      : _ClampedText(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _AuthorRow(post: post, phone: true),
+                                      if (caption.isNotEmpty) ...[
+                                        const SizedBox(height: AppSpacing.sm),
+                                        _ClampedText(
                                           text: post.text,
                                           onTap: () => context.push(
                                             AppRouter.postPath(post.postId),
                                           ),
                                         ),
+                                      ],
+                                    ],
+                                  ),
                                 ),
-                                if (alt.isNotEmpty) ...[
-                                  const SizedBox(width: AppSpacing.sm),
-                                  _AltChip(
-                                    shown: altShown,
-                                    onPressed: () =>
-                                        setState(() => _altShown = !_altShown),
+                                if (widget.engagement) ...[
+                                  const SizedBox(width: AppSpacing.md),
+                                  SizedBox(
+                                    width: AppPhotoPanel.sideActionsWidth,
+                                    child: PostEngagementBar(
+                                      view: widget.view,
+                                      style: PostActionBarStyle.photoViewer,
+                                      layout: PostActionBarLayout.spread,
+                                      iconSize: AppPhotoPanel.actionIcon,
+                                    ),
                                   ),
                                 ],
                               ],
-                            ),
-                          ],
-                          if (widget.engagement) ...[
-                            const SizedBox(height: AppSpacing.sm),
-                            PostEngagementBar(
-                              view: widget.view,
-                              style: PostActionBarStyle.photoViewerPhone,
-                              layout: PostActionBarLayout.pills,
-                              iconSize: AppPhotoPanel.actionIcon,
-                            ),
+                            )
+                          else ...[
+                            _AuthorRow(post: post, phone: true),
+                            if (caption.isNotEmpty || alt.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: caption.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : _ClampedText(
+                                            text: post.text,
+                                            onTap: () => context.push(
+                                              AppRouter.postPath(post.postId),
+                                            ),
+                                          ),
+                                  ),
+                                  if (alt.isNotEmpty) ...[
+                                    const SizedBox(width: AppSpacing.sm),
+                                    _AltChip(
+                                      shown: altShown,
+                                      onPressed: () => setState(
+                                        () => _altShown = !_altShown,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                            if (widget.engagement) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              PostEngagementBar(
+                                view: widget.view,
+                                // The video viewer's look before the phone
+                                // panel: grey glyphs, the teal bookmark.
+                                style: PostActionBarStyle.photoViewer,
+                                layout: PostActionBarLayout.spread,
+                                iconSize: AppPhotoPanel.actionIcon,
+                              ),
+                            ],
                           ],
                         ],
                       ),
@@ -904,7 +974,7 @@ class PhotoMoreMenu extends StatelessWidget {
         (_MoreAction.save, 'Save photo', const DzIcon(DzIcons.download)),
       (_MoreAction.viewPost, 'View post', const Icon(Icons.open_in_new)),
     ];
-    final dark = appDarkTheme;
+    final dark = appViewerTheme;
     return Theme(
       // This menu only: the app's other menus keep their navy and border.
       data: dark.copyWith(

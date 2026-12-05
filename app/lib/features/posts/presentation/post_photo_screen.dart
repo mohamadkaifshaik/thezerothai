@@ -87,6 +87,10 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   /// Whether this device can save a photo to its gallery (read once).
   bool _canSave = false;
 
+  /// The post's media here is a video: its viewer shows and hides its
+  /// controls with [_chrome] but keeps the status bar (as X).
+  bool _video = false;
+
   /// Keeps the viewer's subtree (the loaded post, the pages, the zoom) when
   /// a window crosses the phone width and the status bar region comes or
   /// goes around it.
@@ -112,6 +116,7 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   /// Hidden controls take the status and navigation bars with them (they
   /// reappear on a swipe from the edge); shown controls bring them back.
   void _syncSystemUi() {
+    if (_video) return;
     _changedSystemUi = true;
     unawaited(
       SystemChrome.setEnabledSystemUIMode(
@@ -143,8 +148,11 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   @override
   Widget build(BuildContext context) {
     // The phone (X's phone app) draws Close as a round grey button with a
-    // back arrow.
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    // back arrow. The video viewer keeps its phone layout in landscape.
+    final size = MediaQuery.sizeOf(context);
+    final phone =
+        size.width < AppBreakpoints.mobile ||
+        (_video && videoViewerPhoneLayout(size));
     // A swipe to close dims the stage as the photo leaves (half at the
     // distance that closes it).
     final body = KeyedSubtree(
@@ -171,8 +179,16 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                     final discover =
                         isFeatureEnabled(context, kFeatureSearch) &&
                         isFeatureEnabled(context, kFeatureTrendingMedia);
+                    if (!_video) {
+                      _video = true;
+                      // The back button's phone look depends on it.
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() {});
+                      });
+                    }
                     return PostVideoViewer(
                       key: ValueKey((widget.postId, index, discover)),
+                      chrome: _chrome,
                       discoveryEnabled: discover,
                       view: view,
                       onClose: () => closePostPhoto(context, widget.postId),
@@ -201,7 +217,7 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                       alignment: AlignmentDirectional.topStart,
                       child: Padding(
                         padding: phone
-                            ? _kPhoneHeaderPadding
+                            ? kPhotoPhoneHeaderPadding
                             : const EdgeInsets.all(AppSpacing.sm),
                         child: _PhotoButton(
                           tooltip: 'Close media',
@@ -342,19 +358,6 @@ class _PhotoButton extends StatelessWidget {
     ),
   );
 }
-
-/// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
-/// box: the phone's padding takes it off so the circles land on X's edges
-/// (20 dp in, 10 dp down).
-const double _kTapInset =
-    (AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2;
-
-/// The phone's padding around Close and More options' 48 dp boxes, at the
-/// top corners of the safe area.
-const EdgeInsets _kPhoneHeaderPadding = EdgeInsets.symmetric(
-  horizontal: AppPostsLayout.photoHeaderPadH - _kTapInset,
-  vertical: AppPostsLayout.photoHeaderPadV - _kTapInset,
-);
 
 /// "2 / 3" in a pill at the top centre of the stage (tablet and desktop).
 class _PhotoCounter extends StatelessWidget {
@@ -535,7 +538,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   }
 
   /// A hold on the photo: the sheet, then what was chosen in it. [context]
-  /// is under `appDarkTheme`, so the sheet is dark.
+  /// is under `appViewerTheme`, so the sheet is the viewers' black.
   Future<void> _hold(
     BuildContext context,
     common.MediaRef item,
@@ -789,7 +792,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                 Align(
                   alignment: AlignmentDirectional.topEnd,
                   child: Padding(
-                    padding: _kPhoneHeaderPadding,
+                    padding: kPhotoPhoneHeaderPadding,
                     child: PhotoMoreMenu(
                       onViewPost: () => context.push(
                         AppRouter.postPath(widget.view.post.postId),
@@ -928,7 +931,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
         ? Hero(tag: postPhotoHeroTag(heroPostId, i), child: rawPicture)
         : rawPicture;
     // A phone (X) also has swipe up or down to close and the hold sheet.
-    // [sheetContext] is under `appDarkTheme` there, for the sheet.
+    // [sheetContext] is under `appViewerTheme` there, for the sheet.
     Widget photoPage(BuildContext sheetContext) {
       final options = phone ? _sheetFor(sheetContext, item) : null;
       final hold = options == null
@@ -987,7 +990,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
 
     return phone
         ? Theme(
-            data: appDarkTheme,
+            data: appViewerTheme,
             child: Builder(builder: photoPage),
           )
         : photoPage(context);

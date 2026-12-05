@@ -3,9 +3,9 @@
 /// up ([text]), the photo picker started ([photo]), the GIF picker started
 /// ([gif]), or the emoji entry ([emoji]).
 ///
-/// [emoji] cannot force the platform's emoji keyboard from Flutter, so it only
-/// focuses the field (the same as [text]); the keyboard's own emoji key is one
-/// tap away.
+/// [emoji] opens the phone reply page with the app's emoji panel in place of
+/// the keyboard (the photo editor's picker). The tablet and desktop dialogs
+/// have no panel: there it focuses the field, the same as [text].
 enum ReplyStart {
   text,
   photo,

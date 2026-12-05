@@ -34,9 +34,9 @@ pb.PostView _view(String text, {List<common.MediaRef> media = const []}) =>
       ),
     );
 
-/// A post with pictures keeps its text to two lines with "... Show more"
-/// inline at the end of the second; without media the 6-line clamp and the
-/// "Show more" row below stay.
+/// A post with media keeps its text to four lines with "... Show more"
+/// inline at the end of the fourth; without media the phone's 4-line clamp
+/// and the "Show more" row below stay.
 void main() {
   final long = List.generate(
     12,
@@ -71,15 +71,17 @@ void main() {
             .contains('… Show more'),
   );
 
-  /// The height of a body of exactly two lines at this width and scale.
-  Future<double> twoLines(
+  const fits = 'one\ntwo\nthree\nfour';
+
+  /// The height of a body of exactly four lines at this width and scale.
+  Future<double> fourLines(
     WidgetTester tester, {
     double width = 390,
     double textScale = 1,
   }) async {
     await pumpCard(
       tester,
-      _view('one\ntwo', media: [_image()]),
+      _view(fits, media: [_image()]),
       width: width,
       textScale: textScale,
     );
@@ -88,22 +90,24 @@ void main() {
           find.byWidgetPredicate(
             (w) =>
                 w is RichText &&
-                w.text.toPlainText(includeSemanticsLabels: false) == 'one\ntwo',
+                w.text.toPlainText(includeSemanticsLabels: false) == fits,
           ),
         )
         .height;
   }
 
-  testWidgets('long text with an image: two lines, inline Show more', (
+  test('four lines', () => expect(kPostMediaTextClampLines, 4));
+
+  testWidgets('long text with an image: four lines, inline Show more', (
     tester,
   ) async {
-    final two = await twoLines(tester);
+    final four = await fourLines(tester);
     await pumpCard(tester, _view(long, media: [_image()]));
 
     expect(inlineText(), findsOneWidget);
     // No separate row below the text.
     expect(find.text('Show more'), findsNothing);
-    expect(tester.getSize(inlineText()).height, closeTo(two, 0.01));
+    expect(tester.getSize(inlineText()).height, closeTo(four, 0.01));
     // The text before the control is a prefix of the post.
     final plain = tester
         .widget<RichText>(inlineText())
@@ -157,7 +161,7 @@ void main() {
   testWidgets('tapping the words "Show more" expands too', (tester) async {
     await pumpCard(tester, _view(long, media: [_image()]));
     final rect = tester.getRect(inlineText());
-    // The control sits at the end of the second (last) line.
+    // The control sits at the end of the fourth (last) line.
     await tester.tapAt(Offset(rect.right - 20, rect.bottom - 8));
     await tester.pump();
     expect(inlineText(), findsNothing);
@@ -178,7 +182,7 @@ void main() {
     final box = tester.getRect(
       find.byKey(const ValueKey('post-text-show-more')),
     );
-    // The part of the target below the second line still counts.
+    // The part of the target below the last line still counts.
     await tester.tapAt(Offset(box.center.dx, box.bottom - 2));
     await tester.pump();
     expect(inlineText(), findsNothing);
@@ -189,19 +193,19 @@ void main() {
     expect(inlineText(), findsOneWidget);
   });
 
-  testWidgets('text that fits in two lines has no control', (tester) async {
-    await pumpCard(tester, _view('one\ntwo', media: [_image()]));
+  testWidgets('text that fits in four lines has no control', (tester) async {
+    await pumpCard(tester, _view(fits, media: [_image()]));
     expect(inlineText(), findsNothing);
     expect(find.text('Show more'), findsNothing);
   });
 
-  testWidgets('three lines with an image get the control', (tester) async {
-    await pumpCard(tester, _view('one\ntwo\nthree', media: [_image()]));
+  testWidgets('five lines with an image get the control', (tester) async {
+    await pumpCard(tester, _view('$fits\nfive', media: [_image()]));
     expect(inlineText(), findsOneWidget);
   });
 
-  testWidgets('a large text scale still fits two lines', (tester) async {
-    final two = await twoLines(tester, width: 320, textScale: 2);
+  testWidgets('a large text scale still fits four lines', (tester) async {
+    final four = await fourLines(tester, width: 320, textScale: 2);
     await pumpCard(
       tester,
       _view(long, media: [_image()]),
@@ -209,7 +213,7 @@ void main() {
       textScale: 2,
     );
     expect(inlineText(), findsOneWidget);
-    expect(tester.getSize(inlineText()).height, closeTo(two, 0.01));
+    expect(tester.getSize(inlineText()).height, closeTo(four, 0.01));
   });
 
   testWidgets('without media the four-line phone clamp and row below stay', (

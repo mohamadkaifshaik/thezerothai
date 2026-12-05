@@ -32,9 +32,13 @@ class _ThreadBodyState extends State<_ThreadBody> {
       final focal = c.state.focal;
       return focal == null ? kReplyNotAllowedHint : replyNotAllowedHint(focal);
     });
+    final focalId = context.select(
+      (ThreadCubit c) => c.state.focal?.post.postId,
+    );
     final compact = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final composer = _ReplyComposer(
       focusNode: _replyFocus,
+      postId: focalId,
       blocked: replyBlocked,
       blockedHint: blockedHint,
       compact: compact,
@@ -234,6 +238,9 @@ class _ThreadListState extends State<_ThreadList> {
             ),
         ];
 
+        final dataSaver = context.select<DataUsageCubit?, bool>(
+          (cubit) => cubit?.state.dataSaver ?? false,
+        );
         return NotificationListener<ScrollNotification>(
           onNotification: (n) {
             // Only this list's own scrolling (not nested scrollables, e.g. a
@@ -250,6 +257,12 @@ class _ThreadListState extends State<_ThreadList> {
             onRefresh: cubit.refresh,
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
+              // Rows a screen below the fold are built already (as on Home),
+              // so a reply's photo or video starts loading before it scrolls
+              // in instead of popping in a second or two after it arrives.
+              scrollCacheExtent: dataSaver
+                  ? null
+                  : const ScrollCacheExtent.viewport(1),
               slivers: [
                 for (final widget in contextSlots)
                   SliverToBoxAdapter(child: widget),

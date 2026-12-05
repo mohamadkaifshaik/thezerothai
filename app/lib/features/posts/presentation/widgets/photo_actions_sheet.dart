@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/app_sheet.dart';
+import '../../../../shared/widgets/primitives/sheet_option_row.dart';
 
 /// What the photo viewer's hold sheet was asked to do.
 enum PhotoSheetAction { post, save, share }
@@ -12,9 +13,9 @@ enum PhotoSheetAction { post, save, share }
 /// and Share, each only where it is allowed. Returns the chosen action, or
 /// null when the sheet is dismissed.
 ///
-/// The sheet is dark: its surface and drag handle take the theme found at
-/// [context] (the viewer passes one under `appDarkTheme`), and its rows are
-/// drawn in `appDarkTheme` either way.
+/// The app's sheet and rows ([SheetOptionRow]) in the theme found at
+/// [context]: the viewer passes one under `appViewerTheme`, so the sheet is
+/// the viewers' black, as the video viewer's More sheet.
 Future<PhotoSheetAction?> showPhotoActionsSheet(
   BuildContext context, {
   required bool canPost,
@@ -26,32 +27,26 @@ Future<PhotoSheetAction?> showPhotoActionsSheet(
     if (canSave) (PhotoSheetAction.save, 'Save Photo', DzIcons.download),
     if (canShare) (PhotoSheetAction.share, 'Share', DzIcons.share),
   ];
-  return showModalBottomSheet<PhotoSheetAction>(
+  return showAppSheet<PhotoSheetAction>(
     context: context,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: appDarkTheme.bottomSheetTheme.backgroundColor,
-    builder: (sheetContext) => Theme(
-      data: appDarkTheme,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // X's rows: 56 dp apart, the icons further in.
-            for (final (action, label, icon) in rows)
-              ListTile(
-                minTileHeight: AppPhotoPanel.sheetRowHeight,
-                contentPadding: const EdgeInsetsDirectional.only(
-                  start: AppPhotoPanel.sheetIconInset,
-                  end: AppSpacing.md,
-                ),
-                leading: DzIcon(icon),
-                title: Text(label),
-                onTap: () => Navigator.of(sheetContext).pop(action),
-              ),
-          ],
-        ),
+    semanticLabel: 'Photo options',
+    material: const MaterialSheetOptions(
+      showDragHandle: true,
+      useSafeArea: true,
+    ),
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (action, label, icon) in rows)
+            SheetOptionRow(
+              leading: DzIcon(icon),
+              label: label,
+              onTap: () => Navigator.of(sheetContext).pop(action),
+            ),
+        ],
       ),
     ),
   );

@@ -64,6 +64,8 @@ void main() {
     removed = StreamController<String>.broadcast();
     addTearDown(removed.close);
     posts = MockPostsRepository();
+    // The phone reply bar's Photo button asks.
+    when(() => posts.subFeatureEnabled(any())).thenReturn(true);
     when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
     graphRepository = MockGraphRepository();
     onboardingBloc = MockOnboardingBloc();
@@ -851,6 +853,11 @@ void main() {
         (_) async => pb.GetThreadResponse(focal: postView(1, text: 'root')),
       );
       await open(tester);
+      // The phone bar shows Reply once there is text.
+      if (width < 600) {
+        await tester.enterText(find.byType(TextField), 'hi');
+        await tester.pump();
+      }
 
       final reply = tester.widget<AppPillButton>(
         find.widgetWithText(AppPillButton, 'Reply'),

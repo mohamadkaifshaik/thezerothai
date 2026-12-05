@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/shared/widgets/primitives/sheet_option_row.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -749,9 +750,8 @@ void main() {
       expect(find.byTooltip('Close media').hitTestable(), findsOneWidget);
     });
 
-    testWidgets("the sheet's rows are X's: 56 dp apart, icons further in", (
-      tester,
-    ) async {
+    testWidgets("the sheet's rows are the app's sheet rows: 56 dp apart, as "
+        "the video viewer's", (tester) async {
       await open(
         tester,
         view(),
@@ -760,17 +760,28 @@ void main() {
       );
       await hold(tester);
       Rect row(String label) => tester.getRect(
-        find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(SheetOptionRow),
+        ),
       );
       expect(row('Post Photo').height, 56);
       expect(row('Save Photo').top - row('Post Photo').top, 56);
       expect(row('Share').top - row('Save Photo').top, 56);
-      // The icon's 24 dp box starts 32 dp in, so its glyph lands about
-      // 35 dp in, as on X (16 dp further than the default 16 dp padding,
-      // whose glyph was measured at 19 dp on the device).
+      // The video viewer's inset: the icons 16 dp in.
       for (final icon in [DzIcons.compose, DzIcons.download, DzIcons.share]) {
-        expect(tester.getRect(findDz(icon)).left, 32);
+        expect(tester.getRect(findDz(icon)).left, 16);
       }
+      // The viewers' black sheet.
+      final sheet = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(sheet.color, AppPhotoPanel.menu);
     });
 
     testWidgets('a mixed post: Save and the hold sheet follow the item', (

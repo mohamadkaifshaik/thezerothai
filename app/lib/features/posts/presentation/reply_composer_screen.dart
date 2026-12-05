@@ -27,6 +27,7 @@ import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/character_counter.dart';
+import '../../../shared/widgets/primitives/emoji_panel.dart';
 import '../../media/data/gif_source.dart';
 import '../../media/data/image_picker_service.dart';
 import '../../media/data/media_repository.dart';
@@ -225,6 +226,16 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   /// The field's identity across the phone page and the dialogs, so a resize
   /// keeps its focus, caret and text.
   final _fieldKey = GlobalKey(debugLabel: 'reply-field');
+  final _focus = FocusNode(debugLabel: 'reply-field');
+
+  /// The phone page shows the emoji panel in place of the keyboard. Opened
+  /// by the photo viewer's Emoji button ([ReplyStart.emoji]) or the
+  /// toolbar's.
+  late bool _emoji = widget.start == ReplyStart.emoji;
+
+  /// Where emoji go while the panel is open: the field is unfocused then,
+  /// so its selection is kept here.
+  TextSelection _emojiAt = const TextSelection.collapsed(offset: -1);
 
   @override
   void initState() {
@@ -251,7 +262,36 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  /// The panel replaces the keyboard: the field gives up focus (which closes
+  /// the keyboard) and its caret is remembered for the emoji. Closing it
+  /// puts the caret back and brings the keyboard back.
+  void _toggleEmoji() {
+    if (_emoji) {
+      setState(() => _emoji = false);
+      if (_emojiAt.isValid) _text.selection = _emojiAt;
+      _focus.requestFocus();
+    } else {
+      _emojiAt = _text.selection;
+      _focus.unfocus();
+      setState(() => _emoji = true);
+    }
+  }
+
+  /// A tap on the field brings the keyboard back in place of the panel.
+  void _fieldTapped() {
+    if (_emoji) setState(() => _emoji = false);
+  }
+
+  /// Puts [emoji] at the remembered caret. Set from code, so the composer
+  /// is told the text changed (the field's onChanged does not fire).
+  void _insertEmoji(String emoji) {
+    _text.value = insertEmoji(_text.value, _emojiAt, emoji);
+    _emojiAt = _text.selection;
+    context.read<ComposerCubit>().textChanged(_text.text);
   }
 
   /// Leaves after this frame (so [PopScope] lets it), closing first any
@@ -307,6 +347,31 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     _leaveOnce();
   }
 
+  /// A GIF or image from the keyboard (Gboard's GIF tab, a sticker) joins
+  /// the reply's attachments like a picked one, as in New Post: the reply's
+  /// rules, the same limits, the same refusals. None for a text-only reply
+  /// (no attachments) or a blocked one.
+  ContentInsertionConfiguration? _keyboardContent(
+    BuildContext context, {
+    required bool blocked,
+  }) {
+    if (!widget.tools || blocked) return null;
+    return ContentInsertionConfiguration(
+      allowedMimeTypes: AttachmentsCubit.insertableMimeTypes,
+      onContentInserted: (content) {
+        final data = content.data;
+        if (data == null) return;
+        unawaited(
+          context.read<AttachmentsCubit>().insertContent(
+            mimeType: content.mimeType,
+            bytes: data,
+            rules: context.read<ComposerCubit>().rules,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final repliesOn = isFeatureEnabled(context, kPostsSubFeatureReplies);
@@ -315,6 +380,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     );
     final gutter = postCardGutterOf(context);
     final blocked = !repliesOn || replyKnownNotAllowed(widget.parent);
+    final keyboardContent = _keyboardContent(context, blocked: blocked);
     // ReplyComposer mocks: full screen (phones, a cold start) puts Reply in
     // the header; the tablet and desktop dialogs put it in the footer, by
     // the counter. Only the chrome around the body changes, so the field
@@ -360,11 +426,18 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           child: PopScope(
             canPop:
                 _leaving ||
-                (!state.isSubmitting &&
+                (!(mobile && _emoji) &&
+                    !state.isSubmitting &&
                     state.draft.text.isEmpty &&
                     !state.hasAttachments),
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _close();
+              if (didPop) return;
+              // Back closes the emoji panel first, as it would the keyboard.
+              if (mobile && _emoji) {
+                setState(() => _emoji = false);
+              } else {
+                _close();
+              }
             },
             child: Semantics(
               // Full screen nothing else names the route (the dialogs are
@@ -383,14 +456,20 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                           state: state,
                           text: _text,
                           fieldKey: _fieldKey,
+                          focus: _focus,
                           blocked: blocked,
                           repliesOn: repliesOn,
                           tools: widget.tools,
+                          keyboardContent: keyboardContent,
+                          emojiOpen: _emoji,
                           onClose: _close,
                           onSend: !blocked && state.canSubmit
                               ? cubit.submit
                               : null,
                           onChanged: cubit.textChanged,
+                          onFieldTap: _fieldTapped,
+                          onToggleEmoji: _toggleEmoji,
+                          onEmoji: _insertEmoji,
                         ),
                       ),
                     )
@@ -477,6 +556,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                             child: TextField(
                                               key: _fieldKey,
                                               controller: _text,
+                                              focusNode: _focus,
                                               autofocus: !blocked,
                                               enabled:
                                                   !blocked &&
@@ -510,6 +590,8 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                                     InputBorder.none,
                                               ),
                                               onChanged: cubit.textChanged,
+                                              contentInsertionConfiguration:
+                                                  keyboardContent,
                                             ),
                                           ),
                                         ],

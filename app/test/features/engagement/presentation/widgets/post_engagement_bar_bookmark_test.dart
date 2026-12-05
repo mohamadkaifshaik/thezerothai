@@ -544,9 +544,12 @@ void main() {
     });
   }
 
-  testWidgets('light theme: the filled icon is the accent', (tester) async {
+  testWidgets("light theme: the filled icon is the viewers' teal", (
+    tester,
+  ) async {
     await pump(tester, _view(), serverState: true, theme: appLightTheme);
-    expect(tester.widget<DzIcon>(filled()).color, AppPalette.tealText);
+    // The same teal in both themes, as in the photo and video viewers.
+    expect(tester.widget<DzIcon>(filled()).color, AppEngagement.bookmarked);
   });
 
   // ---------------------------------------------------------------------
@@ -604,7 +607,7 @@ void main() {
               );
               expect(
                 tester.widget<DzIcon>(filled()).color,
-                dark ? AppPalette.tealElectric : AppPalette.tealText,
+                AppEngagement.bookmarked,
               );
               handle.dispose();
             },

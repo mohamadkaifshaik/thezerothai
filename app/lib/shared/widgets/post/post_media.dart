@@ -498,7 +498,12 @@ class _MediaStrip extends StatefulWidget {
 
 class _MediaStripState extends State<_MediaStrip> {
   int _page = 0;
-  final ScrollController _scroll = ScrollController();
+
+  /// Always opens on the first image. A kept offset would be stored under
+  /// the feed's own PageStorage slot (the row has no key of its own), so a
+  /// row built after the feed scrolled read the feed's offset and opened on
+  /// its last image.
+  final ScrollController _scroll = ScrollController(keepScrollOffset: false);
 
   @override
   void dispose() {
@@ -1151,17 +1156,22 @@ class PostMediaPreview extends StatelessWidget {
           );
           return SizedBox(
             height: height,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.zero,
-              itemCount: count,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: AppSize.postMediaRowGap),
-              itemBuilder: (context, i) => _tile(
-                items[i],
-                PostMedia.tileSize(items[i], height: height),
-                AppRadius.postMediaTile,
-                colors,
+            // A bucket of its own: the row opens on its first tile instead
+            // of reading an offset the feed stored (see [_MediaStripState]).
+            child: PageStorage(
+              bucket: PageStorageBucket(),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
+                itemCount: count,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSize.postMediaRowGap),
+                itemBuilder: (context, i) => _tile(
+                  items[i],
+                  PostMedia.tileSize(items[i], height: height),
+                  AppRadius.postMediaTile,
+                  colors,
+                ),
               ),
             ),
           );

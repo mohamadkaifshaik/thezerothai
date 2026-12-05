@@ -3,7 +3,8 @@ part of 'reply_composer_screen.dart';
 // The phone reply page (screen 42): a 60 dp header with the Reply pill, the
 // post being answered joined to the viewer's avatar by a rail, a borderless
 // field with an inline photo preview, a toolbar under a hairline (photo, GIF,
-// the counter) and a "Discard reply?" bottom sheet. Phone only (< 600 dp);
+// emoji, the counter), the emoji panel in place of the keyboard and a
+// "Discard reply?" bottom sheet. Phone only (< 600 dp);
 // the tablet and desktop dialogs keep the editor in `reply_composer_screen`.
 
 /// Whether the reply composer draws the phone page: full screen under 600 dp.
@@ -94,19 +95,26 @@ class _ReplyDiscardSheet extends StatelessWidget {
   }
 }
 
-/// The phone page: header, scrolling body and toolbar.
+/// The phone page: header, scrolling body, toolbar and, while [emojiOpen],
+/// the emoji panel under the toolbar in place of the keyboard.
 class _ReplyPhonePage extends StatelessWidget {
   const _ReplyPhonePage({
     required this.parent,
     required this.state,
     required this.text,
     required this.fieldKey,
+    required this.focus,
     required this.blocked,
     required this.repliesOn,
     required this.tools,
+    this.keyboardContent,
+    required this.emojiOpen,
     required this.onClose,
     required this.onSend,
     required this.onChanged,
+    required this.onFieldTap,
+    required this.onToggleEmoji,
+    required this.onEmoji,
   });
 
   final pb.PostView parent;
@@ -116,15 +124,27 @@ class _ReplyPhonePage extends StatelessWidget {
   final bool blocked;
   final bool repliesOn;
   final bool tools;
+
+  /// What the keyboard may insert (Gboard's GIFs, stickers); null takes
+  /// none.
+  final ContentInsertionConfiguration? keyboardContent;
   final VoidCallback? onClose;
   final VoidCallback? onSend;
   final ValueChanged<String> onChanged;
+  final FocusNode focus;
+
+  /// The emoji panel shows (the field gave up focus, so no keyboard).
+  final bool emojiOpen;
+  final VoidCallback onFieldTap;
+  final VoidCallback onToggleEmoji;
+  final ValueChanged<String> onEmoji;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final viewer = viewerAuthorSnapshot(
       context.read<OnboardingBloc>().state.profile,
     );
@@ -168,7 +188,10 @@ class _ReplyPhonePage extends StatelessWidget {
                           TextField(
                             key: fieldKey,
                             controller: text,
-                            autofocus: !blocked,
+                            focusNode: focus,
+                            // Opened on the emoji panel: no keyboard over it.
+                            autofocus: !blocked && !emojiOpen,
+                            onTap: onFieldTap,
                             enabled: !blocked && !state.isSubmitting,
                             minLines: 5,
                             maxLines: null,
@@ -203,6 +226,7 @@ class _ReplyPhonePage extends StatelessWidget {
                               disabledBorder: InputBorder.none,
                             ),
                             onChanged: onChanged,
+                            contentInsertionConfiguration: keyboardContent,
                           ),
                           if (tools)
                             const Padding(
@@ -234,9 +258,41 @@ class _ReplyPhonePage extends StatelessWidget {
           tools: tools && !blocked
               ? _ReplyTools(submitting: state.isSubmitting, phone: true)
               : null,
+          emoji: blocked
+              ? null
+              : IconButton(
+                  tooltip: emojiOpen ? 'Show keyboard' : 'Add emoji',
+                  isSelected: emojiOpen,
+                  onPressed: state.isSubmitting ? null : onToggleEmoji,
+                  icon: Icon(
+                    emojiOpen
+                        ? Icons.keyboard_outlined
+                        : Icons.emoji_emotions_outlined,
+                  ),
+                ),
           problem: state.draft.problem,
           draft: state.draft,
         ),
+        if (emojiOpen && !blocked)
+          SizedBox(
+            key: const ValueKey('reply-emoji-panel'),
+            height: EmojiPanel.defaultHeight,
+            // Taps on the panel are not taps outside the field.
+            child: TextFieldTapRegion(
+              child: EmojiPanel(
+                onSelected: onEmoji,
+                colors: EmojiPanelColors(
+                  background: light
+                      ? AppPalette.pearl
+                      : theme.colorScheme.surface,
+                  accent: accent,
+                  icon: theme.colorScheme.onSurfaceVariant,
+                  skinTone: theme.colorScheme.surfaceContainerHigh,
+                  skinToneIndicator: theme.colorScheme.outline,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -492,17 +548,21 @@ class _ReplyTargetPost extends StatelessWidget {
   }
 }
 
-/// Under a hairline: photo and GIF (teal, 44 dp targets), the draft problem
-/// and the counter at the end.
+/// Under a hairline: photo, GIF and emoji (teal, 44 dp targets), the draft
+/// problem and the counter at the end.
 class _ReplyPhoneToolbar extends StatelessWidget {
   const _ReplyPhoneToolbar({
     super.key,
     required this.problem,
     required this.draft,
     this.tools,
+    this.emoji,
   });
 
   final Widget? tools;
+
+  /// The emoji panel's toggle, after [tools].
+  final Widget? emoji;
   final PostDraftProblem? problem;
   final PostDraft draft;
 
@@ -527,7 +587,7 @@ class _ReplyPhoneToolbar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppReplyPage.toolTarget),
           child: Row(
             children: [
-              if (tools case final tools?)
+              if (tools != null || emoji != null)
                 IconButtonTheme(
                   data: IconButtonThemeData(
                     style: IconButton.styleFrom(
@@ -537,7 +597,10 @@ class _ReplyPhoneToolbar extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
-                  child: tools,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [?tools, ?emoji],
+                  ),
                 ),
               if (problem == PostDraftProblem.tooManyLines ||
                   problem == PostDraftProblem.forbiddenCharacter ||

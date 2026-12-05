@@ -35,11 +35,12 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.navBarUnselected,
   });
 
-  /// Like heart and liked state: the danger red of the theme (text-safe on
-  /// every surface step, because it also tints the count).
+  /// Like heart and liked state: X's pink in both themes, as in the viewers
+  /// ([AppEngagement.liked]).
   final Color like;
 
-  /// Repost icon and reposted state (teal; the label also changes).
+  /// Repost icon and reposted state: X's green in both themes
+  /// ([AppEngagement.reposted]).
   final Color repost;
 
   /// Live broadcast indicator (danger family).
@@ -108,8 +109,8 @@ class AppColors extends ThemeExtension<AppColors> {
   static const mediaDisclosureBackground = Color(0xb3000000);
 
   static const AppColors dark = AppColors(
-    like: AppPalette.dangerOnDark,
-    repost: AppPalette.tealElectric,
+    like: AppEngagement.liked,
+    repost: AppEngagement.reposted,
     live: AppPalette.dangerOnDark,
     recommendation: AppPalette.tealElectric,
     positive: AppPalette.tealElectric,
@@ -136,8 +137,8 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static const AppColors light = AppColors(
-    like: AppPalette.danger,
-    repost: AppPalette.tealText,
+    like: AppEngagement.liked,
+    repost: AppEngagement.reposted,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
     positive: AppPalette.tealText,

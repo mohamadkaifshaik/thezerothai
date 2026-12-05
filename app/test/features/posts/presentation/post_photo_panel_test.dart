@@ -919,43 +919,30 @@ void main() {
     });
 
     group('actions', () {
-      testWidgets('the action row is X\'s pills with counts', (tester) async {
+      testWidgets('the action row is plain icons spread across, with counts '
+          '(no grey pills)', (tester) async {
         await openPhone(tester, view());
         final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
-        expect(bar.layout, PostActionBarLayout.pills);
+        expect(bar.layout, PostActionBarLayout.spread);
         expect(bar.showCounts, isTrue);
-        expect(bar.style, PostActionBarStyle.photoViewerPhone);
+        expect(bar.style, PostActionBarStyle.photoViewer);
+        final grey = tester
+            .widgetList<Material>(
+              find.descendant(
+                of: find.byType(PostActionBar),
+                matching: find.byType(Material),
+              ),
+            )
+            .where((m) => m.color == AppPhotoPanel.pill);
+        expect(grey, isEmpty);
       });
 
-      testWidgets('the outer rings of the row\'s first and last controls '
-          'take taps', (tester) async {
+      testWidgets('Share opens the share sheet', (tester) async {
         const links = ShareLinks(origin: 'https://example.test');
-        Future<void> openRow() =>
-            open(tester, view(), size: _phone, shareLinks: links);
-        await openRow();
-        final share = tester.getCenter(inRow(Icons.ios_share));
-        // 3.5 dp past the circle's edge: in the panel's side padding,
-        // outside the row and its scroll view.
-        expect(share.dx + 23.5, greaterThan(_phone.width - AppSpacing.md));
-        await tester.tapAt(share.translate(23.5, 0));
+        await open(tester, view(), size: _phone, shareLinks: links);
+        await tester.tap(inRow(Icons.ios_share));
         await settle(tester);
         expect(find.text('Share post'), findsOneWidget);
-
-        // The reply pill is wider than 48 dp, so 23.5 dp from its centre is
-        // on the pill itself (it has no side ring of its own).
-        await openRow();
-        final reply = find
-            .ancestor(
-              of: inRow(Icons.chat_bubble_outline),
-              matching: find.byType(Material),
-            )
-            .first;
-        await tester.tapAt(tester.getCenter(reply).translate(-23.5, 0));
-        await settle(tester);
-        expect(
-          find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
-          findsOneWidget,
-        );
       });
 
       testWidgets('liked is the viewer\'s filled like colour', (tester) async {
@@ -996,7 +983,7 @@ void main() {
         expect(find.byTooltip('Add emoji'), findsOneWidget);
         expect(find.byTooltip('Expand reply'), findsOneWidget);
         expect(find.byTooltip('Add GIF'), findsNothing);
-        // In that order, white.
+        // In that order, teal.
         double x(String tooltip) =>
             tester.getCenter(find.byTooltip(tooltip)).dx;
         expect(x('Add photo'), lessThan(x('Add emoji')));
@@ -1008,7 +995,7 @@ void main() {
         ]) {
           expect(
             tester.widget<Icon>(find.byIcon(icon)).color,
-            AppColors.onPhotoBackground,
+            AppPhotoPanel.accent,
           );
         }
         final box = tester
@@ -1084,7 +1071,7 @@ void main() {
       });
     });
 
-    testWidgets('a pill scrolled under the padding takes no tap', (
+    testWidgets('an action scrolled under the padding takes no tap', (
       tester,
     ) async {
       // A long alt text opened: the panel scrolls well past its cap.
@@ -1109,17 +1096,17 @@ void main() {
             )
             .first,
       );
-      // Only the reply bar comes after the pills, so they can never be
+      // Only the reply bar comes after the actions, so they can never be
       // scrolled up under the 24 dp top padding; they do pass under the
       // 8 dp bottom padding (here at scroll 0 they are far below it).
       final bottom = tester.getBottomLeft(find.byType(PhotoBottomPanel)).dy;
       final pill = find
           .ancestor(
             of: inRow(Icons.chat_bubble_outline),
-            matching: find.byType(Material),
+            matching: find.byType(InkResponse),
           )
           .first;
-      // Bring the reply pill's centre into the bottom padding.
+      // Bring the reply action's centre into the bottom padding.
       final at = bottom - AppSpacing.sm / 2;
       final delta = tester.getCenter(pill).dy - at;
       expect(delta, greaterThan(0));

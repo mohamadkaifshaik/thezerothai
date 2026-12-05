@@ -16,6 +16,10 @@ abstract final class EditorColors {
   /// The panels over the photo (Enhance's card, the filter strip).
   static const card = AppPhotoEditor.card;
 
+  /// The editors' sheets (More, Content settings): the viewers' black, as
+  /// every sheet in the photo and video viewers.
+  static const sheet = AppPhotoPanel.menu;
+
   /// X's blue: the selected font chip and a dragged item's outline.
   static const accent = AppPhotoEditor.accent;
 }

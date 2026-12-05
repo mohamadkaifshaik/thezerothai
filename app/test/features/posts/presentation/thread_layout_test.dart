@@ -62,6 +62,8 @@ void main() {
     removed = StreamController<String>.broadcast();
     addTearDown(removed.close);
     posts = MockPostsRepository();
+    // The phone reply bar's Photo button asks.
+    when(() => posts.subFeatureEnabled(any())).thenReturn(true);
     when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
     graphRepository = _MockGraphRepository();
     onboardingBloc = _MockOnboardingBloc();
@@ -114,8 +116,13 @@ void main() {
         ),
         GoRoute(
           path: '/compose/reply/:id',
-          builder: (context, state) =>
-              Scaffold(body: Text('reply page ${state.pathParameters['id']}')),
+          // The picker it opens with, for the reply bar's buttons.
+          builder: (context, state) => Scaffold(
+            body: Text(
+              'reply page ${state.pathParameters['id']} '
+              '${state.uri.queryParameters['start'] ?? 'text'}',
+            ),
+          ),
         ),
       ],
     );
@@ -200,15 +207,32 @@ void main() {
               expect(find.text('second reply'), findsOneWidget);
               expect(find.text('Post your reply'), findsOneWidget);
               expect(tester.takeException(), isNull);
-              expect(
-                tester.getSize(find.byType(AppPillButton)).height,
-                greaterThanOrEqualTo(48),
-              );
+              // Phones: the bar's buttons (Reply comes with text); wider,
+              // Reply.
+              final control = size.width < 600
+                  ? find.byTooltip('Add emoji')
+                  : find.byType(AppPillButton);
+              expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
             },
           );
         }
       }
     }
+
+    testWidgets('replies are built a screen ahead, so their media is loading '
+        'before it scrolls in', (tester) async {
+      stubThread(
+        () async => pb.GetThreadResponse(
+          focal: postView(1, text: 'root'),
+          replies: [_reply(2, text: 'a reply')],
+        ),
+      );
+      await open(tester);
+      final list = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView).first,
+      );
+      expect(list.scrollCacheExtent, const ScrollCacheExtent.viewport(1));
+    });
 
     testWidgets('the phone Replies heading sits above the reply list', (
       tester,
@@ -237,7 +261,11 @@ void main() {
               replies: [_reply(2, text: 'a reply')],
             ),
           );
-          await open(tester, size: Size(width, 844));
+          await open(
+            tester,
+            size: Size(width, 844),
+            features: const {'posts', 'replies', 'media'},
+          );
 
           final entry = tester.getTopLeft(find.text('Post your reply')).dy;
           expect(entry, greaterThan(tester.getTopLeft(find.text('root')).dy));
@@ -252,22 +280,38 @@ void main() {
             ),
             findsNothing,
           );
-          // The design's row: a 36 dp avatar and the compact Reply.
+          // The photo viewer's bar: a rounded box with the 32 dp avatar,
+          // the field, then Photo, Emoji and Expand.
+          final bar = find.byKey(const ValueKey('thread-reply-bar'));
+          expect(
+            tester.getSize(bar).height,
+            greaterThanOrEqualTo(AppPhotoPanel.replyBarHeight),
+          );
           final avatar = find.descendant(
-            of: find
-                .ancestor(
-                  of: find.text('Post your reply'),
-                  matching: find.byType(Row),
-                )
-                .first,
+            of: bar,
             matching: find.byType(AppAvatar),
           );
-          expect(tester.getSize(avatar), const Size.square(36));
+          expect(tester.getSize(avatar), const Size.square(32));
+          final field = tester.getRect(find.byType(TextField));
+          final photo = tester.getRect(find.byTooltip('Add photo'));
+          final emoji = tester.getRect(find.byTooltip('Add emoji'));
+          final expand = tester.getRect(find.byTooltip('Expand reply'));
+          expect(photo.left, greaterThanOrEqualTo(field.right));
+          expect(emoji.left, greaterThanOrEqualTo(photo.right));
+          expect(expand.left, greaterThanOrEqualTo(emoji.right));
+          expect(find.byType(AppPillButton), findsNothing);
+
+          // Typing: they give way to the length ring and the compact Reply.
+          await tester.enterText(find.byType(TextField), 'hello');
+          await tester.pump();
+          expect(find.byTooltip('Expand reply'), findsNothing);
           expect(replyButton(tester).compact, isTrue);
           final ring = tester.getRect(find.byType(CharacterCounter));
-          final field = tester.getRect(find.byType(TextField));
           final reply = tester.getRect(find.byType(AppPillButton));
-          expect(ring.left, greaterThan(field.right));
+          expect(
+            ring.left,
+            greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).right),
+          );
           expect(ring.right, lessThan(reply.left));
           expect(ring.center.dy, closeTo(reply.center.dy, 0.01));
           expect(tester.takeException(), isNull);
@@ -373,7 +417,7 @@ void main() {
 
         if (size.width < AppBreakpoints.mobile) {
           await tester.pumpAndSettle();
-          expect(find.text('reply page ${postId(1)}'), findsOneWidget);
+          expect(find.text('reply page ${postId(1)} text'), findsOneWidget);
           return;
         }
         final field = tester.widget<TextField>(
@@ -556,10 +600,62 @@ void main() {
       );
     });
 
-    testWidgets('disabled while empty, enabled with text', (tester) async {
+    for (final (button, start) in const [
+      ('Add photo', 'photo'),
+      ('Add emoji', 'emoji'),
+      ('Expand reply', 'text'),
+    ]) {
+      testWidgets("phones: the bar's $button opens the reply page ($start)", (
+        tester,
+      ) async {
+        await open(tester, features: const {'posts', 'replies', 'media'});
+        await tester.tap(find.byTooltip(button));
+        await tester.pumpAndSettle();
+        expect(find.text('reply page ${postId(1)} $start'), findsOneWidget);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('phones: the bar follows the ${brightness.name} theme, not '
+          "the viewer's black", (tester) async {
+        await open(tester, brightness: brightness);
+        final bar = find.byKey(const ValueKey('thread-reply-bar'));
+        final decoration =
+            tester.widget<DecoratedBox>(bar).decoration as BoxDecoration;
+        final scheme = Theme.of(tester.element(bar)).colorScheme;
+        expect(scheme.brightness, brightness);
+        expect(
+          decoration.color,
+          brightness == Brightness.light
+              ? AppPalette.white
+              : scheme.surfaceContainerHigh,
+        );
+        expect(decoration.color, isNot(AppPhotoPanel.replyBar));
+        expect(
+          (decoration.border! as Border).top.color,
+          brightness == Brightness.light
+              ? AppPostDetail.controlBorderLight
+              : scheme.outline,
+        );
+      });
+    }
+
+    testWidgets("phones: the empty bar is the viewer's 55 dp, its hint on one "
+        'line', (tester) async {
+      await open(tester, features: const {'posts', 'replies', 'media'});
+      final bar = find.byKey(const ValueKey('thread-reply-bar'));
+      expect(tester.getSize(bar).height, AppPhotoPanel.replyBarHeight);
+      final hint = tester.getSize(find.text('Post your reply')).height;
+      final line = tester.getSize(find.byType(EditableText)).height;
+      expect(hint, line);
+    });
+
+    testWidgets('phones: no Reply while empty (the bar offers Photo, Emoji '
+        'and Expand), an enabled one with text', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(tester);
-      expect(replyButton(tester).onPressed, isNull);
+      expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
+      expect(find.byTooltip('Expand reply'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'my reply');
       await tester.pump();
@@ -572,7 +668,7 @@ void main() {
       semantics.dispose();
     });
 
-    for (final (width, avatar) in const [(599.0, 36.0), (600.0, 48.0)]) {
+    for (final (width, avatar) in const [(599.0, 32.0), (600.0, 48.0)]) {
       testWidgets('at ${width.toInt()}dp the entry has a '
           '${avatar.toInt()} dp avatar column', (tester) async {
         await open(tester, size: Size(width, 844));
@@ -592,6 +688,11 @@ void main() {
             .first;
         final lead = find.descendant(of: row, matching: find.byType(AppAvatar));
         expect(tester.getSize(lead).width, lessThanOrEqualTo(avatar));
+        // Phones show Reply once there is text.
+        if (width < AppBreakpoints.mobile) {
+          await tester.enterText(find.byType(TextField), 'hi');
+          await tester.pump();
+        }
         expect(replyButton(tester).compact, isTrue);
       });
     }
@@ -729,17 +830,21 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(replyButton(tester).busy, isFalse);
+      // Sent: the field is empty, so the bar's buttons are back.
+      expect(find.widgetWithText(AppPillButton, 'Reply'), findsNothing);
+      expect(find.byTooltip('Expand reply'), findsOneWidget);
       handle.dispose();
     });
 
     testWidgets('Reply is a button for assistive tech, once', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
+      await tester.enterText(find.byType(TextField), 'my reply');
+      await tester.pump();
       expect(find.bySemanticsLabel('Reply'), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(AppPillButton)),
-        isSemantics(label: 'Reply', isButton: true, isEnabled: false),
+        isSemantics(label: 'Reply', isButton: true, isEnabled: true),
       );
       handle.dispose();
     });

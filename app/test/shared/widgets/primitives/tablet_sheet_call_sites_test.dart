@@ -201,7 +201,8 @@ void main() {
             final trigger = tester.getRect(find.byKey(kTabletTriggerKey));
             final marker = tester.getRect(find.text(site.marker));
             expect(marker.top, greaterThan(trigger.bottom));
-            expect(marker.top, lessThan(trigger.bottom + 80));
+            // Within the first rows (56 dp each, the app's sheet row).
+            expect(marker.top, lessThan(trigger.bottom + 88));
           }
         });
       }

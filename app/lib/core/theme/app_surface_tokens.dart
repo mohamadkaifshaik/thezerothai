@@ -24,19 +24,24 @@ abstract final class AppPickerLayout {
   static const double rowGap = 12;
 }
 
-/// The photo viewer's bottom panel, as X's phone app draws it over black
-/// (measured on x.com): muted grey for idle icons and counts, X's pink and
-/// green for liked and reposted, and the app's teal for bookmarked (X's blue
-/// in the phone viewer's pills, [bookmarkedPhone]).
-abstract final class AppPhotoPanel {
-  static const Color muted = Color(0xFF71767B);
+/// A post's active actions everywhere: feed cards, the post page, replies
+/// and both viewers. X's pink and green, which X keeps in both its light and
+/// dark themes (sampled in the X app on the device, on white and on black);
+/// bookmarked is the app's teal.
+abstract final class AppEngagement {
   static const Color liked = Color(0xFFF91880);
   static const Color reposted = Color(0xFF00BA7C);
   static const Color bookmarked = AppPalette.tealElectric;
+}
 
-  /// X's blue for a saved bookmark in the phone viewer's pills (sampled on
-  /// the device).
-  static const Color bookmarkedPhone = Color(0xFF1D9BF0);
+/// The photo viewer's bottom panel, as X's phone app draws it over black
+/// (measured on x.com): muted grey for idle icons and counts, and the
+/// [AppEngagement] colours for liked, reposted and bookmarked.
+abstract final class AppPhotoPanel {
+  static const Color muted = Color(0xFF71767B);
+  static const Color liked = AppEngagement.liked;
+  static const Color reposted = AppEngagement.reposted;
+  static const Color bookmarked = AppEngagement.bookmarked;
 
   /// The phone viewer's ⋮ menu: X's near-black surface, no border (sampled
   /// on the device).
@@ -69,6 +74,10 @@ abstract final class AppPhotoPanel {
   /// link colour of the feeds) is the one that reads on it.
   static const Color accent = AppPalette.tealElectric;
 
+  /// The actions' width beside the author and caption on a landscape phone
+  /// (the video viewer's full screen).
+  static const double sideActionsWidth = 340;
+
   /// The verified badge keeps its own blue (not an accent).
   static const Color verified = Color(0xFF1D9BF0);
 
@@ -81,6 +90,43 @@ abstract final class AppPhotoPanel {
 
   /// The phone viewer's action pills and circles (X): 40 dp tall.
   static const double pillHeight = 40.0;
+}
+
+/// The phone video viewer (X's, sampled on a Redmi K20 Pro): the scrubber
+/// over the fixed control row, the row's glyphs and the time.
+abstract final class AppVideoViewer {
+  /// The scrubber: played, buffered and the rest of the track.
+  static const Color scrubPlayed = Color(0xFFEFF3F4);
+  static const Color scrubBuffered = Color(0xFF646464);
+  static const Color scrubTrack = Color(0xFF3D3D3D);
+
+  /// The control row's glyphs and the time label.
+  static const Color control = Color(0xFFD9D9D9);
+  static const Color time = Color(0xFF999999);
+
+  /// The scrubber's drawn height at rest (X: 8 px, square ends) and while
+  /// dragged (a rounded pill); its touch band is a tap target tall.
+  static const double scrubHeight = 3;
+  static const double scrubHeightActive = 12;
+
+  /// The control row: its height above the system inset, its glyphs, and
+  /// the room each control takes (48 dp apart).
+  static const double rowHeight = 44;
+  static const double controlIcon = 22;
+  static const double timeSize = 15;
+
+  /// The big "0:46 / 1:54" over the stage while the scrubber is dragged.
+  static const double scrubReadoutSize = 26;
+
+  /// The playback speeds the speed button steps through, and the one a long
+  /// press holds.
+  static const List<double> speeds = [1, 1.25, 1.5, 2];
+  static const double holdSpeed = 2;
+
+  /// The mini-player: its drop shadow, and the wash over the clip while its
+  /// controls show.
+  static const Color dockShadow = Color(0x66000000);
+  static const Color dockScrim = Color(0x59000000);
 }
 
 /// The photo editor's colours (sampled from X): dark chrome over the photo

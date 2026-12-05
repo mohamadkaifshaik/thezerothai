@@ -204,6 +204,7 @@ bool threadShowsPost(ThreadState state, String postId) {
 class _ReplyComposer extends StatefulWidget {
   const _ReplyComposer({
     required this.focusNode,
+    this.postId,
     this.blocked = false,
     this.blockedHint = kReplyNotAllowedHint,
     this.compact = false,
@@ -218,9 +219,17 @@ class _ReplyComposer extends StatefulWidget {
   /// Focused by Reply on the open post.
   final FocusNode focusNode;
 
-  /// The phone row (below 600 dp): a 36 dp avatar, the 15 sp prompt and the
-  /// compact Reply, at the design's 12 / 20 padding. Wider keeps the 48 dp
-  /// avatar column and the 20 sp prompt.
+  /// The open post: the phone bar's Photo, Emoji and Expand open the reply
+  /// page for it.
+  final String? postId;
+
+  /// Phones (below 600 dp): the photo viewer's "Post your reply" bar in the
+  /// app's theme. A rounded box at least [AppPhotoPanel.replyBarHeight] tall
+  /// with a hairline outline, holding the viewer's 32 dp avatar and the field
+  /// (typed in place), then Photo (with `media`), Emoji and Expand, which
+  /// open the reply page with their picker ([ReplyStart]). Once there is
+  /// text they give way to the length ring and Reply. Wider keeps the 48 dp
+  /// avatar column, the 20 sp prompt and Reply.
   final bool compact;
 
   @override
@@ -264,11 +273,6 @@ class _ReplyComposerState extends State<_ReplyComposer> {
         final textStyle = compact
             ? AppTextStyles.dzBody(theme)
             : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400);
-        final border = OutlineInputBorder(
-          borderRadius: BorderRadius.circular(22),
-          borderSide: BorderSide(color: AppPostDetail.controlBorder(context)),
-        );
-        final light = theme.brightness == Brightness.light;
         final field = TextField(
           controller: _controller,
           focusNode: widget.focusNode,
@@ -288,66 +292,130 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             hintStyle: textStyle?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            filled: compact,
-            fillColor: compact && light
-                ? AppPalette.white
-                : theme.colorScheme.surface,
-            constraints: compact ? const BoxConstraints(minHeight: 44) : null,
             isDense: compact,
+            // Phones: the bar is the box (no field fill of its own), and the
+            // hint keeps to one line as the viewer's does: wrapped beside
+            // the three buttons it made the empty bar taller than 55 dp.
+            filled: compact ? false : null,
+            floatingLabelBehavior: compact ? FloatingLabelBehavior.never : null,
+            hintMaxLines: compact ? 1 : null,
             contentPadding: compact
-                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
-                : null,
-            border: compact ? border : InputBorder.none,
-            enabledBorder: compact ? border : InputBorder.none,
-            focusedBorder: compact
-                ? border.copyWith(
-                    borderSide: BorderSide(color: theme.colorScheme.primary),
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.smd,
                   )
-                : InputBorder.none,
-            disabledBorder: compact ? border : InputBorder.none,
+                : null,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
           ),
           onChanged: cubit.textChanged,
         );
         if (compact) {
+          final typing = state.draft.text.isNotEmpty || state.isSubmitting;
+          final postId = widget.postId;
+          final canOpen =
+              postId != null && !widget.blocked && !state.sessionEnded;
+          final posts = context.read<PostsRepository>();
+          final photo = ReplyPickers(
+            mediaFlag: isFeatureEnabled(context, kFeatureMedia),
+            gifFlag: isFeatureEnabled(context, kFeatureGif),
+            mediaSub: posts.subFeatureEnabled(kPostsSubFeatureMedia),
+            gifSub: posts.subFeatureEnabled(kFeatureGif),
+          ).photo;
+          Widget open(IconData data, String label, ReplyStart start) =>
+              IconButton(
+                tooltip: label,
+                icon: Icon(data, color: theme.colorScheme.primary),
+                onPressed: () => context.push(
+                  AppRouter.composeReplyPath(postId!, start: start),
+                ),
+              );
           return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.all(AppPhotoPanel.replyBarMargin),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: AppAvatar(
-                        url: avatarUrl,
-                        radius: 18,
-                        name: viewer.displayName,
+                DecoratedBox(
+                  key: const ValueKey('thread-reply-bar'),
+                  decoration: BoxDecoration(
+                    color: AppPostDetail.replyBarFill(context),
+                    // One device pixel, as the viewer's.
+                    border: Border.all(
+                      color: AppPostDetail.controlBorder(context),
+                      width: 0,
+                    ),
+                    // Round at one line; a taller draft keeps the corners.
+                    borderRadius: BorderRadius.circular(
+                      AppPhotoPanel.replyBarHeight / 2,
+                    ),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppPhotoPanel.replyBarHeight,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: AppSpacing.sm,
+                        end: typing ? AppSpacing.sm : 0,
+                      ),
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: AppAvatar(
+                              url: avatarUrl,
+                              radius: AppPhotoPanel.replyAvatar / 2,
+                              name: viewer.displayName,
+                            ),
+                          ),
+                          Expanded(child: field),
+                          if (typing) ...[
+                            CharacterCounter.ring(
+                              remaining: state.draft.remaining,
+                              ringOf: state.draft.maxCodePoints,
+                              ringSize: 20,
+                              showNumber: false,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            AppPillButton(
+                              label: 'Reply',
+                              compact: true,
+                              size: AppButtonSize.replyDock,
+                              variant: AppButtonVariant.navy,
+                              busy: state.isSubmitting,
+                              busySemanticsLabel: 'Sending reply',
+                              onPressed: state.canSubmit && !widget.blocked
+                                  ? cubit.submit
+                                  : null,
+                            ),
+                          ] else if (canOpen) ...[
+                            if (photo)
+                              open(
+                                Icons.image_outlined,
+                                'Add photo',
+                                ReplyStart.photo,
+                              ),
+                            open(
+                              Icons.emoji_emotions_outlined,
+                              'Add emoji',
+                              ReplyStart.emoji,
+                            ),
+                            open(
+                              Icons.open_in_full,
+                              'Expand reply',
+                              ReplyStart.text,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(child: field),
-                    const SizedBox(width: 8),
-                    CharacterCounter.ring(
-                      remaining: state.draft.remaining,
-                      ringOf: state.draft.maxCodePoints,
-                      ringSize: 20,
-                      showNumber: false,
-                    ),
-                    const SizedBox(width: 8),
-                    AppPillButton(
-                      label: 'Reply',
-                      compact: true,
-                      size: AppButtonSize.replyDock,
-                      variant: AppButtonVariant.navy,
-                      busy: state.isSubmitting,
-                      busySemanticsLabel: 'Sending reply',
-                      onPressed: state.canSubmit && !widget.blocked
-                          ? cubit.submit
-                          : null,
-                    ),
-                  ],
+                  ),
                 ),
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.sm + AppPhotoPanel.replyAvatar,
+                  ),
                   child: Row(
                     children: [
                       DraftProblemHint(
