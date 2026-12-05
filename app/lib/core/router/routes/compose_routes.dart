@@ -82,7 +82,7 @@ GoRoute buildComposeRoute() => GoRoute(
     // root post, never to a quote or a plan.
     final photo = quoteId.isEmpty && planId.isEmpty
         ? switch (state.extra) {
-            final ComposePhotoSeed seed => seed.bytes,
+            final ComposePhotoSeed photoSeed => photoSeed.bytes,
             _ => null,
           }
         : null;
