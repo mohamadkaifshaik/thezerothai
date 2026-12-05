@@ -541,8 +541,10 @@ class _ReplyBar extends StatelessWidget {
 }
 
 /// X's reply bar under the phone viewer: a rounded [AppPhotoPanel.replyBar]
-/// box with the viewer's 32 dp avatar, a muted "Post your reply" and white
-/// Photo (with `media`), Emoji and Expand buttons. The field and Expand open
+/// box, at least [AppPhotoPanel.replyBarHeight] tall with a hairline
+/// [AppPhotoPanel.replyBarOutline], holding the viewer's 32 dp avatar, a
+/// muted "Post your reply" and white Photo (with `media`), Emoji and Expand
+/// buttons (48 dp IconButtons inside the box). The field and Expand open
 /// the reply composer for this post; Photo and Emoji open it with their
 /// picker ([ReplyStart]). No GIF button (X has none here).
 class _PhoneReplyBar extends StatelessWidget {
@@ -571,55 +573,67 @@ class _PhoneReplyBar extends StatelessWidget {
       onPressed: () => _open(context, start),
     );
     return DecoratedBox(
+      key: const ValueKey('photo-reply-bar'),
       decoration: BoxDecoration(
         color: AppPhotoPanel.replyBar,
+        // X's one device pixel.
+        border: Border.all(color: AppPhotoPanel.replyBarOutline, width: 0),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
-        child: Row(
-          children: [
-            AppAvatar(
-              url: profile?.avatarThumbUrl ?? '',
-              name: profile?.displayName ?? '',
-              radius: AppPhotoPanel.replyAvatar / 2,
-            ),
-            Expanded(
-              child: Semantics(
-                button: true,
-                label: 'Post your reply',
-                excludeSemantics: true,
-                onTap: () => _open(context, ReplyStart.text),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppPhotoPanel.replyBarHeight,
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
+          child: Row(
+            children: [
+              AppAvatar(
+                url: profile?.avatarThumbUrl ?? '',
+                name: profile?.displayName ?? '',
+                radius: AppPhotoPanel.replyAvatar / 2,
+              ),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: 'Post your reply',
+                  excludeSemantics: true,
                   onTap: () => _open(context, ReplyStart.text),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSpacing.minTapTarget,
-                    ),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        child: Text(
-                          'Post your reply',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _open(context, ReplyStart.text),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSpacing.minTapTarget,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          child: Text(
+                            'Post your reply',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (photo)
-              icon(Icons.image_outlined, 'Add photo', ReplyStart.photo),
-            icon(Icons.emoji_emotions_outlined, 'Add emoji', ReplyStart.emoji),
-            icon(Icons.open_in_full, 'Expand reply', ReplyStart.text),
-          ],
+              if (photo)
+                icon(Icons.image_outlined, 'Add photo', ReplyStart.photo),
+              icon(
+                Icons.emoji_emotions_outlined,
+                'Add emoji',
+                ReplyStart.emoji,
+              ),
+              icon(Icons.open_in_full, 'Expand reply', ReplyStart.text),
+            ],
+          ),
         ),
       ),
     );
@@ -633,11 +647,14 @@ class _PhoneReplyBar extends StatelessWidget {
 /// tap opens the post) with the ALT chip at the end of its row, X's grey
 /// action pills with counts and X's reply bar.
 ///
-/// The pill row's first and last controls sit flush with the content edges
-/// and their 48 dp tap areas hang 4 dp into the side padding, so the
-/// [AppTapAreaHost] is outside the side padding (its bounds hold those
-/// rings) and inside the vertical padding and the scroll view (a control
-/// scrolled out of view takes no tap).
+/// Everything but the reply bar has 16 dp side padding; the reply bar has
+/// X's 8 dp. The pill row's first and last controls sit flush with the
+/// content edges and their 48 dp tap areas hang 4 dp into the side padding,
+/// so the [AppTapAreaHost] is outside all the side padding (its bounds, the
+/// panel's full width, hold those rings) and inside the vertical padding and
+/// the scroll view (a control scrolled out of view takes no tap). The reply
+/// bar's buttons are full 48 dp IconButtons inside its box, so they have no
+/// ring outside it.
 class _PhonePanel extends StatefulWidget {
   const _PhonePanel({
     required this.view,
@@ -694,63 +711,74 @@ class _PhonePanelState extends State<_PhonePanel> {
             // bounds hold the pill row's outer rings.
             child: SingleChildScrollView(
               child: AppTapAreaHost(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (strip != null) ...[
-                        strip,
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      if (altShown) ...[
-                        _AltCard(text: alt),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      _AuthorRow(post: post, phone: true),
-                      if (caption.isNotEmpty || alt.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: caption.isEmpty
-                                  ? const SizedBox.shrink()
-                                  : _ClampedText(
-                                      text: post.text,
-                                      onTap: () => context.push(
-                                        AppRouter.postPath(post.postId),
-                                      ),
-                                    ),
-                            ),
-                            if (alt.isNotEmpty) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              _AltChip(
-                                shown: altShown,
-                                onPressed: () =>
-                                    setState(() => _altShown = !_altShown),
-                              ),
-                            ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (strip != null) ...[
+                            strip,
+                            const SizedBox(height: AppSpacing.sm),
                           ],
+                          if (altShown) ...[
+                            _AltCard(text: alt),
+                            const SizedBox(height: AppSpacing.sm),
+                          ],
+                          _AuthorRow(post: post, phone: true),
+                          if (caption.isNotEmpty || alt.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: caption.isEmpty
+                                      ? const SizedBox.shrink()
+                                      : _ClampedText(
+                                          text: post.text,
+                                          onTap: () => context.push(
+                                            AppRouter.postPath(post.postId),
+                                          ),
+                                        ),
+                                ),
+                                if (alt.isNotEmpty) ...[
+                                  const SizedBox(width: AppSpacing.sm),
+                                  _AltChip(
+                                    shown: altShown,
+                                    onPressed: () =>
+                                        setState(() => _altShown = !_altShown),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                          if (widget.engagement) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            PostEngagementBar(
+                              view: widget.view,
+                              style: PostActionBarStyle.photoViewerPhone,
+                              layout: PostActionBarLayout.pills,
+                              iconSize: AppPhotoPanel.actionIcon,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (replies) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppPhotoPanel.replyBarMargin,
                         ),
-                      ],
-                      if (widget.engagement) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        PostEngagementBar(
-                          view: widget.view,
-                          style: PostActionBarStyle.photoViewerPhone,
-                          layout: PostActionBarLayout.pills,
-                          iconSize: AppPhotoPanel.actionIcon,
-                        ),
-                      ],
-                      if (replies) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        _PhoneReplyBar(postId: post.postId),
-                      ],
+                        child: _PhoneReplyBar(postId: post.postId),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -855,9 +883,14 @@ class _AltCard extends StatelessWidget {
   );
 }
 
+/// An entry of [PhotoMoreMenu].
+enum _MoreAction { save, viewPost }
+
 /// The phone viewer's "More options": X's round grey ⋮ button at the top
 /// end of the viewer, opening Save photo (only with [onSave]: the device can
-/// save and the item is not a GIF) and View post.
+/// save and the item is not a GIF) and View post. The menu is X's: a
+/// near-black surface with no border and regular-weight labels, dropping
+/// below the button.
 class PhotoMoreMenu extends StatelessWidget {
   const PhotoMoreMenu({super.key, required this.onViewPost, this.onSave});
 
@@ -866,16 +899,45 @@ class PhotoMoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final save = onSave;
-    final entries = <(String, Widget, VoidCallback)>[
-      if (save != null) ('Save photo', const DzIcon(DzIcons.download), save),
-      ('View post', const Icon(Icons.open_in_new), onViewPost),
+    final entries = <(_MoreAction, String, Widget)>[
+      if (onSave != null)
+        (_MoreAction.save, 'Save photo', const DzIcon(DzIcons.download)),
+      (_MoreAction.viewPost, 'View post', const Icon(Icons.open_in_new)),
     ];
+    final dark = appDarkTheme;
     return Theme(
-      data: appDarkTheme,
-      child: PopupMenuButton<int>(
+      // This menu only: the app's other menus keep their navy and border.
+      data: dark.copyWith(
+        popupMenuTheme: dark.popupMenuTheme.copyWith(
+          color: AppPhotoPanel.menu,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.menu),
+          ),
+          position: PopupMenuPosition.under,
+          labelTextStyle: WidgetStatePropertyAll(
+            dark.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w400,
+              color: AppColors.onPhotoBackground,
+            ),
+          ),
+        ),
+      ),
+      // The chosen entry names its action, so the menu runs what was shown
+      // even if Save turned up while it was open.
+      child: PopupMenuButton<_MoreAction>(
         tooltip: 'More options',
-        onSelected: (i) => entries[i].$3(),
+        onSelected: (action) => switch (action) {
+          _MoreAction.save => onSave?.call(),
+          _MoreAction.viewPost => onViewPost(),
+        },
+        // The circle is 44 dp from its minimum size either way; with no
+        // padding the menu hangs from the 48 dp tap box's bottom, and the
+        // offset lifts it to the circle's (X: flush under the button).
+        padding: EdgeInsets.zero,
+        offset: const Offset(
+          0,
+          -(AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2,
+        ),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(AppPostsLayout.photoButton),
           backgroundColor: AppPhotoPanel.pill,
@@ -883,14 +945,14 @@ class PhotoMoreMenu extends StatelessWidget {
         ),
         icon: const Icon(Icons.more_vert, color: AppColors.onPhotoBackground),
         itemBuilder: (_) => [
-          for (var i = 0; i < entries.length; i++)
-            PopupMenuItem<int>(
-              value: i,
+          for (final (action, label, icon) in entries)
+            PopupMenuItem<_MoreAction>(
+              value: action,
               child: Row(
                 children: [
-                  entries[i].$2,
+                  icon,
                   const SizedBox(width: AppSpacing.smd),
-                  Flexible(child: Text(entries[i].$1)),
+                  Flexible(child: Text(label)),
                 ],
               ),
             ),

@@ -38,9 +38,14 @@ Future<PhotoSheetAction?> showPhotoActionsSheet(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // X's rows: 56 dp apart, the icons further in.
             for (final (action, label, icon) in rows)
               ListTile(
-                minTileHeight: AppSpacing.minTapTarget,
+                minTileHeight: AppPhotoPanel.sheetRowHeight,
+                contentPadding: const EdgeInsetsDirectional.only(
+                  start: AppPhotoPanel.sheetIconInset,
+                  end: AppSpacing.md,
+                ),
                 leading: DzIcon(icon),
                 title: Text(label),
                 onTap: () => Navigator.of(sheetContext).pop(action),

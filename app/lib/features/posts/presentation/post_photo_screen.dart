@@ -5,14 +5,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/icons/dz_icon.dart';
-import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/media/media_cache_key.dart';
@@ -88,6 +87,11 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
   /// Whether this device can save a photo to its gallery (read once).
   bool _canSave = false;
 
+  /// Keeps the viewer's subtree (the loaded post, the pages, the zoom) when
+  /// a window crosses the phone width and the status bar region comes or
+  /// goes around it.
+  final _bodyKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -141,17 +145,10 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
     // The phone (X's phone app) draws Close as a round grey button with a
     // back arrow.
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // White status bar icons over the black stage, whatever the app's theme.
-    // Status bar fields only: the navigation bar fields stay null, so the
-    // viewer leaves the nav bar as the app set it (Android skips nulls).
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-      ),
-      // A swipe to close dims the stage as the photo leaves (half at the
-      // distance that closes it).
+    // A swipe to close dims the stage as the photo leaves (half at the
+    // distance that closes it).
+    final body = KeyedSubtree(
+      key: _bodyKey,
       child: ValueListenableBuilder<double>(
         valueListenable: _dismiss,
         builder: (context, offset, body) => Scaffold(
@@ -211,9 +208,10 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                           onPressed: () =>
                               closePostPhoto(context, widget.postId),
                           icon: Icons.close,
+                          // X's back arrow (the app has no Dz left arrow).
                           glyph: phone
-                              ? const DzIcon(
-                                  DzIcons.back,
+                              ? const Icon(
+                                  Icons.arrow_back,
                                   size: AppIconSize.actionViewer,
                                   color: AppColors.onPhotoBackground,
                                 )
@@ -229,6 +227,19 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
           ],
         ),
       ),
+    );
+    // On a phone, white status bar icons over the black stage, whatever the
+    // app's theme. Status bar fields only: the navigation bar fields stay
+    // null, so the viewer leaves the nav bar as the app set it (Android
+    // skips nulls). Wider windows keep the app's own style.
+    if (!phone) return body;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: body,
     );
   }
 }
@@ -333,8 +344,8 @@ class _PhotoButton extends StatelessWidget {
 }
 
 /// How far a 44 dp round control's drawn circle sits inside its 48 dp tap
-/// box: the phone's padding takes it off so the circles land on the design's
-/// edges (8 dp in, 10 dp down).
+/// box: the phone's padding takes it off so the circles land on X's edges
+/// (20 dp in, 10 dp down).
 const double _kTapInset =
     (AppSpacing.minTapTarget - AppPostsLayout.photoButton) / 2;
 
@@ -409,6 +420,10 @@ class _PhotoViewerState extends State<_PhotoViewer>
 
   bool _showDetails = true;
   bool _zoomed = false;
+
+  /// The photo is being loaded for Post Photo or Share: another hold (and
+  /// so another Post Photo or Share) is ignored until it is done.
+  bool _busy = false;
   late final PageController _pages;
 
   @override
@@ -526,13 +541,14 @@ class _PhotoViewerState extends State<_PhotoViewer>
     common.MediaRef item,
     ({bool post, bool save, bool share}) options,
   ) async {
+    if (_busy) return;
     final action = await showPhotoActionsSheet(
       context,
       canPost: options.post,
       canSave: options.save,
       canShare: options.share,
     );
-    if (!mounted || action == null) return;
+    if (!mounted || action == null || _busy) return;
     switch (action) {
       case PhotoSheetAction.post:
         await _withPhotoBytes(item, (bytes) {
@@ -570,6 +586,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
     FutureOr<void> Function(Uint8List bytes) use,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    _busy = true;
     try {
       final bytes = await widget.photoIo.bytesOf(item.url);
       if (!mounted) return;
@@ -580,6 +597,8 @@ class _PhotoViewerState extends State<_PhotoViewer>
       messenger.showSnackBar(
         const SnackBar(content: Text('Could not load the photo.')),
       );
+    } finally {
+      _busy = false;
     }
   }
 
@@ -617,7 +636,8 @@ class _PhotoViewerState extends State<_PhotoViewer>
   }
 
   /// The ⋮ menu's Save photo: the photo's bytes to the gallery, and a
-  /// snackbar either way.
+  /// snackbar either way, also when the viewer was closed meanwhile (the
+  /// messenger is the app's, above the viewer).
   Future<void> _save(common.MediaRef item) async {
     final messenger = ScaffoldMessenger.of(context);
     var message = 'Saved to gallery.';
@@ -628,7 +648,6 @@ class _PhotoViewerState extends State<_PhotoViewer>
     } on Object {
       message = 'Could not save the photo to your gallery.';
     }
-    if (!mounted) return;
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
@@ -679,10 +698,25 @@ class _PhotoViewerState extends State<_PhotoViewer>
   }
 
   /// A page turn (swipe, drag, arrow or key). Replaces the selected-image
-  /// location so Close still returns to the post.
+  /// location so Close still returns to the post. On a phone, where no
+  /// counter shows it, the new page is announced to screen readers.
   void _onPage(int page) {
     if (page + 1 == widget.index) return;
-    if (widget.view.post.media[page].contentType == kVideoContentType) {
+    final media = widget.view.post.media;
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          'Photo ${page + 1} of ${media.length}',
+          Directionality.of(context),
+        ),
+      );
+    }
+    // A spring-back in flight ends here: a video page replaces this viewer
+    // (and its controller), which would leave the stage faded.
+    _springBack.stop();
+    widget.dismiss.value = 0;
+    if (media[page].contentType == kVideoContentType) {
       widget.chrome.value = true;
     }
     context.replace(AppRouter.postPhotoPath(widget.view.post.postId, page + 1));

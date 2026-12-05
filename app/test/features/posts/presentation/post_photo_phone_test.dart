@@ -9,7 +9,7 @@ import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart'
-    show kGifContentType;
+    show kGifContentType, kVideoContentType;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -23,6 +23,7 @@ import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as gpb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -81,17 +82,20 @@ void main() {
     int photos = 1,
     String text = 'A harbour at dawn.',
     String contentType = '',
+    List<String>? types,
   }) {
     final v = postView(1, text: text);
     v.post.author.displayName = 'Harbour Daily';
-    for (var i = 0; i < photos; i++) {
+    // [types]: one item of each content type, in order (a mixed post).
+    final kinds = types ?? List.filled(photos, contentType);
+    for (var i = 0; i < kinds.length; i++) {
       v.post.media.add(
         common.MediaRef(
           url: 'https://cdn.example/p${i + 1}.jpg',
           thumbUrl: 'https://cdn.example/p${i + 1}_t.jpg',
           width: 1600,
           height: 900,
-          contentType: contentType,
+          contentType: kinds[i],
         ),
       );
     }
@@ -234,6 +238,19 @@ void main() {
     expect(region.value.systemNavigationBarIconBrightness, isNull);
   });
 
+  testWidgets('wider than a phone the viewer leaves the status bar alone', (
+    tester,
+  ) async {
+    await open(tester, view(), size: const Size(700, 900));
+    expect(
+      find.descendant(
+        of: find.byType(PostPhotoScreen),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('round Close and More options, no counter, no arrows', (
     tester,
   ) async {
@@ -243,7 +260,7 @@ void main() {
     expect(tester.getSize(close), const Size.square(44));
     expect(tester.getSize(more), const Size.square(44));
     expect(
-      find.descendant(of: close, matching: findDz(DzIcons.back)),
+      find.descendant(of: close, matching: find.byIcon(Icons.arrow_back)),
       findsOneWidget,
     );
     expect(
@@ -257,6 +274,30 @@ void main() {
     expect(find.text('1 of 3'), findsNothing);
     expect(find.byTooltip('Next image'), findsNothing);
     expect(find.byTooltip('Previous image'), findsNothing);
+  });
+
+  testWidgets("Close and More options sit X's 20 dp in from the sides", (
+    tester,
+  ) async {
+    await open(tester, view());
+    final close = tester.getRect(find.byTooltip('Close media'));
+    final more = tester.getRect(find.byTooltip('More options'));
+    expect(close.left, 20);
+    expect(390 - more.right, 20);
+    // 10 dp down from the safe area's top (0 here), as before.
+    expect(close.top, 10);
+    expect(more.top, 10);
+  });
+
+  testWidgets('a page turn is announced as "Photo N of M"', (tester) async {
+    await open(tester, view(photos: 3));
+    tester.takeAnnouncements();
+    await tester.drag(find.byType(PageView), const Offset(-300, 0));
+    await settle(tester);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains('Photo 2 of 3'),
+    );
   });
 
   testWidgets('hiding the controls does not move or resize the photo', (
@@ -403,6 +444,68 @@ void main() {
       expect(find.text('View post'), findsOneWidget);
     });
 
+    testWidgets("X's menu: near-black, no border, regular labels, under ⋮", (
+      tester,
+    ) async {
+      await open(
+        tester,
+        view(),
+        photoIo: FakeViewerPhotoIo(saveAvailable: true),
+      );
+      await openMenu(tester);
+      final menu = find
+          .ancestor(of: find.text('View post'), matching: find.byType(Material))
+          .first;
+      final material = tester.widget<Material>(menu);
+      expect(material.color, const Color(0xFF0B0B0C));
+      final shape = material.shape! as RoundedRectangleBorder;
+      expect(shape.side, BorderSide.none);
+      for (final label in ['Save photo', 'View post']) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.text.style?.fontWeight, FontWeight.w400);
+      }
+      // It drops below the button instead of covering it, flush under the
+      // circle as on X.
+      final button = tester.getRect(find.byTooltip('More options'));
+      expect(tester.getRect(menu).top, greaterThanOrEqualTo(button.bottom));
+      expect(tester.getRect(menu).top, closeTo(button.bottom, 1));
+    });
+
+    testWidgets('the entry chosen runs even if Save turns up while the menu '
+        'is open', (tester) async {
+      final fake = FakeViewerPhotoIo(saveAvailable: true)
+        ..canSaveGate = Completer<bool>();
+      await open(tester, view(), photoIo: fake);
+      await openMenu(tester);
+      expect(find.text('Save photo'), findsNothing);
+      fake.canSaveGate!.complete(true);
+      await tester.pump();
+      await tester.tap(find.text('View post'));
+      await settle(tester);
+      expect(fake.saved, isEmpty);
+      expect(find.text('POST ${postId(1)}'), findsOneWidget);
+    });
+
+    testWidgets('a save still says how it went after the viewer closed', (
+      tester,
+    ) async {
+      final fake = FakeViewerPhotoIo(saveAvailable: true)
+        ..saveGate = Completer<void>();
+      await open(tester, view(), photoIo: fake);
+      await openMenu(tester);
+      await tester.tap(find.text('Save photo'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Close media'));
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsNothing);
+      fake.saveGate!.complete();
+      await settle(tester);
+      expect(fake.saved, hasLength(1));
+      expect(find.text('Saved to gallery.'), findsOneWidget);
+    });
+
     testWidgets('a GIF item: the menu has only View post', (tester) async {
       await open(
         tester,
@@ -522,6 +625,35 @@ void main() {
       expect(find.byType(PostPhotoScreen), findsOneWidget);
     });
 
+    testWidgets('a page turn onto a video during the spring-back leaves the '
+        'stage black', (tester) async {
+      await open(tester, view(types: const ['', kVideoContentType]));
+      await settle(tester);
+      final gesture = await tester.startGesture(tester.getCenter(photo));
+      await gesture.moveBy(const Offset(0, 20));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await gesture.up();
+      // The spring-back has started; the arrow turns the page under it.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await settle(tester);
+      expect(path(), endsWith('/photo/2'));
+      final stage = tester.widget<Scaffold>(
+        find
+            .descendant(
+              of: find.byType(PostPhotoScreen),
+              matching: find.byType(Scaffold),
+            )
+            .first,
+      );
+      expect(stage.backgroundColor, AppColors.photoBackground);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a sideways swipe still turns the page', (tester) async {
       await open(tester, view(photos: 3));
       await tester.drag(photo, const Offset(-300, 0));
@@ -615,6 +747,83 @@ void main() {
       await settle(tester);
       expect(find.text('Post Photo'), findsNothing);
       expect(find.byTooltip('Close media').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets("the sheet's rows are X's: 56 dp apart, icons further in", (
+      tester,
+    ) async {
+      await open(
+        tester,
+        view(),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await hold(tester);
+      Rect row(String label) => tester.getRect(
+        find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
+      );
+      expect(row('Post Photo').height, 56);
+      expect(row('Save Photo').top - row('Post Photo').top, 56);
+      expect(row('Share').top - row('Save Photo').top, 56);
+      // The icon's 24 dp box starts 32 dp in, so its glyph lands about
+      // 35 dp in, as on X (16 dp further than the default 16 dp padding,
+      // whose glyph was measured at 19 dp on the device).
+      for (final icon in [DzIcons.compose, DzIcons.download, DzIcons.share]) {
+        expect(tester.getRect(findDz(icon)).left, 32);
+      }
+    });
+
+    testWidgets('a mixed post: Save and the hold sheet follow the item', (
+      tester,
+    ) async {
+      Future<void> closeMenu() async {
+        await tester.tapAt(const Offset(195, 400));
+        await settle(tester);
+      }
+
+      await open(
+        tester,
+        view(types: const ['', kGifContentType, '']),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await openMenu(tester);
+      expect(find.text('Save photo'), findsOneWidget);
+      await closeMenu();
+      // Page 2 is the GIF: no Save photo, and a hold opens nothing.
+      await tester.drag(photo, const Offset(-300, 0));
+      await settle(tester);
+      expect(path(), endsWith('/photo/2'));
+      await openMenu(tester);
+      expect(find.text('Save photo'), findsNothing);
+      expect(find.text('View post'), findsOneWidget);
+      await closeMenu();
+      await hold(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      // Page 3 is a photo again.
+      await tester.drag(photo, const Offset(-300, 0));
+      await settle(tester);
+      expect(path(), endsWith('/photo/3'));
+      await openMenu(tester);
+      expect(find.text('Save photo'), findsOneWidget);
+      await closeMenu();
+      await hold(tester);
+      expect(find.text('Post Photo'), findsOneWidget);
+    });
+
+    testWidgets('while the photo loads for Post Photo, another hold opens '
+        'nothing', (tester) async {
+      final fake = everything()..bytesGate = Completer<void>();
+      await open(tester, view(), features: sheetFeatures, photoIo: fake);
+      await hold(tester);
+      await tester.tap(find.text('Post Photo'));
+      await settle(tester);
+      await hold(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      fake.bytesGate!.complete();
+      await settle(tester);
+      expect(fake.loads, 1);
+      expect(find.text('COMPOSE 4'), findsOneWidget);
     });
 
     testWidgets('Post Photo opens a new post with the photo', (tester) async {
@@ -725,6 +934,25 @@ void main() {
       );
       semantics.dispose();
     });
+  });
+
+  testWidgets("the reply bar is X's: 55 dp tall, 8 dp from the sides, "
+      'outlined', (tester) async {
+    await open(tester, view());
+    await settle(tester);
+    final bar = find.byKey(const ValueKey('photo-reply-bar'));
+    final rect = tester.getRect(bar);
+    expect(rect.height, 55);
+    expect(rect.left, 8);
+    expect(390 - rect.right, 8);
+    final decoration =
+        tester.widget<DecoratedBox>(bar).decoration as BoxDecoration;
+    expect(decoration.color, AppPhotoPanel.replyBar);
+    final border = decoration.border! as Border;
+    expect(border.top.color, const Color(0xFF2F3336));
+    expect(border.isUniform, isTrue);
+    // Its buttons keep 48 dp tap areas.
+    expect(tester.getSize(find.byTooltip('Expand reply')).height, 48);
   });
 
   testWidgets('320 dp at text x2 with five photos: no overflow', (
