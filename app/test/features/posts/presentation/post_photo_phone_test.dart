@@ -23,6 +23,7 @@ import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as gpb;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +412,285 @@ void main() {
       await openMenu(tester);
       expect(find.text('Save photo'), findsNothing);
       expect(find.text('View post'), findsOneWidget);
+    });
+  });
+
+  group('swipe to close and the hold sheet', () {
+    const sheetFeatures = {'posts', 'engagement', 'replies', 'media'};
+    final photo = find.byType(PageView);
+
+    FakeViewerPhotoIo everything({Object? loadError}) => FakeViewerPhotoIo(
+      saveAvailable: true,
+      shareAvailable: true,
+      loadError: loadError,
+    );
+
+    Future<void> hold(WidgetTester tester) async {
+      await tester.longPress(photo);
+      await settle(tester);
+    }
+
+    testWidgets('a swipe down past 120 dp closes the viewer', (tester) async {
+      await open(tester, view());
+      await tester.drag(photo, const Offset(0, 200));
+      await settle(tester);
+      expect(find.text('Timeline'), findsOneWidget);
+      expect(find.byType(PostPhotoScreen), findsNothing);
+    });
+
+    testWidgets('a swipe up closes it too', (tester) async {
+      await open(tester, view());
+      await tester.drag(photo, const Offset(0, -200));
+      await settle(tester);
+      expect(find.text('Timeline'), findsOneWidget);
+    });
+
+    testWidgets('a short swipe springs back', (tester) async {
+      await open(tester, view());
+      await settle(tester);
+      final image = find.byType(CachedNetworkImage).first;
+      final before = tester.getRect(image);
+      final gesture = await tester.startGesture(tester.getCenter(photo));
+      await gesture.moveBy(const Offset(0, 20));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      // The photo follows the finger.
+      expect(tester.getRect(image).top, greaterThan(before.top));
+      await gesture.up();
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+      expect(tester.getRect(image), before);
+    });
+
+    testWidgets('a short drag (the tester helper) springs back', (
+      tester,
+    ) async {
+      await open(tester, view());
+      await settle(tester);
+      final image = find.byType(CachedNetworkImage).first;
+      final before = tester.getRect(image);
+      await tester.drag(photo, const Offset(0, 60));
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+      expect(tester.getRect(image), before);
+    });
+
+    testWidgets('a fast flick closes it', (tester) async {
+      await open(tester, view());
+      await tester.fling(photo, const Offset(0, 60), 1000);
+      await settle(tester);
+      expect(find.text('Timeline'), findsOneWidget);
+    });
+
+    testWidgets('under reduced motion the photo stays put but a swipe '
+        'still closes', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await open(tester, view());
+      final image = find.byType(CachedNetworkImage).first;
+      final before = tester.getRect(image);
+      final gesture = await tester.startGesture(tester.getCenter(photo));
+      await gesture.moveBy(const Offset(0, 20));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      expect(tester.getRect(image), before);
+      await gesture.up();
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+      await tester.drag(photo, const Offset(0, 200));
+      await settle(tester);
+      expect(find.text('Timeline'), findsOneWidget);
+    });
+
+    testWidgets('zoomed in, a vertical drag pans and never closes', (
+      tester,
+    ) async {
+      await open(tester, view());
+      final at = tester.getCenter(photo);
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(at);
+      await settle(tester);
+      await tester.drag(photo, const Offset(0, 300));
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+      await tester.fling(photo, const Offset(0, 300), 3000);
+      await settle(tester);
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+    });
+
+    testWidgets('a sideways swipe still turns the page', (tester) async {
+      await open(tester, view(photos: 3));
+      await tester.drag(photo, const Offset(-300, 0));
+      await settle(tester);
+      expect(path(), endsWith('/photo/2'));
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+    });
+
+    testWidgets('closing by swipe with the controls hidden restores the '
+        'system bars', (tester) async {
+      final uiModes = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+            uiModes.add(call.arguments as String);
+          } else if (call.method == 'SystemChrome.setEnabledSystemUIOverlays') {
+            uiModes.add('manual ${call.arguments}');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await open(tester, view());
+      await tapPhoto(tester);
+      expect(uiModes.last, 'SystemUiMode.immersiveSticky');
+      await tester.drag(photo, const Offset(0, 200));
+      await settle(tester);
+      expect(find.text('Timeline'), findsOneWidget);
+      expect(uiModes.last, startsWith('manual'));
+      expect(uiModes.last, contains('SystemUiOverlay.top'));
+      expect(uiModes.last, contains('SystemUiOverlay.bottom'));
+    });
+
+    testWidgets('holding the photo opens the sheet and keeps the controls', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        view(),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await hold(tester);
+      expect(find.text('Post Photo'), findsOneWidget);
+      expect(find.text('Save Photo'), findsOneWidget);
+      expect(find.text('Share'), findsOneWidget);
+      expect(findDz(DzIcons.compose), findsOneWidget);
+      expect(findDz(DzIcons.share), findsOneWidget);
+      // The sheet's barrier covers the viewer while it is up; once it is
+      // dismissed, the controls are still there (the hold did not hide them).
+      await tester.tapAt(const Offset(195, 40));
+      await settle(tester);
+      expect(find.text('Post Photo'), findsNothing);
+      expect(find.byTooltip('Close media').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Post Photo opens a new post with the photo', (tester) async {
+      await open(
+        tester,
+        view(),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await hold(tester);
+      await tester.tap(find.text('Post Photo'));
+      await settle(tester);
+      expect(find.text('COMPOSE 4'), findsOneWidget);
+      expect(path(), AppRouter.composePath);
+    });
+
+    testWidgets('Share shares the photo', (tester) async {
+      final fake = everything();
+      await open(tester, view(), features: sheetFeatures, photoIo: fake);
+      await hold(tester);
+      await tester.tap(find.text('Share'));
+      await settle(tester);
+      expect(fake.shared, hasLength(1));
+      expect(find.byType(PostPhotoScreen), findsOneWidget);
+    });
+
+    testWidgets('Save Photo saves and says so', (tester) async {
+      final fake = everything();
+      await open(tester, view(), features: sheetFeatures, photoIo: fake);
+      await hold(tester);
+      await tester.tap(find.text('Save Photo'));
+      await settle(tester);
+      expect(fake.saved, hasLength(1));
+      expect(find.text('Saved to gallery.'), findsOneWidget);
+    });
+
+    testWidgets('a photo that cannot be loaded says so', (tester) async {
+      final fake = everything(loadError: Exception());
+      await open(tester, view(), features: sheetFeatures, photoIo: fake);
+      await hold(tester);
+      await tester.tap(find.text('Post Photo'));
+      await settle(tester);
+      expect(find.text('Could not load the photo.'), findsOneWidget);
+      expect(find.textContaining('COMPOSE'), findsNothing);
+      expect(tester.takeException(), isNull);
+      // Share says the same and shares nothing.
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      await hold(tester);
+      await tester.tap(find.text('Share'));
+      await settle(tester);
+      expect(fake.shared, isEmpty);
+      expect(find.text('Could not load the photo.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a GIF item: holding opens nothing', (tester) async {
+      await open(
+        tester,
+        view(contentType: kGifContentType),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await hold(tester);
+      expect(find.text('Post Photo'), findsNothing);
+      expect(find.text('Share'), findsNothing);
+      // Nor does the hold hide the controls.
+      expect(find.byTooltip('Close media').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('no Save Photo where saving is unavailable; no Post Photo '
+        'without media', (tester) async {
+      await open(
+        tester,
+        view(),
+        photoIo: FakeViewerPhotoIo(shareAvailable: true),
+      );
+      await hold(tester);
+      expect(find.text('Share'), findsOneWidget);
+      expect(find.text('Save Photo'), findsNothing);
+      expect(find.text('Post Photo'), findsNothing);
+    });
+
+    testWidgets('a hold with nothing to offer opens nothing and keeps the '
+        'controls', (tester) async {
+      await open(tester, view(), photoIo: FakeViewerPhotoIo());
+      await hold(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byTooltip('Close media').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the photo offers the hold to screen readers', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(
+        tester,
+        view(photos: 2),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      final node = tester.getSemantics(find.bySemanticsLabel('Image 1 of 2'));
+      expect(
+        node,
+        isSemantics(
+          hasTapAction: true,
+          hasLongPressAction: true,
+          customActions: [const CustomSemanticsAction(label: 'Next photo')],
+        ),
+      );
+      semantics.dispose();
     });
   });
 
