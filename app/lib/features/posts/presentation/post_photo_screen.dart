@@ -535,15 +535,18 @@ class _PhotoViewerState extends State<_PhotoViewer>
     if (!mounted || action == null) return;
     switch (action) {
       case PhotoSheetAction.post:
-        await _withPhotoBytes(
-          item,
-          (bytes) => unawaited(
+        await _withPhotoBytes(item, (bytes) {
+          // The viewer stays mounted under the composer, so its restore on
+          // leaving does not run: bring the controls, and with them the
+          // system bars, back before the composer shows.
+          widget.chrome.value = true;
+          unawaited(
             this.context.push(
               AppRouter.composePath,
               extra: ComposePhotoSeed(bytes),
             ),
-          ),
-        );
+          );
+        });
       case PhotoSheetAction.save:
         await _save(item);
       case PhotoSheetAction.share:

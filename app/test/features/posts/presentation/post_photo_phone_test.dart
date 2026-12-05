@@ -561,6 +561,39 @@ void main() {
       expect(uiModes.last, contains('SystemUiOverlay.bottom'));
     });
 
+    testWidgets('Post Photo with the controls hidden brings the system bars '
+        'back before the composer', (tester) async {
+      final uiModes = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+            uiModes.add(call.arguments as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await open(
+        tester,
+        view(),
+        features: sheetFeatures,
+        photoIo: everything(),
+      );
+      await tapPhoto(tester);
+      expect(uiModes.last, 'SystemUiMode.immersiveSticky');
+      await hold(tester);
+      await tester.tap(find.text('Post Photo'));
+      await settle(tester);
+      expect(find.text('COMPOSE 4'), findsOneWidget);
+      expect(uiModes.last, 'SystemUiMode.edgeToEdge');
+    });
+
     testWidgets('holding the photo opens the sheet and keeps the controls', (
       tester,
     ) async {
