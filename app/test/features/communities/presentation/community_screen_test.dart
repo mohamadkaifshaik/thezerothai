@@ -18,7 +18,6 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -154,7 +153,7 @@ void main() {
 
       expectNoOverflow(tester);
       expect(find.text('Chess club'), findsWidgets);
-      expect(find.text('3 members'), findsOneWidget);
+      expect(find.text('3 Members', findRichText: true), findsOneWidget);
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Pin to Home'), findsOneWidget);
       expect(find.text('No posts yet'), findsOneWidget);
@@ -205,7 +204,7 @@ void main() {
     verify(() => timeline.refresh(feed)).called(1);
   });
 
-  testWidgets('a member sees Joined and the owner badge for an owner', (
+  testWidgets('the owner sees the Owner badge and Edit in place of Joined', (
     tester,
   ) async {
     when(() => communities.getCommunity('77')).thenAnswer(
@@ -214,10 +213,11 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester);
 
-    expect(find.text('Joined'), findsOneWidget);
     expect(find.text('Owner'), findsOneWidget);
-    // The owner cannot leave: "Joined" is not a button.
-    expect(find.bySemanticsLabel('Joined Chess club'), findsOneWidget);
+    // The owner cannot leave: the hero's second button is Edit, as the
+    // List owner's.
+    expect(find.text('Edit community'), findsOneWidget);
+    expect(find.text('Joined'), findsNothing);
     expect(find.bySemanticsLabel('Joined Chess club, leave'), findsNothing);
     semantics.dispose();
   });
@@ -308,7 +308,9 @@ void main() {
     await tester.pumpAndSettle();
     verify(() => tabs.pin(HomeTabKind.community, '77', title: 'Chess club'))
         .called(1);
-    expect(find.text('Unpin from Home'), findsOneWidget);
+    // The List hero's selected pill; Unpin is its spoken hint.
+    expect(find.text('Pinned to Home'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Pinned to Home')), findsOneWidget);
   });
 
   testWidgets('at the pin cap, Pin is disabled with the reason', (
@@ -317,8 +319,8 @@ void main() {
     full = true;
     await open(tester);
 
-    final pin = tester.widget<AppPillButton>(
-      find.widgetWithText(AppPillButton, 'Pin to Home'),
+    final pin = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Pin to Home'),
     );
     expect(pin.onPressed, isNull);
     expect(find.textContaining('Unpin one first'), findsOneWidget);

@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_member_avatars.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_facepile.dart';
+import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
@@ -30,7 +31,10 @@ final _log = AppRouter.communityModerationLogPath(kRigCommunityId);
 
 const _widths = <double>[360, 600, 840, 1024, 1440];
 
-const _ringsKey = ValueKey('community-cover-rings');
+const _heroKey = ValueKey('community-hero');
+
+/// "5 Members": the hero's count (a bold number and a muted noun).
+final _members5 = find.text('5 Members', findRichText: true);
 
 Finder _inPage(Finder f) => inCommunitiesPage(f);
 
@@ -39,120 +43,136 @@ TextStyle _styleOf(WidgetTester tester, Finder f) =>
     (tester.renderObject<RenderParagraph>(f).text as TextSpan).style!;
 
 void main() {
-  group('Community: the cover band', () {
+  group('Community: the navy hero (the List page design)', () {
     // The phone look; from 600 dp the page has the bar and the hero card.
     for (final w in <double>[360, 599]) {
-      testWidgets('$w: band, then name, description, people row', (
-        tester,
-      ) async {
+      testWidgets('$w: the hero holds Back, the name, description, members '
+          'and the buttons; the tabs come under it', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        final rings = find.byKey(_ringsKey);
-        expect(rings, findsOneWidget);
-        final band = tester.getRect(rings);
-        // The design's 150 dp band less its 44 dp status area.
-        expect(band.height, 106);
-        // Back sits on the band, in its 48 dp target.
+        final hero = tester.getRect(find.byKey(_heroKey));
+        // Back rides on the hero, in a 48 dp target.
         final back = tester.getRect(find.byTooltip('Back'));
         expect(back.size, const Size.square(48));
-        expect(band.contains(back.center), isTrue);
-        // Everything else is below the band, in the design's order.
+        expect(hero.contains(back.center), isTrue);
         final name = tester.getRect(_inPage(find.text('Chess club')));
         final description = tester.getRect(
           _inPage(find.text('Openings, endgames and puzzles')),
         );
-        final count = tester.getRect(_inPage(find.text('5 members')));
-        expect(name.top, greaterThanOrEqualTo(band.bottom));
+        final count = tester.getRect(_inPage(_members5));
+        final joined = tester.getRect(_inPage(find.text('Joined')));
+        for (final part in [name, description, count, joined]) {
+          expect(hero.contains(part.center), isTrue);
+        }
+        expect(name.top, greaterThanOrEqualTo(back.bottom));
         expect(description.top, greaterThanOrEqualTo(name.bottom));
         expect(count.top, greaterThanOrEqualTo(description.bottom));
+        expect(joined.top, greaterThanOrEqualTo(count.bottom));
         final tabs = tester.getRect(_inPage(find.text('Posts')).first);
-        expect(tabs.top, greaterThan(count.bottom));
+        expect(tabs.top, greaterThanOrEqualTo(hero.bottom));
+        // Flat navy, as the List hero.
+        final material = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byKey(_heroKey),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(material.color, AppPalette.navy);
       });
     }
 
-    testWidgets('the name is in the page once (the bar no longer repeats it) '
-        'in the design display style', (tester) async {
+    testWidgets('the name is in the page once, in the List hero title style', (
+      tester,
+    ) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _community, width: 360);
       final name = _inPage(find.text('Chess club'));
       expect(name, findsOneWidget);
       final style = _styleOf(tester, name);
-      expect(style.fontSize, 32);
+      expect(style.fontSize, 26);
       expect(style.fontWeight, FontWeight.w800);
-      expect(style.height, 1.02);
-      expect(style.letterSpacing, closeTo(-0.035 * 32, 0.001));
+      expect(style.color, AppPalette.white);
     });
 
-    testWidgets('description 14 w500, 2 lines; count 14 w700', (tester) async {
+    testWidgets('description 14 muted, 2 lines; count bold white', (
+      tester,
+    ) async {
       final rig = CommunitiesTabletRig();
       rig.server.description = 'Long ' * 60;
       await rig.pump(tester, location: _community, width: 360);
       final description = _inPage(find.textContaining('Long Long'));
       final style = _styleOf(tester, description);
       expect(style.fontSize, 14);
-      expect(style.fontWeight, FontWeight.w500);
+      expect(style.color, AppPalette.mutedOnDark);
       expect(tester.widget<Text>(description).maxLines, 2);
-      final count = _styleOf(tester, _inPage(find.text('5 members')));
-      expect(count.fontSize, 14);
-      expect(count.fontWeight, FontWeight.w700);
+      expect(_inPage(_members5), findsOneWidget);
     });
 
     for (final w in _widths) {
-      testWidgets('$w: the owner and the moderator are 28 dp avatars, 8 dp '
-          'overlapped, then "5 members", then Joined, on one line', (
-        tester,
-      ) async {
+      testWidgets('$w: the three most recently joined members are a '
+          'facepile, a quarter overlapped, the first on top, before the '
+          'count', (tester) async {
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        final avatars = _inPage(find.byType(CommunityMemberAvatars));
-        expect(avatars, findsOneWidget);
-        final stack = find.descendant(
-          of: avatars,
+        expect(rig.server.calls, contains(contains('members:')));
+        final pile = _inPage(find.byType(AppFacepile));
+        expect(pile, findsOneWidget);
+        final faces = find.descendant(
+          of: pile,
           matching: find.byType(AppAvatar),
         );
-        expect(stack, findsNWidgets(2));
-        expect(tester.getSize(stack.first), const Size.square(28));
-        final first = tester.getRect(stack.at(0));
-        final second = tester.getRect(stack.at(1));
-        expect(second.left - first.left, 20); // 28 - 8
-        final count = tester.getRect(_inPage(find.text('5 members')));
-        final joined = tester.getRect(_inPage(find.text('Joined')));
-        expect(second.right, lessThan(count.left));
-        if (w >= 600) {
-          // One line, Joined at the end.
-          expect(count.right, lessThan(joined.left));
-          expect((count.center.dy - joined.center.dy).abs(), lessThan(12));
-          expect(joined.right, greaterThan(second.right + 150));
-        } else {
-          // The design's 390 dp fits it on one line; in the test font at 360
-          // it wraps, and Joined then sits under the row, never over it.
-          final beside = (count.center.dy - joined.center.dy).abs() < 12;
-          expect(beside || joined.top >= count.bottom - 1, isTrue);
-        }
-        // The stack is decoration: the count beside it speaks.
+        expect(faces, findsNWidgets(3));
+        final size = tester.getSize(pile).height;
+        final first = tester.getRect(
+          find.descendant(
+            of: pile,
+            matching: find.byKey(const ValueKey('app-facepile-0')),
+          ),
+        );
+        final second = tester.getRect(
+          find.descendant(
+            of: pile,
+            matching: find.byKey(const ValueKey('app-facepile-1')),
+          ),
+        );
+        expect(second.left - first.left, size * 0.75);
+        // Paint order: the first is the Stack's last child.
+        final stack = tester.widget<Stack>(
+          find.descendant(of: pile, matching: find.byType(Stack)).first,
+        );
+        expect(stack.children.last.key, const ValueKey('app-facepile-0'));
+        final count = tester.getRect(_inPage(_members5));
+        expect(tester.getRect(pile).right, lessThan(count.left));
+        // Decoration: the count speaks.
         expect(
-          find.descendant(of: avatars, matching: find.byType(ExcludeSemantics)),
+          find.descendant(of: pile, matching: find.byType(ExcludeSemantics)),
           findsWidgets,
         );
       });
     }
 
-    testWidgets('Joined is the outline pill, in a 48 dp target', (
+    testWidgets('Joined is the outlined pill on navy; Pin sits beside it', (
       tester,
     ) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, location: _community, width: 360);
-      final pill = _inPage(find.widgetWithText(AppPillButton, 'Joined'));
+      final pill = _inPage(find.widgetWithText(FollowPill, 'Joined'));
       expect(pill, findsOneWidget);
-      expect(
-        tester.widget<AppPillButton>(pill).variant,
-        AppButtonVariant.outline,
+      final widget = tester.widget<FollowPill>(pill);
+      expect(widget.style, FollowPillStyle.outlined);
+      expect(widget.onDark, isTrue);
+      final pin = tester.getRect(
+        _inPage(find.widgetWithText(OutlinedButton, 'Pin to Home')),
       );
-      expect(tester.getSize(pill).height, greaterThanOrEqualTo(48));
+      // Drawn 44 dp, in a 48 dp target.
+      expect(pin.height, 48);
+      expect(tester.getRect(pill).left, greaterThan(pin.right));
     });
 
     testWidgets('RTL at 360: Back at the right, the name starts at the '
-        'right, the avatars lead the row at the right', (tester) async {
+        'right, the facepile leads the members at the right', (tester) async {
       final rig = CommunitiesTabletRig();
       await rig.pump(
         tester,
@@ -164,16 +184,9 @@ void main() {
       expect(back.center.dx, greaterThan(180));
       final name = tester.getRect(_inPage(find.text('Chess club')));
       expect(name.right, greaterThan(300));
-      final avatars = tester.getRect(
-        _inPage(find.byType(CommunityMemberAvatars)),
-      );
-      final count = tester.getRect(_inPage(find.text('5 members')));
-      expect(avatars.left, greaterThan(count.left));
-      final joined = tester.getRect(_inPage(find.text('Joined')));
-      // Beside the count (to its left), or wrapped under the row at the
-      // start (the right).
-      final beside = (count.center.dy - joined.center.dy).abs() < 12;
-      expect(beside ? joined.right < count.left : joined.right > 300, isTrue);
+      final pile = tester.getRect(_inPage(find.byType(AppFacepile)));
+      final count = tester.getRect(_inPage(_members5));
+      expect(pile.left, greaterThan(count.left));
     });
 
     for (final w in <double>[320, 360, 600]) {
@@ -189,32 +202,20 @@ void main() {
           textScale: 2,
         );
         expect(tester.takeException(), isNull);
-        final joined = _inPage(find.text('Joined'));
-        expect(joined, findsOneWidget);
-        final paragraph = tester.renderObject<RenderParagraph>(joined);
-        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(_inPage(find.text('Joined')), findsOneWidget);
         expect(_inPage(find.text('Chess club')), findsOneWidget);
       });
     }
 
-    // A device with a 44 dp status bar. The community's page (and only it)
-    // draws its cover under the status bar: the band reaches the top edge and
-    // is 150 dp (the design's) on a phone, with Back below the status bar.
     for (final w in <double>[360, 599]) {
-      testWidgets('$w with a 44 dp status bar: the band is 150 dp from the '
-          'top edge and Back clears the status bar', (tester) async {
+      testWidgets('$w with a 44 dp status bar: the hero starts under it, as '
+          "the List page's does", (tester) async {
         addTearDown(tester.view.reset);
         tester.view.padding = const FakeViewPadding(top: 44);
         tester.view.viewPadding = const FakeViewPadding(top: 44);
         final rig = CommunitiesTabletRig();
         await rig.pump(tester, location: _community, width: w);
-        final band = tester.getRect(find.byKey(_ringsKey));
-        expect(band.top, 0);
-        expect(band.height, 150);
-        expect(
-          tester.getRect(find.byTooltip('Back')).top,
-          greaterThanOrEqualTo(44),
-        );
+        expect(tester.getRect(find.byKey(_heroKey)).top, 44);
       });
     }
 
@@ -226,44 +227,42 @@ void main() {
       final rig = CommunitiesTabletRig();
       await rig.pump(tester, width: 360);
       expect(tester.getRect(findCommunitiesPage()).top, 44);
-      // The members page too, one level under the community.
       final members = CommunitiesTabletRig();
       await members.pump(tester, location: _members, width: 360);
       expect(tester.getRect(findCommunitiesPage()).top, 44);
     });
 
-    testWidgets('posts do not pass under the status icons: a page-colour '
-        'strip as tall as the inset appears once the band has scrolled '
-        'away, and goes with it', (tester) async {
-      addTearDown(tester.view.reset);
-      tester.view.padding = const FakeViewPadding(top: 44);
-      tester.view.viewPadding = const FakeViewPadding(top: 44);
-      final rig = CommunitiesTabletRig();
-      await rig.pump(tester, location: _community, width: 360, height: 600);
-      await tapCommunityTab(tester, 'About');
-      const scrim = ValueKey('community-status-scrim');
-      expect(find.byKey(scrim), findsNothing);
-      await tester.drag(
-        find.byType(CustomScrollView).first,
-        const Offset(0, -400),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(scrim), findsOneWidget);
-      expect(tester.getSize(find.byKey(scrim)).height, 44);
-      expect(tester.getTopLeft(find.byKey(scrim)).dy, 0);
-      await tester.drag(
-        find.byType(CustomScrollView).first,
-        const Offset(0, 800),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(scrim), findsNothing);
-    });
+    for (final about in [false, true]) {
+      testWidgets('${about ? 'About' : 'Posts'}: the hero scrolls away and '
+          "Home's tab bar pins at the top", (tester) async {
+        final rig = CommunitiesTabletRig();
+        // Short enough that the page scrolls past the hero.
+        await rig.pump(tester, location: _community, width: 360, height: 320);
+        if (about) await tapCommunityTab(tester, 'About');
+        final bar = find.byType(AppTabBar);
+        expect(tester.widget<AppTabBar>(bar).style, AppTabBarStyle.zExplore);
+        expect(tester.widget<AppTabBar>(bar).autoWidth, isTrue);
+        await tester.drag(
+          find.byType(CustomScrollView).first,
+          const Offset(0, -500),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(_heroKey).hitTestable(), findsNothing);
+        expect(
+          tester.getRect(bar).top,
+          tester.getRect(findCommunitiesPage()).top,
+        );
+      });
+    }
 
     for (final w in <double>[600, 1440]) {
       testWidgets('$w: while it loads, the tabs are where they will be: the '
           'placeholder is the loaded header block for block', (tester) async {
         final rig = CommunitiesTabletRig();
         rig.server.holdGet = Completer<void>();
+        // One line, as the placeholder draws it (a longer one adds its
+        // second line when it arrives).
+        rig.server.description = 'Openings';
         await rig.pump(tester, location: _community, width: w, settle: false);
         await tester.pump(const Duration(milliseconds: 100));
         final tab = find.descendant(
@@ -322,6 +321,7 @@ void main() {
       );
       final options = find.byTooltip('Community options');
       expect(options, findsOneWidget);
+      // A 48 dp target on the hero.
       expect(tester.getSize(options), const Size.square(48));
       final node = tester.getSemantics(options);
       // ignore: deprecated_member_use
@@ -333,46 +333,18 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('while it loads the band, Back and a name-sized placeholder '
+    testWidgets('while it loads the hero, Back and a name-sized placeholder '
         'are already there', (tester) async {
       final rig = CommunitiesTabletRig();
       rig.server.holdGet = Completer<void>();
       await rig.pump(tester, location: _community, width: 360, settle: false);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(_ringsKey), findsOneWidget);
+      expect(find.byKey(_heroKey), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(_inPage(find.text('Chess club')), findsNothing);
       expect(find.byType(AppSkeletonBlock), findsWidgets);
       rig.server.holdGet!.complete();
       await tester.pumpAndSettle();
-    });
-  });
-
-  group('CommunityMemberAvatars', () {
-    graph.UserListItem person(int i) => graph.UserListItem(
-      user: FakeCommunitiesServer.person('u$i', 'h$i', 'Name $i').user,
-    );
-
-    testWidgets('none draws nothing; more than three stop at three', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Column(
-            children: [
-              const CommunityMemberAvatars(people: []),
-              CommunityMemberAvatars(
-                people: [for (var i = 0; i < 5; i++) person(i)],
-              ),
-            ],
-          ),
-        ),
-      );
-      expect(find.byType(AppAvatar), findsNWidgets(3));
-      expect(
-        tester.getSize(find.byType(CommunityMemberAvatars).first),
-        Size.zero,
-      );
     });
   });
 

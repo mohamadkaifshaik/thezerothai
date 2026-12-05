@@ -368,9 +368,16 @@ void main() {
       await tester.tap(find.text('Chess club').first);
       await tester.pumpAndSettle();
       expect(find.byType(CommunityScreen), findsOneWidget);
-      final post = find.widgetWithText(AppPillButton, 'Post');
-      expect(post, findsOneWidget);
       expect(find.text('Join'), findsNothing);
+      // The hero's Post on tablet and desktop; on a phone without the
+      // shell's floating button, the options menu's.
+      var post = find.widgetWithText(AppPillButton, 'Post');
+      if (post.evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Community options'));
+        await tester.pumpAndSettle();
+        post = find.widgetWithText(PopupMenuItem<VoidCallback>, 'Post');
+      }
+      expect(post, findsOneWidget);
 
       // 3. Post from the composer: this community is preselected.
       await tester.tap(post);

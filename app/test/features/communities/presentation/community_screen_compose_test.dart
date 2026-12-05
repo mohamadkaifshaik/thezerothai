@@ -115,6 +115,22 @@ void main() {
 
   final post = find.widgetWithText(AppPillButton, 'Post');
 
+  /// The Post entry: the hero's pill on tablet and desktop; on a phone
+  /// outside the shell (no floating button) the options menu's item, which
+  /// this opens. Null when there is none (any menu opened is closed again).
+  Future<Finder?> findPost(WidgetTester tester) async {
+    if (post.evaluate().isNotEmpty) return post;
+    final options = find.byTooltip('Community options');
+    if (options.evaluate().isEmpty) return null;
+    await tester.tap(options);
+    await tester.pumpAndSettle();
+    final item = find.widgetWithText(PopupMenuItem<VoidCallback>, 'Post');
+    if (item.evaluate().isNotEmpty) return item;
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    return null;
+  }
+
   testWidgets(
     'a member sees Post and it opens the composer on this community',
     (tester) async {
@@ -140,8 +156,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(post, findsOneWidget);
-      await tester.tap(post);
+      final entry = await findPost(tester);
+      expect(entry, isNotNull);
+      await tester.tap(entry!);
       await tester.pumpAndSettle();
       expect(find.text('composer $_id'), findsOneWidget);
     },
@@ -160,14 +177,14 @@ void main() {
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_NONE);
       await open(tester);
       expect(find.text('Join'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(await findPost(tester), isNull);
     });
 
     testWidgets('banned: no Post', (tester) async {
       viewer();
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_BANNED);
       await open(tester);
-      expect(post, findsNothing);
+      expect(await findPost(tester), isNull);
     });
 
     testWidgets('an archived community is read-only: no Post', (tester) async {
@@ -175,27 +192,27 @@ void main() {
       community = make(status: pb.CommunityStatus.COMMUNITY_STATUS_ARCHIVED);
       await open(tester);
       expect(find.text('Joined'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(await findPost(tester), isNull);
     });
 
     testWidgets('a protected account: no Post', (tester) async {
       viewer(isPrivate: true);
       await open(tester);
       expect(find.text('Joined'), findsOneWidget);
-      expect(post, findsNothing);
+      expect(await findPost(tester), isNull);
     });
 
     testWidgets('posts flag off: no Post', (tester) async {
       viewer(flags: const {'communities', 'graph'});
       await open(tester);
-      expect(post, findsNothing);
+      expect(await findPost(tester), isNull);
     });
 
     testWidgets('an owner and a moderator may post', (tester) async {
       viewer();
       community = make(role: pb.CommunityRole.COMMUNITY_ROLE_OWNER);
       await open(tester);
-      expect(post, findsOneWidget);
+      expect(await findPost(tester), isNotNull);
     });
   });
 
@@ -211,9 +228,10 @@ void main() {
       useScaffold: false,
     );
     expectNoOverflow(tester);
-    expect(post, findsOneWidget);
     expect(find.text('Joined'), findsOneWidget);
     expect(find.text('Pin to Home'), findsOneWidget);
+    expect(await findPost(tester), isNotNull);
+    expectNoOverflow(tester);
     semantics.dispose();
   }, textScales: kMatrixTextScalesLarge);
 }

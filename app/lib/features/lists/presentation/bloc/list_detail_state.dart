@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 
 enum ListDetailStatus {
@@ -24,6 +25,7 @@ class ListDetailState {
     this.pinWriteUnavailable = false,
     this.pinBusy = false,
     this.followBusy = false,
+    this.recentMembers = const [],
   });
 
   final ListDetailStatus status;
@@ -42,6 +44,10 @@ class ListDetailState {
   /// A FollowList / UnfollowList is in flight.
   final bool followBusy;
 
+  /// The most recently added members (at most three), for the header's
+  /// facepile. Empty until they arrive, and when the call fails.
+  final List<graph.UserListItem> recentMembers;
+
   ListDetailState copyWith({
     ListDetailStatus? status,
     pb.ListInfo? header,
@@ -51,6 +57,7 @@ class ListDetailState {
     bool? pinWriteUnavailable,
     bool? pinBusy,
     bool? followBusy,
+    List<graph.UserListItem>? recentMembers,
   }) => ListDetailState(
     status: status ?? this.status,
     header: header ?? this.header,
@@ -60,5 +67,6 @@ class ListDetailState {
     pinWriteUnavailable: pinWriteUnavailable ?? this.pinWriteUnavailable,
     pinBusy: pinBusy ?? this.pinBusy,
     followBusy: followBusy ?? this.followBusy,
+    recentMembers: recentMembers ?? this.recentMembers,
   );
 }

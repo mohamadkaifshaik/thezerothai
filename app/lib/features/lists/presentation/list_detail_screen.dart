@@ -49,8 +49,11 @@ import '../../../core/session/user_ids.dart';
 /// - With `list_follows` the hero shows the follower count and, on someone
 ///   else's public List, Follow / Following (one FollowList / UnfollowList).
 /// - Edit is the owner's; Pin / Unpin is saved with one `SetHomeTabs`.
-/// - On phones the navy header stays above the scrolling feed. Wide layouts
-///   put their top bar and header in the feed's scroll view.
+/// - The navy header scrolls with the feed: on phones it is the feed's first
+///   sliver (Back and the menu ride on it); wide layouts put their top bar
+///   and the header card there.
+/// - The header's facepile shows up to three of the most recently added
+///   members (one `ListListMembers` page of three, silent on failure).
 class ListDetailScreen extends StatefulWidget {
   const ListDetailScreen({super.key, required this.listId});
 
@@ -79,7 +82,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     super.initState();
     // `load` returns after its refresh, which brings the header; only when it
     // did not, make the one `GetList`.
-    _timeline.load().then((_) => _detail.ensureHeader());
+    _timeline
+        .load()
+        .then((_) => _detail.ensureHeader())
+        .then((_) => _detail.loadRecentMembers());
   }
 
   @override
@@ -273,7 +279,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   canFollow: canFollow,
                   onToggleFollow: _toggleFollow,
                 );
-                final feed = TimelineFeedView(
+                return TimelineFeedView(
                   viewerUserId: viewerUserId,
                   emptyTitle: 'No posts yet',
                   emptySubtitle:
@@ -281,11 +287,11 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                   fillViewport: true,
                   showPending: false,
                   listReferenceStyle: true,
-                  newPostsPillTop: phone
-                      ? AppSpacing.sm
-                      : AppSize.headerRow + AppSpacing.sm,
+                  // Below the top row (Back and the menu on the phone hero,
+                  // the bar on wide layouts).
+                  newPostsPillTop: AppSize.headerRow + AppSpacing.sm,
                   headerSlivers: [
-                    if (!phone) ...[
+                    if (!phone)
                       SliverToBoxAdapter(
                         child: AppBackHeader(
                           title: 'List',
@@ -294,29 +300,8 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                           actions: [?menu],
                         ),
                       ),
-                      SliverToBoxAdapter(child: hero),
-                    ],
+                    SliverToBoxAdapter(child: hero),
                   ],
-                );
-                if (!phone) return feed;
-                return LayoutBuilder(
-                  builder: (context, constraints) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Long descriptions and large text can scroll within
-                      // the header while the timeline retains visible space.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: constraints.maxHeight * 0.6,
-                        ),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: hero,
-                        ),
-                      ),
-                      Expanded(child: feed),
-                    ],
-                  ),
                 );
               },
             ),

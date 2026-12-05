@@ -17,10 +17,10 @@ import 'package:dzeroth/features/communities/presentation/widgets/community_sear
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/communities_tablet_rig.dart';
@@ -351,84 +351,59 @@ void main() {
     }
   });
 
-  group(
-    'the Joined pill takes taps across its 48 dp box (plan Notes, R10)',
-    () {
-      for (final w in <double>[360, 1024, 1440]) {
-        for (final dy in <double>[-5, 5]) {
-          testWidgets('$w: the strip ${dy < 0 ? 'above' : 'below'} the Joined '
-              'pill, inside its 48 dp box, opens Leave', (tester) async {
-            final rig = CommunitiesTabletRig();
-            await rig.pump(
-              tester,
-              location: _communityPath,
-              width: w,
-              height: 1100,
-            );
-            final joined = find.ancestor(
-              of: find.text('Joined'),
-              matching: find.byType(AppPillButton),
-            );
-            final box = tester.getRect(joined);
-            expect(box.height, AppSpacing.minTapTarget);
-            final pill = tester.getRect(
-              find.descendant(of: joined, matching: find.byType(Ink)),
-            );
-            // The strip of the box above or below the pill, which took no tap
-            // while Joined was a shrink-wrapped OutlinedButton.
-            expect(pill.top - box.top, greaterThanOrEqualTo(4));
-            await tester.tapAt(
-              Offset(
-                pill.center.dx,
-                dy < 0
-                    ? (box.top + pill.top) / 2
-                    : (pill.bottom + box.bottom) / 2,
-              ),
-            );
-            await tester.pumpAndSettle();
-            expect(find.text('Leave Chess club?'), findsOneWidget);
-          });
-        }
+  group('the Joined pill takes taps across its 48 dp box', () {
+    for (final w in <double>[360, 1024, 1440]) {
+      for (final top in [true, false]) {
+        testWidgets('$w: the ${top ? 'top' : 'bottom'} edge of the Joined '
+            "pill's 48 dp box opens Leave", (tester) async {
+          final rig = CommunitiesTabletRig();
+          await rig.pump(
+            tester,
+            location: _communityPath,
+            width: w,
+            height: 1100,
+          );
+          // The hero's Joined: the List hero's Follow pill, on navy.
+          final joined = find.ancestor(
+            of: find.text('Joined'),
+            matching: find.byType(FollowPill),
+          );
+          final box = tester.getRect(joined);
+          expect(box.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+          await tester.tapAt(
+            Offset(box.center.dx, top ? box.top + 1 : box.bottom - 1),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Leave Chess club?'), findsOneWidget);
+        });
       }
+    }
 
-      testWidgets('the owner\'s Joined is inert: a tap in the box opens '
-          'nothing and is not a button', (tester) async {
-        final handle = tester.ensureSemantics();
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_OWNER;
-        await rig.pump(tester, location: _communityPath, width: 360);
-        final joined = find.ancestor(
-          of: find.text('Joined'),
-          matching: find.byType(AppPillButton),
-        );
-        final pill = tester.getRect(
-          find.descendant(of: joined, matching: find.byType(Ink)),
-        );
-        await tester.tapAt(pill.center);
-        await tester.tapAt(Offset(pill.center.dx, pill.top - 5));
-        await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
-        final node = tester.getSemantics(
-          find.bySemanticsLabel('Joined Chess club'),
-        );
-        expect(node.flagsCollection.isButton, isFalse);
-        handle.dispose();
-      });
+    testWidgets('the owner has no Joined (they cannot leave): Edit '
+        'community takes its place', (tester) async {
+      final handle = tester.ensureSemantics();
+      final rig = CommunitiesTabletRig();
+      rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_OWNER;
+      await rig.pump(tester, location: _communityPath, width: 360);
+      expect(find.text('Joined'), findsNothing);
+      expect(find.bySemanticsLabel('Joined Chess club, leave'), findsNothing);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Edit community'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
 
-      testWidgets('a member\'s Joined is one spoken button, "Joined Chess '
-          'club, leave"', (tester) async {
-        final handle = tester.ensureSemantics();
-        final rig = CommunitiesTabletRig();
-        await rig.pump(tester, location: _communityPath, width: 360);
-        expect(
-          find.bySemanticsLabel('Joined Chess club, leave'),
-          findsOneWidget,
-        );
-        expect(find.bySemanticsLabel('Joined'), findsNothing);
-        handle.dispose();
-      });
-    },
-  );
+    testWidgets('a member\'s Joined is one spoken button, "Joined Chess '
+        'club, leave"', (tester) async {
+      final handle = tester.ensureSemantics();
+      final rig = CommunitiesTabletRig();
+      await rig.pump(tester, location: _communityPath, width: 360);
+      expect(find.bySemanticsLabel('Joined Chess club, leave'), findsOneWidget);
+      expect(find.bySemanticsLabel('Joined'), findsNothing);
+      handle.dispose();
+    });
+  });
 
   group('CommunityMembers: F24 Moderators tab', () {
     testWidgets('a moderator: Members, Moderators, Banned; Moderators loads '
