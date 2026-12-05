@@ -487,9 +487,10 @@ void main() {
       expect(find.text('2 of 2'), findsOneWidget);
       expect(find.byTooltip('Next image'), findsNothing);
       expect(find.byTooltip('Previous image'), findsOneWidget);
-      // The phone footer (screen 37) stays after the page turn.
+      // The phone panel (X's layout, with its reply bar) stays after the
+      // page turn.
       expect(find.byType(PhotoBottomPanel), findsOneWidget);
-      expect(find.text('Post your reply'), findsNothing);
+      expect(find.text('Post your reply'), findsOneWidget);
     });
 
     testWidgets('a tablet band A has the arrows and the bottom panel', (
