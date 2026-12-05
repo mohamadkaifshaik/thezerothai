@@ -2,6 +2,7 @@ import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icon_data.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/widgets/app_tap_area.dart';
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/dz_finders.dart';
 
 /// X's photo viewer action row (phone): reply, repost and like as equal
-/// grey pills with counts, then bookmark and share as grey circles.
+/// grey pills with counts, then bookmark and share as grey circles. The bar
+/// sits in an [AppTapAreaHost] with 16 dp of side room, as on the phone
+/// panel, so its edge controls' rings can be reached.
 Future<List<String>> _pump(
   WidgetTester tester, {
   double width = 390,
@@ -29,26 +32,28 @@ Future<List<String>> _pump(
           textScaler: TextScaler.linear(textScale),
         ),
         child: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: PostActionBar(
-                layout: PostActionBarLayout.pills,
-                style: PostActionBarStyle.photoViewerPhone,
-                iconSize: AppPhotoPanel.actionIcon,
-                replyCount: 122,
-                repostCount: 61,
-                likeCount: 142,
-                shareCount: 9,
-                viewCount: 5000,
-                bookmarked: bookmarked,
-                actions: PostActions(
-                  onReply: () => taps.add('reply'),
-                  onRepost: () => taps.add('repost'),
-                  onLike: () => taps.add('like'),
-                  onBookmark: () => taps.add('bookmark'),
-                  onShare: () => taps.add('share'),
+          body: AppTapAreaHost(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: PostActionBar(
+                  layout: PostActionBarLayout.pills,
+                  style: PostActionBarStyle.photoViewerPhone,
+                  iconSize: AppPhotoPanel.actionIcon,
+                  replyCount: 122,
+                  repostCount: 61,
+                  likeCount: 142,
+                  shareCount: 9,
+                  viewCount: 5000,
+                  bookmarked: bookmarked,
+                  actions: PostActions(
+                    onReply: () => taps.add('reply'),
+                    onRepost: () => taps.add('repost'),
+                    onLike: () => taps.add('like'),
+                    onBookmark: () => taps.add('bookmark'),
+                    onShare: () => taps.add('share'),
+                  ),
                 ),
               ),
             ),
@@ -104,14 +109,14 @@ void main() {
       expect(content.center.dx, closeTo(rects[n].center.dx, 0.5));
       expect(glyph.center.dy, closeTo(rects[n].center.dy, 0.5));
     }
-    // One row, 6 dp apart, in order.
+    // One row, 8 dp apart (the 48 dp tap areas meet), in order.
     final circles = [
       for (final i in [DzIcons.save, DzIcons.share])
         tester.getRect(_shapeOf(i)),
     ];
     final all = [...rects, ...circles];
     for (var n = 1; n < all.length; n++) {
-      expect(all[n].left - all[n - 1].right, moreOrLessEquals(6), reason: '$n');
+      expect(all[n].left - all[n - 1].right, moreOrLessEquals(8), reason: '$n');
       expect(all[n].center.dy, all.first.center.dy, reason: '$n');
     }
     // The row spans the width it is given.
@@ -166,11 +171,13 @@ void main() {
         reason: names[n],
       );
       expect(area.center, shape.center, reason: names[n]);
-      // 47 dp around the centre, above and below the 40 dp shape.
+      // 47 dp around the centre: above, below, before and after it.
       taps.clear();
       await tester.tapAt(shape.center.translate(0, -23.5));
       await tester.tapAt(shape.center.translate(0, 23.5));
-      expect(taps, [names[n], names[n]], reason: names[n]);
+      await tester.tapAt(shape.center.translate(-23.5, 0));
+      await tester.tapAt(shape.center.translate(23.5, 0));
+      expect(taps, List.filled(4, names[n]), reason: names[n]);
     }
   });
 

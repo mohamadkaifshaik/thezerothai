@@ -71,8 +71,11 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerPhone }
 /// [pills] is X's phone photo viewer: one row, reply, repost and like as
 /// equal grey pills ([AppPhotoPanel.pill], [AppPhotoPanel.pillHeight] tall,
 /// glyph and count centred), then save and share as 40 x 40 grey circles
-/// with no count, 6 dp apart. No views stat. The row is 48 dp tall so each
-/// control's 48 dp tap area fits inside it.
+/// with no count, 8 dp apart so neighbouring 48 dp tap areas meet without
+/// overlapping. No views stat. The row is 48 dp tall so each control's tap
+/// area fits inside it vertically; the first and last controls sit flush
+/// with the row's edges, so it needs an [AppTapAreaHost] with side room
+/// around it for their outer rings to be reached.
 enum PostActionBarLayout {
   compact,
   spread,
@@ -86,8 +89,9 @@ enum PostActionBarLayout {
 /// The grey shape [PostActionBarLayout.pills] draws behind an action.
 enum _ActionShape { none, pill, circle }
 
-/// The gap between the pills and circles of [PostActionBarLayout.pills].
-const double _pillGap = 6;
+/// The gap between the pills and circles of [PostActionBarLayout.pills]:
+/// 8 dp, so their 40 dp shapes' 4 dp rings meet in it.
+const double _pillGap = AppSpacing.minTapTarget - AppPhotoPanel.pillHeight;
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
