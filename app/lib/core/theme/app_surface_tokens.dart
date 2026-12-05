@@ -36,6 +36,13 @@ abstract final class AppPhotoPanel {
   /// The "Post your reply" pill and its icon buttons.
   static const Color replyField = Color(0xFF202327);
 
+  /// X's grey pills and circles on the phone viewer (sampled on the device):
+  /// the action pills, the Follow pill.
+  static const Color pill = Color(0xFF1A2127);
+
+  /// X's reply bar under the phone viewer (sampled on the device).
+  static const Color replyBar = Color(0xFF141414);
+
   /// The panel is dark in both themes, so the dark theme's teal accent (the
   /// link colour of the feeds) is the one that reads on it.
   static const Color accent = AppPalette.tealElectric;
@@ -49,6 +56,9 @@ abstract final class AppPhotoPanel {
   static const double replyAvatar = 32;
   static const double replyFieldHeight = 40;
   static const double actionIcon = AppIconSize.actionViewer;
+
+  /// The phone viewer's action pills and circles (X): 40 dp tall.
+  static const double pillHeight = 40.0;
 }
 
 /// The photo editor's colours (sampled from X): dark chrome over the photo

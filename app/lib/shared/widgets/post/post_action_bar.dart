@@ -67,6 +67,12 @@ enum PostActionBarStyle { feed, photoViewer, photoViewerPhone }
 /// [reply] is the X-style reply row (reply and like, no counts);
 /// [threadReply] is the phone thread's reply row (screen 41): the same two
 /// actions with their counts.
+///
+/// [pills] is X's phone photo viewer: one row, reply, repost and like as
+/// equal grey pills ([AppPhotoPanel.pill], [AppPhotoPanel.pillHeight] tall,
+/// glyph and count centred), then save and share as 40 x 40 grey circles
+/// with no count, 6 dp apart. No views stat. The row is 48 dp tall so each
+/// control's 48 dp tap area fits inside it.
 enum PostActionBarLayout {
   compact,
   spread,
@@ -74,7 +80,14 @@ enum PostActionBarLayout {
   reply,
   thread,
   threadReply,
+  pills,
 }
+
+/// The grey shape [PostActionBarLayout.pills] draws behind an action.
+enum _ActionShape { none, pill, circle }
+
+/// The gap between the pills and circles of [PostActionBarLayout.pills].
+const double _pillGap = 6;
 
 /// The post actions as the Dz artboards draw them: stroke icons (reply,
 /// repost, like, save, share; `DzIcons`), 13/600 tabular counts, 44 dp boxes
@@ -164,6 +177,7 @@ class PostActionBar extends StatelessWidget {
     final threadReply = layout == PostActionBarLayout.threadReply;
     final reply = layout == PostActionBarLayout.reply || threadReply;
     final thread = layout == PostActionBarLayout.thread;
+    final pills = layout == PostActionBarLayout.pills;
     final light = Theme.of(context).brightness == Brightness.light;
     final idle = style == PostActionBarStyle.photoViewerPhone
         ? AppColors.onPhotoBackground
@@ -173,7 +187,9 @@ class PostActionBar extends StatelessWidget {
         ? AppPostDetail.actionLight
         : colors.text2;
     final compact = layout == PostActionBarLayout.compact || thread;
-    final target = reply
+    final target = pills
+        ? AppPhotoPanel.pillHeight
+        : reply
         ? 40.0
         : compact
         ? AppIconSize.actionTarget
@@ -183,6 +199,8 @@ class PostActionBar extends StatelessWidget {
     final countedWidth = compact || reply ? 0.0 : target;
     final weight = viewer ? FontWeight.w400 : FontWeight.w600;
     int? shown(int count) => showCounts ? count : null;
+    final countedShape = pills ? _ActionShape.pill : _ActionShape.none;
+    final squareShape = pills ? _ActionShape.circle : _ActionShape.none;
 
     final counted = <Widget>[
       if (_shows(actions.onReply) || replyDisabledHint != null)
@@ -194,6 +212,7 @@ class PostActionBar extends StatelessWidget {
           idleColor: idle,
           countWeight: weight,
           label: 'Reply',
+          shape: countedShape,
           count: reply && !threadReply ? null : shown(replyCount),
           threadCountStyle: thread || threadReply,
           onPressed: actions.onReply,
@@ -211,6 +230,7 @@ class PostActionBar extends StatelessWidget {
             idleColor: idle,
             countWeight: weight,
             label: reposted ? 'Undo repost' : 'Repost',
+            shape: countedShape,
             count: thread ? null : shown(repostCount),
             active: reposted,
             activeColor: viewer ? AppPhotoPanel.reposted : colors.repost,
@@ -228,6 +248,7 @@ class PostActionBar extends StatelessWidget {
           idleColor: idle,
           countWeight: weight,
           label: liked ? 'Unlike' : 'Like',
+          shape: countedShape,
           count: shown(likeCount),
           threadCountStyle: thread || threadReply,
           active: liked,
@@ -251,6 +272,7 @@ class PostActionBar extends StatelessWidget {
             idleColor: idle,
             countWeight: weight,
             label: bookmarked ? 'Bookmarked' : 'Bookmark',
+            shape: squareShape,
             active: bookmarked,
             fillsWhenActive: true,
             activeColor: viewer ? AppPhotoPanel.bookmarked : null,
@@ -270,13 +292,14 @@ class PostActionBar extends StatelessWidget {
               idleColor: idle,
               countWeight: weight,
               label: 'Share',
-              count: thread ? null : shown(shareCount),
+              shape: squareShape,
+              count: thread || pills ? null : shown(shareCount),
               onPressed: actions.onShareAt != null
                   ? () => actions.onShareAt!(targetRectOf(buttonContext))
                   : actions.onShare,
             ),
           );
-    final views = reply || thread || viewCount == null
+    final views = reply || thread || pills || viewCount == null
         ? null
         : Center(
             // As wide as the stat: in a Wrap a plain Center would take the
@@ -310,6 +333,26 @@ class PostActionBar extends StatelessWidget {
             return Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: items,
+            );
+          }
+          if (pills) {
+            // X's photo viewer: the counted pills share what the circles
+            // leave. The row is a tap target tall, so the 40 dp controls'
+            // 48 dp tap areas sit inside it.
+            final row = <Widget>[
+              for (final action in leading) Expanded(child: action),
+              ...trailing,
+            ];
+            return SizedBox(
+              height: AppSpacing.minTapTarget,
+              child: Row(
+                children: [
+                  for (var i = 0; i < row.length; i++) ...[
+                    if (i > 0) const SizedBox(width: _pillGap),
+                    row[i],
+                  ],
+                ],
+              ),
             );
           }
           if (!compact) {
@@ -383,7 +426,12 @@ class _ActionButton extends StatefulWidget {
     this.disabledHint,
     this.idleColor,
     this.countWeight = FontWeight.w600,
+    this.shape = _ActionShape.none,
   });
+
+  /// The grey pill or circle drawn behind the action
+  /// ([PostActionBarLayout.pills]); none elsewhere.
+  final _ActionShape shape;
 
   /// The count's weight: 600 in the feed (`13/600`), 400 in the photo viewer.
   final FontWeight countWeight;
@@ -486,6 +534,25 @@ class _ActionButtonState extends State<_ActionButton>
     super.dispose();
   }
 
+  /// [box] on the grey pill or circle of [_ActionButton.shape], if any.
+  Widget _shaped(Widget box) => switch (widget.shape) {
+    _ActionShape.none => box,
+    _ActionShape.pill => DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppPhotoPanel.pill,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: box,
+    ),
+    _ActionShape.circle => DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppPhotoPanel.pill,
+        shape: BoxShape.circle,
+      ),
+      child: box,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -518,16 +585,26 @@ class _ActionButtonState extends State<_ActionButton>
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: widget.minWidth,
-            minHeight: widget.target,
-          ),
+          constraints: switch (widget.shape) {
+            _ActionShape.none => BoxConstraints(
+              minWidth: widget.minWidth,
+              minHeight: widget.target,
+            ),
+            // A fixed height: a large count scales down to fit.
+            _ActionShape.pill => BoxConstraints.tightFor(height: widget.target),
+            _ActionShape.circle => BoxConstraints.tight(
+              Size.square(widget.target),
+            ),
+          },
           child: Center(
             widthFactor: 1,
             heightFactor: 1,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppIconSize.actionSidePadding,
+              // A circle centres its glyph with no side padding.
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.shape == _ActionShape.circle
+                    ? 0
+                    : AppIconSize.actionSidePadding,
               ),
               child: AnimatedScale(
                 scale: _pressed && widget.onPressed != null ? _pressedScale : 1,
@@ -614,9 +691,11 @@ class _ActionButtonState extends State<_ActionButton>
     // The drawn box stays at the design size; the tap area (and the
     // accessibility node) grows to 48 dp around it.
     return AppTapArea(
-      child: hint == null
-          ? button
-          : Tooltip(message: hint, excludeFromSemantics: true, child: button),
+      child: _shaped(
+        hint == null
+            ? button
+            : Tooltip(message: hint, excludeFromSemantics: true, child: button),
+      ),
     );
   }
 }
