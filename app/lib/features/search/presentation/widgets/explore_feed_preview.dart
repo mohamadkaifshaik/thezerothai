@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
@@ -16,7 +17,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/engagement/v1/engagement.pbenum.dart'
     show ShareChannel;
 import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/widgets/post/autoplay_video_layer.dart';
+import '../../../../shared/widgets/post/feed_autoplay.dart';
 import '../../../../shared/widgets/post/post_share_menu.dart';
+import '../../../../shared/widgets/post/post_video.dart'
+    show initializeVideoOnce;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../engagement/domain/engagement_entry.dart';
@@ -62,9 +67,16 @@ class _Pick {
 /// View profile opens the author's profile. Not interested only hides the tile
 /// ([ExploreFeedCubit.hide]): local, nothing is asked or stored.
 ///
-/// Back, a tap outside or any item closes it. A video shows its still with a
-/// mute glyph (the preview never plays); a sensitive one is a placeholder,
-/// its picture never fetched. Opening gives one light haptic tick.
+/// Back, a tap outside or any item closes it. A video plays as soon as the
+/// preview opens, muted and looped, its first frame fading in over the still
+/// (it starts loading as the preview appears); the mute glyph turns the
+/// preview's own sound on and off (the feed's sound choice is neither read nor
+/// changed). It follows [autoplayAllowed] like every feed clip: when autoplay
+/// is not allowed the still shows a play button that loads and plays the clip
+/// on a tap. The clip stops as the preview starts to close and its player is
+/// disposed with it. A video that cannot load stays its still; a sensitive one
+/// is a placeholder, its picture and clip never fetched. Opening gives one
+/// light haptic tick.
 ///
 /// The returned future completes once the chosen action has been started.
 Future<void> showExploreFeedPreview(
@@ -350,18 +362,133 @@ class _PreviewCard extends StatelessWidget {
 }
 
 /// The picture: 3:4 like the tile, but never taller than the share of the
-/// screen the menu can spare.
-class _PreviewMedia extends StatelessWidget {
+/// screen the menu can spare. A video's clip is loaded and played over its
+/// still (see [showExploreFeedPreview]).
+class _PreviewMedia extends StatefulWidget {
   const _PreviewMedia({required this.entry});
 
   final ExploreFeedEntry entry;
 
   @override
+  State<_PreviewMedia> createState() => _PreviewMediaState();
+}
+
+class _PreviewMediaState extends State<_PreviewMedia> {
+  /// The clip (loading, playing or stopped); null before it loads, after it
+  /// failed and once the preview is gone.
+  VideoPlayerController? _player;
+
+  /// The clip was asked for (by autoplay or by a tap on the play button).
+  bool _requested = false;
+
+  /// The clip could not load: the preview stays its still.
+  bool _failed = false;
+
+  /// The preview's own sound: starts silent, whatever the feed's choice is.
+  bool _muted = true;
+
+  /// The preview is closing: nothing plays any more.
+  bool _closing = false;
+
+  Animation<double>? _routeAnimation;
+
+  ExploreFeedEntry get _entry => widget.entry;
+
+  String get _url => _entry.tile.media.url;
+
+  /// The entry is a video whose clip may load (the app has autoplay to make a
+  /// player with; a labelled video never loads).
+  bool get _hasVideo =>
+      _entry.tile.kind == ExploreMediaKind.video &&
+      !exploreEntryIsSensitive(_entry) &&
+      _url.isNotEmpty &&
+      FeedAutoplayScope.maybeOf(context) != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == _routeAnimation) return;
+    _routeAnimation?.removeStatusListener(_routeChanged);
+    _routeAnimation = animation?..addStatusListener(_routeChanged);
+  }
+
+  /// The route starts to go (it is popped, whichever way): the clip stops now,
+  /// not once the transition is over and the player is disposed.
+  void _routeChanged(AnimationStatus status) {
+    if (status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed) {
+      return;
+    }
+    _closing = true;
+    final player = _player;
+    if (player != null && player.value.isPlaying) unawaited(player.pause());
+  }
+
+  @override
+  void dispose() {
+    _routeAnimation?.removeStatusListener(_routeChanged);
+    _closing = true;
+    final player = _player;
+    _player = null;
+    // A clip still loading is disposed here too, once: its load sees that the
+    // preview's player is no longer its own and leaves it alone.
+    if (player != null) unawaited(player.dispose());
+    super.dispose();
+  }
+
+  /// Loads the clip and plays it looped, in the preview's own sound.
+  Future<void> _load() async {
+    final autoplay = FeedAutoplayScope.maybeOf(context);
+    if (autoplay == null || _player != null || _closing) return;
+    final player = autoplay.controllerFor(_url);
+    setState(() => _player = player);
+    try {
+      await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
+      if (!mounted || player != _player) return;
+      await player.setLooping(true);
+      if (!mounted || player != _player) return;
+      await player.setVolume(_muted ? 0 : 1);
+      if (!mounted || player != _player || _closing) return;
+      await player.play();
+    } catch (_) {
+      if (!mounted || player != _player) return;
+      setState(() {
+        _failed = true;
+        _player = null;
+      });
+      await player.dispose();
+    }
+  }
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    final player = _player;
+    if (player != null) unawaited(player.setVolume(_muted ? 0 : 1));
+  }
+
+  void _playTapped() {
+    _requested = true;
+    unawaited(_load());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final media = entry.tile.media;
-    final video = entry.tile.kind == ExploreMediaKind.video;
-    final sensitive = exploreEntryIsSensitive(entry);
+    final media = _entry.tile.media;
+    final video = _hasVideo;
+    final sensitive = exploreEntryIsSensitive(_entry);
+    final allowed = video && autoplayAllowed(context);
+    if (allowed && !_requested && !_failed) {
+      // Start loading as the preview appears, not once it has finished
+      // opening: the clip is as ready as it can be when the card pops.
+      _requested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _player == null && !_failed) unawaited(_load());
+      });
+    }
+    final player = _player;
+    final canPlay = video && !allowed && player == null && !_failed;
     return LayoutBuilder(
       builder: (context, constraints) {
         final screen = MediaQuery.sizeOf(context).height;
@@ -372,6 +499,22 @@ class _PreviewMedia extends StatelessWidget {
         final px =
             (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
                 .ceil();
+        final Widget still = CachedNetworkImage(
+          imageUrl: media.thumbUrl,
+          cacheKey: stableMediaCacheKey(media.thumbUrl),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          memCacheWidth: px > 0 ? px : null,
+          placeholder: (_, _) => ColoredBox(color: colors.surfaceContainerHigh),
+          errorWidget: (_, _, _) => ColoredBox(
+            color: colors.surfaceContainerHigh,
+            child: Icon(
+              Icons.broken_image_outlined,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        );
         return SizedBox(
           height: height,
           child: ColoredBox(
@@ -381,40 +524,30 @@ class _PreviewMedia extends StatelessWidget {
               children: [
                 if (sensitive)
                   const Center(child: Icon(Icons.visibility_off_outlined))
+                else if (video)
+                  AutoplayVideoLayer(player: player, poster: still)
                 else
-                  CachedNetworkImage(
-                    imageUrl: media.thumbUrl,
-                    cacheKey: stableMediaCacheKey(media.thumbUrl),
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                    memCacheWidth: px > 0 ? px : null,
-                    placeholder: (_, _) =>
-                        ColoredBox(color: colors.surfaceContainerHigh),
-                    errorWidget: (_, _, _) => ColoredBox(
-                      color: colors.surfaceContainerHigh,
-                      child: Icon(
-                        Icons.broken_image_outlined,
-                        color: colors.onSurfaceVariant,
-                      ),
+                  still,
+                // No play glyph while the clip loads or plays; the only play
+                // button is the one that starts a clip autoplay may not.
+                if (canPlay)
+                  Center(
+                    child: _PreviewButton(
+                      label: 'Play video',
+                      icon: Icons.play_arrow,
+                      size: 56,
+                      onTap: _playTapped,
                     ),
                   ),
-                // The preview never plays: say the video is silent here.
-                if (video)
+                if (player != null)
                   PositionedDirectional(
-                    bottom: AppSpacing.sm,
-                    end: AppSpacing.sm,
-                    child: Semantics(
-                      label: 'Video preview, muted',
-                      child: const CircleAvatar(
-                        radius: 14,
-                        backgroundColor: AppPalette.photoScrim,
-                        child: Icon(
-                          Icons.volume_off,
-                          size: 16,
-                          color: AppColors.onPhotoBackground,
-                        ),
-                      ),
+                    bottom: 0,
+                    end: 0,
+                    child: _PreviewButton(
+                      label: _muted ? 'Unmute video' : 'Mute video',
+                      icon: _muted ? Icons.volume_off : Icons.volume_up,
+                      size: 28,
+                      onTap: _toggleMute,
                     ),
                   ),
               ],
@@ -422,6 +555,55 @@ class _PreviewMedia extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A round glyph on the photo scrim that is a button with a target of at least
+/// 48 dp.
+class _PreviewButton extends StatelessWidget {
+  const _PreviewButton({
+    required this.label,
+    required this.icon,
+    required this.size,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+
+  /// The disc's diameter.
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: math.max(48, size),
+            child: Center(
+              child: CircleAvatar(
+                radius: size / 2,
+                backgroundColor: AppPalette.photoScrim,
+                child: Icon(
+                  icon,
+                  size: size * 0.6,
+                  color: AppColors.onPhotoBackground,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

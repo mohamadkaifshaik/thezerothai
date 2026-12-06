@@ -15,17 +15,22 @@ import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../support/explore_feed_fixtures.dart';
 import '../../../../support/fake_explore_feed_repository.dart';
+import '../../../../support/fake_network_type_service.dart';
+import '../../../../support/fake_video_controller.dart';
 
 class _MockEngagementRepository extends Mock implements EngagementRepository {}
 
@@ -41,6 +46,44 @@ class _FakeNativeShare implements NativeShare {
       NativeShareStatus.completed;
 }
 
+class _Store implements DataUsageStore {
+  _Store(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
+
+/// A fake player that counts how often it was disposed.
+class _CountedController extends FakeVideoController {
+  _CountedController(super.url, {super.fails, super.loaded});
+
+  int disposals = 0;
+
+  @override
+  Future<void> dispose() async {
+    disposals++;
+    await super.dispose();
+  }
+}
+
+/// Any play glyph a preview might draw.
+final _playGlyph = find.byWidgetPredicate(
+  (widget) =>
+      widget is Icon &&
+      [
+        Icons.play_arrow,
+        Icons.play_arrow_rounded,
+        Icons.play_circle,
+        Icons.play_circle_fill,
+        Icons.play_circle_outline,
+      ].contains(widget.icon),
+);
+
 const _allFlags = {'engagement'};
 
 void main() {
@@ -51,8 +94,14 @@ void main() {
   late EngagementCubit engagement;
   late List<String> pushed;
   late List<MethodCall> haptics;
+  late List<_CountedController> players;
+  var failLoads = false;
+  Completer<void>? loading;
 
   setUp(() {
+    players = [];
+    failLoads = false;
+    loading = null;
     repo = _MockEngagementRepository();
     onboarding = _MockOnboarding();
     feed = FakeExploreFeedRepository();
@@ -73,6 +122,31 @@ void main() {
     await cubit.close();
     await engagement.close();
   });
+
+  VideoPlayerController create(Uri url) {
+    final player = _CountedController(
+      url,
+      fails: failLoads,
+      loaded: loading?.future,
+    );
+    players.add(player);
+    return player;
+  }
+
+  /// The Data usage choices (autoplay `mobile_and_wifi` unless [saved] says
+  /// otherwise), read.
+  Future<DataUsageCubit> settings({
+    Map<String, String> saved = const {},
+  }) async {
+    final network = FakeNetworkTypeService();
+    final cubit = DataUsageCubit(_Store({...saved}), network);
+    addTearDown(() async {
+      await cubit.close();
+      network.dispose();
+    });
+    await cubit.load();
+    return cubit;
+  }
 
   eng.PostEngagement answer({bool liked = false, bool reposted = false}) =>
       eng.PostEngagement(likedByViewer: liked, repostedByViewer: reposted);
@@ -108,6 +182,7 @@ void main() {
     double textScale = 1.0,
     bool disableAnimations = false,
     bool shareLinks = true,
+    DataUsageCubit? usage,
   }) async {
     feed.pages[null] = ExploreFeedPage(
       items: [
@@ -145,6 +220,28 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
+    Widget app = MultiBlocProvider(
+      providers: [
+        BlocProvider<OnboardingBloc>.value(value: onboarding),
+        BlocProvider<EngagementCubit>.value(value: engagement),
+        if (usage != null) BlocProvider<DataUsageCubit>.value(value: usage),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: buildAppTheme(brightness: Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: disableAnimations,
+          ),
+          child: child!,
+        ),
+      ),
+    );
+    // The app's autoplay (as in main) is there only when [usage] is given.
+    if (usage != null) {
+      app = FeedAutoplayScope(createController: create, child: app);
+    }
     await tester.pumpWidget(
       ShareLinksScope(
         links: shareLinks
@@ -153,23 +250,7 @@ void main() {
                 nativeShare: _FakeNativeShare(),
               )
             : null,
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider<OnboardingBloc>.value(value: onboarding),
-            BlocProvider<EngagementCubit>.value(value: engagement),
-          ],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: buildAppTheme(brightness: Brightness.light),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-                disableAnimations: disableAnimations,
-              ),
-              child: child!,
-            ),
-          ),
-        ),
+        child: app,
       ),
     );
     await cubit.start();
@@ -444,7 +525,9 @@ void main() {
       expect(find.byIcon(Icons.volume_off), findsNothing);
     });
 
-    testWidgets('a video shows its still with a mute glyph', (tester) async {
+    testWidgets('without the app\'s autoplay a video is its still alone', (
+      tester,
+    ) async {
       await pumpGrid(tester, [exploreMediaPost(1, contentType: 'video/mp4')]);
       await openPreview(tester);
       expect(
@@ -454,10 +537,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: preview(), matching: find.byIcon(Icons.volume_off)),
-        findsOneWidget,
-      );
+      expect(players, isEmpty);
+      expect(find.byIcon(Icons.volume_off), findsNothing);
+      expect(_playGlyph, findsNothing);
     });
 
     testWidgets('a sensitive video shows the placeholder, not the thumbnail', (
@@ -481,6 +563,257 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('the video', () {
+    Future<void> pumpVideos(
+      WidgetTester tester, {
+      int count = 1,
+      int labels = 0,
+      DataUsageCubit? usage,
+      bool disableAnimations = false,
+    }) async {
+      await pumpGrid(
+        tester,
+        [
+          for (var n = 1; n <= count; n++)
+            exploreMediaPost(n, contentType: 'video/mp4', videoLabels: labels),
+        ],
+        usage: usage ?? await settings(),
+        disableAnimations: disableAnimations,
+      );
+    }
+
+    /// Opens the preview of the first tile; the players made meanwhile.
+    Future<List<_CountedController>> openVideo(WidgetTester tester) async {
+      final before = players.length;
+      await openPreview(tester);
+      return players.sublist(before);
+    }
+
+    Iterable<_CountedController> playing() =>
+        players.where((player) => !player.disposed && player.value.isPlaying);
+
+    Finder inPreview(Finder finder) =>
+        find.descendant(of: preview(), matching: finder);
+
+    FeedAutoplay autoplayOf(WidgetTester tester) => FeedAutoplayScope.maybeOf(
+      tester.element(find.byType(ExploreFeedTile).first),
+    )!;
+
+    testWidgets('opening on a video loads and plays it, looped and silent', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      // The feed's sound choice is not the preview's: it is neither read...
+      autoplayOf(tester).muted.value = false;
+      final mine = await openVideo(tester);
+      expect(mine, hasLength(1));
+      expect(mine.single.dataSource, 'https://m.test/1.webp');
+      expect(mine.single.value.isPlaying, isTrue);
+      expect(mine.single.value.isLooping, isTrue);
+      expect(mine.single.value.volume, 0);
+      expect(inPreview(find.byType(VideoPlayer)), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('the still is the poster until the first frame', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      loading = Completer<void>();
+      final mine = await openVideo(tester);
+      expect(mine, hasLength(1));
+      expect(mine.single.value.isInitialized, isFalse);
+      expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
+      expect(find.byType(VideoPlayer), findsNothing);
+      // No play glyph while the clip loads either.
+      expect(_playGlyph, findsNothing);
+      loading!.complete();
+      await tester.pumpAndSettle();
+      expect(mine.single.value.isPlaying, isTrue);
+      expect(inPreview(find.byType(VideoPlayer)), findsOneWidget);
+      expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('the mute glyph toggles the preview\'s own volume only', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      final autoplay = autoplayOf(tester);
+      final mine = (await openVideo(tester)).single;
+      expect(mine.value.volume, 0);
+      expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+      final size = tester.getSize(
+        find.ancestor(
+          of: find.byIcon(Icons.volume_off),
+          matching: find.byType(InkResponse),
+        ),
+      );
+      expect(size.shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.pumpAndSettle();
+      expect(mine.value.volume, 1);
+      expect(inPreview(find.byIcon(Icons.volume_up)), findsOneWidget);
+      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      // Home's shared flag is neither written...
+      expect(autoplay.muted.value, isTrue);
+      await tester.tap(find.byIcon(Icons.volume_up));
+      await tester.pumpAndSettle();
+      expect(mine.value.volume, 0);
+      expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+      expect(mine.value.isPlaying, isTrue);
+      expect(autoplay.muted.value, isTrue);
+      expect(preview(), findsOneWidget);
+    });
+
+    testWidgets('a sound choice made before the clip loads applies to it', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      loading = Completer<void>();
+      final mine = (await openVideo(tester)).single;
+      await tester.tap(find.byIcon(Icons.volume_off));
+      await tester.pumpAndSettle();
+      loading!.complete();
+      await tester.pumpAndSettle();
+      expect(mine.value.isPlaying, isTrue);
+      expect(mine.value.volume, 1);
+    });
+
+    for (final way in ['Back', 'a tap outside', 'a menu item']) {
+      testWidgets('$way stops and disposes the clip', (tester) async {
+        await pumpVideos(tester);
+        final mine = (await openVideo(tester)).single;
+        expect(mine.value.isPlaying, isTrue);
+        switch (way) {
+          case 'Back':
+            await tester.binding.handlePopRoute();
+          case 'a tap outside':
+            await tester.tapAt(const Offset(4, 4));
+          default:
+            await tester.tap(find.text('Not interested'));
+        }
+        // It stops as the preview starts to go, not once it is gone.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(preview(), findsOneWidget);
+        expect(mine.value.isPlaying, isFalse);
+        await tester.pumpAndSettle();
+        expect(preview(), findsNothing);
+        expect(mine.disposals, 1);
+        expect(mine.value.isPlaying, isFalse);
+      });
+    }
+
+    testWidgets('closing before the clip has loaded disposes it once', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      loading = Completer<void>();
+      final mine = (await openVideo(tester)).single;
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(preview(), findsNothing);
+      expect(mine.disposals, 1);
+      loading!.complete();
+      await tester.pumpAndSettle();
+      expect(mine.disposals, 1);
+      expect(mine.value.isPlaying, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a clip that cannot load leaves the still, once', (
+      tester,
+    ) async {
+      await pumpVideos(tester);
+      failLoads = true;
+      final before = players.length;
+      await openPreview(tester);
+      await tester.pumpAndSettle();
+      final mine = players.sublist(before);
+      expect(mine, hasLength(1));
+      expect(mine.single.disposals, 1);
+      expect(preview(), findsOneWidget);
+      expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
+      expect(find.byType(VideoPlayer), findsNothing);
+      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      expect(_playGlyph, findsNothing);
+      expect(tester.takeException(), isNull);
+      // No retry loop.
+      await tester.pump(const Duration(seconds: 5));
+      expect(players, hasLength(before + 1));
+    });
+
+    for (final reduced in [false, true]) {
+      testWidgets(
+        reduced
+            ? 'with reduced motion no clip loads until the play button is '
+                  'tapped'
+            : 'with autoplay never no clip loads until the play button is '
+                  'tapped',
+        (tester) async {
+          await pumpVideos(
+            tester,
+            usage: reduced
+                ? null
+                : await settings(saved: {'autoplay_media': 'never'}),
+            disableAnimations: reduced,
+          );
+          expect(players, isEmpty);
+          await openPreview(tester);
+          expect(players, isEmpty);
+          expect(inPreview(find.byType(CachedNetworkImage)), findsOneWidget);
+          expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+          final play = inPreview(find.byIcon(Icons.play_arrow));
+          expect(play, findsOneWidget);
+          await tester.tap(play);
+          await tester.pumpAndSettle();
+          expect(players, hasLength(1));
+          expect(players.single.value.isPlaying, isTrue);
+          expect(players.single.value.isLooping, isTrue);
+          expect(players.single.value.volume, 0);
+          expect(_playGlyph, findsNothing);
+          expect(inPreview(find.byIcon(Icons.volume_off)), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(players.single.disposals, 1);
+        },
+      );
+    }
+
+    testWidgets('a sensitive video never loads its clip or its picture', (
+      tester,
+    ) async {
+      await pumpVideos(tester, labels: 1);
+      await openPreview(tester);
+      expect(players, isEmpty);
+      expect(inPreview(find.byType(CachedNetworkImage)), findsNothing);
+      expect(
+        inPreview(find.byIcon(Icons.visibility_off_outlined)),
+        findsOneWidget,
+      );
+      expect(inPreview(find.byIcon(Icons.volume_off)), findsNothing);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('no grid clip plays while the preview is open', (tester) async {
+      await pumpVideos(tester, count: 6);
+      expect(playing(), isNotEmpty);
+      final before = players.length;
+      await openPreview(tester);
+      // Only the preview's own clip, made after the long press.
+      final now = playing().toList();
+      expect(now, hasLength(1));
+      expect(players.indexOf(now.single), greaterThanOrEqualTo(before));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(now.single.disposed, isTrue);
+      // The grid is back to its own clips.
+      expect(playing(), isNotEmpty);
+      expect(playing().every((p) => players.indexOf(p) >= before), isTrue);
     });
   });
 
