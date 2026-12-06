@@ -1,3 +1,4 @@
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/domain/search_routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +10,11 @@ void main() {
     expect(exploreTagOfLink(''), isNull);
     expect(exploreTagOfLink('two words'), isNull);
     expect(exploreTagOfLink('@bob'), isNull);
+  });
+
+  test('exploreForYouLocation is the link exploreTabOfLink reads', () {
+    final tab = Uri.parse(exploreForYouLocation).queryParameters['tab'];
+    expect(exploreTabOfLink(tab), ExploreTab.forYou);
   });
 
   test('searchResultsLocation encodes the query and the optional tab', () {

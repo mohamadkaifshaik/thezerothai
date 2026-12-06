@@ -286,7 +286,7 @@ class _ExploreScreenState extends State<ExploreScreen>
     // Inline below desktop; from 1200 dp the shell's side column carries the
     // same suggestions ("You might like"), so one list, one place, one call.
     final peopleInline =
-        peopleOn && MediaQuery.sizeOf(context).width < AppBreakpoints.tablet;
+        peopleOn && MediaQuery.sizeOf(context).width < AppBreakpoints.desktop;
     Future<void> refreshForYou() => Future.wait([
       if (nearby != null) nearby.load(),
       if (trends) context.read<TrendsCubit>().ensureLoaded(force: true),

@@ -13,6 +13,7 @@ import 'package:dzeroth/features/search/presentation/bloc/explore_media_state.da
 import 'package:dzeroth/features/search/presentation/explore_media_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_media_tile.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -26,6 +27,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/app_fonts.dart';
 import '../../../support/context_pane_rig.dart';
+import '../../../support/explore_feed_fixtures.dart';
 import '../../../support/failing_image_cache.dart';
 import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
@@ -135,7 +137,10 @@ Future<ContextPaneRig> _open(
     textScale: textScale,
     brightness: brightness,
     wrap: (app) => RepositoryProvider<ExploreFeedRepository>.value(
-      value: FakeExploreFeedRepository(),
+      // A full first page, so the Explore tab draws its grid.
+      value: FakeExploreFeedRepository(
+        pages: {null: ExploreFeedPage(items: exploreFeedItems(30))},
+      ),
       child: app,
     ),
     page: (path) => switch (path) {
@@ -427,6 +432,10 @@ void main() {
                 textScale: scale,
                 forYou: forYou,
               );
+              if (!forYou) {
+                // The grid is on screen, not an empty page.
+                expect(find.byType(ExploreFeedTile), findsWidgets);
+              }
               expect(
                 tester.takeException(),
                 isNull,
@@ -485,6 +494,9 @@ void main() {
         expect(rig.router.state.uri.path, '/explore/media');
         expect(find.text('Media'), findsOneWidget);
         expect(find.byType(ExploreMediaTileView), findsNWidgets(4));
+        final tile = tester.getSize(find.byType(ExploreMediaTileView).first);
+        expect(tile.width, greaterThanOrEqualTo(48));
+        expect(tile.height, greaterThanOrEqualTo(48));
         expect(_postCalls(repo), 3, reason: 'its own fetch: #tag1..3');
         await _capture(tester, 'media-$name');
         await tester.tap(find.byKey(const ValueKey('explore-media-20')));

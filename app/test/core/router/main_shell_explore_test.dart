@@ -18,6 +18,7 @@ import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
@@ -102,9 +103,16 @@ void main() {
       initialLocation: location,
       routes: [
         route('/home', () => const Center(child: Text('page home'))),
-        route(
-          '/explore',
-          () => ExploreScreen(initialTab: forYou ? ExploreTab.forYou : null),
+        GoRoute(
+          path: '/explore',
+          builder: (context, state) => MainShell(
+            location: state.matchedLocation,
+            child: ExploreScreen(
+              initialTab: forYou
+                  ? ExploreTab.forYou
+                  : exploreTabOfLink(state.uri.queryParameters['tab']),
+            ),
+          ),
         ),
         route('/notifications', () => const Center(child: Text('page n'))),
         route('/profile/alice', () => const Center(child: Text('page p'))),
@@ -337,12 +345,20 @@ void main() {
             expect(tester.takeException(), isNull);
             // Two tabs, For you and Explore; the old Trending tab is gone.
             expect(find.text('For you'), findsOneWidget);
-            expect(find.text('Explore'), findsWidgets);
+            expect(
+              find.descendant(
+                of: find.byType(AppTabBar),
+                matching: find.text('Explore'),
+              ),
+              findsOneWidget,
+            );
             expect(find.text('Trending'), findsNothing);
             expect(find.byType(AppSearchField), findsOneWidget);
             final pill = tester.getSize(find.byType(AppSearchField));
-            // The phone header (`ExplorePhoneHeader`, unchanged by the grid)
-            // has a 44 dp pill; wider layouts keep the 48 dp field.
+            // Known shortfall: on phones the header is the existing
+            // `ExplorePhoneHeader`, whose pill is 44 dp, below the 48 dp
+            // guideline. It is kept because the Dzeroth header is unchanged;
+            // wider layouts keep the 48 dp field.
             final phone = size.width < AppBreakpoints.mobile;
             expect(pill.height, greaterThanOrEqualTo(phone ? 44 : 48));
             // The pinned header reserves its height up front: the field fits.
@@ -593,7 +609,11 @@ void main() {
       await tester.tap(find.text('Show more'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/explore');
+      // The trends live on For you: the link must open that tab.
+      expect(router.state.uri.queryParameters['tab'], 'for-you');
       expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
+      expect(find.text('#tag1'), findsOneWidget);
     });
 
     testWidgets('card flag off: no card, no call', (tester) async {

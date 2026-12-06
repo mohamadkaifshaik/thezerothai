@@ -7,6 +7,10 @@ String? exploreTagOfLink(String? raw) {
   return SearchQuery.parse('#$raw').tagBody;
 }
 
+/// Explore opened on its For you tab (the trends, Nearby and people live
+/// there); plain `/explore` opens the Explore grid.
+const exploreForYouLocation = '/explore?tab=for-you';
+
 /// The location of the results screen (`/search?q=`) for a search box
 /// text. [canonical] is `SearchQuery.canonical` (`@bob`, `#go`, `go`);
 /// optional [tab] is `top|latest|people|media`. Kept here so the field
