@@ -73,6 +73,10 @@ class _ExploreScreenState extends State<ExploreScreen>
   TabController? _tabController;
   List<ExploreTab> _tabList = const [];
   final FocusNode _searchFocusNode = FocusNode();
+
+  /// The header's scroll (the tabs' `NestedScrollView`): a re-tap of Explore
+  /// returns it to the top together with the grid.
+  final ScrollController _headerScroll = ScrollController();
   bool _searchFocused = false;
 
   @override
@@ -163,6 +167,7 @@ class _ExploreScreenState extends State<ExploreScreen>
   @override
   void dispose() {
     _searchFocusNode.dispose();
+    _headerScroll.dispose();
     _tabController
       ?..removeListener(_onTabControllerChanged)
       ..dispose();
@@ -314,6 +319,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                     onOpenEntry: (_) {},
                     active: pageTab == tab,
                     retapSignal: context.read<ExploreRetapSignal?>(),
+                    outerController: _headerScroll,
                   )
                 else
                   const SliverToBoxAdapter(child: SizedBox.shrink()),
@@ -329,6 +335,7 @@ class _ExploreScreenState extends State<ExploreScreen>
         // A page's own indicator never sees the nested scroll's overscroll.
         child: NestedRefresh(
           child: NestedScrollView(
+            controller: _headerScroll,
             floatHeaderSlivers: true,
             headerSliverBuilder: (context, _) => header,
             body: TabBarView(

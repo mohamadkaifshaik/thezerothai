@@ -33,6 +33,7 @@ void main() {
     bool? showViews,
     Set<String> features = const {'post_views'},
     double textScale = 1.0,
+    Size size = const Size(120, 160),
     VoidCallback? onOpen,
     VoidCallback? onLongPress,
   }) async {
@@ -43,8 +44,8 @@ void main() {
     );
     Widget tile = SizedBox(
       key: tileKey,
-      width: 120,
-      height: 160,
+      width: size.width,
+      height: size.height,
       child: ExploreFeedTile(
         entry: entry,
         onOpen: onOpen ?? () {},
@@ -149,6 +150,32 @@ void main() {
       expect(countText, findsOneWidget);
       expectCountInBottomLeft(tester);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a GIF keeps its badge beside the count, bottom-right', (
+      tester,
+    ) async {
+      final entry = exploreEntryOf(
+        exploreMediaPost(1, contentType: 'image/gif', viewCount: 1400000),
+      );
+      // Wider than the grid's tiles: the test font's glyphs are very wide.
+      await pumpTile(
+        tester,
+        entry,
+        showViews: true,
+        size: const Size(240, 320),
+      );
+      expect(countText, findsOneWidget);
+      expect(find.byType(GifBadge), findsOneWidget);
+      final tile = tester.getRect(find.byKey(tileKey));
+      final badge = tester.getRect(find.byType(GifBadge));
+      final stat = tester
+          .getRect(find.byIcon(Icons.visibility_outlined))
+          .expandToInclude(tester.getRect(countText));
+      expect(badge.right, closeTo(tile.right - AppSpacing.xs, 0.01));
+      expect(badge.bottom, closeTo(tile.bottom - AppSpacing.xs, 0.01));
+      expect(badge.overlaps(stat), isFalse);
+      expect(stat.right, lessThan(badge.left));
     });
 
     testWidgets('no count without the post_views feature', (tester) async {

@@ -13,6 +13,7 @@ import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_nearby_section.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_people_section.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/explore_feed_fixtures.dart';
 import '../../../support/fake_beacons_server.dart';
 import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
@@ -172,6 +174,78 @@ void main() {
     await tester.pumpAndSettle();
     expect(feed.calls, 2);
     expect(feed.tokens.last, isNull);
+  });
+
+  /// The vertical scroll positions of the Explore screen: the outer one (the
+  /// header, which the grid's own scroll view hands its scrolling to first) and
+  /// the grid's inner one.
+  ({ScrollPosition outer, ScrollPosition inner}) positions(
+    WidgetTester tester,
+  ) {
+    final vertical = [
+      for (final e in find.byType(Scrollable).evaluate())
+        if ((e as StatefulElement).state is ScrollableState &&
+            axisDirectionToAxis(
+                  ((e.state) as ScrollableState).widget.axisDirection,
+                ) ==
+                Axis.vertical)
+          (e.state as ScrollableState).position,
+    ];
+    expect(vertical, hasLength(2), reason: 'outer header + the grid');
+    return (outer: vertical.first, inner: vertical.last);
+  }
+
+  group('tapping Explore again with the grid scrolled', () {
+    setUp(() {
+      feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
+    });
+
+    testWidgets('after only the header moved, goes to the top, no refresh', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(ExploreFeedTile).first,
+        const Offset(0, -40),
+      );
+      await tester.pumpAndSettle();
+      final p = positions(tester);
+      expect(p.outer.pixels, greaterThan(1));
+      expect(p.inner.pixels, lessThanOrEqualTo(1));
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(p.outer.pixels, 0);
+      expect(p.inner.pixels, 0);
+      expect(feed.calls, 1);
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(feed.calls, 2);
+    });
+
+    testWidgets('after the grid scrolled too, both return to the top', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(ExploreFeedTile).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      final p = positions(tester);
+      expect(p.outer.pixels, greaterThan(1));
+      expect(p.inner.pixels, greaterThan(1));
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(p.outer.pixels, 0);
+      expect(p.inner.pixels, 0);
+      expect(feed.calls, 1);
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(feed.calls, 2);
+      expect(feed.tokens.last, isNull);
+    });
   });
 
   testWidgets('tapping Explore again does nothing while For you is open', (

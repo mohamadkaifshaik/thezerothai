@@ -36,6 +36,7 @@ class ExploreFeedBody extends StatefulWidget {
     required this.onOpenEntry,
     this.active = true,
     this.retapSignal,
+    this.outerController,
   });
 
   /// The feed, owned by the Explore screen (started when the tab is shown).
@@ -49,6 +50,11 @@ class ExploreFeedBody extends StatefulWidget {
 
   /// Fires when the viewer taps Explore while Explore is open.
   final ExploreRetapSignal? retapSignal;
+
+  /// The controller of the enclosing `NestedScrollView` (the header the grid
+  /// hands its scrolling to first), when there is one. A re-tap counts the
+  /// grid as at the top only when the header is too, and returns both.
+  final ScrollController? outerController;
 
   @override
   State<ExploreFeedBody> createState() => _ExploreFeedBodyState();
@@ -79,12 +85,25 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
   }
 
   /// Explore tapped again: to the top (a jump with reduced motion), or, when
-  /// already there, a refresh.
+  /// already there, a refresh. The top is both the grid's and the header's.
   void _onRetap() {
     if (!mounted || !widget.active) return;
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position != null && position.pixels > 1) {
-      if (MediaQuery.disableAnimationsOf(context)) {
+    final outer = widget.outerController;
+    final positions = [
+      ?Scrollable.maybeOf(context)?.position,
+      if (outer != null && outer.hasClients) ...outer.positions,
+    ];
+    final away = [
+      for (final p in positions)
+        if (p.pixels > 1) p,
+    ];
+    if (away.isEmpty) {
+      unawaited(widget.cubit.refresh());
+      return;
+    }
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    for (final position in away) {
+      if (reduced) {
         position.jumpTo(0);
       } else {
         unawaited(
@@ -95,9 +114,7 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
           ),
         );
       }
-      return;
     }
-    unawaited(widget.cubit.refresh());
   }
 
   /// Asks for the next page after this frame (a build must not emit), once
@@ -182,7 +199,11 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
       );
     }
     if (state.pagingFailed) return _footer(state);
-    if (state.hasMore) return const ExploreMediaGridSkeleton();
+    if (state.hasMore) {
+      // Every loaded tile is hidden: no tile builds to ask for the next page.
+      _loadMoreSoon();
+      return const ExploreMediaGridSkeleton();
+    }
     return TrendingEmptyView(
       icon: Icons.photo_library_outlined,
       noun: 'photos',

@@ -210,6 +210,26 @@ void main() {
       expect(cubit.state.entries.length, 42);
     });
 
+    testWidgets('hiding every loaded tile while a page remains asks for it', (
+      tester,
+    ) async {
+      firstPage(30, token: 't2');
+      repo.pages['t2'] = ExploreFeedPage(items: exploreFeedItems(5, from: 31));
+      await pumpGrid(tester, size: const Size(360, 400));
+      await cubit.start();
+      await tester.pumpAndSettle();
+      // Far from the end: nothing asked beyond the first page.
+      expect(repo.tokens, [null]);
+      for (final e in List.of(cubit.state.entries)) {
+        cubit.hide(e.tile.postId);
+      }
+      await tester.pumpAndSettle();
+      expect(repo.tokens, [null, 't2']);
+      expect(tiles(), findsNWidgets(5));
+      expect(find.byType(ExploreMediaGridSkeleton), findsNothing);
+      expect(find.byType(TrendingEmptyView), findsNothing);
+    });
+
     testWidgets('a short list asks for more by itself', (tester) async {
       firstPage(4, token: 't2');
       repo.pages['t2'] = ExploreFeedPage(items: exploreFeedItems(4, from: 5));

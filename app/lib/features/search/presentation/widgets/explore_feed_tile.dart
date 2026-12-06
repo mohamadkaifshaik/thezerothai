@@ -19,7 +19,8 @@ const kExploreTileScrimShare = 0.4;
 ///
 /// Bottom-left it shows the view count ([shownViewCount]: nothing while views
 /// are hidden) on a soft scrim, so white stays readable on a bright picture.
-/// Without a count a video shows a play glyph and a GIF its badge. A sensitive
+/// Without a count a video shows a play glyph; a GIF always shows its badge
+/// (bottom-right, opposite the count). A sensitive
 /// video is a placeholder; its picture is never fetched.
 class ExploreFeedTile extends StatelessWidget {
   const ExploreFeedTile({
@@ -80,9 +81,9 @@ class ExploreFeedTile extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             image,
-            if (count != null)
-              _CountOverlay(count: count)
-            else if (video)
+            if (count != null) _CountOverlay(count: count),
+            // The play glyph stands in for a count; the GIF mark does not.
+            if (video && count == null)
               const Center(
                 child: CircleAvatar(
                   radius: 18,
@@ -92,8 +93,8 @@ class ExploreFeedTile extends StatelessWidget {
                     color: AppColors.onPhotoBackground,
                   ),
                 ),
-              )
-            else if (gif)
+              ),
+            if (gif)
               const PositionedDirectional(
                 bottom: AppSpacing.xs,
                 end: AppSpacing.xs,
