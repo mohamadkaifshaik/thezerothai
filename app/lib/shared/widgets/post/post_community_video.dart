@@ -31,31 +31,37 @@ class _CommunityVideoPlayer extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         picture,
-        Center(
-          child: loading
-              ? const CircularProgressIndicator(color: AppPalette.white)
-              : IconButton(
-                  tooltip: failed
-                      ? 'Retry video'
-                      : playing
-                      ? 'Pause video'
-                      : 'Play video',
-                  onPressed: onPlay,
-                  icon: Icon(
-                    failed
-                        ? Icons.refresh
-                        : playing
-                        ? Icons.pause
-                        : Icons.play_arrow,
-                  ),
-                  iconSize: 26,
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(64),
-                    backgroundColor: AppPalette.mediaVideoPlayFill,
-                    foregroundColor: AppPalette.white,
-                  ),
-                ),
-        ),
+        if (loading)
+          const Center(
+            child: CircularProgressIndicator(color: AppPalette.white),
+          )
+        else if (failed || playing)
+          Center(
+            child: IconButton(
+              tooltip: failed ? 'Retry video' : 'Pause video',
+              onPressed: onPlay,
+              icon: Icon(failed ? Icons.refresh : Icons.pause),
+              iconSize: 26,
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(64),
+                backgroundColor: AppPalette.mediaVideoPlayFill,
+                foregroundColor: AppPalette.white,
+              ),
+            ),
+          )
+        else
+          // No play glyph (as in Telegram): the picture itself is the button
+          // that starts or resumes the clip.
+          Tooltip(
+            message: 'Play video',
+            child: Semantics(
+              button: true,
+              label: 'Play video',
+              excludeSemantics: true,
+              onTap: onPlay,
+              child: InkWell(onTap: onPlay),
+            ),
+          ),
         if (totalSeconds > 0)
           PositionedDirectional(
             start: 10,

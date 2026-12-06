@@ -73,11 +73,11 @@ class _PostVideoState extends State<PostVideo>
   bool _autoActive = false;
 
   /// Autoplay loaded the clip ahead and has not played it yet: the poster
-  /// and play button stay until it does.
+  /// stays until it does.
   bool _loadedAhead = false;
 
-  /// Autoplay could not load the clip: the poster and play button stay,
-  /// without an error the viewer never asked for.
+  /// Autoplay could not load the clip: the poster stays, without an error
+  /// the viewer never asked for.
   bool _autoFailed = false;
 
   /// The viewer paused the autoplaying clip: it stays paused until it has
@@ -529,13 +529,17 @@ class _PostVideoState extends State<PostVideo>
               fit: StackFit.expand,
               children: [
                 widget.poster,
-                Center(
-                  child: CircleAvatar(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    child: Icon(_failed ? Icons.refresh : Icons.play_arrow),
+                // No play glyph over a feed video (as in Telegram): the still
+                // is the tile, "Play video" is its label. Only a clip that
+                // failed to start shows its retry mark.
+                if (_failed)
+                  Center(
+                    child: CircleAvatar(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      child: const Icon(Icons.refresh),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
