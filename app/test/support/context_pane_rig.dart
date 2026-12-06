@@ -75,7 +75,6 @@ const kContextPaneRigPaths = <String>[
   '/home',
   '/explore',
   '/explore/trending',
-  '/explore/media',
   '/explore/settings',
   '/post/:id/photo/:index',
   '/notifications',

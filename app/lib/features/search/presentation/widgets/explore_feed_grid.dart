@@ -11,7 +11,7 @@ import '../bloc/explore_feed_state.dart';
 import '../bloc/trending_paged_cubit.dart';
 import 'explore_feed_preview.dart';
 import 'explore_feed_tile.dart';
-import 'trending_media_section.dart' show ExploreMediaGridSkeleton;
+import 'explore_media_grid_skeleton.dart';
 import 'trending_section_views.dart';
 
 /// Columns of the Explore grid.

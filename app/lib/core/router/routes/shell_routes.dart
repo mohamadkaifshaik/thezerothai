@@ -34,8 +34,6 @@ import '../../../features/search/domain/search_results_tab.dart';
 import '../../../features/search/presentation/search_results_screen.dart';
 import '../../../features/notifications/presentation/notification_settings_screen.dart';
 import '../../../features/notifications/presentation/notifications_screen.dart';
-import '../../../features/search/presentation/bloc/explore_media_cubit.dart';
-import '../../../features/search/presentation/explore_media_screen.dart';
 import '../../../features/search/domain/explore_tab.dart';
 import '../../../features/search/domain/search_routes.dart';
 import '../../../features/search/presentation/explore_screen.dart';
@@ -106,18 +104,6 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       path: AppRouter.exploreTrendingPath,
       builder: (context, state) =>
           const AuthGate(child: ExploreTrendingScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.exploreMediaPath,
-      builder: (context, state) => AuthGate(
-        // Explore hands over its cubit, so the grid starts with the
-        // photos it already has; a link or reload makes its own.
-        child: ExploreMediaScreen(
-          cubit: state.extra is ExploreMediaCubit
-              ? state.extra as ExploreMediaCubit
-              : null,
-        ),
-      ),
     ),
     GoRoute(
       path: AppRouter.notificationsPath,

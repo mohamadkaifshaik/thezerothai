@@ -37,7 +37,11 @@ void main() {
     isPasswordProvider: true,
   );
 
-  Future<String> openAt(WidgetTester tester, Set<String> flags) async {
+  Future<String> openAt(
+    WidgetTester tester,
+    Set<String> flags, {
+    String path = AppRouter.explorePath,
+  }) async {
     final auth = _MockAuthBloc();
     final onboarding = _MockOnboardingBloc();
     whenListen(
@@ -70,12 +74,12 @@ void main() {
         child: MaterialApp.router(routerConfig: appRouter.router),
       ),
     );
-    appRouter.router.go(AppRouter.explorePath);
+    appRouter.router.go(path);
     await tester.pump();
     await tester.pump();
     // The landing page needs repositories this test does not provide; only the
     // location matters here.
-    tester.takeException();
+    if (path == AppRouter.explorePath) tester.takeException();
     return appRouter.router.routeInformationProvider.value.uri.path;
   }
 
@@ -95,4 +99,22 @@ void main() {
       },
     );
   }
+
+  // `/explore/media` (the old Media "See all" page) is gone and no link opens
+  // it: it falls to go_router's own not-found page ("Page Not Found"), not a
+  // blank screen, and nothing throws.
+  testWidgets('/explore/media is not a route: the not-found page, no crash', (
+    tester,
+  ) async {
+    final path = await openAt(tester, {
+      'search',
+      'ui_shell',
+      'trends',
+      'media',
+    }, path: '/explore/media');
+    expect(path, '/explore/media');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Page Not Found'), findsOneWidget);
+  });
 }

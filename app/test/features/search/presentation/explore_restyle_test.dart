@@ -2,19 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/domain/explore_media.dart';
-import 'package:dzeroth/features/search/presentation/bloc/explore_media_cubit.dart';
-import 'package:dzeroth/features/search/presentation/bloc/explore_media_state.dart';
-import 'package:dzeroth/features/search/presentation/explore_media_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_media_tile.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
@@ -35,7 +30,7 @@ import '../../../support/search_field_rig.dart';
 
 // Explore at three widths, light and dark: the For you tab (Trending's top
 // rows, People to follow), the Explore tab's feed grid, and the standalone
-// Trending (the full list) and Media (a grid of the top trends' photos) pages.
+// Trending page (the full list).
 
 const _screenshots = bool.fromEnvironment('EXPLORE_SCREENSHOTS');
 
@@ -148,11 +143,6 @@ Future<ContextPaneRig> _open(
         initialTab: forYou ? ExploreTab.forYou : null,
       ),
       '/explore/trending' => const ExploreTrendingScreen(),
-      '/explore/media' => ExploreMediaScreen(
-        cubit: rig.router.state.extra is ExploreMediaCubit
-            ? rig.router.state.extra as ExploreMediaCubit
-            : null,
-      ),
       _ => Text('$path body'),
     },
   );
@@ -164,180 +154,24 @@ void main() {
     if (_screenshots) await loadAppFonts();
   });
 
-  group('mergeMediaTiles', () {
-    test('newest first, one tile per post id, first image with a thumb', () {
-      final tiles = mergeMediaTiles([
-        [_photo('10', 10), _photo('dup', 30)],
-        [_photo('20', 20), _photo('dup', 30)],
-        [_photo('5', 5, images: 2)],
-      ]);
-      expect([for (final t in tiles) t.postId], ['dup', '20', '10', '5']);
+  group('exploreMediaTileOf', () {
+    test('the first image with a thumbnail, as a photo tile', () {
+      final tile = exploreMediaTileOf(_photo('5', 5, images: 2))!;
+      expect(tile.postId, '5');
+      expect(tile.index, 0);
+      expect(tile.kind, ExploreMediaKind.photo);
     });
 
     test('skips reposts, posts without a thumbnail and without media', () {
-      final tiles = mergeMediaTiles([
-        [
-          _photo('1', 1, kind: PostKind.POST_KIND_REPOST),
-          _photo('2', 2, thumbs: false),
-          _photo('3', 3, images: 0),
-          pb.PostView(),
-          _photo('4', 4),
-        ],
-      ]);
-      expect([for (final t in tiles) t.postId], ['4']);
-      expect(tiles.single.index, 0);
-      expect(tiles.single.kind, ExploreMediaKind.photo);
+      expect(
+        exploreMediaTileOf(_photo('1', 1, kind: PostKind.POST_KIND_REPOST)),
+        isNull,
+      );
+      expect(exploreMediaTileOf(_photo('2', 2, thumbs: false)), isNull);
+      expect(exploreMediaTileOf(_photo('3', 3, images: 0)), isNull);
+      expect(exploreMediaTileOf(pb.PostView()), isNull);
+      expect(exploreMediaTileOf(_photo('4', 4))!.postId, '4');
     });
-
-    test('equal times: the larger post id first', () {
-      final tiles = mergeMediaTiles([
-        [_photo('1', 5), _photo('2', 5)],
-      ]);
-      expect([for (final t in tiles) t.postId], ['2', '1']);
-    });
-  });
-
-  group('ExploreMediaCubit', () {
-    blocTest<ExploreMediaCubit, ExploreMediaState>(
-      'start asks each of the top 3 tags once, MEDIA tab, and never again',
-      build: () => ExploreMediaCubit(repository: _repo()),
-      act: (c) async {
-        await c.start(['tag1', 'tag2', 'tag3', 'tag4']);
-        await c.start(['tag1', 'tag2', 'tag3']);
-      },
-      verify: (c) {
-        expect(
-          [for (final t in c.state.tiles) t.postId],
-          ['dup', '20', '10', '5'],
-        );
-      },
-      expect: () => [
-        const ExploreMediaState(status: ExploreMediaStatus.loading),
-        isA<ExploreMediaState>().having(
-          (s) => s.status,
-          'status',
-          ExploreMediaStatus.ready,
-        ),
-      ],
-    );
-
-    test('asks exactly #tag1..3 on the media tab', () async {
-      final repo = _repo();
-      final cubit = ExploreMediaCubit(repository: repo);
-      await cubit.start(['tag1', 'tag2', 'tag3', 'tag4']);
-      expect(repo.calls, [
-        'posts:#tag1:SEARCH_TAB_MEDIA',
-        'posts:#tag2:SEARCH_TAB_MEDIA',
-        'posts:#tag3:SEARCH_TAB_MEDIA',
-      ]);
-      await cubit.close();
-    });
-
-    test('empty tags: nothing asked, and a later start still works', () async {
-      final repo = _repo();
-      final cubit = ExploreMediaCubit(repository: repo);
-      await cubit.start([]);
-      expect(repo.calls, isEmpty);
-      await cubit.start(['tag1']);
-      expect(_postCalls(repo), 1);
-      await cubit.close();
-    });
-
-    test('every first page failing: failed, nothing kept', () async {
-      final repo = _repo()..error = const SearchRateLimitedException();
-      final cubit = ExploreMediaCubit(repository: repo);
-      await cubit.start(['tag1', 'tag2']);
-      expect(cubit.state.status, ExploreMediaStatus.failed);
-      expect(cubit.state.tiles, isEmpty);
-      await cubit.close();
-    });
-
-    test('FEATURE_DISABLED: unavailable', () async {
-      final repo = _repo()..error = const SearchUnavailableException('media');
-      final cubit = ExploreMediaCubit(repository: repo);
-      await cubit.start(['tag1']);
-      expect(cubit.state.status, ExploreMediaStatus.unavailable);
-      await cubit.close();
-    });
-
-    test(
-      'loadMore follows tokens past empty pages, within the bound',
-      () async {
-        final repo = FakeSearchRepository();
-        var served = 0;
-        repo.postsHandler = (q, tab, token) {
-          if (token == null) {
-            return SearchPostsPage(
-              posts: [_photo('first-$q', 100)],
-              nextPageToken: 't0',
-            );
-          }
-          served++;
-          // Empty pages with a token, forever.
-          return SearchPostsPage(nextPageToken: 't$served');
-        };
-        final cubit = ExploreMediaCubit(repository: repo);
-        await cubit.start(['a', 'b', 'c']);
-        expect(repo.calls, hasLength(3));
-        await cubit.loadMore();
-        // One loadMore: at most two rounds over the three tags.
-        expect(repo.calls.length - 3, kExploreMediaMaxCallsPerMore);
-        expect(cubit.state.hasMore, isTrue);
-        expect(cubit.state.loadingMore, isFalse);
-        expect(cubit.state.tiles, hasLength(3));
-        await cubit.close();
-      },
-    );
-
-    test(
-      'loadMore merges new pages, drops duplicates and ends on no token',
-      () async {
-        final repo = FakeSearchRepository();
-        repo.postsHandler = (q, tab, token) => token == null
-            ? SearchPostsPage(
-                posts: [_photo('a', 50)],
-                nextPageToken: q == '#x' ? 'more' : null,
-              )
-            : SearchPostsPage(posts: [_photo('a', 50), _photo('b', 60)]);
-        final cubit = ExploreMediaCubit(repository: repo);
-        await cubit.start(['x', 'y']);
-        expect(cubit.state.hasMore, isTrue);
-        await cubit.loadMore();
-        expect([for (final t in cubit.state.tiles) t.postId], ['b', 'a']);
-        expect(cubit.state.hasMore, isFalse);
-        final before = repo.calls.length;
-        await cubit.loadMore();
-        expect(repo.calls.length, before);
-        await cubit.close();
-      },
-    );
-
-    test(
-      'a failed page keeps the tiles and halts paging until retryMore',
-      () async {
-        final repo = FakeSearchRepository();
-        var fail = false;
-        repo.postsHandler = (q, tab, token) {
-          if (token != null && fail) throw const SearchRateLimitedException();
-          return token == null
-              ? SearchPostsPage(posts: [_photo('a', 1)], nextPageToken: 'n')
-              : SearchPostsPage(posts: [_photo('b', 2)]);
-        };
-        final cubit = ExploreMediaCubit(repository: repo);
-        await cubit.start(['x']);
-        fail = true;
-        await cubit.loadMore();
-        expect(cubit.state.pagingFailed, isTrue);
-        expect(cubit.state.tiles, hasLength(1));
-        final calls = repo.calls.length;
-        await cubit.loadMore();
-        expect(repo.calls.length, calls, reason: 'halted until retryMore');
-        fail = false;
-        await cubit.retryMore();
-        expect(cubit.state.tiles, hasLength(2));
-        await cubit.close();
-      },
-    );
   });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
@@ -356,7 +190,7 @@ void main() {
         expect(find.text('#tag5'), findsNothing);
         expect(find.text('6,000 posts'), findsOneWidget);
         expect(find.text('Media'), findsNothing);
-        expect(find.byType(ExploreMediaTileView), findsNothing);
+        expect(find.byType(ExploreFeedTile), findsNothing);
         // For you never asks for photos: the trends list is its one call, and
         // a rebuild or a refreshed list adds none for media.
         expect(_postCalls(repo), 0);
@@ -480,29 +314,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(rig.router.state.uri.queryParameters['q'], '#tag30');
       });
-
-      testWidgets('Media page: the top trends\' photos, a tap opens one', (
-        tester,
-      ) async {
-        final repo = _repo();
-        final rig = await _open(
-          tester,
-          size,
-          repo: repo,
-          location: '/explore/media',
-        );
-        expect(rig.router.state.uri.path, '/explore/media');
-        expect(find.text('Media'), findsOneWidget);
-        expect(find.byType(ExploreMediaTileView), findsNWidgets(4));
-        final tile = tester.getSize(find.byType(ExploreMediaTileView).first);
-        expect(tile.width, greaterThanOrEqualTo(48));
-        expect(tile.height, greaterThanOrEqualTo(48));
-        expect(_postCalls(repo), 3, reason: 'its own fetch: #tag1..3');
-        await _capture(tester, 'media-$name');
-        await tester.tap(find.byKey(const ValueKey('explore-media-20')));
-        await tester.pumpAndSettle();
-        expect(rig.router.state.uri.path, '/post/20/photo/1');
-      });
     });
   }
 
@@ -547,58 +358,6 @@ void main() {
         location: '/explore/trending',
       );
       expect(find.text('Nothing is trending yet'), findsOneWidget);
-    });
-  });
-
-  group('Media page', () {
-    testWidgets('opened by link: makes its own fetch and pages on scroll', (
-      tester,
-    ) async {
-      final repo = FakeSearchRepository()
-        ..trendsResult = TrendsResult(
-          trends: [searchTrend('tag1', 10, 1)],
-          computedAt: DateTime.now(),
-        )
-        ..postsHandler = (q, tab, token) => token == null
-            ? SearchPostsPage(
-                posts: [for (var i = 0; i < 12; i++) _photo('a$i', 100 + i)],
-                nextPageToken: 'n1',
-              )
-            : SearchPostsPage(posts: [_photo('late', 1)]);
-      await _open(
-        tester,
-        _sizes['phone']!,
-        repo: repo,
-        location: '/explore/media',
-      );
-      expect(repo.calls, contains('posts:#tag1:SEARCH_TAB_MEDIA'));
-      await tester.dragUntilVisible(
-        find.byKey(const ValueKey('explore-media-late')),
-        find.descendant(
-          of: find.byType(ExploreMediaScreen),
-          matching: find.byType(Scrollable),
-        ),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('explore-media-late')), findsOneWidget);
-      expect(repo.postsPageTokens, [null, 'n1']);
-    });
-
-    testWidgets('empty and failed', (tester) async {
-      final repo = FakeSearchRepository()
-        ..trendsResult = TrendsResult(
-          trends: [searchTrend('tag1', 10, 1)],
-          computedAt: DateTime.now(),
-        )
-        ..postsResult = const SearchPostsPage();
-      await _open(
-        tester,
-        _sizes['phone']!,
-        repo: repo,
-        location: '/explore/media',
-      );
-      expect(find.text('No photos yet'), findsOneWidget);
     });
   });
 

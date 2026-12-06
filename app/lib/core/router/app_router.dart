@@ -15,7 +15,6 @@ import '../../features/messages/domain/conversation_id.dart'
 import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/domain/messaging_feature_gate.dart';
 import '../../features/search/domain/search_feature_flags.dart';
-import '../../features/media/domain/media_feature_flag.dart';
 import '../../features/notifications/domain/notification_prefs.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/location/domain/location_feature_flag.dart';
@@ -107,10 +106,9 @@ class AppRouter {
   // Explore, a ShellRoute child (a root destination). Needs `search`
   // and `ui_shell`; redirects Home without them.
   static const explorePath = '/explore';
-  // Explore's "See all" pages (ShellRoute children): the whole Trending list
-  // (`search` + `trends`) and the Media grid (`search` + `media` + `trends`).
+  // Explore's "See all" page (a ShellRoute child): the whole Trending list
+  // (`search` + `trends`).
   static const exploreTrendingPath = '/explore/trending';
-  static const exploreMediaPath = '/explore/media';
   // Explore's swipe-through viewer: full screen outside the shell (like a
   // post's photo), pushed from the grid with `ExploreFeedViewerArgs` as the
   // `extra`. Needs `search` and `ui_shell`; without the extra (a cold link,
@@ -652,12 +650,6 @@ class AppRouter {
         kFeatureSearch,
         kFeatureUiShell,
         kFeatureLocation,
-      },
-      exploreMediaPath => const {
-        kFeatureSearch,
-        kFeatureUiShell,
-        kFeatureTrends,
-        kFeatureMedia,
       },
       _ => null,
     };

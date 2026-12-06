@@ -7,7 +7,7 @@ import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dar
 import 'package:dzeroth/features/search/presentation/bloc/trending_paged_cubit.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
-import 'package:dzeroth/features/search/presentation/widgets/trending_media_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_media_grid_skeleton.dart';
 import 'package:dzeroth/features/search/presentation/widgets/trending_section_views.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
