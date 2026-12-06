@@ -86,9 +86,10 @@ final _gif = common.MediaRef(
 /// A clip tile of the Explore grid's group, keyed by [name]: it loads its
 /// clip through the app's coordinator, as the grid's tiles do.
 class _GridTile extends StatefulWidget {
-  _GridTile(this.name) : super(key: ValueKey('grid-$name'));
+  _GridTile(this.name, {this.seed = 0}) : super(key: ValueKey('grid-$name'));
 
   final String name;
+  final int seed;
 
   @override
   State<_GridTile> createState() => _GridTileState();
@@ -104,6 +105,9 @@ class _GridTileState extends State<_GridTile>
 
   @override
   Object? get autoplayKey => widget.name;
+
+  @override
+  int get autoplaySeed => widget.seed;
 
   @override
   AutoplayKind get autoplayKind => AutoplayKind.video;
@@ -669,6 +673,7 @@ void main() {
       double after = 2000,
       List<Widget> before = const [],
       bool hidden = false,
+      int seed = 0,
     }) async {
       tester.view
         ..physicalSize = const Size(400, 800)
@@ -686,7 +691,7 @@ void main() {
                     Expanded(
                       child: name.isEmpty
                           ? const SizedBox.expand()
-                          : _GridTile(name),
+                          : _GridTile(name, seed: seed),
                     ),
                 ],
               ),
@@ -777,6 +782,56 @@ void main() {
       expect(playingOf(names), first);
     });
 
+    group('a seed per Explore visit', () {
+      // A 2 x 2 block, all on screen and all touching: the one that plays is
+      // the first in the draw.
+      const block = ['s1', 's2', 's3', 's4'];
+      String firstFor(int seed) => block.reduce(
+        (a, b) =>
+            autoplayDrawRank(a, seed: seed) <= autoplayDrawRank(b, seed: seed)
+            ? a
+            : b,
+      );
+      final rows = [
+        [block[0], block[1], ''],
+        [block[2], block[3], ''],
+      ];
+
+      testWidgets('the same seed picks the same clip', (tester) async {
+        await pumpGrid(tester, rows, seed: 7);
+        final first = playingOf(block);
+        expect(first, {firstFor(7)});
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        players.all.clear();
+        await pumpGrid(tester, rows, seed: 7);
+        expect(playingOf(block), first);
+      });
+
+      testWidgets('another seed can pick another clip', (tester) async {
+        const one = 1;
+        final other = [for (var seed = 2; seed < 200; seed++) seed]
+            .firstWhere((seed) => firstFor(seed) != firstFor(one));
+        await pumpGrid(tester, rows, seed: one);
+        final picked = playingOf(block);
+        expect(picked, {firstFor(one)});
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        players.all.clear();
+        await pumpGrid(tester, rows, seed: other);
+        expect(playingOf(block), {firstFor(other)});
+        expect(playingOf(block), isNot(picked));
+      });
+
+      test('a seed reorders the draw and holds it still', () {
+        expect(autoplayDrawRank('x', seed: 0), autoplayDrawRank('x'));
+        expect(autoplayDrawRank('x', seed: 5), autoplayDrawRank('x', seed: 5));
+        expect({
+          for (var s = 0; s < 20; s++) autoplayDrawRank('x', seed: s),
+        }, hasLength(20));
+      });
+    });
+
     testWidgets('equal clips are drawn in the order of their names, not '
         'from the top left', (tester) async {
       // A 2 x 2 block, all on screen and all touching: one plays, the first
@@ -857,6 +912,24 @@ void main() {
           expect(playing, isNot(contains(middle)));
         });
       }
+
+      testWidgets('two clips apart play whatever the seed', (tester) async {
+        for (var seed = 1; seed <= 6; seed++) {
+          await pumpGrid(tester, [
+            ['', '', ''],
+            ['', 'e1', 'e2'],
+            ['', 'e3', ''],
+            ['', '', 'e4'],
+          ], seed: seed);
+          final playing = playingOf(pool);
+          expect(playing, hasLength(2), reason: 'seed $seed');
+          final [x, y] = playing.toList();
+          expect(neighbours(tester, x, y), isFalse, reason: 'seed $seed');
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+          players.all.clear();
+        }
+      });
 
       testWidgets('with three clips that all touch, one still plays', (
         tester,

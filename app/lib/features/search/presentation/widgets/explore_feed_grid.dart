@@ -39,6 +39,7 @@ class ExploreFeedBody extends StatefulWidget {
     this.active = true,
     this.retapSignal,
     this.outerController,
+    this.autoplaySeed = 0,
   });
 
   /// The feed, owned by the Explore screen (started when the tab is shown).
@@ -57,6 +58,10 @@ class ExploreFeedBody extends StatefulWidget {
   /// hands its scrolling to first), when there is one. A re-tap counts the
   /// grid as at the top only when the header is too, and returns both.
   final ScrollController? outerController;
+
+  /// This Explore visit's seed for which clips autoplay, handed to every
+  /// tile (see `AutoplayTile.autoplaySeed`).
+  final int autoplaySeed;
 
   @override
   State<ExploreFeedBody> createState() => _ExploreFeedBodyState();
@@ -216,6 +221,7 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
                 return ExploreFeedTile(
                   key: ValueKey(_tileKey(entry.tile.postId)),
                   entry: entry,
+                  autoplaySeed: widget.autoplaySeed,
                   onOpen: () => widget.onOpenEntry(i),
                   onLongPress: () => unawaited(
                     showExploreFeedPreview(context, entry: entry, cubit: cubit),

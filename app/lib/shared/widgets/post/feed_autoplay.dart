@@ -35,16 +35,26 @@ const kGridAutoplayMaxPlaying = 2;
 const double kGridAutoplayNeighbourReach = 8;
 
 /// Where a grid tile named [key] falls in the grid's draw (lowest first): a
-/// fixed scramble of `key.toString()` (32-bit FNV-1a), the same every run.
+/// fixed scramble (32-bit FNV-1a) of [seed]'s four low bytes, when it is not
+/// 0, then of `key.toString()`. The same key and seed give the same rank on
+/// every run; another seed reorders the draw (the Explore grid draws one per
+/// visit).
 @visibleForTesting
-int autoplayDrawRank(Object key) {
+int autoplayDrawRank(Object key, {int seed = 0}) {
   var hash = 0x811c9dc5;
-  for (final unit in key.toString().codeUnits) {
+  void mix(int unit) {
     hash ^= unit;
     // Times the FNV prime, 2^24 + 0x193, kept within 32 bits (and exact on
     // the web, where numbers are doubles).
     hash = (hash * 0x193 + ((hash << 24) & 0xffffffff)) & 0xffffffff;
   }
+
+  if (seed != 0) {
+    for (var shift = 0; shift < 32; shift += 8) {
+      mix((seed >> shift) & 0xff);
+    }
+  }
+  key.toString().codeUnits.forEach(mix);
   return hash;
 }
 
@@ -226,8 +236,10 @@ class FeedAutoplay {
     }
   }
 
-  static int? _drawOf(Object? key) =>
-      key == null ? null : autoplayDrawRank(key);
+  static int? _drawOf(AutoplayTile tile) {
+    final key = tile.autoplayKey;
+    return key == null ? null : autoplayDrawRank(key, seed: tile.autoplaySeed);
+  }
 
   static bool _inGroup(AutoplayTile tile, int group) =>
       tile.autoplayKind == AutoplayKind.video && tile.autoplayGroup == group;
@@ -337,8 +349,8 @@ class FeedAutoplay {
     }
 
     int byDraw(AutoplayTile a, AutoplayTile b) {
-      final ka = _drawOf(a.autoplayKey);
-      final kb = _drawOf(b.autoplayKey);
+      final ka = _drawOf(a);
+      final kb = _drawOf(b);
       if (ka != null && kb != null && ka != kb) return ka.compareTo(kb);
       // Without a key: higher up, then further left.
       final ra = rectOf(a);
@@ -594,6 +606,10 @@ abstract interface class AutoplayTile {
   /// clips is drawn; null where no choice is drawn.
   Object? get autoplayKey;
 
+  /// Mixed into the draw of [autoplayKey]: the Explore grid draws a new one
+  /// per visit, so other clips play each time; 0 elsewhere.
+  int get autoplaySeed;
+
   /// Its route is showing and its tab is not hidden.
   bool get onStage;
 
@@ -649,6 +665,9 @@ mixin AutoplayTileState<T extends StatefulWidget> on State<T>
 
   @override
   Object? get autoplayKey => null;
+
+  @override
+  int get autoplaySeed => 0;
 
   @override
   bool get canPreload => false;

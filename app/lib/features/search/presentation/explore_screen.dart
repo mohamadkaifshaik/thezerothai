@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,7 +45,12 @@ double searchFieldHeightFor(TextScaler scaler) {
 /// trends, people) and Explore (the composed feed's grid), opening on
 /// Explore. A link selects the tab or opens the full Nearby list.
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key, this.initialTab, this.openNearby = false});
+  const ExploreScreen({
+    super.key,
+    this.initialTab,
+    this.openNearby = false,
+    this.newAutoplaySeed,
+  });
 
   /// The tab to open on (a link's `?tab=`); null keeps the open tab, or
   /// Explore on first open.
@@ -52,6 +58,10 @@ class ExploreScreen extends StatefulWidget {
 
   /// Opens the full nearby list from a direct link.
   final bool openNearby;
+
+  /// Draws the seed of this visit to Explore, which picks the grid clips
+  /// that autoplay (a random one by default; tests pass their own).
+  final int Function()? newAutoplaySeed;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -71,6 +81,12 @@ class _ExploreScreenState extends State<ExploreScreen>
   bool _feedStarted = false;
 
   late ExploreTab _tab = widget.initialTab ?? ExploreTab.explore;
+
+  /// This visit's seed for which grid clips autoplay: drawn once, kept
+  /// across scrolls, refreshes and tab switches.
+  late final int _autoplaySeed = (widget.newAutoplaySeed ?? _drawSeed)();
+
+  static int _drawSeed() => Random().nextInt(1 << 30) + 1;
   TabController? _tabController;
   List<ExploreTab> _tabList = const [];
   final FocusNode _searchFocusNode = FocusNode();
@@ -320,6 +336,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                 if (feed != null)
                   ExploreFeedBody(
                     cubit: feed,
+                    autoplaySeed: _autoplaySeed,
                     // The viewer shares this feed: back finds the grid as it
                     // was, and the viewer never closes it.
                     onOpenEntry: (i) => unawaited(

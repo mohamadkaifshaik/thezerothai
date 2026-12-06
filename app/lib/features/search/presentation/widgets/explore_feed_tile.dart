@@ -44,11 +44,16 @@ class ExploreFeedTile extends StatefulWidget {
     required this.entry,
     required this.onOpen,
     required this.onLongPress,
+    this.autoplaySeed = 0,
   });
 
   final ExploreFeedEntry entry;
   final VoidCallback onOpen;
   final VoidCallback onLongPress;
+
+  /// The Explore visit's seed for which clips autoplay (see
+  /// [AutoplayTile.autoplaySeed]).
+  final int autoplaySeed;
 
   @override
   State<ExploreFeedTile> createState() => _ExploreFeedTileState();
@@ -77,6 +82,9 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
 
   @override
   Object? get autoplayKey => widget.entry.tile.postId;
+
+  @override
+  int get autoplaySeed => widget.autoplaySeed;
 
   @override
   AutoplayKind get autoplayKind => AutoplayKind.video;

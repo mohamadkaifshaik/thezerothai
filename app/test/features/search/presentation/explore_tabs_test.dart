@@ -195,6 +195,55 @@ void main() {
     return (outer: vertical.first, inner: vertical.last);
   }
 
+  group('the grid autoplay seed', () {
+    setUp(() {
+      feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
+    });
+
+    testWidgets('one per visit: kept across scrolls, refreshes and tabs, new '
+        'when Explore opens again', (tester) async {
+      var drawn = 0;
+      int next() => ++drawn * 1000;
+      await open(tester, screen: ExploreScreen(newAutoplaySeed: next));
+      await tester.pumpAndSettle();
+      int seed() => tester.widget<ExploreFeedBody>(feedBody).autoplaySeed;
+      expect(seed(), 1000);
+      expect(
+        tester
+            .widget<ExploreFeedTile>(find.byType(ExploreFeedTile).first)
+            .autoplaySeed,
+        1000,
+      );
+
+      await tester.drag(
+        find.byType(ExploreFeedTile).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      // To the top, then a refresh.
+      retap.retap();
+      await tester.pumpAndSettle();
+      retap.retap();
+      await tester.pumpAndSettle();
+      Finder tab(String label) => find.descendant(
+        of: find.byType(AppTabBar),
+        matching: find.text(label),
+      );
+      await tester.tap(tab('For you'));
+      await tester.pumpAndSettle();
+      await tester.tap(tab('Explore'));
+      await tester.pumpAndSettle();
+      expect(seed(), 1000);
+      expect(drawn, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, screen: ExploreScreen(newAutoplaySeed: next));
+      await tester.pumpAndSettle();
+      expect(seed(), 2000);
+      expect(drawn, 2);
+    });
+  });
+
   group('tapping Explore again with the grid scrolled', () {
     setUp(() {
       feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
