@@ -111,6 +111,11 @@ class AppRouter {
   // (`search` + `trends`) and the Media grid (`search` + `media` + `trends`).
   static const exploreTrendingPath = '/explore/trending';
   static const exploreMediaPath = '/explore/media';
+  // Explore's swipe-through viewer: full screen outside the shell (like a
+  // post's photo), pushed from the grid with `ExploreFeedViewerArgs` as the
+  // `extra`. Needs `search` and `ui_shell`; without the extra (a cold link,
+  // a reload) it lands on Explore.
+  static const exploreViewerPath = '/explore/viewer';
   // The inbox and its Requests folder, behind the `messaging` flag
   // (both redirect Home without it). ShellRoute children.:
   // `/messages/:id` is one conversation, full-screen outside the shell (like
@@ -313,6 +318,7 @@ class AppRouter {
       ...authRoutes(),
       buildComposeReplyRoute(),
       postPhotoRoute(),
+      exploreViewerRoute(),
       buildComposeRoute(),
       ...draftRoutes(),
       accountDeletedRoute(),
@@ -635,7 +641,8 @@ class AppRouter {
   /// this caller (the legacy chrome gets no Explore).
   String? _exploreFlagRedirect(String loc) {
     final needs = switch (loc) {
-      explorePath => const {kFeatureSearch, kFeatureUiShell},
+      explorePath ||
+      exploreViewerPath => const {kFeatureSearch, kFeatureUiShell},
       exploreTrendingPath => const {
         kFeatureSearch,
         kFeatureUiShell,

@@ -126,6 +126,14 @@ void main() {
     expect(uri.queryParameters['q'], '#go');
   });
 
+  testWidgets('the viewer without its feed (a cold link) opens Explore', (
+    tester,
+  ) async {
+    final uri = await openAt(tester, AppRouter.exploreViewerPath);
+    expect(uri.path, AppRouter.explorePath);
+    expect(find.byType(ExploreScreen), findsOneWidget);
+  });
+
   testWidgets('an invalid ?tag= opens Explore', (tester) async {
     final uri = await openAt(tester, '/explore?tag=a%20b');
     expect(uri.path, AppRouter.explorePath);

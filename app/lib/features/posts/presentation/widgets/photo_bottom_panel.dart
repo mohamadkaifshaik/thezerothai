@@ -288,7 +288,7 @@ class _AuthorRow extends StatelessWidget {
       children: [
         Expanded(child: who),
         const SizedBox(width: AppSpacing.sm),
-        _FollowControl(author: author, photoViewer: phone),
+        PostAuthorFollowControl(author: author, photoViewer: phone),
       ],
     );
   }
@@ -297,9 +297,13 @@ class _AuthorRow extends StatelessWidget {
 /// The shared [FollowButton] with a [RelationshipCubit] of its own. The
 /// relationship comes from the graph cache; on a miss it is loaded, and the
 /// pill is drawn only once it is known (a pill-sized gap meanwhile, so the
-/// row does not jump). A failed load draws nothing.
-class _FollowControl extends StatefulWidget {
-  const _FollowControl({required this.author, this.photoViewer = false});
+/// row does not jump). A failed load draws nothing. Also Explore's viewer's.
+class PostAuthorFollowControl extends StatefulWidget {
+  const PostAuthorFollowControl({
+    super.key,
+    required this.author,
+    this.photoViewer = false,
+  });
 
   final common.AuthorSnapshot author;
 
@@ -307,10 +311,11 @@ class _FollowControl extends StatefulWidget {
   final bool photoViewer;
 
   @override
-  State<_FollowControl> createState() => _FollowControlState();
+  State<PostAuthorFollowControl> createState() =>
+      _PostAuthorFollowControlState();
 }
 
-class _FollowControlState extends State<_FollowControl> {
+class _PostAuthorFollowControlState extends State<PostAuthorFollowControl> {
   RelationshipCubit? _cubit;
   bool _failed = false;
 

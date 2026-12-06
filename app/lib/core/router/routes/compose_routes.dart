@@ -13,6 +13,7 @@ import '../../../features/posts/presentation/drafts_screen.dart';
 import '../../../features/posts/presentation/post_photo_screen.dart';
 import '../../../features/posts/presentation/reply_composer_screen.dart';
 import '../../../features/posts/presentation/scheduled_posts_screen.dart';
+import '../../../features/search/presentation/explore_feed_viewer_screen.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';
 
@@ -60,6 +61,23 @@ GoRoute postPhotoRoute() => GoRoute(
       },
     ),
   ),
+);
+
+/// Explore's swipe-through viewer over the feed the grid hands over (its
+/// cubit, shared, so going back finds the grid as it was). Full screen,
+/// outside the shell, like a post's photo. Without that feed (a cold link or
+/// a reload) it lands on Explore.
+GoRoute exploreViewerRoute() => GoRoute(
+  path: AppRouter.exploreViewerPath,
+  redirect: (context, state) =>
+      state.extra is ExploreFeedViewerArgs ? null : AppRouter.explorePath,
+  builder: (context, state) => switch (state.extra) {
+    final ExploreFeedViewerArgs args => AuthGate(
+      child: ExploreFeedViewerScreen(args: args),
+    ),
+    // The redirect sends these to Explore first.
+    _ => const SizedBox.shrink(),
+  },
 );
 
 /// The post and quote composer route; see [AppRouter.composeRoute].

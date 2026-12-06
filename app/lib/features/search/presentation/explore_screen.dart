@@ -19,6 +19,7 @@ import '../../location/domain/location_feature_flag.dart';
 import '../domain/explore_feed.dart';
 import '../domain/explore_tab.dart';
 import 'bloc/explore_feed_cubit.dart';
+import 'explore_feed_viewer_screen.dart';
 import 'widgets/explore_feed_grid.dart';
 import 'widgets/explore_people_section.dart';
 import 'widgets/explore_nearby_section.dart';
@@ -313,10 +314,19 @@ class _ExploreScreenState extends State<ExploreScreen>
               key: const PageStorageKey('explore-feed'),
               slivers: [
                 if (feed != null)
-                  // The viewer opens from here (a later change).
                   ExploreFeedBody(
                     cubit: feed,
-                    onOpenEntry: (_) {},
+                    // The viewer shares this feed: back finds the grid as it
+                    // was, and the viewer never closes it.
+                    onOpenEntry: (i) => unawaited(
+                      context.push(
+                        AppRouter.exploreViewerPath,
+                        extra: ExploreFeedViewerArgs(
+                          cubit: feed,
+                          initialIndex: i,
+                        ),
+                      ),
+                    ),
                     active: pageTab == tab,
                     retapSignal: context.read<ExploreRetapSignal?>(),
                     outerController: _headerScroll,
