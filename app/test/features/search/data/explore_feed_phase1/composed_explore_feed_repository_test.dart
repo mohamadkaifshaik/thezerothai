@@ -195,6 +195,33 @@ void main() {
     },
   );
 
+  group('a viral gate that is off stays off for a refresh', () {
+    int viralCalls() => search.calls
+        .where((c) => c.startsWith('trends:') || c.startsWith('posts:'))
+        .length;
+
+    test('when getTrends is unavailable', () async {
+      search.error = const SearchUnavailableException();
+      await repo.load();
+      expect(viralCalls(), 1);
+
+      await repo.load();
+
+      expect(viralCalls(), 1);
+    });
+
+    test('when searchPosts is unavailable', () async {
+      search.postsHandler = (query, tab, token) =>
+          throw const SearchUnavailableException();
+      await repo.load();
+      expect(viralCalls(), 4);
+
+      await repo.load();
+
+      expect(viralCalls(), 4);
+    });
+  });
+
   group('when every source fails', () {
     test('it rethrows the first error', () async {
       const followingError = SearchRateLimitedException();

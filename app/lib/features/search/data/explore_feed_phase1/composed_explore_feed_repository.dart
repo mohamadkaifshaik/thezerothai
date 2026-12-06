@@ -39,7 +39,10 @@ Future<({T? value, Exception? error})> _try<T>(
 /// [ExploreFeedCursor].
 ///
 /// It holds the posts it has served and the viral pool, so it is one feed's
-/// state: a first-page load resets both.
+/// state: a first-page load resets both. A viral pool build that fails (other
+/// than as unavailable, which switches the viral feed off for the session)
+/// leaves the pool empty until the next first-page load, a deliberate trade
+/// of completeness for a bounded number of calls.
 class ComposedExploreFeedRepository implements ExploreFeedRepository {
   ComposedExploreFeedRepository({
     required SearchRepository search,
@@ -72,7 +75,8 @@ class ComposedExploreFeedRepository implements ExploreFeedRepository {
     final perSource = (pageSize + 2) ~/ 3;
     final viralTake = math.max(1, pageSize ~/ 3);
     final buildPool =
-        pageToken == null || (cursor.viralOffset > 0 && _viralPool == null);
+        !_disabled.contains(ExploreFeedSource.viral) &&
+        (pageToken == null || (cursor.viralOffset > 0 && _viralPool == null));
 
     // The sources are independent: ask them together.
     final followingFetch = _fetch(
@@ -160,8 +164,7 @@ class ComposedExploreFeedRepository implements ExploreFeedRepository {
       () => _search.getTrends(limit: kExploreTopTrends),
     );
     if (trends.error != null) {
-      _viralPool = const [];
-      return trends.error;
+      return _viralFailed(trends.error!);
     }
     final tags = [
       for (final trend in trends.value!.trends.take(kExploreTopTrends))
@@ -176,7 +179,18 @@ class ComposedExploreFeedRepository implements ExploreFeedRepository {
       mediaPostsOf([for (final page in answered) ...page.posts]),
     );
     if (answered.isNotEmpty) return null;
-    return [for (final p in pages) ?p.error].firstOrNull;
+    final error = [for (final p in pages) ?p.error].firstOrNull;
+    return error == null ? null : _viralFailed(error);
+  }
+
+  /// The pool is empty after a failed build; an unavailable gate also stays
+  /// off for the session, so a refresh does not pay for the calls again.
+  Exception _viralFailed(Exception error) {
+    _viralPool = const [];
+    if (error is SearchUnavailableException) {
+      _disabled.add(ExploreFeedSource.viral);
+    }
+    return error;
   }
 
   /// Throws when every source that was asked failed and there is nothing left
