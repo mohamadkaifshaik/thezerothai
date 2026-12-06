@@ -20,6 +20,7 @@ import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
+import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -114,6 +115,7 @@ void main() {
             ),
           ),
         ),
+        route('/explore/trending', () => const ExploreTrendingScreen()),
         route('/notifications', () => const Center(child: Text('page n'))),
         route('/profile/alice', () => const Center(child: Text('page p'))),
         GoRoute(
@@ -458,6 +460,66 @@ void main() {
       expect(find.text('Show more'), findsNothing);
       expect(find.text('Trending'), findsOneWidget);
       expect(search.calls, ['trends:'], reason: 'one call for all 30');
+    });
+
+    testWidgets('See all on the Trending heading pushes the whole list, and '
+        'Back returns to For you', (tester) async {
+      final handle = tester.ensureSemantics();
+      final router = await pump(
+        tester,
+        flags: withTrends,
+        search: repo(30),
+        forYou: true,
+      );
+      final seeAll = find.byKey(const ValueKey('explore-see-all-trending'));
+      expect(seeAll, findsOneWidget);
+      final target = tester.getSize(seeAll);
+      expect(target.height, greaterThanOrEqualTo(48));
+      expect(target.width, greaterThanOrEqualTo(48));
+      final node = tester.getSemantics(
+        find.bySemanticsLabel('See all trending'),
+      );
+      expect(
+        node,
+        isSemantics(
+          label: 'See all trending',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(node.rect.height, greaterThanOrEqualTo(48));
+
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/explore/trending');
+      expect(find.byType(ExploreTrendingScreen), findsOneWidget);
+      // The whole list: past For you's top 4.
+      expect(find.text('#tag5'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/explore');
+      expect(find.byType(ExploreTrendingScreen), findsNothing);
+      expect(find.text('#tag4'), findsOneWidget);
+      expect(seeAll, findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('no See all where the Trending page would send the caller '
+        'away (ui_shell off)', (tester) async {
+      await pump(
+        tester,
+        flags: withTrends,
+        search: repo(30),
+        forYou: true,
+        newShell: false,
+      );
+      expect(find.text('#tag1'), findsOneWidget);
+      expect(find.text('See all'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('explore-see-all-trending')),
+        findsNothing,
+      );
     });
 
     group('the end of a short page (bottom inset)', () {

@@ -303,7 +303,7 @@ class _ExploreScreenState extends State<ExploreScreen>
               slivers: [
                 if (nearby != null)
                   ExploreNearbySection(cubit: nearby, preview: true),
-                if (trends) const ExploreTrendsSection(forYou: true),
+                if (trends) const ExploreTrendsSection(),
                 if (peopleInline) const ExplorePeopleSection(forYou: true),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 const ShellBottomInsetSliver(),

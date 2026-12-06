@@ -18,7 +18,8 @@ const kFeatureSearchFilters = 'search_filters';
 /// caller; the page mounts the section only when both are on.
 const kFeatureTrendingMedia = 'trending_media';
 
-/// `trending_posts` (`FEATURE_TRENDING_POSTS`): the newest public posts on the
-/// Trending page (`ExplorePosts`). The server also needs `search` on for the
-/// caller; the page mounts the Posts section only when both are on.
+/// `trending_posts` (`FEATURE_TRENDING_POSTS`): the server's gate of
+/// `ExplorePosts` (no longer called by the app). The Explore grid's viral feed
+/// (top posts of the top trends through `SearchPosts`, which checks only
+/// `search`) is asked only while both are on for the caller.
 const kFeatureTrendingPosts = 'trending_posts';

@@ -188,6 +188,8 @@ void main() {
     expect(find.text('Plan 3'), findsNothing);
     expect(find.text('2,140 posts'), findsNWidgets(4));
     expect(find.text('#tag5'), findsNothing);
+    // No "See all" on Trending: `ui_shell` is off here, and the Trending
+    // page it opens needs it (main_shell_explore_test covers it shown).
     expect(find.text('See all'), findsNothing);
     expect(find.text('People to follow'), findsOneWidget);
     expect(find.textContaining(' · Hosts cricket plans'), findsOneWidget);

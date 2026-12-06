@@ -107,17 +107,6 @@ class FakeSearchRepository implements SearchRepository {
   }
 
   @override
-  Future<SearchPostsPage> explorePosts({
-    String? pageToken,
-    int pageSize = 20,
-  }) async {
-    calls.add('explore_posts');
-    final e = error;
-    if (e != null) throw e;
-    return const SearchPostsPage();
-  }
-
-  @override
   Future<SearchListsPage> searchLists(
     String query, {
     String? pageToken,
