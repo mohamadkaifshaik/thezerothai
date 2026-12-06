@@ -180,6 +180,10 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
         }
         if (state.entries.isEmpty) return one(_empty(state));
         final entries = state.entries;
+        final indexOfPost = {
+          for (final (i, entry) in entries.indexed)
+            _tileKey(entry.tile.postId): i,
+        };
         return SliverMainAxisGroup(
           slivers: [
             if (state.notice != null)
@@ -197,13 +201,20 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
                 childAspectRatio: 3 / 4,
               ),
               itemCount: entries.length,
+              // A tile keeps its State (and its playing clip) when posts
+              // before it are hidden or a refresh shifts it: its key, the
+              // post id, finds its new index.
+              findChildIndexCallback: (key) {
+                if (key is! ValueKey<String>) return null;
+                return indexOfPost[key.value];
+              },
               itemBuilder: (context, i) {
                 if (i >= entries.length - kExploreGridLoadMoreAhead) {
                   _loadMoreSoon();
                 }
                 final entry = entries[i];
                 return ExploreFeedTile(
-                  key: ValueKey('explore-feed-${entry.tile.postId}'),
+                  key: ValueKey(_tileKey(entry.tile.postId)),
                   entry: entry,
                   onOpen: () => widget.onOpenEntry(i),
                   onLongPress: () => unawaited(
@@ -218,6 +229,9 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
       },
     );
   }
+
+  /// The grid tile's key value for post [postId].
+  static String _tileKey(String postId) => 'explore-feed-$postId';
 
   /// A feed with no tiles: stalled on empty pages, a failed page, a page still
   /// to come, or really nothing.

@@ -14,8 +14,8 @@ const kExploreTopTrends = 3;
 /// The visual treatment for a thumbnail in the media grid.
 enum ExploreMediaKind { photo, video }
 
-/// One tile of Explore's Media section: the first image of a post found under
-/// a trending hashtag. [index] is the 0-based place of [media] in the post.
+/// One tile of Explore's grid: the first image (or video, or GIF) of a post
+/// with a thumbnail. [index] is the 0-based place of [media] in the post.
 @immutable
 class ExploreMediaTile {
   const ExploreMediaTile({

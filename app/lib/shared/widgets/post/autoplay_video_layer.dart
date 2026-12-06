@@ -5,8 +5,8 @@ import '../../../core/theme/app_theme.dart';
 
 /// A clip over its still: [poster] fills the frame until [player] shows a
 /// picture (it has loaded and started), then the clip, fitted by [fit]
-/// (cropped to fill the frame, as the still, by default), fades in over it. Without a player only the still
-/// shows.
+/// (cropped to fill the frame, as the still, by default), fades in over it.
+/// Without a player only the still shows.
 ///
 /// It listens to the player itself and rebuilds only when the picture comes
 /// or goes, not on every tick of the clip; the picture is drawn behind its

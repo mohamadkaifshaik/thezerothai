@@ -533,17 +533,19 @@ abstract final class AppExplorePeopleLayout {
   static const double trendPaddingPhone = 20;
   static const double trendPaddingWide = 16;
 
-  /// Explore's Trending and Media sections (the Explore reference): the
-  /// section title's size, the gap above a section, the media row's target
-  /// tile width (columns = row width / this, 3 to [mediaMaxColumns]), the
-  /// tile's width : height and the See all page's grid gap.
+  /// Explore's section title size and the gap above a section (from the
+  /// Explore reference), and the media grid skeleton's sizing
+  /// (`ExploreMediaGridSkeleton`): its target tile width (columns = row
+  /// width / this, 3 to [mediaMaxColumns]), the tile's width : height and
+  /// its grid gap.
   static const double sectionTitleSize = 22;
   static const double sectionGap = 20;
   static const double mediaTileTarget = 150;
   static const int mediaMinColumns = 3;
   static const int mediaMaxColumns = 6;
 
-  /// The Trending Media grid on a tablet (600-1199), in both bands.
+  /// The media grid skeleton's columns on a tablet (600-1199), in both
+  /// bands.
   static const int mediaTabletColumns = 4;
   static const double mediaTileAspect = 0.75;
   static const double mediaGap = 6;

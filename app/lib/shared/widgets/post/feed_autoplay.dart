@@ -48,21 +48,25 @@ int autoplayDrawRank(Object key) {
   return hash;
 }
 
-/// Feed autoplay, as on X and Instagram: the video most on screen (at least
-/// half of it) plays muted and looped, one at a time; GIFs at least half on
-/// screen animate. Nothing new starts while a list moves fast (see
-/// [kAutoplayMaxScrollSpeed]), the playing
-/// video pauses once under half of it shows, and a tile fully off screen
-/// drops what it loaded. Settings > Data usage > Autoplay (and Data saver)
-/// decide whether anything starts; see [autoplayAllowed].
+/// Feed autoplay, as on X and Instagram: videos play muted and looped, per
+/// group ([AutoplayTile.autoplayGroup]). In a feed ([kFeedAutoplayGroup])
+/// the video most on screen (at least half of it) plays, one at a time; in
+/// the Explore grid ([kGridAutoplayGroup]) up to [kGridAutoplayMaxPlaying]
+/// play, never two that touch. GIFs at least half on screen animate. Nothing
+/// new starts while a list moves fast (see [kAutoplayMaxScrollSpeed]), a
+/// playing video pauses once under half of it shows, and a tile fully off
+/// screen drops what it loaded (a grid tile that neither plays nor loads
+/// ahead drops it even while it shows). Settings > Data usage > Autoplay
+/// (and Data saver) decide whether anything starts; see [autoplayAllowed].
 ///
-/// The next video loads (without playing) before it arrives: once any of it
-/// shows, or, with none showing, while it is within a screen below the
-/// list's visible area (feeds build that far ahead). Even while the list
-/// moves fast, so a clip a swipe brings in starts as soon as the list slows
-/// instead of a network round trip and a buffer later. One loads ahead at a
-/// time; it is dropped once it leaves that reach, its route is covered or
-/// its tab hidden.
+/// The next video of each group loads (without playing) before it arrives:
+/// once any of it shows, or, with none showing, while it is within a screen
+/// below the list's visible area (feeds build that far ahead). Even while
+/// the list moves fast, so a clip a swipe brings in starts as soon as the
+/// list slows instead of a network round trip and a buffer later. One loads
+/// ahead at a time per group (a feed: 1 playing + 1 ahead; the grid: up to
+/// [kGridAutoplayMaxPlaying] playing + 1 ahead); it is dropped once it
+/// leaves that reach, its route is covered or its tab hidden.
 ///
 /// One per app ([FeedAutoplayScope]); without a scope nothing autoplays.
 class FeedAutoplay {
@@ -592,7 +596,8 @@ abstract interface class AutoplayTile {
   /// Load the clip without playing it, so [setAutoplay] can start it at once.
   void preload();
 
-  /// It is fully off screen (or may no longer autoplay): drop what autoplay
+  /// It is fully off screen, may no longer autoplay, or (a grid tile) neither
+  /// plays nor loads ahead: drop what autoplay
   /// loaded.
   void release();
 }

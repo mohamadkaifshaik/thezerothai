@@ -393,13 +393,23 @@ void main() {
     setUp(() => players = []);
 
     /// The grid of [count] video posts under the app's autoplay, with the
-    /// Data usage settings read.
-    Future<void> pumpVideos(WidgetTester tester, int count) async {
+    /// Data usage settings read. [video]: which posts are videos (the others
+    /// photos); all by default.
+    Future<void> pumpVideos(
+      WidgetTester tester,
+      int count, {
+      bool Function(int n)? video,
+    }) async {
       repo.pages[null] = ExploreFeedPage(
         items: [
           for (var n = 1; n <= count; n++)
             ExploreFeedItem(
-              post: exploreMediaPost(n, contentType: 'video/mp4'),
+              post: exploreMediaPost(
+                n,
+                contentType: (video?.call(n) ?? true)
+                    ? 'video/mp4'
+                    : 'image/webp',
+              ),
               source: ExploreFeedSource.recommended,
             ),
         ],
@@ -473,6 +483,22 @@ void main() {
       }
       expect(playing(), hasLength(2));
       expect(players.where((player) => !player.disposed), hasLength(3));
+    });
+
+    testWidgets('a post hidden above a playing clip leaves its player '
+        'playing, not made again', (tester) async {
+      // Post 5 (the second row) is the one video.
+      await pumpVideos(tester, 12, video: (n) => n == 5);
+      final player = players.single;
+      expect(player.value.isPlaying, isTrue);
+
+      // Not interested in post 1: every tile after it moves back one.
+      cubit.hide(cubit.state.entries.first.tile.postId);
+      await tester.pumpAndSettle();
+      expect(tiles(), findsNWidgets(11));
+      expect(players, [player]);
+      expect(player.disposed, isFalse);
+      expect(player.value.isPlaying, isTrue);
     });
 
     testWidgets('grid clips stay muted whatever the feed sound is', (
