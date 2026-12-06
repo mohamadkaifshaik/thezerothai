@@ -137,7 +137,7 @@ class _ForYouTrendRow extends StatelessWidget {
         ? '1 post'
         : '${NumberFormat.decimalPattern().format(count)} posts';
     final tag = '#${trend.tag}';
-    void open() => _openTag(context, trend.tag, inExplore: false);
+    void open() => _openTag(context, trend.tag);
     return Semantics(
       button: true,
       label: 'Trending number ${trend.rank}, $tag, $posts',
@@ -208,30 +208,22 @@ class _ForYouTrendRow extends StatelessWidget {
 }
 
 /// One ranked trend row that opens the tag's results (Explore's section and
-/// the Trending page share it).
-///
-/// With [inExplore] (the Trending tab has Posts or Media sections) the row
-/// opens the hashtag in that tab (`/explore?tag=`) instead of the results.
+/// the Trending page share it). The results are pushed, so Back returns to
+/// the page the row was on.
 Widget exploreTrendRow(
   BuildContext context,
   Trend trend, {
   bool last = false,
-  bool inExplore = false,
 }) => TrendRow(
   key: ValueKey(trend.tag),
   trend: trend,
   ranked: true,
   last: last,
-  onTap: () => _openTag(context, trend.tag, inExplore: inExplore),
+  onTap: () => _openTag(context, trend.tag),
 );
 
-void _openTag(BuildContext context, String tag, {required bool inExplore}) =>
-    inExplore
-    ? context.go(
-        exploreTagLocation(tag),
-        extra: DateTime.now().microsecondsSinceEpoch,
-      )
-    : context.push(searchResultsLocation('#$tag'));
+void _openTag(BuildContext context, String tag) =>
+    context.push(searchResultsLocation('#$tag'));
 
 /// The newest hashtag row ("Latest", or "Just posted" when Popular is empty). It opens the tag's
 /// results like any other row.
@@ -239,14 +231,13 @@ Widget exploreLatestRow(
   BuildContext context,
   Trend latest, {
   required String kicker,
-  bool inExplore = false,
 }) => TrendRow(
   key: ValueKey('latest-${latest.tag}'),
   trend: latest,
   ranked: true,
   last: true,
   kicker: kicker,
-  onTap: () => _openTag(context, latest.tag, inExplore: inExplore),
+  onTap: () => _openTag(context, latest.tag),
 );
 
 /// The honest one-liner under the Trending title: "Couldn't refresh" while a

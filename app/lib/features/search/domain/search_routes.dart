@@ -7,11 +7,6 @@ String? exploreTagOfLink(String? raw) {
   return SearchQuery.parse('#$raw').tagBody;
 }
 
-/// The Explore link for [tag] (no `#`); the route sends it on to the search
-/// results for `#tag`.
-String exploreTagLocation(String tag) =>
-    Uri(path: '/explore', queryParameters: {'tag': tag}).toString();
-
 /// The location of the results screen (`/search?q=`) for a search box
 /// text. [canonical] is `SearchQuery.canonical` (`@bob`, `#go`, `go`);
 /// optional [tab] is `top|latest|people|media`. Kept here so the field
