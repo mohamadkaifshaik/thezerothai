@@ -54,6 +54,9 @@ class FakeSearchRepository implements SearchRepository {
   /// The page token of every `exploreMedia`, in order (null for the first).
   final List<String?> exploreMediaTokens = [];
 
+  /// The page size of every `exploreMedia`, in order.
+  final List<int> exploreMediaPageSizes = [];
+
   /// The global post feed, like the media feed above.
   SearchPostsPage explorePostsResult = const SearchPostsPage();
   SearchPostsPage Function(String? pageToken)? explorePostsHandler;
@@ -63,6 +66,9 @@ class FakeSearchRepository implements SearchRepository {
   final List<String> calls = [];
   final List<String> peopleQueries = [];
   final List<String?> postsPageTokens = [];
+
+  /// The page size of every `searchPosts`, in order.
+  final List<int> postsPageSizes = [];
 
   @override
   Future<SearchPeopleResult> searchPeople(String query, {int limit = 5}) async {
@@ -84,6 +90,7 @@ class FakeSearchRepository implements SearchRepository {
   }) async {
     calls.add('posts:$query:${tab.name}');
     postsPageTokens.add(pageToken);
+    postsPageSizes.add(pageSize);
     postsFromFollowing.add(fromFollowing);
     await postsGate?.future;
     final e = error;
@@ -98,6 +105,7 @@ class FakeSearchRepository implements SearchRepository {
   }) async {
     calls.add('explore_media');
     exploreMediaTokens.add(pageToken);
+    exploreMediaPageSizes.add(pageSize);
     await exploreMediaGate?.future;
     final e = error;
     if (e != null) throw e;
