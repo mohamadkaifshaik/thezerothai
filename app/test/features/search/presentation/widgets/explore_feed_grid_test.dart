@@ -4,6 +4,7 @@ import 'package:dzeroth/core/widgets/explore_retap_signal.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
+import 'package:dzeroth/features/search/presentation/bloc/trending_paged_cubit.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/features/search/presentation/widgets/trending_media_section.dart';
@@ -87,15 +88,21 @@ void main() {
       expect(find.byType(ExploreMediaGridSkeleton), findsNothing);
     });
 
-    testWidgets('unavailable renders nothing', (tester) async {
+    testWidgets('every source switched off shows the empty view', (
+      tester,
+    ) async {
       repo.error = const SearchUnavailableException();
       await pumpGrid(tester);
       await cubit.start();
       await tester.pumpAndSettle();
+      expect(cubit.state.status, PagedStatus.unavailable);
       expect(tiles(), findsNothing);
       expect(find.byType(ExploreMediaGridSkeleton), findsNothing);
       expect(find.byType(TrendingFailureView), findsNothing);
-      expect(find.byType(TrendingEmptyView), findsNothing);
+      expect(find.byType(TrendingEmptyView), findsOneWidget);
+      expect(find.text('No photos yet'), findsOneWidget);
+      // Nothing to retry: the feed is off, not failed.
+      expect(find.text('Retry'), findsNothing);
     });
 
     testWidgets('a failed first page shows Retry, which asks again', (
@@ -226,6 +233,61 @@ void main() {
       await cubit.start();
       await tester.pumpAndSettle();
       expect(repo.tokens, [null, 't2']);
+    });
+  });
+
+  group('an expired token restarts the feed', () {
+    testWidgets('the grid and the header above it jump back to the top', (
+      tester,
+    ) async {
+      final outer = ScrollController();
+      addTearDown(outer.dispose);
+      firstPage(60, token: 't2');
+      repo.errorOnCall[1] = const SearchInvalidQueryException(
+        field: 'page_token',
+      );
+      await pumpThemed(
+        tester,
+        NestedScrollView(
+          controller: outer,
+          headerSliverBuilder: (context, _) => const [
+            SliverToBoxAdapter(child: SizedBox(height: 200)),
+          ],
+          body: CustomScrollView(
+            slivers: [
+              ExploreFeedBody(
+                cubit: cubit,
+                onOpenEntry: opened.add,
+                outerController: outer,
+              ),
+            ],
+          ),
+        ),
+        size: const Size(360, 600),
+        useScaffold: false,
+      );
+      await cubit.start();
+      await tester.pumpAndSettle();
+      ScrollPosition inner() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      // Near the end: the next page is asked, its token has expired, and
+      // the cubit starts again from page one.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(repo.tokens.take(3), [null, 't2', null]);
+      expect(cubit.state.resetSerial, 1);
+
+      expect(outer.offset, 0);
+      expect(inner().pixels, 0);
     });
   });
 

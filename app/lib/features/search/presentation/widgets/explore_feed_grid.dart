@@ -29,7 +29,8 @@ const kExploreGridLoadMoreAhead = 6;
 ///
 /// A re-tap of Explore ([retapSignal]) scrolls the grid to the top, or
 /// refreshes the feed when it is there already; only while [active] (this tab
-/// is the one shown).
+/// is the one shown). When an expired token restarted the feed from page one
+/// ([ExploreFeedState.resetSerial]), the grid and the header jump to the top.
 class ExploreFeedBody extends StatefulWidget {
   const ExploreFeedBody({
     super.key,
@@ -118,6 +119,23 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
     }
   }
 
+  /// The feed started again from page one (an expired token): its entries
+  /// were replaced, so the grid and the header go back to the top, after this
+  /// frame and without animation.
+  void _jumpToTopSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final outer = widget.outerController;
+      final positions = [
+        ?Scrollable.maybeOf(context)?.position,
+        if (outer != null && outer.hasClients) ...outer.positions,
+      ];
+      for (final position in positions) {
+        if (position.pixels != 0) position.jumpTo(0);
+      }
+    });
+  }
+
   /// Asks for the next page after this frame (a build must not emit), once
   /// however many tiles near the end build in it. The cubit ignores it while
   /// busy, stalled or failed.
@@ -133,6 +151,15 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
   @override
   Widget build(BuildContext context) {
     final cubit = widget.cubit;
+    return BlocListener<ExploreFeedCubit, ExploreFeedState>(
+      bloc: cubit,
+      listenWhen: (before, after) => before.resetSerial != after.resetSerial,
+      listener: (_, _) => _jumpToTopSoon(),
+      child: _grid(cubit),
+    );
+  }
+
+  Widget _grid(ExploreFeedCubit cubit) {
     return BlocBuilder<ExploreFeedCubit, ExploreFeedState>(
       bloc: cubit,
       builder: (context, state) {
@@ -142,7 +169,8 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
           case PagedStatus.loading:
             return one(const ExploreMediaGridSkeleton());
           case PagedStatus.unavailable:
-            return one(const SizedBox.shrink());
+            // Every source is switched off for the caller: nothing to retry.
+            return one(_nothing());
           case PagedStatus.failed:
             return one(
               TrendingFailureView(error: state.error, onRetry: cubit.retry),
@@ -206,14 +234,16 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
       _loadMoreSoon();
       return const ExploreMediaGridSkeleton();
     }
-    return TrendingEmptyView(
-      icon: Icons.photo_library_outlined,
-      noun: 'photos',
-      emptySubtitle: 'Photos people post show up here.',
-      tag: null,
-      onClearFilter: () {},
-    );
+    return _nothing();
   }
+
+  Widget _nothing() => TrendingEmptyView(
+    icon: Icons.photo_library_outlined,
+    noun: 'photos',
+    emptySubtitle: 'Photos people post show up here.',
+    tag: null,
+    onClearFilter: () {},
+  );
 
   Widget _footer(ExploreFeedState state) => TrendingFooter(
     loadingMore: state.loadingMore,

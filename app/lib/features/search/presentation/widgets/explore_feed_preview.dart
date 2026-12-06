@@ -227,14 +227,14 @@ class _ExploreFeedPreview extends StatelessWidget {
             filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: const ColoredBox(color: AppPalette.photoScrim),
           ),
-          SafeArea(
-            child: LayoutBuilder(
-              // A tap on the dimmed screen, anywhere but on the card or the
-              // menu, closes it.
-              builder: (context, constraints) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: close,
-                child: SingleChildScrollView(
+          // A tap on the dimmed screen, anywhere but on the card or the menu
+          // (under the status and gesture bars too), closes it.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: close,
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(

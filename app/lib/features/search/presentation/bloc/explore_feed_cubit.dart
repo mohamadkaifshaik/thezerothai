@@ -31,8 +31,11 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
   final ExploreFeedRepository _repository;
   final int pageSize;
 
-  /// The feed each post came from (the first one that supplied it). Kept
-  /// across refreshes, so the posts still shown keep theirs.
+  /// The feed each post came from. Within one run of pages the first feed
+  /// that supplied a post keeps it; page one (a start, a refresh, a restart)
+  /// labels its posts afresh, so a post that moved to another feed shows the
+  /// feed it comes from now. Entries of the other posts are kept, so the
+  /// tiles still on screen during a refresh keep theirs.
   final Map<String, ExploreFeedSource> _sources = {};
 
   /// "Not interested" posts: hidden for this cubit's lifetime.
@@ -42,7 +45,12 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
   Future<SearchPostsPage> fetchPage(String? token) async {
     final page = await _repository.load(pageToken: token, pageSize: pageSize);
     for (final item in page.items) {
-      _sources.putIfAbsent(item.post.post.postId, () => item.source);
+      final id = item.post.post.postId;
+      if (token == null) {
+        _sources[id] = item.source;
+      } else {
+        _sources.putIfAbsent(id, () => item.source);
+      }
     }
     return SearchPostsPage(
       posts: [for (final item in page.items) item.post],

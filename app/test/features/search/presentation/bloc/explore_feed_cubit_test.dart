@@ -166,6 +166,23 @@ void main() {
       await cubit.close();
     });
 
+    test('refresh labels a post with the feed that supplies it now', () async {
+      final repo = FakeExploreFeedRepository(
+        pages: {
+          null: _page([_item(_photo('p1'), ExploreFeedSource.viral)], null),
+        },
+      );
+      final cubit = ExploreFeedCubit(repository: repo);
+      await cubit.start();
+      expect(cubit.state.entries.single.source, ExploreFeedSource.viral);
+      repo.pages[null] = _page([
+        _item(_photo('p1'), ExploreFeedSource.following),
+      ], null);
+      await cubit.refresh();
+      expect(cubit.state.entries.single.source, ExploreFeedSource.following);
+      await cubit.close();
+    });
+
     test(
       'SearchUnavailableException on the first page is unavailable',
       () async {

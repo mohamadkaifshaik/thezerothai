@@ -412,6 +412,22 @@ void main() {
       verifyZeroInteractions(repo);
       expect(cubit.state.entries, hasLength(1));
     });
+
+    testWidgets('a tap under the status bar or the gesture bar closes it', (
+      tester,
+    ) async {
+      // Insets in physical pixels; the rig draws at 1 px per dp.
+      tester.view.padding = const FakeViewPadding(top: 40, bottom: 30);
+      for (final at in const [Offset(180, 10), Offset(180, 790)]) {
+        await pumpGrid(tester, [exploreMediaPost(1)]);
+        await openPreview(tester);
+        expect(preview(), findsOneWidget);
+        await tester.tapAt(at);
+        await tester.pumpAndSettle();
+        expect(preview(), findsNothing, reason: '$at');
+      }
+      verifyZeroInteractions(repo);
+    });
   });
 
   group('the media', () {

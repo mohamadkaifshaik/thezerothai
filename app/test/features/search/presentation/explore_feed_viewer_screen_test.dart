@@ -385,6 +385,19 @@ void main() {
           labels[sources[i]],
           reason: '$i',
         );
+        // On a small dark pill, so it reads over a bright frame.
+        final scrim = tester.widget<DecoratedBox>(
+          find.byKey(const ValueKey('explore-viewer-source-scrim')),
+        );
+        expect(
+          (scrim.decoration as BoxDecoration).color,
+          AppPalette.photoScrim,
+        );
+        final pill = tester.getRect(
+          find.byKey(const ValueKey('explore-viewer-source-scrim')),
+        );
+        expect(pill.contains(tester.getCenter(source())), isTrue);
+        expect(pill.width, lessThan(200), reason: 'a label, not a band');
       }
     });
 

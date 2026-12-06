@@ -724,7 +724,8 @@ class ExploreViewerDots extends StatelessWidget {
   }
 }
 
-/// Which feed the post came from: small and translucent.
+/// Which feed the post came from: small and translucent, on a small dark
+/// pill so it reads over a bright frame too.
 class _SourceLabel extends StatelessWidget {
   const _SourceLabel({required this.source});
 
@@ -732,13 +733,27 @@ class _SourceLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      exploreFeedSourceLabel(source),
-      key: const ValueKey('explore-viewer-source'),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(color: AppColors.onPhotoBackground.withValues(alpha: 0.7)),
+    return DecoratedBox(
+      key: const ValueKey('explore-viewer-source-scrim'),
+      decoration: BoxDecoration(
+        color: AppPalette.photoScrim,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 2,
+        ),
+        child: Text(
+          exploreFeedSourceLabel(source),
+          key: const ValueKey('explore-viewer-source'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppColors.onPhotoBackground.withValues(alpha: 0.85),
+          ),
+        ),
+      ),
     );
   }
 }
