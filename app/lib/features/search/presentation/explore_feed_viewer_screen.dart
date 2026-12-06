@@ -133,6 +133,33 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
     });
   }
 
+  /// Whether this route was the top one, and the screen in landscape, at
+  /// the last dependency change.
+  bool? _wasCurrent;
+  bool? _wasLandscape;
+
+  /// The bars may have come back while the viewer stayed open: a page pushed
+  /// over it was closed, or the video viewer's full screen (landscape, its
+  /// own bar handling) ended. Hide them again then, after the frame.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final back =
+        (_wasCurrent == false && current) ||
+        (_wasLandscape == true && !landscape);
+    _wasCurrent = current;
+    _wasLandscape = landscape;
+    if (!back || !_changedSystemUi) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) {
+        _hideSystemUi();
+      }
+    });
+  }
+
   @override
   void dispose() {
     _pages.dispose();
@@ -366,8 +393,21 @@ class _ChromeFade extends StatelessWidget {
   }
 }
 
-/// One entry: its picture or video, and (for a photo) the rail, author and
-/// caption over it.
+/// A copy of [entry]'s post where only the entry's own video can play (the
+/// other videos lose their url, keeping every media index as it was).
+pb.PostView _singleClip(ExploreFeedEntry entry) {
+  final view = entry.post.deepCopy();
+  final media = view.post.media;
+  for (var i = 0; i < media.length; i++) {
+    if (i != entry.tile.index && media[i].contentType == kVideoContentType) {
+      media[i].url = '';
+    }
+  }
+  return view;
+}
+
+/// One entry: its picture or video, and (for a photo or a sensitive video)
+/// the rail, author and caption over it.
 class _ViewerPage extends StatefulWidget {
   const _ViewerPage({
     super.key,
@@ -390,6 +430,19 @@ class _ViewerPageState extends State<_ViewerPage> {
   /// The photo on screen of a multi-photo post.
   final _photo = ValueNotifier<int>(0);
 
+  /// The post as the video viewer gets it: the entry's clip is its only
+  /// playable one, so its own vertical pager has a single page and every
+  /// vertical swipe moves between Explore entries.
+  late pb.PostView _clipView = _singleClip(widget.entry);
+
+  @override
+  void didUpdateWidget(_ViewerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry != widget.entry) {
+      _clipView = _singleClip(widget.entry);
+    }
+  }
+
   @override
   void dispose() {
     _photo.dispose();
@@ -402,7 +455,33 @@ class _ViewerPageState extends State<_ViewerPage> {
   Widget build(BuildContext context) {
     final entry = widget.entry;
     final label = _SourceLabel(source: entry.source);
-    if (entry.tile.kind == ExploreMediaKind.video) {
+    final video = entry.tile.kind == ExploreMediaKind.video;
+    if (video && exploreEntryIsSensitive(entry)) {
+      // No picture and no player, but the post's author, caption and
+      // actions, as on a photo (Reply opens the post).
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleChrome,
+              child: _SensitivePlaceholder(media: entry.tile.media),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _ChromeFade(
+              chrome: widget.chrome,
+              child: _PhotoInfo(entry: entry, label: label),
+            ),
+          ),
+        ],
+      );
+    }
+    if (video) {
       final header =
           MediaQuery.paddingOf(context).top +
           kPhotoPhoneHeaderPadding.vertical +
@@ -410,19 +489,16 @@ class _ViewerPageState extends State<_ViewerPage> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          if (exploreEntryIsSensitive(entry))
-            _SensitivePlaceholder(media: entry.tile.media)
-          else
-            PostVideoViewer(
-              key: ValueKey((entry.tile.postId, entry.tile.index)),
-              view: entry.post,
-              index: entry.tile.index,
-              nearbyVideos: const {},
-              discoveryEnabled: false,
-              onClose: widget.onClose,
-              chrome: widget.chrome,
-              createController: widget.createVideoController,
-            ),
+          PostVideoViewer(
+            key: ValueKey((entry.tile.postId, entry.tile.index)),
+            view: _clipView,
+            index: entry.tile.index,
+            nearbyVideos: const {},
+            discoveryEnabled: false,
+            onClose: widget.onClose,
+            chrome: widget.chrome,
+            createController: widget.createVideoController,
+          ),
           // The video viewer draws its own author and actions: the label
           // sits under the header, across from the AI chip.
           PositionedDirectional(

@@ -243,6 +243,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> swipeDown(WidgetTester tester) async {
+    await tester.fling(pages(), const Offset(0, 500), 1500);
+    await tester.pumpAndSettle();
+  }
+
+  /// A video post of [count] clips.
+  pb.PostView videoPost(int n, {int count = 1}) {
+    final view = _post(n, contentType: 'video/mp4');
+    for (var i = 1; i < count; i++) {
+      view.post.media.add(
+        common.MediaRef(
+          url: 'https://m.test/$n-$i.mp4',
+          thumbUrl: 'https://m.test/$n-$i-t.webp',
+          contentType: 'video/mp4',
+        ),
+      );
+    }
+    return view;
+  }
+
+  bool immersiveIssued() => platformCalls.any(
+    (c) =>
+        c.method == 'SystemChrome.setEnabledSystemUIMode' &&
+        c.arguments == 'SystemUiMode.immersiveSticky',
+  );
+
   group('paging', () {
     testWidgets('opens at the initial index', (tester) async {
       await pumpApp(tester, items: _items(5), openAt: 2);
@@ -616,6 +642,128 @@ void main() {
         ),
         isNotEmpty,
       );
+    });
+
+    testWidgets('the bars hide again after a full-screen round trip', (
+      tester,
+    ) async {
+      await pumpApp(tester, items: _items(2), openAt: 0);
+      expect(immersiveIssued(), isTrue);
+      platformCalls.clear();
+      // The video viewer's full screen turns the phone to landscape and,
+      // leaving it, back to portrait with the bars shown.
+      tester.view.physicalSize = const Size(800, 360);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(immersiveIssued(), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the bars hide again when the viewer is back on top', (
+      tester,
+    ) async {
+      await pumpApp(tester, items: _items(2), openAt: 0);
+      unawaited(router.push('/post/1'));
+      await tester.pumpAndSettle();
+      expect(find.text('post page 1'), findsOneWidget);
+      platformCalls.clear();
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
+      expect(immersiveIssued(), isTrue);
+    });
+  });
+
+  group('videos and swipes', () {
+    for (final clips in [1, 2]) {
+      testWidgets('a post of $clips clip(s) swipes to its neighbours', (
+        tester,
+      ) async {
+        await pumpApp(
+          tester,
+          items: [
+            ExploreFeedItem(
+              post: _post(1),
+              source: ExploreFeedSource.recommended,
+            ),
+            ExploreFeedItem(
+              post: videoPost(2, count: clips),
+              source: ExploreFeedSource.recommended,
+            ),
+            ExploreFeedItem(
+              post: _post(3),
+              source: ExploreFeedSource.recommended,
+            ),
+          ],
+          openAt: 1,
+        );
+        expect(find.byType(PostVideoViewer), findsOneWidget);
+        await swipeUp(tester);
+        expect(find.byType(PostVideoViewer), findsNothing);
+        expect(find.text('Author 3'), findsOneWidget);
+        await swipeDown(tester);
+        expect(find.byType(PostVideoViewer), findsOneWidget);
+        await swipeDown(tester);
+        expect(find.byType(PostVideoViewer), findsNothing);
+        expect(find.text('Author 1'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+      });
+    }
+
+    testWidgets('the video viewer gets only the entry clip', (tester) async {
+      final view = videoPost(1, count: 3);
+      await pumpApp(
+        tester,
+        items: [ExploreFeedItem(post: view, source: ExploreFeedSource.viral)],
+        openAt: 0,
+      );
+      final viewer = tester.widget<PostVideoViewer>(
+        find.byType(PostVideoViewer),
+      );
+      expect(viewer.index, 0);
+      final playable = [
+        for (final m in viewer.view.post.media)
+          if (m.contentType == 'video/mp4' && m.url.isNotEmpty) m,
+      ];
+      expect(playable, hasLength(1));
+      expect(playable.single.url, view.post.media.first.url);
+      // The feed's own post is left as it was.
+      expect(view.post.media[1].url, isNotEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('a sensitive video page has the author, Follow and rail', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        items: [
+          ExploreFeedItem(
+            post: _post(1, contentType: 'video/mp4', videoLabels: 2),
+            source: ExploreFeedSource.recommended,
+          ),
+        ],
+        features: const {'engagement', 'replies', 'graph'},
+        openAt: 0,
+      );
+      expect(
+        find.byKey(const ValueKey('explore-viewer-sensitive')),
+        findsOneWidget,
+      );
+      expect(find.byType(PostVideoViewer), findsNothing);
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.text('Author 1'), findsOneWidget);
+      expect(find.byType(FollowButton), findsOneWidget);
+      expect(source(), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Like')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Reply')));
+      await tester.pumpAndSettle();
+      expect(find.text('post page ${_post(1).post.postId}'), findsOneWidget);
+      handle.dispose();
     });
   });
 
