@@ -52,7 +52,8 @@ int autoplayDrawRank(Object key) {
 /// group ([AutoplayTile.autoplayGroup]). In a feed ([kFeedAutoplayGroup])
 /// the video most on screen (at least half of it) plays, one at a time; in
 /// the Explore grid ([kGridAutoplayGroup]) up to [kGridAutoplayMaxPlaying]
-/// play, never two that touch. GIFs at least half on screen animate. Nothing
+/// play, never two that touch (the first is picked so that a second can
+/// play beside it when the screen allows). GIFs at least half on screen animate. Nothing
 /// new starts while a list moves fast (see [kAutoplayMaxScrollSpeed]), a
 /// playing video pauses once under half of it shows, and a tile fully off
 /// screen drops what it loaded (a grid tile that neither plays nor loads
@@ -309,7 +310,9 @@ class FeedAutoplay {
 
   /// The Explore grid: up to [kGridAutoplayMaxPlaying] clips at least half
   /// on screen play at once, never two neighbours (side by side, one above
-  /// the other or corner to corner). The first is the clip most on screen;
+  /// the other or corner to corner). The first is the clip most on screen
+  /// that leaves a clip apart from it to play too (else the one most on
+  /// screen);
   /// the others are drawn in an order fixed by each tile's [AutoplayTile.
   /// autoplayKey], so the pick looks random but holds still. A clip keeps
   /// playing until under half of it shows; only then does its slot go to
@@ -364,12 +367,22 @@ class FeedAutoplay {
             tile,
       ];
       if (playing.isEmpty && waiting.isNotEmpty) {
-        // The first: the clip most on screen.
+        // The first: the clip most on screen (then the draw) of those that
+        // leave a waiting clip apart from them, so two can play; a clip in
+        // the middle touches all eight around it. With no such pair, the
+        // clip most on screen alone.
         waiting.sort((a, b) {
           final shown = look.playable(b).compareTo(look.playable(a));
           return shown != 0 ? shown : byDraw(a, b);
         });
-        _start(group, waiting.removeAt(0));
+        final first = waiting.firstWhere(
+          (tile) => waiting.any(
+            (other) => !identical(other, tile) && !touch(other, tile),
+          ),
+          orElse: () => waiting.first,
+        );
+        waiting.remove(first);
+        _start(group, first);
       }
       // The clip loaded ahead goes first: it starts at once.
       final ahead = _ahead[group];

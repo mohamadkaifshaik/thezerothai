@@ -828,6 +828,66 @@ void main() {
       expect(players.of('q')!.value.isInitialized, isTrue);
     });
 
+    group('the first clip leaves room for a second', () {
+      // The phone's layout: clips at r1c1 and r1c2 (side by side), r2c1 (the
+      // middle, touching all three others) and r3c2; photos elsewhere. Two
+      // pairs do not touch: r1c1 + r3c2 and r1c2 + r3c2.
+      final pool = ['e1', 'e2', 'e3', 'e4']
+        ..sort((a, b) => autoplayDrawRank(a).compareTo(autoplayDrawRank(b)));
+      for (var first = 0; first < pool.length; first++) {
+        testWidgets('two clips that do not touch play with the middle one '
+            '${first + 1}${first == 0 ? 'st' : 'th'} in the draw', (
+          tester,
+        ) async {
+          final middle = pool[first];
+          final [a, b, d] = [
+            for (final name in pool)
+              if (name != middle) name,
+          ];
+          await pumpGrid(tester, [
+            ['', '', ''],
+            ['', a, b],
+            ['', middle, ''],
+            ['', '', d],
+          ]);
+          final playing = playingOf(pool);
+          expect(playing, hasLength(2));
+          final [x, y] = playing.toList();
+          expect(neighbours(tester, x, y), isFalse);
+          expect(playing, isNot(contains(middle)));
+        });
+      }
+
+      testWidgets('with three clips that all touch, one still plays', (
+        tester,
+      ) async {
+        await pumpGrid(tester, [
+          ['a', 'b', ''],
+          ['c', '', ''],
+        ]);
+        expect(playingOf(['a', 'b', 'c']), hasLength(1));
+      });
+
+      testWidgets('a playing clip is not stopped to make a pair', (
+        tester,
+      ) async {
+        // m plays alone; x and y, below it, touch m but not each other.
+        await pumpGrid(
+          tester,
+          [
+            ['', 'm', ''],
+            ['x', '', 'y'],
+          ],
+          before: [const SizedBox(height: 650)],
+        );
+        expect(playingOf(['m', 'x', 'y']), {'m'});
+        scroll.jumpTo(300);
+        await tester.pumpAndSettle();
+        expect(playingOf(['m', 'x', 'y']), {'m'});
+        expect(players.made('m'), hasLength(1));
+      });
+    });
+
     testWidgets('with only neighbours to choose from, one clip plays', (
       tester,
     ) async {
