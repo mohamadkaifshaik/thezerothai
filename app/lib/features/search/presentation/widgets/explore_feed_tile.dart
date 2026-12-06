@@ -115,6 +115,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
 
   @override
   void release() {
+    _reloadPending = false;
     final player = _player;
     if (player == null) return;
     _active = false;
@@ -150,19 +151,41 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     }
   }
 
+  /// The clip behind [url]: a refresh re-signs the same clip's URL, which is
+  /// not a new clip.
+  static String _clipOf(String url) => stableMediaCacheKey(url) ?? url;
+
+  /// A new clip is to load after this frame (it replaced the tile's clip).
+  bool _reloadPending = false;
+
   @override
   void didUpdateWidget(ExploreFeedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entry.tile.media.url != _url ||
-        oldWidget.entry.tile.media.videoLabels !=
-            widget.entry.tile.media.videoLabels) {
-      final player = _player;
-      _player = null;
-      _active = false;
-      _failed = false;
-      player?.dispose();
-      autoplayChanged();
+    final before = oldWidget.entry.tile.media;
+    final now = widget.entry.tile.media;
+    if (_clipOf(before.url) == _clipOf(now.url) &&
+        before.videoLabels == now.videoLabels) {
+      // Only the signature changed: the player keeps the clip it has.
+      return;
     }
+    final player = _player;
+    _player = null;
+    _failed = false;
+    player?.dispose();
+    // A tile that plays or loads ahead keeps its place with the new clip,
+    // so it never holds a slot showing its still; one that may no longer
+    // autoplay (now sensitive) is stopped by the coordinator.
+    if ((_active || player != null) && canAutoplay) {
+      _reloadPending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_reloadPending) return;
+        _reloadPending = false;
+        if (_player == null && canAutoplay) _load();
+      });
+    } else {
+      _active = false;
+    }
+    autoplayChanged();
   }
 
   @override

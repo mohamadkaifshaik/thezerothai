@@ -656,7 +656,8 @@ void main() {
   });
 
   group('the grid group', () {
-    /// A 400 x 800 list of rows of three 133 dp wide tiles, [rowHeight] tall,
+    /// A 400 x 800 list of rows of three 133 dp wide tiles, [rowHeight] tall
+    /// (or [rowHeights], row by row),
     /// touching: each name is a grid clip, '' a photo. [after]: more list
     /// below the rows. [hidden]: the rows sit in a hidden tab. [before]:
     /// widgets above the rows.
@@ -664,6 +665,7 @@ void main() {
       WidgetTester tester,
       List<List<String>> rows, {
       double rowHeight = 200,
+      List<double>? rowHeights,
       double after = 2000,
       List<Widget> before = const [],
       bool hidden = false,
@@ -675,9 +677,9 @@ void main() {
       final usage = await settings(tester);
       Widget grid = Column(
         children: [
-          for (final row in rows)
+          for (final (r, row) in rows.indexed)
             SizedBox(
-              height: rowHeight,
+              height: rowHeights?[r] ?? rowHeight,
               child: Row(
                 children: [
                   for (final name in row)
@@ -773,6 +775,57 @@ void main() {
       players.all.clear();
       await pumpGrid(tester, five);
       expect(playingOf(names), first);
+    });
+
+    testWidgets('equal clips are drawn in the order of their names, not '
+        'from the top left', (tester) async {
+      // A 2 x 2 block, all on screen and all touching: one plays, the first
+      // in the draw. The names go in so that it sits bottom-right.
+      final drawn = ['k1', 'k2', 'k3', 'k4']
+        ..sort((a, b) => autoplayDrawRank(b).compareTo(autoplayDrawRank(a)));
+      await pumpGrid(tester, [
+        [drawn[0], drawn[1], ''],
+        [drawn[2], drawn[3], ''],
+      ]);
+      expect(playingOf(drawn), {drawn[3]});
+    });
+
+    testWidgets('the clip most on screen takes the first slot whatever the '
+        'draw', (tester) async {
+      // x is all on screen; y and z, below it, 60%. All three touch, so one
+      // plays, and x is last in the draw.
+      final drawn = ['m1', 'm2', 'm3']
+        ..sort((a, b) => autoplayDrawRank(a).compareTo(autoplayDrawRank(b)));
+      final [y, z, x] = drawn;
+      await pumpGrid(
+        tester,
+        [
+          [x, '', ''],
+          [y, z, ''],
+        ],
+        before: [const SizedBox(height: 480)],
+      );
+      expect(playingOf(drawn), {x});
+    });
+
+    testWidgets('a clip that plays keeps its slot while half of it shows, '
+        'even when a waiting one shows more', (tester) async {
+      // a and b play; q, below the screen, loads ahead. Scrolled by 100, a
+      // shows 75%, q all of it: q waits.
+      await pumpGrid(
+        tester,
+        [
+          ['a', '', ''],
+          ['', '', 'b'],
+          ['q', '', ''],
+        ],
+        rowHeights: [400, 400, 100],
+      );
+      expect(playingOf(['a', 'b', 'q']), {'a', 'b'});
+      scroll.jumpTo(100);
+      await tester.pumpAndSettle();
+      expect(playingOf(['a', 'b', 'q']), {'a', 'b'});
+      expect(players.of('q')!.value.isInitialized, isTrue);
     });
 
     testWidgets('with only neighbours to choose from, one clip plays', (

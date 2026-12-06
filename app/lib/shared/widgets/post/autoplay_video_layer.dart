@@ -4,8 +4,8 @@ import 'package:video_player/video_player.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// A clip over its still: [poster] fills the frame until [player] shows a
-/// picture (it has loaded and started), then the clip, cropped to fill the
-/// frame as the still did, fades in over it. Without a player only the still
+/// picture (it has loaded and started), then the clip, fitted by [fit]
+/// (cropped to fill the frame, as the still, by default), fades in over it. Without a player only the still
 /// shows.
 ///
 /// It listens to the player itself and rebuilds only when the picture comes
@@ -16,10 +16,14 @@ class AutoplayVideoLayer extends StatefulWidget {
     super.key,
     required this.player,
     required this.poster,
+    this.fit = BoxFit.cover,
   });
 
   final VideoPlayerController? player;
   final Widget poster;
+
+  /// How the clip fits the frame.
+  final BoxFit fit;
 
   @override
   State<AutoplayVideoLayer> createState() => _AutoplayVideoLayerState();
@@ -87,7 +91,7 @@ class _AutoplayVideoLayerState extends State<AutoplayVideoLayer> {
               duration: AppMotion.chromeFade,
               child: ClipRect(
                 child: FittedBox(
-                  fit: BoxFit.cover,
+                  fit: widget.fit,
                   child: SizedBox.fromSize(
                     size: player.value.size,
                     child: VideoPlayer(player),

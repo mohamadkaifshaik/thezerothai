@@ -34,6 +34,20 @@ const kGridAutoplayMaxPlaying = 2;
 /// tiles side by side, one above the other or touching at a corner.
 const double kGridAutoplayNeighbourReach = 8;
 
+/// Where a grid tile named [key] falls in the grid's draw (lowest first): a
+/// fixed scramble of `key.toString()` (32-bit FNV-1a), the same every run.
+@visibleForTesting
+int autoplayDrawRank(Object key) {
+  var hash = 0x811c9dc5;
+  for (final unit in key.toString().codeUnits) {
+    hash ^= unit;
+    // Times the FNV prime, 2^24 + 0x193, kept within 32 bits (and exact on
+    // the web, where numbers are doubles).
+    hash = (hash * 0x193 + ((hash << 24) & 0xffffffff)) & 0xffffffff;
+  }
+  return hash;
+}
+
 /// Feed autoplay, as on X and Instagram: the video most on screen (at least
 /// half of it) plays muted and looped, one at a time; GIFs at least half on
 /// screen animate. Nothing new starts while a list moves fast (see
@@ -207,6 +221,9 @@ class FeedAutoplay {
     }
   }
 
+  static int? _drawOf(Object? key) =>
+      key == null ? null : autoplayDrawRank(key);
+
   static bool _inGroup(AutoplayTile tile, int group) =>
       tile.autoplayKind == AutoplayKind.video && tile.autoplayGroup == group;
 
@@ -313,8 +330,8 @@ class FeedAutoplay {
     }
 
     int byDraw(AutoplayTile a, AutoplayTile b) {
-      final ka = _draw(a.autoplayKey);
-      final kb = _draw(b.autoplayKey);
+      final ka = _drawOf(a.autoplayKey);
+      final kb = _drawOf(b.autoplayKey);
       if (ka != null && kb != null && ka != kb) return ka.compareTo(kb);
       // Without a key: higher up, then further left.
       final ra = rectOf(a);
@@ -353,6 +370,7 @@ class FeedAutoplay {
       // The clip loaded ahead goes first: it starts at once.
       final ahead = _ahead[group];
       waiting.sort((a, b) {
+        if (identical(a, b)) return 0;
         if (a == ahead) return -1;
         if (b == ahead) return 1;
         return byDraw(a, b);
@@ -397,20 +415,6 @@ class FeedAutoplay {
       _ahead[group] = next;
       next.preload();
     }
-  }
-
-  /// Where [key] falls in the grid's draw: a fixed scramble of it (FNV-1a),
-  /// the same every run; null without a key.
-  static int? _draw(Object? key) {
-    if (key == null) return null;
-    var hash = 0x811c9dc5;
-    for (final unit in key.toString().codeUnits) {
-      hash ^= unit;
-      // Times the FNV prime, 2^24 + 0x193, kept within 32 bits (and exact on
-      // the web, where numbers are doubles).
-      hash = (hash * 0x193 + ((hash << 24) & 0xffffffff)) & 0xffffffff;
-    }
-    return hash;
   }
 
   /// [context]'s box in window coordinates (null when not laid out).

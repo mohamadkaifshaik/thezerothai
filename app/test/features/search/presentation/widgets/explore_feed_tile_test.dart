@@ -410,6 +410,113 @@ void main() {
       expect(_playGlyph, findsNothing);
     });
 
+    /// Post [n]'s video at the immutable object [object] (19 digits),
+    /// signed with [signature], as the API serves it.
+    ExploreFeedEntry signed(int n, String object, String signature) {
+      final post = exploreMediaPost(n, contentType: 'video/mp4');
+      post.post.media[0].url =
+          'https://storage.googleapis.com/media/m/$object.mp4'
+          '?X-Goog-Signature=$signature';
+      return exploreEntryOf(post);
+    }
+
+    const clipA = '1000000000000000001';
+    const clipB = '1000000000000000002';
+
+    group('a refresh that hands the tile a new URL', () {
+      testWidgets('re-signed, the same clip keeps playing in its player', (
+        tester,
+      ) async {
+        final usage = await settings();
+        await pumpTile(tester, signed(1, clipA, 'one'), autoplay: usage);
+        await tester.pumpAndSettle();
+        final player = players.single;
+        expect(player.value.isPlaying, isTrue);
+
+        await pumpTile(tester, signed(1, clipA, 'two'), autoplay: usage);
+        await tester.pumpAndSettle();
+        expect(players, [player]);
+        expect(player.disposed, isFalse);
+        expect(player.value.isPlaying, isTrue);
+        expect(find.byType(VideoPlayer), findsOneWidget);
+      });
+
+      testWidgets('another clip loads and plays at once, never a still that '
+          'holds a slot', (tester) async {
+        final usage = await settings();
+        await pumpTile(tester, signed(1, clipA, 'one'), autoplay: usage);
+        await tester.pumpAndSettle();
+        final old = players.single;
+
+        await pumpTile(tester, signed(1, clipB, 'one'), autoplay: usage);
+        await tester.pumpAndSettle();
+        expect(old.disposed, isTrue);
+        expect(players, hasLength(2));
+        final now = players.last;
+        expect(now.dataSource, contains(clipB));
+        expect(now.value.isPlaying, isTrue);
+        expect(now.value.volume, 0);
+        expect(find.byType(VideoPlayer), findsOneWidget);
+      });
+
+      testWidgets('re-signed, a clip loaded ahead keeps its player', (
+        tester,
+      ) async {
+        final usage = await settings();
+        // The first tile plays; the second, 700 dp below it, loads ahead.
+        Future<void> pumpTwo(String signature) => pumpThemed(
+          tester,
+          BlocProvider<OnboardingBloc>.value(
+            value: onboarding,
+            child: FeedAutoplayScope(
+              createController: create,
+              child: BlocProvider<DataUsageCubit>.value(
+                value: usage,
+                child: ListView(
+                  children: [
+                    for (final (i, entry) in [
+                      signed(1, clipA, signature),
+                      signed(2, clipB, signature),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(height: 700),
+                      SizedBox(
+                        height: 160,
+                        child: ExploreFeedTile(
+                          key: ValueKey(entry.tile.postId),
+                          entry: entry,
+                          onOpen: () {},
+                          onLongPress: () {},
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 2000),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        whenListen(
+          onboarding,
+          const Stream<OnboardingState>.empty(),
+          initialState: const OnboardingState(),
+        );
+        await pumpTwo('one');
+        await tester.pumpAndSettle();
+        final ahead = players.singleWhere(
+          (player) => player.dataSource.contains(clipB),
+        );
+        expect(ahead.value.isInitialized, isTrue);
+        expect(ahead.value.isPlaying, isFalse);
+
+        await pumpTwo('two');
+        await tester.pumpAndSettle();
+        expect(ahead.disposed, isFalse);
+        expect(ahead.value.isInitialized, isTrue);
+        expect(players, hasLength(2));
+      });
+    });
+
     testWidgets('a tile that goes lets its player go', (tester) async {
       await pumpTile(tester, video, autoplay: await settings());
       await tester.pumpAndSettle();
