@@ -85,6 +85,7 @@ import '../features/settings/presentation/reset_encryption_screen.dart'
     show ResetEncryptionHolder;
 import '../features/search/data/recent_searches_store.dart';
 import '../features/search/data/search_repository.dart';
+import '../features/search/domain/explore_feed.dart';
 import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../features/moderation/data/moderation_repository.dart';
@@ -150,6 +151,7 @@ class AppWidget extends StatefulWidget {
     this.impressionTracker,
     required this.bookmarksRepository,
     this.searchRepository,
+    this.exploreFeedRepository,
     this.pollRepository,
     required this.likesRepository,
     this.listsRepository,
@@ -227,6 +229,10 @@ class AppWidget extends StatefulWidget {
 
   /// Search (`FEATURE_SEARCH`); null in tests that do not search.
   final SearchRepository? searchRepository;
+
+  /// The Explore grid's feed; null in tests that do not show it, and when
+  /// there is no search repository to compose it from.
+  final ExploreFeedRepository? exploreFeedRepository;
 
   /// Poll votes: `VotePoll` behind the `engagement` flag;
   /// null in tests that do not vote (cards then show polls read-only).
@@ -1232,6 +1238,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         if (widget.searchRepository != null)
           RepositoryProvider<SearchRepository>.value(
             value: widget.searchRepository!,
+          ),
+        if (widget.exploreFeedRepository != null)
+          RepositoryProvider<ExploreFeedRepository>.value(
+            value: widget.exploreFeedRepository!,
           ),
         RepositoryProvider.value(value: widget.likesRepository),
         if (widget.listsRepository != null)

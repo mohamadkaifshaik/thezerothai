@@ -80,6 +80,8 @@ import '../features/messages/data/messaging_repository.dart';
 import '../features/messages/data/messaging_store.dart';
 import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
+import '../features/search/data/explore_feed_phase1/composed_explore_feed_repository.dart';
+import '../features/search/data/explore_feed_phase1/following_media_source.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
@@ -775,6 +777,10 @@ Future<void> bootstrap() async {
     onSessionEnd: (end) => e2eePipeline?.forgetNotes(end),
   );
 
+  final searchRepository = ConnectSearchRepository(
+    apiClient: apiClient,
+    onUnexpectedError: reportUnexpectedError,
+  );
   runApp(
     AppWidget(
       publicIdTransition: publicIdTransition,
@@ -818,9 +824,10 @@ Future<void> bootstrap() async {
       impressionTracker: impressionTracker,
       pollRepository: pollRepository,
       bookmarksRepository: bookmarksRepository,
-      searchRepository: ConnectSearchRepository(
-        apiClient: apiClient,
-        onUnexpectedError: reportUnexpectedError,
+      searchRepository: searchRepository,
+      exploreFeedRepository: ComposedExploreFeedRepository(
+        search: searchRepository,
+        following: ConnectFollowingMediaSource(apiClient: apiClient),
       ),
       likesRepository: likesRepository,
       listsRepository: listsRepository,
