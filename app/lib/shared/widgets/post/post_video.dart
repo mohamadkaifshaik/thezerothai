@@ -425,6 +425,14 @@ class _PostVideoState extends State<PostVideo>
                 TextButton(
                   onPressed: () {
                     setState(() => _revealed = true);
+                    // Opened in the viewer, the clip starts as it would have
+                    // on open had it not been sensitive: there is no play
+                    // glyph to ask for it. A feed tile follows autoplay.
+                    if (_player == null &&
+                        (widget.startOnOpen ||
+                            widget.previewController != null)) {
+                      _start();
+                    }
                     autoplayChanged();
                   },
                   child: const Text('Show video'),

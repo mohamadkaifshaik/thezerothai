@@ -308,6 +308,34 @@ void main() {
     });
   });
 
+  group('a sensitive clip', () {
+    testWidgets('is not loaded until it is shown, then starts and the '
+        'play button works', (tester) async {
+      final view = clips(1);
+      view.post.media[0].videoLabels = 2;
+      await open(tester, view);
+      expect(players, isEmpty);
+      expect(find.text('Show video'), findsOneWidget);
+      expect(find.byTooltip('Pause video'), findsNothing);
+
+      await tester.tap(find.text('Show video'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      // Revealed in the viewer, it plays as a clip that was not sensitive
+      // would have on open, with no play glyph to ask for.
+      expect(players.keys, ['https://media.example/clip0.mp4']);
+      expect(player(0).value.isPlaying, isTrue);
+      final pause = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.pause),
+      );
+      expect(pause.onPressed, isNotNull);
+      await tester.tap(find.byTooltip('Pause video'));
+      await tester.pump();
+      expect(player(0).value.isPlaying, isFalse);
+    });
+  });
+
   group('control row', () {
     testWidgets('time left, and a tap switches to elapsed / total', (
       tester,

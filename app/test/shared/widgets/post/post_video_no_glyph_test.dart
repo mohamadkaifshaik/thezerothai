@@ -2,6 +2,7 @@ import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dar
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
 import 'package:dzeroth/shared/widgets/post/post_media.dart';
+import 'package:dzeroth/shared/widgets/post/post_video.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -217,6 +218,9 @@ void main() {
       expect(_playGlyph, findsNothing);
       await tester.tap(find.text('Show video'));
       await tester.pumpAndSettle();
+      // A feed tile still follows autoplay's rules once shown: nothing
+      // starts here, so the still stays, without a glyph.
+      expect(players, isEmpty);
       await expectPlainVideoTile(tester);
     });
   });
@@ -255,5 +259,66 @@ void main() {
       expect(find.byTooltip('Play video'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Play video')), findsWidgets);
     });
+  });
+
+  group('an unstarted video tile', () {
+    tileTest('exposes a button labelled Play video', (tester) async {
+      await pumpFeed(tester, [_video('a')], saved: {'autoplay_media': 'never'});
+      final node = tester.getSemantics(find.byTooltip('Play video'));
+      expect(node, isSemantics(isButton: true));
+      expect(node.label, contains('Play video'));
+    });
+
+    tileTest('a Community one starts when its picture is tapped', (
+      tester,
+    ) async {
+      await pumpFeed(
+        tester,
+        [_video('a')],
+        saved: {'autoplay_media': 'never'},
+        community: true,
+      );
+      expect(players, isEmpty);
+      await tester.tap(find.byTooltip('Play video'));
+      await tester.pump();
+      // Loading, or failed to load here: either way it left the unstarted
+      // state, and there is still no play glyph.
+      expect(find.byTooltip('Play video'), findsNothing);
+      expect(
+        find.byType(CircularProgressIndicator).evaluate().isNotEmpty ||
+            find.byTooltip('Retry video').evaluate().isNotEmpty,
+        isTrue,
+      );
+      expect(_playGlyph, findsNothing);
+    });
+
+    for (final community in [false, true]) {
+      tileTest('keeps its retry mark when the clip fails to load '
+          '(Community: $community)', (tester) async {
+        const url = 'https://cdn.example/a.mp4';
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 300,
+                height: 200,
+                child: PostVideo(
+                  url: url,
+                  poster: const ColoredBox(color: Colors.grey),
+                  communityReferenceStyle: community,
+                  previewController: () =>
+                      FakeVideoController(Uri.parse(url), fails: true),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byIcon(Icons.refresh), findsOneWidget);
+        expect(find.byTooltip('Retry video'), findsOneWidget);
+        expect(_playGlyph, findsNothing);
+      });
+    }
   });
 }
