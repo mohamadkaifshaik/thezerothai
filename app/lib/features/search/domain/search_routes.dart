@@ -7,7 +7,8 @@ String? exploreTagOfLink(String? raw) {
   return SearchQuery.parse('#$raw').tagBody;
 }
 
-/// The location of Explore's Trending tab filtered to [tag] (no `#`).
+/// The Explore link for [tag] (no `#`); the route sends it on to the search
+/// results for `#tag`.
 String exploreTagLocation(String tag) =>
     Uri(path: '/explore', queryParameters: {'tag': tag}).toString();
 

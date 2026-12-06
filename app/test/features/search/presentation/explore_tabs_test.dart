@@ -7,8 +7,14 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_nearby_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_people_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fake_beacons_server.dart';
+import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
 import '../../../support/search_field_rig.dart';
 import '../../../support/suggestions_fixtures.dart';
@@ -27,10 +34,25 @@ class _MockGraph extends Mock implements GraphRepository {}
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
+const _allFlags = {
+  'search',
+  'trends',
+  'graph',
+  'follow_suggestions',
+  'beacons',
+  'location',
+  'trending_posts',
+  'trending_media',
+  'communities',
+  'lists',
+  'media',
+};
+
 void main() {
   late FakeSuggestionsRepository suggestions;
   late SuggestionsCubit cubit;
   late FakeBeaconsServer beacons;
+  late FakeExploreFeedRepository feed;
   late _MockOnboarding onboarding;
 
   setUp(() {
@@ -39,6 +61,7 @@ void main() {
     ]);
     cubit = SuggestionsCubit(repository: suggestions);
     beacons = FakeBeaconsServer();
+    feed = FakeExploreFeedRepository();
     onboarding = _MockOnboarding();
   });
 
@@ -46,14 +69,10 @@ void main() {
 
   Future<void> open(
     WidgetTester tester, {
-    Set<String> features = const {
-      'search',
-      'trends',
-      'graph',
-      'follow_suggestions',
-      'beacons',
-    },
+    Set<String> features = _allFlags,
     Size size = const Size(360, 800),
+    ExploreScreen screen = const ExploreScreen(),
+    bool withFeed = true,
   }) async {
     whenListen(
       onboarding,
@@ -75,6 +94,8 @@ void main() {
           RepositoryProvider<RecentSearchesStore>.value(
             value: FakeRecentSearchesStore(),
           ),
+          if (withFeed)
+            RepositoryProvider<ExploreFeedRepository>.value(value: feed),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -84,49 +105,134 @@ void main() {
               create: (_) => TrendsCubit(repository: FakeSearchRepository()),
             ),
           ],
-          child: const ExploreScreen(),
+          child: screen,
         ),
       ),
       size: size,
     );
+    await tester.pump();
   }
 
+  AppTabBar tabBar(WidgetTester tester) =>
+      tester.widget<AppTabBar>(find.byType(AppTabBar));
+
+  // The grid is an empty sliver until it lands, so it never counts as
+  // onstage.
+  final feedBody = find.byType(ExploreFeedBody, skipOffstage: false);
+
   List<String> tabLabels(WidgetTester tester) => [
-    for (final t in tester.widget<AppTabBar>(find.byType(AppTabBar)).tabs)
-      t.label,
+    for (final t in tabBar(tester).tabs) t.label,
   ];
 
-  testWidgets('only the five Explore tabs appear with discovery enabled', (
+  for (final width in [360.0, 1000.0]) {
+    testWidgets('at ${width.toInt()} dp the tabs are For you and Explore', (
+      tester,
+    ) async {
+      await open(tester, size: Size(width, 800));
+      expect(tabLabels(tester), ['For you', 'Explore']);
+      for (final gone in ['Trending', 'Latest', 'Media', 'Communities']) {
+        expect(find.text(gone), findsNothing, reason: gone);
+      }
+    });
+  }
+
+  testWidgets('opens on Explore by default and starts the feed', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(tabBar(tester).selectedIndex, 1);
+    expect(feedBody, findsOneWidget);
+    expect(feed.calls, 1);
+  });
+
+  testWidgets('pulling down on Explore refreshes the feed', (tester) async {
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(feed.calls, 1);
+    await tester.fling(find.byType(TabBarView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(feed.calls, 2);
+    expect(feed.tokens.last, isNull);
+  });
+
+  testWidgets('initialTab For you opens For you and fetches no feed', (
     tester,
   ) async {
     await open(
       tester,
-      features: const {
-        'search',
-        'trends',
-        'graph',
-        'follow_suggestions',
-        'beacons',
-        'location',
-        'trending_posts',
-        'trending_media',
-        'communities',
-        'lists',
-      },
+      screen: const ExploreScreen(initialTab: ExploreTab.forYou),
     );
-    expect(tabLabels(tester), [
-      'For you',
-      'Trending',
-      'Latest',
-      'Media',
-      'Communities',
-    ]);
+    expect(tabBar(tester).selectedIndex, 0);
+    expect(find.byType(ExploreTrendsSection), findsOneWidget);
+    expect(feed.calls, 0);
+  });
+
+  testWidgets('For you is offered with beacons and location off', (
+    tester,
+  ) async {
+    await open(tester, features: _allFlags.difference({'beacons', 'location'}));
+    expect(tabLabels(tester), ['For you', 'Explore']);
+    expect(beacons.calls, isEmpty);
+  });
+
+  testWidgets('tapping For you shows the trends and people sections', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('For you'));
+    await tester.pumpAndSettle();
+    expect(tabBar(tester).selectedIndex, 0);
+    expect(find.byType(ExploreTrendsSection), findsOneWidget);
+    expect(find.byType(ExplorePeopleSection), findsOneWidget);
+    expect(
+      tester
+          .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
+          .preview,
+      isTrue,
+    );
+  });
+
+  testWidgets('openNearby shows the full Nearby list without tabs', (
+    tester,
+  ) async {
+    await open(tester, screen: const ExploreScreen(openNearby: true));
+    expect(find.byType(AppTabBar), findsNothing);
+    expect(
+      tester
+          .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
+          .preview,
+      isFalse,
+    );
     expect(beacons.calls, ['nearby']);
   });
 
-  testWidgets('plans and suggestions do not create tabs', (tester) async {
-    await open(tester);
-    expect(find.byType(AppTabBar), findsNothing);
-    expect(beacons.calls, isEmpty);
+  testWidgets('without a feed repository the Explore tab is empty', (
+    tester,
+  ) async {
+    await open(tester, withFeed: false);
+    expect(tester.takeException(), isNull);
+    expect(tabBar(tester).selectedIndex, 1);
+    expect(feedBody, findsNothing);
+  });
+
+  group('exploreTabOfLink', () {
+    test('maps the link values', () {
+      expect(exploreTabOfLink('for-you'), ExploreTab.forYou);
+      expect(exploreTabOfLink('explore'), ExploreTab.explore);
+      expect(exploreTabOfLink('nearby'), isNull);
+      expect(exploreTabOfLink('trending'), isNull);
+      expect(exploreTabOfLink(null), isNull);
+    });
+
+    test('resolveExploreTab falls back to Explore', () {
+      expect(
+        resolveExploreTab(ExploreTab.forYou, const []),
+        ExploreTab.explore,
+      );
+      expect(
+        resolveExploreTab(ExploreTab.forYou, ExploreTab.values),
+        ExploreTab.forYou,
+      );
+    });
   });
 }
