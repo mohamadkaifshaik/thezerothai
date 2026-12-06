@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
@@ -57,6 +59,18 @@ class _MemoryThemeStore implements ThemeModeStore {
 /// and the desktop side column's search pill (hidden on Explore itself).
 /// Explore opens on its Explore tab (the feed grid); the trends live under
 /// For you, which the trends group opens with [pump]'s `forYou`.
+/// How tall the phone Explore header draws its search pill (the Dzeroth
+/// header's own rule).
+double phonePillHeight(TextScaler scaler) =>
+    math.max(44, scaler.scale(15) * 1.2 + 16);
+
+/// The pill the search field draws: its border's outline in the field's box.
+Rect drawnPill(WidgetTester tester) {
+  final field = find.byType(TextField);
+  final border = tester.widget<TextField>(field).decoration!.enabledBorder!;
+  return border.getOuterPath(tester.getRect(field)).getBounds();
+}
+
 void main() {
   late _MockOnboardingBloc onboarding;
   late _MockAuthBloc auth;
@@ -357,12 +371,15 @@ void main() {
             expect(find.text('Trending'), findsNothing);
             expect(find.byType(AppSearchField), findsOneWidget);
             final pill = tester.getSize(find.byType(AppSearchField));
-            // Known shortfall: on phones the header is the existing
-            // `ExplorePhoneHeader`, whose pill is 44 dp, below the 48 dp
-            // guideline. It is kept because the Dzeroth header is unchanged;
-            // wider layouts keep the 48 dp field.
-            final phone = size.width < AppBreakpoints.mobile;
-            expect(pill.height, greaterThanOrEqualTo(phone ? 44 : 48));
+            // Every layout gives the field a 48 dp target. On phones the
+            // Dzeroth header draws its pill 44 dp tall inside it.
+            expect(pill.height, greaterThanOrEqualTo(48));
+            if (size.width < AppBreakpoints.mobile) {
+              expect(
+                drawnPill(tester).height,
+                phonePillHeight(TextScaler.linear(scale)),
+              );
+            }
             // The pinned header reserves its height up front: the field fits.
             expect(
               pill.height,
@@ -373,6 +390,74 @@ void main() {
           });
         }
       }
+    }
+  });
+
+  group('phone header: the pill looks 44 dp, its targets are 48 dp', () {
+    for (final scale in const [1.0, 1.5, 2.0]) {
+      testWidgets('x$scale', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pump(tester, size: const Size(360, 740), textScale: scale);
+        final scaler = TextScaler.linear(scale);
+        final look = phonePillHeight(scaler);
+        final field = find.byType(TextField);
+        final box = tester.getRect(field);
+        final drawn = drawnPill(tester);
+
+        // The look is the Dzeroth header's: a pill of max(44, text + 16) dp,
+        // and the tabs start where they did (the header kept its height).
+        expect(drawn.height, look);
+        expect(drawn.center.dy, closeTo(box.center.dy, 0.01));
+        // What is painted is that pill: the fill stops at its edge, not at
+        // the edge of the field's taller box.
+        final edge = drawn.top - box.top;
+        final shapes = <Rect>[];
+        expect(
+          tester.renderObject(find.byType(InputDecorator)),
+          paints..everything((method, args) {
+            if (method == #drawRRect) shapes.add((args[0] as RRect).outerRect);
+            return true;
+          }),
+        );
+        // The fill, then the (clear) outline half a stroke inside it.
+        expect(shapes.first, Rect.fromLTWH(0, edge, box.width, look));
+        for (final shape in shapes) {
+          expect(shape.top, greaterThanOrEqualTo(edge));
+          expect(shape.bottom, lessThanOrEqualTo(edge + look));
+        }
+        expect(
+          tester.getRect(find.byType(AppTabBar)).top,
+          8 + math.max(52, look + 8),
+        );
+
+        // The field's box (its touch target) and its node are 48 dp or more.
+        expect(box.height, math.max(48, look));
+        final node = tester.getSemantics(
+          find.bySemanticsLabel(RegExp('Search query')),
+        );
+        expect(node.rect.height, greaterThanOrEqualTo(48));
+
+        // A tap at the top edge of the target (above the drawn pill when it
+        // is shorter than 48 dp) reaches the field.
+        expect(find.text('Cancel'), findsNothing);
+        await tester.tapAt(Offset(drawn.center.dx, box.top + 0.5));
+        await tester.pumpAndSettle();
+        expect(find.text('Cancel'), findsOneWidget);
+
+        // Cancel: 48 dp tall, as a node too; a tap at its edge unfocuses.
+        final cancel = find.widgetWithText(TextButton, 'Cancel');
+        final cancelBox = tester.getRect(cancel);
+        expect(cancelBox.height, greaterThanOrEqualTo(48));
+        expect(
+          tester.getSemantics(find.text('Cancel')).rect.height,
+          greaterThanOrEqualTo(48),
+        );
+        await tester.tapAt(Offset(cancelBox.center.dx, cancelBox.top + 1));
+        await tester.pumpAndSettle();
+        expect(find.text('Cancel'), findsNothing);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
     }
   });
 

@@ -181,7 +181,15 @@ void main() {
     );
 
     final field = find.byType(TextField);
-    expect(tester.getSize(field).height, 44);
+    // A 44 dp pill drawn in the field's 48 dp touch target.
+    expect(tester.getSize(field).height, 48);
+    final pill = tester
+        .widget<TextField>(field)
+        .decoration!
+        .enabledBorder!
+        .getOuterPath(Offset.zero & tester.getSize(field))
+        .getBounds();
+    expect(pill.height, 44);
     expect(find.byTooltip('Explore settings'), findsOneWidget);
     expect(find.text('8 plans in Alpha'), findsOneWidget);
     expect(find.text('Plan 2'), findsOneWidget);

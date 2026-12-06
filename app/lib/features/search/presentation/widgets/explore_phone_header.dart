@@ -95,6 +95,9 @@ class _ExploreSearchRowState extends State<_ExploreSearchRow> {
     _focusNode.unfocus();
   }
 
+  double get _targetHeight =>
+      math.max(kMinInteractiveDimension, widget.searchHeight);
+
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -102,12 +105,7 @@ class _ExploreSearchRowState extends State<_ExploreSearchRow> {
     final hasShell = AppShellScope.maybeOf(context) != null;
     final theme = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        _focused ? 12 : 8,
-        8,
-        _focused ? 12 : 10,
-        0,
-      ),
+      padding: EdgeInsets.fromLTRB(_focused ? 12 : 8, 8, _focused ? 12 : 10, 0),
       child: Row(
         children: [
           if (hasShell)
@@ -129,13 +127,17 @@ class _ExploreSearchRowState extends State<_ExploreSearchRow> {
               ),
             ),
           Expanded(
+            // The pill is drawn searchHeight tall (44 dp at the default text
+            // size) inside a box of at least 48 dp, the field's touch target
+            // and semantic bounds; the row's 52 dp leaves room for it.
             child: SizedBox(
-              height: widget.searchHeight,
+              height: _targetHeight,
               child: AppSearchField(
                 hintText: 'Search Dzeroth',
                 phoneExplore: true,
                 focusNode: _focusNode,
                 onFocusChanged: _onFocusChanged,
+                touchPadding: (_targetHeight - widget.searchHeight) / 2,
               ),
             ),
           ),
@@ -148,10 +150,13 @@ class _ExploreSearchRowState extends State<_ExploreSearchRow> {
                   ? Padding(
                       key: const ValueKey('explore-search-cancel'),
                       padding: const EdgeInsetsDirectional.only(start: 6),
+                      // A 44 dp button in a 48 dp target (the theme's
+                      // padded tap target size), as tall as the field's.
                       child: TextButton(
                         onPressed: _cancel,
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           foregroundColor: theme.colorScheme.onSurface,
                         ),
