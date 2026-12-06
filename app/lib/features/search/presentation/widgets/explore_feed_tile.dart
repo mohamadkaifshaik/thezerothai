@@ -108,7 +108,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     if (player == null) {
       if (canAutoplay) _load();
     } else if (player.value.isInitialized && !player.value.isPlaying) {
-      player.setVolume(_muted ? 0 : 1);
+      player.setVolume(0);
       player.play();
     }
   }
@@ -122,8 +122,6 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     player.dispose();
   }
 
-  bool get _muted => autoplay?.muted.value ?? true;
-
   /// Loads the clip muted and looped, and plays it if autoplay still wants
   /// it by then.
   Future<void> _load() async {
@@ -136,7 +134,9 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
       if (!mounted || player != _player) return;
       await player.setLooping(true);
       if (!mounted || player != _player) return;
-      await player.setVolume(_muted ? 0 : 1);
+      // Always silent: two clips play at once and the grid has no sound
+      // button, so the feed's sound choice does not apply here.
+      await player.setVolume(0);
       if (!mounted || player != _player) return;
       if (_active) await player.play();
     } catch (_) {

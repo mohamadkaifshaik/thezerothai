@@ -475,6 +475,31 @@ void main() {
       expect(players.where((player) => !player.disposed), hasLength(3));
     });
 
+    testWidgets('grid clips stay muted whatever the feed sound is', (
+      tester,
+    ) async {
+      await pumpVideos(tester, 60);
+      final autoplay = FeedAutoplayScope.maybeOf(
+        tester.element(tiles().first),
+      )!;
+      // The viewer unmuted a feed clip: new grid clips still have no sound.
+      autoplay.muted.value = false;
+      scroll.jumpTo(1600);
+      await tester.pumpAndSettle();
+      expect(playing(), hasLength(2));
+      for (final player in playing()) {
+        expect(player.value.volume, 0);
+      }
+      // Nor does a later change reach the playing ones.
+      autoplay.muted.value = true;
+      autoplay.muted.value = false;
+      await tester.pumpAndSettle();
+      for (final player in playing()) {
+        expect(player.value.volume, 0);
+      }
+      expect(autoplay.muted.value, isFalse);
+    });
+
     testWidgets('a route over the grid stops its clips, and removing the '
         'grid leaves no player alive', (tester) async {
       await pumpVideos(tester, 30);
