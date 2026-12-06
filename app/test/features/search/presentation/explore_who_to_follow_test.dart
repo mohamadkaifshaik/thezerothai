@@ -2,12 +2,13 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
-import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -17,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
 import '../../../support/search_field_rig.dart';
 import '../../../support/suggestions_fixtures.dart';
@@ -27,8 +29,8 @@ class _MockGraph extends Mock implements GraphRepository {}
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
-/// The "Who to follow" slot of Explore renders W3's card from W3's
-/// shared cubit; W4 adds no call and no cache of its own.
+/// The "People to follow" slot of Explore's For you tab renders the top two
+/// rows of W3's shared cubit; W4 adds no call and no cache of its own.
 void main() {
   late FakeSuggestionsRepository repo;
   late SuggestionsCubit cubit;
@@ -83,13 +85,16 @@ void main() {
           RepositoryProvider<RecentSearchesStore>.value(
             value: FakeRecentSearchesStore(),
           ),
+          RepositoryProvider<ExploreFeedRepository>.value(
+            value: FakeExploreFeedRepository(),
+          ),
         ],
         child: MultiBlocProvider(
           providers: [
             BlocProvider<OnboardingBloc>.value(value: onboarding),
             BlocProvider<SuggestionsCubit>.value(value: cubit),
           ],
-          child: const ExploreScreen(),
+          child: const ExploreScreen(initialTab: ExploreTab.forYou),
         ),
       ),
       size: size,
@@ -98,16 +103,16 @@ void main() {
     );
   }
 
-  testWidgets('flag on: three rows from the shared list', (tester) async {
+  testWidgets('flag on: two rows from the shared list', (tester) async {
     await open(tester);
-    expect(find.text('Who to follow'), findsOneWidget);
-    expect(find.byType(UserListRow), findsNWidgets(3));
-    expect(find.text('Show more'), findsOneWidget);
+    expect(find.text('People to follow'), findsOneWidget);
+    expect(find.byType(UserListRow), findsNWidgets(2));
+    expect(repo.calls, 1);
   });
 
   testWidgets('flag off: no card and no call', (tester) async {
     await open(tester, features: const {'search'});
-    expect(find.text('Who to follow'), findsNothing);
+    expect(find.text('People to follow'), findsNothing);
     expect(find.byType(UserListRow), findsNothing);
     expect(repo.calls, 0);
   });
@@ -129,7 +134,8 @@ void main() {
     tester,
   ) async {
     await open(tester, size: const Size(1200, 900));
-    expect(find.byType(WhoToFollowCard), findsNothing);
+    expect(find.text('People to follow'), findsNothing);
+    expect(find.byType(UserListRow), findsNothing);
     expect(repo.calls, 0);
   });
 

@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/domain/explore_media.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_media_cubit.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_media_state.dart';
@@ -17,6 +19,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -24,12 +27,13 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import '../../../support/app_fonts.dart';
 import '../../../support/context_pane_rig.dart';
 import '../../../support/failing_image_cache.dart';
+import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
 import '../../../support/search_field_rig.dart';
 
-// Explore under the header: "Trending" (top 3 rows, See all to the full
-// page) and "Media" (photos of the top trends, See all to a grid), then Who
-// to follow. Three widths, light and dark.
+// Explore at three widths, light and dark: the For you tab (Trending's top
+// rows, People to follow), the Explore tab's feed grid, and the standalone
+// Trending (the full list) and Media (a grid of the top trends' photos) pages.
 
 const _screenshots = bool.fromEnvironment('EXPLORE_SCREENSHOTS');
 
@@ -117,6 +121,7 @@ Future<ContextPaneRig> _open(
   double textScale = 1,
   Brightness brightness = Brightness.light,
   String location = '/explore',
+  bool forYou = false,
 }) async {
   useFailingImageCache();
   late ContextPaneRig rig;
@@ -129,8 +134,14 @@ Future<ContextPaneRig> _open(
     flags: flags,
     textScale: textScale,
     brightness: brightness,
+    wrap: (app) => RepositoryProvider<ExploreFeedRepository>.value(
+      value: FakeExploreFeedRepository(),
+      child: app,
+    ),
     page: (path) => switch (path) {
-      '/explore' => const ExploreScreen(),
+      '/explore' => ExploreScreen(
+        initialTab: forYou ? ExploreTab.forYou : null,
+      ),
       '/explore/trending' => const ExploreTrendingScreen(),
       '/explore/media' => ExploreMediaScreen(
         cubit: rig.router.state.extra is ExploreMediaCubit
@@ -327,84 +338,64 @@ void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final desktop = size.width >= 1200;
     group('$name (${size.width.toInt()} dp)', () {
-      testWidgets('top 5 popular, no tab bar, Media row, one fetch', (
+      testWidgets('For you: top 4 trends, one fetch, no media call', (
         tester,
       ) async {
         final repo = _repo();
-        final rig = await _open(tester, size, repo: repo);
-        expect(find.text('Popular'), findsOneWidget);
+        final rig = await _open(tester, size, repo: repo, forYou: true);
+        expect(find.text('Trending'), findsOneWidget);
         expect(find.byType(Tab), findsNothing);
-        for (final i in [1, 2, 3, 4, 5]) {
+        for (final i in [1, 2, 3, 4]) {
           expect(find.text('#tag$i'), findsOneWidget);
         }
-        expect(find.text('#tag6'), findsNothing);
-        expect(find.text('6K posts'), findsOneWidget);
-        expect(find.text('Trending today'), findsNothing);
-        expect(find.text('Media'), findsOneWidget);
-        expect(find.text('See all'), findsNWidgets(2));
-        expect(
-          find.byType(ExploreMediaTileView).evaluate().length,
-          allOf(greaterThanOrEqualTo(3), lessThanOrEqualTo(4)),
-        );
-        // Newest first: dup, then 20, then 10.
-        final dx = [
-          for (final id in ['dup', '20', '10'])
-            tester.getTopLeft(find.byKey(ValueKey('explore-media-$id'))).dx,
-        ];
-        expect(dx, orderedEquals([...dx]..sort()));
-        // Once per open: 3 calls, none more after a rebuild or a refreshed
-        // trends list.
-        expect(_postCalls(repo), 3);
+        expect(find.text('#tag5'), findsNothing);
+        expect(find.text('6,000 posts'), findsOneWidget);
+        expect(find.text('Media'), findsNothing);
+        expect(find.byType(ExploreMediaTileView), findsNothing);
+        // For you never asks for photos: the trends list is its one call, and
+        // a rebuild or a refreshed list adds none for media.
+        expect(_postCalls(repo), 0);
+        expect(rig.trendCalls, 1);
         await rig.trends.ensureLoaded(force: true);
         await tester.pumpAndSettle();
         await tester.binding.setSurfaceSize(Size(size.width + 1, size.height));
         await tester.pumpAndSettle();
-        expect(_postCalls(repo), 3);
+        expect(_postCalls(repo), 0);
         expect(rig.trendCalls, 2);
         await tester.binding.setSurfaceSize(null);
       });
 
-      testWidgets('tap targets are at least 48 dp', (tester) async {
-        await _open(tester, size);
-        for (final f in [
-          find.text('#tag1'),
-          find.text('See all').first,
-          find.text('See all').last,
-        ]) {
-          final box = tester.getSize(
-            find.ancestor(of: f, matching: find.byType(InkWell)).first,
-          );
-          expect(box.height, greaterThanOrEqualTo(48));
-        }
-        expect(
-          tester.getSize(find.byType(ExploreMediaTileView).first).width,
-          greaterThanOrEqualTo(48),
-        );
-        expect(
-          tester.getSize(find.byType(ExploreMediaTileView).first).height,
-          greaterThanOrEqualTo(48),
-        );
-      });
-
-      testWidgets('a trend opens its results, a photo its viewer', (
+      testWidgets('For you: a trend row is at least 48 dp tall', (
         tester,
       ) async {
-        final rig = await _open(tester, size);
+        await _open(tester, size, forYou: true);
+        final box = tester.getSize(
+          find
+              .ancestor(of: find.text('#tag1'), matching: find.byType(InkWell))
+              .first,
+        );
+        expect(box.height, greaterThanOrEqualTo(48));
+      });
+
+      testWidgets('For you: a trend opens its results, Back returns', (
+        tester,
+      ) async {
+        final rig = await _open(tester, size, forYou: true);
         await tester.tap(find.text('#tag2'));
         await tester.pumpAndSettle();
         expect(rig.router.state.uri.path, '/search');
         expect(rig.router.state.uri.queryParameters['q'], '#tag2');
         rig.router.pop();
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('explore-media-dup')));
-        await tester.pumpAndSettle();
-        expect(rig.router.state.uri.path, '/post/dup/photo/1');
+        expect(rig.router.state.uri.path, '/explore');
+        expect(find.byType(ExploreScreen), findsOneWidget);
+        expect(find.text('#tag2'), findsOneWidget);
       });
 
       testWidgets('side column: no What\'s happening beside Explore', (
         tester,
       ) async {
-        await _open(tester, size);
+        await _open(tester, size, forYou: true);
         final side = find.byType(AppSideColumn);
         if (desktop) {
           expect(side, findsOneWidget);
@@ -420,32 +411,47 @@ void main() {
             findsOneWidget,
           );
         } else {
-          expect(find.text('Who to follow'), findsOneWidget);
+          expect(find.text('People to follow'), findsOneWidget);
         }
       });
 
       for (final brightness in Brightness.values) {
-        testWidgets('${brightness.name}: no overflow at 1x and 2x text', (
-          tester,
-        ) async {
-          for (final scale in [1.0, 2.0]) {
-            await _open(tester, size, brightness: brightness, textScale: scale);
-            expect(tester.takeException(), isNull, reason: 'x$scale');
-            await _capture(
-              tester,
-              'explore-$name-${brightness.name}${scale == 2 ? '-x2' : ''}',
-            );
+        testWidgets('${brightness.name}: no overflow at 1x and 2x text, '
+            'on both tabs', (tester) async {
+          for (final forYou in [false, true]) {
+            for (final scale in [1.0, 2.0]) {
+              await _open(
+                tester,
+                size,
+                brightness: brightness,
+                textScale: scale,
+                forYou: forYou,
+              );
+              expect(
+                tester.takeException(),
+                isNull,
+                reason: '${forYou ? 'For you' : 'Explore'} x$scale',
+              );
+              await _capture(
+                tester,
+                'explore-${forYou ? 'for-you-' : ''}$name-${brightness.name}'
+                '${scale == 2 ? '-x2' : ''}',
+              );
+            }
           }
         });
       }
 
-      testWidgets('See all (Trending): the full page, up to 30 rows', (
+      testWidgets('Trending page: the full list, up to 30 rows', (
         tester,
       ) async {
         final repo = _repo(trends: 35);
-        final rig = await _open(tester, size, repo: repo);
-        await tester.tap(find.text('See all').first);
-        await tester.pumpAndSettle();
+        final rig = await _open(
+          tester,
+          size,
+          repo: repo,
+          location: '/explore/trending',
+        );
         expect(rig.router.state.uri.path, '/explore/trending');
         expect(find.text('#tag1'), findsOneWidget);
         expect(find.text('#tag4'), findsOneWidget);
@@ -466,17 +472,20 @@ void main() {
         expect(rig.router.state.uri.queryParameters['q'], '#tag30');
       });
 
-      testWidgets('See all (Media): the same photos, no new fetch', (
+      testWidgets('Media page: the top trends\' photos, a tap opens one', (
         tester,
       ) async {
         final repo = _repo();
-        final rig = await _open(tester, size, repo: repo);
-        await tester.tap(find.text('See all').last);
-        await tester.pumpAndSettle();
+        final rig = await _open(
+          tester,
+          size,
+          repo: repo,
+          location: '/explore/media',
+        );
         expect(rig.router.state.uri.path, '/explore/media');
         expect(find.text('Media'), findsOneWidget);
         expect(find.byType(ExploreMediaTileView), findsNWidgets(4));
-        expect(_postCalls(repo), 3, reason: 'Explore handed its cubit over');
+        expect(_postCalls(repo), 3, reason: 'its own fetch: #tag1..3');
         await _capture(tester, 'media-$name');
         await tester.tap(find.byKey(const ValueKey('explore-media-20')));
         await tester.pumpAndSettle();
@@ -582,57 +591,15 @@ void main() {
   });
 
   group('flags and empty data', () {
-    final modes = <String, Set<String>>{
-      'media off': {...kContextPaneFlags},
-      'trends off': {...kContextPaneFlags, 'media'}..remove('trends'),
-      'search off': {...kContextPaneFlags, 'media'}..remove('search'),
-    };
-    for (final MapEntry(key: mode, value: flags) in modes.entries) {
-      testWidgets('$mode: no Media section and no media call', (tester) async {
-        final repo = _repo();
-        await _open(tester, _sizes['phone']!, repo: repo, flags: flags);
-        expect(find.text('Media'), findsNothing);
-        expect(_postCalls(repo), 0);
-      });
-    }
-
-    testWidgets('trends off: no Trending section either', (tester) async {
+    testWidgets('trends off: For you has no Trending section', (tester) async {
       await _open(
         tester,
         _sizes['phone']!,
+        forYou: true,
         flags: {...kContextPaneFlags, 'media'}..remove('trends'),
       );
-      // The tab bar (People is on) still names the page; the section is gone.
       expect(find.byType(ExploreTrendsSection), findsNothing);
-      expect(find.text('Who to follow'), findsOneWidget);
-    });
-
-    testWidgets('no photos: the section is hidden, Trending stays', (
-      tester,
-    ) async {
-      final repo = _repo()..postsHandler = null;
-      await _open(tester, _sizes['phone']!, repo: repo);
-      expect(find.text('Media'), findsNothing);
-      expect(find.text('Popular'), findsOneWidget);
-      expect(_postCalls(repo), 3);
-    });
-
-    testWidgets('no trends: no Media section, no media call', (tester) async {
-      final repo = _repo(trends: 0);
-      await _open(tester, _sizes['phone']!, repo: repo);
-      expect(find.text('Media'), findsNothing);
-      expect(_postCalls(repo), 0);
-    });
-
-    testWidgets('media calls fail: the section is hidden quietly', (
-      tester,
-    ) async {
-      final repo = _repo()
-        ..postsHandler = (q, tab, token) =>
-            throw const SearchUnavailableException('media');
-      await _open(tester, _sizes['phone']!, repo: repo);
-      expect(find.text('Media'), findsNothing);
-      expect(find.text('#tag1'), findsOneWidget);
+      expect(find.text('People to follow'), findsOneWidget);
     });
   });
 }

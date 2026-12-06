@@ -15,6 +15,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
@@ -28,6 +30,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/dz_finders.dart';
+import '../../support/fake_explore_feed_repository.dart';
 import '../../support/fake_search_repository.dart';
 import '../../support/search_field_rig.dart';
 
@@ -50,6 +53,8 @@ class _MemoryThemeStore implements ThemeModeStore {
 /// The Explore destination of `MainShell` (second after Home, needs
 /// `search` + `ui_shell`), the screen at the responsive widths and text scales,
 /// and the desktop side column's search pill (hidden on Explore itself).
+/// Explore opens on its Explore tab (the feed grid); the trends live under
+/// For you, which the trends group opens with [pump]'s `forYou`.
 void main() {
   late _MockOnboardingBloc onboarding;
   late _MockAuthBloc auth;
@@ -73,6 +78,7 @@ void main() {
     Brightness brightness = Brightness.light,
     double textScale = 1,
     FakeSearchRepository? search,
+    bool forYou = false,
   }) async {
     whenListen(
       onboarding,
@@ -96,7 +102,10 @@ void main() {
       initialLocation: location,
       routes: [
         route('/home', () => const Center(child: Text('page home'))),
-        route('/explore', () => const ExploreScreen()),
+        route(
+          '/explore',
+          () => ExploreScreen(initialTab: forYou ? ExploreTab.forYou : null),
+        ),
         route('/notifications', () => const Center(child: Text('page n'))),
         route('/profile/alice', () => const Center(child: Text('page p'))),
         GoRoute(
@@ -137,6 +146,9 @@ void main() {
             ),
             RepositoryProvider<RecentSearchesStore>.value(
               value: FakeRecentSearchesStore(),
+            ),
+            RepositoryProvider<ExploreFeedRepository>.value(
+              value: FakeExploreFeedRepository(),
             ),
           ],
           child: MaterialApp.router(
@@ -323,11 +335,16 @@ void main() {
               textScale: scale,
             );
             expect(tester.takeException(), isNull);
-            // The header is the search row alone (no tab bar).
+            // Two tabs, For you and Explore; the old Trending tab is gone.
+            expect(find.text('For you'), findsOneWidget);
+            expect(find.text('Explore'), findsWidgets);
             expect(find.text('Trending'), findsNothing);
             expect(find.byType(AppSearchField), findsOneWidget);
             final pill = tester.getSize(find.byType(AppSearchField));
-            expect(pill.height, greaterThanOrEqualTo(48));
+            // The phone header (`ExplorePhoneHeader`, unchanged by the grid)
+            // has a 44 dp pill; wider layouts keep the 48 dp field.
+            final phone = size.width < AppBreakpoints.mobile;
+            expect(pill.height, greaterThanOrEqualTo(phone ? 44 : 48));
             // The pinned header reserves its height up front: the field fits.
             expect(
               pill.height,
@@ -363,7 +380,7 @@ void main() {
 
     testWidgets('flag off: no trends section, no call', (tester) async {
       final search = repo(3);
-      await pump(tester, search: search);
+      await pump(tester, search: search, forYou: true);
       expect(find.text('Trending'), findsNothing);
       expect(search.calls, isEmpty);
     });
@@ -411,19 +428,19 @@ void main() {
         )
         .opacity;
 
-    testWidgets('Explore shows the top 5 rows and a See all link', (
+    testWidgets('For you shows the top 4 trends under a Trending heading', (
       tester,
     ) async {
       final search = repo(30);
-      await pump(tester, flags: withTrends, search: search);
+      await pump(tester, flags: withTrends, search: search, forYou: true);
       await jumpToEnd(tester);
       // The end of the page clears the floating bar, which is still up.
       expect(barOpacity(tester), 1);
       expect(find.text('#tag3'), findsOneWidget);
-      expect(find.text('#tag6', skipOffstage: false), findsNothing);
+      expect(find.text('#tag4'), findsOneWidget);
+      expect(find.text('#tag5', skipOffstage: false), findsNothing);
       expect(find.text('Show more'), findsNothing);
-      expect(find.text('Popular'), findsOneWidget);
-      expect(find.text('See all'), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
       expect(search.calls, ['trends:'], reason: 'one call for all 30');
     });
 
@@ -434,6 +451,7 @@ void main() {
         await pump(
           tester,
           flags: withTrends,
+          forYou: true,
           search: repo(10),
           size: const Size(360, 2000),
         );
@@ -449,6 +467,7 @@ void main() {
         await pump(
           tester,
           flags: withTrends,
+          forYou: true,
           search: repo(10),
           size: Size(360, height),
         );
@@ -475,6 +494,7 @@ void main() {
         await pump(
           tester,
           flags: withTrends,
+          forYou: true,
           search: repo(10),
           size: Size(360, height),
           newShell: false,
@@ -495,28 +515,27 @@ void main() {
       });
     });
 
-    testWidgets(
-      'a row shows the 01 rank, name and compact count; tap searches',
-      (tester) async {
-        final search = FakeSearchRepository()
-          ..trendsResult = TrendsResult(
-            trends: [trend(1, tag: 'launch', posts: 1200)],
-            computedAt: DateTime.now(),
-          );
-        await pump(tester, flags: withTrends, search: search);
-        expect(find.text('1'), findsOneWidget);
-        expect(find.text('#launch'), findsOneWidget);
-        expect(find.text('1.2K posts'), findsOneWidget);
-        await tester.tap(find.text('#launch'));
-        await tester.pumpAndSettle();
-        expect(find.text('search q=#launch'), findsOneWidget);
-      },
-    );
+    testWidgets('a row shows the rank, name and post count; tap searches', (
+      tester,
+    ) async {
+      final search = FakeSearchRepository()
+        ..trendsResult = TrendsResult(
+          trends: [trend(1, tag: 'launch', posts: 1200)],
+          computedAt: DateTime.now(),
+        );
+      await pump(tester, flags: withTrends, search: search, forYou: true);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('#launch'), findsOneWidget);
+      expect(find.text('1,200 posts'), findsOneWidget);
+      await tester.tap(find.text('#launch'));
+      await tester.pumpAndSettle();
+      expect(find.text('search q=#launch'), findsOneWidget);
+    });
 
     testWidgets('empty list: Nothing is trending yet', (tester) async {
       final search = FakeSearchRepository()
         ..trendsResult = const TrendsResult();
-      await pump(tester, flags: withTrends, search: search);
+      await pump(tester, flags: withTrends, search: search, forYou: true);
       expect(find.text('Nothing is trending yet'), findsOneWidget);
     });
 
@@ -525,7 +544,7 @@ void main() {
     ) async {
       final search = FakeSearchRepository()
         ..error = const SearchRateLimitedException();
-      await pump(tester, flags: withTrends, search: search);
+      await pump(tester, flags: withTrends, search: search, forYou: true);
       expect(find.textContaining('a bit too fast'), findsOneWidget);
       search
         ..error = null
@@ -545,14 +564,14 @@ void main() {
           trends: [trend(1)],
           computedAt: DateTime.now().subtract(const Duration(hours: 40)),
         );
-      await pump(tester, flags: withTrends, search: search);
+      await pump(tester, flags: withTrends, search: search, forYou: true);
       expect(find.textContaining('more than a day old'), findsOneWidget);
     });
 
     testWidgets('FEATURE_DISABLED hides the section quietly', (tester) async {
       final search = FakeSearchRepository()
         ..error = const SearchUnavailableException('trends');
-      await pump(tester, flags: withTrends, search: search);
+      await pump(tester, flags: withTrends, search: search, forYou: true);
       expect(find.text('Nothing is trending yet'), findsNothing);
       expect(find.textContaining('loaded'), findsNothing);
     });
@@ -561,7 +580,7 @@ void main() {
       tester,
     ) async {
       final search = repo(8);
-      await pump(
+      final router = await pump(
         tester,
         location: '/home',
         size: const Size(1200, 900),
@@ -573,7 +592,8 @@ void main() {
       expect(find.text('#tag6'), findsNothing);
       await tester.tap(find.text('Show more'));
       await tester.pumpAndSettle();
-      expect(find.text('Popular'), findsOneWidget);
+      expect(router.state.uri.path, '/explore');
+      expect(find.byType(ExploreScreen), findsOneWidget);
     });
 
     testWidgets('card flag off: no card, no call', (tester) async {
@@ -596,11 +616,12 @@ void main() {
         tester,
         size: const Size(1200, 900),
         flags: withTrends,
+        forYou: true,
         search: search,
       );
       // The page lists the trends itself: no second list beside it.
       expect(find.text("Talked about today"), findsNothing);
-      expect(find.text('Popular'), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
       expect(search.calls, ['trends:']);
     });
 
@@ -613,6 +634,7 @@ void main() {
             tester,
             size: size,
             flags: withTrends,
+            forYou: true,
             search: repo(30),
             textScale: 2,
             brightness: b,

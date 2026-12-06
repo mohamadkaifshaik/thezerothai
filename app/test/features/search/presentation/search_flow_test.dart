@@ -67,6 +67,9 @@ class _NoThemeStore implements ThemeModeStore {
 /// product `search` x `trends` x `ui_shell` x W3's `follow_suggestions` on the
 /// real router, and that sign-out leaves the next user an empty "Recent".
 void main() {
+  /// Explore opens on its Explore tab; the trends and people live on For you.
+  const forYou = '/explore?tab=for-you';
+
   const user = AppUser(
     uid: 'me',
     email: 'a@example.com',
@@ -102,7 +105,7 @@ void main() {
   /// [flags] on. `graph` is on by default so the W3 card can show.
   Future<void> open(
     WidgetTester tester, {
-    String location = '/explore',
+    String location = forYou,
     Set<String> flags = const {
       'search',
       'trends',
@@ -217,11 +220,11 @@ void main() {
       (tester) async {
         await open(tester);
 
-        // Explore: the trends list and W3's card, one GetTrends so far.
-        expect(path(), '/explore');
-        expect(find.text('Popular'), findsOneWidget);
+        // For you: the trends list and W3's people, one GetTrends so far.
+        expect(path(), forYou);
+        expect(find.text('Trending'), findsOneWidget);
         expect(find.text('#launch'), findsOneWidget);
-        expect(find.text('Who to follow'), findsOneWidget);
+        expect(find.text('People to follow'), findsOneWidget);
         expect(trendsCalls(), hasLength(1));
 
         // Focus: the overlay shows Recent with Clear all and nothing is asked.
@@ -260,7 +263,7 @@ void main() {
         expect(path(), startsWith('/search?q=%23launch'));
         appRouter.router.pop();
         await tester.pumpAndSettle();
-        expect(path(), '/explore');
+        expect(path(), forYou);
         expect(find.text('#launch'), findsWidgets);
         expect(trendsCalls(), hasLength(1));
         noException(tester, 'walk');
@@ -292,9 +295,9 @@ void main() {
       expect(path(), startsWith('/search?q=%23launch'));
       expect(find.text("Talked about today"), findsOneWidget);
 
-      appRouter.router.go('/explore');
+      appRouter.router.go(forYou);
       await tester.pumpAndSettle();
-      expect(find.text('Popular'), findsOneWidget);
+      expect(find.text('Trending'), findsOneWidget);
       expect(find.text("Talked about today"), findsNothing);
       expect(
         find.byType(AppSearchField),
@@ -352,21 +355,24 @@ void main() {
               );
 
               // /explore: reachable only with search + ui_shell.
-              appRouter.router.go('/explore');
+              appRouter.router.go(forYou);
               await tester.pumpAndSettle();
               if (!reachable) {
                 expect(path(), '/home', reason: 'redirected');
                 expect(find.text('Trending'), findsNothing);
               } else {
-                expect(path(), '/explore');
-                expect(find.text('Popular'), t ? findsOneWidget : findsNothing);
+                expect(path(), forYou);
+                expect(
+                  find.text('Trending'),
+                  t ? findsOneWidget : findsNothing,
+                );
                 expect(
                   find.byType(ExploreTrendsSection),
                   t ? findsOneWidget : findsNothing,
                 );
                 // At desktop width the side column's "You might like" is the
                 // card; Explore does not repeat it inline.
-                expect(find.text('Who to follow'), findsNothing);
+                expect(find.text('People to follow'), findsNothing);
                 expect(
                   find.text('You might like'),
                   f ? findsOneWidget : findsNothing,

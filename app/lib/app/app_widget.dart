@@ -230,8 +230,7 @@ class AppWidget extends StatefulWidget {
   /// Search (`FEATURE_SEARCH`); null in tests that do not search.
   final SearchRepository? searchRepository;
 
-  /// The Explore grid's feed; null in tests that do not show it, and when
-  /// there is no search repository to compose it from.
+  /// The Explore grid's feed; null in tests and shells that do not show it.
   final ExploreFeedRepository? exploreFeedRepository;
 
   /// Poll votes: `VotePoll` behind the `engagement` flag;
