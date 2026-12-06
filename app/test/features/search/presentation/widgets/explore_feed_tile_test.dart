@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -6,23 +8,86 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_state.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
+import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
 import 'package:dzeroth/shared/widgets/post/gif_badge.dart';
 import 'package:dzeroth/shared/widgets/post/post_views_stat.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../support/explore_feed_fixtures.dart';
+import '../../../../support/fake_network_type_service.dart';
+import '../../../../support/fake_video_controller.dart';
 import '../../../../support/theme_harness.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
+class _Store implements DataUsageStore {
+  _Store(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
+
+/// Any play glyph a tile might draw.
+final _playGlyph = find.byWidgetPredicate(
+  (widget) =>
+      widget is Icon &&
+      [
+        Icons.play_arrow,
+        Icons.play_arrow_rounded,
+        Icons.play_circle,
+        Icons.play_circle_fill,
+        Icons.play_circle_outline,
+      ].contains(widget.icon),
+);
+
 void main() {
   late _MockOnboarding onboarding;
 
-  setUp(() => onboarding = _MockOnboarding());
+  late List<FakeVideoController> players;
+  bool failLoads = false;
+  Completer<void>? loading;
+
+  setUp(() {
+    onboarding = _MockOnboarding();
+    players = [];
+    failLoads = false;
+    loading = null;
+  });
+
+  VideoPlayerController create(Uri url) {
+    final player = FakeVideoController(
+      url,
+      fails: failLoads,
+      loaded: loading?.future,
+    );
+    players.add(player);
+    return player;
+  }
+
+  /// The saved Data usage choices, read.
+  Future<DataUsageCubit> settings({
+    Map<String, String> saved = const {},
+  }) async {
+    final network = FakeNetworkTypeService();
+    final cubit = DataUsageCubit(_Store({...saved}), network);
+    addTearDown(() async {
+      await cubit.close();
+      network.dispose();
+    });
+    await cubit.load();
+    return cubit;
+  }
 
   const tileKey = ValueKey('tile-under-test');
 
@@ -37,6 +102,7 @@ void main() {
     Size size = const Size(120, 160),
     VoidCallback? onOpen,
     VoidCallback? onLongPress,
+    DataUsageCubit? autoplay,
   }) async {
     whenListen(
       onboarding,
@@ -56,6 +122,12 @@ void main() {
     if (showViews != null) {
       tile = PostViewsVisibility(show: showViews, child: tile);
     }
+    if (autoplay != null) {
+      tile = FeedAutoplayScope(
+        createController: create,
+        child: BlocProvider<DataUsageCubit>.value(value: autoplay, child: tile),
+      );
+    }
     await pumpThemed(
       tester,
       BlocProvider<OnboardingBloc>.value(
@@ -69,7 +141,7 @@ void main() {
   final countText = find.text('1.4M');
 
   group('views hidden (the default)', () {
-    testWidgets('a video with a view count shows the play glyph, no count', (
+    testWidgets('a video with a view count shows no play glyph, no count', (
       tester,
     ) async {
       final entry = exploreEntryOf(
@@ -78,7 +150,7 @@ void main() {
       await pumpTile(tester, entry);
       expect(countText, findsNothing);
       expect(find.byType(PostViewsStat), findsNothing);
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      expect(_playGlyph, findsNothing);
     });
 
     testWidgets('a GIF shows the GIF badge and no play glyph', (tester) async {
@@ -224,6 +296,125 @@ void main() {
       final entry = exploreEntryOf(exploreMediaPost(1));
       await pumpTile(tester, entry);
       expect(find.byType(ClipRRect), findsNothing);
+    });
+  });
+
+  group('autoplay', () {
+    final video = exploreEntryOf(exploreMediaPost(5, contentType: 'video/mp4'));
+
+    testWidgets('a video plays muted and looped, its first frame over the '
+        'thumbnail, with no play glyph', (tester) async {
+      await pumpTile(tester, video, autoplay: await settings());
+      await tester.pumpAndSettle();
+      final player = players.single;
+      expect(player.dataSource, 'https://m.test/5.webp');
+      expect(player.value.isPlaying, isTrue);
+      expect(player.value.volume, 0);
+      expect(player.value.isLooping, isTrue);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+      // The picture fades in over the thumbnail, which stays under it.
+      final fade = tester.widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.byType(VideoPlayer),
+          matching: find.byType(AnimatedOpacity),
+        ),
+      );
+      expect(fade.opacity, 1);
+      expect(
+        find.ancestor(
+          of: find.byType(VideoPlayer),
+          matching: find.byType(RepaintBoundary),
+        ),
+        findsWidgets,
+      );
+      expect(find.byType(CachedNetworkImage), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('no play glyph while the clip loads', (tester) async {
+      loading = Completer<void>();
+      await pumpTile(tester, video, autoplay: await settings());
+      await tester.pump();
+      expect(players, hasLength(1));
+      expect(players.single.value.isInitialized, isFalse);
+      expect(_playGlyph, findsNothing);
+      loading!.complete();
+      await tester.pumpAndSettle();
+      expect(players.single.value.isPlaying, isTrue);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('a clip that cannot load keeps its thumbnail, no glyph, and '
+        'is not tried again', (tester) async {
+      failLoads = true;
+      await pumpTile(tester, video, autoplay: await settings());
+      await tester.pumpAndSettle();
+      expect(players, hasLength(1));
+      expect(players.single.disposed, isTrue);
+      expect(find.byType(VideoPlayer), findsNothing);
+      expect(find.byType(CachedNetworkImage), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('with autoplay off nothing loads: the still, no glyph', (
+      tester,
+    ) async {
+      await pumpTile(
+        tester,
+        video,
+        autoplay: await settings(saved: {'autoplay_media': 'never'}),
+      );
+      await tester.pumpAndSettle();
+      expect(players, isEmpty);
+      expect(find.byType(CachedNetworkImage), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('a sensitive video never loads its clip nor its picture', (
+      tester,
+    ) async {
+      final entry = exploreEntryOf(
+        exploreMediaPost(1, contentType: 'video/mp4', videoLabels: 4),
+      );
+      await pumpTile(tester, entry, autoplay: await settings());
+      await tester.pumpAndSettle();
+      expect(players, isEmpty);
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('a GIF keeps its badge and loads no clip', (tester) async {
+      final entry = exploreEntryOf(
+        exploreMediaPost(1, contentType: 'image/gif'),
+      );
+      await pumpTile(tester, entry, autoplay: await settings());
+      await tester.pumpAndSettle();
+      expect(players, isEmpty);
+      expect(find.byType(GifBadge), findsOneWidget);
+    });
+
+    testWidgets('the count overlay stays over a playing clip', (tester) async {
+      final entry = exploreEntryOf(
+        exploreMediaPost(1, contentType: 'video/mp4', viewCount: 1400000),
+      );
+      await pumpTile(
+        tester,
+        entry,
+        showViews: true,
+        autoplay: await settings(),
+      );
+      await tester.pumpAndSettle();
+      expect(players.single.value.isPlaying, isTrue);
+      expect(countText, findsOneWidget);
+      expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('a tile that goes lets its player go', (tester) async {
+      await pumpTile(tester, video, autoplay: await settings());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      expect(players.single.disposed, isTrue);
     });
   });
 

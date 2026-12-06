@@ -20,6 +20,20 @@ const double kAutoplayMaxScrollSpeed = 800;
 /// a still finger sends no more scroll events, and its clip should start.
 const Duration _recheckWhileFast = Duration(milliseconds: 100);
 
+/// Feed clips (Home and its tabs): one plays at a time.
+const kFeedAutoplayGroup = 0;
+
+/// The Explore grid's clips: up to [kGridAutoplayMaxPlaying] play at once,
+/// never two that touch.
+const kGridAutoplayGroup = 1;
+
+/// How many grid clips play at once.
+const kGridAutoplayMaxPlaying = 2;
+
+/// How far (dp) around a grid tile another tile counts as its neighbour:
+/// tiles side by side, one above the other or touching at a corner.
+const double kGridAutoplayNeighbourReach = 8;
+
 /// Feed autoplay, as on X and Instagram: the video most on screen (at least
 /// half of it) plays muted and looped, one at a time; GIFs at least half on
 /// screen animate. Nothing new starts while a list moves fast (see
@@ -59,10 +73,12 @@ class FeedAutoplay {
 
   final _tiles = <AutoplayTile, List<ScrollableState>>{};
   final _gifs = <AutoplayTile>{};
-  AutoplayTile? _video;
 
-  /// The video loading ahead of playing.
-  AutoplayTile? _ahead;
+  /// The videos playing, per group, in the order they started.
+  final _playing = <int, List<AutoplayTile>>{};
+
+  /// The video loading ahead of playing, per group.
+  final _ahead = <int, AutoplayTile>{};
 
   /// Where each followed list was at the last look, and how fast it moved.
   final _motion = <ScrollPosition, ({double pixels, Duration at, bool fast})>{};
@@ -105,8 +121,10 @@ class FeedAutoplay {
     _detach(tile);
     _tiles.remove(tile);
     _gifs.remove(tile);
-    if (_video == tile) _video = null;
-    if (_ahead == tile) _ahead = null;
+    for (final playing in _playing.values) {
+      playing.remove(tile);
+    }
+    _ahead.removeWhere((_, ahead) => ahead == tile);
     schedule();
   }
 
@@ -136,8 +154,6 @@ class FeedAutoplay {
           : 0;
     }
     final fast = _movingFast();
-    double eligible(AutoplayTile tile) =>
-        tile.canAutoplay ? shown[tile] ?? 0 : 0;
     // How far below the visible area each tile off screen sits, for those
     // within a screen of it.
     final below = <AutoplayTile, double>{};
@@ -146,75 +162,28 @@ class FeedAutoplay {
       final distance = _distanceBelow(tile.context, scrollables);
       if (distance != null) below[tile] = distance;
     }
-    bool withinReach(AutoplayTile tile) =>
-        tile.canAutoplay && (eligible(tile) > 0 || below.containsKey(tile));
-    double playable(AutoplayTile tile) => _suspended ? 0 : eligible(tile);
+    final look = _Look(
+      shown: shown,
+      below: below,
+      fast: fast,
+      suspended: _suspended,
+    );
 
-    final current = _video;
-    if (current != null && playable(current) < kAutoplayVisibleFraction) {
-      _video = null;
-      current.setAutoplay(false);
-    }
-    if (_video == null && !fast) {
-      AutoplayTile? best;
-      for (final tile in _tiles.keys) {
-        if (tile.autoplayKind != AutoplayKind.video) continue;
-        final fraction = playable(tile);
-        // The first one wins a tie: the one higher up the list.
-        if (fraction >= kAutoplayVisibleFraction &&
-            (best == null || fraction > playable(best))) {
-          best = tile;
-        }
-      }
-      if (best != null) {
-        _video = best;
-        if (_ahead == best) _ahead = null;
-        best.setAutoplay(true);
-      }
-    }
-
-    // Load the next video before it arrives, moving or not.
-    final ahead = _ahead;
-    if (ahead != null && (ahead == _video || !withinReach(ahead))) {
-      _ahead = null;
-      // Settings that now forbid it, or a load that failed: drop it even if
-      // it is still on screen.
-      if (ahead != _video) ahead.release();
-    }
-    if (_ahead == null) {
-      AutoplayTile? next;
-      for (final tile in _tiles.keys) {
-        if (tile.autoplayKind != AutoplayKind.video ||
-            tile == _video ||
-            !tile.canPreload) {
-          continue;
-        }
-        final fraction = eligible(tile);
-        if (fraction > 0 && (next == null || fraction > eligible(next))) {
-          next = tile;
-        }
-      }
-      // None showing: the nearest one below the visible area.
-      if (next == null) {
-        for (final MapEntry(key: tile, value: distance) in below.entries) {
-          if (tile.autoplayKind != AutoplayKind.video ||
-              tile == _video ||
-              !tile.canAutoplay ||
-              !tile.canPreload) {
-            continue;
-          }
-          if (next == null || distance < below[next]!) next = tile;
-        }
-      }
-      if (next != null) {
-        _ahead = next;
-        next.preload();
+    final groups = {
+      for (final tile in _tiles.keys)
+        if (tile.autoplayKind == AutoplayKind.video) tile.autoplayGroup,
+    };
+    for (final group in groups) {
+      if (group == kGridAutoplayGroup) {
+        _evaluateGrid(look);
+      } else {
+        _evaluateFeed(group, look);
       }
     }
 
     for (final tile in _tiles.keys) {
       if (tile.autoplayKind != AutoplayKind.gif) continue;
-      final fraction = eligible(tile);
+      final fraction = look.eligible(tile);
       final on =
           fraction > 0 &&
           (_gifs.contains(tile) ||
@@ -224,11 +193,234 @@ class FeedAutoplay {
       tile.setAutoplay(on);
     }
 
+    final kept = {
+      for (final playing in _playing.values) ...playing,
+      ..._ahead.values,
+    };
     for (final tile in _tiles.keys.toList()) {
-      if ((shown[tile] ?? 0) == 0 && tile != _video && tile != _ahead) {
+      if (kept.contains(tile)) continue;
+      // A grid clip that neither plays nor loads ahead lets its player go
+      // even while it shows: the grid keeps few decoders.
+      if ((shown[tile] ?? 0) == 0 || _inGroup(tile, kGridAutoplayGroup)) {
         tile.release();
       }
     }
+  }
+
+  static bool _inGroup(AutoplayTile tile, int group) =>
+      tile.autoplayKind == AutoplayKind.video && tile.autoplayGroup == group;
+
+  /// A feed group: the clip most on screen plays, one at a time, until under
+  /// half of it shows; the next loads ahead.
+  void _evaluateFeed(int group, _Look look) {
+    final playing = _playing.putIfAbsent(group, () => []);
+    final current = playing.firstOrNull;
+    if (current != null && look.playable(current) < kAutoplayVisibleFraction) {
+      playing.remove(current);
+      current.setAutoplay(false);
+    }
+    if (playing.isEmpty && !look.fast) {
+      AutoplayTile? best;
+      for (final tile in _tiles.keys) {
+        if (!_inGroup(tile, group)) continue;
+        final fraction = look.playable(tile);
+        // The first one wins a tie: the one higher up the list.
+        if (fraction >= kAutoplayVisibleFraction &&
+            (best == null || fraction > look.playable(best))) {
+          best = tile;
+        }
+      }
+      if (best != null) _start(group, best);
+    }
+
+    // Load the next video before it arrives, moving or not.
+    _dropAhead(group, look);
+    if (_ahead[group] != null) return;
+    AutoplayTile? next;
+    for (final tile in _tiles.keys) {
+      if (!_inGroup(tile, group) ||
+          playing.contains(tile) ||
+          !tile.canPreload) {
+        continue;
+      }
+      final fraction = look.eligible(tile);
+      if (fraction > 0 && (next == null || fraction > look.eligible(next))) {
+        next = tile;
+      }
+    }
+    // None showing: the nearest one below the visible area.
+    if (next == null) {
+      for (final MapEntry(key: tile, value: distance) in look.below.entries) {
+        if (!_inGroup(tile, group) ||
+            playing.contains(tile) ||
+            !tile.canAutoplay ||
+            !tile.canPreload) {
+          continue;
+        }
+        if (next == null || distance < look.below[next]!) next = tile;
+      }
+    }
+    if (next != null) {
+      _ahead[group] = next;
+      next.preload();
+    }
+  }
+
+  void _start(int group, AutoplayTile tile) {
+    _playing[group]!.add(tile);
+    if (_ahead[group] == tile) _ahead.remove(group);
+    tile.setAutoplay(true);
+  }
+
+  /// Drops the clip loading ahead once it plays or is out of reach.
+  void _dropAhead(int group, _Look look) {
+    final ahead = _ahead[group];
+    final playing = _playing[group] ?? const [];
+    if (ahead == null ||
+        (!playing.contains(ahead) && look.withinReach(ahead))) {
+      return;
+    }
+    _ahead.remove(group);
+    // Settings that now forbid it, or a load that failed: drop it even if
+    // it is still on screen.
+    if (!playing.contains(ahead)) ahead.release();
+  }
+
+  /// The Explore grid: up to [kGridAutoplayMaxPlaying] clips at least half
+  /// on screen play at once, never two neighbours (side by side, one above
+  /// the other or corner to corner). The first is the clip most on screen;
+  /// the others are drawn in an order fixed by each tile's [AutoplayTile.
+  /// autoplayKey], so the pick looks random but holds still. A clip keeps
+  /// playing until under half of it shows; only then does its slot go to
+  /// another. One more loads ahead, one not beside a playing clip if it can.
+  void _evaluateGrid(_Look look) {
+    const group = kGridAutoplayGroup;
+    final tiles = [
+      for (final tile in _tiles.keys)
+        if (_inGroup(tile, group)) tile,
+    ];
+    final rects = <AutoplayTile, Rect?>{};
+    Rect? rectOf(AutoplayTile tile) => rects.containsKey(tile)
+        ? rects[tile]
+        : rects[tile] = tile.mounted ? _globalRect(tile.context) : null;
+    bool touch(AutoplayTile a, AutoplayTile b) {
+      final ra = rectOf(a);
+      final rb = rectOf(b);
+      if (ra == null || rb == null) return false;
+      return ra
+          .inflate(kGridAutoplayNeighbourReach)
+          .overlaps(rb.inflate(kGridAutoplayNeighbourReach));
+    }
+
+    int byDraw(AutoplayTile a, AutoplayTile b) {
+      final ka = _draw(a.autoplayKey);
+      final kb = _draw(b.autoplayKey);
+      if (ka != null && kb != null && ka != kb) return ka.compareTo(kb);
+      // Without a key: higher up, then further left.
+      final ra = rectOf(a);
+      final rb = rectOf(b);
+      if (ra == null || rb == null) return 0;
+      final top = ra.top.compareTo(rb.top);
+      return top != 0 ? top : ra.left.compareTo(rb.left);
+    }
+
+    final playing = _playing.putIfAbsent(group, () => []);
+    // Stop a clip under half on screen, and the later of two that now touch
+    // (the grid's layout changed).
+    for (final tile in playing.toList()) {
+      final earlier = playing.sublist(0, playing.indexOf(tile));
+      if (look.playable(tile) < kAutoplayVisibleFraction ||
+          earlier.any((other) => touch(other, tile))) {
+        playing.remove(tile);
+        tile.setAutoplay(false);
+      }
+    }
+    if (!look.fast && playing.length < kGridAutoplayMaxPlaying) {
+      final waiting = [
+        for (final tile in tiles)
+          if (!playing.contains(tile) &&
+              look.playable(tile) >= kAutoplayVisibleFraction)
+            tile,
+      ];
+      if (playing.isEmpty && waiting.isNotEmpty) {
+        // The first: the clip most on screen.
+        waiting.sort((a, b) {
+          final shown = look.playable(b).compareTo(look.playable(a));
+          return shown != 0 ? shown : byDraw(a, b);
+        });
+        _start(group, waiting.removeAt(0));
+      }
+      // The clip loaded ahead goes first: it starts at once.
+      final ahead = _ahead[group];
+      waiting.sort((a, b) {
+        if (a == ahead) return -1;
+        if (b == ahead) return 1;
+        return byDraw(a, b);
+      });
+      for (final tile in waiting) {
+        if (playing.length >= kGridAutoplayMaxPlaying) break;
+        if (playing.any((other) => touch(other, tile))) continue;
+        _start(group, tile);
+      }
+    }
+
+    _dropAhead(group, look);
+    if (_ahead[group] != null) return;
+    bool free(AutoplayTile tile) =>
+        !playing.contains(tile) && tile.canAutoplay && tile.canPreload;
+    bool apart(AutoplayTile tile) =>
+        playing.every((other) => !touch(other, tile));
+    AutoplayTile? pick(bool Function(AutoplayTile) ok) {
+      // One showing (the most of it), else the nearest below.
+      final showing = [
+        for (final tile in tiles)
+          if (free(tile) && ok(tile) && look.eligible(tile) > 0) tile,
+      ];
+      if (showing.isNotEmpty) {
+        showing.sort((a, b) {
+          final shown = look.eligible(b).compareTo(look.eligible(a));
+          return shown != 0 ? shown : byDraw(a, b);
+        });
+        return showing.first;
+      }
+      AutoplayTile? next;
+      for (final tile in tiles) {
+        final distance = look.below[tile];
+        if (distance == null || !free(tile) || !ok(tile)) continue;
+        if (next == null || distance < look.below[next]!) next = tile;
+      }
+      return next;
+    }
+
+    final next = pick(apart) ?? pick((_) => true);
+    if (next != null) {
+      _ahead[group] = next;
+      next.preload();
+    }
+  }
+
+  /// Where [key] falls in the grid's draw: a fixed scramble of it (FNV-1a),
+  /// the same every run; null without a key.
+  static int? _draw(Object? key) {
+    if (key == null) return null;
+    var hash = 0x811c9dc5;
+    for (final unit in key.toString().codeUnits) {
+      hash ^= unit;
+      // Times the FNV prime, 2^24 + 0x193, kept within 32 bits (and exact on
+      // the web, where numbers are doubles).
+      hash = (hash * 0x193 + ((hash << 24) & 0xffffffff)) & 0xffffffff;
+    }
+    return hash;
+  }
+
+  /// [context]'s box in window coordinates (null when not laid out).
+  static Rect? _globalRect(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
   }
 
   /// Whether any followed list is moving faster than
@@ -342,6 +534,29 @@ class FeedAutoplay {
   }
 }
 
+/// One look at the tiles: how much of each shows, how far below the screen
+/// the near ones sit, and whether a list moves fast.
+class _Look {
+  const _Look({
+    required this.shown,
+    required this.below,
+    required this.fast,
+    required this.suspended,
+  });
+
+  final Map<AutoplayTile, double> shown;
+  final Map<AutoplayTile, double> below;
+  final bool fast;
+  final bool suspended;
+
+  double eligible(AutoplayTile tile) => tile.canAutoplay ? shown[tile] ?? 0 : 0;
+
+  bool withinReach(AutoplayTile tile) =>
+      tile.canAutoplay && (eligible(tile) > 0 || below.containsKey(tile));
+
+  double playable(AutoplayTile tile) => suspended ? 0 : eligible(tile);
+}
+
 enum AutoplayKind { video, gif }
 
 /// A media tile that [FeedAutoplay] may start and stop.
@@ -349,6 +564,14 @@ abstract interface class AutoplayTile {
   BuildContext get context;
   bool get mounted;
   AutoplayKind get autoplayKind;
+
+  /// The clips it shares play slots with: [kFeedAutoplayGroup] (one at a
+  /// time) or [kGridAutoplayGroup].
+  int get autoplayGroup;
+
+  /// A stable name for the tile (its post), from which the grid's choice of
+  /// clips is drawn; null where no choice is drawn.
+  Object? get autoplayKey;
 
   /// Its route is showing and its tab is not hidden.
   bool get onStage;
@@ -398,6 +621,12 @@ mixin AutoplayTileState<T extends StatefulWidget> on State<T>
 
   @override
   bool get onStage => _onStage;
+
+  @override
+  int get autoplayGroup => kFeedAutoplayGroup;
+
+  @override
+  Object? get autoplayKey => null;
 
   @override
   bool get canPreload => false;

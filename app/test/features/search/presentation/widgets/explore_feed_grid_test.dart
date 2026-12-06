@@ -9,12 +9,30 @@ import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.d
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_media_grid_skeleton.dart';
 import 'package:dzeroth/features/search/presentation/widgets/trending_section_views.dart';
+import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
+import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../support/explore_feed_fixtures.dart';
 import '../../../../support/fake_explore_feed_repository.dart';
+import '../../../../support/fake_network_type_service.dart';
+import '../../../../support/fake_video_controller.dart';
 import '../../../../support/theme_harness.dart';
+
+class _Store implements DataUsageStore {
+  _Store(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
 
 void main() {
   late FakeExploreFeedRepository repo;
@@ -42,20 +60,22 @@ void main() {
     Size size = const Size(360, 800),
     bool active = true,
     bool disableAnimations = false,
+    Widget Function(Widget grid)? wrap,
   }) async {
+    final Widget grid = CustomScrollView(
+      controller: scroll,
+      slivers: [
+        ExploreFeedBody(
+          cubit: cubit,
+          onOpenEntry: opened.add,
+          active: active,
+          retapSignal: retap,
+        ),
+      ],
+    );
     await pumpThemed(
       tester,
-      CustomScrollView(
-        controller: scroll,
-        slivers: [
-          ExploreFeedBody(
-            cubit: cubit,
-            onOpenEntry: opened.add,
-            active: active,
-            retapSignal: retap,
-          ),
-        ],
-      ),
+      wrap?.call(grid) ?? grid,
       size: size,
       useScaffold: false,
       disableAnimations: disableAnimations,
@@ -364,6 +384,111 @@ void main() {
       retap.retap();
       await tester.pumpAndSettle();
       expect(repo.calls, 1);
+    });
+  });
+
+  group('video autoplay', () {
+    late List<FakeVideoController> players;
+
+    setUp(() => players = []);
+
+    /// The grid of [count] video posts under the app's autoplay, with the
+    /// Data usage settings read.
+    Future<void> pumpVideos(WidgetTester tester, int count) async {
+      repo.pages[null] = ExploreFeedPage(
+        items: [
+          for (var n = 1; n <= count; n++)
+            ExploreFeedItem(
+              post: exploreMediaPost(n, contentType: 'video/mp4'),
+              source: ExploreFeedSource.recommended,
+            ),
+        ],
+      );
+      final network = FakeNetworkTypeService();
+      final usage = DataUsageCubit(_Store({}), network);
+      addTearDown(() async {
+        await usage.close();
+        network.dispose();
+      });
+      await usage.load();
+      await pumpGrid(
+        tester,
+        wrap: (grid) => FeedAutoplayScope(
+          createController: (url) {
+            final player = FakeVideoController(url);
+            players.add(player);
+            return player;
+          },
+          child: BlocProvider<DataUsageCubit>.value(value: usage, child: grid),
+        ),
+      );
+      await cubit.start();
+      await tester.pumpAndSettle();
+    }
+
+    Iterable<FakeVideoController> playing() =>
+        players.where((player) => !player.disposed && player.value.isPlaying);
+
+    Rect tileOf(WidgetTester tester, FakeVideoController player) {
+      // https://m.test/<n>.webp is post n, tile n - 1.
+      final n = int.parse(player.dataSource.split('/').last.split('.').first);
+      return tester.getRect(tiles().at(n - 1));
+    }
+
+    testWidgets('two clips play, apart, and one more loads ahead', (
+      tester,
+    ) async {
+      await pumpVideos(tester, 30);
+      final now = playing().toList();
+      expect(now, hasLength(2));
+      for (final player in now) {
+        expect(player.value.volume, 0);
+        expect(player.value.isLooping, isTrue);
+      }
+      expect(
+        tileOf(
+          tester,
+          now[0],
+        ).inflate(8).overlaps(tileOf(tester, now[1]).inflate(8)),
+        isFalse,
+        reason: 'the two playing tiles must not touch',
+      );
+      final live = players.where((player) => !player.disposed).toList();
+      expect(live, hasLength(3));
+      expect(
+        live.where((p) => p.value.isInitialized && !p.value.isPlaying),
+        hasLength(1),
+      );
+      expect(find.byType(VideoPlayer), findsNWidgets(3));
+    });
+
+    testWidgets('scrolling down hands the slots on and lets the clips that '
+        'left go', (tester) async {
+      await pumpVideos(tester, 60);
+      final first = playing().toList();
+      scroll.jumpTo(1600);
+      await tester.pumpAndSettle();
+      for (final player in first) {
+        expect(player.disposed, isTrue);
+      }
+      expect(playing(), hasLength(2));
+      expect(players.where((player) => !player.disposed), hasLength(3));
+    });
+
+    testWidgets('a route over the grid stops its clips, and removing the '
+        'grid leaves no player alive', (tester) async {
+      await pumpVideos(tester, 30);
+      expect(playing(), hasLength(2));
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(MaterialPageRoute<void>(builder: (_) => const Text('over'))),
+      );
+      await tester.pumpAndSettle();
+      expect(playing(), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(players.where((player) => !player.disposed), isEmpty);
     });
   });
 }

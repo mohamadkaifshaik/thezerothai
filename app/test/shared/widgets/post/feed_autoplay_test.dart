@@ -83,6 +83,86 @@ final _gif = common.MediaRef(
   contentType: 'image/gif',
 );
 
+/// A clip tile of the Explore grid's group, keyed by [name]: it loads its
+/// clip through the app's coordinator, as the grid's tiles do.
+class _GridTile extends StatefulWidget {
+  _GridTile(this.name) : super(key: ValueKey('grid-$name'));
+
+  final String name;
+
+  @override
+  State<_GridTile> createState() => _GridTileState();
+}
+
+class _GridTileState extends State<_GridTile>
+    with AutoplayTileState<_GridTile> {
+  VideoPlayerController? _player;
+  bool _active = false;
+
+  @override
+  int get autoplayGroup => kGridAutoplayGroup;
+
+  @override
+  Object? get autoplayKey => widget.name;
+
+  @override
+  AutoplayKind get autoplayKind => AutoplayKind.video;
+
+  @override
+  bool get canAutoplay => autoplaySettingAllows;
+
+  @override
+  bool get canPreload => _player == null;
+
+  @override
+  void preload() {
+    if (_player == null) _load();
+  }
+
+  @override
+  void setAutoplay(bool on) {
+    _active = on;
+    final player = _player;
+    if (!on) {
+      player?.pause();
+    } else if (player == null) {
+      _load();
+    } else if (player.value.isInitialized) {
+      player.play();
+    }
+  }
+
+  @override
+  void release() {
+    final player = _player;
+    _player = null;
+    player?.dispose();
+  }
+
+  Future<void> _load() async {
+    final player = _player = autoplay!.controllerFor(
+      'https://cdn.example/${widget.name}.mp4',
+    );
+    await player.initialize();
+    if (player != _player) return;
+    await player.setLooping(true);
+    await player.setVolume(0);
+    if (_active) await player.play();
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    watchAutoplay(context);
+    return const SizedBox.expand();
+  }
+}
+
 Set<String> _urls(WidgetTester tester) => {
   for (final image in tester.widgetList<CachedNetworkImage>(
     find.byType(CachedNetworkImage),
@@ -572,6 +652,280 @@ void main() {
       await tester.pumpAndSettle();
       expect(_urls(tester), contains(_full));
       expect(players.playing('a'), isTrue);
+    });
+  });
+
+  group('the grid group', () {
+    /// A 400 x 800 list of rows of three 133 dp wide tiles, [rowHeight] tall,
+    /// touching: each name is a grid clip, '' a photo. [after]: more list
+    /// below the rows. [hidden]: the rows sit in a hidden tab. [before]:
+    /// widgets above the rows.
+    Future<void> pumpGrid(
+      WidgetTester tester,
+      List<List<String>> rows, {
+      double rowHeight = 200,
+      double after = 2000,
+      List<Widget> before = const [],
+      bool hidden = false,
+    }) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final usage = await settings(tester);
+      Widget grid = Column(
+        children: [
+          for (final row in rows)
+            SizedBox(
+              height: rowHeight,
+              child: Row(
+                children: [
+                  for (final name in row)
+                    Expanded(
+                      child: name.isEmpty
+                          ? const SizedBox.expand()
+                          : _GridTile(name),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+      if (hidden) grid = TickerMode(enabled: false, child: grid);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FeedAutoplayScope(
+            createController: players.create,
+            child: BlocProvider<DataUsageCubit>.value(
+              value: usage,
+              child: Scaffold(
+                body: ListView(
+                  controller: scroll,
+                  scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+                  children: [
+                    ...before,
+                    grid,
+                    SizedBox(height: after),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Rect rectOf(WidgetTester tester, String name) =>
+        tester.getRect(find.byKey(ValueKey('grid-$name')));
+
+    bool neighbours(WidgetTester tester, String a, String b) =>
+        rectOf(tester, a).inflate(8).overlaps(rectOf(tester, b).inflate(8));
+
+    Set<String> playingOf(Iterable<String> names) => {
+      for (final name in names)
+        if (players.playing(name)) name,
+    };
+
+    /// The clips loaded and not playing.
+    Set<String> aheadOf(Iterable<String> names) => {
+      for (final name in names)
+        if (players.of(name) case final player?
+            when !player.disposed &&
+                player.value.isInitialized &&
+                !player.value.isPlaying)
+          name,
+    };
+
+    // Five rows of three clips: four rows on screen, the fifth just below.
+    final five = [
+      for (var r = 0; r < 5; r++) [for (var c = 0; c < 3; c++) 'v$r$c'],
+    ];
+    final names = five.expand((row) => row).toList();
+
+    testWidgets('two clips play, never two neighbours, diagonals included, '
+        'and one more loads ahead away from them', (tester) async {
+      await pumpGrid(tester, five);
+      final playing = playingOf(names);
+      expect(playing, hasLength(2));
+      final [a, b] = playing.toList();
+      expect(neighbours(tester, a, b), isFalse);
+      for (final name in playing) {
+        expect(players.of(name)!.value.volume, 0);
+        expect(players.of(name)!.value.isLooping, isTrue);
+      }
+      // Two playing and one loading: three players in all.
+      expect(players.all, hasLength(3));
+      final ahead = aheadOf(names);
+      expect(ahead, hasLength(1));
+      // It touches neither playing clip when some clip does not.
+      bool apart(String name) =>
+          !playing.contains(name) &&
+          playing.every((other) => !neighbours(tester, name, other));
+      if (names.any(apart)) expect(apart(ahead.single), isTrue);
+    });
+
+    testWidgets('the same posts pick the same clips', (tester) async {
+      await pumpGrid(tester, five);
+      final first = playingOf(names);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      players.all.clear();
+      await pumpGrid(tester, five);
+      expect(playingOf(names), first);
+    });
+
+    testWidgets('with only neighbours to choose from, one clip plays', (
+      tester,
+    ) async {
+      // A 2 x 2 block: every two of them touch, across a corner too.
+      await pumpGrid(tester, [
+        ['a', 'b', ''],
+        ['c', 'd', ''],
+      ]);
+      expect(playingOf(['a', 'b', 'c', 'd']), hasLength(1));
+    });
+
+    testWidgets('clips that play keep playing across small scrolls', (
+      tester,
+    ) async {
+      await pumpGrid(tester, five);
+      final playing = playingOf(names);
+      for (final offset in [20.0, 40.0, 60.0, 30.0, 0.0]) {
+        scroll.jumpTo(offset);
+        await tester.pumpAndSettle();
+        expect(playingOf(names), playing, reason: 'at $offset');
+      }
+      for (final name in playing) {
+        expect(players.made(name), hasLength(1));
+      }
+    });
+
+    testWidgets('a clip that scrolls away hands its slot to one that does '
+        'not touch the other', (tester) async {
+      // a top-left; b and n touch (across a corner); c far below.
+      await pumpGrid(tester, [
+        ['a', '', ''],
+        ['', '', ''],
+        ['', '', 'b'],
+        ['', 'n', ''],
+        ['', '', ''],
+        ['c', '', ''],
+      ]);
+      final first = playingOf(['a', 'b', 'n', 'c']);
+      expect(first, hasLength(2));
+      expect(first, contains('a'));
+      final kept = first.firstWhere((name) => name != 'a');
+
+      scroll.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(players.of('a')!.disposed, isTrue);
+      expect(playingOf(['a', 'b', 'n', 'c']), {kept, 'c'});
+      // c loaded ahead (the one clip apart from both), so it was not loaded
+      // again.
+      expect(players.made('c'), hasLength(1));
+    });
+
+    testWidgets('a fast swipe starts no grid clip; they start once the '
+        'finger holds still', (tester) async {
+      await pumpGrid(tester, [
+        ['a', '', ''],
+        ['', '', ''],
+        ['', '', 'b'],
+        ['', '', ''],
+        ['', '', ''],
+        ['c', '', ''],
+        ['', '', ''],
+        ['', '', 'd'],
+      ]);
+      expect(playingOf(['a', 'b']), {'a', 'b'});
+      final drag = await tester.startGesture(const Offset(200, 700));
+      for (var i = 0; i < 5; i++) {
+        await drag.moveBy(const Offset(0, -200));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(playingOf(['a', 'b', 'c', 'd']), isEmpty);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(playingOf(['c', 'd']), {'c', 'd'});
+      await drag.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the next clip within a screen below loads, and is dropped '
+        'out of reach', (tester) async {
+      // c starts at 1800: over a screen under the 800 dp screen.
+      await pumpGrid(tester, [
+        ['a', '', ''],
+        ['', '', ''],
+        ['', '', 'b'],
+        for (var i = 0; i < 6; i++) ['', '', ''],
+        ['', 'c', ''],
+      ]);
+      expect(players.of('c'), isNull);
+      scroll.jumpTo(300);
+      await tester.pumpAndSettle();
+      final c = players.of('c')!;
+      expect(c.value.isInitialized, isTrue);
+      expect(c.value.isPlaying, isFalse);
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(c.disposed, isTrue);
+    });
+
+    testWidgets('grid clips do not take the feed clip slot', (tester) async {
+      await pumpGrid(
+        tester,
+        [
+          ['a', '', 'b'],
+        ],
+        before: [
+          PostMedia(postId: 'p0', media: [_video('x')]),
+        ],
+      );
+      expect(playingOf(['x', 'a', 'b']), {'x', 'a', 'b'});
+    });
+
+    testWidgets('the feed still plays one clip at a time beside a hidden '
+        'grid', (tester) async {
+      await pumpGrid(
+        tester,
+        [
+          ['a', '', 'b'],
+        ],
+        hidden: true,
+        before: [
+          PostMedia(postId: 'p0', media: [_video('x')]),
+          PostMedia(postId: 'p1', media: [_video('y')]),
+        ],
+      );
+      expect(playingOf(['x', 'y']), {'x'});
+      expect(players.of('a'), isNull);
+      expect(players.of('b'), isNull);
+    });
+
+    testWidgets('the mini-player stops grid clips', (tester) async {
+      await pumpGrid(tester, [
+        ['a', '', 'b'],
+      ]);
+      expect(playingOf(['a', 'b']), {'a', 'b'});
+      final autoplay = FeedAutoplayScope.maybeOf(
+        tester.element(find.byType(_GridTile).first),
+      )!;
+      autoplay.suspended = true;
+      await tester.pumpAndSettle();
+      expect(playingOf(['a', 'b']), isEmpty);
+      autoplay.suspended = false;
+      await tester.pumpAndSettle();
+      expect(playingOf(['a', 'b']), {'a', 'b'});
+    });
+
+    testWidgets('leaving the screen lets every grid player go', (tester) async {
+      await pumpGrid(tester, five);
+      expect(players.all, isNotEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(players.all.where((player) => !player.disposed), isEmpty);
     });
   });
 

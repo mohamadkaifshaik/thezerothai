@@ -2,10 +2,15 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/widgets/post/autoplay_video_layer.dart';
+import '../../../../shared/widgets/post/feed_autoplay.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
+import '../../../../shared/widgets/post/post_video.dart'
+    show initializeVideoOnce;
 import '../../../../shared/widgets/post/post_views_stat.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../media/domain/video_edit.dart';
@@ -27,10 +32,13 @@ bool exploreEntryIsSensitive(ExploreFeedEntry entry) =>
 ///
 /// Bottom-left it shows the view count ([shownViewCount]: nothing while views
 /// are hidden) on a soft scrim, so white stays readable on a bright picture.
-/// Without a count a video shows a play glyph; a GIF always shows its badge
-/// (bottom-right, opposite the count). A sensitive
-/// video is a placeholder; its picture is never fetched.
-class ExploreFeedTile extends StatelessWidget {
+/// A GIF always shows its badge (bottom-right, opposite the count). A video
+/// never shows a play glyph: in the app's [FeedAutoplay] grid group it plays
+/// muted and looped when picked (two at a time, never side by side), its
+/// first frame fading in over the thumbnail, and loads ahead when it is the
+/// next; otherwise it is its still. A sensitive video is a placeholder: its
+/// picture and its clip are never fetched.
+class ExploreFeedTile extends StatefulWidget {
   const ExploreFeedTile({
     super.key,
     required this.entry,
@@ -43,14 +51,139 @@ class ExploreFeedTile extends StatelessWidget {
   final VoidCallback onLongPress;
 
   @override
+  State<ExploreFeedTile> createState() => _ExploreFeedTileState();
+}
+
+class _ExploreFeedTileState extends State<ExploreFeedTile>
+    with AutoplayTileState<ExploreFeedTile> {
+  /// The clip autoplay loaded (playing, paused or loading ahead).
+  VideoPlayerController? _player;
+
+  /// Autoplay wants the clip playing.
+  bool _active = false;
+
+  /// The clip could not load: the tile stays its still.
+  bool _failed = false;
+
+  bool get _video => widget.entry.tile.kind == ExploreMediaKind.video;
+
+  String get _url => widget.entry.tile.media.url;
+
+  @override
+  bool get joinsAutoplay => _video && !exploreEntryIsSensitive(widget.entry);
+
+  @override
+  int get autoplayGroup => kGridAutoplayGroup;
+
+  @override
+  Object? get autoplayKey => widget.entry.tile.postId;
+
+  @override
+  AutoplayKind get autoplayKind => AutoplayKind.video;
+
+  @override
+  bool get canAutoplay =>
+      autoplaySettingAllows &&
+      _video &&
+      _url.isNotEmpty &&
+      !exploreEntryIsSensitive(widget.entry) &&
+      !_failed;
+
+  @override
+  bool get canPreload => _player == null && canAutoplay;
+
+  @override
+  void preload() {
+    if (canPreload) _load();
+  }
+
+  @override
+  void setAutoplay(bool on) {
+    _active = on;
+    final player = _player;
+    if (!on) {
+      if (player != null && player.value.isPlaying) player.pause();
+      return;
+    }
+    if (player == null) {
+      if (canAutoplay) _load();
+    } else if (player.value.isInitialized && !player.value.isPlaying) {
+      player.setVolume(_muted ? 0 : 1);
+      player.play();
+    }
+  }
+
+  @override
+  void release() {
+    final player = _player;
+    if (player == null) return;
+    _active = false;
+    setState(() => _player = null);
+    player.dispose();
+  }
+
+  bool get _muted => autoplay?.muted.value ?? true;
+
+  /// Loads the clip muted and looped, and plays it if autoplay still wants
+  /// it by then.
+  Future<void> _load() async {
+    final coordinator = autoplay;
+    if (coordinator == null) return;
+    final player = coordinator.controllerFor(_url);
+    setState(() => _player = player);
+    try {
+      await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
+      if (!mounted || player != _player) return;
+      await player.setLooping(true);
+      if (!mounted || player != _player) return;
+      await player.setVolume(_muted ? 0 : 1);
+      if (!mounted || player != _player) return;
+      if (_active) await player.play();
+    } catch (_) {
+      if (!mounted || player != _player) return;
+      setState(() {
+        _failed = true;
+        _player = null;
+      });
+      autoplayChanged();
+      await player.dispose();
+    }
+  }
+
+  @override
+  void didUpdateWidget(ExploreFeedTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.tile.media.url != _url ||
+        oldWidget.entry.tile.media.videoLabels !=
+            widget.entry.tile.media.videoLabels) {
+      final player = _player;
+      _player = null;
+      _active = false;
+      _failed = false;
+      player?.dispose();
+      autoplayChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    _player = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Photos, GIFs and sensitive videos never autoplay here.
+    if (joinsAutoplay) watchAutoplay(context);
+    final entry = widget.entry;
     final colors = Theme.of(context).colorScheme;
     final media = entry.tile.media;
-    final video = entry.tile.kind == ExploreMediaKind.video;
+    final video = _video;
     final gif = media.contentType == kGifContentType;
     final sensitive = exploreEntryIsSensitive(entry);
     final count = shownViewCount(context, entry.post.post);
-    final image = sensitive
+    final Widget image = sensitive
         ? const Center(child: Icon(Icons.visibility_off_outlined))
         : LayoutBuilder(
             builder: (context, constraints) {
@@ -77,32 +210,23 @@ class ExploreFeedTile extends StatelessWidget {
               );
             },
           );
+    final picture = video && !sensitive
+        ? AutoplayVideoLayer(player: _player, poster: image)
+        : image;
     return Semantics(
       container: true,
       button: true,
       label: _label(video),
       excludeSemantics: true,
-      onTap: onOpen,
-      onLongPress: onLongPress,
+      onTap: widget.onOpen,
+      onLongPress: widget.onLongPress,
       child: ColoredBox(
         color: colors.surfaceContainerHigh,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            image,
+            picture,
             if (count != null) _CountOverlay(count: count),
-            // The play glyph stands in for a count; the GIF mark does not.
-            if (video && count == null)
-              const Center(
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppPalette.photoScrim,
-                  child: Icon(
-                    Icons.play_arrow,
-                    color: AppColors.onPhotoBackground,
-                  ),
-                ),
-              ),
             if (gif)
               const PositionedDirectional(
                 bottom: AppSpacing.xs,
@@ -118,9 +242,9 @@ class ExploreFeedTile extends StatelessWidget {
                   enableFeedback: false,
                   onTap: () {
                     unawaited(Feedback.forTap(context));
-                    onOpen();
+                    widget.onOpen();
                   },
-                  onLongPress: onLongPress,
+                  onLongPress: widget.onLongPress,
                 ),
               ),
             ),
@@ -134,7 +258,7 @@ class ExploreFeedTile extends StatelessWidget {
   /// no "by" clause.
   String _label(bool video) {
     final kind = video ? 'Open video' : 'Open image';
-    final author = entry.post.post.author;
+    final author = widget.entry.post.post.author;
     final display = author.displayName.trim();
     final name = display.isNotEmpty ? display : author.handle.trim();
     return name.isEmpty ? kind : '$kind by $name';
