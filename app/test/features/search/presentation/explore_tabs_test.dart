@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/widgets/explore_retap_signal.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
@@ -54,6 +55,7 @@ void main() {
   late FakeBeaconsServer beacons;
   late FakeExploreFeedRepository feed;
   late _MockOnboarding onboarding;
+  late ExploreRetapSignal retap;
 
   setUp(() {
     suggestions = FakeSuggestionsRepository([
@@ -63,9 +65,13 @@ void main() {
     beacons = FakeBeaconsServer();
     feed = FakeExploreFeedRepository();
     onboarding = _MockOnboarding();
+    retap = ExploreRetapSignal();
   });
 
-  tearDown(() => cubit.close());
+  tearDown(() {
+    retap.dispose();
+    return cubit.close();
+  });
 
   Future<void> open(
     WidgetTester tester, {
@@ -94,6 +100,7 @@ void main() {
           RepositoryProvider<RecentSearchesStore>.value(
             value: FakeRecentSearchesStore(),
           ),
+          RepositoryProvider<ExploreRetapSignal>.value(value: retap),
           if (withFeed)
             RepositoryProvider<ExploreFeedRepository>.value(value: feed),
         ],
@@ -153,6 +160,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(feed.calls, 2);
     expect(feed.tokens.last, isNull);
+  });
+
+  testWidgets('tapping Explore again refreshes the feed from the top', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.pumpAndSettle();
+    expect(feed.calls, 1);
+    retap.retap();
+    await tester.pumpAndSettle();
+    expect(feed.calls, 2);
+    expect(feed.tokens.last, isNull);
+  });
+
+  testWidgets('tapping Explore again does nothing while For you is open', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('For you'));
+    await tester.pumpAndSettle();
+    expect(feed.calls, 1);
+    retap.retap();
+    await tester.pumpAndSettle();
+    expect(feed.calls, 1);
   });
 
   testWidgets('initialTab For you opens For you and fetches no feed', (

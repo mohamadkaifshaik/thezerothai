@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_top_bar.dart';
+import '../../../core/widgets/explore_retap_signal.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/nested_refresh.dart';
 import '../../beacons/data/beacons_repository.dart';
@@ -308,7 +309,12 @@ class _ExploreScreenState extends State<ExploreScreen>
               slivers: [
                 if (feed != null)
                   // The viewer opens from here (a later change).
-                  ExploreFeedBody(cubit: feed, onOpenEntry: (_) {})
+                  ExploreFeedBody(
+                    cubit: feed,
+                    onOpenEntry: (_) {},
+                    active: pageTab == tab,
+                    retapSignal: context.read<ExploreRetapSignal?>(),
+                  )
                 else
                   const SliverToBoxAdapter(child: SizedBox.shrink()),
                 const ShellBottomInsetSliver(),

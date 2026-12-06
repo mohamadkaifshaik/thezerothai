@@ -1,15 +1,41 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/explore_retap_signal.dart';
+import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../bloc/explore_feed_cubit.dart';
+import '../bloc/explore_feed_state.dart';
+import '../bloc/trending_paged_cubit.dart';
+import 'explore_feed_tile.dart';
+import 'trending_media_section.dart' show ExploreMediaGridSkeleton;
+import 'trending_section_views.dart';
 
-/// The Explore tab's grid of the composed feed, as a sliver.
+/// Columns of the Explore grid.
+const kExploreGridColumns = 3;
+
+/// The gap between tiles, in dp.
+const double kExploreGridGap = 2;
+
+/// Building one of this many last tiles asks for the next page.
+const kExploreGridLoadMoreAhead = 6;
+
+/// The Explore tab's grid of the composed feed, as a sliver: edge to edge,
+/// three columns of 3:4 tiles, with the loading, empty, failed and paging
+/// states under it. The feed is started by its owner (the Explore screen).
 ///
-/// A placeholder for now: it renders nothing until the grid lands.
-class ExploreFeedBody extends StatelessWidget {
+/// A re-tap of Explore ([retapSignal]) scrolls the grid to the top, or
+/// refreshes the feed when it is there already; only while [active] (this tab
+/// is the one shown).
+class ExploreFeedBody extends StatefulWidget {
   const ExploreFeedBody({
     super.key,
     required this.cubit,
     required this.onOpenEntry,
+    this.active = true,
+    this.retapSignal,
   });
 
   /// The feed, owned by the Explore screen (started when the tab is shown).
@@ -18,7 +44,162 @@ class ExploreFeedBody extends StatelessWidget {
   /// Opens the entry at this index of the feed's entries.
   final void Function(int index) onOpenEntry;
 
+  /// Whether this tab is the one on screen.
+  final bool active;
+
+  /// Fires when the viewer taps Explore while Explore is open.
+  final ExploreRetapSignal? retapSignal;
+
   @override
-  Widget build(BuildContext context) =>
-      const SliverToBoxAdapter(child: SizedBox.shrink());
+  State<ExploreFeedBody> createState() => _ExploreFeedBodyState();
+}
+
+class _ExploreFeedBodyState extends State<ExploreFeedBody> {
+  bool _loadMoreScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.retapSignal?.addListener(_onRetap);
+  }
+
+  @override
+  void didUpdateWidget(ExploreFeedBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.retapSignal != widget.retapSignal) {
+      oldWidget.retapSignal?.removeListener(_onRetap);
+      widget.retapSignal?.addListener(_onRetap);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.retapSignal?.removeListener(_onRetap);
+    super.dispose();
+  }
+
+  /// Explore tapped again: to the top (a jump with reduced motion), or, when
+  /// already there, a refresh.
+  void _onRetap() {
+    if (!mounted || !widget.active) return;
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != null && position.pixels > 1) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        position.jumpTo(0);
+      } else {
+        unawaited(
+          position.animateTo(
+            0,
+            duration: AppMotion.expoOutShort,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+      return;
+    }
+    unawaited(widget.cubit.refresh());
+  }
+
+  /// Asks for the next page after this frame (a build must not emit), once
+  /// however many tiles near the end build in it. The cubit ignores it while
+  /// busy, stalled or failed.
+  void _loadMoreSoon() {
+    if (_loadMoreScheduled) return;
+    _loadMoreScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadMoreScheduled = false;
+      if (mounted) unawaited(widget.cubit.loadMore());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = widget.cubit;
+    return BlocBuilder<ExploreFeedCubit, ExploreFeedState>(
+      bloc: cubit,
+      builder: (context, state) {
+        Widget one(Widget child) => SliverToBoxAdapter(child: child);
+        switch (state.status) {
+          case PagedStatus.initial:
+          case PagedStatus.loading:
+            return one(const ExploreMediaGridSkeleton());
+          case PagedStatus.unavailable:
+            return one(const SizedBox.shrink());
+          case PagedStatus.failed:
+            return one(
+              TrendingFailureView(error: state.error, onRetry: cubit.retry),
+            );
+          case PagedStatus.ready:
+            break;
+        }
+        if (state.entries.isEmpty) return one(_empty(state));
+        final entries = state.entries;
+        return SliverMainAxisGroup(
+          slivers: [
+            if (state.notice != null)
+              one(
+                AppNoticeBanner(
+                  message: "Couldn't refresh. Showing the last photos.",
+                  onRetry: cubit.refresh,
+                ),
+              ),
+            SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: kExploreGridColumns,
+                mainAxisSpacing: kExploreGridGap,
+                crossAxisSpacing: kExploreGridGap,
+                childAspectRatio: 3 / 4,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (context, i) {
+                if (i >= entries.length - kExploreGridLoadMoreAhead) {
+                  _loadMoreSoon();
+                }
+                final entry = entries[i];
+                return ExploreFeedTile(
+                  key: ValueKey('explore-feed-${entry.tile.postId}'),
+                  entry: entry,
+                  onOpen: () => widget.onOpenEntry(i),
+                  // The preview and its menu come later.
+                  onLongPress: () {},
+                );
+              },
+            ),
+            one(_footer(state)),
+          ],
+        );
+      },
+    );
+  }
+
+  /// A feed with no tiles: stalled on empty pages, a failed page, a page still
+  /// to come, or really nothing.
+  Widget _empty(ExploreFeedState state) {
+    if (state.stalled) {
+      return TrendingStalledView(
+        noun: 'photos',
+        onLoadMore: widget.cubit.continueAfterStall,
+      );
+    }
+    if (state.pagingFailed) return _footer(state);
+    if (state.hasMore) return const ExploreMediaGridSkeleton();
+    return TrendingEmptyView(
+      icon: Icons.photo_library_outlined,
+      noun: 'photos',
+      emptySubtitle: 'Photos people post show up here.',
+      tag: null,
+      onClearFilter: () {},
+    );
+  }
+
+  Widget _footer(ExploreFeedState state) => TrendingFooter(
+    loadingMore: state.loadingMore,
+    pagingFailed: state.pagingFailed,
+    stalled: state.stalled,
+    failedText: "More photos couldn't be loaded.",
+    failedLabel: 'Retry',
+    stalledLabel: 'Show more photos',
+    onRetry: widget.cubit.retryMore,
+    onLoadMore: widget.cubit.continueAfterStall,
+  );
 }

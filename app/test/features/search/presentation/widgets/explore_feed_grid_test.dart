@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:dzeroth/core/widgets/explore_retap_signal.dart';
+import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/search/presentation/widgets/trending_media_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/trending_section_views.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../support/explore_feed_fixtures.dart';
+import '../../../../support/fake_explore_feed_repository.dart';
+import '../../../../support/theme_harness.dart';
+
+void main() {
+  late FakeExploreFeedRepository repo;
+  late ExploreFeedCubit cubit;
+  late ScrollController scroll;
+  late ExploreRetapSignal retap;
+  late List<int> opened;
+
+  setUp(() {
+    repo = FakeExploreFeedRepository();
+    cubit = ExploreFeedCubit(repository: repo);
+    scroll = ScrollController();
+    retap = ExploreRetapSignal();
+    opened = [];
+  });
+
+  tearDown(() async {
+    await cubit.close();
+    scroll.dispose();
+    retap.dispose();
+  });
+
+  Future<void> pumpGrid(
+    WidgetTester tester, {
+    Size size = const Size(360, 800),
+    bool active = true,
+    bool disableAnimations = false,
+  }) async {
+    await pumpThemed(
+      tester,
+      CustomScrollView(
+        controller: scroll,
+        slivers: [
+          ExploreFeedBody(
+            cubit: cubit,
+            onOpenEntry: opened.add,
+            active: active,
+            retapSignal: retap,
+          ),
+        ],
+      ),
+      size: size,
+      useScaffold: false,
+      disableAnimations: disableAnimations,
+    );
+  }
+
+  Finder tiles() => find.byType(ExploreFeedTile);
+
+  /// The first page holds [count] posts; [token] is the next page's token.
+  void firstPage(int count, {String? token}) {
+    repo.pages[null] = ExploreFeedPage(
+      items: exploreFeedItems(count),
+      nextPageToken: token,
+    );
+  }
+
+  group('states', () {
+    testWidgets('shows the skeleton while the first page loads', (
+      tester,
+    ) async {
+      final gate = Completer<ExploreFeedPage>();
+      repo.handler = (_) => gate.future;
+      await pumpGrid(tester);
+      unawaited(cubit.start());
+      await tester.pump();
+      expect(find.byType(ExploreMediaGridSkeleton), findsOneWidget);
+      expect(tiles(), findsNothing);
+      gate.complete(const ExploreFeedPage());
+      await tester.pumpAndSettle();
+      expect(find.byType(ExploreMediaGridSkeleton), findsNothing);
+    });
+
+    testWidgets('unavailable renders nothing', (tester) async {
+      repo.error = const SearchUnavailableException();
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(tiles(), findsNothing);
+      expect(find.byType(ExploreMediaGridSkeleton), findsNothing);
+      expect(find.byType(TrendingFailureView), findsNothing);
+      expect(find.byType(TrendingEmptyView), findsNothing);
+    });
+
+    testWidgets('a failed first page shows Retry, which asks again', (
+      tester,
+    ) async {
+      repo.errorOnCall[0] = Exception('boom');
+      firstPage(3);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendingFailureView), findsOneWidget);
+      expect(tiles(), findsNothing);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, 2);
+      expect(find.byType(TrendingFailureView), findsNothing);
+      expect(tiles(), findsNWidgets(3));
+    });
+
+    testWidgets('a ready, empty feed shows the empty view', (tester) async {
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(find.byType(TrendingEmptyView), findsOneWidget);
+      expect(find.text('No photos yet'), findsOneWidget);
+      expect(tiles(), findsNothing);
+    });
+
+    testWidgets(
+      'a failed later page shows the footer, whose Retry asks again',
+      (tester) async {
+        firstPage(12, token: 't2');
+        repo.errorOnCall[1] = Exception('boom');
+        await pumpGrid(tester);
+        await cubit.start();
+        await tester.pumpAndSettle();
+        expect(find.byType(TrendingFooter), findsOneWidget);
+        expect(find.text("More photos couldn't be loaded."), findsOneWidget);
+        expect(tiles(), findsNWidgets(12));
+        final before = repo.calls;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(repo.calls, before + 1);
+        expect(find.text("More photos couldn't be loaded."), findsNothing);
+      },
+    );
+  });
+
+  group('layout', () {
+    testWidgets('12 entries sit in 3 columns, 2 dp apart, edge to edge', (
+      tester,
+    ) async {
+      firstPage(12);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(tiles(), findsNWidgets(12));
+      final rects = [
+        for (var i = 0; i < 12; i++) tester.getRect(tiles().at(i)),
+      ];
+      final width = (360 - 2 * 2) / 3;
+      expect(rects[0].left, 0);
+      expect(rects[2].right, closeTo(360, 0.01));
+      for (final r in rects) {
+        expect(r.width, closeTo(width, 0.01));
+        expect(r.width / r.height, closeTo(3 / 4, 0.001));
+      }
+      // The columns, then the rows.
+      expect(rects[1].left - rects[0].right, closeTo(2, 0.01));
+      expect(rects[2].left - rects[1].right, closeTo(2, 0.01));
+      expect(rects[3].left, rects[0].left);
+      expect(rects[3].top - rects[0].bottom, closeTo(2, 0.01));
+      expect(rects[1].top, rects[0].top);
+      expect(rects[11].top - rects[8].bottom, closeTo(2, 0.01));
+    });
+
+    testWidgets('tapping a tile opens its index in the feed', (tester) async {
+      firstPage(12);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      await tester.tap(tiles().at(4));
+      expect(opened, [4]);
+    });
+
+    testWidgets('a long press does nothing yet', (tester) async {
+      firstPage(12);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      await tester.longPress(tiles().at(1));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('paging', () {
+    testWidgets('reaching the last 6 items asks for more, once', (
+      tester,
+    ) async {
+      firstPage(30, token: 't2');
+      repo.pages['t2'] = ExploreFeedPage(items: exploreFeedItems(12, from: 31));
+      await pumpGrid(tester, size: const Size(360, 400));
+      await cubit.start();
+      await tester.pumpAndSettle();
+      // Far from the end: nothing asked beyond the first page.
+      expect(repo.calls, 1);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      expect(repo.tokens, [null, 't2']);
+      expect(cubit.state.entries.length, 42);
+    });
+
+    testWidgets('a short list asks for more by itself', (tester) async {
+      firstPage(4, token: 't2');
+      repo.pages['t2'] = ExploreFeedPage(items: exploreFeedItems(4, from: 5));
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(repo.tokens, [null, 't2']);
+    });
+  });
+
+  group('re-tapping Explore', () {
+    testWidgets('scrolled down, it animates back to the top', (tester) async {
+      firstPage(60);
+      await pumpGrid(tester, size: const Size(360, 400));
+      await cubit.start();
+      await tester.pumpAndSettle();
+      scroll.jumpTo(900);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 900);
+      retap.retap();
+      await tester.pump();
+      // Animating, not jumping.
+      expect(scroll.offset, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0);
+      expect(repo.calls, 1);
+    });
+
+    testWidgets('with reduced motion it jumps to the top', (tester) async {
+      firstPage(60);
+      await pumpGrid(
+        tester,
+        size: const Size(360, 400),
+        disableAnimations: true,
+      );
+      await cubit.start();
+      await tester.pumpAndSettle();
+      scroll.jumpTo(900);
+      await tester.pumpAndSettle();
+      retap.retap();
+      await tester.pump();
+      expect(scroll.offset, 0);
+      expect(repo.calls, 1);
+    });
+
+    testWidgets('already at the top, it refreshes the feed', (tester) async {
+      firstPage(12);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      expect(repo.calls, 1);
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(repo.calls, 2);
+      expect(repo.tokens.last, isNull);
+    });
+
+    testWidgets('an inactive grid ignores it', (tester) async {
+      firstPage(60);
+      await pumpGrid(tester, size: const Size(360, 400), active: false);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      scroll.jumpTo(900);
+      await tester.pumpAndSettle();
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 900);
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(repo.calls, 1);
+    });
+
+    testWidgets('it stops listening once removed', (tester) async {
+      firstPage(12);
+      await pumpGrid(tester);
+      await cubit.start();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      retap.retap();
+      await tester.pumpAndSettle();
+      expect(repo.calls, 1);
+    });
+  });
+}
