@@ -8,6 +8,7 @@ import 'package:dzeroth/features/search/presentation/bloc/explore_feed_state.dar
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/shared/widgets/post/gif_badge.dart';
 import 'package:dzeroth/shared/widgets/post/post_views_stat.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -266,6 +267,35 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets(
+      'a tap keeps its click, a long press adds no haptic of its own',
+      (tester) async {
+        final calls = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method.startsWith('SystemSound') ||
+                call.method.startsWith('HapticFeedback')) {
+              calls.add(call.method);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await pumpTile(tester, exploreEntryOf(exploreMediaPost(1)));
+        await tester.tap(find.byKey(tileKey));
+        expect(calls, ['SystemSound.play']);
+        calls.clear();
+        await tester.longPress(find.byKey(tileKey));
+        expect(calls, isEmpty);
+      },
+    );
+
     testWidgets('it is a button; a tap opens, a long press long-presses', (
       tester,
     ) async {
@@ -284,6 +314,7 @@ void main() {
           label: 'Open image by Ada',
           isButton: true,
           hasTapAction: true,
+          hasLongPressAction: true,
         ),
       );
       await tester.tap(find.byKey(tileKey));

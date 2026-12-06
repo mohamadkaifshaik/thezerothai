@@ -180,17 +180,6 @@ void main() {
       await tester.tap(tiles().at(4));
       expect(opened, [4]);
     });
-
-    testWidgets('a long press does nothing yet', (tester) async {
-      firstPage(12);
-      await pumpGrid(tester);
-      await cubit.start();
-      await tester.pumpAndSettle();
-      await tester.longPress(tiles().at(1));
-      await tester.pumpAndSettle();
-      expect(opened, isEmpty);
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('paging', () {

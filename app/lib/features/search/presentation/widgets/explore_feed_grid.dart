@@ -9,6 +9,7 @@ import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../bloc/explore_feed_cubit.dart';
 import '../bloc/explore_feed_state.dart';
 import '../bloc/trending_paged_cubit.dart';
+import 'explore_feed_preview.dart';
 import 'explore_feed_tile.dart';
 import 'trending_media_section.dart' show ExploreMediaGridSkeleton;
 import 'trending_section_views.dart';
@@ -177,8 +178,9 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
                   key: ValueKey('explore-feed-${entry.tile.postId}'),
                   entry: entry,
                   onOpen: () => widget.onOpenEntry(i),
-                  // The preview and its menu come later.
-                  onLongPress: () {},
+                  onLongPress: () => unawaited(
+                    showExploreFeedPreview(context, entry: entry, cubit: cubit),
+                  ),
                 );
               },
             ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +14,12 @@ import '../bloc/explore_feed_state.dart';
 
 /// The share of a tile's height the count's scrim covers, from the bottom.
 const kExploreTileScrimShare = 0.4;
+
+/// Whether the picture of [entry] carries a content warning (a labelled
+/// video): the tile and the long-press preview show a placeholder for it and
+/// never fetch its picture.
+bool exploreEntryIsSensitive(ExploreFeedEntry entry) =>
+    VideoLabel.warnings(entry.tile.media.videoLabels).isNotEmpty;
 
 /// One tile of the Explore grid: the post's thumbnail, square-cornered, as a
 /// button named for its author that calls [onOpen] (and [onLongPress] on a
@@ -40,7 +48,7 @@ class ExploreFeedTile extends StatelessWidget {
     final media = entry.tile.media;
     final video = entry.tile.kind == ExploreMediaKind.video;
     final gif = media.contentType == kGifContentType;
-    final sensitive = VideoLabel.warnings(media.videoLabels).isNotEmpty;
+    final sensitive = exploreEntryIsSensitive(entry);
     final count = shownViewCount(context, entry.post.post);
     final image = sensitive
         ? const Center(child: Icon(Icons.visibility_off_outlined))
@@ -75,6 +83,7 @@ class ExploreFeedTile extends StatelessWidget {
       label: _label(video),
       excludeSemantics: true,
       onTap: onOpen,
+      onLongPress: onLongPress,
       child: ColoredBox(
         color: colors.surfaceContainerHigh,
         child: Stack(
@@ -103,7 +112,16 @@ class ExploreFeedTile extends StatelessWidget {
             Positioned.fill(
               child: Material(
                 type: MaterialType.transparency,
-                child: InkWell(onTap: onOpen, onLongPress: onLongPress),
+                // A long press has its own single tick (the preview's); the
+                // ink's would add a second, stronger one on Android.
+                child: InkWell(
+                  enableFeedback: false,
+                  onTap: () {
+                    unawaited(Feedback.forTap(context));
+                    onOpen();
+                  },
+                  onLongPress: onLongPress,
+                ),
               ),
             ),
           ],
