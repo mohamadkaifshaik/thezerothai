@@ -28,4 +28,8 @@ abstract interface class ExploreFeedRepository {
   /// The first page, or the one after [pageToken] (a previous page's
   /// [ExploreFeedPage.nextPageToken]).
   Future<ExploreFeedPage> load({String? pageToken, int pageSize = 24});
+
+  /// Sign-out or a switch of account: forgets what the previous account's
+  /// feed held (a server-composed feed holds nothing and does nothing).
+  void clearSession();
 }

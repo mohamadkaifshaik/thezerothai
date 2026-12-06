@@ -699,6 +699,13 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ..register('likes', widget.likesRepository.clearSession, idBearing: true)
       ..register('posts', () => widget.postsRepository.clearSession())
       ..register('search', () => widget.searchRepository?.clearSession())
+      // The Explore grid's served posts, its viral pool (posts of other
+      // users) and the sources switched off for the previous account.
+      ..register(
+        'explore feed',
+        () => widget.exploreFeedRepository?.clearSession(),
+        idBearing: true,
+      )
       ..register('home tabs', () => widget.homeTabsRepository?.clearSession())
       ..register(
         'lists',

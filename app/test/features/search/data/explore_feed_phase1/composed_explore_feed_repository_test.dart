@@ -3,6 +3,7 @@ import 'package:dzeroth/features/search/data/explore_feed_phase1/explore_feed_cu
 import 'package:dzeroth/features/search/data/explore_feed_phase1/following_media_source.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/search_feature_flags.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -11,18 +12,20 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/fake_search_repository.dart';
 
 /// A tile-able post (a thumbnailed image); [likes] ranks it in the viral pool.
-pb.PostView _post(String id, {int likes = 0}) => pb.PostView(
-  post: pb.Post(
-    postId: id,
-    likeCount: Int64(likes),
-    media: [
-      common.MediaRef(
-        url: 'https://m.test/$id.webp',
-        thumbUrl: 'https://m.test/$id-t.webp',
+pb.PostView _post(String id, {int likes = 0, String author = 'someone'}) =>
+    pb.PostView(
+      post: pb.Post(
+        postId: id,
+        author: common.AuthorSnapshot(userId: author),
+        likeCount: Int64(likes),
+        media: [
+          common.MediaRef(
+            url: 'https://m.test/$id.webp',
+            thumbUrl: 'https://m.test/$id-t.webp',
+          ),
+        ],
       ),
-    ],
-  ),
-);
+    );
 
 SearchPostsPage _page(List<String> ids, {String? next}) => SearchPostsPage(
   posts: [for (final id in ids) _post(id)],
@@ -59,11 +62,19 @@ void main() {
   late FakeSearchRepository search;
   late _FakeFollowing following;
   late ComposedExploreFeedRepository repo;
+  late Set<String> flags;
+  String? me;
 
-  ComposedExploreFeedRepository newRepo() =>
-      ComposedExploreFeedRepository(search: search, following: following);
+  ComposedExploreFeedRepository newRepo() => ComposedExploreFeedRepository(
+    search: search,
+    following: following,
+    featureFlag: flags.contains,
+    ownUserId: () => me,
+  );
 
   setUp(() {
+    flags = {kFeatureSearch, kFeatureTrendingPosts};
+    me = null;
     search = FakeSearchRepository()
       ..trendsResult = TrendsResult(
         trends: [
@@ -339,5 +350,217 @@ void main() {
 
     expect(count('trends:'), 1);
     expect(_ids(page), ['v2', 'v3']);
+  });
+
+  group('the viral feed follows search and trending_posts', () {
+    int viralCalls() => search.calls
+        .where((c) => c.startsWith('trends:') || c.startsWith('posts:'))
+        .length;
+
+    void scriptSources() {
+      following.handler = (_) => _page(['f1'], next: 'f-next');
+      search.exploreMediaHandler = (_) => _page(['r1'], next: 'r-next');
+      search.postsHandler = (query, tab, token) =>
+          SearchPostsPage(posts: [_post('v-$query', likes: 5)]);
+    }
+
+    for (final off in [kFeatureTrendingPosts, kFeatureSearch]) {
+      test(
+        '$off off: no trends or post search, the others still serve',
+        () async {
+          scriptSources();
+          flags.remove(off);
+
+          final first = await repo.load();
+          await repo.load(pageToken: first.nextPageToken);
+
+          expect(viralCalls(), 0);
+          expect(_ids(first), ['r1', 'f1']);
+          expect(_sources(first), isNot(contains(ExploreFeedSource.viral)));
+        },
+      );
+    }
+
+    test('the flag is read at every load, never cached', () async {
+      scriptSources();
+      flags.remove(kFeatureTrendingPosts);
+      await repo.load();
+      expect(viralCalls(), 0);
+
+      flags.add(kFeatureTrendingPosts);
+      final on = await repo.load();
+
+      expect(viralCalls(), 4);
+      expect(_sources(on), contains(ExploreFeedSource.viral));
+
+      // Off again mid-feed: a pool already built is not served.
+      flags.remove(kFeatureTrendingPosts);
+      search.exploreMediaHandler = (_) => _page(['r2'], next: 'r-next');
+      following.handler = (_) => _page(['f2'], next: 'f-next');
+      final later = await repo.load(pageToken: on.nextPageToken);
+
+      expect(_sources(later), isNot(contains(ExploreFeedSource.viral)));
+    });
+  });
+
+  group("the caller's own posts are left out", () {
+    test('of following', () async {
+      me = 'me';
+      following.handler = (_) => SearchPostsPage(
+        posts: [
+          _post('mine', author: 'me'),
+          _post('theirs'),
+        ],
+      );
+
+      final page = await repo.load();
+
+      expect(_ids(page), ['theirs']);
+    });
+
+    test('of recommended', () async {
+      me = 'me';
+      search.exploreMediaHandler = (_) => SearchPostsPage(
+        posts: [
+          _post('mine', author: 'me'),
+          _post('theirs'),
+        ],
+      );
+
+      final page = await repo.load();
+
+      expect(_ids(page), ['theirs']);
+    });
+
+    test('of viral', () async {
+      me = 'me';
+      search.postsHandler = (query, tab, token) => query == 'a'
+          ? SearchPostsPage(
+              posts: [
+                _post('mine', likes: 9, author: 'me'),
+                _post('theirs', likes: 1),
+              ],
+            )
+          : const SearchPostsPage();
+
+      final page = await repo.load();
+
+      expect(_ids(page), ['theirs']);
+    });
+
+    test('the id is read at every load (accounts switch)', () async {
+      following.handler = (_) => SearchPostsPage(
+        posts: [
+          _post('a-post', author: 'a'),
+          _post('b-post', author: 'b'),
+        ],
+      );
+
+      me = 'a';
+      expect(_ids(await repo.load()), ['b-post']);
+      me = 'b';
+      expect(_ids(await repo.load()), ['a-post']);
+    });
+
+    test('nothing is left out while the id is unknown', () async {
+      following.handler = (_) =>
+          SearchPostsPage(posts: [_post('p1', author: 'me')]);
+
+      expect(_ids(await repo.load()), ['p1']);
+    });
+  });
+
+  group('clearSession', () {
+    test('a source switched off for one account is asked again', () async {
+      search.exploreMediaHandler = (_) =>
+          throw const SearchUnavailableException();
+      await repo.load();
+      await repo.load();
+      expect(count('explore_media'), 1);
+
+      repo.clearSession();
+      search.exploreMediaHandler = (_) => _page(['r1']);
+      final page = await repo.load();
+
+      expect(count('explore_media'), 2);
+      expect(_ids(page), contains('r1'));
+    });
+
+    test('a viral gate switched off is asked again', () async {
+      search.postsHandler = (query, tab, token) =>
+          throw const SearchUnavailableException();
+      await repo.load();
+      search.calls.clear();
+
+      repo.clearSession();
+      await repo.load();
+
+      expect(search.calls.where((c) => c.startsWith('posts:')), hasLength(3));
+    });
+
+    test('forgets the posts served and the viral pool', () async {
+      search.postsHandler = (query, tab, token) => query == 'a'
+          ? SearchPostsPage(
+              posts: [for (var i = 0; i < 4; i++) _post('v$i', likes: 9 - i)],
+            )
+          : const SearchPostsPage();
+      search.exploreMediaHandler = (token) =>
+          token == null ? _page(['p1'], next: 'r-next') : _page(['p1', 'p2']);
+      final first = await repo.load(pageSize: 6);
+
+      repo.clearSession();
+      search.calls.clear();
+      final second = await repo.load(
+        pageSize: 6,
+        pageToken: first.nextPageToken,
+      );
+
+      // p1 was served before the reset, but that list is gone; the pool is
+      // rebuilt for the token's offset.
+      expect(_ids(second), containsAll(['p1', 'p2', 'v2', 'v3']));
+      expect(count('trends:'), 1);
+    });
+  });
+
+  group('an expired upstream token', () {
+    const expired = SearchInvalidQueryException(field: 'page_token');
+
+    test('restarts that source on the next page, without an error', () async {
+      following.handler = (token) => switch (token) {
+        null => _page(['f1'], next: 'f-next'),
+        _ => throw expired,
+      };
+      search.exploreMediaHandler = (token) =>
+          _page([token == null ? 'r1' : 'r2'], next: 'r-next');
+
+      final first = await repo.load();
+      final second = await repo.load(pageToken: first.nextPageToken);
+
+      expect(_ids(second), ['r2']);
+      final cursor = ExploreFeedCursor.decode(second.nextPageToken!);
+      expect(cursor.following.token, isNull);
+      expect(cursor.following.done, isFalse);
+
+      following.handler = (_) => _page(['f1', 'f2']);
+      final third = await repo.load(pageToken: second.nextPageToken);
+
+      expect(following.tokens, [null, 'f-next', null]);
+      // f1 was served already; only the new post comes.
+      expect(_ids(third), containsAll(['f2']));
+      expect(_ids(third), isNot(contains('f1')));
+    });
+
+    test('is not an error even when every other source fails', () async {
+      following.handler = (token) =>
+          token == null ? _page(['f1'], next: 'f-next') : throw expired;
+      search.exploreMediaHandler = (_) =>
+          throw const SearchRateLimitedException();
+
+      final first = await repo.load();
+      final second = await repo.load(pageToken: first.nextPageToken);
+
+      expect(second.items, isEmpty);
+      expect(second.nextPageToken, isNotNull);
+    });
   });
 }

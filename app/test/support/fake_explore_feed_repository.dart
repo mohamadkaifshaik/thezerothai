@@ -30,6 +30,12 @@ class FakeExploreFeedRepository implements ExploreFeedRepository {
 
   int get calls => tokens.length;
 
+  /// How many times [clearSession] ran.
+  int clears = 0;
+
+  @override
+  void clearSession() => clears++;
+
   @override
   Future<ExploreFeedPage> load({String? pageToken, int pageSize = 24}) async {
     final index = tokens.length;

@@ -828,6 +828,10 @@ Future<void> bootstrap() async {
       exploreFeedRepository: ComposedExploreFeedRepository(
         search: searchRepository,
         following: ConnectFollowingMediaSource(apiClient: apiClient),
+        // Read at every load: flags and accounts change during a session.
+        featureFlag: (name) =>
+            onboardingBloc.state.enabledFeatures.contains(name),
+        ownUserId: () => onboardingBloc.state.myUserId,
       ),
       likesRepository: likesRepository,
       listsRepository: listsRepository,

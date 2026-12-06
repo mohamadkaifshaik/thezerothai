@@ -656,6 +656,27 @@ void main() {
     expect(search.clears, 1);
   });
 
+  testWidgets('sign-out forgets the Explore feed of the account', (
+    tester,
+  ) async {
+    final feed = FakeExploreFeedRepository();
+    await pump(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: ready(),
+      exploreFeedRepository: feed,
+    );
+    expect(feed.clears, 0);
+
+    authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(feed.clears, 1);
+  });
+
   group('poll votes belong to the account (W6-19)', () {
     const other = AppUser(
       uid: 'uid-2',
