@@ -26,6 +26,7 @@ const Map<String, String> kScreenNames = {
   '/explore': 'explore',
   '/explore/trending': 'explore_trending',
   '/explore/media': 'explore_media',
+  '/explore/viewer': 'explore_viewer',
   '/search': 'search',
   '/notifications': 'notifications',
   '/compose': 'compose',

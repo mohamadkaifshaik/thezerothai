@@ -283,6 +283,10 @@ class _ExploreScreenState extends State<ExploreScreen>
     // Pulling down refreshes the page on screen: For you's Nearby plans,
     // trends and people to follow, or the Explore feed.
     final peopleOn = isFollowSuggestionsEnabled(context);
+    // Inline below desktop; from 1200 dp the shell's side column carries the
+    // same suggestions ("You might like"), so one list, one place, one call.
+    final peopleInline =
+        peopleOn && MediaQuery.sizeOf(context).width < AppBreakpoints.tablet;
     Future<void> refreshForYou() => Future.wait([
       if (nearby != null) nearby.load(),
       if (trends) context.read<TrendsCubit>().ensureLoaded(force: true),
@@ -300,7 +304,7 @@ class _ExploreScreenState extends State<ExploreScreen>
                 if (nearby != null)
                   ExploreNearbySection(cubit: nearby, preview: true),
                 if (trends) const ExploreTrendsSection(forYou: true),
-                if (peopleOn) const ExplorePeopleSection(forYou: true),
+                if (peopleInline) const ExplorePeopleSection(forYou: true),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 const ShellBottomInsetSliver(),
               ],
