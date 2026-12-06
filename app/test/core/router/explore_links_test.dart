@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -83,6 +84,7 @@ void main() {
             RepositoryProvider<RecentSearchesStore>.value(
               value: FakeRecentSearchesStore(),
             ),
+            RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
           ],
           child: MaterialApp.router(routerConfig: appRouter.router),
         ),
@@ -91,9 +93,7 @@ void main() {
     appRouter.router.go(location);
     await tester.pump();
     await tester.pump();
-    // The pages need repositories this test does not provide; only the
-    // location and the screen's arguments matter here.
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     return appRouter.router.routeInformationProvider.value.uri;
   }
 
