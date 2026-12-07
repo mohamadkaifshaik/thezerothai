@@ -8,13 +8,13 @@ import (
 
 const (
 	// Multi-modal effort/intent-weighted points.
-	PointsPlanCheckIn     int64 = 25
-	PointsVideoEngage     int64 = 8
-	PointsArticleEngage   int64 = 6
-	PointsPostSave        int64 = 4
-	PointsPostComment     int64 = 3
-	PointsPostLike        int64 = 2
-	PointsPostRepost      int64 = 2
+	PointsPlanCheckIn   int64 = 25
+	PointsVideoEngage   int64 = 8
+	PointsArticleEngage int64 = 6
+	PointsPostSave      int64 = 4
+	PointsPostComment   int64 = 3
+	PointsPostLike      int64 = 2
+	PointsPostRepost    int64 = 2
 
 	// Anti-gaming limits.
 	MaxPlanCheckInsPerAttendeePerDay = 3

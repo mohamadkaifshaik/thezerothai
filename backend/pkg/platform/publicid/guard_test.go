@@ -28,6 +28,7 @@ import (
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1"
 

@@ -32,6 +32,7 @@
 	featureRemovedIDs, err := flags.LoadSpec("REMOVED_IDS", "removed_ids", flags.Off)
 	featureSearch, err := flags.LoadSpec("SEARCH", "search", flags.Off)
 	featureTrends, err := flags.LoadSpec("TRENDS", "trends", flags.Off)
+	featureRankings, err := flags.LoadSpec("RANKINGS", "rankings", flags.Off)
 	featureTrendingMedia, err := flags.LoadSpec("TRENDING_MEDIA", "trending_media", flags.Off)
 	featureTrendingPosts, err := flags.LoadSpec("TRENDING_POSTS", "trending_posts", flags.Off)
 	featureExploreFeed, err := flags.LoadSpec("EXPLORE_FEED", "explore_feed", flags.Off)

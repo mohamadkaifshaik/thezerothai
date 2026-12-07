@@ -1,14 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:connectrpc/connect.dart' as connect;
-import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
-import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
-import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
-import 'package:dzeroth/features/lists/presentation/manage_pinned_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -20,7 +14,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_transport.dart';
 import '../../../support/geometry.dart';
 import '../../../support/theme_harness.dart';
 
@@ -136,101 +129,6 @@ void main() {
       await openMembers(tester, env);
       expectNoOverflow(tester);
       expect(find.text('Remove'), findsNWidgets(3));
-    }, textScales: kMatrixTextScalesLarge);
-  });
-
-  group('Manage pinned states', () {
-    late HomeTabsRepository tabs;
-    late ListsRepository real;
-
-    Future<void> openManage(
-      WidgetTester tester,
-      MatrixEnv env,
-      Object? Function(String) lists,
-    ) async {
-      final api = ApiClient.withTransport(
-        FakeTransport((procedure, input) async {
-          final out = lists(procedure.split('/').last);
-          if (out is Exception) throw out;
-          return out!;
-        }),
-      );
-      final gate = ServiceFeatureGate(
-        isEnabled: () => true,
-        onUnexpectedError: (_, _) {},
-      );
-      tabs = HomeTabsRepository(
-        apiClient: api,
-        gate: gate,
-        epoch: SessionEpoch(),
-      );
-      real = ListsRepository(apiClient: api, gate: gate, epoch: SessionEpoch());
-      await pumpThemed(
-        tester,
-        MultiRepositoryProvider(
-          providers: [
-            RepositoryProvider<ListsRepository>.value(value: real),
-            RepositoryProvider<HomeTabsRepository>.value(value: tabs),
-          ],
-          child: const ManagePinnedScreen(),
-        ),
-        brightness: env.brightness,
-        size: env.size,
-        textScale: env.textScale,
-        useScaffold: false,
-      );
-    }
-
-    forEachThemeAndWidth('your Lists fail to load: message and Retry', (
-      tester,
-      env,
-    ) async {
-      await openManage(
-        tester,
-        env,
-        (_) => connect.ConnectException(connect.Code.unavailable, 'x'),
-      );
-      expectNoOverflow(tester);
-      // Reachable by scrolling even when text scale 2.0 pushes it below the fold.
-      final retry = find.text('Retry', skipOffstage: false);
-      expect(retry, findsOneWidget);
-      await tester.ensureVisible(retry);
-      await tester.pumpAndSettle();
-      expect(find.text('Retry').hitTestable(), findsOneWidget);
-    }, textScales: kMatrixTextScalesLarge);
-
-    forEachThemeAndWidth('Lists off server-side: the calm note, no Retry', (
-      tester,
-      env,
-    ) async {
-      await openManage(
-        tester,
-        env,
-        (_) => connect.ConnectException(
-          connect.Code.unimplemented,
-          "not deployed",
-        ),
-      );
-      expectNoOverflow(tester);
-      expect(find.text('Retry'), findsNothing);
-    }, textScales: kMatrixTextScalesLarge);
-
-    forEachThemeAndWidth('all Lists pinned', (tester, env) async {
-      await openManage(tester, env, (rpc) {
-        return pb.ListUserListsResponse(
-          lists: [pb.ListInfo(listId: 'L1', name: 'Friends')],
-        );
-      });
-      tabs.adoptFromMe([
-        common.HomeTab(
-          kind: common.HomeTabKind.HOME_TAB_KIND_LIST,
-          id: 'L1',
-          title: 'Friends',
-        ),
-      ], epoch: 0);
-      await tester.pumpAndSettle();
-      expectNoOverflow(tester);
-      expect(find.text('All your Lists are pinned.'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
   });
 }

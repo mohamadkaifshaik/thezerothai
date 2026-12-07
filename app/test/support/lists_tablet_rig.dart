@@ -22,7 +22,6 @@ import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/list_detail_screen.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
 import 'package:dzeroth/features/lists/presentation/lists_screen.dart';
-import 'package:dzeroth/features/lists/presentation/manage_pinned_screen.dart';
 import 'package:dzeroth/features/lists/presentation/user_lists_screen.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -342,10 +341,6 @@ class ListsTabletRig {
               builder: (context, state) => stub('Home stub'),
             ),
             GoRoute(
-              path: AppRouter.pinnedPath,
-              builder: (context, state) => const ManagePinnedScreen(),
-            ),
-            GoRoute(
               path: AppRouter.listsPath,
               builder: (context, state) => const ListsScreen(),
             ),
@@ -442,7 +437,6 @@ Finder findListsPage() => find.byWidgetPredicate(
       w is ListsScreen ||
       w is ListDetailScreen ||
       w is ListMembersScreen ||
-      w is ManagePinnedScreen ||
       w is UserListsScreen,
 );
 

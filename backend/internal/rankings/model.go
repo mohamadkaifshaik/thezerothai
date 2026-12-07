@@ -46,17 +46,17 @@ const (
 type EventKind string
 
 const (
-	EventPlanCheckIn       EventKind = "plan_checkin"
-	EventVideoWatch        EventKind = "video_watch"
-	EventVideoShare        EventKind = "video_share"
-	EventVideoComment      EventKind = "video_comment"
-	EventArticleDwell      EventKind = "article_dwell"
-	EventArticleBookmark   EventKind = "article_bookmark"
-	EventArticleRepost     EventKind = "article_repost"
-	EventPostSave          EventKind = "post_save"
-	EventPostComment       EventKind = "post_comment"
-	EventPostLike          EventKind = "post_like"
-	EventPostRepost        EventKind = "post_repost"
+	EventPlanCheckIn     EventKind = "plan_checkin"
+	EventVideoWatch      EventKind = "video_watch"
+	EventVideoShare      EventKind = "video_share"
+	EventVideoComment    EventKind = "video_comment"
+	EventArticleDwell    EventKind = "article_dwell"
+	EventArticleBookmark EventKind = "article_bookmark"
+	EventArticleRepost   EventKind = "article_repost"
+	EventPostSave        EventKind = "post_save"
+	EventPostComment     EventKind = "post_comment"
+	EventPostLike        EventKind = "post_like"
+	EventPostRepost      EventKind = "post_repost"
 )
 
 // ScoreBreakdown holds effort-weighted points across all content types.
@@ -172,18 +172,18 @@ type BoardSnapshot struct {
 
 // UserRankDoc is stored at rankingsUserRanks/{uid}_{boardKey}.
 type UserRankDoc struct {
-	UID          string         `firestore:"uid"`
-	BoardKey     string         `firestore:"boardKey"`
-	Scope        Scope          `firestore:"scope"`
-	GeoCode      string         `firestore:"geoCode"`
-	Window       Window         `firestore:"window"`
-	Category     Category       `firestore:"category"`
-	Rank         int32          `firestore:"rank"`
-	TotalPoints  int64          `firestore:"totalPoints"`
-	PointsToTop  int64          `firestore:"pointsToTop"`
-	Breakdown    ScoreBreakdown `firestore:"breakdown"`
-	UpdatedAt    time.Time      `firestore:"updatedAt"`
-	ExpireAt     time.Time      `firestore:"expireAt"`
+	UID         string         `firestore:"uid"`
+	BoardKey    string         `firestore:"boardKey"`
+	Scope       Scope          `firestore:"scope"`
+	GeoCode     string         `firestore:"geoCode"`
+	Window      Window         `firestore:"window"`
+	Category    Category       `firestore:"category"`
+	Rank        int32          `firestore:"rank"`
+	TotalPoints int64          `firestore:"totalPoints"`
+	PointsToTop int64          `firestore:"pointsToTop"`
+	Breakdown   ScoreBreakdown `firestore:"breakdown"`
+	UpdatedAt   time.Time      `firestore:"updatedAt"`
+	ExpireAt    time.Time      `firestore:"expireAt"`
 }
 
 // RecordEventParams carries a deduplicated scoring write.

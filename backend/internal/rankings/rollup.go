@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	allScopes = []Scope{ScopeDistrict, ScopeState, ScopeCountry}
-	allWindows = []Window{WindowWeek, WindowMonth}
+	allScopes     = []Scope{ScopeDistrict, ScopeState, ScopeCountry}
+	allWindows    = []Window{WindowWeek, WindowMonth}
 	allCategories = []Category{
 		CategoryAll,
 		CategoryPlans,
@@ -20,8 +20,8 @@ var (
 
 // RollupResult summarizes a leaderboard materialization run.
 type RollupResult struct {
-	OptedInCreators int
-	BoardsWritten   int
+	OptedInCreators  int
+	BoardsWritten    int
 	UserRanksWritten int
 }
 

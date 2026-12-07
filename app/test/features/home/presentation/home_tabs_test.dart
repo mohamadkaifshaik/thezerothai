@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:dzeroth/features/home/presentation/widgets/pinned_timelines_button.dart';
+import 'package:dzeroth/features/home/presentation/widgets/home_notifications_button.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -14,7 +14,6 @@ import 'package:dzeroth/features/home/presentation/widgets/home_tabs_view.dart';
 import 'package:dzeroth/features/lists/presentation/bloc/home_tabs_cubit.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
-import 'package:dzeroth/features/lists/presentation/manage_pinned_screen.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_opt_in_cubit.dart';
@@ -34,7 +33,6 @@ import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,7 +149,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'me', handle: 'me'),
-        enabledFeatures: const {'posts', 'lists', 'ui_shell'},
+        enabledFeatures: const {'posts', 'lists', 'ui_shell', 'notifications'},
       ),
     );
     tabs.adoptFromMe([
@@ -186,10 +184,6 @@ void main() {
       initialLocation: '/home',
       routes: [
         GoRoute(path: '/home', builder: (_, _) => screen()),
-        GoRoute(
-          path: '/home/pinned',
-          builder: (_, _) => const ManagePinnedScreen(),
-        ),
       ],
     );
     return MultiRepositoryProvider(
@@ -261,31 +255,31 @@ void main() {
       expect(find.text('Friends', skipOffstage: false), findsOneWidget);
       expect(find.text('Mutuals', skipOffstage: false), findsOneWidget);
       // The round 44 dp disc in the top bar, inside a 48 dp hit area.
-      final plus = find.byTooltip('Manage pinned timelines');
+      final plus = find.byTooltip('Notifications');
       expect(plus, findsOneWidget);
       expect(tester.getSize(plus), const Size.square(44));
       expect(
-        tester.getSize(find.byType(PinnedTimelinesButton)),
+        tester.getSize(find.byType(HomeNotificationsButton)),
         const Size.square(48),
       );
       expect(
         find.descendant(
           of: find.byType(AppTabBar),
-          matching: find.byType(PinnedTimelinesButton),
+          matching: find.byType(HomeNotificationsButton),
         ),
         findsNothing,
       );
       expect(find.text('post 3'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
-    testWidgets('the pinned button is the white disc in light mode and the '
+    testWidgets('the notifications button is the white disc in light mode and the '
         'plain grey icon (no disc) in dark mode', (tester) async {
       for (final brightness in Brightness.values) {
         await openHome(tester, brightness: brightness);
         final style = tester
             .widget<IconButton>(
               find.descendant(
-                of: find.byType(PinnedTimelinesButton),
+                of: find.byType(HomeNotificationsButton),
                 matching: find.byType(IconButton),
               ),
             )
@@ -551,16 +545,6 @@ void main() {
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
     });
-
-    testWidgets('"+" opens Manage pinned', (tester) async {
-      await openHome(tester);
-
-      await tester.tap(find.byTooltip('Manage pinned timelines'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Manage pinned'), findsOneWidget);
-      expect(find.text('Add from your Lists'), findsOneWidget);
-    });
   });
 
   group('flags off: Home is as before and makes no Lists call', () {
@@ -572,7 +556,6 @@ void main() {
 
       expect(find.text('Following'), findsOneWidget);
       expect(find.text('Friends', skipOffstage: false), findsNothing);
-      expect(find.byTooltip('Manage pinned timelines'), findsNothing);
       expect(find.text('post 3'), findsOneWidget);
       expect(transport.calledProcedures, isEmpty);
       verifyNever(() => timeline.cached(friends));
@@ -594,7 +577,6 @@ void main() {
 
       expect(find.text('Following'), findsOneWidget);
       expect(find.text('Friends', skipOffstage: false), findsNothing);
-      expect(find.byTooltip('Manage pinned timelines'), findsNothing);
       expect(transport.calledProcedures, isEmpty);
       verifyNever(() => timeline.cached(friends));
     });
@@ -630,171 +612,7 @@ void main() {
     });
   });
 
-  group('Manage pinned', () {
-    Future<void> openManage(
-      WidgetTester tester, {
-      Size size = const Size(400, 900),
-      Brightness brightness = Brightness.light,
-      double scale = 1,
-    }) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = size;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(() => const ManagePinnedScreen(), b: brightness, scale: scale),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    forEachThemeAndWidth('rows, handles and Unpin fit; targets are 48dp', (
-      tester,
-      env,
-    ) async {
-      ownLists = [..._ownBase(), _info('L3', 'Readers')];
-      await openManage(
-        tester,
-        size: env.size,
-        brightness: env.brightness,
-        scale: env.textScale,
-      );
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('Following'), findsOneWidget);
-      expect(find.text('Friends'), findsOneWidget);
-      expect(find.text('Mutuals'), findsOneWidget);
-      // Only the list that is not pinned is offered.
-      expect(find.byTooltip('Pin Readers to Home'), findsOneWidget);
-      for (final tip in ['Unpin Friends', 'Pin Readers to Home']) {
-        final size = tester.getSize(find.byTooltip(tip));
-        expect(size.width, greaterThanOrEqualTo(48));
-        expect(size.height, greaterThanOrEqualTo(48));
-      }
-      expect(
-        tester.getSize(find.byIcon(Icons.drag_handle).first).height,
-        greaterThanOrEqualTo(48),
-      );
-    }, textScales: kMatrixTextScalesLarge);
-
-    testWidgets('a drag reorder sends exactly one SetHomeTabs', (tester) async {
-      await openManage(tester);
-
-      await tester.drag(
-        find.byIcon(Icons.drag_handle).first,
-        // Past the next card: the phone rows are raised cards, taller than rows.
-        const Offset(0, 200),
-      );
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(1));
-      expect([for (final t in sent.single.tabs) t.id], ['L2', 'L1']);
-      expect(sent.single.idempotencyKey, isNotEmpty);
-    });
-
-    testWidgets('Move down is a semantic action and sends one SetHomeTabs', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await openManage(tester);
-
-      final node = tester.getSemantics(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Semantics &&
-              w.properties.label == 'Friends' &&
-              w.properties.customSemanticsActions != null,
-        ),
-      );
-      final ids = node.getSemanticsData().customSemanticsActionIds ?? const [];
-      final labels = [
-        for (final id in ids) CustomSemanticsAction.getAction(id)!.label,
-      ];
-      expect(labels, ['Move down']);
-      tester.semantics.performAction(
-        find.semantics.byPredicate((n) => n.id == node.id),
-        SemanticsAction.customAction,
-        args: ids.single,
-      );
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(1));
-      expect([for (final t in sent.single.tabs) t.id], ['L2', 'L1']);
-      semantics.dispose();
-    });
-
-    testWidgets('Unpin sends one SetHomeTabs and offers the list again', (
-      tester,
-    ) async {
-      await openManage(tester);
-
-      await tester.tap(find.byTooltip('Unpin Friends'));
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(1));
-      expect([for (final t in sent.single.tabs) t.id], ['L2']);
-      expect(find.byTooltip('Pin Friends to Home'), findsOneWidget);
-    });
-
-    testWidgets('Pin appends; a failure rolls back with a message', (
-      tester,
-    ) async {
-      tabs.clearSession();
-      tabs.adoptFromMe([_wire('L1', 'Friends')], epoch: epoch.value);
-      answer = (_) => connect.ConnectException(connect.Code.unavailable, 'x');
-      await openManage(tester);
-
-      await tester.tap(find.byTooltip('Pin Mutuals to Home'));
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(1));
-      expect([for (final t in sent.single.tabs) t.id], ['L1', 'L2']);
-      expect(find.byType(SnackBar), findsOneWidget);
-      // Rolled back: Mutuals is offered again, not listed as pinned.
-      expect(find.byTooltip('Pin Mutuals to Home'), findsOneWidget);
-      expect(find.byTooltip('Unpin Mutuals'), findsNothing);
-    });
-
-    testWidgets('at five pins, Pin is disabled with the reason', (
-      tester,
-    ) async {
-      tabs.clearSession();
-      tabs.adoptFromMe([
-        for (var i = 1; i <= 5; i++) _wire('P$i', 'Pinned $i'),
-      ], epoch: epoch.value);
-      ownLists = [..._ownBase(), _info('L3', 'Readers')];
-      await openManage(tester);
-
-      expect(find.textContaining('the most allowed'), findsOneWidget);
-      final pin = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.push_pin_outlined).first,
-      );
-      expect(pin.onPressed, isNull);
-      expect(sent, isEmpty);
-    });
-
-    testWidgets('empty: guidance when nothing is pinned', (tester) async {
-      tabs.clearSession();
-      await openManage(tester);
-
-      expect(find.textContaining('Nothing pinned yet'), findsOneWidget);
-    });
-  });
-
   group('W5-16 gaps: pinned list states and write failures', () {
-    Future<void> openManage(
-      WidgetTester tester, {
-      Size size = const Size(400, 900),
-      Brightness brightness = Brightness.light,
-      double scale = 1,
-    }) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = size;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(() => const ManagePinnedScreen(), b: brightness, scale: scale),
-      );
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('cold start: cached rows show first, then NOT_FOUND removes '
         'them and offers Unpin (security L-6 accepted: the cache is shown '
         'until the server answers)', (tester) async {
@@ -871,83 +689,8 @@ void main() {
       );
     });
 
-    testWidgets('Manage pinned: a failed reorder puts the order back and says '
-        'why', (tester) async {
-      answer = (_) => connect.ConnectException(connect.Code.unavailable, 'x');
-      await openManage(tester);
-
-      await tester.drag(
-        find.byIcon(Icons.drag_handle).first,
-        const Offset(0, 200),
-      );
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(1));
-      expect(find.byType(SnackBar), findsOneWidget);
-      final friendsY = tester.getTopLeft(find.text('Friends')).dy;
-      final mutualsY = tester.getTopLeft(find.text('Mutuals')).dy;
-      expect(friendsY, lessThan(mutualsY), reason: 'Friends first again');
-      expect([for (final t in tabs.tabs) t.id], ['L1', 'L2']);
-    });
-
-    testWidgets('Manage pinned: a failed Unpin keeps the row', (tester) async {
-      answer = (_) => connect.ConnectException(connect.Code.unavailable, 'x');
-      await openManage(tester);
-
-      await tester.tap(find.byTooltip('Unpin Friends'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.byTooltip('Unpin Friends'), findsOneWidget);
-      expect(find.byTooltip('Pin Friends to Home'), findsNothing);
-    });
-
-    testWidgets('Manage pinned: a retry of a failed Pin reuses the key', (
-      tester,
-    ) async {
-      tabs.clearSession();
-      tabs.adoptFromMe([_wire('L1', 'Friends')], epoch: epoch.value);
-      answer = (_) => connect.ConnectException(connect.Code.unavailable, 'x');
-      await openManage(tester);
-
-      await tester.tap(find.byTooltip('Pin Mutuals to Home'));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
-      await tester.tap(find.byTooltip('Pin Mutuals to Home'));
-      await tester.pumpAndSettle();
-
-      expect(sent, hasLength(2));
-      expect(sent[1].idempotencyKey, sent[0].idempotencyKey);
-    });
-
-    testWidgets('Manage pinned: first row has only Move down, last only Move '
-        'up', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await openManage(tester);
-
-      List<String?> actionsOf(String label) {
-        final node = tester.getSemantics(
-          find.byWidgetPredicate(
-            (w) =>
-                w is Semantics &&
-                w.properties.label == label &&
-                w.properties.customSemanticsActions != null,
-          ),
-        );
-        final ids =
-            node.getSemanticsData().customSemanticsActionIds ?? const [];
-        return [
-          for (final id in ids) CustomSemanticsAction.getAction(id)!.label,
-        ];
-      }
-
-      expect(actionsOf('Friends'), ['Move down']);
-      expect(actionsOf('Mutuals'), ['Move up']);
-      semantics.dispose();
-    });
-
     forEachThemeAndWidth(
-      'five long, emoji and RTL titles fit on Home and in Manage pinned',
+      'five long, emoji and RTL titles fit on Home',
       (tester, env) async {
         const names = [
           'A very long list name 25 chr',
@@ -979,23 +722,13 @@ void main() {
           scale: env.textScale,
         );
         expect(tester.takeException(), isNull);
-        final plus = find.byTooltip('Manage pinned timelines');
+        final plus = find.byTooltip('Notifications');
         expect(plus, findsOneWidget);
         expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));
         expect(
-          tester.getSize(find.byType(PinnedTimelinesButton)).width,
+          tester.getSize(find.byType(HomeNotificationsButton)).width,
           greaterThanOrEqualTo(48),
         );
-
-        await tester.pumpWidget(const SizedBox());
-        await openManage(
-          tester,
-          size: env.size,
-          brightness: env.brightness,
-          scale: env.textScale,
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.byTooltip('Unpin W', skipOffstage: false), findsOneWidget);
       },
       textScales: kMatrixTextScalesLarge,
     );
@@ -1037,11 +770,6 @@ void main() {
     });
   });
 }
-
-List<pb.ListInfo> _ownBase() => [
-  _info('L1', 'Friends'),
-  _info('L2', 'Mutuals'),
-];
 
 /// Shows a Home tab by key without its tab bar: after a scroll the bar is out
 /// of view (the header scrolls away, as before).

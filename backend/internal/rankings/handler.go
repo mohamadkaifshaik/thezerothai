@@ -252,7 +252,6 @@ func toAuthorSnapshot(uid string, p *identity.Profile) *commonv1.AuthorSnapshot 
 	}
 	return &commonv1.AuthorSnapshot{
 		UserId:               p.UserID,
-		PublicId:             p.PublicID,
 		Handle:               p.Handle,
 		DisplayName:          p.DisplayName,
 		AvatarUrl:            p.AvatarThumbURL,

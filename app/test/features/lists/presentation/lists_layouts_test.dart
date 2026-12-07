@@ -8,7 +8,6 @@ import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import 'package:fixnum/fixnum.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,7 +39,7 @@ const _sizes = <String, Size>{
   'desktop': Size(1440, 900),
 };
 
-enum _Screen { lists, detail, members, pinned, userLists }
+enum _Screen { lists, detail, members, userLists }
 
 /// Opens [screen] as the app does (a push over the page it comes from), as
 /// the owner of [kRigListId], which is also pinned to Home.
@@ -63,7 +62,6 @@ Future<ListsTabletRig> _open(
       AppRouter.listsPath,
       [listPath, AppRouter.listMembersPath(kRigListId)],
     ),
-    _Screen.pinned => (AppRouter.homePath, [AppRouter.pinnedPath]),
     _Screen.userLists => (
       AppRouter.profilePath('olivia'),
       [AppRouter.userListsPath(kRigOwnerId)],
@@ -174,7 +172,6 @@ void main() {
           return;
         }
         expect(find.text('Pinned'), findsOneWidget);
-        expect(find.text('Manage'), findsOneWidget);
         expect(find.text('Your Lists'), findsOneWidget);
         // Pinned Friends leaves "Your Lists": each List shows once.
         expect(find.text('Friends'), findsOneWidget);
@@ -204,13 +201,6 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
-
-        if (!phone) {
-          rig = await _open(tester, _Screen.lists, size);
-          await tester.tap(find.text('Manage'));
-          await tester.pumpAndSettle();
-          expect(rig.uri.path, AppRouter.pinnedPath);
-        }
 
         rig = await _open(tester, _Screen.lists, size);
         await tester.tap(find.text('Books'));
@@ -289,44 +279,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(rig.server.count('RemoveListMember'), 1);
         expect(find.text('Members · 2'), findsOneWidget);
-      });
-
-      testWidgets('ManagePinned: the look', (tester) async {
-        await _open(tester, _Screen.pinned, size);
-        expect(find.text('Following'), findsOneWidget);
-        expect(find.text('Always first'), findsOneWidget);
-        expect(find.byTooltip('Unpin Friends'), findsOneWidget);
-        expect(
-          find.text('Add from your Lists'),
-          phone ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.text('ADD FROM YOUR LISTS'),
-          phone ? findsNothing : findsOneWidget,
-        );
-        // Raised cards on the phone; flat rows, "Unpin" and "Pin" wide.
-        expect(find.byType(AppCard), phone ? findsNWidgets(2) : findsNothing);
-        expect(find.text('PINNED'), phone ? findsNothing : findsOneWidget);
-        expect(find.text('Unpin'), phone ? findsNothing : findsOneWidget);
-        expect(find.text('Pin'), phone ? findsNothing : findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('ManagePinned: Unpin, Pin and Done', (tester) async {
-        var rig = await _open(tester, _Screen.pinned, size);
-        await tester.tap(find.byTooltip('Unpin Friends'));
-        await tester.pumpAndSettle();
-        expect(rig.server.count('SetHomeTabs'), 1);
-
-        rig = await _open(tester, _Screen.pinned, size);
-        await tester.tap(find.byTooltip('Pin Books to Home'));
-        await tester.pumpAndSettle();
-        expect(rig.server.count('SetHomeTabs'), 1);
-
-        rig = await _open(tester, _Screen.pinned, size);
-        await tester.tap(find.text('Done'));
-        await tester.pumpAndSettle();
-        expect(rig.uri.path, AppRouter.homePath);
       });
 
       testWidgets('UserLists: the look and a row', (tester) async {
