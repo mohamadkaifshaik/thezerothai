@@ -80,7 +80,7 @@ class RankingsHeader extends StatelessWidget {
                           color: cs.surfaceContainerLowest,
                           shape: const CircleBorder(),
                           elevation: 2,
-                          shadowColor: Colors.black26,
+                          shadowColor: cs.shadow.withValues(alpha: 0.26),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: onFilter,

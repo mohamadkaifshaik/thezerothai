@@ -23,6 +23,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../../../support/failing_image_cache.dart';
 import '../../../support/posts_fixtures.dart';
 
 class MockGraphRepository extends Mock implements GraphRepository {}
@@ -88,10 +89,20 @@ int _tappableSpans(WidgetTester tester, String contains) {
 
 class _ReadPosts extends Mock implements PostsRepository {}
 
+/// The feed asks for a fresh post only once an expired link has failed to
+/// load, so every image download fails (the default cache manager needs
+/// platform plugins) and the frames after it let the failure arrive.
+Future<void> _letImagesFail(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.pump();
+  }
+}
+
 void main() {
   testWidgets('expired feed media requests a fresh audience-checked post', (
     tester,
   ) async {
+    useFailingImageCache();
     final repo = _ReadPosts();
     when(() => repo.getPost('p'))
         .thenAnswer((_) async => pb.PostView(post: pb.Post()));
@@ -104,12 +115,14 @@ void main() {
             media: [
               common.MediaRef(
                 url: 'https://storage.googleapis.com/demo-media/m/old.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
+                thumbUrl: 'https://storage.googleapis.com/demo-media/m/old.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
               ),
             ],
           ),
         ),
       ),
     );
+    await _letImagesFail(tester);
     await tester.pumpAndSettle();
     verify(() => repo.getPost('p')).called(1);
     expect(find.byType(CachedNetworkImage), findsNothing);
@@ -118,6 +131,7 @@ void main() {
   testWidgets(
     'late media and retry keep the scroll anchor in both directions',
     (tester) async {
+      useFailingImageCache();
       final repo = _ReadPosts();
       final first = Completer<pb.PostView>();
       final retry = Completer<pb.PostView>();
@@ -128,6 +142,7 @@ void main() {
         width: 400,
         height: 300,
         url: 'https://storage.googleapis.com/demo-media/m/old.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
+        thumbUrl: 'https://storage.googleapis.com/demo-media/m/old.jpg?X-Goog-Date=20200101T000000Z&X-Goog-Expires=300',
       );
       const anchor = ValueKey('next-post');
       await tester.pumpWidget(
@@ -147,6 +162,7 @@ void main() {
           ),
         ),
       );
+      await _letImagesFail(tester);
       final list = find.byType(ListView);
       Future<void> drag(double dy) async {
         await tester.drag(list, Offset(0, dy));

@@ -24,7 +24,13 @@ void main() {
     String location = '/home',
     UnreadBadgeCubit? badge,
     bool newShell = true,
+    Size? size,
   }) async {
+    if (size != null) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+    }
     whenListen(
       onboardingBloc,
       const Stream<OnboardingState>.empty(),
@@ -91,7 +97,12 @@ void main() {
       final badge = UnreadBadgeCubit(3);
       addTearDown(badge.close);
 
-      await pump(tester, flags: {'notifications'}, badge: badge);
+      await pump(
+        tester,
+        flags: {'notifications'},
+        badge: badge,
+        size: const Size(1280, 900),
+      );
 
       expect(find.text('3'), findsWidgets);
     });
@@ -99,7 +110,12 @@ void main() {
     testWidgets('the count follows the cubit and caps at 99+', (tester) async {
       final badge = UnreadBadgeCubit(3);
       addTearDown(badge.close);
-      await pump(tester, flags: {'notifications'}, badge: badge);
+      await pump(
+        tester,
+        flags: {'notifications'},
+        badge: badge,
+        size: const Size(1280, 900),
+      );
 
       badge.seed(250);
       await tester.pumpAndSettle();

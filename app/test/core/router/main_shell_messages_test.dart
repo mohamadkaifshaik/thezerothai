@@ -414,17 +414,21 @@ void main() {
       final unread = UnreadBadgeCubit(7);
       addTearDown(messages.close);
       addTearDown(unread.close);
-      await pump(tester, messagesBadge: messages, unreadBadge: unread);
+      await pump(
+        tester,
+        size: const Size(1280, 900),
+        messagesBadge: messages,
+        unreadBadge: unread,
+      );
 
-      // Messages shows its count; activity is the dot (no digits).
+      // Both destinations show their own count on the rail independently.
       expect(find.text('2'), findsOneWidget);
-      expect(find.byType(AppUnreadDot), findsOneWidget);
-      expect(find.text('7'), findsNothing);
+      expect(find.text('7'), findsOneWidget);
 
       messages.seed(5);
       await tester.pumpAndSettle();
       expect(find.text('5'), findsOneWidget);
-      expect(find.byType(AppUnreadDot), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
       expect(unread.state, 7);
     });
 
