@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/context_pane_slots.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/app_main_column.dart';
@@ -433,6 +434,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           ),
         ],
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        const ShellBottomInsetSliver(),
       ],
     );
   }

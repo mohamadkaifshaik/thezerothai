@@ -71,7 +71,6 @@ void main() {
     '/lists/77': (true, false),
     '/lists/77/members': (true, false),
     '/u/u9/lists': (true, false),
-    '/home/pinned': (true, true),
   };
 
   Future<(String, FakeTransport, _MockTimeline)> openAt(

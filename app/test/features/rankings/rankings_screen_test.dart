@@ -35,7 +35,7 @@ class _FakeRankingsRepository implements RankingsRepository {
       regionLabel: label,
       window: window,
       category: category,
-      updatedAt: DateTime(2026, 12, 6),
+      updatedAt: DateTime.now(),
       entries: [
         LeaderboardEntry(
           rank: 1,
@@ -59,7 +59,7 @@ class _FakeRankingsRepository implements RankingsRepository {
             beaconId: '1000000000000000001',
             title: 'Sunday Morning Run',
             venue: 'KBR Park',
-            startAt: DateTime(2026, 12, 7, 7, 0),
+            startAt: DateTime.now().add(const Duration(hours: 18)),
           ),
         ),
         const LeaderboardEntry(

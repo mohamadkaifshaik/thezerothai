@@ -155,6 +155,10 @@ void main() {
           builder: (context, state) => page('/plans', 'plans body'),
         ),
         GoRoute(
+          path: '/rankings',
+          builder: (context, state) => page('/rankings', 'rankings body'),
+        ),
+        GoRoute(
           path: '/bookmarks',
           builder: (context, state) => page('/bookmarks', 'bookmarks body'),
         ),
@@ -264,7 +268,7 @@ void main() {
       addTearDown(retap.dispose);
       var fired = 0;
       retap.addListener(() => fired++);
-      await pump(tester, retap: retap, location: '/notifications');
+      await pump(tester, retap: retap, location: '/rankings');
 
       await tester.tap(find.byUiTooltip('Home'));
       await tester.pumpAndSettle();
@@ -399,14 +403,14 @@ void main() {
   });
 
   group('phone (360dp)', () {
-    testWidgets('bottom bar with Home, Plans and Notifications only: no '
+    testWidgets('bottom bar with Home, Plans and Rankings only: no '
         'Profile, no Settings', (tester) async {
       await pump(tester);
 
       expect(find.byType(AppBottomBar), findsOneWidget);
       expect(byNavIcon(Icons.home), findsOneWidget);
       expect(byNavIcon(Icons.track_changes), findsOneWidget);
-      expect(byNavIcon(Icons.notifications_none), findsOneWidget);
+      expect(byNavIcon(Icons.emoji_events_outlined), findsOneWidget);
       // The only person glyph left is the avatar fallback in the top bar.
       expect(
         find.descendant(
@@ -426,15 +430,15 @@ void main() {
     });
 
     testWidgets('the selected tab follows the location', (tester) async {
-      await pump(tester, location: '/notifications');
-      expect(byNavIcon(Icons.notifications), findsOneWidget);
+      await pump(tester, location: '/rankings');
+      expect(byNavIcon(Icons.emoji_events), findsOneWidget);
       expect(byNavIcon(Icons.home), findsNothing);
 
       // Profile is not in the phone bar: no cell is selected on it.
       await pump(tester, location: '/profile/alice');
       expect(byNavIcon(Icons.person), findsNothing);
       expect(byNavIcon(Icons.home), findsNothing);
-      expect(byNavIcon(Icons.notifications), findsNothing);
+      expect(byNavIcon(Icons.emoji_events), findsNothing);
     });
 
     testWidgets('Settings uses the full phone viewport', (tester) async {
@@ -449,9 +453,9 @@ void main() {
     testWidgets('tapping the tabs navigates', (tester) async {
       await pump(tester);
 
-      await tester.tap(byNavIcon(Icons.notifications_none));
+      await tester.tap(byNavIcon(Icons.emoji_events_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('notifications body'), findsOneWidget);
+      expect(find.text('rankings body'), findsOneWidget);
 
       await tester.tap(byNavIcon(Icons.home_outlined));
       await tester.pumpAndSettle();
@@ -545,17 +549,17 @@ void main() {
       );
       expect(find.byUiTooltip('Home'), findsOneWidget);
       expect(
-        find.descendant(of: bar, matching: find.text('Notifications')),
+        find.descendant(of: bar, matching: find.text('Rankings')),
         findsNothing,
       );
-      expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rankings'), findsOneWidget);
       handle.dispose();
     });
 
     testWidgets('x2.0: the bar is icon-only with tooltips', (tester) async {
       await pump(tester, textScale: 2);
 
-      expect(find.byUiTooltip('Notifications'), findsOneWidget);
+      expect(find.byUiTooltip('Rankings'), findsOneWidget);
       expect(find.byUiTooltip('Home'), findsOneWidget);
     });
 
@@ -1098,6 +1102,7 @@ void main() {
         expect(labels, [
           'Home',
           'Plans',
+          'Rankings',
           'Lists',
           'Profile',
           if (width < AppBreakpoints.desktop) 'More',
@@ -1109,7 +1114,7 @@ void main() {
         final selected = width >= AppBreakpoints.desktop
             ? tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex
             : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
-        expect(selected, 2);
+        expect(selected, 3);
       });
     }
 
@@ -1158,6 +1163,7 @@ void main() {
         expect(labels, [
           'Home',
           'Plans',
+          'Rankings',
           'Communities',
           'Profile',
           if (width < AppBreakpoints.desktop) 'More',
@@ -1169,7 +1175,7 @@ void main() {
         final selected = width >= AppBreakpoints.desktop
             ? tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex
             : tester.widget<AppNavRail>(find.byType(AppNavRail)).selectedIndex;
-        expect(selected, 2);
+        expect(selected, 3);
       });
     }
 
@@ -1229,6 +1235,7 @@ void main() {
           expect(labels, [
           'Home',
           'Plans',
+          'Rankings',
           'Communities',
           'Profile',
           if (width < AppBreakpoints.desktop) 'More',
@@ -1362,7 +1369,7 @@ void main() {
                   .destinations
                   .map((d) => d.label)
                   .toList();
-        expect(labels, ['Home', 'Plans', 'History', 'Profile', 'More']);
+        expect(labels, ['Home', 'Plans', 'Rankings', 'History', 'Profile', 'More']);
 
         await tester.tap(byNavIcon(Icons.bookmark_border));
         await tester.pumpAndSettle();
@@ -1371,7 +1378,7 @@ void main() {
         final selected = width >= AppBreakpoints.desktop
             ? tester.widget<NavigationRail>(rail).selectedIndex
             : tester.widget<AppNavRail>(rail).selectedIndex;
-        expect(selected, 2);
+        expect(selected, 3);
         expect(byNavIcon(Icons.bookmark), findsOneWidget);
       });
     }
@@ -1463,18 +1470,19 @@ void main() {
         await pump(tester, flags: flags);
         expect(barIcons(tester), [
           Icons.home,
-          for (final g in gated)
-            if (g.$1 == 'beacons')
-              Icons.track_changes
-            else if (flags.contains(g.$1))
-              g.$2!,
+          if (flags.contains('search')) Icons.search,
+          Icons.track_changes,
+          Icons.emoji_events_outlined,
+          if (flags.contains('messaging')) Icons.mail_outline,
         ], reason: 'flags $flags');
       }
     });
 
     for (final width in [834.0, 1440.0]) {
       testWidgets('${width.toInt()}dp: the rail lists the primaries, then '
-          'Lists, Communities, History, Profile, More', (tester) async {
+          'Notifications, Lists, Communities, History, Profile, More', (
+        tester,
+      ) async {
         await pump(
           tester,
           width: width,
@@ -1494,8 +1502,9 @@ void main() {
           'Home',
           'Explore',
           'Plans',
-          'Notifications',
+          'Rankings',
           'Messages',
+          'Notifications',
           'Lists',
           'Communities',
           'History',
@@ -1506,12 +1515,13 @@ void main() {
       });
 
       testWidgets('${width.toInt()}dp: with the optional primaries off the '
-          'rail keeps Home, Plans and Profile', (tester) async {
+          'rail keeps Home, Plans, Rankings and Profile', (tester) async {
         await pump(tester, width: width, flags: const {});
 
         expect(railLabels(tester), [
           'Home',
           'Plans',
+          'Rankings',
           'Profile',
           if (width < AppBreakpoints.desktop) 'More',
         ]);
@@ -1529,8 +1539,9 @@ void main() {
           'Home',
           'Explore',
           'Plans',
-          'Notifications',
+          'Rankings',
           'Messages',
+          'Notifications',
           'Profile',
           'More',
         ]);
@@ -1565,12 +1576,12 @@ void main() {
           Icons.home_outlined,
           Icons.search,
           Icons.adjust,
-          Icons.notifications_none,
+          Icons.emoji_events_outlined,
         ], reason: '$set');
       }
 
       await pump(tester, width: 834, location: '/notifications', flags: flags);
-      expect(railSelectedIndex(tester), 3);
+      expect(railSelectedIndex(tester), 4);
     });
 
     testWidgets('legacy chrome (ui_shell off) keeps its destinations and '
@@ -1617,7 +1628,7 @@ void main() {
       'communities',
       'bookmarks',
     };
-    const primaries = ['Home', 'Explore', 'Plans', 'Notifications', 'Messages'];
+    const primaries = ['Home', 'Explore', 'Plans', 'Rankings', 'Messages'];
     Finder inRail(Finder f) {
       final appRail = find.byType(AppNavRail);
       return find.descendant(
@@ -1669,6 +1680,7 @@ void main() {
         final labels = railLabels(tester);
         expect(labels.take(5), primaries);
         expect(labels.skip(5), [
+          'Notifications',
           'Lists',
           'Communities',
           'History',
@@ -1697,7 +1709,10 @@ void main() {
           flags: allFlags,
         );
 
-        expect(railSelectedIndex(tester), primaries.indexOf('Notifications'));
+        expect(
+          railSelectedIndex(tester),
+          railLabels(tester).indexOf('Notifications'),
+        );
         expect(
           tester.getSemantics(inRail(byNavIcon(Icons.notifications))),
           isSemantics(isSelected: true, hasSelectedState: true),
@@ -1899,6 +1914,7 @@ void main() {
         'Home',
         'Explore',
         'Plans',
+        'Rankings',
         'Notifications',
         'Messages',
         'Lists',
@@ -1934,8 +1950,9 @@ void main() {
         'Home',
         'Explore',
         'Plans',
-        'Notifications',
+        'Rankings',
         'Messages',
+        'Notifications',
         'Lists',
         'Communities',
         'History',
@@ -2012,7 +2029,7 @@ void main() {
                   as Text)
               .data,
       ];
-      expect(labels, ['Home', 'Plans', 'Profile']);
+      expect(labels, ['Home', 'Plans', 'Rankings', 'Profile']);
     });
 
     testWidgets('More opens its menu beside the item from the keyboard; '
@@ -2068,13 +2085,14 @@ void main() {
           'Home',
           'Explore',
           'Plans',
-          'Notifications',
+          'Rankings',
           'Messages',
           'More',
         ]);
         await tester.tap(inRail(byNavIcon(Icons.more_horiz)));
         await tester.pumpAndSettle();
         const order = [
+          'Notifications',
           'Lists',
           'Communities',
           'History',
@@ -2166,7 +2184,7 @@ void main() {
           flags: const {kFeatureUiTablet},
         );
 
-        expect(railOrder(tester), ['Home', 'Plans', 'Profile']);
+        expect(railOrder(tester), ['Home', 'Plans', 'Rankings', 'Profile']);
       });
     });
 
