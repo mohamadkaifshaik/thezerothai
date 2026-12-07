@@ -20,8 +20,16 @@ type exploreCand struct {
 // in the highest-priority source's list), then interleaves recommended, viral, following repeating. A source with
 // no candidates left gives its slot to the next source in that cycle order. At most n are returned.
 func mergeExplore(following, viral, recommended []exploreCand, n int) []exploreCand {
+	out, _ := mergeExplorePhase(following, viral, recommended, n, 0)
+	return out
+}
+
+// mergeExplorePhase is mergeExplore starting the cycle at slot phase (0 recommended, 1 viral, 2 following). It also
+// returns the phase the next page starts at: the slot after the last one taken (phase unchanged when nothing was taken).
+// Carried in the token, it keeps small pages from restarting the cycle at recommended every page.
+func mergeExplorePhase(following, viral, recommended []exploreCand, n, phase int) ([]exploreCand, int) {
 	if n <= 0 {
-		return nil
+		return nil, phase
 	}
 	seen := map[string]struct{}{}
 	dedupe := func(in []exploreCand) []exploreCand {
@@ -44,20 +52,23 @@ func mergeExplore(following, viral, recommended []exploreCand, n int) []exploreC
 	lists := [3][]exploreCand{r, v, f}
 	var idx [3]int
 	out := make([]exploreCand, 0, n)
+	start := phase
 	for len(out) < n {
 		took := false
-		for s := 0; s < 3 && len(out) < n; s++ {
+		for k := 0; k < 3 && len(out) < n; k++ {
+			s := (start + k) % 3
 			if idx[s] < len(lists[s]) {
 				out = append(out, lists[s][idx[s]])
 				idx[s]++
 				took = true
+				phase = (s + 1) % 3
 			}
 		}
 		if !took {
 			break
 		}
 	}
-	return out
+	return out, phase
 }
 
 // sourcePos is where one source's ranked list was left: everything ranked at or before it was served.
@@ -73,6 +84,9 @@ type exploreFeedCursor struct {
 	Following   *sourcePos `json:"f,omitempty"`
 	Viral       *sourcePos `json:"v,omitempty"`
 	Recommended *sourcePos `json:"r,omitempty"`
+	// Phase is the interleave slot the next page starts at (see mergeExplorePhase). A token without it means 0, so
+	// tokens issued before the field existed stay valid.
+	Phase int `json:"p,omitempty"`
 }
 
 // exploreFeedBinding keeps Explore feed tokens from opening on any other list (or for another user).
@@ -108,7 +122,7 @@ func openExploreCursor(key []byte, uid, token string, now time.Time) (exploreFee
 		return exploreFeedCursor{}, tokenError()
 	}
 	var c exploreFeedCursor
-	if err := json.Unmarshal(b, &c); err != nil || c.SnapshotAt.IsZero() { // every issued token carries its snapshot time
+	if err := json.Unmarshal(b, &c); err != nil || c.SnapshotAt.IsZero() || c.Phase < 0 || c.Phase > 2 { // every issued token carries its snapshot time
 		return exploreFeedCursor{}, tokenError()
 	}
 	return c, nil

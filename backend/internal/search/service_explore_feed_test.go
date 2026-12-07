@@ -656,6 +656,10 @@ func TestExploreFeedPagingSurvivesCacheRefresh(t *testing.T) {
 	r := newEFRig(window, all, liking(liked), efFollowing("f1"))
 	resp := feedPage(t, r, "u1", 7, "")
 	token := resp.GetNextPageToken()
+	before := itemIDs(resp)
+	if len(before) != 7 || token == "" {
+		t.Fatalf("first page %v token %q, want 7 items and a token", before, token)
+	}
 	// The window reloads with different counts (and some posts gone, some new).
 	r.advance(61 * time.Second)
 	var changed []*posts.Post
@@ -667,6 +671,8 @@ func TestExploreFeedPagingSurvivesCacheRefresh(t *testing.T) {
 	}
 	changed = append([]*posts.Post{efMedia(5000, "v9", 50)}, changed...)
 	r.fr.setMedia(changed)
+	var after []string
+	afterSrc := map[searchv1.ExploreFeedSource]int{}
 	for pages := 0; token != ""; pages++ {
 		next := feedPage(t, r, "u1", 7, token)
 		if next.GetNextPageToken() == token {
@@ -675,9 +681,27 @@ func TestExploreFeedPagingSurvivesCacheRefresh(t *testing.T) {
 		if next.GetNextPageToken() != "" && len(next.GetItems()) == 0 {
 			t.Fatal("empty page with a token")
 		}
+		after = append(after, itemIDs(next)...)
+		for _, s := range itemSources(next) {
+			afterSrc[s]++
+		}
 		token = next.GetNextPageToken()
 		if pages > 1000 {
 			t.Fatal("the token chain never ends")
+		}
+	}
+	// Items keep coming after the refresh, from the reloaded window (viral) and from following.
+	if afterSrc[srcViral] == 0 || afterSrc[srcFollowing] == 0 {
+		t.Fatalf("after the refresh: %d items by source %v, want viral and following items", len(after), afterSrc)
+	}
+	// Following does not depend on the window: every f1 media post not served before the refresh is served after it.
+	servedBefore := map[string]bool{}
+	for _, id := range before {
+		servedBefore[id] = true
+	}
+	for _, p := range all {
+		if p.AuthorID == "f1" && len(p.Media) > 0 && !servedBefore[p.ID] && !slices.Contains(after, p.ID) {
+			t.Fatalf("followee post %s never served after the refresh (%d served)", p.ID, len(after))
 		}
 	}
 }
@@ -814,5 +838,46 @@ func TestExploreFeedHiddenSetUnreadableIsError(t *testing.T) {
 	resp, err := svc.ExploreFeed(context.Background(), "u1", 0, "")
 	if err == nil || resp != nil {
 		t.Fatalf("resp %v err %v, want an error and no page", resp, err)
+	}
+}
+
+// Small pages continue the recommended, viral, following cycle across pages (the phase is in the token), so following
+// is served interleaved from the start, not after the other sources run out; nothing repeats or is skipped.
+func TestExploreFeedSmallPagesInterleaveFollowing(t *testing.T) {
+	window, all, liked := pagingFixture()
+	for _, size := range []int32{1, 2} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			r := newEFRig(window, all, liking(liked), efFollowing("f1"))
+			ids, src := drainFeed(t, r, "u1", size)
+			noRepeats(t, ids)
+			got := slices.Clone(ids)
+			slices.Sort(got)
+			if want := expectedPaging(window, all); !slices.Equal(got, want) {
+				t.Fatalf("served %d posts, want %d (nothing skipped)", len(got), len(want))
+			}
+			want := []searchv1.ExploreFeedSource{srcRecommended, srcViral, srcFollowing}
+			for i := 0; i < 9; i++ {
+				if s := src[ids[i]]; s != want[i%3] {
+					var head []searchv1.ExploreFeedSource
+					for _, id := range ids[:9] {
+						head = append(head, src[id])
+					}
+					t.Fatalf("item %d source %v, want the R,V,F cycle (first 9: %v)", i, s, head)
+				}
+			}
+		})
+	}
+}
+
+// One page reads the caller's graph snapshot once: the per-viewer filter reuses the one read for the followees.
+func TestExploreFeedReadsGraphSnapshotOnce(t *testing.T) {
+	window, all, liked := pagingFixture()
+	r := newEFRig(window, all, liking(liked), efFollowing("f1"))
+	before := r.graph.calls.Load()
+	if resp := feedPage(t, r, "u1", 24, ""); len(resp.GetItems()) == 0 {
+		t.Fatal("setup: empty page")
+	}
+	if n := r.graph.calls.Load() - before; n != 1 {
+		t.Fatalf("graph snapshot reads = %d, want 1", n)
 	}
 }

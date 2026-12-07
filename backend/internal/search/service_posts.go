@@ -558,13 +558,22 @@ func (f *filtered) merge(o filtered) {
 // following (F22) adds one free rule right after moderation: a row whose author is the caller or is not in the caller's
 // following set (the 60 s snapshot, at most 5,000 accounts) is dropped (notFollowing), so the author-status batch never sees it.
 func (r *postsRuntime) filter(ctx context.Context, uid string, rows []*posts.Post, following bool) (filtered, error) {
-	var f filtered
 	if len(rows) == 0 {
-		return f, nil
+		return filtered{}, nil
 	}
 	snap, err := r.d.Graph.Snapshot(ctx, uid)
 	if err != nil {
 		return filtered{}, logger.RedactErr(fmt.Errorf("search: caller graph: %w", err), uid)
+	}
+	return r.filterSnap(ctx, uid, rows, following, snap)
+}
+
+// filterSnap is filter over a graph snapshot the caller already read for uid (ExploreFeed reads it up front for the
+// followees), so one call reads the snapshot once.
+func (r *postsRuntime) filterSnap(ctx context.Context, uid string, rows []*posts.Post, following bool, snap graph.Snapshot) (filtered, error) {
+	var f filtered
+	if len(rows) == 0 {
+		return f, nil
 	}
 	f.snap, f.snapped = snap, true
 	// The free rules first, so the author-status batch holds only the authors of rows that could still be shown.

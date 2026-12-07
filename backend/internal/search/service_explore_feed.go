@@ -174,8 +174,8 @@ func rankedAfter(score float64, id string, pos *sourcePos) bool {
 // served once while the counts and the caller's signals do not change. A cache refresh between pages can repeat a post
 // (spec, My call 8).
 //
-// The token holds each source's last consumed position and the snapshot time (decay is evaluated at one instant per
-// session); it is "" when no source has anything left. A failing source (window, ByAuthors, signals) is
+// The token holds each source's last consumed position, the snapshot time (decay is evaluated at one instant per
+// session) and the interleave phase (small pages continue the recommended, viral, following cycle); it is "" when no source has anything left. A failing source (window, ByAuthors, signals) is
 // logged and counts as empty: every source failing is an empty page with no token, not an error. The hidden set is a
 // drop rule, not a source: failing to read it is an error.
 func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize int32, token string) (*searchv1.ExploreFeedResponse, error) {
@@ -329,7 +329,7 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 			}
 		}
 	}
-	fl, err := r.filter(ctx, uid, union, false)
+	fl, err := r.filterSnap(ctx, uid, union, false, snap)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 	}
 	folRem, viralRem, recRem = keep(folRem), keep(viralRem), keep(recRem)
 
-	page := mergePage(folRem, viralRem, recRem, n)
+	page, phase := mergePage(folRem, viralRem, recRem, n, cur.Phase)
 
 	// Never an empty page with a token: viral and recommended are empty here, so only following may have more. Keep
 	// reading it from after the last row read, up to followingMaxRounds reads per call; at the bound the feed ends.
@@ -370,7 +370,7 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 				more = append(more, p)
 			}
 		}
-		ffl, err := r.filter(ctx, uid, more, false)
+		ffl, err := r.filterSnap(ctx, uid, more, false, snap)
 		if err != nil {
 			return nil, err
 		}
@@ -381,10 +381,10 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 			kept[p.ID] = true
 		}
 		folRem = keep(folRem)
-		page = mergePage(folRem, nil, nil, n)
+		page, phase = mergePage(folRem, nil, nil, n, cur.Phase)
 	}
 
-	next := exploreFeedCursor{SnapshotAt: at, Following: cur.Following, Viral: cur.Viral, Recommended: cur.Recommended}
+	next := exploreFeedCursor{SnapshotAt: at, Following: cur.Following, Viral: cur.Viral, Recommended: cur.Recommended, Phase: phase}
 	served := make(map[string]bool, len(page))
 	servedFol := 0
 	var lastFol *posts.Post
@@ -400,6 +400,10 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 			lastFol = c.Post
 		}
 	}
+	// When following served nothing this page while it still has unserved candidates (the other sources took every
+	// slot), its position stays where it was and the next page reads the same rows again: up to followingRounds
+	// ByAuthors reads repeated per page. That is deliberate: advancing past rows read but not served would skip eligible
+	// posts, and the repeat is bounded (followingRounds reads) and ends as soon as following gets a slot.
 	switch {
 	case servedFol == len(folRem) && len(folRows) > 0: // everything read was consumed: resume after the last row READ
 		last := folRows[len(folRows)-1]
@@ -469,14 +473,15 @@ func (r *postsRuntime) followingRows(ctx context.Context, uid string, followees 
 	return rows, full, reads
 }
 
-// mergePage is mergeExplore over prefixes that fit the page. Viral (priority over recommended) gets only as many
-// candidates as it serves on this page, found by shrinking its prefix until it serves all of it, so a post deduped out
-// of recommended is always served by viral on this page; recommended may serve a post viral will not reach this page
-// (the cross-exclusion then keeps it out of viral later). Following never overlaps either.
-func mergePage(fol, viral, rec []exploreCand, n int) []exploreCand {
+// mergePage is mergeExplorePhase over prefixes that fit the page, starting the cycle at phase; it returns the page and
+// the next page's phase. Viral (priority over recommended) gets only as many candidates as it serves on this page,
+// found by shrinking its prefix until it serves all of it, so a post deduped out of recommended is always served by
+// viral on this page; recommended may serve a post viral will not reach this page (the cross-exclusion then keeps it
+// out of viral later). Following never overlaps either.
+func mergePage(fol, viral, rec []exploreCand, n, phase int) ([]exploreCand, int) {
 	kv := min(len(viral), n)
 	for {
-		out := mergeExplore(fol[:min(len(fol), n)], viral[:kv], rec[:min(len(rec), n+kv)], n)
+		out, next := mergeExplorePhase(fol[:min(len(fol), n)], viral[:kv], rec[:min(len(rec), n+kv)], n, phase)
 		sv := 0
 		for _, c := range out {
 			if c.Source == searchv1.ExploreFeedSource_EXPLORE_FEED_SOURCE_VIRAL {
@@ -484,7 +489,7 @@ func mergePage(fol, viral, rec []exploreCand, n int) []exploreCand {
 			}
 		}
 		if sv >= kv {
-			return out
+			return out, next
 		}
 		kv = sv
 	}
