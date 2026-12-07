@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -28,6 +29,8 @@ const (
 	hiddenTTL = 60 * time.Second
 	// hiddenCacheEntries is the per-instance capacity of that cache.
 	hiddenCacheEntries = 10_000
+	// maxDocIDBytes is Firestore's document id limit.
+	maxDocIDBytes = 1500
 )
 
 // HiddenStore is the Not-interested record store (users/{uid}/exploreHidden/{postID}).
@@ -86,6 +89,9 @@ func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string
 	if r.hidden == nil {
 		return apierr.New(connect.CodeUnimplemented, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "not interested is not available")
 	}
+	if !plausibleDocID(postID) { // Firestore would reject it as a document id: never a post, the same NOT_FOUND, no read
+		return postNotFound()
+	}
 	got, err := r.d.Posts.GetMany(ctx, []string{postID})
 	if errors.Is(err, posts.ErrInvalidID) { // an empty id or one with '/': never a post, the same NOT_FOUND
 		return postNotFound()
@@ -126,6 +132,15 @@ func (r *postsRuntime) hiddenSet(ctx context.Context, uid string) ([]HiddenPost,
 	}
 	r.hiddenCache.Set(uid, hs)
 	return hs, nil
+}
+
+// plausibleDocID reports whether id can be a Firestore document id: at most 1500 bytes, not "." or "..", not of the
+// reserved __x__ shape. ("" and ids with '/' are left to the reader, which answers posts.ErrInvalidID.)
+func plausibleDocID(id string) bool {
+	if len(id) > maxDocIDBytes || id == "." || id == ".." {
+		return false
+	}
+	return !(len(id) >= 4 && strings.HasPrefix(id, "__") && strings.HasSuffix(id, "__"))
 }
 
 // postNotFound is the NOT_FOUND GetPost gives for a missing, deleted or hidden post (same code, reason and text).

@@ -237,6 +237,10 @@ func TestHiddenExporter_WriteSection(t *testing.T) {
 			if len(doc.ExploreHidden) != n {
 				t.Fatalf("rows = %d, want %d", len(doc.ExploreHidden), n)
 			}
+			// The author of a hidden post is another user's uid: never exported.
+			if bytes.Contains(buf.Bytes(), []byte("authorId")) {
+				t.Fatalf("the export carries authorId: %s", buf.String())
+			}
 			for i := 1; i < n; i++ {
 				if !doc.ExploreHidden[i-1].CreatedAt.After(doc.ExploreHidden[i].CreatedAt) {
 					t.Fatalf("not newest first at %d", i)

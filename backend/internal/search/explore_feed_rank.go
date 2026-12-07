@@ -29,28 +29,11 @@ func ageHours(p *posts.Post, now time.Time) float64 {
 	return h
 }
 
-// viralScore is (likes + 2*reposts + replies) / (ageHours+2)^1.5. ViewCount is not part of it (tie-break only).
+// viralScore is (likes + 2*reposts + replies) / (ageHours+2)^1.5. ViewCount plays no part in it or in the order
+// (rankCmp breaks a tie by post id).
 func viralScore(p *posts.Post, now time.Time) float64 {
 	eng := float64(p.LikeCount + 2*p.RepostCount + p.ReplyCount)
 	return eng / math.Pow(ageHours(p, now)+2, 1.5)
-}
-
-// sortViral sorts in place, best first: score desc, then ViewCount desc, then ID asc.
-func sortViral(ps []*posts.Post, now time.Time) {
-	scores := make(map[*posts.Post]float64, len(ps))
-	for _, p := range ps {
-		scores[p] = viralScore(p, now)
-	}
-	sort.SliceStable(ps, func(i, j int) bool {
-		a, b := ps[i], ps[j]
-		if scores[a] != scores[b] {
-			return scores[a] > scores[b]
-		}
-		if a.ViewCount != b.ViewCount {
-			return a.ViewCount > b.ViewCount
-		}
-		return a.ID < b.ID
-	})
 }
 
 // affinity holds the caller's per-author and per-hashtag weights.

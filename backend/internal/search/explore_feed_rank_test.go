@@ -1,6 +1,7 @@
 package search
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -42,20 +43,25 @@ func TestViralScoreOrdersByDecayedEngagement(t *testing.T) {
 	}
 }
 
-func TestViralScoreTieBreakByViewsThenID(t *testing.T) {
+// A tie in score is broken by post id, never by viewCount (hidden from viewers below the public threshold).
+func TestRankCmpTieBreakByIDNotViews(t *testing.T) {
 	ps := []*posts.Post{
 		rankPost("c", "u", 3, 10, 0, 0, 5),
 		rankPost("b", "u", 3, 10, 0, 0, 9),
-		rankPost("a", "u", 3, 10, 0, 0, 5),
+		rankPost("a", "u", 3, 10, 0, 0, 1),
 		rankPost("z", "u", 1, 10, 0, 0, 0),
 	}
-	sortViral(ps, rankNow)
-	got := ""
-	for _, p := range ps {
-		got += p.ID
+	cands := make([]exploreCand, len(ps))
+	for i, p := range ps {
+		cands[i] = exploreCand{Post: p, Score: viralScore(p, rankNow)}
 	}
-	if got != "zbac" {
-		t.Fatalf("order %q want zbac", got)
+	slices.SortFunc(cands, rankCmp)
+	got := ""
+	for _, c := range cands {
+		got += c.Post.ID
+	}
+	if got != "zabc" {
+		t.Fatalf("order %q want zabc", got)
 	}
 }
 

@@ -171,7 +171,8 @@ func rankedAfter(score float64, id string, pos *sourcePos) bool {
 //
 // Dedupe is page-local with priority viral > recommended (mergeExplore over prefixes that fit the page, see mergePage);
 // across pages a post already passed by viral's position is no recommended candidate and the reverse, so a post is
-// served once while the counts do not change. A cache refresh between pages can repeat a post (spec, My call 8).
+// served once while the counts and the caller's signals do not change. A cache refresh between pages can repeat a post
+// (spec, My call 8).
 //
 // The token holds each source's last consumed position and the snapshot time (decay is evaluated at one instant per
 // session); it is "" when no source has anything left. A failing source (window, ByAuthors, signals) is
@@ -240,7 +241,7 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 
 	window, err := r.candidateWindow(ctx)
 	if err != nil {
-		warnSource(ctx, "window", err)
+		warnSource(ctx, "window", logger.RedactErr(err, uid))
 		window = nil
 	}
 

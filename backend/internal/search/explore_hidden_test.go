@@ -168,3 +168,36 @@ func TestMarkNotInterestedInvalidIDNotFound(t *testing.T) {
 		t.Fatalf("adds = %d, want 0", h.adds)
 	}
 }
+
+// countingGetReader counts GetMany calls.
+type countingGetReader struct {
+	getReader
+	n *int
+}
+
+func (c countingGetReader) GetMany(ctx context.Context, ids []string) (map[string]*posts.Post, error) {
+	*c.n++
+	return c.getReader.GetMany(ctx, ids)
+}
+
+// An id Firestore would reject as a document id (over 1500 bytes, "." or "..", or of the reserved __x__ shape) is the
+// same NOT_FOUND before any read: no post lookup, no write.
+func TestMarkNotInterestedMalformedIDRefusedBeforeAnyRead(t *testing.T) {
+	rt, h := hiddenRuntime(t)
+	reads := 0
+	rt.d.Posts = countingGetReader{rt.d.Posts.(getReader), &reads}
+	for _, id := range []string{strings.Repeat("7", 1501), "__x__", "__name__", ".", ".."} {
+		err := rt.markNotInterested(context.Background(), "u", id)
+		var ae *apierr.Error
+		if !errors.As(err, &ae) || ae.Code != connect.CodeNotFound || ae.Error() != postNotFound().Error() {
+			t.Fatalf("%.20q: err = %v, want the post NOT_FOUND", id, err)
+		}
+	}
+	if reads != 0 || h.adds != 0 {
+		t.Fatalf("reads = %d adds = %d, want 0 and 0", reads, h.adds)
+	}
+	// A 1500-byte id is still looked up (missing here, so NOT_FOUND after one read).
+	if err := rt.markNotInterested(context.Background(), "u", strings.Repeat("7", 1500)); err == nil || reads != 1 {
+		t.Fatalf("1500-byte id: err = %v reads = %d, want NOT_FOUND after one read", err, reads)
+	}
+}
