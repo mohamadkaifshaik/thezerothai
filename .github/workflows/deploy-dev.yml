@@ -210,6 +210,7 @@ jobs:
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
             --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}"
+          bash ../scripts/prepare-web-landing.sh build/web
 
       - name: Build + push image with ko
         id: build

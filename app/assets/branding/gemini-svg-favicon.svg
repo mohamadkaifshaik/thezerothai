@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="none" role="img" aria-label="DZEROTH logo">
+  <rect width="1000" height="1000" rx="220" fill="#0B1224" />
+  <g id="dzeroth-mark" color="#FFFFFF">
+    <path id="dzeroth-body" fill="currentColor" fill-rule="evenodd" d="M 660 190
+         C 660 159.6 684.6 135 715 135
+         L 757 135
+         C 787.4 135 812 159.6 812 190
+         L 812 580
+         C 812 738 678 851 502 851
+         C 447 851 395 837 349 811
+         L 226 866
+         C 202 877 180 851 193 830
+         L 256 731
+         C 220 686 200 633 200 575
+         C 200 412 338 281 512 281
+         C 567 281 618 297 660 325
+         Z
+         M 503 384
+         A 173 182 0 1 0 503 748
+         A 173 182 0 1 0 503 384
+         Z" />
+    <line id="dzeroth-slash" x1="416" y1="646" x2="581" y2="485" stroke="currentColor" stroke-width="68" stroke-linecap="round" />
+  </g>
+</svg>
