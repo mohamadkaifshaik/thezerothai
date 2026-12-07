@@ -26,6 +26,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
@@ -263,13 +264,19 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if err := registerKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	wantSteps := []string{"auth_disable", "posts", "graph", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messaging", "lists", "poll_votes", "communities", "beacons", "outbox", "billing_bindings", "impressions", "daily_stats", "location", "keys", "identity", "auth_delete", "users_doc"}
+	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
+		t.Fatal(err)
+	}
+	wantSteps := []string{"auth_disable", "posts", "graph", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messaging", "lists", "poll_votes", "communities", "beacons", "outbox", "billing_bindings", "impressions", "daily_stats", "location", "keys", "explore_hidden", "identity", "auth_delete", "users_doc"}
 	if got := l.StepNames(); !slices.Equal(got, wantSteps) {
 		t.Errorf("deletion steps = %v, want %v", got, wantSteps)
 	}
-	wantSections := []string{"graph", "posts", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messages", "lists", "poll_votes", "communities", "beacons", "billing_bindings", "daily_stats", "location", "keys"}
+	wantSections := []string{"graph", "posts", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messages", "lists", "poll_votes", "communities", "beacons", "billing_bindings", "daily_stats", "location", "keys", "explore_hidden"}
 	if got := l.ExportSectionNames(); !slices.Equal(got, wantSections) {
 		t.Errorf("export sections = %v, want %v", got, wantSections)
+	}
+	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err == nil {
+		t.Error("registering the explore_hidden step twice was accepted")
 	}
 	if err := registerScheduledLifecycle(l, postsRepo); err == nil {
 		t.Error("registering the scheduled step twice was accepted")

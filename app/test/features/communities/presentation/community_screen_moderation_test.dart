@@ -159,9 +159,14 @@ void main() {
     pb.CommunityRole.COMMUNITY_ROLE_OWNER,
     pb.CommunityRole.COMMUNITY_ROLE_MODERATOR,
   ]) {
-    testWidgets('${role.name}: Moderation log in the header', (tester) async {
+    testWidgets('${role.name}: Moderation log on the hero, or in the phone '
+        "hero's options menu", (tester) async {
       stubRole(role);
       await open(tester);
+      if (find.text('Moderation log').evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Community options'));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Moderation log'), findsOneWidget);
     });
   }

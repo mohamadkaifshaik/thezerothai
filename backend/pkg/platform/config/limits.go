@@ -183,6 +183,10 @@ type RateLimitConfig struct {
 	// RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN, default 20, per instance (120 per minute with 6). No daily cap: each call is one
 	// query of at most 20 documents.
 	SearchDirectoryPerUserPerMinute int
+	// ExploreHiddenPerDay is MarkNotInterested's in-memory daily call cap (one counter per uid per instance,
+	// ratelimit.DailyCap), env EXPLORE_HIDDEN_PER_DAY, default 300, logged as limit_name "explore_hidden_daily"; it counts
+	// every call, a repeat hide included. The per-minute limit is the AddBookmark / RemoveBookmark bucket.
+	ExploreHiddenPerDay int64
 
 	// PollVotePerUserPerMinute is the VotePoll bucket, env RATE_LIMIT_POLL_VOTE_PER_MIN, default 30, per
 	// instance (180 per minute with 6).

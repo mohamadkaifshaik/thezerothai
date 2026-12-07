@@ -54,15 +54,15 @@ class FakeSearchRepository implements SearchRepository {
   /// The page token of every `exploreMedia`, in order (null for the first).
   final List<String?> exploreMediaTokens = [];
 
-  /// The global post feed, like the media feed above.
-  SearchPostsPage explorePostsResult = const SearchPostsPage();
-  SearchPostsPage Function(String? pageToken)? explorePostsHandler;
-  Completer<void>? explorePostsGate;
-  final List<String?> explorePostsTokens = [];
+  /// The page size of every `exploreMedia`, in order.
+  final List<int> exploreMediaPageSizes = [];
 
   final List<String> calls = [];
   final List<String> peopleQueries = [];
   final List<String?> postsPageTokens = [];
+
+  /// The page size of every `searchPosts`, in order.
+  final List<int> postsPageSizes = [];
 
   @override
   Future<SearchPeopleResult> searchPeople(String query, {int limit = 5}) async {
@@ -84,6 +84,7 @@ class FakeSearchRepository implements SearchRepository {
   }) async {
     calls.add('posts:$query:${tab.name}');
     postsPageTokens.add(pageToken);
+    postsPageSizes.add(pageSize);
     postsFromFollowing.add(fromFollowing);
     await postsGate?.future;
     final e = error;
@@ -98,23 +99,11 @@ class FakeSearchRepository implements SearchRepository {
   }) async {
     calls.add('explore_media');
     exploreMediaTokens.add(pageToken);
+    exploreMediaPageSizes.add(pageSize);
     await exploreMediaGate?.future;
     final e = error;
     if (e != null) throw e;
     return exploreMediaHandler?.call(pageToken) ?? exploreMediaResult;
-  }
-
-  @override
-  Future<SearchPostsPage> explorePosts({
-    String? pageToken,
-    int pageSize = 20,
-  }) async {
-    calls.add('explore_posts');
-    explorePostsTokens.add(pageToken);
-    await explorePostsGate?.future;
-    final e = error;
-    if (e != null) throw e;
-    return explorePostsHandler?.call(pageToken) ?? explorePostsResult;
   }
 
   @override

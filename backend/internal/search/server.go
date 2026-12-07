@@ -89,6 +89,23 @@ func (s *Server) ExplorePosts(ctx context.Context, req *connect.Request[searchv1
 	})
 }
 
+// ExploreFeed implements the RPC; the rules are Service.ExploreFeed.
+func (s *Server) ExploreFeed(ctx context.Context, req *connect.Request[searchv1.ExploreFeedRequest]) (*connect.Response[searchv1.ExploreFeedResponse], error) {
+	return call(ctx, req, func(ctx context.Context, uid string, m *searchv1.ExploreFeedRequest) (*searchv1.ExploreFeedResponse, error) {
+		return s.svc.ExploreFeed(ctx, uid, m.GetPageSize(), m.GetPageToken())
+	})
+}
+
+// MarkNotInterested implements the RPC (an empty response); the rules are Service.MarkNotInterested.
+func (s *Server) MarkNotInterested(ctx context.Context, req *connect.Request[searchv1.MarkNotInterestedRequest]) (*connect.Response[searchv1.MarkNotInterestedResponse], error) {
+	return call(ctx, req, func(ctx context.Context, uid string, m *searchv1.MarkNotInterestedRequest) (*searchv1.MarkNotInterestedResponse, error) {
+		if err := s.svc.MarkNotInterested(ctx, uid, m.GetPostId()); err != nil {
+			return nil, err
+		}
+		return &searchv1.MarkNotInterestedResponse{}, nil
+	})
+}
+
 // GetTrends implements the RPC; the rules are Service.Trends.
 func (s *Server) GetTrends(ctx context.Context, req *connect.Request[searchv1.GetTrendsRequest]) (*connect.Response[searchv1.GetTrendsResponse], error) {
 	return call(ctx, req, func(ctx context.Context, uid string, m *searchv1.GetTrendsRequest) (*searchv1.GetTrendsResponse, error) {

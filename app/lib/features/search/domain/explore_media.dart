@@ -8,14 +8,14 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 
 /// How many top trends Explore draws from, for both the Trending rows and the
-/// Media section: the top 3.
+/// grid's hashtag sources: the top 3.
 const kExploreTopTrends = 3;
 
 /// The visual treatment for a thumbnail in the media grid.
 enum ExploreMediaKind { photo, video }
 
-/// One tile of Explore's Media section: the first image of a post found under
-/// a trending hashtag. [index] is the 0-based place of [media] in the post.
+/// One tile of Explore's grid: the first image (or video, or GIF) of a post
+/// with a thumbnail. [index] is the 0-based place of [media] in the post.
 @immutable
 class ExploreMediaTile {
   const ExploreMediaTile({
@@ -56,20 +56,4 @@ ExploreMediaTile? exploreMediaTileOf(PostView view) {
     );
   }
   return null;
-}
-
-/// Merges the posts of several hashtags into one list of tiles, newest first
-/// (ties by post id, larger first), one tile per post id.
-List<ExploreMediaTile> mergeMediaTiles(Iterable<Iterable<PostView>> pages) {
-  final byId = <String, ExploreMediaTile>{};
-  for (final page in pages) {
-    for (final view in page) {
-      final tile = exploreMediaTileOf(view);
-      if (tile != null) byId.putIfAbsent(tile.postId, () => tile);
-    }
-  }
-  return byId.values.toList()..sort((a, b) {
-    final byTime = b.createdAt.compareTo(a.createdAt);
-    return byTime != 0 ? byTime : b.postId.compareTo(a.postId);
-  });
 }

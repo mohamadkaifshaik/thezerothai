@@ -899,6 +899,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := registerKeysLifecycle(lifecycle, keysRepo); err != nil {
 		return nil, nil, fmt.Errorf("keys lifecycle registry: %w", err)
 	}
+	// Explore "Not interested" records (users/{uid}/exploreHidden): the erase step and export section are registered whether
+	// or not FEATURE_EXPLORE_FEED is on, appended after keys (step names are persisted in running deletion jobs).
+	if err := registerExploreHiddenLifecycle(lifecycle, search.NewHiddenLifecycleStore(fsClient)); err != nil {
+		return nil, nil, fmt.Errorf("explore_hidden lifecycle registry: %w", err)
+	}
 	// The KeyService (built after messaging: GetKeyDevices and ClaimKeyPackages ask the messaging send rules through
 	// messaging.Permission). All six routes are mounted behind FEATURE_E2EE_DM (default off), so the interceptor chain
 	// covers them; the handler runs the flag class per RPC.
@@ -957,6 +962,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		search.WithPosts(search.PostsDeps{
 			Posts: postsSvc, Graph: graphSvc, Viewer: engagementMod, Audience: searchAudience, Authors: searchAuthors,
 			CursorKey: cfg.CursorHMACKey, TagEntries: cfg.Search.TagCacheEntries, Plans: plans,
+		}),
+		// ExploreFeed and MarkNotInterested: Not interested rows live under users/{uid}/exploreHidden; the recommended source
+		// reads the caller's recent likes and bookmarks through engagement (60 s per-uid cache, each half behind its own flag).
+		search.WithExploreFeed(search.ExploreFeedDeps{
+			Signals: newExploreSignals(engagementMod, engagementMod, featureFlags),
+			Hidden:  search.NewFirestoreHiddenStore(fsClient),
 		}),
 		search.WithTrends(trendsStore, nil),
 		// The Latest row: the newest-first posts scan, the same protected set as the sweep and the ACTIVE check.

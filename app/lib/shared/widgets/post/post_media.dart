@@ -92,7 +92,18 @@ class PostMedia extends StatelessWidget {
     this.insetEnd = 0,
     this.homeReferenceStyle = false,
     this.communityReferenceStyle = false,
+    this.maxHeight,
+    this.maxRowHeight,
   });
+
+  /// Holds a single frame to this height at every width (a reply in the
+  /// thread, the reply composer's preview): the width shrinks with it, so the
+  /// picture keeps its ratio and is never cropped. Null: the usual sizes.
+  final double? maxHeight;
+
+  /// Holds the several-images row to this height (each tile keeps its own
+  /// ratio). Null: the usual [rowHeight].
+  final double? maxRowHeight;
 
   /// The padding the caller leaves at each side of the body column inside the
   /// width this widget is given: the body column is the given width minus
@@ -169,20 +180,18 @@ class PostMedia extends StatelessWidget {
 
   /// A single frame's size in a [column] wide body, for a [wide] (tablet or
   /// desktop) or phone window. The width is the column's; wide windows cap
-  /// the height and shrink the width with it.
+  /// the height and shrink the width with it, as [maxHeight] does everywhere.
   static Size singleSize(
     common.MediaRef ref, {
     required double column,
     required bool wide,
+    double? maxHeight,
   }) {
     final aspect = frameAspect(ref);
     final height = column / aspect;
-    if (wide && height > AppSize.postMediaMaxSingleHeight) {
-      return Size(
-        AppSize.postMediaMaxSingleHeight * aspect,
-        AppSize.postMediaMaxSingleHeight,
-      );
-    }
+    var cap = wide ? AppSize.postMediaMaxSingleHeight : double.infinity;
+    if (maxHeight != null) cap = math.min(cap, maxHeight);
+    if (height > cap) return Size(cap * aspect, cap);
     return Size(column, height);
   }
 
@@ -311,6 +320,7 @@ class PostMedia extends StatelessWidget {
             ),
           );
         }
+
         if (items.length == 1) {
           final video =
               communityReferenceStyle &&
@@ -327,7 +337,12 @@ class PostMedia extends StatelessWidget {
                 0,
                 video
                     ? Size(column, math.min(260, column * 260 / 358))
-                    : singleSize(items.first, column: column, wide: wide),
+                    : singleSize(
+                        items.first,
+                        column: column,
+                        wide: wide,
+                        maxHeight: maxHeight,
+                      ),
                 homeReferenceStyle ? 14 : AppRadius.postMedia,
               ),
             ),
@@ -352,9 +367,12 @@ class PostMedia extends StatelessWidget {
             homeReferenceStyle &&
             items.every((item) => rowAspect(item) >= 0.25);
         final tileWidth = math.min(270.0, column * 270 / 358);
+        final rowCap = maxRowHeight;
         final height = referenceTiles
             ? tileWidth * 336 / 270
-            : rowHeight(items, column: column);
+            : rowCap == null
+            ? rowHeight(items, column: column)
+            : math.min(rowHeight(items, column: column), rowCap);
         return _MediaStrip(
           column: column,
           sizes: [
@@ -480,7 +498,12 @@ class _MediaStrip extends StatefulWidget {
 
 class _MediaStripState extends State<_MediaStrip> {
   int _page = 0;
-  final ScrollController _scroll = ScrollController();
+
+  /// Always opens on the first image. A kept offset would be stored under
+  /// the feed's own PageStorage slot (the row has no key of its own), so a
+  /// row built after the feed scrolled read the feed's offset and opened on
+  /// its last image.
+  final ScrollController _scroll = ScrollController(keepScrollOffset: false);
 
   @override
   void dispose() {
@@ -1072,5 +1095,140 @@ class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
       ),
     );
     return _withAltChip(control, alt);
+  }
+}
+
+/// A still preview of a post's media: the post being answered in the reply
+/// composer. Thumbnails only (never the full file, never a playing video or
+/// GIF): a video carries a play mark, a GIF its badge. One item is held to
+/// [maxHeight] at its own ratio (the width shrinks, nothing is cropped beyond
+/// the usual 9:16 .. 3:1 frame); several sit in a row of [rowHeight] that
+/// scrolls when it is wider than the column. Not interactive: the composer
+/// stays where it is.
+class PostMediaPreview extends StatelessWidget {
+  const PostMediaPreview({
+    super.key,
+    required this.media,
+    this.maxHeight = AppSize.postMediaPreviewMaxHeight,
+    this.rowHeight = AppSize.postMediaPreviewRowHeight,
+  });
+
+  final List<common.MediaRef> media;
+  final double maxHeight;
+  final double rowHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = media.take(kMaxPostImages).toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    final count = items.length;
+    final videos = items.where((m) => m.contentType == kVideoContentType);
+    return Semantics(
+      container: true,
+      label: videos.isNotEmpty
+          ? (count == 1 ? 'Video' : '$count attachments')
+          : (count == 1 ? 'Image' : '$count images'),
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final column = constraints.maxWidth;
+          if (count == 1) {
+            return Align(
+              alignment: AlignmentDirectional.topStart,
+              heightFactor: 1,
+              child: _tile(
+                items.first,
+                PostMedia.singleSize(
+                  items.first,
+                  column: column,
+                  wide: false,
+                  maxHeight: maxHeight,
+                ),
+                AppRadius.md,
+                colors,
+              ),
+            );
+          }
+          final height = math.min(
+            PostMedia.rowHeight(items, column: column),
+            rowHeight,
+          );
+          return SizedBox(
+            height: height,
+            // A bucket of its own: the row opens on its first tile instead
+            // of reading an offset the feed stored (see [_MediaStripState]).
+            child: PageStorage(
+              bucket: PageStorageBucket(),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
+                itemCount: count,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSize.postMediaRowGap),
+                itemBuilder: (context, i) => _tile(
+                  items[i],
+                  PostMedia.tileSize(items[i], height: height),
+                  AppRadius.postMediaTile,
+                  colors,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _tile(
+    common.MediaRef ref,
+    Size size,
+    double radius,
+    ColorScheme colors,
+  ) {
+    final thumb = ref.thumbUrl;
+    final Widget picture = thumb.isEmpty
+        ? ColoredBox(color: colors.surfaceContainerHigh)
+        : _networkImage(thumb, colors, media: ref);
+    final Widget? mark = switch (ref.contentType) {
+      kVideoContentType => Center(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppPalette.photoScrim,
+            shape: BoxShape.circle,
+          ),
+          child: const Padding(
+            padding: EdgeInsets.all(AppSpacing.sm),
+            child: Icon(
+              Icons.play_arrow_rounded,
+              color: AppPalette.white,
+              size: 24,
+            ),
+          ),
+        ),
+      ),
+      kGifContentType => const PositionedDirectional(
+        start: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+        child: GifBadge(),
+      ),
+      _ => null,
+    };
+    return SizedBox.fromSize(
+      size: size,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: mark == null
+              ? picture
+              : Stack(fit: StackFit.expand, children: [picture, mark]),
+        ),
+      ),
+    );
   }
 }

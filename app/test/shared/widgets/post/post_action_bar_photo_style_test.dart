@@ -105,29 +105,21 @@ void main() {
       expect(_icon(tester, DzIcons.save).color, AppPhotoPanel.bookmarked);
       expect(AppPhotoPanel.bookmarked, AppPalette.tealElectric);
       expect(AppPhotoPanel.bookmarked, isNot(const Color(0xFF1D9BF0)));
-      // The feed's row: the theme's primary, the teal of links and actions.
+      // The feed's row: the same teal as the viewers.
       await _pump(
         tester,
         style: PostActionBarStyle.feed,
         bookmarked: true,
         brightness: brightness,
       );
-      final primary = Theme.of(tester.element(find.byType(PostActionBar)))
-          .colorScheme
-          .primary;
-      expect(_icon(tester, DzIcons.save).color, primary);
-      expect(
-        primary,
-        brightness == Brightness.light
-            ? AppPalette.tealText
-            : AppPalette.tealElectric,
-      );
+      expect(_icon(tester, DzIcons.save).color, AppEngagement.bookmarked);
     });
   }
 
-  testWidgets('the feed style keeps its own order and colours', (tester) async {
+  testWidgets('the feed style keeps its own order; active colours match the '
+      'viewers', (tester) async {
     await _pump(tester, style: PostActionBarStyle.feed, liked: true);
-    expect(_icon(tester, DzIcons.like).color, isNot(AppPhotoPanel.liked));
+    expect(_icon(tester, DzIcons.like).color, AppEngagement.liked);
     double x(Finder f) => tester.getCenter(f).dx;
     // The artboards put Save before Share at the trailing edge.
     expect(x(findDz(DzIcons.save)), lessThan(x(findDz(DzIcons.share))));

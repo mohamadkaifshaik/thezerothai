@@ -663,6 +663,330 @@ class ExplorePostsResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class ExploreFeedRequest extends $pb.GeneratedMessage {
+  factory ExploreFeedRequest({
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ExploreFeedRequest._();
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ExploreFeedRequest._();
+
+  factory ExploreFeedRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedRequest()..mergeFromBuffer(data, registry);
+  factory ExploreFeedRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExploreFeedRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
+      createEmptyInstance: ExploreFeedRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedRequest copyWith(void Function(ExploreFeedRequest) updates) =>
+      super.copyWith((message) => updates(message as ExploreFeedRequest))
+          as ExploreFeedRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExploreFeedRequest() / ExploreFeedRequest.new instead')
+  static ExploreFeedRequest create() => ExploreFeedRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ExploreFeedRequest._();
+  @$core.override
+  ExploreFeedRequest createEmptyInstance() => ExploreFeedRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ExploreFeedRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExploreFeedRequest>(
+          ExploreFeedRequest.$_createMessage);
+  static ExploreFeedRequest? _defaultInstance;
+
+  /// 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+  @$pb.TagNumber(1)
+  $core.int get pageSize => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set pageSize($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPageSize() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPageSize() => $_clearField(1);
+
+  /// next_page_token of the previous page (any page of this RPC for this caller). Empty for the first page.
+  @$pb.TagNumber(2)
+  $core.String get pageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageToken() => $_clearField(2);
+}
+
+class ExploreFeedItem extends $pb.GeneratedMessage {
+  factory ExploreFeedItem({
+    $1.PostView? post,
+    ExploreFeedSource? source,
+  }) {
+    final result = ExploreFeedItem._();
+    if (post != null) result.post = post;
+    if (source != null) result.source = source;
+    return result;
+  }
+
+  ExploreFeedItem._();
+
+  factory ExploreFeedItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedItem()..mergeFromBuffer(data, registry);
+  factory ExploreFeedItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExploreFeedItem',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
+      createEmptyInstance: ExploreFeedItem.$_createMessage)
+    ..aOM<$1.PostView>(1, _omitFieldNames ? '' : 'post',
+        subBuilder: $1.PostView.$_createMessage)
+    ..aE<ExploreFeedSource>(2, _omitFieldNames ? '' : 'source',
+        enumValues: ExploreFeedSource.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedItem copyWith(void Function(ExploreFeedItem) updates) =>
+      super.copyWith((message) => updates(message as ExploreFeedItem))
+          as ExploreFeedItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ExploreFeedItem() / ExploreFeedItem.new instead')
+  static ExploreFeedItem create() => ExploreFeedItem._();
+  static $pb.GeneratedMessage $_createMessage() => ExploreFeedItem._();
+  @$core.override
+  ExploreFeedItem createEmptyInstance() => ExploreFeedItem._();
+  @$core.pragma('dart2js:noInline')
+  static ExploreFeedItem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ExploreFeedItem>(
+          ExploreFeedItem.$_createMessage);
+  static ExploreFeedItem? _defaultInstance;
+
+  /// The post as on the other post lists (viewer flags, wire visibility; view_count only where the caller may see it).
+  @$pb.TagNumber(1)
+  $1.PostView get post => $_getN(0);
+  @$pb.TagNumber(1)
+  set post($1.PostView value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPost() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPost() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $1.PostView ensurePost() => $_ensure(0);
+
+  /// The source that supplied the post (after dedupe: FOLLOWING > VIRAL > RECOMMENDED).
+  @$pb.TagNumber(2)
+  ExploreFeedSource get source => $_getN(1);
+  @$pb.TagNumber(2)
+  set source(ExploreFeedSource value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSource() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSource() => $_clearField(2);
+}
+
+class ExploreFeedResponse extends $pb.GeneratedMessage {
+  factory ExploreFeedResponse({
+    $core.Iterable<ExploreFeedItem>? items,
+    $core.String? nextPageToken,
+  }) {
+    final result = ExploreFeedResponse._();
+    if (items != null) result.items.addAll(items);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ExploreFeedResponse._();
+
+  factory ExploreFeedResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedResponse()..mergeFromBuffer(data, registry);
+  factory ExploreFeedResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ExploreFeedResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ExploreFeedResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
+      createEmptyInstance: ExploreFeedResponse.$_createMessage)
+    ..pPM<ExploreFeedItem>(1, _omitFieldNames ? '' : 'items',
+        subBuilder: ExploreFeedItem.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ExploreFeedResponse copyWith(void Function(ExploreFeedResponse) updates) =>
+      super.copyWith((message) => updates(message as ExploreFeedResponse))
+          as ExploreFeedResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ExploreFeedResponse() / ExploreFeedResponse.new instead')
+  static ExploreFeedResponse create() => ExploreFeedResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ExploreFeedResponse._();
+  @$core.override
+  ExploreFeedResponse createEmptyInstance() => ExploreFeedResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ExploreFeedResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ExploreFeedResponse>(
+          ExploreFeedResponse.$_createMessage);
+  static ExploreFeedResponse? _defaultInstance;
+
+  /// In feed order. May be short while next_page_token is set.
+  @$pb.TagNumber(1)
+  $pb.PbList<ExploreFeedItem> get items => $_getList(0);
+
+  /// "" => end of the feed.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class MarkNotInterestedRequest extends $pb.GeneratedMessage {
+  factory MarkNotInterestedRequest({
+    $core.String? postId,
+  }) {
+    final result = MarkNotInterestedRequest._();
+    if (postId != null) result.postId = postId;
+    return result;
+  }
+
+  MarkNotInterestedRequest._();
+
+  factory MarkNotInterestedRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkNotInterestedRequest()..mergeFromBuffer(data, registry);
+  factory MarkNotInterestedRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkNotInterestedRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkNotInterestedRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
+      createEmptyInstance: MarkNotInterestedRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'postId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkNotInterestedRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkNotInterestedRequest copyWith(
+          void Function(MarkNotInterestedRequest) updates) =>
+      super.copyWith((message) => updates(message as MarkNotInterestedRequest))
+          as MarkNotInterestedRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkNotInterestedRequest() / MarkNotInterestedRequest.new instead')
+  static MarkNotInterestedRequest create() => MarkNotInterestedRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarkNotInterestedRequest._();
+  @$core.override
+  MarkNotInterestedRequest createEmptyInstance() =>
+      MarkNotInterestedRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarkNotInterestedRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkNotInterestedRequest>(
+          MarkNotInterestedRequest.$_createMessage);
+  static MarkNotInterestedRequest? _defaultInstance;
+
+  /// The post to hide from the caller's Explore feed. Must be viewable by the caller.
+  @$pb.TagNumber(1)
+  $core.String get postId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set postId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPostId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPostId() => $_clearField(1);
+}
+
+class MarkNotInterestedResponse extends $pb.GeneratedMessage {
+  factory MarkNotInterestedResponse() => MarkNotInterestedResponse._();
+
+  MarkNotInterestedResponse._();
+
+  factory MarkNotInterestedResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkNotInterestedResponse()..mergeFromBuffer(data, registry);
+  factory MarkNotInterestedResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkNotInterestedResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkNotInterestedResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.search.v1'),
+      createEmptyInstance: MarkNotInterestedResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkNotInterestedResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkNotInterestedResponse copyWith(
+          void Function(MarkNotInterestedResponse) updates) =>
+      super.copyWith((message) => updates(message as MarkNotInterestedResponse))
+          as MarkNotInterestedResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkNotInterestedResponse() / MarkNotInterestedResponse.new instead')
+  static MarkNotInterestedResponse create() => MarkNotInterestedResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      MarkNotInterestedResponse._();
+  @$core.override
+  MarkNotInterestedResponse createEmptyInstance() =>
+      MarkNotInterestedResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarkNotInterestedResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkNotInterestedResponse>(
+          MarkNotInterestedResponse.$_createMessage);
+  static MarkNotInterestedResponse? _defaultInstance;
+}
+
 class GetTrendsRequest extends $pb.GeneratedMessage {
   factory GetTrendsRequest({
     $core.int? limit,
@@ -1365,6 +1689,52 @@ class SearchServiceApi {
           $pb.ClientContext? ctx, ExplorePostsRequest request) =>
       _client.invoke<ExplorePostsResponse>(ctx, 'SearchService', 'ExplorePosts',
           request, ExplorePostsResponse());
+
+  /// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
+  /// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
+  /// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
+  /// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by post id), RECOMMENDED
+  /// (posts matching the authors and hashtags of the caller's last 50 likes and last 50 bookmarks, minus a penalty per
+  /// MarkNotInterested on that author; posts the caller already liked, bookmarked or hid are left out). Posts by the
+  /// caller's newest 30 followees are only ever FOLLOWING, never VIRAL or RECOMMENDED. A caller with no likes or
+  /// bookmarks gets no RECOMMENDED items (its slots go to the next source); it is never filled with newest posts
+  /// labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+  /// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
+  /// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
+  /// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
+  /// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
+  /// next_page_token is non-empty: keep following it until it is "". A page is never empty with a non-empty token: when
+  /// one call reaches its hard read bound (10 reads, 500 rows) with nothing visible to serve, the feed ends there with an
+  /// empty page and next_page_token "". Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+  /// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+  /// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
+  /// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
+  /// ExplorePosts token => VALIDATION "page_token" before any lookup. next_page_token "" => end of the feed. Staleness:
+  /// the candidate window (shared by callers), the caller's likes and bookmarks and the hidden set are cached 60 s per
+  /// instance; every per-viewer filter runs per call, so counts may drift between pages. Rate limit: the SearchPosts
+  /// bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per instance). Cost: bounded reads, none that grows with followers
+  /// or with the caller's total likes. Writes nothing.
+  $async.Future<ExploreFeedResponse> exploreFeed(
+          $pb.ClientContext? ctx, ExploreFeedRequest request) =>
+      _client.invoke<ExploreFeedResponse>(
+          ctx, 'SearchService', 'ExploreFeed', request, ExploreFeedResponse());
+
+  /// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
+  /// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
+  /// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
+  /// hidden ids, cached 60 s per uid and normally refreshed by the caller's own write on the same instance, best effort),
+  /// and the author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes
+  /// nothing (the first record is kept; its 90-day expiry is not extended). The post must be viewable by the caller, else
+  /// it is refused like other post writes (NOT_FOUND-style, never revealing a blocked or protected post). Flags:
+  /// "search", then "explore_feed", both before any read. Rate limit: the AddBookmark / RemoveBookmark per-minute bucket
+  /// (RATE_LIMIT_BOOKMARKS_PER_MIN, shared with them, per uid per instance) and its own per-uid daily call cap
+  /// (EXPLORE_HIDDEN_PER_DAY, default 300, counting every call) => RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"]
+  /// = "explore_hidden_daily". Writes one document; touches no counter and sends no notification. When the author
+  /// deletes their account, the records naming them are erased from every user's hidden set.
+  $async.Future<MarkNotInterestedResponse> markNotInterested(
+          $pb.ClientContext? ctx, MarkNotInterestedRequest request) =>
+      _client.invoke<MarkNotInterestedResponse>(ctx, 'SearchService',
+          'MarkNotInterested', request, MarkNotInterestedResponse());
 }
 
 const $core.bool _omitFieldNames =

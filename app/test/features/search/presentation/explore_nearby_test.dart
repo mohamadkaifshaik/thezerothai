@@ -10,6 +10,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
+import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_nearby_section.dart';
@@ -26,6 +28,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../support/beacons_fixtures.dart';
 import '../../../support/fake_beacons_server.dart';
+import '../../../support/fake_explore_feed_repository.dart';
 import '../../../support/fake_search_repository.dart';
 import '../../../support/search_field_rig.dart';
 import '../../../support/suggestions_fixtures.dart';
@@ -46,8 +49,10 @@ const _alpha = AreaRef(
 
 /// Explore's Nearby view: available with `location` and `beacons`, the prompt, the
 /// list with its count and scope switch, and the area line on each card.
+/// Explore opens on its Explore tab; the For you tests open the other tab.
 void main() {
   late FakeBeaconsServer beacons;
+  late FakeExploreFeedRepository feed;
   late _MockOnboarding onboarding;
   late SuggestionsCubit suggestions;
   final start = DateTime.now().add(const Duration(days: 1));
@@ -76,6 +81,7 @@ void main() {
 
   setUp(() {
     beacons = FakeBeaconsServer()..nearbyArea = _alpha;
+    feed = FakeExploreFeedRepository();
     onboarding = _MockOnboarding();
     suggestions = SuggestionsCubit(
       repository: FakeSuggestionsRepository([suggestedUser(1)]),
@@ -90,6 +96,7 @@ void main() {
     Size size = const Size(360, 800),
     double textScale = 1,
     bool openNearby = false,
+    ExploreTab? tab = ExploreTab.forYou,
     FakeSearchRepository? search,
   }) async {
     whenListen(
@@ -111,6 +118,7 @@ void main() {
           RepositoryProvider<RecentSearchesStore>.value(
             value: FakeRecentSearchesStore(),
           ),
+          RepositoryProvider<ExploreFeedRepository>.value(value: feed),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -120,7 +128,7 @@ void main() {
               create: (_) => TrendsCubit(repository: repository),
             ),
           ],
-          child: ExploreScreen(openNearby: openNearby),
+          child: ExploreScreen(initialTab: tab, openNearby: openNearby),
         ),
       ),
       size: size,
@@ -173,13 +181,23 @@ void main() {
     );
 
     final field = find.byType(TextField);
-    expect(tester.getSize(field).height, 44);
+    // A 44 dp pill drawn in the field's 48 dp touch target.
+    expect(tester.getSize(field).height, 48);
+    final pill = tester
+        .widget<TextField>(field)
+        .decoration!
+        .enabledBorder!
+        .getOuterPath(Offset.zero & tester.getSize(field))
+        .getBounds();
+    expect(pill.height, 44);
     expect(find.byTooltip('Explore settings'), findsOneWidget);
     expect(find.text('8 plans in Alpha'), findsOneWidget);
     expect(find.text('Plan 2'), findsOneWidget);
     expect(find.text('Plan 3'), findsNothing);
     expect(find.text('2,140 posts'), findsNWidgets(4));
     expect(find.text('#tag5'), findsNothing);
+    // No "See all" on Trending: `ui_shell` is off here, and the Trending
+    // page it opens needs it (main_shell_explore_test covers it shown).
     expect(find.text('See all'), findsNothing);
     expect(find.text('People to follow'), findsOneWidget);
     expect(find.textContaining(' · Hosts cricket plans'), findsOneWidget);
@@ -225,28 +243,21 @@ void main() {
       expect(search.calls.where((c) => c.startsWith('trends:')), isNotEmpty);
     });
 
-    testWidgets('Trending refreshes the trends, not Nearby', (tester) async {
+    testWidgets('Explore refreshes the feed, not Nearby or the trends', (
+      tester,
+    ) async {
       beacons.nearby.add(row(1));
       final search = FakeSearchRepository();
-      await open(tester, search: search);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AppTabBar),
-          matching: find.text('Trending'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await open(tester, search: search, tab: null);
+      expect(feed.calls, 1);
       beacons.calls.clear();
       search.calls.clear();
 
-      await tester.fling(
-        find.byType(CustomScrollView).last,
-        const Offset(0, 400),
-        1000,
-      );
+      await tester.fling(find.byType(TabBarView), const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
+      expect(feed.calls, 2);
       expect(beacons.calls, isNot(contains('nearby')));
-      expect(search.calls.where((c) => c.startsWith('trends:')), isNotEmpty);
+      expect(search.calls.where((c) => c.startsWith('trends:')), isEmpty);
     });
   });
 
@@ -255,7 +266,13 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      expect(tabLabels(tester), ['For you', 'Trending']);
+      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(
+        tester
+            .widget<ExploreNearbySection>(find.byType(ExploreNearbySection))
+            .preview,
+        isTrue,
+      );
       expect(beacons.calls, ['nearby']);
     });
 
@@ -264,7 +281,7 @@ void main() {
       expect(beacons.calls, ['nearby']);
     });
 
-    testWidgets('the direct link with location off falls back to Trending', (
+    testWidgets('the direct link with location off falls back to the tabs', (
       tester,
     ) async {
       await open(
@@ -273,26 +290,34 @@ void main() {
         openNearby: true,
       );
       expect(beacons.calls, isEmpty);
+      expect(tabLabels(tester), ['For you', 'Explore']);
     });
 
-    testWidgets('location off: no Nearby tab', (tester) async {
+    testWidgets('location off: the two tabs stay, For you has no Nearby', (
+      tester,
+    ) async {
       await open(tester, features: const {'search', 'trends', 'beacons'});
-      expect(find.byType(AppTabBar), findsNothing);
+      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(find.byType(ExploreNearbySection), findsNothing);
       expect(find.text('Nearby'), findsNothing);
     });
 
-    testWidgets('beacons off: no Nearby tab', (tester) async {
+    testWidgets('beacons off: the two tabs stay, For you has no Nearby', (
+      tester,
+    ) async {
       await open(tester, features: const {'search', 'trends', 'location'});
-      expect(find.byType(AppTabBar), findsNothing);
+      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(find.byType(ExploreNearbySection), findsNothing);
       expect(find.text('Nearby'), findsNothing);
     });
 
-    testWidgets('FEATURE_DISABLED falls back to Trending', (tester) async {
+    testWidgets('FEATURE_DISABLED falls back to the tabs', (tester) async {
       beacons.nearbyRefusals.add(
         const FeatureDisabledException('off', feature: 'location'),
       );
       await openNearby(tester);
-      expect(find.byType(AppTabBar), findsNothing);
+      expect(tabLabels(tester), ['For you', 'Explore']);
+      expect(find.byType(ExploreNearbySection), findsNothing);
     });
   });
 

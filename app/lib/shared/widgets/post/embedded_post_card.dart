@@ -47,7 +47,7 @@ class EmbeddedPostCard extends StatelessWidget {
     this.placeholder,
     this.onTap,
     this.now,
-    this.maxTextLines = 6,
+    this.maxTextLines = 4,
     this.showLinkPreviews = false,
   });
 
@@ -98,6 +98,9 @@ class EmbeddedPostCard extends StatelessWidget {
 
     // A quoted post is a bordered box with the 20 dp `cardSmall` radius, like
     // the media and plan cards beside it.
+    // The feed post's header type: name as the post's, handle and time in
+    // the post's muted body type.
+    final meta = AppTextStyles.dzBody(theme).copyWith(color: muted);
     final card = DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
@@ -130,15 +133,10 @@ class EmbeddedPostCard extends StatelessWidget {
                     '@${author.handle}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                    style: meta,
                   ),
                 ),
-                if (time.isNotEmpty)
-                  Text(
-                    ' · $time',
-                    maxLines: 1,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                  ),
+                if (time.isNotEmpty) Text(' · $time', maxLines: 1, style: meta),
               ],
             ),
             if (embedded.text.isNotEmpty &&
@@ -149,7 +147,8 @@ class EmbeddedPostCard extends StatelessWidget {
                 embedded.text,
                 maxLines: maxTextLines,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                // The feed post's own body type, so a quote reads the same.
+                style: AppTextStyles.dzBody(theme),
               ),
             ],
             if (showLinkPreviews)
@@ -163,6 +162,12 @@ class EmbeddedPostCard extends StatelessWidget {
                 postId: embedded.postId,
                 media: embedded.media,
                 showPageIndicator: PostMedia.hasNoText(embedded.text),
+                // A phone holds a single photo or video to 400 dp, as the
+                // post's own media: a tall clip no longer fills the screen.
+                maxHeight:
+                    MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                    ? AppSize.postMediaPhoneMaxHeight
+                    : null,
               ),
             ],
             if (embedded.hasArticle()) ...[

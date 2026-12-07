@@ -27,11 +27,12 @@ pb.PostView _photo(String id, int seconds) => pb.PostView(
   ),
 );
 
-/// The Trending page at phone width with the global media feed on or off.
-Future<void> _open(
+/// The Trending page at phone width. [sectionFlags] are the retired
+/// `trending_posts` / `trending_media` flags: they must change nothing now.
+Future<ContextPaneRig> _open(
   WidgetTester tester, {
   required FakeSearchRepository repo,
-  required bool mediaOn,
+  Set<String> sectionFlags = const {},
 }) async {
   useFailingImageCache();
   final rig = ContextPaneRig(search: repo);
@@ -40,12 +41,14 @@ Future<void> _open(
     location: '/explore/trending',
     width: 390,
     height: 844,
-    flags: {...kContextPaneFlags, if (mediaOn) 'trending_media'},
+    flags: {...kContextPaneFlags, ...sectionFlags},
     page: (path) => switch (path) {
       '/explore/trending' => const ExploreTrendingScreen(),
       _ => Text('$path body'),
     },
   );
+  await tester.pumpAndSettle();
+  return rig;
 }
 
 FakeSearchRepository _repo() => FakeSearchRepository()
@@ -58,63 +61,41 @@ FakeSearchRepository _repo() => FakeSearchRepository()
   );
 
 void main() {
-  group('Trending page (See all) with the Posts and Media sections', () {
-    testWidgets('has no media feed: it lives in the Explore tab', (
-      tester,
-    ) async {
+  group('Trending page (See all)', () {
+    testWidgets('has no media feed, and asks for none', (tester) async {
       final repo = _repo();
-      await _open(tester, repo: repo, mediaOn: true);
-      await tester.pumpAndSettle();
+      await _open(
+        tester,
+        repo: repo,
+        sectionFlags: const {'trending_posts', 'trending_media'},
+      );
       expect(find.text('Media'), findsNothing);
       expect(find.byKey(const ValueKey('trending-media-a')), findsNothing);
       expect(repo.exploreMediaTokens, isEmpty);
       expect(find.text('#tag1'), findsOneWidget);
     });
 
-    testWidgets('a row opens the hashtag in the Explore tab', (tester) async {
-      final repo = _repo();
-      await _open(tester, repo: repo, mediaOn: true);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('#tag1'));
-      await tester.pumpAndSettle();
-      expect(find.text('/explore body'), findsOneWidget);
-    });
+    for (final (name, flags) in const <(String, Set<String>)>[
+      ('both section flags on', {'trending_posts', 'trending_media'}),
+      ('Posts alone', {'trending_posts'}),
+      ('both section flags off', <String>{}),
+    ]) {
+      testWidgets('$name: a row pushes the results, and Back returns to the '
+          'Trending page', (tester) async {
+        final rig = await _open(tester, repo: _repo(), sectionFlags: flags);
+        await tester.tap(find.text('#tag1'));
+        await tester.pumpAndSettle();
+        expect(rig.router.state.uri.path, '/search');
+        expect(rig.router.state.uri.queryParameters['q'], '#tag1');
+        expect(find.text('/search body'), findsOneWidget);
+        expect(find.byType(ExploreTrendingScreen), findsNothing);
 
-    testWidgets('Posts alone does the same', (tester) async {
-      final repo = _repo();
-      useFailingImageCache();
-      final rig = ContextPaneRig(search: repo);
-      await rig.pump(
-        tester,
-        location: '/explore/trending',
-        width: 390,
-        height: 844,
-        flags: {...kContextPaneFlags, 'trending_posts'},
-        page: (path) => switch (path) {
-          '/explore/trending' => const ExploreTrendingScreen(),
-          _ => Text('$path body'),
-        },
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('#tag1'));
-      await tester.pumpAndSettle();
-      expect(find.text('/explore body'), findsOneWidget);
-    });
-  });
-
-  group('Trending page (See all), both section flags off', () {
-    testWidgets('asks nothing for media and a row opens the results', (
-      tester,
-    ) async {
-      final repo = _repo();
-      await _open(tester, repo: repo, mediaOn: false);
-      await tester.pumpAndSettle();
-      expect(find.text('Media'), findsNothing);
-      expect(repo.exploreMediaTokens, isEmpty);
-      expect(find.text('#tag1'), findsOneWidget);
-      await tester.tap(find.text('#tag1'));
-      await tester.pumpAndSettle();
-      expect(find.text('/search body'), findsOneWidget);
-    });
+        rig.router.pop();
+        await tester.pumpAndSettle();
+        expect(rig.router.state.uri.path, '/explore/trending');
+        expect(find.byType(ExploreTrendingScreen), findsOneWidget);
+        expect(find.text('#tag1'), findsOneWidget);
+      });
+    }
   });
 }

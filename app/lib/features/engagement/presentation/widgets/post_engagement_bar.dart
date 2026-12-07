@@ -36,7 +36,9 @@ import 'repost_sheet.dart';
 import '../../../../core/session/user_ids.dart';
 
 /// The frozen snapshot a quote of [view] previews: the original for a REPOST
-/// row (quoting a repost quotes its original), else the post.
+/// row (quoting a repost quotes its original), else the post. An article
+/// post keeps its article, so the preview is its card and not a bare cover
+/// (the server's snapshot carries it too).
 pb.EmbeddedPost quotePreviewOf(pb.PostView view) {
   final post = view.post;
   if (post.kind == PostKind.POST_KIND_REPOST && post.hasEmbedded()) {
@@ -47,6 +49,7 @@ pb.EmbeddedPost quotePreviewOf(pb.PostView view) {
     author: post.author,
     text: post.text,
     media: post.media,
+    article: post.hasArticle() ? post.article : null,
     createdAt: post.hasCreatedAt() ? post.createdAt : null,
   );
 }
@@ -82,7 +85,13 @@ class PostEngagementBar extends StatelessWidget {
     this.showCounts = true,
     this.showFocalSummary = false,
     this.postDetailReferenceStyle = false,
+    this.shareUrl,
   });
+
+  /// The link Share copies and shares; null is the post's own link. The
+  /// article reader passes the article's link. "Send in a message" always
+  /// sends the post.
+  final String? shareUrl;
 
   /// How the actions sit in the row (see [PostActionBarLayout]).
   final PostActionBarLayout layout;
@@ -225,7 +234,7 @@ class PostEngagementBar extends StatelessWidget {
                 : (anchor) => unawaited(
                     showPostShareMenu(
                       context,
-                      url: shareLinks.postUrl(target),
+                      url: shareUrl ?? shareLinks.postUrl(target),
                       nativeShare: shareLinks.nativeShare,
                       anchor: anchor,
                       // Called only after the link was copied or the

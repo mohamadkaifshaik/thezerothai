@@ -132,6 +132,63 @@ func (SearchTab) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{0}
 }
 
+// Which source supplied an ExploreFeedItem. A new source is an additive value.
+type ExploreFeedSource int32
+
+const (
+	// Never sent by the server; a client treats it as VIRAL.
+	ExploreFeedSource_EXPLORE_FEED_SOURCE_UNSPECIFIED ExploreFeedSource = 0
+	// An account the caller follows, newest first.
+	ExploreFeedSource_EXPLORE_FEED_SOURCE_FOLLOWING ExploreFeedSource = 1
+	// Ranked by engagement over the recent media window.
+	ExploreFeedSource_EXPLORE_FEED_SOURCE_VIRAL ExploreFeedSource = 2
+	// Matches the authors and hashtags of the caller's recent likes and bookmarks.
+	ExploreFeedSource_EXPLORE_FEED_SOURCE_RECOMMENDED ExploreFeedSource = 3
+)
+
+// Enum value maps for ExploreFeedSource.
+var (
+	ExploreFeedSource_name = map[int32]string{
+		0: "EXPLORE_FEED_SOURCE_UNSPECIFIED",
+		1: "EXPLORE_FEED_SOURCE_FOLLOWING",
+		2: "EXPLORE_FEED_SOURCE_VIRAL",
+		3: "EXPLORE_FEED_SOURCE_RECOMMENDED",
+	}
+	ExploreFeedSource_value = map[string]int32{
+		"EXPLORE_FEED_SOURCE_UNSPECIFIED": 0,
+		"EXPLORE_FEED_SOURCE_FOLLOWING":   1,
+		"EXPLORE_FEED_SOURCE_VIRAL":       2,
+		"EXPLORE_FEED_SOURCE_RECOMMENDED": 3,
+	}
+)
+
+func (x ExploreFeedSource) Enum() *ExploreFeedSource {
+	p := new(ExploreFeedSource)
+	*p = x
+	return p
+}
+
+func (x ExploreFeedSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ExploreFeedSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_search_v1_search_proto_enumTypes[1].Descriptor()
+}
+
+func (ExploreFeedSource) Type() protoreflect.EnumType {
+	return &file_dzeroth_search_v1_search_proto_enumTypes[1]
+}
+
+func (x ExploreFeedSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ExploreFeedSource.Descriptor instead.
+func (ExploreFeedSource) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{1}
+}
+
 type SearchPeopleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A handle prefix, with or without '@' (grammar in the file comment).
@@ -615,6 +672,249 @@ func (x *ExplorePostsResponse) GetNextPageToken() string {
 	return ""
 }
 
+type ExploreFeedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// next_page_token of the previous page (any page of this RPC for this caller). Empty for the first page.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExploreFeedRequest) Reset() {
+	*x = ExploreFeedRequest{}
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExploreFeedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExploreFeedRequest) ProtoMessage() {}
+
+func (x *ExploreFeedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExploreFeedRequest.ProtoReflect.Descriptor instead.
+func (*ExploreFeedRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ExploreFeedRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ExploreFeedRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ExploreFeedItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The post as on the other post lists (viewer flags, wire visibility; view_count only where the caller may see it).
+	Post *v11.PostView `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
+	// The source that supplied the post (after dedupe: FOLLOWING > VIRAL > RECOMMENDED).
+	Source        ExploreFeedSource `protobuf:"varint,2,opt,name=source,proto3,enum=dzeroth.search.v1.ExploreFeedSource" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExploreFeedItem) Reset() {
+	*x = ExploreFeedItem{}
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExploreFeedItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExploreFeedItem) ProtoMessage() {}
+
+func (x *ExploreFeedItem) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExploreFeedItem.ProtoReflect.Descriptor instead.
+func (*ExploreFeedItem) Descriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ExploreFeedItem) GetPost() *v11.PostView {
+	if x != nil {
+		return x.Post
+	}
+	return nil
+}
+
+func (x *ExploreFeedItem) GetSource() ExploreFeedSource {
+	if x != nil {
+		return x.Source
+	}
+	return ExploreFeedSource_EXPLORE_FEED_SOURCE_UNSPECIFIED
+}
+
+type ExploreFeedResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In feed order. May be short while next_page_token is set.
+	Items []*ExploreFeedItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// "" => end of the feed.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExploreFeedResponse) Reset() {
+	*x = ExploreFeedResponse{}
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExploreFeedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExploreFeedResponse) ProtoMessage() {}
+
+func (x *ExploreFeedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExploreFeedResponse.ProtoReflect.Descriptor instead.
+func (*ExploreFeedResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ExploreFeedResponse) GetItems() []*ExploreFeedItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ExploreFeedResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type MarkNotInterestedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The post to hide from the caller's Explore feed. Must be viewable by the caller.
+	PostId        string `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkNotInterestedRequest) Reset() {
+	*x = MarkNotInterestedRequest{}
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkNotInterestedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkNotInterestedRequest) ProtoMessage() {}
+
+func (x *MarkNotInterestedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkNotInterestedRequest.ProtoReflect.Descriptor instead.
+func (*MarkNotInterestedRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MarkNotInterestedRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+type MarkNotInterestedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkNotInterestedResponse) Reset() {
+	*x = MarkNotInterestedResponse{}
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkNotInterestedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkNotInterestedResponse) ProtoMessage() {}
+
+func (x *MarkNotInterestedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkNotInterestedResponse.ProtoReflect.Descriptor instead.
+func (*MarkNotInterestedResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{12}
+}
+
 type GetTrendsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 0 => 10; max 30 (clamped); negative => VALIDATION "limit".
@@ -627,7 +927,7 @@ type GetTrendsRequest struct {
 
 func (x *GetTrendsRequest) Reset() {
 	*x = GetTrendsRequest{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[8]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +939,7 @@ func (x *GetTrendsRequest) String() string {
 func (*GetTrendsRequest) ProtoMessage() {}
 
 func (x *GetTrendsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[8]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +952,7 @@ func (x *GetTrendsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrendsRequest.ProtoReflect.Descriptor instead.
 func (*GetTrendsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetTrendsRequest) GetLimit() int32 {
@@ -685,7 +985,7 @@ type Trend struct {
 
 func (x *Trend) Reset() {
 	*x = Trend{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[9]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +997,7 @@ func (x *Trend) String() string {
 func (*Trend) ProtoMessage() {}
 
 func (x *Trend) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[9]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +1010,7 @@ func (x *Trend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trend.ProtoReflect.Descriptor instead.
 func (*Trend) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Trend) GetTag() string {
@@ -750,7 +1050,7 @@ type GetTrendsResponse struct {
 
 func (x *GetTrendsResponse) Reset() {
 	*x = GetTrendsResponse{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[10]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +1062,7 @@ func (x *GetTrendsResponse) String() string {
 func (*GetTrendsResponse) ProtoMessage() {}
 
 func (x *GetTrendsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[10]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +1075,7 @@ func (x *GetTrendsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrendsResponse.ProtoReflect.Descriptor instead.
 func (*GetTrendsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetTrendsResponse) GetTrends() []*Trend {
@@ -813,7 +1113,7 @@ type SearchListsRequest struct {
 
 func (x *SearchListsRequest) Reset() {
 	*x = SearchListsRequest{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[11]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +1125,7 @@ func (x *SearchListsRequest) String() string {
 func (*SearchListsRequest) ProtoMessage() {}
 
 func (x *SearchListsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[11]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +1138,7 @@ func (x *SearchListsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchListsRequest.ProtoReflect.Descriptor instead.
 func (*SearchListsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SearchListsRequest) GetQuery() string {
@@ -874,7 +1174,7 @@ type SearchListsResponse struct {
 
 func (x *SearchListsResponse) Reset() {
 	*x = SearchListsResponse{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[12]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1186,7 @@ func (x *SearchListsResponse) String() string {
 func (*SearchListsResponse) ProtoMessage() {}
 
 func (x *SearchListsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[12]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1199,7 @@ func (x *SearchListsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchListsResponse.ProtoReflect.Descriptor instead.
 func (*SearchListsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SearchListsResponse) GetLists() []*v12.ListInfo {
@@ -930,7 +1230,7 @@ type SearchCommunitiesRequest struct {
 
 func (x *SearchCommunitiesRequest) Reset() {
 	*x = SearchCommunitiesRequest{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[13]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1242,7 @@ func (x *SearchCommunitiesRequest) String() string {
 func (*SearchCommunitiesRequest) ProtoMessage() {}
 
 func (x *SearchCommunitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[13]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1255,7 @@ func (x *SearchCommunitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchCommunitiesRequest.ProtoReflect.Descriptor instead.
 func (*SearchCommunitiesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SearchCommunitiesRequest) GetQuery() string {
@@ -991,7 +1291,7 @@ type SearchCommunitiesResponse struct {
 
 func (x *SearchCommunitiesResponse) Reset() {
 	*x = SearchCommunitiesResponse{}
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[14]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1303,7 @@ func (x *SearchCommunitiesResponse) String() string {
 func (*SearchCommunitiesResponse) ProtoMessage() {}
 
 func (x *SearchCommunitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_search_v1_search_proto_msgTypes[14]
+	mi := &file_dzeroth_search_v1_search_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1316,7 @@ func (x *SearchCommunitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchCommunitiesResponse.ProtoReflect.Descriptor instead.
 func (*SearchCommunitiesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_search_v1_search_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SearchCommunitiesResponse) GetCommunities() []*v13.Community {
@@ -1069,7 +1369,20 @@ const file_dzeroth_search_v1_search_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"p\n" +
 	"\x14ExplorePostsResponse\x120\n" +
 	"\x05posts\x18\x01 \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\x05posts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"@\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"P\n" +
+	"\x12ExploreFeedRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\x7f\n" +
+	"\x0fExploreFeedItem\x12.\n" +
+	"\x04post\x18\x01 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post\x12<\n" +
+	"\x06source\x18\x02 \x01(\x0e2$.dzeroth.search.v1.ExploreFeedSourceR\x06source\"w\n" +
+	"\x13ExploreFeedResponse\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".dzeroth.search.v1.ExploreFeedItemR\x05items\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"3\n" +
+	"\x18MarkNotInterestedRequest\x12\x17\n" +
+	"\apost_id\x18\x01 \x01(\tR\x06postId\"\x1b\n" +
+	"\x19MarkNotInterestedResponse\"@\n" +
 	"\x10GetTrendsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\"L\n" +
@@ -1103,7 +1416,12 @@ const file_dzeroth_search_v1_search_proto_rawDesc = "" +
 	"\x16SEARCH_TAB_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eSEARCH_TAB_TOP\x10\x01\x12\x15\n" +
 	"\x11SEARCH_TAB_LATEST\x10\x02\x12\x14\n" +
-	"\x10SEARCH_TAB_MEDIA\x10\x032\xd9\x05\n" +
+	"\x10SEARCH_TAB_MEDIA\x10\x03*\x9f\x01\n" +
+	"\x11ExploreFeedSource\x12#\n" +
+	"\x1fEXPLORE_FEED_SOURCE_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dEXPLORE_FEED_SOURCE_FOLLOWING\x10\x01\x12\x1d\n" +
+	"\x19EXPLORE_FEED_SOURCE_VIRAL\x10\x02\x12#\n" +
+	"\x1fEXPLORE_FEED_SOURCE_RECOMMENDED\x10\x032\xb1\a\n" +
 	"\rSearchService\x12d\n" +
 	"\fSearchPeople\x12&.dzeroth.search.v1.SearchPeopleRequest\x1a'.dzeroth.search.v1.SearchPeopleResponse\"\x03\x90\x02\x01\x12a\n" +
 	"\vSearchPosts\x12%.dzeroth.search.v1.SearchPostsRequest\x1a&.dzeroth.search.v1.SearchPostsResponse\"\x03\x90\x02\x01\x12[\n" +
@@ -1111,7 +1429,9 @@ const file_dzeroth_search_v1_search_proto_rawDesc = "" +
 	"\vSearchLists\x12%.dzeroth.search.v1.SearchListsRequest\x1a&.dzeroth.search.v1.SearchListsResponse\"\x03\x90\x02\x01\x12s\n" +
 	"\x11SearchCommunities\x12+.dzeroth.search.v1.SearchCommunitiesRequest\x1a,.dzeroth.search.v1.SearchCommunitiesResponse\"\x03\x90\x02\x01\x12d\n" +
 	"\fExploreMedia\x12&.dzeroth.search.v1.ExploreMediaRequest\x1a'.dzeroth.search.v1.ExploreMediaResponse\"\x03\x90\x02\x01\x12d\n" +
-	"\fExplorePosts\x12&.dzeroth.search.v1.ExplorePostsRequest\x1a'.dzeroth.search.v1.ExplorePostsResponse\"\x03\x90\x02\x01BCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1;searchv1b\x06proto3"
+	"\fExplorePosts\x12&.dzeroth.search.v1.ExplorePostsRequest\x1a'.dzeroth.search.v1.ExplorePostsResponse\"\x03\x90\x02\x01\x12a\n" +
+	"\vExploreFeed\x12%.dzeroth.search.v1.ExploreFeedRequest\x1a&.dzeroth.search.v1.ExploreFeedResponse\"\x03\x90\x02\x01\x12s\n" +
+	"\x11MarkNotInterested\x12+.dzeroth.search.v1.MarkNotInterestedRequest\x1a,.dzeroth.search.v1.MarkNotInterestedResponse\"\x03\x90\x02\x02BCZAgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1;searchv1b\x06proto3"
 
 var (
 	file_dzeroth_search_v1_search_proto_rawDescOnce sync.Once
@@ -1125,61 +1445,74 @@ func file_dzeroth_search_v1_search_proto_rawDescGZIP() []byte {
 	return file_dzeroth_search_v1_search_proto_rawDescData
 }
 
-var file_dzeroth_search_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dzeroth_search_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_dzeroth_search_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_dzeroth_search_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_dzeroth_search_v1_search_proto_goTypes = []any{
 	(SearchTab)(0),                    // 0: dzeroth.search.v1.SearchTab
-	(*SearchPeopleRequest)(nil),       // 1: dzeroth.search.v1.SearchPeopleRequest
-	(*SearchPeopleResponse)(nil),      // 2: dzeroth.search.v1.SearchPeopleResponse
-	(*SearchPostsRequest)(nil),        // 3: dzeroth.search.v1.SearchPostsRequest
-	(*SearchPostsResponse)(nil),       // 4: dzeroth.search.v1.SearchPostsResponse
-	(*ExploreMediaRequest)(nil),       // 5: dzeroth.search.v1.ExploreMediaRequest
-	(*ExploreMediaResponse)(nil),      // 6: dzeroth.search.v1.ExploreMediaResponse
-	(*ExplorePostsRequest)(nil),       // 7: dzeroth.search.v1.ExplorePostsRequest
-	(*ExplorePostsResponse)(nil),      // 8: dzeroth.search.v1.ExplorePostsResponse
-	(*GetTrendsRequest)(nil),          // 9: dzeroth.search.v1.GetTrendsRequest
-	(*Trend)(nil),                     // 10: dzeroth.search.v1.Trend
-	(*GetTrendsResponse)(nil),         // 11: dzeroth.search.v1.GetTrendsResponse
-	(*SearchListsRequest)(nil),        // 12: dzeroth.search.v1.SearchListsRequest
-	(*SearchListsResponse)(nil),       // 13: dzeroth.search.v1.SearchListsResponse
-	(*SearchCommunitiesRequest)(nil),  // 14: dzeroth.search.v1.SearchCommunitiesRequest
-	(*SearchCommunitiesResponse)(nil), // 15: dzeroth.search.v1.SearchCommunitiesResponse
-	(*v1.UserListItem)(nil),           // 16: dzeroth.graph.v1.UserListItem
-	(*v11.PostView)(nil),              // 17: dzeroth.posts.v1.PostView
-	(*timestamppb.Timestamp)(nil),     // 18: google.protobuf.Timestamp
-	(*v12.ListInfo)(nil),              // 19: dzeroth.lists.v1.ListInfo
-	(*v13.Community)(nil),             // 20: dzeroth.communities.v1.Community
+	(ExploreFeedSource)(0),            // 1: dzeroth.search.v1.ExploreFeedSource
+	(*SearchPeopleRequest)(nil),       // 2: dzeroth.search.v1.SearchPeopleRequest
+	(*SearchPeopleResponse)(nil),      // 3: dzeroth.search.v1.SearchPeopleResponse
+	(*SearchPostsRequest)(nil),        // 4: dzeroth.search.v1.SearchPostsRequest
+	(*SearchPostsResponse)(nil),       // 5: dzeroth.search.v1.SearchPostsResponse
+	(*ExploreMediaRequest)(nil),       // 6: dzeroth.search.v1.ExploreMediaRequest
+	(*ExploreMediaResponse)(nil),      // 7: dzeroth.search.v1.ExploreMediaResponse
+	(*ExplorePostsRequest)(nil),       // 8: dzeroth.search.v1.ExplorePostsRequest
+	(*ExplorePostsResponse)(nil),      // 9: dzeroth.search.v1.ExplorePostsResponse
+	(*ExploreFeedRequest)(nil),        // 10: dzeroth.search.v1.ExploreFeedRequest
+	(*ExploreFeedItem)(nil),           // 11: dzeroth.search.v1.ExploreFeedItem
+	(*ExploreFeedResponse)(nil),       // 12: dzeroth.search.v1.ExploreFeedResponse
+	(*MarkNotInterestedRequest)(nil),  // 13: dzeroth.search.v1.MarkNotInterestedRequest
+	(*MarkNotInterestedResponse)(nil), // 14: dzeroth.search.v1.MarkNotInterestedResponse
+	(*GetTrendsRequest)(nil),          // 15: dzeroth.search.v1.GetTrendsRequest
+	(*Trend)(nil),                     // 16: dzeroth.search.v1.Trend
+	(*GetTrendsResponse)(nil),         // 17: dzeroth.search.v1.GetTrendsResponse
+	(*SearchListsRequest)(nil),        // 18: dzeroth.search.v1.SearchListsRequest
+	(*SearchListsResponse)(nil),       // 19: dzeroth.search.v1.SearchListsResponse
+	(*SearchCommunitiesRequest)(nil),  // 20: dzeroth.search.v1.SearchCommunitiesRequest
+	(*SearchCommunitiesResponse)(nil), // 21: dzeroth.search.v1.SearchCommunitiesResponse
+	(*v1.UserListItem)(nil),           // 22: dzeroth.graph.v1.UserListItem
+	(*v11.PostView)(nil),              // 23: dzeroth.posts.v1.PostView
+	(*timestamppb.Timestamp)(nil),     // 24: google.protobuf.Timestamp
+	(*v12.ListInfo)(nil),              // 25: dzeroth.lists.v1.ListInfo
+	(*v13.Community)(nil),             // 26: dzeroth.communities.v1.Community
 }
 var file_dzeroth_search_v1_search_proto_depIdxs = []int32{
-	16, // 0: dzeroth.search.v1.SearchPeopleResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	22, // 0: dzeroth.search.v1.SearchPeopleResponse.users:type_name -> dzeroth.graph.v1.UserListItem
 	0,  // 1: dzeroth.search.v1.SearchPostsRequest.tab:type_name -> dzeroth.search.v1.SearchTab
-	17, // 2: dzeroth.search.v1.SearchPostsResponse.posts:type_name -> dzeroth.posts.v1.PostView
-	17, // 3: dzeroth.search.v1.ExploreMediaResponse.posts:type_name -> dzeroth.posts.v1.PostView
-	17, // 4: dzeroth.search.v1.ExplorePostsResponse.posts:type_name -> dzeroth.posts.v1.PostView
-	10, // 5: dzeroth.search.v1.GetTrendsResponse.trends:type_name -> dzeroth.search.v1.Trend
-	18, // 6: dzeroth.search.v1.GetTrendsResponse.computed_at:type_name -> google.protobuf.Timestamp
-	10, // 7: dzeroth.search.v1.GetTrendsResponse.latest:type_name -> dzeroth.search.v1.Trend
-	19, // 8: dzeroth.search.v1.SearchListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
-	20, // 9: dzeroth.search.v1.SearchCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	1,  // 10: dzeroth.search.v1.SearchService.SearchPeople:input_type -> dzeroth.search.v1.SearchPeopleRequest
-	3,  // 11: dzeroth.search.v1.SearchService.SearchPosts:input_type -> dzeroth.search.v1.SearchPostsRequest
-	9,  // 12: dzeroth.search.v1.SearchService.GetTrends:input_type -> dzeroth.search.v1.GetTrendsRequest
-	12, // 13: dzeroth.search.v1.SearchService.SearchLists:input_type -> dzeroth.search.v1.SearchListsRequest
-	14, // 14: dzeroth.search.v1.SearchService.SearchCommunities:input_type -> dzeroth.search.v1.SearchCommunitiesRequest
-	5,  // 15: dzeroth.search.v1.SearchService.ExploreMedia:input_type -> dzeroth.search.v1.ExploreMediaRequest
-	7,  // 16: dzeroth.search.v1.SearchService.ExplorePosts:input_type -> dzeroth.search.v1.ExplorePostsRequest
-	2,  // 17: dzeroth.search.v1.SearchService.SearchPeople:output_type -> dzeroth.search.v1.SearchPeopleResponse
-	4,  // 18: dzeroth.search.v1.SearchService.SearchPosts:output_type -> dzeroth.search.v1.SearchPostsResponse
-	11, // 19: dzeroth.search.v1.SearchService.GetTrends:output_type -> dzeroth.search.v1.GetTrendsResponse
-	13, // 20: dzeroth.search.v1.SearchService.SearchLists:output_type -> dzeroth.search.v1.SearchListsResponse
-	15, // 21: dzeroth.search.v1.SearchService.SearchCommunities:output_type -> dzeroth.search.v1.SearchCommunitiesResponse
-	6,  // 22: dzeroth.search.v1.SearchService.ExploreMedia:output_type -> dzeroth.search.v1.ExploreMediaResponse
-	8,  // 23: dzeroth.search.v1.SearchService.ExplorePosts:output_type -> dzeroth.search.v1.ExplorePostsResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	23, // 2: dzeroth.search.v1.SearchPostsResponse.posts:type_name -> dzeroth.posts.v1.PostView
+	23, // 3: dzeroth.search.v1.ExploreMediaResponse.posts:type_name -> dzeroth.posts.v1.PostView
+	23, // 4: dzeroth.search.v1.ExplorePostsResponse.posts:type_name -> dzeroth.posts.v1.PostView
+	23, // 5: dzeroth.search.v1.ExploreFeedItem.post:type_name -> dzeroth.posts.v1.PostView
+	1,  // 6: dzeroth.search.v1.ExploreFeedItem.source:type_name -> dzeroth.search.v1.ExploreFeedSource
+	11, // 7: dzeroth.search.v1.ExploreFeedResponse.items:type_name -> dzeroth.search.v1.ExploreFeedItem
+	16, // 8: dzeroth.search.v1.GetTrendsResponse.trends:type_name -> dzeroth.search.v1.Trend
+	24, // 9: dzeroth.search.v1.GetTrendsResponse.computed_at:type_name -> google.protobuf.Timestamp
+	16, // 10: dzeroth.search.v1.GetTrendsResponse.latest:type_name -> dzeroth.search.v1.Trend
+	25, // 11: dzeroth.search.v1.SearchListsResponse.lists:type_name -> dzeroth.lists.v1.ListInfo
+	26, // 12: dzeroth.search.v1.SearchCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
+	2,  // 13: dzeroth.search.v1.SearchService.SearchPeople:input_type -> dzeroth.search.v1.SearchPeopleRequest
+	4,  // 14: dzeroth.search.v1.SearchService.SearchPosts:input_type -> dzeroth.search.v1.SearchPostsRequest
+	15, // 15: dzeroth.search.v1.SearchService.GetTrends:input_type -> dzeroth.search.v1.GetTrendsRequest
+	18, // 16: dzeroth.search.v1.SearchService.SearchLists:input_type -> dzeroth.search.v1.SearchListsRequest
+	20, // 17: dzeroth.search.v1.SearchService.SearchCommunities:input_type -> dzeroth.search.v1.SearchCommunitiesRequest
+	6,  // 18: dzeroth.search.v1.SearchService.ExploreMedia:input_type -> dzeroth.search.v1.ExploreMediaRequest
+	8,  // 19: dzeroth.search.v1.SearchService.ExplorePosts:input_type -> dzeroth.search.v1.ExplorePostsRequest
+	10, // 20: dzeroth.search.v1.SearchService.ExploreFeed:input_type -> dzeroth.search.v1.ExploreFeedRequest
+	13, // 21: dzeroth.search.v1.SearchService.MarkNotInterested:input_type -> dzeroth.search.v1.MarkNotInterestedRequest
+	3,  // 22: dzeroth.search.v1.SearchService.SearchPeople:output_type -> dzeroth.search.v1.SearchPeopleResponse
+	5,  // 23: dzeroth.search.v1.SearchService.SearchPosts:output_type -> dzeroth.search.v1.SearchPostsResponse
+	17, // 24: dzeroth.search.v1.SearchService.GetTrends:output_type -> dzeroth.search.v1.GetTrendsResponse
+	19, // 25: dzeroth.search.v1.SearchService.SearchLists:output_type -> dzeroth.search.v1.SearchListsResponse
+	21, // 26: dzeroth.search.v1.SearchService.SearchCommunities:output_type -> dzeroth.search.v1.SearchCommunitiesResponse
+	7,  // 27: dzeroth.search.v1.SearchService.ExploreMedia:output_type -> dzeroth.search.v1.ExploreMediaResponse
+	9,  // 28: dzeroth.search.v1.SearchService.ExplorePosts:output_type -> dzeroth.search.v1.ExplorePostsResponse
+	12, // 29: dzeroth.search.v1.SearchService.ExploreFeed:output_type -> dzeroth.search.v1.ExploreFeedResponse
+	14, // 30: dzeroth.search.v1.SearchService.MarkNotInterested:output_type -> dzeroth.search.v1.MarkNotInterestedResponse
+	22, // [22:31] is the sub-list for method output_type
+	13, // [13:22] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_search_v1_search_proto_init() }
@@ -1192,8 +1525,8 @@ func file_dzeroth_search_v1_search_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_search_v1_search_proto_rawDesc), len(file_dzeroth_search_v1_search_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   15,
+			NumEnums:      2,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

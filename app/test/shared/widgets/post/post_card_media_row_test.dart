@@ -88,10 +88,12 @@ void main() {
       ),
     );
     // Not indented to the text column: the image starts where the text does,
-    // under the avatar, and reaches the card's right gutter.
+    // under the avatar. A tall one on a phone is held to 400 dp, narrower
+    // than the card.
     expect(frame.left, closeTo(avatar.left, 0.5));
     expect(frame.left, closeTo(body.left, 0.5));
-    expect(frame.right, closeTo(360 - postCardGutter(360), 0.5));
+    expect(frame.height, closeTo(AppSize.postMediaPhoneMaxHeight, 0.5));
+    expect(frame.right, lessThan(360 - postCardGutter(360)));
   });
 
   testWidgets('several images: the row spans the card, the first tile is on '

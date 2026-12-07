@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/app_sheet.dart';
+import '../../../../../shared/widgets/primitives/sheet_option_row.dart';
 import 'editor_chrome.dart';
 
 /// The items of X's More sheet, in its order.
@@ -33,7 +35,8 @@ Future<MoreAction?> showMoreSheet(
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: EditorColors.background,
+    // The viewers' black: the editor opens it from above its own theme.
+    backgroundColor: EditorColors.sheet,
   ),
   tabletDialogMaxWidth: 400,
   builder: (context) => _MoreSheet(canSaveToGallery: canSaveToGallery),
@@ -56,53 +59,34 @@ class _MoreSheet extends StatelessWidget {
         _row(context, MoreAction.saveToGallery),
       ],
     ];
-    return ColoredBox(
-      color: EditorColors.background,
-      child: SafeArea(
-        top: false,
-        // Scrolls on a short (landscape) phone and at a large text scale.
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
+    // The app's sheet rows in the viewers' theme: white on black whatever
+    // the composer's theme under the editor.
+    return Theme(
+      data: appViewerTheme,
+      child: ColoredBox(
+        color: EditorColors.sheet,
+        child: SafeArea(
+          top: false,
+          // Scrolls on a short (landscape) phone and at a large text scale.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: rows,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _row(BuildContext context, MoreAction action) => Semantics(
-    button: true,
-    label: action.label,
-    excludeSemantics: true,
-    child: Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: () => Navigator.of(context).pop(action),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: [
-                Icon(action.icon, color: EditorColors.onButton, size: 26),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: Text(
-                    action.label,
-                    style: const TextStyle(
-                      color: EditorColors.onButton,
-                      fontSize: 17,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  Widget _row(BuildContext context, MoreAction action) => Material(
+    type: MaterialType.transparency,
+    child: SheetOptionRow(
+      icon: action.icon,
+      label: action.label,
+      onTap: () => Navigator.of(context).pop(action),
     ),
   );
 }

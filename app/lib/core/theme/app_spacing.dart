@@ -37,6 +37,15 @@ abstract final class AppPostDetail {
         ? controlBorderLight
         : theme.colorScheme.outline;
   }
+
+  /// The phone "Post your reply" bar (the photo viewer's, in the app's
+  /// theme): white in light, a raised surface in dark.
+  static Color replyBarFill(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? AppPalette.white
+        : theme.colorScheme.surfaceContainerHigh;
+  }
 }
 
 /// Colors and dimensions of the phone self-thread artboard.
@@ -46,7 +55,6 @@ abstract final class AppThread {
   static const rail = Color(0xFF8FBFBC);
   static const positionInk = Color(0xFF334155);
   static const addBorder = Color(0xFF9AA3B2);
-  static const liked = Color(0xFFE11D48);
 
   // Screen 41 (thread with replies).
   /// The opened post's tint.
@@ -359,6 +367,24 @@ abstract final class AppSize {
   /// shrinks to keep the ratio). Phones are capped by 9:16. Rows are not
   /// held to this: X's rows reach [postMediaRowMaxHeightFraction] x column.
   static const double postMediaMaxSingleHeight = 520;
+
+  /// A reply's media in the thread is held to this height at every width (a
+  /// 9:16 photo is 158 x 280 instead of filling the screen); its width shrinks
+  /// to keep the ratio, so nothing is cropped. Rows of several are held to
+  /// [postMediaReplyRowHeight].
+  static const double postMediaReplyMaxHeight = 280;
+  static const double postMediaReplyRowHeight = 200;
+
+  /// A post's single photo or video on a phone, in the feed and on the post
+  /// page: held to this height (X's tile: a 9:16 clip is about 225 x 400
+  /// instead of nearly the whole screen); its width shrinks to keep the
+  /// ratio.
+  static const double postMediaPhoneMaxHeight = 400;
+
+  /// The post being answered, previewed in the reply composer: smaller still,
+  /// so the field stays on screen.
+  static const double postMediaPreviewMaxHeight = 200;
+  static const double postMediaPreviewRowHeight = 120;
 
   /// The gap between tiles in the media row.
   static const double postMediaRowGap = 4;

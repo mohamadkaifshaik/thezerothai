@@ -6,8 +6,24 @@ import '../../../core/theme/app_theme.dart';
 import '../../../features/media/domain/video_edit.dart';
 import '../../../features/media/data/photo_gallery.dart';
 import 'feed_autoplay.dart';
+import 'video_dock.dart';
 
 part 'post_community_video.dart';
+
+final _initializing = Expando<Future<void>>();
+
+/// [player]'s `initialize()`, started once: a clip the viewer warmed ahead
+/// may still be loading when its page takes it, and a second call would load
+/// it again in a second native player.
+Future<void> initializeVideoOnce(VideoPlayerController player) =>
+    _initializing[player] ??= player.initialize();
+
+/// Tells the phone video viewer about a clip's player: `live` true once it is
+/// ready (looping set, volume set, about to play), false as it goes away.
+typedef ViewerPlayerCallback = void Function(
+  VideoPlayerController player,
+  bool live,
+);
 
 /// The poster is the only network asset loaded until the viewer presses play,
 /// or until feed autoplay ([FeedAutoplay]) starts the clip muted and looped.
@@ -22,6 +38,8 @@ class PostVideo extends StatefulWidget {
     this.loop = false,
     this.labels = 0,
     this.communityReferenceStyle = false,
+    this.onViewerPlayer,
+    this.muted = false,
   });
   final VideoPlayerController Function()? previewController;
   final VoidCallback? onOpen;
@@ -31,6 +49,14 @@ class PostVideo extends StatefulWidget {
   final bool communityReferenceStyle;
   final String url;
   final Widget poster;
+
+  /// The phone video viewer draws the controls itself (the scrubber, the
+  /// control row, the AI chip and Save in its menu): with this set the clip
+  /// is only the picture, and the viewer gets the player through it.
+  final ViewerPlayerCallback? onViewerPlayer;
+
+  /// With [onViewerPlayer]: the clip starts without sound.
+  final bool muted;
   @override
   State<PostVideo> createState() => _PostVideoState();
 }
@@ -47,11 +73,11 @@ class _PostVideoState extends State<PostVideo>
   bool _autoActive = false;
 
   /// Autoplay loaded the clip ahead and has not played it yet: the poster
-  /// and play button stay until it does.
+  /// stays until it does.
   bool _loadedAhead = false;
 
-  /// Autoplay could not load the clip: the poster and play button stay,
-  /// without an error the viewer never asked for.
+  /// Autoplay could not load the clip: the poster stays, without an error
+  /// the viewer never asked for.
   bool _autoFailed = false;
 
   /// The viewer paused the autoplaying clip: it stays paused until it has
@@ -66,6 +92,13 @@ class _PostVideoState extends State<PostVideo>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.onViewerPlayer != null) {
+      final dock = VideoDockScope.maybeOf(context);
+      if (dock != _dock) {
+        _dock?.removeListener(_letGoIfDocked);
+        _dock = dock?..addListener(_letGoIfDocked);
+      }
+    }
     if (!widget.startOnOpen && !widget.communityReferenceStyle) return;
     final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
     final visible =
@@ -76,6 +109,33 @@ class _PostVideoState extends State<PostVideo>
     _routeVisible = visible;
     final player = _player;
     if (player == null || !player.value.isInitialized) return;
+    if (widget.onViewerPlayer != null) {
+      // The viewer's controls listen to the player from outside this
+      // subtree: change it after this build, not during it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && player == _player) _followRoute(player, visible);
+      });
+    } else {
+      _followRoute(player, visible);
+    }
+  }
+
+  /// The app's mini-player, which a viewer's clip can be handed to.
+  VideoDock? _dock;
+
+  /// The viewer docked this clip: the mini-player owns its player now, so
+  /// nothing here pauses or disposes it any more.
+  void _letGoIfDocked() {
+    final player = _player;
+    if (player == null || !(_dock?.holds(player) ?? false)) return;
+    _player = null;
+    _published = null;
+    _resumeOnReturn = false;
+    if (mounted) setState(() {});
+  }
+
+  /// Pauses the clip under another route and plays it on again on return.
+  void _followRoute(VideoPlayerController player, bool visible) {
     if (!visible && player.value.isPlaying) {
       _resumeOnReturn = !widget.communityReferenceStyle;
       player.pause();
@@ -215,7 +275,10 @@ class _PostVideoState extends State<PostVideo>
     try {
       if (previous != null) await previous.dispose();
       if (!mounted || player != _player) return;
-      await player.initialize().timeout(const Duration(seconds: 30));
+      // A clip taken back from the mini-player is already loaded.
+      if (!player.value.isInitialized) {
+        await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
+      }
       if (!mounted || player != _player) return;
       // Network initialization may outlast the browser's tap activation.
       // Start inline playback muted and let the sound button unmute it.
@@ -227,8 +290,11 @@ class _PostVideoState extends State<PostVideo>
         await player.setVolume(_autoMuted ? 0 : 1);
       } else if (kIsWeb) {
         await player.setVolume(0);
+      } else if (widget.onViewerPlayer != null) {
+        await player.setVolume(widget.muted ? 0 : 1);
       }
       if (!mounted || player != _player) return;
+      if (!auto) _publish(player);
       if (auto) {
         // Autoplay may have moved on while the clip loaded.
         if (_autoActive) await player.play();
@@ -255,9 +321,24 @@ class _PostVideoState extends State<PostVideo>
     }
   }
 
+  /// The player handed to the viewer, if any.
+  VideoPlayerController? _published;
+
+  void _publish(VideoPlayerController player) {
+    final callback = widget.onViewerPlayer;
+    if (callback == null) return;
+    final previous = _published;
+    _published = player;
+    if (previous != null && previous != player) callback(previous, false);
+    callback(player, true);
+  }
+
   @override
   void dispose() {
     _feedScroll?.removeListener(_queueVisibilityCheck);
+    _dock?.removeListener(_letGoIfDocked);
+    final published = _published;
+    if (published != null) widget.onViewerPlayer?.call(published, false);
     _player?.dispose();
     super.dispose();
   }
@@ -344,6 +425,14 @@ class _PostVideoState extends State<PostVideo>
                 TextButton(
                   onPressed: () {
                     setState(() => _revealed = true);
+                    // Opened in the viewer, the clip starts as it would have
+                    // on open had it not been sensitive: there is no play
+                    // glyph to ask for it. A feed tile follows autoplay.
+                    if (_player == null &&
+                        (widget.startOnOpen ||
+                            widget.previewController != null)) {
+                      _start();
+                    }
                     autoplayChanged();
                   },
                   child: const Text('Show video'),
@@ -355,6 +444,8 @@ class _PostVideoState extends State<PostVideo>
       );
     }
     final player = _buildPlayer(context);
+    // The viewer draws the AI chip and offers Save itself.
+    if (widget.onViewerPlayer != null) return player;
     final ai = widget.labels & VideoLabel.ai.bit != 0;
     final downloadable = widget.labels & kAllowVideoDownload != 0;
     if (!ai && !downloadable) return player;
@@ -446,13 +537,17 @@ class _PostVideoState extends State<PostVideo>
               fit: StackFit.expand,
               children: [
                 widget.poster,
-                Center(
-                  child: CircleAvatar(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    child: Icon(_failed ? Icons.refresh : Icons.play_arrow),
+                // No play glyph over a feed video (as in Telegram): the still
+                // is the tile, "Play video" is its label. Only a clip that
+                // failed to start shows its retry mark.
+                if (_failed)
+                  Center(
+                    child: CircleAvatar(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      child: const Icon(Icons.refresh),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -477,6 +572,17 @@ class _PostVideoState extends State<PostVideo>
               widget.poster,
               const Center(child: CircularProgressIndicator()),
             ],
+          );
+        }
+        if (widget.onViewerPlayer != null) {
+          return ColoredBox(
+            color: AppColors.photoBackground,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: value.aspectRatio,
+                child: VideoPlayer(player),
+              ),
+            ),
           );
         }
         return ColoredBox(
@@ -509,6 +615,15 @@ class _PostVideoState extends State<PostVideo>
                         child: VideoProgressIndicator(
                           player,
                           allowScrubbing: true,
+                          // The viewer's bar in X's greys (not the default
+                          // red).
+                          colors: widget.loop
+                              ? const VideoProgressColors(
+                                  playedColor: AppVideoViewer.scrubPlayed,
+                                  bufferedColor: AppVideoViewer.scrubBuffered,
+                                  backgroundColor: AppVideoViewer.scrubTrack,
+                                )
+                              : const VideoProgressColors(),
                         ),
                       ),
                       IconButton(
@@ -589,7 +704,7 @@ class _PostVideoState extends State<PostVideo>
                                   vertical: 2,
                                 ),
                                 child: Text(
-                                  _clock(
+                                  videoClock(
                                     left.isNegative ? Duration.zero : left,
                                   ),
                                   style: const TextStyle(
@@ -635,7 +750,7 @@ class _PostVideoState extends State<PostVideo>
 }
 
 /// 0:07, 1:04, 12:30.
-String _clock(Duration d) {
+String videoClock(Duration d) {
   final seconds = d.inSeconds;
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }

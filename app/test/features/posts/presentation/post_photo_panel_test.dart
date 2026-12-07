@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
@@ -25,6 +26,7 @@ import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
+import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -55,7 +57,7 @@ const _longText =
 
 /// The viewer's bottom panel from 600 dp (X's phone app): author row, clamped
 /// text, action row and the "Post your reply" bar; and below 600 dp the phone
-/// viewer of screen 37 (header bar, ALT, footer, More options).
+/// viewer's panel (X's phone app) and its More options.
 void main() {
   late _Posts posts;
   late _Engagement engagement;
@@ -123,6 +125,7 @@ void main() {
     Set<String> features = const {'posts', 'engagement', 'replies'},
     Size size = _wide,
     double textScale = 1,
+    ShareLinks? shareLinks,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -169,28 +172,29 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MultiRepositoryProvider(
+    final app = MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<PostsRepository>.value(value: posts),
+        RepositoryProvider<GraphRepository>.value(value: graph),
+      ],
+      child: MultiBlocProvider(
         providers: [
-          RepositoryProvider<PostsRepository>.value(value: posts),
-          RepositoryProvider<GraphRepository>.value(value: graph),
+          BlocProvider<OnboardingBloc>.value(value: onboarding),
+          BlocProvider<EngagementCubit>.value(value: cubit),
         ],
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider<OnboardingBloc>.value(value: onboarding),
-            BlocProvider<EngagementCubit>.value(value: cubit),
-          ],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: appLightTheme,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(textScale)),
-              child: child!,
-            ),
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: appLightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
           ),
         ),
       ),
+    );
+    await tester.pumpWidget(
+      shareLinks == null ? app : ShareLinksScope(links: shareLinks, child: app),
     );
     unawaited(router.push(AppRouter.postPhotoPath(postId(1), 1)));
     await tester.pump();
@@ -589,7 +593,7 @@ void main() {
   group('small screens and large text', () {
     const all = {'posts', 'engagement', 'replies', 'graph', 'media', 'gif'};
     for (final scale in const [1.0, 2.0]) {
-      testWidgets('320 dp at text x$scale: no overflow, also opened', (
+      testWidgets('320 dp at text x$scale: no overflow, ALT open', (
         tester,
       ) async {
         await open(
@@ -599,11 +603,9 @@ void main() {
           size: const Size(320, 640),
           textScale: scale,
         );
-        // The phone footer (screen 37): Follow and ALT beside the caption.
+        // The phone panel (X): Follow in the author row, ALT by the caption.
         expect(find.byType(FollowButton), findsOneWidget);
         expect(find.byKey(const ValueKey('photo-alt-chip')), findsOneWidget);
-        await tester.tap(find.text('Show more'));
-        await settle(tester);
         await tester.tap(find.byKey(const ValueKey('photo-alt-chip')));
         await settle(tester);
         expect(tester.takeException(), isNull);
@@ -612,19 +614,15 @@ void main() {
         // The panel never takes more than 60% of the screen.
         final panel = tester.getSize(find.byType(PhotoBottomPanel));
         expect(panel.height, lessThanOrEqualTo(640 * 0.6 + 0.5));
-        // The photo keeps a positive box above it.
+        // The photo is contained on the whole screen, under the panel (X).
         final photo = tester.getRect(find.byType(CachedNetworkImage).first);
-        expect(photo.height, greaterThan(0));
-        expect(
-          photo.bottom,
-          lessThanOrEqualTo(
-            tester.getTopLeft(find.byType(PhotoBottomPanel)).dy + 0.5,
-          ),
-        );
+        expect(photo.width, closeTo(320, 0.01));
+        expect(photo.height, closeTo(320 * 900 / 1600, 0.01));
+        expect(photo.center.dy, closeTo(640 / 2, 0.01));
       });
     }
 
-    testWidgets('a very long caption opened scrolls inside, no overflow', (
+    testWidgets('a very long caption stays clamped, no overflow', (
       tester,
     ) async {
       await open(
@@ -634,7 +632,6 @@ void main() {
         size: const Size(320, 640),
         textScale: 2,
       );
-      await tester.tap(find.text('Show more'));
       await settle(tester);
       expect(tester.takeException(), isNull);
       expect(
@@ -682,9 +679,10 @@ void main() {
     });
   });
 
-  // Screen 37 "Photo viewer": a header bar ("N of M", Close, More options),
-  // round previous/next on the stage, and a footer with the alt text card,
-  // avatar + "Name · caption" + ALT, and reply, repost, like, save.
+  // The phone viewer (X's phone app): the panel with the thumbnail strip,
+  // the alt text card, the author row, the caption with ALT, the action
+  // pills and the reply bar; More options holds View post (and Save photo,
+  // post_photo_phone_test.dart).
   group('phone (screen 37)', () {
     Future<void> openPhone(
       WidgetTester tester,
@@ -697,78 +695,40 @@ void main() {
       matching: byActionIcon(icon),
     );
 
-    testWidgets('the header: "1 of 2" in bold 15 white between Close and '
-        'More options, on the 60% scrim', (tester) async {
-      await openPhone(tester, view(alts: const ['', '']));
-      final label = tester.widget<Text>(find.text('1 of 2'));
-      expect(label.style?.fontSize, AppPostsLayout.photoHeaderLabel);
-      expect(label.style?.fontWeight, FontWeight.w700);
-      expect(label.style?.color, AppColors.onPhotoBackground);
-      final bar = tester
-          .widgetList<ColoredBox>(
-            find.ancestor(
-              of: find.text('1 of 2'),
-              matching: find.byType(ColoredBox),
-            ),
-          )
-          .first;
-      expect(bar.color, AppPalette.photoScrim);
-      final close = tester.getCenter(find.byTooltip('Close media'));
-      final more = tester.getCenter(find.byTooltip('More options'));
-      final mid = tester.getCenter(find.text('1 of 2'));
-      expect(close.dx, lessThan(mid.dx));
-      expect(more.dx, greaterThan(mid.dx));
-      expect(close.dy, closeTo(mid.dy, 1));
-      expect(more.dy, closeTo(mid.dy, 1));
-      // The wide layouts' pill counter and View post button are not drawn.
-      expect(find.text('1 / 2'), findsNothing);
-      expect(find.byTooltip('View post'), findsNothing);
-    });
-
-    testWidgets('previous/next: hidden at the ends, they turn the page', (
-      tester,
-    ) async {
-      await openPhone(tester, view(alts: const ['', '', '']));
-      expect(find.byTooltip('Previous image'), findsNothing);
-      expect(tester.getSize(find.byTooltip('Next image')).width, 44);
-      await tester.tap(find.byTooltip('Next image'));
-      await settle(tester);
-      expect(find.text('2 of 3'), findsOneWidget);
-      expect(find.byTooltip('Previous image'), findsOneWidget);
-      expect(find.byTooltip('Next image'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next image'));
-      await settle(tester);
-      expect(find.text('3 of 3'), findsOneWidget);
-      expect(find.byTooltip('Next image'), findsNothing);
-      await tester.tap(find.byTooltip('Previous image'));
-      await settle(tester);
-      expect(find.text('2 of 3'), findsOneWidget);
-      // At the stage's edges, 8 dp in.
-      expect(tester.getTopLeft(find.byTooltip('Previous image')).dx, 8);
-      expect(tester.getTopRight(find.byTooltip('Next image')).dx, 390 - 8);
-    });
-
-    testWidgets('the footer: "Name · caption" beside a 32 dp avatar, on the '
-        '60% scrim, no handle and no reply bar', (tester) async {
-      await openPhone(tester, view());
-      expect(find.text('Harbour Daily · A harbour at dawn.'), findsOneWidget);
-      expect(find.text('@hu1'), findsNothing);
-      expect(find.byIcon(Icons.verified), findsNothing);
-      expect(find.text('Post your reply'), findsNothing);
+    testWidgets('the author row: name and badge, the handle under it, '
+        'Follow on the right', (tester) async {
+      await openPhone(
+        tester,
+        view(verified: true),
+        features: const {'posts', 'engagement', 'replies', 'graph'},
+      );
+      final name = tester.getCenter(find.text('Harbour Daily'));
+      expect(tester.getCenter(find.text('@hu1')).dy, greaterThan(name.dy));
+      expect(
+        tester.getCenter(find.byIcon(Icons.verified)).dy,
+        closeTo(name.dy, 1),
+      );
+      expect(
+        tester.getCenter(find.byType(FollowButton)).dx,
+        greaterThan(name.dx),
+      );
       final avatar = find.descendant(
         of: find.byType(PhotoBottomPanel),
         matching: find.byType(AppAvatar),
       );
-      expect(tester.getSize(avatar), const Size.square(32));
-      final footer = tester.widget<ColoredBox>(
-        find
-            .descendant(
-              of: find.byType(PhotoBottomPanel),
-              matching: find.byType(ColoredBox),
-            )
-            .first,
+      expect(tester.getSize(avatar.first), const Size.square(40));
+    });
+
+    testWidgets('Follow is the grey photo-viewer pill', (tester) async {
+      await openPhone(
+        tester,
+        view(),
+        features: const {'posts', 'engagement', 'replies', 'graph'},
       );
-      expect(footer.color, AppPalette.photoScrim);
+      expect(
+        tester.widget<FollowPill>(find.byType(FollowPill)).photoViewer,
+        isTrue,
+      );
     });
 
     testWidgets('a verified author has the badge after the name', (
@@ -805,31 +765,49 @@ void main() {
       expect(find.text('PROFILE u1'), findsOneWidget);
     });
 
-    testWidgets('a long caption is clamped to two lines; Show more opens it', (
-      tester,
-    ) async {
+    testWidgets('the caption is clamped to two lines with no Show more; a '
+        'tap opens the post', (tester) async {
       await openPhone(tester, view(text: _longText));
-      final full = 'Harbour Daily · $_longText';
-      expect(tester.widget<Text>(find.text(full)).maxLines, 2);
-      await tester.tap(find.text('Show more'));
-      await settle(tester);
-      expect(tester.widget<Text>(find.text(full)).maxLines, isNull);
+      expect(tester.widget<Text>(find.text(_longText)).maxLines, 2);
       expect(find.text('Show more'), findsNothing);
+      await tester.tap(find.text(_longText));
+      await settle(tester);
+      expect(find.text('POST ${postId(1)}'), findsOneWidget);
     });
 
-    testWidgets('Follow sits in the footer row with graph on', (tester) async {
-      await openPhone(
-        tester,
-        view(),
-        features: const {'posts', 'engagement', 'replies', 'graph'},
-      );
+    testWidgets('the caption tap area is 48 dp; its ring opens the post, '
+        'the author row keeps its own taps', (tester) async {
+      await openPhone(tester, view());
+      final caption = find.text('A harbour at dawn.');
       expect(
-        find.descendant(
-          of: find.byType(PhotoBottomPanel),
-          matching: find.byType(FollowButton),
-        ),
-        findsOneWidget,
+        tapAreaOf(tester, caption).height,
+        greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );
+      final box = tester.getRect(caption);
+      // Just above and just below the one-line text box, in its ring.
+      for (final at in [
+        box.topCenter.translate(0, -6),
+        box.bottomCenter.translate(0, 6),
+      ]) {
+        await openPhone(tester, view());
+        await tester.tapAt(at);
+        await settle(tester);
+        expect(find.text('POST ${postId(1)}'), findsOneWidget, reason: '$at');
+      }
+      // The author row's bottom edge, inside the caption's ring: the author
+      // row takes it.
+      await openPhone(tester, view());
+      final author = find
+          .ancestor(
+            of: find.text('Harbour Daily'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      final bottom = tester.getRect(author).bottom;
+      expect(bottom, greaterThan(box.top - AppSpacing.minTapTarget / 2));
+      await tester.tapAt(Offset(box.center.dx, bottom - 2));
+      await settle(tester);
+      expect(find.text('PROFILE u1'), findsOneWidget);
     });
 
     group('ALT', () {
@@ -849,6 +827,16 @@ void main() {
         await openPhone(tester, view(alts: const ['Boats at the quay.']));
         expect(chip(), findsOneWidget);
         expect(card(), findsNothing);
+        // Beside the caption, at the end of its row.
+        final caption = find.text('A harbour at dawn.');
+        expect(
+          tester.getCenter(chip()).dy,
+          closeTo(tester.getCenter(caption).dy, 1),
+        );
+        expect(
+          tester.getCenter(chip()).dx,
+          greaterThan(tester.getCenter(caption).dx),
+        );
         expect(
           tester.getSemantics(find.bySemanticsLabel('Alt text')),
           isSemantics(
@@ -895,11 +883,22 @@ void main() {
         await tester.tap(chip());
         await settle(tester);
         expect(find.text('Alt text: First alt.'), findsOneWidget);
-        await tester.tap(find.byTooltip('Next image'));
+        await tester.tap(find.byKey(const ValueKey('photo-thumb-1')));
         await settle(tester);
-        expect(find.text('2 of 2'), findsOneWidget);
+        expect(
+          router.routerDelegate.currentConfiguration.last.matchedLocation,
+          AppRouter.postPhotoPath(postId(1), 2),
+        );
         expect(chip(), findsNothing);
         expect(card(), findsNothing);
+      });
+
+      testWidgets('a photo with alt text but no caption still has the chip', (
+        tester,
+      ) async {
+        await openPhone(tester, view(text: ' ', alts: const ['Boats.']));
+        expect(chip(), findsOneWidget);
+        expect(find.bySemanticsLabel('Open post'), findsNothing);
       });
 
       testWidgets('the chip is 30 tall with a 1.5 white border', (
@@ -920,28 +919,30 @@ void main() {
     });
 
     group('actions', () {
-      // Save is the bookmark (with the `bookmarks` flag; the row's own
-      // tests cover it), after like.
-      testWidgets('reply, repost, like spread as white glyphs without '
-          'counts', (tester) async {
+      testWidgets('the action row is plain icons spread across, with counts '
+          '(no grey pills)', (tester) async {
         await openPhone(tester, view());
-        for (final icon in [
-          Icons.chat_bubble_outline,
-          Icons.repeat,
-          Icons.favorite_border,
-        ]) {
-          expect(inRow(icon), findsOneWidget, reason: '$icon');
-          expect(
-            tester.widget<DzIcon>(inRow(icon)).color,
-            AppColors.onPhotoBackground,
-          );
-        }
-        double x(IconData icon) => tester.getCenter(inRow(icon)).dx;
-        expect(x(Icons.chat_bubble_outline), lessThan(x(Icons.repeat)));
-        expect(x(Icons.repeat), lessThan(x(Icons.favorite_border)));
         final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
-        expect(bar.showCounts, isFalse);
-        expect(bar.style, PostActionBarStyle.photoViewerPhone);
+        expect(bar.layout, PostActionBarLayout.spread);
+        expect(bar.showCounts, isTrue);
+        expect(bar.style, PostActionBarStyle.photoViewer);
+        final grey = tester
+            .widgetList<Material>(
+              find.descendant(
+                of: find.byType(PostActionBar),
+                matching: find.byType(Material),
+              ),
+            )
+            .where((m) => m.color == AppPhotoPanel.pill);
+        expect(grey, isEmpty);
+      });
+
+      testWidgets('Share opens the share sheet', (tester) async {
+        const links = ShareLinks(origin: 'https://example.test');
+        await open(tester, view(), size: _phone, shareLinks: links);
+        await tester.tap(inRow(Icons.ios_share));
+        await settle(tester);
+        expect(find.text('Share post'), findsOneWidget);
       });
 
       testWidgets('liked is the viewer\'s filled like colour', (tester) async {
@@ -970,6 +971,177 @@ void main() {
       });
     });
 
+    group('reply bar', () {
+      const all = {'posts', 'engagement', 'replies', 'media', 'gif'};
+
+      testWidgets('the reply bar has Photo, Emoji and Expand, no GIF', (
+        tester,
+      ) async {
+        await openPhone(tester, view(), features: all);
+        expect(find.text('Post your reply'), findsOneWidget);
+        expect(find.byTooltip('Add photo'), findsOneWidget);
+        expect(find.byTooltip('Add emoji'), findsOneWidget);
+        expect(find.byTooltip('Expand reply'), findsOneWidget);
+        expect(find.byTooltip('Add GIF'), findsNothing);
+        // In that order, teal.
+        double x(String tooltip) =>
+            tester.getCenter(find.byTooltip(tooltip)).dx;
+        expect(x('Add photo'), lessThan(x('Add emoji')));
+        expect(x('Add emoji'), lessThan(x('Expand reply')));
+        for (final icon in [
+          Icons.image_outlined,
+          Icons.emoji_emotions_outlined,
+          Icons.open_in_full,
+        ]) {
+          expect(
+            tester.widget<Icon>(find.byIcon(icon)).color,
+            AppPhotoPanel.accent,
+          );
+        }
+        final box = tester
+            .widgetList<DecoratedBox>(
+              find.ancestor(
+                of: find.text('Post your reply'),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((d) => d.decoration)
+            .whereType<BoxDecoration>()
+            .firstWhere((d) => d.color == AppPhotoPanel.replyBar);
+        expect(box.borderRadius, BorderRadius.circular(AppRadius.pill));
+        final mine = find.descendant(
+          of: find
+              .ancestor(
+                of: find.text('Post your reply'),
+                matching: find.byType(Row),
+              )
+              .first,
+          matching: find.byType(AppAvatar),
+        );
+        expect(tester.getSize(mine), const Size.square(32));
+
+        for (final (tooltip, start) in [
+          ('Add photo', ReplyStart.photo),
+          ('Add emoji', ReplyStart.emoji),
+          ('Expand reply', ReplyStart.text),
+        ]) {
+          await openPhone(tester, view(), features: all);
+          await tester.tap(find.byTooltip(tooltip));
+          await settle(tester);
+          expect(
+            find.text(
+              'REPLY ${AppRouter.composeReplyPath(postId(1), start: start)}',
+            ),
+            findsOneWidget,
+            reason: tooltip,
+          );
+        }
+        expect(
+          AppRouter.composeReplyPath(postId(1), start: ReplyStart.text),
+          AppRouter.composeReplyPath(postId(1)),
+        );
+      });
+
+      testWidgets('the field opens the reply composer', (tester) async {
+        await openPhone(tester, view());
+        await tester.tap(find.text('Post your reply'));
+        await settle(tester);
+        expect(
+          find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('no media flag: Emoji and Expand only', (tester) async {
+        await openPhone(tester, view());
+        expect(find.byTooltip('Add photo'), findsNothing);
+        expect(find.byTooltip('Add emoji'), findsOneWidget);
+        expect(find.byTooltip('Expand reply'), findsOneWidget);
+      });
+
+      testWidgets('no reply bar when the reply policy says not allowed', (
+        tester,
+      ) async {
+        await openPhone(
+          tester,
+          view(permission: ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED),
+        );
+        expect(find.text('Post your reply'), findsNothing);
+        expect(find.byTooltip('Expand reply'), findsNothing);
+      });
+    });
+
+    testWidgets('an action scrolled under the padding takes no tap', (
+      tester,
+    ) async {
+      // A long alt text opened: the panel scrolls well past its cap.
+      await open(
+        tester,
+        view(
+          text: _longText,
+          verified: true,
+          alts: [List.filled(4, _longText).join(' ')],
+        ),
+        features: const {'posts', 'engagement', 'replies', 'graph', 'media'},
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await tester.tap(find.byKey(const ValueKey('photo-alt-chip')));
+      await settle(tester);
+      final scroll = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(PhotoBottomPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // Only the reply bar comes after the actions, so they can never be
+      // scrolled up under the 24 dp top padding; they do pass under the
+      // 8 dp bottom padding (here at scroll 0 they are far below it).
+      final bottom = tester.getBottomLeft(find.byType(PhotoBottomPanel)).dy;
+      final pill = find
+          .ancestor(
+            of: inRow(Icons.chat_bubble_outline),
+            matching: find.byType(InkResponse),
+          )
+          .first;
+      // Bring the reply action's centre into the bottom padding.
+      final at = bottom - AppSpacing.sm / 2;
+      final delta = tester.getCenter(pill).dy - at;
+      expect(delta, greaterThan(0));
+      expect(
+        scroll.position.pixels + delta,
+        lessThanOrEqualTo(scroll.position.maxScrollExtent),
+      );
+      scroll.position.jumpTo(scroll.position.pixels + delta);
+      await tester.pump();
+      final target = Offset(tester.getCenter(pill).dx, at);
+      expect(tester.getRect(pill).contains(target), isTrue);
+      await tester.tapAt(target);
+      await settle(tester);
+      expect(
+        find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
+        findsNothing,
+      );
+      expect(find.byType(PhotoBottomPanel), findsOneWidget);
+    });
+
+    testWidgets('the panel draws the bottom scrim', (tester) async {
+      await openPhone(tester, view());
+      final scrims = tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(
+              of: find.text('Harbour Daily'),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((d) => d.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.gradient == AppGradients.photoScrimBottom);
+      expect(scrims, isNotEmpty);
+    });
+
     group('More options', () {
       Future<void> openMenu(WidgetTester tester) async {
         await tester.tap(find.byTooltip('More options'));
@@ -983,68 +1155,6 @@ void main() {
         await tester.tap(find.text('View post'));
         await settle(tester);
         expect(find.text('POST ${postId(1)}'), findsOneWidget);
-      });
-
-      testWidgets('the reply starts follow the flags', (tester) async {
-        await openPhone(
-          tester,
-          view(),
-          features: const {'posts', 'engagement', 'replies', 'media', 'gif'},
-        );
-        await openMenu(tester);
-        // Reply itself is in the action row.
-        expect(find.text('Reply'), findsNothing);
-        expect(find.text('Reply with a photo'), findsOneWidget);
-        expect(find.text('Reply with a GIF'), findsOneWidget);
-        await tester.tap(find.text('Reply with a GIF'));
-        await settle(tester);
-        expect(
-          find.text(
-            'REPLY ${AppRouter.composeReplyPath(postId(1), start: ReplyStart.gif)}',
-          ),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('no media flag: only the emoji start', (tester) async {
-        await openPhone(tester, view());
-        await openMenu(tester);
-        expect(find.text('Reply with a photo'), findsNothing);
-        expect(find.text('Reply with a GIF'), findsNothing);
-        await tester.tap(find.text('Reply with an emoji'));
-        await settle(tester);
-        expect(
-          find.text(
-            'REPLY ${AppRouter.composeReplyPath(postId(1), start: ReplyStart.emoji)}',
-          ),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('without the action row, Reply is in the menu', (
-        tester,
-      ) async {
-        await openPhone(tester, view(), features: const {'posts', 'replies'});
-        await openMenu(tester);
-        await tester.tap(find.text('Reply'));
-        await settle(tester);
-        expect(
-          find.text('REPLY ${AppRouter.composeReplyPath(postId(1))}'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('no reply starts when the reply policy says not allowed', (
-        tester,
-      ) async {
-        await openPhone(
-          tester,
-          view(permission: ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED),
-          features: const {'posts', 'replies', 'media'},
-        );
-        await openMenu(tester);
-        expect(find.text('View post'), findsOneWidget);
-        expect(find.textContaining('Reply'), findsNothing);
       });
     });
   });

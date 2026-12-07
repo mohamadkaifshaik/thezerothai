@@ -17,7 +17,8 @@ Future<void> showVideoSettingsSheet(
   material: const MaterialSheetOptions(
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: EditorColors.card,
+    // The viewers' black: the editor opens it from above its own theme.
+    backgroundColor: EditorColors.sheet,
   ),
   tabletDialogMaxWidth: 440,
   builder: (context) => _VideoSettings(labels: labels),
@@ -43,7 +44,7 @@ class _VideoSettings extends StatelessWidget {
       fontWeight: FontWeight.w800,
     );
     return Material(
-      color: EditorColors.card,
+      color: EditorColors.sheet,
       child: SafeArea(
         top: false,
         child: ValueListenableBuilder<int>(

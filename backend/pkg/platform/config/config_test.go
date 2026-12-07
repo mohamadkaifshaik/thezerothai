@@ -92,7 +92,7 @@ func clearEnv(t *testing.T) {
 		"FEATURE_DEVICE_SIGN_OUT", "FEATURE_DEVICE_SIGN_OUT_ALLOWLIST", "FEATURE_DEVICE_SIGN_OUT_PERCENT",
 		"FEATURE_E2EE_REQUIRED", "FEATURE_E2EE_REQUIRED_ALLOWLIST", "FEATURE_E2EE_REQUIRED_PERCENT",
 		"FEATURE_E2EE_CLAIM", "FEATURE_E2EE_CLAIM_ALLOWLIST", "FEATURE_E2EE_CLAIM_PERCENT",
-		"RATE_LIMIT_SHARES_PER_MIN", "SHARES_RECORDED_PER_DAY",
+		"RATE_LIMIT_SHARES_PER_MIN", "SHARES_RECORDED_PER_DAY", "EXPLORE_HIDDEN_PER_DAY",
 		"FEATURE_POST_VIEWS", "FEATURE_POST_VIEWS_ALLOWLIST", "FEATURE_POST_VIEWS_PERCENT", "POST_VIEWS_PUBLIC_THRESHOLD",
 		"FEATURE_CREATOR_INSIGHTS", "FEATURE_CREATOR_INSIGHTS_ALLOWLIST", "FEATURE_CREATOR_INSIGHTS_PERCENT", "RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN",
 		"HOT_COUNTER_THRESHOLD",
@@ -762,6 +762,44 @@ func TestLoad_BookmarkMutationsPerDay(t *testing.T) {
 			}
 			if cfg.RateLimit.BookmarkMutationsPerDay != tc.want {
 				t.Errorf("BookmarkMutationsPerDay = %d, want %d", cfg.RateLimit.BookmarkMutationsPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_ExploreHiddenPerDay: the MarkNotInterested daily call cap defaults to 300, takes an override, and refuses a
+// value that would lock every user out.
+func TestLoad_ExploreHiddenPerDay(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    int64
+		wantErr string
+	}{
+		{name: "default", want: 300},
+		{name: "override", env: map[string]string{"EXPLORE_HIDDEN_PER_DAY": "50"}, want: 50},
+		{name: "zero", env: map[string]string{"EXPLORE_HIDDEN_PER_DAY": "0"}, wantErr: "EXPLORE_HIDDEN_PER_DAY must be > 0"},
+		{name: "negative", env: map[string]string{"EXPLORE_HIDDEN_PER_DAY": "-5"}, wantErr: "EXPLORE_HIDDEN_PER_DAY must be > 0"},
+		{name: "unparsable", env: map[string]string{"EXPLORE_HIDDEN_PER_DAY": "lots"}, wantErr: "EXPLORE_HIDDEN_PER_DAY"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RateLimit.ExploreHiddenPerDay != tc.want {
+				t.Errorf("ExploreHiddenPerDay = %d, want %d", cfg.RateLimit.ExploreHiddenPerDay, tc.want)
 			}
 		})
 	}

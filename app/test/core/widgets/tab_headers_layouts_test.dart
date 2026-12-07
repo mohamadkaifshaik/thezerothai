@@ -250,6 +250,11 @@ void main() {
   /// The screen's app bar (the one inside the page, not the shell's).
   Finder bar() => find.byType(AppBar);
 
+  /// Phone screens whose own header carries a tab bar in its last row: Home's
+  /// and Explore's (`ExplorePhoneHeader`, with the Explore and For you tabs).
+  bool ownHeaderPhone(bool phone, _Tab tab) =>
+      phone && (tab == _Tab.home || tab == _Tab.explore);
+
   /// Phone screens whose header is the design's [AppTopBar], carried by a
   /// floating, snapping SliverAppBar (it hides on scroll like the others).
   const topBarPhoneTabs = {_Tab.plans, _Tab.notifications, _Tab.messages};
@@ -265,7 +270,7 @@ void main() {
         final titleStyles = <_Tab, TextStyle>{};
         final colors = <_Tab, Color?>{};
         for (final tab in _Tab.values) {
-          final referenceHome = phone && tab == _Tab.home;
+          final referenceHome = ownHeaderPhone(phone, tab);
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
           if (phone && topBarPhoneTabs.contains(tab)) {
@@ -393,11 +398,17 @@ void main() {
           if (!referenceHome) colors[tab] = color;
           // Actions are the round AppTopBarAction at 48dp targets (Home's
           // Pinned timelines button is the same round disc in its own 48dp
-          // hit area, with its own glyph).
+          // hit area, with its own glyph; the phone Explore header's is its
+          // 48dp settings button).
           final actions = find.descendant(
             of: bar(),
             matching: tab == _Tab.home
                 ? find.byType(PinnedTimelinesButton)
+                : phone && tab == _Tab.explore
+                ? find.ancestor(
+                    of: find.byTooltip('Explore settings'),
+                    matching: find.byType(IconButton),
+                  )
                 : find.byType(AppTopBarAction),
           );
           expect(actions, findsWidgets, reason: '${tab.name} has actions');
@@ -406,8 +417,12 @@ void main() {
               of: find.byWidget(a.widget),
               matching: find.byType(IconButton),
             );
+            // Home's button and Explore's phone settings button are the
+            // 48dp target themselves.
             final target = tester.getSize(
-              tab == _Tab.home ? find.byWidget(a.widget) : button,
+              tab == _Tab.home || a.widget is IconButton
+                  ? find.byWidget(a.widget)
+                  : button,
             );
             expect(
               target,
@@ -438,9 +453,15 @@ void main() {
           }
         }
         // Identical bar: height, avatar offset, colour, title style.
-        final first = heights.values.first;
+        // On a phone every tab has its own header (Home's and Explore's carry
+        // tabs, the others are checked above), so only wider layouts compare.
+        if (!phone) expect(heights, hasLength(_Tab.values.length));
         for (final e in heights.entries) {
-          expect(e.value, first, reason: '${e.key.name} bar height');
+          expect(
+            e.value,
+            heights.values.first,
+            reason: '${e.key.name} bar height',
+          );
         }
         for (final e in avatars.entries) {
           expect(e.value, avatars.values.first, reason: '${e.key.name} avatar');
@@ -488,7 +509,7 @@ void main() {
       final tabBar = find.byType(AppTabBar);
       if (tab == _Tab.home) {
         expect(find.text('Following').hitTestable(), findsNothing);
-      } else if (tab == _Tab.notifications) {
+      } else if (tab == _Tab.notifications || tab == _Tab.explore) {
         // Its tabs ride in the phone header: they hide with it.
         expect(tabBar.hitTestable(), findsNothing);
       } else if (tabBar.evaluate().isNotEmpty) {
@@ -501,7 +522,9 @@ void main() {
         greaterThanOrEqualTo(shown.top - 0.5),
         reason: 'back after scrolling up (snap)',
       );
-      if (tab == _Tab.home || tab == _Tab.notifications) {
+      if (tab == _Tab.home ||
+          tab == _Tab.notifications ||
+          tab == _Tab.explore) {
         if (tab == _Tab.home) {
           expect(find.text('Following').hitTestable(), findsOneWidget);
         }

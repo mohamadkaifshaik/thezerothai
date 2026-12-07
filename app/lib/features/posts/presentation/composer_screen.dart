@@ -120,8 +120,15 @@ class ComposerScreen extends StatelessWidget {
     this.draftId = '',
     this.communityId = '',
     this.edit,
+    this.photo,
     @visibleForTesting this.scheduleClock,
   });
+
+  /// A photo to open the new post with (`ComposePhotoSeed`, the photo
+  /// viewer's "Post Photo"; the route passes it only for a new root post).
+  /// Added while photos are offered and no edited post's photos come along;
+  /// added, not picked, so the photo editor does not open by itself.
+  final Uint8List? photo;
 
   /// A failed background post being edited (the status row's Edit): the
   /// composer opens on its text, audience, poll and community, and on its
@@ -164,7 +171,7 @@ class ComposerScreen extends StatelessWidget {
         appBar: AppBar(
           leading: IconButton(
             tooltip: 'Close',
-            icon: const Icon(Icons.close),
+            icon: const DzIcon(DzIcons.close, size: 22),
             onPressed: () => context.canPop()
                 ? context.pop()
                 : context.go(AppRouter.homePath),
@@ -253,24 +260,29 @@ class ComposerScreen extends StatelessWidget {
         if (mediaEnabled)
           BlocProvider<AttachmentsCubit>(
             // Edit on a failed post brings its photos (and their uploads).
-            create: (context) =>
-                reusable ??
-                AttachmentsCubit(
-                  picker: context.read<ImagePickerService>(),
-                  processor: context.read<ImageProcessor>(),
-                  uploader: MediaUploader(
-                    repository: context.read<MediaRepository>(),
-                    onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-                  ),
-                  // Only a composer that offers GIFs needs the GIF pieces.
-                  gifSource: featureEnabledSnapshot(context, kFeatureGif)
-                      ? context.read<GifSource>()
-                      : null,
-                  gifPreparer: featureEnabledSnapshot(context, kFeatureGif)
-                      ? context.read<GifPreparer>()
-                      : null,
-                  gifEnabled: featureEnabledSnapshot(context, kFeatureGif),
+            create: (context) {
+              if (reusable != null) return reusable;
+              final cubit = AttachmentsCubit(
+                picker: context.read<ImagePickerService>(),
+                processor: context.read<ImageProcessor>(),
+                uploader: MediaUploader(
+                  repository: context.read<MediaRepository>(),
+                  onUnexpectedError: context.read<UnexpectedErrorReporter>(),
                 ),
+                // Only a composer that offers GIFs needs the GIF pieces.
+                gifSource: featureEnabledSnapshot(context, kFeatureGif)
+                    ? context.read<GifSource>()
+                    : null,
+                gifPreparer: featureEnabledSnapshot(context, kFeatureGif)
+                    ? context.read<GifPreparer>()
+                    : null,
+                gifEnabled: featureEnabledSnapshot(context, kFeatureGif),
+              );
+              // The seeded photo (the photo viewer's "Post Photo").
+              final seeded = photo;
+              if (seeded != null) unawaited(cubit.addImages([seeded]));
+              return cubit;
+            },
           ),
         BlocProvider<ComposerCubit>(
           create: (context) => ComposerCubit(
@@ -933,7 +945,17 @@ class _ComposerViewState extends State<_ComposerView> {
                             mobilePost: true,
                           ),
                         ),
+                      // Under the comment and its photos, lined up with the
+                      // text like the post on the phone reply page.
+                      if (mobilePost && isQuote)
+                        _QuotePreview(
+                          preview: widget.quotePreview,
+                          inTextColumn: true,
+                        ),
+                      // A prompt for a new post; a quote keeps the quoted
+                      // post right under the comment.
                       if (mobilePost &&
+                          !isQuote &&
                           context.read<TrendsCubit?>() != null &&
                           isFeatureEnabled(context, kFeatureSearch) &&
                           isFeatureEnabled(context, kFeatureTrends))
@@ -1124,10 +1146,9 @@ class _ComposerViewState extends State<_ComposerView> {
         final phone =
             ComposerPresentationScope.of(context) ==
             ComposerPresentation.fullScreen;
+        // A quote is a root post: on a phone it gets the same page.
         final mobilePost =
-            phone &&
-            !isQuote &&
-            MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+            phone && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
         final theme = Theme.of(context);
         final light = theme.brightness == Brightness.light;
         final toolsColor = light
@@ -1328,8 +1349,9 @@ class _ComposerViewState extends State<_ComposerView> {
                                     ),
                                     // The quoted post sits below the input
                                     // and scrolls with it, so the keyboard
-                                    // never hides what is being typed.
-                                    if (isQuote)
+                                    // never hides what is being typed. On a
+                                    // phone it is in the text column.
+                                    if (isQuote && !mobilePost)
                                       _QuotePreview(
                                         preview: widget.quotePreview,
                                       ),

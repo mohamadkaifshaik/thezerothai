@@ -103,6 +103,12 @@ const (
 	// SearchServiceExplorePostsProcedure is the fully-qualified name of the SearchService's
 	// ExplorePosts RPC.
 	SearchServiceExplorePostsProcedure = "/dzeroth.search.v1.SearchService/ExplorePosts"
+	// SearchServiceExploreFeedProcedure is the fully-qualified name of the SearchService's ExploreFeed
+	// RPC.
+	SearchServiceExploreFeedProcedure = "/dzeroth.search.v1.SearchService/ExploreFeed"
+	// SearchServiceMarkNotInterestedProcedure is the fully-qualified name of the SearchService's
+	// MarkNotInterested RPC.
+	SearchServiceMarkNotInterestedProcedure = "/dzeroth.search.v1.SearchService/MarkNotInterested"
 )
 
 // SearchServiceClient is a client for the dzeroth.search.v1.SearchService service.
@@ -221,6 +227,44 @@ type SearchServiceClient interface {
 	// every filter runs per call. Rate limit: the SearchPosts bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per
 	// instance). Writes nothing.
 	ExplorePosts(context.Context, *connect.Request[v1.ExplorePostsRequest]) (*connect.Response[v1.ExplorePostsResponse], error)
+	// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
+	// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
+	// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
+	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by post id), RECOMMENDED
+	// (posts matching the authors and hashtags of the caller's last 50 likes and last 50 bookmarks, minus a penalty per
+	// MarkNotInterested on that author; posts the caller already liked, bookmarked or hid are left out). Posts by the
+	// caller's newest 30 followees are only ever FOLLOWING, never VIRAL or RECOMMENDED. A caller with no likes or
+	// bookmarks gets no RECOMMENDED items (its slots go to the next source); it is never filled with newest posts
+	// labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+	// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
+	// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
+	// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
+	// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
+	// next_page_token is non-empty: keep following it until it is "". A page is never empty with a non-empty token: when
+	// one call reaches its hard read bound (10 reads, 500 rows) with nothing visible to serve, the feed ends there with an
+	// empty page and next_page_token "". Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+	// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+	// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
+	// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
+	// ExplorePosts token => VALIDATION "page_token" before any lookup. next_page_token "" => end of the feed. Staleness:
+	// the candidate window (shared by callers), the caller's likes and bookmarks and the hidden set are cached 60 s per
+	// instance; every per-viewer filter runs per call, so counts may drift between pages. Rate limit: the SearchPosts
+	// bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per instance). Cost: bounded reads, none that grows with followers
+	// or with the caller's total likes. Writes nothing.
+	ExploreFeed(context.Context, *connect.Request[v1.ExploreFeedRequest]) (*connect.Response[v1.ExploreFeedResponse], error)
+	// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
+	// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
+	// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
+	// hidden ids, cached 60 s per uid and normally refreshed by the caller's own write on the same instance, best effort),
+	// and the author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes
+	// nothing (the first record is kept; its 90-day expiry is not extended). The post must be viewable by the caller, else
+	// it is refused like other post writes (NOT_FOUND-style, never revealing a blocked or protected post). Flags:
+	// "search", then "explore_feed", both before any read. Rate limit: the AddBookmark / RemoveBookmark per-minute bucket
+	// (RATE_LIMIT_BOOKMARKS_PER_MIN, shared with them, per uid per instance) and its own per-uid daily call cap
+	// (EXPLORE_HIDDEN_PER_DAY, default 300, counting every call) => RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"]
+	// = "explore_hidden_daily". Writes one document; touches no counter and sends no notification. When the author
+	// deletes their account, the records naming them are erased from every user's hidden set.
+	MarkNotInterested(context.Context, *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error)
 }
 
 // NewSearchServiceClient constructs a client for the dzeroth.search.v1.SearchService service. By
@@ -283,6 +327,20 @@ func NewSearchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		exploreFeed: connect.NewClient[v1.ExploreFeedRequest, v1.ExploreFeedResponse](
+			httpClient,
+			baseURL+SearchServiceExploreFeedProcedure,
+			connect.WithSchema(searchServiceMethods.ByName("ExploreFeed")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		markNotInterested: connect.NewClient[v1.MarkNotInterestedRequest, v1.MarkNotInterestedResponse](
+			httpClient,
+			baseURL+SearchServiceMarkNotInterestedProcedure,
+			connect.WithSchema(searchServiceMethods.ByName("MarkNotInterested")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -295,6 +353,8 @@ type searchServiceClient struct {
 	searchCommunities *connect.Client[v1.SearchCommunitiesRequest, v1.SearchCommunitiesResponse]
 	exploreMedia      *connect.Client[v1.ExploreMediaRequest, v1.ExploreMediaResponse]
 	explorePosts      *connect.Client[v1.ExplorePostsRequest, v1.ExplorePostsResponse]
+	exploreFeed       *connect.Client[v1.ExploreFeedRequest, v1.ExploreFeedResponse]
+	markNotInterested *connect.Client[v1.MarkNotInterestedRequest, v1.MarkNotInterestedResponse]
 }
 
 // SearchPeople calls dzeroth.search.v1.SearchService.SearchPeople.
@@ -330,6 +390,16 @@ func (c *searchServiceClient) ExploreMedia(ctx context.Context, req *connect.Req
 // ExplorePosts calls dzeroth.search.v1.SearchService.ExplorePosts.
 func (c *searchServiceClient) ExplorePosts(ctx context.Context, req *connect.Request[v1.ExplorePostsRequest]) (*connect.Response[v1.ExplorePostsResponse], error) {
 	return c.explorePosts.CallUnary(ctx, req)
+}
+
+// ExploreFeed calls dzeroth.search.v1.SearchService.ExploreFeed.
+func (c *searchServiceClient) ExploreFeed(ctx context.Context, req *connect.Request[v1.ExploreFeedRequest]) (*connect.Response[v1.ExploreFeedResponse], error) {
+	return c.exploreFeed.CallUnary(ctx, req)
+}
+
+// MarkNotInterested calls dzeroth.search.v1.SearchService.MarkNotInterested.
+func (c *searchServiceClient) MarkNotInterested(ctx context.Context, req *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error) {
+	return c.markNotInterested.CallUnary(ctx, req)
 }
 
 // SearchServiceHandler is an implementation of the dzeroth.search.v1.SearchService service.
@@ -448,6 +518,44 @@ type SearchServiceHandler interface {
 	// every filter runs per call. Rate limit: the SearchPosts bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per
 	// instance). Writes nothing.
 	ExplorePosts(context.Context, *connect.Request[v1.ExplorePostsRequest]) (*connect.Response[v1.ExplorePostsResponse], error)
+	// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
+	// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
+	// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
+	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by post id), RECOMMENDED
+	// (posts matching the authors and hashtags of the caller's last 50 likes and last 50 bookmarks, minus a penalty per
+	// MarkNotInterested on that author; posts the caller already liked, bookmarked or hid are left out). Posts by the
+	// caller's newest 30 followees are only ever FOLLOWING, never VIRAL or RECOMMENDED. A caller with no likes or
+	// bookmarks gets no RECOMMENDED items (its slots go to the next source); it is never filled with newest posts
+	// labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+	// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
+	// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
+	// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
+	// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
+	// next_page_token is non-empty: keep following it until it is "". A page is never empty with a non-empty token: when
+	// one call reaches its hard read bound (10 reads, 500 rows) with nothing visible to serve, the feed ends there with an
+	// empty page and next_page_token "". Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+	// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+	// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
+	// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
+	// ExplorePosts token => VALIDATION "page_token" before any lookup. next_page_token "" => end of the feed. Staleness:
+	// the candidate window (shared by callers), the caller's likes and bookmarks and the hidden set are cached 60 s per
+	// instance; every per-viewer filter runs per call, so counts may drift between pages. Rate limit: the SearchPosts
+	// bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per instance). Cost: bounded reads, none that grows with followers
+	// or with the caller's total likes. Writes nothing.
+	ExploreFeed(context.Context, *connect.Request[v1.ExploreFeedRequest]) (*connect.Response[v1.ExploreFeedResponse], error)
+	// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
+	// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
+	// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
+	// hidden ids, cached 60 s per uid and normally refreshed by the caller's own write on the same instance, best effort),
+	// and the author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes
+	// nothing (the first record is kept; its 90-day expiry is not extended). The post must be viewable by the caller, else
+	// it is refused like other post writes (NOT_FOUND-style, never revealing a blocked or protected post). Flags:
+	// "search", then "explore_feed", both before any read. Rate limit: the AddBookmark / RemoveBookmark per-minute bucket
+	// (RATE_LIMIT_BOOKMARKS_PER_MIN, shared with them, per uid per instance) and its own per-uid daily call cap
+	// (EXPLORE_HIDDEN_PER_DAY, default 300, counting every call) => RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"]
+	// = "explore_hidden_daily". Writes one document; touches no counter and sends no notification. When the author
+	// deletes their account, the records naming them are erased from every user's hidden set.
+	MarkNotInterested(context.Context, *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error)
 }
 
 // NewSearchServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -506,6 +614,20 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	searchServiceExploreFeedHandler := connect.NewUnaryHandler(
+		SearchServiceExploreFeedProcedure,
+		svc.ExploreFeed,
+		connect.WithSchema(searchServiceMethods.ByName("ExploreFeed")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	searchServiceMarkNotInterestedHandler := connect.NewUnaryHandler(
+		SearchServiceMarkNotInterestedProcedure,
+		svc.MarkNotInterested,
+		connect.WithSchema(searchServiceMethods.ByName("MarkNotInterested")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.search.v1.SearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SearchServiceSearchPeopleProcedure:
@@ -522,6 +644,10 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 			searchServiceExploreMediaHandler.ServeHTTP(w, r)
 		case SearchServiceExplorePostsProcedure:
 			searchServiceExplorePostsHandler.ServeHTTP(w, r)
+		case SearchServiceExploreFeedProcedure:
+			searchServiceExploreFeedHandler.ServeHTTP(w, r)
+		case SearchServiceMarkNotInterestedProcedure:
+			searchServiceMarkNotInterestedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -557,4 +683,12 @@ func (UnimplementedSearchServiceHandler) ExploreMedia(context.Context, *connect.
 
 func (UnimplementedSearchServiceHandler) ExplorePosts(context.Context, *connect.Request[v1.ExplorePostsRequest]) (*connect.Response[v1.ExplorePostsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.search.v1.SearchService.ExplorePosts is not implemented"))
+}
+
+func (UnimplementedSearchServiceHandler) ExploreFeed(context.Context, *connect.Request[v1.ExploreFeedRequest]) (*connect.Response[v1.ExploreFeedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.search.v1.SearchService.ExploreFeed is not implemented"))
+}
+
+func (UnimplementedSearchServiceHandler) MarkNotInterested(context.Context, *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.search.v1.SearchService.MarkNotInterested is not implemented"))
 }

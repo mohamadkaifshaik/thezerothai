@@ -117,19 +117,18 @@ List<_ReplyEntry> _threadReplyEntries({
     final localDescendants = below[topId] ?? const <pb.PostView>[];
     final loadedSubs = subReplies[topId] ?? const <pb.PostView>[];
     final seenDesc = <String>{};
-    final descendants = <pb.PostView>[
-      for (final r in localDescendants)
-        if (seenDesc.add(r.post.postId)) r,
-      for (final r in loadedSubs)
-        if (seenDesc.add(r.post.postId)) r,
-    ]..sort((a, b) {
-        final byTime = a.post.createdAt.toDateTime().compareTo(
-          b.post.createdAt.toDateTime(),
-        );
-        return byTime == 0
-            ? a.post.postId.compareTo(b.post.postId)
-            : byTime;
-      });
+    final descendants =
+        <pb.PostView>[
+          for (final r in localDescendants)
+            if (seenDesc.add(r.post.postId)) r,
+          for (final r in loadedSubs)
+            if (seenDesc.add(r.post.postId)) r,
+        ]..sort((a, b) {
+          final byTime = a.post.createdAt.toDateTime().compareTo(
+            b.post.createdAt.toDateTime(),
+          );
+          return byTime == 0 ? a.post.postId.compareTo(b.post.postId) : byTime;
+        });
     final open = expanded.contains(topId);
     var hidden = 0;
     for (final (i, child) in descendants.indexed) {
@@ -142,9 +141,7 @@ List<_ReplyEntry> _threadReplyEntries({
     final hasMoreSubs = (subRepliesNextTokens[topId] ?? '').isNotEmpty;
     final directCount = top.post.replyCount.toInt();
     final canFetchSubs =
-        top.post.topReplyId.isEmpty &&
-        descendants.isEmpty &&
-        directCount > 0;
+        top.post.topReplyId.isEmpty && descendants.isEmpty && directCount > 0;
     if (hidden > 0) {
       entries.add(_MoreReplies(topId: topId, hidden: hidden));
     } else if (loadingSubReplies.contains(topId)) {
@@ -281,6 +278,7 @@ class _ThreadReplyTile extends StatelessWidget {
       indentBody: true,
       replyReferenceStyle: true,
       threadReplyStyle: true,
+      compactMedia: true,
       nestedReply: line.nested,
       replyLead: lead,
       replyStatus: status,
@@ -334,7 +332,13 @@ class _ThreadReplyTile extends StatelessWidget {
       child: InkWell(
         onTap: () {
           final isRoot =
-              context.read<ThreadCubit>().state.focal?.post.replyToPostId.isEmpty ??
+              context
+                  .read<ThreadCubit>()
+                  .state
+                  .focal
+                  ?.post
+                  .replyToPostId
+                  .isEmpty ??
               true;
           final path = AppRouter.postPath(view.post.postId);
           if (isRoot) {

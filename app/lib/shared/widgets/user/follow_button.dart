@@ -45,6 +45,7 @@ class FollowButton extends StatelessWidget {
     this.source = FollowSource.other,
     this.large = false,
     this.onDark = false,
+    this.photoViewer = false,
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
     this.postDetail = false,
@@ -64,6 +65,9 @@ class FollowButton extends StatelessWidget {
 
   /// Drawn as on the dark theme whatever the theme is (the navy hero).
   final bool onDark;
+
+  /// X's photo viewer: Follow is the grey pill; see [FollowPill.photoViewer].
+  final bool photoViewer;
 
   final bool followedBy;
 
@@ -157,6 +161,7 @@ class FollowButton extends StatelessWidget {
             expanded: expanded,
             height: height,
             onDark: onDark,
+            photoViewer: photoViewer,
             busy: state.isUpdating,
             onPressed: onPressed == null
                 ? null

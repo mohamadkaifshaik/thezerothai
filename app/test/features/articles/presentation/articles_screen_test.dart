@@ -16,7 +16,6 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
 import 'package:dzeroth/core/share/share_links.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
@@ -33,8 +32,6 @@ import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
-import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
-import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -45,8 +42,6 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
-import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart'
-    as engagement;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
@@ -483,28 +478,10 @@ void main() {
         initialState: OnboardingState(
           status: OnboardingStatus.ready,
           profile: identity.Profile(userId: 'viewer'),
-          enabledFeatures: const {'bookmarks', 'graph'},
+          enabledFeatures: const {'graph'},
         ),
       );
-      final bookmarkRepository = BookmarksRepository(
-        apiClient: ApiClient.withTransport(
-          FakeTransport((procedure, input) async {
-            expect(procedure, endsWith('/AddBookmark'));
-            expect((input as engagement.AddBookmarkRequest).postId, postId);
-            return engagement.AddBookmarkResponse(
-              state: engagement.BookmarkState(postId: postId, bookmarked: true),
-            );
-          }),
-        ),
-        gate: ServiceFeatureGate(isEnabled: () => true),
-        epoch: SessionEpoch(),
-      );
-      final bookmarks = BookmarksCubit(repository: bookmarkRepository);
-      addTearDown(() async {
-        await onboarding.close();
-        await bookmarks.close();
-        await bookmarkRepository.dispose();
-      });
+      addTearDown(onboarding.close);
       const links = ShareLinks(origin: 'https://example.test');
       await tester.pumpWidget(
         MultiRepositoryProvider(
@@ -516,7 +493,6 @@ void main() {
           child: MultiBlocProvider(
             providers: [
               BlocProvider<OnboardingBloc>.value(value: onboarding),
-              BlocProvider<BookmarksCubit>.value(value: bookmarks),
             ],
             child: ShareLinksScope(
               links: links,
@@ -545,30 +521,11 @@ void main() {
       expect(find.text('Following'), findsOneWidget);
       await _capture(tester, boundaryKey, 'articles-reader-screen-25');
 
-      await tester.tap(find.byTooltip('Bookmark article'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Remove article bookmark'), findsOneWidget);
+      // Bookmark and Share are in the action pill
+      // (article_reader_conversation_test.dart).
       await tester.tap(find.text('Following'));
       await tester.pumpAndSettle();
       expect(find.text('Follow'), findsOneWidget);
-
-      String? copiedLink;
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copiedLink = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-      );
-      await tester.tap(find.byTooltip('Share article'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Copy link'));
-      await tester.pumpAndSettle();
-      expect(copiedLink, 'https://example.test/articles/$articleId');
     },
   );
 
@@ -617,7 +574,7 @@ void main() {
     double? progress() =>
         tester.widget<LinearProgressIndicator>(indicator).value;
     expect(progress(), 0);
-    final reader = find.byType(SingleChildScrollView).first;
+    final reader = find.byType(CustomScrollView).first;
     await tester.drag(reader, const Offset(0, -600));
     await tester.pumpAndSettle();
     final scrolled = progress()!;
@@ -672,7 +629,7 @@ void main() {
     final barBottom = tester.getTopLeft(progress).dy;
     expect(barBottom, greaterThan(24 + 40));
 
-    final reader = find.byType(SingleChildScrollView).first;
+    final reader = find.byType(CustomScrollView).first;
     await tester.drag(reader, const Offset(0, -600));
     await tester.pumpAndSettle();
     // Reading down: the bar is gone, the page starts under the status bar.
@@ -722,7 +679,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final reader = find.byType(SingleChildScrollView).first;
+    final reader = find.byType(CustomScrollView).first;
     final position = Scrollable.of(tester.element(find.text('Falkon1')))
         .position;
     // Read to the end: the bar goes.

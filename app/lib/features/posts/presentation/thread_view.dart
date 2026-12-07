@@ -12,6 +12,7 @@ class _ThreadView extends StatefulWidget {
 class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   late final LiveThreadPoller _poller;
   StreamSubscription<PushState>? _pushSub;
+  StreamSubscription<PendingReply>? _replySub;
   int _lastPushReceived = 0;
 
   @override
@@ -33,6 +34,27 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     } on Object {
       // Standalone widget tests may mount ThreadScreen without PushCubit.
     }
+    try {
+      // A reply with media sent in the background (its page closed at once):
+      // taken in here once it exists, as a reply sent from this screen is.
+      _replySub = context.read<ReplySender>().changes.listen((reply) {
+        final created = reply.created;
+        if (!mounted ||
+            reply.status != PendingReplyStatus.sent ||
+            created == null) {
+          return;
+        }
+        final thread = context.read<ThreadCubit>();
+        if (thread.isClosed ||
+            !threadShowsPost(thread.state, reply.replyToPostId)) {
+          return;
+        }
+        thread.replyPosted(created);
+        _poller.onReplyPosted();
+      });
+    } on Object {
+      // Standalone widget tests may mount ThreadScreen without ReplySender.
+    }
   }
 
   @override
@@ -44,6 +66,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_pushSub?.cancel());
+    unawaited(_replySub?.cancel());
     _poller.dispose();
     super.dispose();
   }
@@ -132,22 +155,20 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
           }
           // The header lists the posts of a self-thread; it follows the
           // loaded chain, not only the status.
-          final chain = context.select(
-            (ThreadCubit c) {
-              final f = c.state.focal;
-              final convId = f?.post.conversationId ?? '';
-              final isNested =
-                  f != null &&
-                  f.post.replyToPostId.isNotEmpty &&
-                  convId.isNotEmpty &&
-                  convId != f.post.postId;
-              return (
-                length: c.state.selfThreadLength,
-                handle: f?.post.author.handle,
-                backToRootPostId: isNested ? convId : null,
-              );
-            },
-          );
+          final chain = context.select((ThreadCubit c) {
+            final f = c.state.focal;
+            final convId = f?.post.conversationId ?? '';
+            final isNested =
+                f != null &&
+                f.post.replyToPostId.isNotEmpty &&
+                convId.isNotEmpty &&
+                convId != f.post.postId;
+            return (
+              length: c.state.selfThreadLength,
+              handle: f?.post.author.handle,
+              backToRootPostId: isNested ? convId : null,
+            );
+          });
           final phone =
               MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
           final content = Center(
@@ -184,50 +205,50 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
               }
             },
             child: Scaffold(
-            backgroundColor:
-                phone &&
-                    chain.length > 0 &&
-                    Theme.of(context).brightness == Brightness.light
-                ? AppThread.canvas
-                : null,
-            appBar: phone
-                ? null
-                : AppTopBar.of(
-                    context,
-                    title: 'Post',
-                    subtitle: chain.length > 0
-                        ? 'Thread · ${chain.length} posts'
-                        : null,
-                    onBack: () => leavePostScreen(context),
-                    actions: [
-                      if (chain.backToRootPostId case final rootId?)
-                        TextButton.icon(
-                          key: const ValueKey('back-to-root-post'),
-                          onPressed: () =>
-                              navigateBackToRootPost(context, rootId),
-                          icon: const Icon(Icons.turn_left_rounded, size: 16),
-                          label: const Text('Back to Post'),
-                        ),
-                    ],
-                  ),
-            body: SafeArea(
-              // The floating bar overlays the page: the scroll view runs
-              // behind it and ends with the bar's inset.
-              bottom: false,
-              child: phone
-                  ? Column(
-                      children: [
-                        PostPageHeader(
-                          threadLength: chain.length,
-                          authorHandle: chain.handle,
-                          backToRootPostId: chain.backToRootPostId,
-                        ),
-                        Expanded(child: content),
+              backgroundColor:
+                  phone &&
+                      chain.length > 0 &&
+                      Theme.of(context).brightness == Brightness.light
+                  ? AppThread.canvas
+                  : null,
+              appBar: phone
+                  ? null
+                  : AppTopBar.of(
+                      context,
+                      title: 'Post',
+                      subtitle: chain.length > 0
+                          ? 'Thread · ${chain.length} posts'
+                          : null,
+                      onBack: () => leavePostScreen(context),
+                      actions: [
+                        if (chain.backToRootPostId case final rootId?)
+                          TextButton.icon(
+                            key: const ValueKey('back-to-root-post'),
+                            onPressed: () =>
+                                navigateBackToRootPost(context, rootId),
+                            icon: const Icon(Icons.turn_left_rounded, size: 16),
+                            label: const Text('Back to Post'),
+                          ),
                       ],
-                    )
-                  : content,
+                    ),
+              body: SafeArea(
+                // The floating bar overlays the page: the scroll view runs
+                // behind it and ends with the bar's inset.
+                bottom: false,
+                child: phone
+                    ? Column(
+                        children: [
+                          PostPageHeader(
+                            threadLength: chain.length,
+                            authorHandle: chain.handle,
+                            backToRootPostId: chain.backToRootPostId,
+                          ),
+                          Expanded(child: content),
+                        ],
+                      )
+                    : content,
+              ),
             ),
-          ),
           );
         },
       ),

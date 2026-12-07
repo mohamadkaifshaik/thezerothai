@@ -333,6 +333,8 @@ void main() {
     // Every request went to ListService or SetHomeTabs, and nothing was
     // asked twice that the journey did not need.
     expect(calls.where((c) => c == 'SetHomeTabs'), hasLength(2));
-    expect(calls.where((c) => c == 'ListListMembers'), hasLength(1));
+    // The members page, plus the header's facepile (one page of three) on
+    // each of the two List page opens.
+    expect(calls.where((c) => c == 'ListListMembers'), hasLength(3));
   });
 }

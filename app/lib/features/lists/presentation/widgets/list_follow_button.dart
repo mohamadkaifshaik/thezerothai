@@ -14,6 +14,8 @@ class ListFollowButton extends StatelessWidget {
     required this.busy,
     required this.onToggle,
     this.onDark = false,
+    this.height,
+    this.expanded = false,
   });
 
   final String listName;
@@ -21,6 +23,13 @@ class ListFollowButton extends StatelessWidget {
   final bool busy;
   final VoidCallback onToggle;
   final bool onDark;
+
+  /// The visual pill height (the phone hero's 44, beside Pin to Home); null
+  /// is the compact pill.
+  final double? height;
+
+  /// Fill the width it is given (one of the phone hero's two equal pills).
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +39,8 @@ class ListFollowButton extends StatelessWidget {
       hoverLabel: following ? 'Unfollow' : null,
       style: following ? FollowPillStyle.outlined : FollowPillStyle.filled,
       onDark: onDark,
+      height: height,
+      expanded: expanded,
       busy: busy,
       onPressed: busy ? null : onToggle,
     );

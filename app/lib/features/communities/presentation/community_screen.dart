@@ -13,7 +13,10 @@ import '../../../shared/widgets/post/post_moderation_control.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/primitives/app_navy_hero.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../lists/presentation/widgets/lists_page_chrome.dart'
+    show ListsHeaderTitle;
 import '../../lists/data/home_tabs_repository.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
@@ -41,17 +44,22 @@ import 'bloc/community_moderation_cubit.dart';
 import 'communities_error_messages.dart';
 import 'create_community_screen.dart';
 import 'widgets/community_about.dart';
-import 'widgets/community_cover_band.dart';
 import 'widgets/community_header.dart';
-import 'widgets/community_hero.dart';
+import 'widgets/community_join_control.dart' show CommunityJoinState;
 import 'widgets/community_unavailable_view.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../core/widgets/shell_fab.dart';
 import '../../../core/session/user_ids.dart';
 
-/// `/communities/:id`: header, then Posts and About tabs.
+/// `/communities/:id`: the navy hero (the List page's design), then Posts
+/// and About tabs.
 ///
+/// - The hero scrolls with the page; the Posts / About bar (Home's tab bar)
+///   pins at the top. On a phone Back and the options menu ride on the hero;
+///   tablet and desktop have the top bar above it.
+/// - The hero's facepile shows up to three of the most recently joined
+///   members (one `ListCommunityMembers` page of three, silent on failure).
 /// - Posts is the shared [TimelineFeedView] over
 ///   `TimelineCubit(FeedKey.community(id))` (cache first, `since_token`
 ///   refreshes, "new posts" pill, `removed_ids`); no polling. About shows the
@@ -116,56 +124,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  /// Whether the cover band has scrolled up past the status bar (see
-  /// [_withStatusScrim]).
-  final _bandGone = ValueNotifier<bool>(false);
-
-  /// Under the status bar the band is the page's top. Once it scrolls away,
-  /// the posts would pass under the status icons: a page-colour strip as tall
-  /// as the top inset (none without an inset) takes the place of the band
-  /// there. It is not a sliver of the scroll view (a pinned one would sit in
-  /// the flow under the band): a listener on the page's own vertical scroll
-  /// shows it.
-  Widget _withStatusScrim(BuildContext context, Widget page) {
-    final top = MediaQuery.paddingOf(context).top;
-    if (top <= 0) return page;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n.depth == 0 &&
-                  n.metrics.axis == Axis.vertical &&
-                  (n is ScrollUpdateNotification ||
-                      n is ScrollEndNotification)) {
-                _bandGone.value = n.metrics.pixels > kCommunityCoverBandHeight;
-              }
-              return false;
-            },
-            child: page,
-          ),
-        ),
-        PositionedDirectional(
-          top: 0,
-          start: 0,
-          end: 0,
-          height: top,
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _bandGone,
-            builder: (context, gone, _) => gone
-                ? IgnorePointer(
-                    child: ColoredBox(
-                      key: const ValueKey('community-status-scrim'),
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-      ],
-    );
-  }
-
   /// 0 = Posts, 1 = About (ephemeral UI state).
   int _tab = 0;
 
@@ -176,14 +134,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
       communityId: widget.communityId,
       communities: context.read<CommunitiesRepository>(),
     );
-    _detail.load();
+    _detail.load().then((_) => _detail.loadRecentMembers());
     _timeline.load();
   }
 
   @override
   void dispose() {
     _sideColumn.dispose();
-    _bandGone.dispose();
     _moderation.close();
     _timeline.close();
     _detail.close();
@@ -337,10 +294,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   )
                 : null,
             child: Scaffold(
-              // The cover band draws under the status bar, so the page does not
-              // pad the top itself; the plain states below do.
               body: SafeArea(
-                top: false,
                 // The floating bar overlays the page: the scroll view runs
                 // behind it and ends with the bar's inset.
                 bottom: false,
@@ -402,38 +356,81 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         isFeatureEnabled(context, kFeatureCommunities) &&
                         state.community != null &&
                         !state.community!.role.isOwner;
-                    // The options menu: on the cover band's navy a pearl circle,
-                    // on the tablet and desktop bar a plain icon.
+                    // The options menu, as the List page's: the white glyph on
+                    // the phone hero, a plain icon in the tablet and desktop
+                    // bar. On a phone it also holds Pin, as the List's does.
                     final canEdit = _canEdit(state);
-                    Widget? options({required bool onBand}) =>
-                        showReport || canEdit
-                        ? PopupMenuButton<String>(
+                    final community = state.community;
+                    final canModerate = community?.role.canModerate == true;
+                    // The phone's menu holds the log; the wide hero shows it.
+                    final logInMenu = canModerate && !wide;
+                    final composeInMenu =
+                        !wide &&
+                        !shellFabCovers(context) &&
+                        _canCompose(context, state);
+                    final banned =
+                        CommunityHeader.joinStateOf(state) ==
+                        CommunityJoinState.banned;
+                    final pinInMenu = !wide && community != null && !banned;
+                    final menu =
+                        showReport ||
+                            canEdit ||
+                            logInMenu ||
+                            composeInMenu ||
+                            pinInMenu
+                        ? PopupMenuButton<VoidCallback>(
                             tooltip: 'Community options',
-                            padding: EdgeInsets.zero,
-                            // As an icon button, so it keeps the button role.
-                            icon: onBand
-                                ? CommunityBandAction.circle(Icons.more_horiz)
-                                : const Icon(Icons.more_horiz),
-                            style: onBand
-                                ? IconButton.styleFrom(
-                                    foregroundColor: AppPalette.pearl,
-                                  )
-                                : null,
-                            onSelected: (value) =>
-                                value == 'edit' ? _edit() : _report(),
+                            icon: wide
+                                ? const Icon(Icons.more_horiz)
+                                : kNavyHeroMoreIcon,
+                            style: wide ? null : kNavyHeroIconStyle,
+                            onSelected: (action) => action(),
                             itemBuilder: (context) => [
-                              if (canEdit)
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: AppMenuItemRow(
+                              if (composeInMenu)
+                                PopupMenuItem(
+                                  value: _composeHere,
+                                  child: const AppMenuItemRow(
                                     icon: Icons.edit_outlined,
+                                    label: 'Post',
+                                  ),
+                                ),
+                              if (canEdit)
+                                PopupMenuItem(
+                                  value: _edit,
+                                  child: const AppMenuItemRow(
+                                    icon: Icons.edit_note_outlined,
                                     label: 'Edit community',
                                   ),
                                 ),
-                              if (showReport)
-                                const PopupMenuItem(
-                                  value: 'report',
+                              if (logInMenu)
+                                PopupMenuItem(
+                                  value: _openModerationLog,
+                                  child: const AppMenuItemRow(
+                                    icon: Icons.shield_outlined,
+                                    label: 'Moderation log',
+                                  ),
+                                ),
+                              if (pinInMenu)
+                                PopupMenuItem(
+                                  value: _togglePin,
+                                  enabled:
+                                      !state.pinBusy &&
+                                      (state.pinned ||
+                                          (!state.pinFull &&
+                                              !state.pinWriteUnavailable)),
                                   child: AppMenuItemRow(
+                                    icon: state.pinned
+                                        ? Icons.push_pin
+                                        : Icons.push_pin_outlined,
+                                    label: state.pinned
+                                        ? 'Unpin from Home'
+                                        : 'Pin to Home',
+                                  ),
+                                ),
+                              if (showReport)
+                                PopupMenuItem(
+                                  value: _report,
+                                  child: const AppMenuItemRow(
                                     icon: Icons.flag_outlined,
                                     label: 'Report Community',
                                   ),
@@ -441,32 +438,30 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             ],
                           )
                         : null;
+                    const tabStyle = AppTabBarStyle.zExplore;
                     final headerSlivers = <Widget>[
-                      SliverToBoxAdapter(
-                        // Spans the pane on the tablet layout (as the bar's divider
-                        // did).
-                        child: wide
-                            ? CommunityTopBar(
-                                onBack: _back,
-                                action: options(onBand: false),
-                              )
-                            : AppFullBleed(
-                                child: CommunityCoverBand(
-                                  onBack: _back,
-                                  action: options(onBand: true),
-                                ),
-                              ),
-                      ),
+                      if (wide)
+                        SliverToBoxAdapter(
+                          child: AppBackHeader(
+                            title: 'Community',
+                            titleContent: const ListsHeaderTitle(
+                              title: 'Community',
+                            ),
+                            onBack: _back,
+                            actions: [?menu],
+                          ),
+                        ),
                       SliverToBoxAdapter(
                         child: CommunityHeader(
                           state: state,
                           wide: wide,
+                          onBack: wide ? null : _back,
+                          menu: wide ? null : menu,
                           onCompose: _canCompose(context, state)
                               ? _composeHere
                               : null,
                           onEdit: canEdit ? _edit : null,
-                          onModerationLog:
-                              state.community?.role.canModerate == true
+                          onModerationLog: wide && canModerate
                               ? _openModerationLog
                               : null,
                           onMembers: () => context.push(
@@ -478,19 +473,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
                           onRetry: _detail.load,
                         ),
                       ),
-                      SliverToBoxAdapter(
+                      // Home's tab bar, pinned at the top once the hero has
+                      // scrolled away.
+                      AppPinnedTabBarSliver(
+                        style: tabStyle,
                         child: AppTabBar(
+                          autoWidth: true,
+                          style: tabStyle,
                           tabs: const [
                             AppTab(label: 'Posts'),
                             AppTab(label: 'About'),
                           ],
                           selectedIndex: _tab,
-                          equalWidth: true,
                           semanticLabel: 'Community sections',
-                          onChanged: (i) {
-                            _bandGone.value = false;
-                            setState(() => _tab = i);
-                          },
+                          onChanged: (i) => setState(() => _tab = i),
                         ),
                       ),
                     ];
@@ -507,13 +503,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         child: Builder(
                           builder: (context) {
                             final inset = AppMainColumnBleed.of(context);
-                            Widget centred(Widget sliver) => SliverPadding(
-                              padding: EdgeInsets.symmetric(horizontal: inset),
-                              sliver: AppMainColumnBleed(
-                                bleed: inset,
-                                child: sliver,
-                              ),
-                            );
+                            // The pinned tab bar keeps to the column itself.
+                            Widget centred(Widget sliver) =>
+                                sliver is PaneWideSliver
+                                ? sliver
+                                : SliverPadding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: inset,
+                                    ),
+                                    sliver: AppMainColumnBleed(
+                                      bleed: inset,
+                                      child: sliver,
+                                    ),
+                                  );
                             return RefreshIndicator(
                               onRefresh: _detail.load,
                               child: CustomScrollView(
@@ -539,16 +541,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             'posts update when you refresh.',
                         fillViewport: true,
                         showPending: false,
+                        // Under the pinned tab bar.
                         newPostsPillTop:
-                            MediaQuery.paddingOf(context).top +
-                            AppSpacing.sm +
-                            4,
+                            AppTabBar.heightFor(context, style: tabStyle) +
+                            AppSpacing.sm,
                         unavailableView: const CommunityUnavailableView(),
                         headerSlivers: headerSlivers,
                         moderationControl: _moderationControl(state),
                       );
                     }
-                    return _withStatusScrim(context, page);
+                    return page;
                   },
                 ),
               ),

@@ -339,6 +339,14 @@ void main() {
       stubCommunity(role: pb.CommunityRole.COMMUNITY_ROLE_MODERATOR);
       await open(tester, env);
       expectNoOverflow(tester);
+      // The phone hero reads "Pinned to Home"; the log and Unpin are in its
+      // options menu. Tablet and desktop show them on the hero.
+      if (find.text('Moderation log').evaluate().isEmpty) {
+        expect(find.text('Pinned to Home'), findsOneWidget);
+        await tester.tap(find.byTooltip('Community options'));
+        await tester.pumpAndSettle();
+        expectNoOverflow(tester);
+      }
       expect(find.text('Moderation log'), findsOneWidget);
       expect(find.text('Unpin from Home'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);

@@ -12,7 +12,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/post_detail_screen.dart';
 import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/photo_bottom_panel.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter/gestures.dart';
@@ -204,10 +203,6 @@ void main() {
     return found;
   }
 
-  /// The top of the bottom panel: the photo is contained above it.
-  double panelTop(WidgetTester tester) =>
-      tester.getTopLeft(find.byType(PhotoBottomPanel)).dy;
-
   Rect photo(WidgetTester tester) =>
       tester.getRect(find.byType(CachedNetworkImage).first);
 
@@ -227,10 +222,8 @@ void main() {
       expect(rect.left, closeTo(0, 0.01));
       expect(rect.width, closeTo(390, 0.01));
       expect(rect.height, closeTo(390 * 900 / 1600, 0.01));
-      // Centred in the area above the bottom panel, never under it.
-      expect(rect.bottom, lessThanOrEqualTo(panelTop(tester) + 0.5));
-      expect(rect.center.dy, lessThanOrEqualTo(panelTop(tester) / 2));
-      expect(rect.center.dy, greaterThan(panelTop(tester) / 2 - 24));
+      // Centred on the whole screen, under the phone's panel (X).
+      expect(rect.center.dy, closeTo(844 / 2, 0.01));
       expect(rect.top, greaterThan(50));
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
@@ -250,10 +243,11 @@ void main() {
             .first,
       );
       expect(rect.width / rect.height, closeTo(900 / 1600, 0.01));
-      // A 9:16 photo is shrunk to fit above the panel: whole, not cropped.
-      expect(rect.bottom, lessThanOrEqualTo(panelTop(tester) + 0.5));
+      // A 9:16 photo is contained on the whole screen: whole, not cropped.
+      expect(rect.width, closeTo(390, 0.01));
+      expect(rect.center.dy, closeTo(844 / 2, 0.01));
       expect(rect.top, greaterThanOrEqualTo(-0.01));
-      expect(rect.width, lessThanOrEqualTo(390 + 0.01));
+      expect(rect.bottom, lessThanOrEqualTo(844 + 0.01));
     });
 
     testWidgets('with the controls hidden the photo takes the whole screen', (
@@ -263,8 +257,9 @@ void main() {
       await tapPicture(tester);
       final rect = photo(tester);
       expect(rect.center.dy, closeTo(844 / 2, 0.5));
+      // On a phone it stays there when they come back (X).
       await tapPicture(tester);
-      expect(photo(tester).center.dy, lessThan(844 / 2 - 50));
+      expect(photo(tester), rect);
     });
 
     testWidgets('the picture runs under the status bar (no SafeArea)', (
@@ -314,7 +309,8 @@ void main() {
       expect(photo(tester).width, greaterThan(390 * 1.5));
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await settle(tester);
-      expect(find.text('1 of 2'), findsOneWidget);
+      final pages = tester.widget<PageView>(find.byType(PageView));
+      expect(pages.controller!.page, 0);
     });
 
     testWidgets('a pinch is capped at 4x', (tester) async {
@@ -401,7 +397,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await open(tester);
       expect(labelOf(tester, 'Close media'), contains('Close media'));
-      // The phone footer and header (screen 37).
+      // The phone panel and More options.
       expect(labelOf(tester, 'Open profile of'), contains('Open profile of'));
       expect(labelOf(tester, 'More options'), contains('More options'));
       await tapPicture(tester);
@@ -474,24 +470,6 @@ void main() {
   });
 
   group('arrows and the bottom panel by width', () {
-    testWidgets('phone arrows turn the page and respect the gallery ends', (
-      tester,
-    ) async {
-      await open(tester);
-      expect(find.byTooltip('Previous image'), findsNothing);
-      final next = find.byTooltip('Next image');
-      expect(tester.getSize(next).width, greaterThanOrEqualTo(44));
-      await tester.tap(next);
-      await settle(tester);
-      await settle(tester);
-      expect(find.text('2 of 2'), findsOneWidget);
-      expect(find.byTooltip('Next image'), findsNothing);
-      expect(find.byTooltip('Previous image'), findsOneWidget);
-      // The phone footer (screen 37) stays after the page turn.
-      expect(find.byType(PhotoBottomPanel), findsOneWidget);
-      expect(find.text('Post your reply'), findsNothing);
-    });
-
     testWidgets('a tablet band A has the arrows and the bottom panel', (
       tester,
     ) async {

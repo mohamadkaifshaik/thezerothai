@@ -50,6 +50,10 @@ class FakeVideoController extends VideoPlayerController {
       value = value.copyWith(position: position);
 
   @override
+  Future<void> setPlaybackSpeed(double speed) async =>
+      value = value.copyWith(playbackSpeed: speed);
+
+  @override
   Future<Duration?> get position async => value.position;
 
   @override

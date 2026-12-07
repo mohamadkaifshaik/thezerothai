@@ -40,6 +40,23 @@ final $typed_data.Uint8List searchTabDescriptor = $convert.base64Decode(
     'CglTZWFyY2hUYWISGgoWU0VBUkNIX1RBQl9VTlNQRUNJRklFRBAAEhIKDlNFQVJDSF9UQUJfVE'
     '9QEAESFQoRU0VBUkNIX1RBQl9MQVRFU1QQAhIUChBTRUFSQ0hfVEFCX01FRElBEAM=');
 
+@$core.Deprecated('Use exploreFeedSourceDescriptor instead')
+const ExploreFeedSource$json = {
+  '1': 'ExploreFeedSource',
+  '2': [
+    {'1': 'EXPLORE_FEED_SOURCE_UNSPECIFIED', '2': 0},
+    {'1': 'EXPLORE_FEED_SOURCE_FOLLOWING', '2': 1},
+    {'1': 'EXPLORE_FEED_SOURCE_VIRAL', '2': 2},
+    {'1': 'EXPLORE_FEED_SOURCE_RECOMMENDED', '2': 3},
+  ],
+};
+
+/// Descriptor for `ExploreFeedSource`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List exploreFeedSourceDescriptor = $convert.base64Decode(
+    'ChFFeHBsb3JlRmVlZFNvdXJjZRIjCh9FWFBMT1JFX0ZFRURfU09VUkNFX1VOU1BFQ0lGSUVEEA'
+    'ASIQodRVhQTE9SRV9GRUVEX1NPVVJDRV9GT0xMT1dJTkcQARIdChlFWFBMT1JFX0ZFRURfU09V'
+    'UkNFX1ZJUkFMEAISIwofRVhQTE9SRV9GRUVEX1NPVVJDRV9SRUNPTU1FTkRFRBAD');
+
 @$core.Deprecated('Use searchPeopleRequestDescriptor instead')
 const SearchPeopleRequest$json = {
   '1': 'SearchPeopleRequest',
@@ -210,6 +227,93 @@ final $typed_data.Uint8List explorePostsResponseDescriptor = $convert.base64Deco
     'ChRFeHBsb3JlUG9zdHNSZXNwb25zZRIwCgVwb3N0cxgBIAMoCzIaLmR6ZXJvdGgucG9zdHMudj'
     'EuUG9zdFZpZXdSBXBvc3RzEiYKD25leHRfcGFnZV90b2tlbhgCIAEoCVINbmV4dFBhZ2VUb2tl'
     'bg==');
+
+@$core.Deprecated('Use exploreFeedRequestDescriptor instead')
+const ExploreFeedRequest$json = {
+  '1': 'ExploreFeedRequest',
+  '2': [
+    {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ExploreFeedRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exploreFeedRequestDescriptor = $convert.base64Decode(
+    'ChJFeHBsb3JlRmVlZFJlcXVlc3QSGwoJcGFnZV9zaXplGAEgASgFUghwYWdlU2l6ZRIdCgpwYW'
+    'dlX3Rva2VuGAIgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use exploreFeedItemDescriptor instead')
+const ExploreFeedItem$json = {
+  '1': 'ExploreFeedItem',
+  '2': [
+    {
+      '1': 'post',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'post'
+    },
+    {
+      '1': 'source',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.search.v1.ExploreFeedSource',
+      '10': 'source'
+    },
+  ],
+};
+
+/// Descriptor for `ExploreFeedItem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exploreFeedItemDescriptor = $convert.base64Decode(
+    'Cg9FeHBsb3JlRmVlZEl0ZW0SLgoEcG9zdBgBIAEoCzIaLmR6ZXJvdGgucG9zdHMudjEuUG9zdF'
+    'ZpZXdSBHBvc3QSPAoGc291cmNlGAIgASgOMiQuZHplcm90aC5zZWFyY2gudjEuRXhwbG9yZUZl'
+    'ZWRTb3VyY2VSBnNvdXJjZQ==');
+
+@$core.Deprecated('Use exploreFeedResponseDescriptor instead')
+const ExploreFeedResponse$json = {
+  '1': 'ExploreFeedResponse',
+  '2': [
+    {
+      '1': 'items',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.search.v1.ExploreFeedItem',
+      '10': 'items'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ExploreFeedResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List exploreFeedResponseDescriptor = $convert.base64Decode(
+    'ChNFeHBsb3JlRmVlZFJlc3BvbnNlEjgKBWl0ZW1zGAEgAygLMiIuZHplcm90aC5zZWFyY2gudj'
+    'EuRXhwbG9yZUZlZWRJdGVtUgVpdGVtcxImCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlSDW5leHRQ'
+    'YWdlVG9rZW4=');
+
+@$core.Deprecated('Use markNotInterestedRequestDescriptor instead')
+const MarkNotInterestedRequest$json = {
+  '1': 'MarkNotInterestedRequest',
+  '2': [
+    {'1': 'post_id', '3': 1, '4': 1, '5': 9, '10': 'postId'},
+  ],
+};
+
+/// Descriptor for `MarkNotInterestedRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markNotInterestedRequestDescriptor =
+    $convert.base64Decode(
+        'ChhNYXJrTm90SW50ZXJlc3RlZFJlcXVlc3QSFwoHcG9zdF9pZBgBIAEoCVIGcG9zdElk');
+
+@$core.Deprecated('Use markNotInterestedResponseDescriptor instead')
+const MarkNotInterestedResponse$json = {
+  '1': 'MarkNotInterestedResponse',
+};
+
+/// Descriptor for `MarkNotInterestedResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markNotInterestedResponseDescriptor =
+    $convert.base64Decode('ChlNYXJrTm90SW50ZXJlc3RlZFJlc3BvbnNl');
 
 @$core.Deprecated('Use getTrendsRequestDescriptor instead')
 const GetTrendsRequest$json = {
@@ -397,6 +501,18 @@ const $core.Map<$core.String, $core.dynamic> SearchServiceBase$json = {
       '3': '.dzeroth.search.v1.ExplorePostsResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'ExploreFeed',
+      '2': '.dzeroth.search.v1.ExploreFeedRequest',
+      '3': '.dzeroth.search.v1.ExploreFeedResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'MarkNotInterested',
+      '2': '.dzeroth.search.v1.MarkNotInterestedRequest',
+      '3': '.dzeroth.search.v1.MarkNotInterestedResponse',
+      '4': {'34': 2},
+    },
   ],
 };
 
@@ -435,6 +551,12 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.search.v1.ExploreMediaResponse': ExploreMediaResponse$json,
   '.dzeroth.search.v1.ExplorePostsRequest': ExplorePostsRequest$json,
   '.dzeroth.search.v1.ExplorePostsResponse': ExplorePostsResponse$json,
+  '.dzeroth.search.v1.ExploreFeedRequest': ExploreFeedRequest$json,
+  '.dzeroth.search.v1.ExploreFeedResponse': ExploreFeedResponse$json,
+  '.dzeroth.search.v1.ExploreFeedItem': ExploreFeedItem$json,
+  '.dzeroth.search.v1.MarkNotInterestedRequest': MarkNotInterestedRequest$json,
+  '.dzeroth.search.v1.MarkNotInterestedResponse':
+      MarkNotInterestedResponse$json,
 };
 
 /// Descriptor for `SearchService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -452,4 +574,8 @@ final $typed_data.Uint8List searchServiceDescriptor = $convert.base64Decode(
     'cmNoLnYxLkV4cGxvcmVNZWRpYVJlcXVlc3QaJy5kemVyb3RoLnNlYXJjaC52MS5FeHBsb3JlTW'
     'VkaWFSZXNwb25zZSIDkAIBEmQKDEV4cGxvcmVQb3N0cxImLmR6ZXJvdGguc2VhcmNoLnYxLkV4'
     'cGxvcmVQb3N0c1JlcXVlc3QaJy5kemVyb3RoLnNlYXJjaC52MS5FeHBsb3JlUG9zdHNSZXNwb2'
-    '5zZSIDkAIB');
+    '5zZSIDkAIBEmEKC0V4cGxvcmVGZWVkEiUuZHplcm90aC5zZWFyY2gudjEuRXhwbG9yZUZlZWRS'
+    'ZXF1ZXN0GiYuZHplcm90aC5zZWFyY2gudjEuRXhwbG9yZUZlZWRSZXNwb25zZSIDkAIBEnMKEU'
+    '1hcmtOb3RJbnRlcmVzdGVkEisuZHplcm90aC5zZWFyY2gudjEuTWFya05vdEludGVyZXN0ZWRS'
+    'ZXF1ZXN0GiwuZHplcm90aC5zZWFyY2gudjEuTWFya05vdEludGVyZXN0ZWRSZXNwb25zZSIDkA'
+    'IC');

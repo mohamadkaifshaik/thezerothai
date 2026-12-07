@@ -118,12 +118,13 @@ void main() {
         68,
       );
       expect(tester.widget<ColoredBox>(_highlight).color, AppThread.openPost);
-      // Docked bottom reply composer sits outside the scroll view with Reply button.
+      // Docked bottom reply bar sits outside the scroll view; empty, it
+      // offers Expand (Reply comes with text).
       expect(
         find.ancestor(of: extend, matching: find.byType(CustomScrollView)),
         findsNothing,
       );
-      expect(find.text('Reply'), findsOneWidget);
+      expect(find.byTooltip('Expand reply'), findsOneWidget);
       for (final (label, x) in [('Bookmark', 286.0), ('Share', 330.0)]) {
         final action = find.descendant(
           of: _card(1),
@@ -196,10 +197,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(
-            tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
-            isTrue,
-          );
+          // Phones open the reply page for the open post (not the docked bar).
+          expect(find.text('Reply target ${postId(1)}'), findsOneWidget);
         } else {
           expect(
             tester.getRect(_entry).top,

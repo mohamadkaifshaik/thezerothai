@@ -2,13 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../domain/search_feature_flags.dart';
 import 'bloc/trends_cubit.dart';
 import 'bloc/trends_state.dart';
 import 'widgets/explore_trends_section.dart';
@@ -18,23 +16,14 @@ import 'widgets/trends_status_views.dart';
 /// `/explore/trending`: Explore's "See all" for Trending, the whole list (up
 /// to [kExploreTrendsMaxRows]) in the same ranked rows. Reads the shared
 /// [TrendsCubit], so it costs no call of its own. Loading, failed (with Retry)
-/// and empty states. With `trending_posts` or `trending_media` on (the
-/// Posts and Media sections of Explore's Trending tab) a row opens that
-/// hashtag in the tab (`/explore?tag=`) instead of the search results; the
-/// media feed lives in the tab, not here. The route needs `search`,
-/// `trends` and `ui_shell`.
+/// and empty states. A row pushes the hashtag's search results, so Back
+/// returns here. The route needs `search`, `trends` and `ui_shell`.
 class ExploreTrendingScreen extends StatelessWidget {
   const ExploreTrendingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final inExplore =
-        isFeatureEnabled(context, kFeatureSearch) &&
-        (isFeatureEnabled(context, kFeatureTrendingPosts) ||
-            isFeatureEnabled(context, kFeatureTrendingMedia));
-    final content = BlocBuilder<TrendsCubit, TrendsState>(
-      builder: (context, state) => _body(context, state, inExplore: inExplore),
-    );
+    final content = BlocBuilder<TrendsCubit, TrendsState>(builder: _body);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -56,11 +45,7 @@ class ExploreTrendingScreen extends StatelessWidget {
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    TrendsState state, {
-    required bool inExplore,
-  }) {
+  Widget _body(BuildContext context, TrendsState state) {
     // Pull to refresh asks the shared cubit again, past its 5 minute reuse window.
     Future<void> refresh() =>
         context.read<TrendsCubit>().ensureLoaded(force: true);
@@ -118,7 +103,6 @@ class ExploreTrendingScreen extends StatelessWidget {
                     context,
                     trends[i - 1],
                     last: i == trends.length && latest == null,
-                    inExplore: inExplore,
                   );
                 }
                 // The Latest row closes the list (or is the only row, "Just posted").
@@ -126,7 +110,6 @@ class ExploreTrendingScreen extends StatelessWidget {
                   context,
                   latest!,
                   kicker: trends.isEmpty ? 'Just posted' : 'Latest',
-                  inExplore: inExplore,
                 );
               },
             ),

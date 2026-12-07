@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/icons/dz_icon.dart';
-import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../../../shared/widgets/post/post_card.dart' show PostLinkPreview;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_rings.dart';
+import '../../../../shared/widgets/primitives/app_navy_hero.dart';
 import '../../../../shared/widgets/primitives/pin_to_home.dart';
+import '../../../../shared/widgets/user/user_facepile.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/lists_feature_flag.dart';
 import '../../../posts/domain/post_text_parser.dart';
@@ -18,13 +17,7 @@ import 'list_unavailable_view.dart';
 import 'lists_page_chrome.dart';
 
 /// The phone hero uses 44 dp controls from the List detail design.
-final ButtonStyle kListHeroIconStyle = IconButton.styleFrom(
-  minimumSize: const Size.square(44),
-  maximumSize: const Size.square(44),
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  foregroundColor: AppPalette.white,
-  visualDensity: VisualDensity.standard,
-);
+final ButtonStyle kListHeroIconStyle = kNavyHeroIconStyle;
 
 /// Shows the list's metadata and actions in the phone or wide layout.
 class ListDetailHeader extends StatelessWidget {
@@ -68,50 +61,9 @@ class ListDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => isListsPhone(context)
       ? _PhoneListHero(header: this)
-      : DecoratedBox(
+      : AppNavyHeroCard(
           key: const ValueKey('list-hero'),
-          decoration: const BoxDecoration(
-            gradient: AppGradients.hero,
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(AppListsLayout.heroWideRadius),
-            ),
-          ),
-          child: ClipRect(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: AppRings(
-                    rings: const [
-                      (
-                        AppListsLayout.heroRingSize,
-                        AppListsLayout.heroRingAlpha,
-                      ),
-                    ],
-                    color: AppPalette.tealElectric,
-                    centre: (size) => Offset(
-                      size.width + AppListsLayout.heroRingOffsetX,
-                      AppListsLayout.heroRingOffsetY,
-                    ),
-                  ),
-                ),
-                DefaultTextStyle.merge(
-                  style: const TextStyle(color: AppPalette.pearl),
-                  child: IconTheme(
-                    data: const IconThemeData(color: AppPalette.pearl),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppListsLayout.heroGutter,
-                        AppListsLayout.heroWideTop,
-                        AppListsLayout.heroGutter,
-                        AppListsLayout.heroWideBottom,
-                      ),
-                      child: _wideBody(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: _wideBody(context),
         );
 
   Widget _wideBody(BuildContext context) {
@@ -123,7 +75,7 @@ class ListDetailHeader extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('List', style: _titleStyle(theme)),
+            child: Text('List', style: NavyHeroDisplayTitle.styleOf(theme)),
           ),
           if (state.headerFailed)
             TextButton(
@@ -158,7 +110,7 @@ class ListDetailHeader extends StatelessWidget {
               .copyWith(color: AppPalette.tealElectric),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Semantics(header: true, child: _Title(name: header.name)),
+        Semantics(header: true, child: NavyHeroDisplayTitle(name: header.name)),
         if (header.description.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -234,11 +186,26 @@ class ListDetailHeader extends StatelessWidget {
           spacing: AppSpacing.md,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            _Stat(
-              count: header.memberCount,
-              noun: header.memberCount == 1 ? 'Member' : 'Members',
-              spoken: listMemberCountLabel(header.memberCount),
-              onTap: onMembers,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (state.recentMembers.isNotEmpty) ...[
+                  UserFacepile(
+                    people: state.recentMembers,
+                    size: 32,
+                    ringColor: AppPalette.navy,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Flexible(
+                  child: _Stat(
+                    count: header.memberCount,
+                    noun: header.memberCount == 1 ? 'Member' : 'Members',
+                    spoken: listMemberCountLabel(header.memberCount),
+                    onTap: onMembers,
+                  ),
+                ),
+              ],
             ),
             if (showFollows)
               _Stat(
@@ -286,45 +253,6 @@ class ListDetailHeader extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-
-  static TextStyle? _titleStyle(ThemeData theme) {
-    const size = AppListsLayout.heroWideTitle;
-    return theme.textTheme.displaySmall?.copyWith(
-      fontSize: size,
-      fontWeight: AppTypeTokens.weightDisplay,
-      height: AppTypeTokens.displayLineHeight,
-      letterSpacing: size * AppTypeTokens.displayTracking,
-      color: AppPalette.pearl,
-    );
-  }
-}
-
-/// The name as the mocks' display title, its last word in electric teal
-/// ("Coffee club" with "club" teal). No full stop is added: the name is
-/// the owner's text, as on the plan hero.
-class _Title extends StatelessWidget {
-  const _Title({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = ListDetailHeader._titleStyle(Theme.of(context));
-    final trimmed = name.trim();
-    final cut = trimmed.lastIndexOf(' ') + 1;
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          TextSpan(text: trimmed.substring(0, cut)),
-          TextSpan(
-            text: trimmed.substring(cut),
-            style: const TextStyle(color: AppPalette.tealElectric),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -386,89 +314,31 @@ class _PhoneListHero extends StatelessWidget {
 
   final ListDetailHeader header;
 
-  static const _title = TextStyle(
-    fontFamily: AppFonts.body,
-    color: AppPalette.white,
-    fontSize: 26,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -0.5,
-    height: 31 / 26,
-  );
-
-  static const _metadata = TextStyle(
-    fontFamily: AppFonts.body,
-    color: AppPalette.mutedOnDark,
-    fontSize: 14,
-    fontWeight: FontWeight.w400,
-    height: 17 / 14,
-    letterSpacing: 0,
-  );
+  static const _title = kNavyHeroTitleStyle;
+  static const _metadata = kNavyHeroMetadataStyle;
 
   @override
   Widget build(BuildContext context) {
     final state = header.state;
     final list = state.header;
-    return Material(
+    return AppNavyHero(
       key: const ValueKey('list-hero'),
-      color: AppPalette.navy,
-      clipBehavior: Clip.hardEdge,
-      child: Stack(
+      onBack: header.onBack,
+      menu: header.menu,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned.fill(
-            child: AppRings(
-              rings: const [(100, 0.3), (190, 0.15)],
-              color: AppPalette.tealElectric,
-              centre: (size) => Offset(size.width - 50, 40),
-            ),
+          Semantics(
+            header: true,
+            child: Text(list?.name.trim() ?? 'List', style: _title),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (header.onBack != null)
-                  Row(
-                    children: [
-                      IconButton(
-                        style: kListHeroIconStyle,
-                        tooltip: 'Back',
-                        icon: const DzIcon(
-                          DzIcons.back,
-                          size: 22,
-                          color: AppPalette.white,
-                        ),
-                        onPressed: header.onBack,
-                      ),
-                      const Spacer(),
-                      ?header.menu,
-                    ],
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(list?.name.trim() ?? 'List', style: _title),
-                      ),
-                      if (list == null && state.headerFailed)
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppPalette.white,
-                          ),
-                          onPressed: header.onRetry,
-                          child: const Text(
-                            "Couldn't load List details. Retry",
-                          ),
-                        ),
-                      if (list != null) ..._details(list),
-                    ],
-                  ),
-                ),
-              ],
+          if (list == null && state.headerFailed)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppPalette.white),
+              onPressed: header.onRetry,
+              child: const Text("Couldn't load List details. Retry"),
             ),
-          ),
+          if (list != null) ..._details(list),
         ],
       ),
     );
@@ -557,10 +427,30 @@ class _PhoneListHero extends StatelessWidget {
             onTap: header.onMembers,
             child: InkWell(
               onTap: header.onMembers,
-              child: _stat(list.memberCount, 'Member'),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 14),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (state.recentMembers.isNotEmpty) ...[
+                      UserFacepile(
+                        people: state.recentMembers,
+                        size: 26,
+                        ringColor: AppPalette.navy,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    NavyHeroStat(count: list.memberCount, noun: 'Member'),
+                  ],
+                ),
+              ),
             ),
           ),
-          if (header.showFollows) _stat(list.followerCount, 'Follower'),
+          if (header.showFollows)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 14),
+              child: NavyHeroStat(count: list.followerCount, noun: 'Follower'),
+            ),
         ],
       ),
       Row(
@@ -570,7 +460,7 @@ class _PhoneListHero extends StatelessWidget {
             child: Semantics(
               hint: state.pinned ? 'Unpin from Home' : null,
               child: OutlinedButton(
-                style: _actionStyle(selected: state.pinned),
+                style: navyHeroActionStyle(selected: state.pinned),
                 onPressed: canPin ? header.onTogglePin : null,
                 child: Text(state.pinned ? 'Pinned to Home' : 'Pin to Home'),
               ),
@@ -581,7 +471,7 @@ class _PhoneListHero extends StatelessWidget {
             Expanded(
               child: header.isOwner
                   ? OutlinedButton(
-                      style: _actionStyle(),
+                      style: navyHeroActionStyle(),
                       onPressed: header.onEdit,
                       child: const Text('Edit List'),
                     )
@@ -590,6 +480,8 @@ class _PhoneListHero extends StatelessWidget {
                       following: list.followedByViewer,
                       busy: state.followBusy,
                       onDark: true,
+                      height: 44,
+                      expanded: true,
                       onToggle: header.onToggleFollow ?? () {},
                     ),
             ),
@@ -603,45 +495,4 @@ class _PhoneListHero extends StatelessWidget {
         ),
     ];
   }
-
-  static Widget _stat(int count, String noun) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 14),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$count',
-            style: const TextStyle(
-              color: AppPalette.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          TextSpan(text: ' $noun${count == 1 ? '' : 's'}'),
-        ],
-      ),
-      style: _metadata,
-    ),
-  );
-
-  static ButtonStyle _actionStyle({bool selected = false}) =>
-      OutlinedButton.styleFrom(
-        foregroundColor: selected ? AppPalette.navy : AppPalette.white,
-        backgroundColor: selected
-            ? AppPalette.tealElectric
-            : Colors.transparent,
-        disabledForegroundColor: selected
-            ? AppPalette.navy
-            : AppPalette.mutedOnDark,
-        disabledBackgroundColor: selected ? AppPalette.tealElectric : null,
-        side: BorderSide(
-          color: selected ? AppPalette.tealElectric : AppPalette.white40,
-          width: 1,
-        ),
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
-        shape: const StadiumBorder(),
-        textStyle: _metadata.copyWith(fontWeight: FontWeight.w700),
-      );
 }

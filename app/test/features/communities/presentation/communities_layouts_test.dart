@@ -3,11 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_cover_band.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_hero.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_navy_hero.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
@@ -142,24 +142,29 @@ void main() {
       });
 
       group('Community', () {
-        testWidgets('the look: the cover band on a phone; from 600 dp the '
-            'bar and the navy hero', (tester) async {
+        testWidgets("the look: the List page's navy hero on a phone; from "
+            '600 dp the bar and the navy hero card', (tester) async {
           await _open(tester, _pages['community']!, size);
           expect(
-            find.byType(CommunityCoverBand),
+            find.byType(AppNavyHero),
             phone ? findsOneWidget : findsNothing,
           );
           expect(
-            find.byType(CommunityTopBar),
+            find.byType(AppNavyHeroCard),
             phone ? findsNothing : findsOneWidget,
           );
           expect(
-            find.byType(CommunityHero),
+            find.widgetWithText(AppBackHeader, 'Community'),
             phone ? findsNothing : findsOneWidget,
           );
           expect(find.text('COMMUNITY'), phone ? findsNothing : findsOneWidget);
-          final name = tester.widget<Text>(find.text('Chess club'));
-          expect(name.style?.fontSize, phone ? 32 : 48);
+          if (phone) {
+            final name = tester.widget<Text>(find.text('Chess club'));
+            expect(name.style?.fontSize, 26);
+          } else {
+            // The last word in teal, as the List hero's title.
+            expect(find.byType(NavyHeroDisplayTitle), findsOneWidget);
+          }
           expect(find.byTooltip('Back'), findsOneWidget);
         });
 
@@ -181,7 +186,7 @@ void main() {
             desktop ? findsNWidgets(2) : findsOneWidget,
           );
           await _tapTab(tester, 'Posts');
-          await tester.tap(find.text('5 members'));
+          await tester.tap(find.text('5 Members', findRichText: true));
           await tester.pumpAndSettle();
           expect(rig.uri.path, AppRouter.communityMembersPath(kRigCommunityId));
         });
@@ -226,6 +231,11 @@ void main() {
             tester,
           ) async {
             final rig = await _open(tester, _pages['community']!, size);
+            // On a phone the log is in the hero's options menu.
+            if (find.text('Moderation log').evaluate().isEmpty) {
+              await tester.tap(find.byTooltip('Community options'));
+              await tester.pumpAndSettle();
+            }
             await tester.tap(find.bySemanticsLabel('Moderation log'));
             await tester.pumpAndSettle();
             expect(rig.uri.path, _pages['members']);

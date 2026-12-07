@@ -140,9 +140,16 @@ class PostCard extends StatelessWidget {
     this.nestedReply = false,
     this.replyLead,
     this.replyStatus,
+    this.compactMedia = false,
   });
 
   final pb.PostView view;
+
+  /// A reply in the thread: its photos and videos are held to
+  /// [AppSize.postMediaReplyMaxHeight] (rows to
+  /// [AppSize.postMediaReplyRowHeight]) at their own ratio, so a tall picture
+  /// does not take over the conversation.
+  final bool compactMedia;
 
   /// A reply in the phone thread (screen 41), used with
   /// [replyReferenceStyle] and [indentBody]: reply and like with counts, the
@@ -539,6 +546,12 @@ class PostCard extends StatelessWidget {
             (!isRepost && _post.hasCommunity()),
         insetStart: insetStart,
         insetEnd: insetEnd,
+        maxHeight: compactMedia
+            ? AppSize.postMediaReplyMaxHeight
+            : windowWidth < AppBreakpoints.mobile
+            ? AppSize.postMediaPhoneMaxHeight
+            : null,
+        maxRowHeight: compactMedia ? AppSize.postMediaReplyRowHeight : null,
         onOpenImage: (index) => context.push(
           AppRouter.postPhotoPath(
             isRepost ? embedded!.postId : _post.postId,
@@ -774,8 +787,8 @@ class PostCard extends StatelessWidget {
           ),
           child: PostRichText(
             homeReferenceStyle: homeReferenceStyle,
-            // A post with pictures keeps its text to two lines with the
-            // "Show more" inline at the end of the second; link, poll, plan and
+            // A post with media keeps its text to four lines with the
+            // "Show more" inline at the end of the fourth; link, poll, plan and
             // article embeds do not count as media. The test is the one that
             // decides whether the pictures are drawn below.
             maxLines: fullContent

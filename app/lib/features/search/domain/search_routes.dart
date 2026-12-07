@@ -7,9 +7,9 @@ String? exploreTagOfLink(String? raw) {
   return SearchQuery.parse('#$raw').tagBody;
 }
 
-/// The location of Explore's Trending tab filtered to [tag] (no `#`).
-String exploreTagLocation(String tag) =>
-    Uri(path: '/explore', queryParameters: {'tag': tag}).toString();
+/// Explore opened on its For you tab (the trends, Nearby and people live
+/// there); plain `/explore` opens the Explore grid.
+const exploreForYouLocation = '/explore?tab=for-you';
 
 /// The location of the results screen (`/search?q=`) for a search box
 /// text. [canonical] is `SearchQuery.canonical` (`@bob`, `#go`, `go`);

@@ -10,6 +10,9 @@ import '../../domain/home_tab_entry.dart';
 import '../../domain/list_follow_rules.dart';
 import 'list_detail_state.dart';
 
+/// How many faces the header's facepile shows.
+const int kListFacepileMembers = 3;
+
 /// Header and Pin state of one List's detail screen.
 ///
 /// - The header is the latest `ListInfo` the client holds
@@ -83,6 +86,29 @@ class ListDetailCubit extends Cubit<ListDetailState> {
       markUnavailable();
     } on AppException {
       if (!isClosed) emit(state.copyWith(headerFailed: true));
+    }
+  }
+
+  /// The facepile's people: one `ListListMembers` page of three (most
+  /// recently added first). Silent: a failure leaves the pile empty and
+  /// touches nothing else. Skipped when the List has no members.
+  Future<void> loadRecentMembers() async {
+    if (isClosed || state.status == ListDetailStatus.unavailable) return;
+    if (state.header?.memberCount == 0) return;
+    try {
+      final page = await _lists.listMembers(
+        listId: listId,
+        pageSize: kListFacepileMembers,
+      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            recentMembers: page.users.take(kListFacepileMembers).toList(),
+          ),
+        );
+      }
+    } catch (_) {
+      // Decorative: the header reads the same without the faces.
     }
   }
 

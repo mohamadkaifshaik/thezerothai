@@ -373,6 +373,10 @@ type Config struct {
 	// Trending page, per caller, after FEATURE_SEARCH. FEATURE_TRENDING_POSTS[_ALLOWLIST|_PERCENT], default off in every
 	// environment; it never ramps ahead of FEATURE_SEARCH.
 	FeatureTrendingPosts flags.Spec
+	// FeatureExploreFeed is the flag (wire name `explore_feed`) gating ExploreFeed and MarkNotInterested, the personalised
+	// Explore grid feed, per caller, after FEATURE_SEARCH. FEATURE_EXPLORE_FEED[_ALLOWLIST|_PERCENT], default off in every
+	// environment; it never ramps ahead of FEATURE_SEARCH.
+	FeatureExploreFeed flags.Spec
 	// FeaturePublicIDs is the flag (wire name `public_ids`) for the opaque public user id ("u" + 26 base32 characters)
 	// that replaces the Firebase uid on the wire. FEATURE_PUBLIC_IDS[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Not globally off (on or any rollout): identity mints an id for every account at signup and lazily on
@@ -808,6 +812,16 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: SHARES_RECORDED_PER_DAY must be > 0 (got %d)", sharesRecordedPerDay)
 	}
 	rl.SharesRecordedPerDay = int64(sharesRecordedPerDay)
+	// MarkNotInterested daily call cap (limit_name "explore_hidden_daily"); see RateLimitConfig.ExploreHiddenPerDay. A cap
+	// of 0 would lock every user out of the RPC.
+	exploreHiddenPerDay, err := getInt("EXPLORE_HIDDEN_PER_DAY", 300)
+	if err != nil {
+		return Config{}, err
+	}
+	if exploreHiddenPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: EXPLORE_HIDDEN_PER_DAY must be > 0 (got %d)", exploreHiddenPerDay)
+	}
+	rl.ExploreHiddenPerDay = int64(exploreHiddenPerDay)
 	// RecordImpressions daily call cap (limit_name "impressions_daily"); see RateLimitConfig.ImpressionsRecordedPerDay. A cap
 	// of 0 would lock every user out of the RPC.
 	impressionsRecordedPerDay, err := getInt("IMPRESSIONS_RECORDED_PER_DAY", 500)
@@ -1325,6 +1339,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureExploreFeed, err := flags.LoadSpec("EXPLORE_FEED", "explore_feed", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1507,6 +1525,7 @@ func Load() (Config, error) {
 		FeatureTrends:                featureTrends,
 		FeatureTrendingMedia:         featureTrendingMedia,
 		FeatureTrendingPosts:         featureTrendingPosts,
+		FeatureExploreFeed:           featureExploreFeed,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,

@@ -35,6 +35,7 @@ class CommunityDetailState {
     this.pinFull = false,
     this.pinWriteUnavailable = false,
     this.pinBusy = false,
+    this.recentMembers = const [],
   });
 
   final CommunityDetailStatus status;
@@ -65,6 +66,11 @@ class CommunityDetailState {
   final bool pinWriteUnavailable;
   final bool pinBusy;
 
+  /// The most recently joined members (at most three), for the header's
+  /// facepile; empty until [CommunityDetailCubit.loadRecentMembers] answers
+  /// (the header shows the moderators until then) and when it fails.
+  final List<graph.UserListItem> recentMembers;
+
   CommunityDetailState copyWith({
     CommunityDetailStatus? status,
     pb.Community? community,
@@ -81,6 +87,7 @@ class CommunityDetailState {
     bool? pinFull,
     bool? pinWriteUnavailable,
     bool? pinBusy,
+    List<graph.UserListItem>? recentMembers,
   }) => CommunityDetailState(
     status: status ?? this.status,
     community: community ?? this.community,
@@ -96,5 +103,6 @@ class CommunityDetailState {
     pinFull: pinFull ?? this.pinFull,
     pinWriteUnavailable: pinWriteUnavailable ?? this.pinWriteUnavailable,
     pinBusy: pinBusy ?? this.pinBusy,
+    recentMembers: recentMembers ?? this.recentMembers,
   );
 }

@@ -3,10 +3,12 @@ package com.dzeroth.dzeroth
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ContentValues
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.net.Uri
+import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +21,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var messageNotificationChannel: MessageNotificationChannel? = null
     private var videoTranscoderChannel: VideoTranscoderChannel? = null
     private var galleryChannel: MethodChannel? = null
+    private var pipChannel: PipChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +43,8 @@ class MainActivity : FlutterFragmentActivity() {
             this,
             flutterEngine.dartExecutor.binaryMessenger,
         )
+        pipChannel?.dispose()
+        pipChannel = PipChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         galleryChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "dzeroth/photo_gallery",
@@ -104,7 +109,44 @@ class MainActivity : FlutterFragmentActivity() {
         videoTranscoderChannel = null
         galleryChannel?.setMethodCallHandler(null)
         galleryChannel = null
+        pipChannel?.dispose()
+        pipChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pipChannel?.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        // Closed from its X (or swiped away), the activity is stopped;
+        // expanded, it is resumed. Some systems (MIUI on Android 11) stop it
+        // before this call, others after: then [onStop] reports it.
+        val stopped = !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val dismissed = !isInPictureInPictureMode && stopped
+        leftPip = !isInPictureInPictureMode && !stopped
+        pipChannel?.onModeChanged(isInPictureInPictureMode, dismissed)
+    }
+
+    /** Picture-in-picture ended while started; [onResume] or [onStop] says how. */
+    private var leftPip = false
+
+    override fun onResume() {
+        super.onResume()
+        leftPip = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (leftPip) {
+            leftPip = false
+            pipChannel?.onModeChanged(inPip = false, dismissed = true)
+        }
     }
 
     @android.annotation.TargetApi(Build.VERSION_CODES.Q)

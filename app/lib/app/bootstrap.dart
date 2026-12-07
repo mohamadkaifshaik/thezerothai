@@ -22,6 +22,7 @@ import '../core/crypto/crypto_engine_factory.dart';
 import '../core/crypto/guarded_crypto_engine.dart';
 import '../core/network/api_client.dart';
 import '../core/network/network_type_service.dart';
+import '../core/network/rate_limit_hold.dart';
 import '../core/vault/vault_cipher.dart';
 import '../core/vault/vault_markers.dart';
 import '../core/vault/vault_open.dart' as vault_open;
@@ -80,6 +81,7 @@ import '../features/messages/data/messaging_repository.dart';
 import '../features/messages/data/messaging_store.dart';
 import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
+import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
@@ -775,6 +777,14 @@ Future<void> bootstrap() async {
     onSessionEnd: (end) => e2eePipeline?.forgetNotes(end),
   );
 
+  // One rate-limit hold for search reads and ExploreFeed: ExploreFeed shares
+  // the SearchPosts bucket on the server.
+  final searchHold = RateLimitHold();
+  final searchRepository = ConnectSearchRepository(
+    apiClient: apiClient,
+    rateLimitHold: searchHold,
+    onUnexpectedError: reportUnexpectedError,
+  );
   runApp(
     AppWidget(
       publicIdTransition: publicIdTransition,
@@ -818,8 +828,10 @@ Future<void> bootstrap() async {
       impressionTracker: impressionTracker,
       pollRepository: pollRepository,
       bookmarksRepository: bookmarksRepository,
-      searchRepository: ConnectSearchRepository(
+      searchRepository: searchRepository,
+      exploreFeedRepository: RpcExploreFeedRepository(
         apiClient: apiClient,
+        rateLimitHold: searchHold,
         onUnexpectedError: reportUnexpectedError,
       ),
       likesRepository: likesRepository,

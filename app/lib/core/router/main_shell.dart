@@ -538,8 +538,8 @@ class MainShell extends StatelessWidget {
           }
         case _Tab.explore:
           // Explore again, with Explore itself on top (no page pushed over
-          // it): the Trending tab scrolls to the top, or refreshes when it is
-          // there already.
+          // it): the Explore tab's grid scrolls to the top, or refreshes the
+          // feed when it is there already (the For you tab ignores it).
           final retap = context.read<ExploreRetapSignal?>();
           if (selected == _Tab.explore &&
               location == AppRouter.explorePath &&

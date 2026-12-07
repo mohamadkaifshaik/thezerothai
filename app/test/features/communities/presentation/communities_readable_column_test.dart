@@ -1,8 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/presentation/community_members_screen.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_cover_band.dart';
-import 'package:dzeroth/features/communities/presentation/widgets/community_hero.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_main_column.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
@@ -90,12 +88,11 @@ void main() {
         width: width,
       );
       final tablet = width >= 600 && width < 1200;
-      // R10b: the cover band (the bar, from 600 dp) is the page's top edge
-      // now (it was the bar's divider); it must span the same way on both
-      // tabs.
+      // The navy hero (under the bar, from 600 dp) is the page's top; it
+      // must span the same way on both tabs.
       final top = width >= 600
-          ? find.byType(CommunityTopBar)
-          : find.byType(CommunityCoverBand);
+          ? find.widgetWithText(AppBackHeader, 'Community')
+          : find.byKey(const ValueKey('community-hero'));
       Rect divider() => tester.getRect(top);
       final posts = divider();
       final postsBar = tester.getRect(find.byType(AppTabBar));

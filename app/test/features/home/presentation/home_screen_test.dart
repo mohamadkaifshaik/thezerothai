@@ -24,14 +24,11 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_surface.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -108,14 +105,6 @@ void main() {
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       );
-
-  GoRouter homeRouter() => GoRouter(
-    initialLocation: '/home',
-    routes: [
-      GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-      GoRoute(path: '/compose', builder: (_, _) => const Text('compose page')),
-    ],
-  );
 
   void stubCached(TimelineSnapshot s) {
     when(() => timeline.cached(feed)).thenAnswer((_) async => s);
@@ -855,9 +844,7 @@ void main() {
       await optIn.load('uid-a');
     }
 
-    testWidgets('shows once under the composer row, above the feed', (
-      tester,
-    ) async {
+    testWidgets('shows once under the tab bar, above the feed', (tester) async {
       await ready();
       await open(tester, features: on);
 
@@ -866,12 +853,6 @@ void main() {
       expect(
         card,
         greaterThan(tester.getBottomLeft(find.text('Following')).dy),
-      );
-      expect(
-        card,
-        greaterThan(
-          tester.getBottomLeft(find.text(HomeComposerEntry.promptLabel)).dy,
-        ),
       );
       expect(card, lessThan(tester.getTopLeft(find.text('post 2')).dy));
     });
@@ -971,175 +952,33 @@ void main() {
     });
   });
 
-  group('composer entry row', () {
-    const rowLabel = HomeComposerEntry.promptLabel;
-
-    void stubFeed() {
-      stubCached(snapshotOf([2, 1]));
-      stubRefresh(snapshotOf([2, 1]));
-    }
-
-    testWidgets('posts flag off: placeholder only, no row, no tabs', (
-      tester,
-    ) async {
+  group("no 'What's your plan?' row", () {
+    testWidgets('posts flag off: placeholder only, no tabs', (tester) async {
       await open(tester, features: const {});
 
-      expect(find.text(rowLabel), findsNothing);
+      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
       expect(find.byType(AppTabBar), findsNothing);
       expect(find.text('Your timeline is coming soon.'), findsOneWidget);
     });
 
-    testWidgets('posts flag on: the Following tab, the row, the avatar and the '
-        'Post button show above the feed', (tester) async {
-      stubFeed();
-      await open(tester);
+    for (final width in const [360.0, 800.0, 1440.0]) {
+      testWidgets('at ${width.toInt()} dp the feed starts under the tabs', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 900);
+        addTearDown(tester.view.reset);
+        stubCached(snapshotOf([2, 1]));
+        stubRefresh(snapshotOf([2, 1]));
+        await open(tester);
 
-      expect(find.text(rowLabel), findsOneWidget);
-      expect(find.byType(AppAvatar), findsWidgets);
-      expect(find.byType(AppTabBar), findsOneWidget);
-      expect(find.text('Following'), findsOneWidget);
-      // The default 800 dp window is a tablet: the Post button is there.
-      expect(find.widgetWithText(AppPillButton, 'Post'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text(rowLabel)).dy,
-        lessThan(tester.getTopLeft(find.text('post 2')).dy),
-      );
-    });
-
-    testWidgets('tapping the prompt row opens the composer', (tester) async {
-      stubFeed();
-      await open(tester, router: homeRouter());
-
-      await tester.tap(find.text(rowLabel));
-      await tester.pumpAndSettle();
-
-      expect(find.text('compose page'), findsOneWidget);
-    });
-
-    testWidgets('the Post button opens the composer too', (tester) async {
-      stubFeed();
-      await open(tester, router: homeRouter());
-
-      await tester.tap(find.widgetWithText(AppPillButton, 'Post'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('compose page'), findsOneWidget);
-    });
-
-    testWidgets('the row makes no RPC of its own', (tester) async {
-      stubFeed();
-      await open(tester, router: homeRouter());
-      clearInteractions(timeline);
-      clearInteractions(posts);
-
-      await tester.tap(find.text(rowLabel));
-      await tester.pumpAndSettle();
-
-      verifyNoMoreInteractions(timeline);
-      verifyNoMoreInteractions(posts);
-    });
-
-    testWidgets('the row is announced once, the tab as one selected group', (
-      tester,
-    ) async {
-      stubFeed();
-      final handle = tester.ensureSemantics();
-      await open(tester);
-
-      expect(find.bySemanticsLabel(rowLabel), findsOneWidget);
-      expect(find.bySemanticsLabel('Following'), findsOneWidget);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(rowLabel)),
-        matchesSemantics(
-          label: rowLabel,
-          isButton: true,
-          hasEnabledState: true,
-          isEnabled: true,
-          hasTapAction: true,
-        ),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('targets are at least 48 dp, and the row takes keyboard '
-        'focus', (tester) async {
-      stubFeed();
-      await open(tester);
-
-      final rowInk = find.ancestor(
-        of: find.text(rowLabel),
-        matching: find.byType(InkWell),
-      );
-      expect(
-        tester.getSize(rowInk).height,
-        greaterThanOrEqualTo(AppSpacing.minTapTarget),
-      );
-
-      // Tabbing reaches the prompt row.
-      final rowFocus = Focus.of(tester.element(find.text(rowLabel)));
-      for (var i = 0; i < 8 && !rowFocus.hasPrimaryFocus; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-      }
-      expect(rowFocus.hasPrimaryFocus, isTrue);
-    });
-
-    for (final theme in {
-      'dark': appDarkTheme,
-      'light': appLightTheme,
-    }.entries) {
-      testWidgets(
-        '${theme.key}: header and row at 2.0 text scale and 320 dp do not '
-        'overflow',
-        (tester) async {
-          tester.view.physicalSize = const Size(320, 640);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-          stubFeed();
-
-          await open(tester, theme: theme.value, textScale: 2);
-
-          expect(find.text(rowLabel), findsOneWidget);
-          expect(find.text('Posts'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
+        expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+        expect(find.byType(HomeComposerEntry), findsNothing);
+        expect(find.text('Following'), findsOneWidget);
+        expect(find.text('post 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
     }
-
-    testWidgets('a new avatar rebuilds the row, not the feed', (tester) async {
-      stubFeed();
-      final states = StreamController<OnboardingState>();
-      addTearDown(states.close);
-      await open(tester, states: states.stream);
-      final cardBefore = tester.widget(find.byType(PostCard).first);
-      final feedBefore = tester.widget(find.byType(TimelineFeedView));
-
-      final updated = OnboardingState(
-        enabledFeatures: const {'posts'},
-        profile: identity.Profile(
-          userId: 'me',
-          handle: 'me',
-          avatarThumbUrl: 'https://example.test/new.jpg',
-        ),
-      );
-      when(() => onboardingBloc.state).thenReturn(updated);
-      states.add(updated);
-      await tester.pump();
-      await tester.pump();
-
-      expect(
-        tester.widget<AppAvatar>(find.byType(AppAvatar).first).url,
-        'https://example.test/new.jpg',
-      );
-      expect(
-        identical(tester.widget(find.byType(PostCard).first), cardBefore),
-        isTrue,
-      );
-      expect(
-        identical(tester.widget(find.byType(TimelineFeedView)), feedBefore),
-        isTrue,
-      );
-    });
   });
 
   group('who to follow card (W3-19)', () {
@@ -1159,9 +998,9 @@ void main() {
 
     tearDown(() => suggestions.close());
 
-    testWidgets('sits once in the header: under the tab bar, the composer row '
-        'and the opt-in card, above the feed', (tester) async {
-      // Tall enough to build the composer row and the feed below the card.
+    testWidgets('sits once in the header: under the tab bar and the opt-in '
+        'card, above the feed', (tester) async {
+      // Tall enough to build the header and the feed below the card.
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(600, 1600);
       addTearDown(tester.view.reset);
@@ -1179,12 +1018,6 @@ void main() {
       expect(
         card,
         greaterThan(tester.getTopLeft(find.text('Turn on notifications')).dy),
-      );
-      expect(
-        card,
-        greaterThan(
-          tester.getBottomLeft(find.text(HomeComposerEntry.promptLabel)).dy,
-        ),
       );
       expect(card, lessThan(tester.getTopLeft(find.text('post 2')).dy));
       expect(suggestionRepo.calls, 1);
@@ -1226,7 +1059,7 @@ void main() {
       await open(tester, features: on, suggestions: suggestions);
 
       expect(find.text(title), findsNothing);
-      expect(find.text(HomeComposerEntry.promptLabel), findsOneWidget);
+      expect(find.text('Following'), findsOneWidget);
       expect(find.text('post 2'), findsOneWidget);
     });
 

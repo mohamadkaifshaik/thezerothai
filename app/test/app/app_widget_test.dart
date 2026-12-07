@@ -60,6 +60,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
+import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,6 +76,7 @@ import '../support/fake_transport.dart';
 import '../support/poll_fixtures.dart';
 import '../support/media_fixtures.dart' show MockMediaRepository;
 import '../support/notifications_fixtures.dart';
+import '../support/fake_explore_feed_repository.dart';
 import '../support/fake_search_repository.dart';
 import '../support/suggestions_fixtures.dart';
 
@@ -187,6 +189,7 @@ void main() {
     HomeTabsRepository? homeTabsRepository,
     PostsRepository? postsRepository,
     SearchRepository? searchRepository,
+    ExploreFeedRepository? exploreFeedRepository,
     SubscriptionRepository? subscriptionRepository,
     BeaconsRepository? beaconsRepository,
     MessagingRepository? messagingRepository,
@@ -212,6 +215,7 @@ void main() {
         subscriptionRepository: subscriptionRepository,
         postsRepository: postsRepository ?? MockPostsRepository(),
         searchRepository: searchRepository,
+        exploreFeedRepository: exploreFeedRepository,
         timelineRepository: MockTimelineRepository(),
         postsGate: PostsFeatureGate(isPostsEnabled: () => false),
         mediaRepository: MockMediaRepository(),
@@ -650,6 +654,27 @@ void main() {
 
     verify(posts.clearSession).called(1);
     expect(search.clears, 1);
+  });
+
+  testWidgets('sign-out forgets the Explore feed of the account', (
+    tester,
+  ) async {
+    final feed = FakeExploreFeedRepository();
+    await pump(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: ready(),
+      exploreFeedRepository: feed,
+    );
+    expect(feed.clears, 0);
+
+    authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(feed.clears, 1);
   });
 
   group('poll votes belong to the account (W6-19)', () {
@@ -1260,6 +1285,29 @@ void main() {
 
       expect(app.theme!.colorScheme.surface, AppPalette.pearl);
       expect(app.darkTheme!.colorScheme.surface, AppPalette.navy);
+    });
+  });
+
+  group('the explore feed repository', () {
+    testWidgets('is provided below the app when one is given', (tester) async {
+      final feed = FakeExploreFeedRepository();
+      await pump(tester, onboarding: ready(), exploreFeedRepository: feed);
+
+      expect(
+        tester.element(find.byType(MaterialApp)).read<ExploreFeedRepository>(),
+        same(feed),
+      );
+    });
+
+    testWidgets('is absent when none is given', (tester) async {
+      await pump(tester, onboarding: ready());
+
+      expect(
+        () => tester
+            .element(find.byType(MaterialApp))
+            .read<ExploreFeedRepository>(),
+        throwsA(isA<ProviderNotFoundException>()),
+      );
     });
   });
 }

@@ -21,10 +21,13 @@ import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/format/relative_time.dart';
 import '../../../shared/widgets/post/conversation_row.dart';
 import '../../../shared/widgets/post/post_card.dart';
+import '../../../shared/widgets/post/article_preview_card.dart';
+import '../../../shared/widgets/post/post_media.dart' show PostMediaPreview;
 import '../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/character_counter.dart';
+import '../../../shared/widgets/primitives/emoji_panel.dart';
 import '../../media/data/gif_source.dart';
 import '../../media/data/image_picker_service.dart';
 import '../../media/data/media_repository.dart';
@@ -45,6 +48,7 @@ import '../domain/reply_pickers.dart';
 import '../domain/reply_start.dart';
 import '../domain/viewer_author_snapshot.dart';
 import 'bloc/composer_cubit.dart';
+import 'bloc/reply_sender.dart';
 import 'widgets/composer_extras_buttons.dart' show ComposerGifButton;
 import 'composer_route.dart';
 import 'composer_screen.dart';
@@ -120,6 +124,8 @@ class ReplyComposerScreen extends StatelessWidget {
             onUnexpectedError: attachments == null
                 ? null
                 : context.read<UnexpectedErrorReporter>(),
+            // A reply with media closes at once and sends in the background.
+            replySender: attachments == null ? null : _replySenderOf(context),
           ),
           child: _ReplyEditor(
             parent: view,
@@ -132,6 +138,15 @@ class ReplyComposerScreen extends StatelessWidget {
       );
     },
   );
+
+  /// The session's [ReplySender], when the app provides one.
+  static ReplySender? _replySenderOf(BuildContext context) {
+    try {
+      return context.read<ReplySender>();
+    } on Object {
+      return null;
+    }
+  }
 
   /// A reply holds an [AttachmentsCubit] (photos, a GIF) only when the
   /// composer offers pickers: `media` on and replying allowed. Otherwise it is
@@ -211,6 +226,16 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   /// The field's identity across the phone page and the dialogs, so a resize
   /// keeps its focus, caret and text.
   final _fieldKey = GlobalKey(debugLabel: 'reply-field');
+  final _focus = FocusNode(debugLabel: 'reply-field');
+
+  /// The phone page shows the emoji panel in place of the keyboard. Opened
+  /// by the photo viewer's Emoji button ([ReplyStart.emoji]) or the
+  /// toolbar's.
+  late bool _emoji = widget.start == ReplyStart.emoji;
+
+  /// Where emoji go while the panel is open: the field is unfocused then,
+  /// so its selection is kept here.
+  TextSelection _emojiAt = const TextSelection.collapsed(offset: -1);
 
   @override
   void initState() {
@@ -237,7 +262,36 @@ class _ReplyEditorState extends State<_ReplyEditor> {
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  /// The panel replaces the keyboard: the field gives up focus (which closes
+  /// the keyboard) and its caret is remembered for the emoji. Closing it
+  /// puts the caret back and brings the keyboard back.
+  void _toggleEmoji() {
+    if (_emoji) {
+      setState(() => _emoji = false);
+      if (_emojiAt.isValid) _text.selection = _emojiAt;
+      _focus.requestFocus();
+    } else {
+      _emojiAt = _text.selection;
+      _focus.unfocus();
+      setState(() => _emoji = true);
+    }
+  }
+
+  /// A tap on the field brings the keyboard back in place of the panel.
+  void _fieldTapped() {
+    if (_emoji) setState(() => _emoji = false);
+  }
+
+  /// Puts [emoji] at the remembered caret. Set from code, so the composer
+  /// is told the text changed (the field's onChanged does not fire).
+  void _insertEmoji(String emoji) {
+    _text.value = insertEmoji(_text.value, _emojiAt, emoji);
+    _emojiAt = _text.selection;
+    context.read<ComposerCubit>().textChanged(_text.text);
   }
 
   /// Leaves after this frame (so [PopScope] lets it), closing first any
@@ -293,6 +347,31 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     _leaveOnce();
   }
 
+  /// A GIF or image from the keyboard (Gboard's GIF tab, a sticker) joins
+  /// the reply's attachments like a picked one, as in New Post: the reply's
+  /// rules, the same limits, the same refusals. None for a text-only reply
+  /// (no attachments) or a blocked one.
+  ContentInsertionConfiguration? _keyboardContent(
+    BuildContext context, {
+    required bool blocked,
+  }) {
+    if (!widget.tools || blocked) return null;
+    return ContentInsertionConfiguration(
+      allowedMimeTypes: AttachmentsCubit.insertableMimeTypes,
+      onContentInserted: (content) {
+        final data = content.data;
+        if (data == null) return;
+        unawaited(
+          context.read<AttachmentsCubit>().insertContent(
+            mimeType: content.mimeType,
+            bytes: data,
+            rules: context.read<ComposerCubit>().rules,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final repliesOn = isFeatureEnabled(context, kPostsSubFeatureReplies);
@@ -301,6 +380,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
     );
     final gutter = postCardGutterOf(context);
     final blocked = !repliesOn || replyKnownNotAllowed(widget.parent);
+    final keyboardContent = _keyboardContent(context, blocked: blocked);
     // ReplyComposer mocks: full screen (phones, a cold start) puts Reply in
     // the header; the tablet and desktop dialogs put it in the footer, by
     // the counter. Only the chrome around the body changes, so the field
@@ -318,6 +398,10 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           _leaveOnce();
         } else if (state.status == ComposerStatus.posted) {
           _leaveOnce(state.created);
+        } else if (state.status == ComposerStatus.handedOff) {
+          // The reply sender uploads and sends it; the thread shows it as it
+          // goes and takes it in once it exists.
+          _leaveOnce();
         } else if (state.error != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(replyErrorMessage(state.error!))),
@@ -342,11 +426,18 @@ class _ReplyEditorState extends State<_ReplyEditor> {
           child: PopScope(
             canPop:
                 _leaving ||
-                (!state.isSubmitting &&
+                (!(mobile && _emoji) &&
+                    !state.isSubmitting &&
                     state.draft.text.isEmpty &&
                     !state.hasAttachments),
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _close();
+              if (didPop) return;
+              // Back closes the emoji panel first, as it would the keyboard.
+              if (mobile && _emoji) {
+                setState(() => _emoji = false);
+              } else {
+                _close();
+              }
             },
             child: Semantics(
               // Full screen nothing else names the route (the dialogs are
@@ -365,14 +456,20 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                           state: state,
                           text: _text,
                           fieldKey: _fieldKey,
+                          focus: _focus,
                           blocked: blocked,
                           repliesOn: repliesOn,
                           tools: widget.tools,
+                          keyboardContent: keyboardContent,
+                          emojiOpen: _emoji,
                           onClose: _close,
                           onSend: !blocked && state.canSubmit
                               ? cubit.submit
                               : null,
                           onChanged: cubit.textChanged,
+                          onFieldTap: _fieldTapped,
+                          onToggleEmoji: _toggleEmoji,
+                          onEmoji: _insertEmoji,
                         ),
                       ),
                     )
@@ -408,6 +505,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                         children: [
                                           PostCard(
                                             indentBody: true,
+                                            compactMedia: true,
                                             view: widget.parent,
                                             // Own posts are told apart (no "Ask to
                                             // join" on the viewer's own plan, the
@@ -458,6 +556,7 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                             child: TextField(
                                               key: _fieldKey,
                                               controller: _text,
+                                              focusNode: _focus,
                                               autofocus: !blocked,
                                               enabled:
                                                   !blocked &&
@@ -491,6 +590,8 @@ class _ReplyEditorState extends State<_ReplyEditor> {
                                                     InputBorder.none,
                                               ),
                                               onChanged: cubit.textChanged,
+                                              contentInsertionConfiguration:
+                                                  keyboardContent,
                                             ),
                                           ),
                                         ],

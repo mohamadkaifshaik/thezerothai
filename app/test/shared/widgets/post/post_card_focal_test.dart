@@ -7,6 +7,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import 'package:dzeroth/shared/format/relative_time.dart';
 import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,6 +243,66 @@ void main() {
       );
     },
   );
+
+  group('a single tall video on a phone', () {
+    pb.PostView tall() => _view('a clip')
+      ..post.media.add(
+        common.MediaRef(
+          url: 'https://cdn.example/m/v.mp4',
+          thumbUrl: 'https://cdn.example/m/v_t.jpg',
+          width: 1080,
+          height: 1920,
+          contentType: 'video/mp4',
+        ),
+      );
+
+    Future<void> pump(WidgetTester tester, {bool focal = true, Size? size}) {
+      addTearDown(() => tester.takeException()); // test images never load
+      return pumpThemed(
+        tester,
+        RepositoryProvider<GraphRepository>.value(
+          value: _MockGraphRepository(),
+          child: SingleChildScrollView(
+            child: PostCard(
+              view: tall(),
+              focal: focal,
+              graphActionsEnabled: false,
+              now: _created.add(const Duration(hours: 22)),
+            ),
+          ),
+        ),
+        size: size ?? const Size(400, 800),
+      );
+    }
+
+    double? cap(WidgetTester tester) =>
+        tester.widget<PostMedia>(find.byType(PostMedia)).maxHeight;
+
+    testWidgets('is held to 400 dp on a phone, narrower at its own ratio', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(cap(tester), AppSize.postMediaPhoneMaxHeight);
+      final frame = PostMedia.singleSize(
+        tall().post.media.single,
+        column: 340,
+        wide: false,
+        maxHeight: cap(tester),
+      );
+      expect(frame.height, 400);
+      expect(frame.width, closeTo(400 * 9 / 16, 0.01));
+    });
+
+    testWidgets('a feed card is held to the same 400 dp', (tester) async {
+      await pump(tester, focal: false);
+      expect(cap(tester), AppSize.postMediaPhoneMaxHeight);
+    });
+
+    testWidgets('tablets keep their own cap', (tester) async {
+      await pump(tester, size: const Size(800, 1000));
+      expect(cap(tester), isNull);
+    });
+  });
 
   testWidgets('a focal REPOST keeps the list layout (the original, relative '
       'time, list-size glyphs)', (tester) async {

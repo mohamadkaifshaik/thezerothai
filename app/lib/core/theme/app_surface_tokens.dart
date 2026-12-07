@@ -24,21 +24,59 @@ abstract final class AppPickerLayout {
   static const double rowGap = 12;
 }
 
-/// The photo viewer's bottom panel, as X's phone app draws it over black
-/// (measured on x.com): muted grey for idle icons and counts, and X's pink,
-/// green and blue for liked, reposted and bookmarked.
-abstract final class AppPhotoPanel {
-  static const Color muted = Color(0xFF71767B);
+/// A post's active actions everywhere: feed cards, the post page, replies
+/// and both viewers. X's pink and green, which X keeps in both its light and
+/// dark themes (sampled in the X app on the device, on white and on black);
+/// bookmarked is the app's teal.
+abstract final class AppEngagement {
   static const Color liked = Color(0xFFF91880);
   static const Color reposted = Color(0xFF00BA7C);
   static const Color bookmarked = AppPalette.tealElectric;
+}
+
+/// The photo viewer's bottom panel, as X's phone app draws it over black
+/// (measured on x.com): muted grey for idle icons and counts, and the
+/// [AppEngagement] colours for liked, reposted and bookmarked.
+abstract final class AppPhotoPanel {
+  static const Color muted = Color(0xFF71767B);
+  static const Color liked = AppEngagement.liked;
+  static const Color reposted = AppEngagement.reposted;
+  static const Color bookmarked = AppEngagement.bookmarked;
+
+  /// The phone viewer's ⋮ menu: X's near-black surface, no border (sampled
+  /// on the device).
+  static const Color menu = Color(0xFF0B0B0C);
 
   /// The "Post your reply" pill and its icon buttons.
   static const Color replyField = Color(0xFF202327);
 
+  /// X's grey pills and circles on the phone viewer (sampled on the device):
+  /// the action pills, the Follow pill.
+  static const Color pill = Color(0xFF1A2127);
+
+  /// X's reply bar under the phone viewer (sampled on the device).
+  static const Color replyBar = Color(0xFF141414);
+
+  /// The phone reply bar's outline (X: one device pixel, so a hairline).
+  static const Color replyBarOutline = Color(0xFF2F3336);
+
+  /// The phone reply bar's least height and its side margins (X: 55 dp tall,
+  /// 8 dp from the screen's sides).
+  static const double replyBarHeight = 55;
+  static const double replyBarMargin = AppSpacing.sm;
+
+  /// The hold sheet's rows (X): 56 dp tall, the icon's box 32 dp in, so its
+  /// glyph lands about 35 dp from the edge.
+  static const double sheetRowHeight = 56;
+  static const double sheetIconInset = 32;
+
   /// The panel is dark in both themes, so the dark theme's teal accent (the
   /// link colour of the feeds) is the one that reads on it.
   static const Color accent = AppPalette.tealElectric;
+
+  /// The actions' width beside the author and caption on a landscape phone
+  /// (the video viewer's full screen).
+  static const double sideActionsWidth = 340;
 
   /// The verified badge keeps its own blue (not an accent).
   static const Color verified = Color(0xFF1D9BF0);
@@ -49,6 +87,46 @@ abstract final class AppPhotoPanel {
   static const double replyAvatar = 32;
   static const double replyFieldHeight = 40;
   static const double actionIcon = AppIconSize.actionViewer;
+
+  /// The phone viewer's action pills and circles (X): 40 dp tall.
+  static const double pillHeight = 40.0;
+}
+
+/// The phone video viewer (X's, sampled on a Redmi K20 Pro): the scrubber
+/// over the fixed control row, the row's glyphs and the time.
+abstract final class AppVideoViewer {
+  /// The scrubber: played, buffered and the rest of the track.
+  static const Color scrubPlayed = Color(0xFFEFF3F4);
+  static const Color scrubBuffered = Color(0xFF646464);
+  static const Color scrubTrack = Color(0xFF3D3D3D);
+
+  /// The control row's glyphs and the time label.
+  static const Color control = Color(0xFFD9D9D9);
+  static const Color time = Color(0xFF999999);
+
+  /// The scrubber's drawn height at rest (X: 8 px, square ends) and while
+  /// dragged (a rounded pill); its touch band is a tap target tall.
+  static const double scrubHeight = 3;
+  static const double scrubHeightActive = 12;
+
+  /// The control row: its height above the system inset, its glyphs, and
+  /// the room each control takes (48 dp apart).
+  static const double rowHeight = 44;
+  static const double controlIcon = 22;
+  static const double timeSize = 15;
+
+  /// The big "0:46 / 1:54" over the stage while the scrubber is dragged.
+  static const double scrubReadoutSize = 26;
+
+  /// The playback speeds the speed button steps through, and the one a long
+  /// press holds.
+  static const List<double> speeds = [1, 1.25, 1.5, 2];
+  static const double holdSpeed = 2;
+
+  /// The mini-player: its drop shadow, and the wash over the clip while its
+  /// controls show.
+  static const Color dockShadow = Color(0x66000000);
+  static const Color dockScrim = Color(0x59000000);
 }
 
 /// The photo editor's colours (sampled from X): dark chrome over the photo
@@ -87,26 +165,10 @@ abstract final class AppPostsLayout {
   static const double photoScrimTopHeight = 120;
   static const double photoScrimBottomHeight = 220;
 
-  /// The phone viewer (screen 37): the header bar's padding (`10px 8px`)
-  /// over [AppPalette.photoScrim], the position label's size, and the
-  /// footer's padding (`10px 16px 18px`).
+  /// The phone viewer: where its round Close and More options sit in the
+  /// safe area's top corners (10 dp down; 20 dp in, as on X).
   static const double photoHeaderPadV = 10;
-  static const double photoHeaderPadH = AppSpacing.sm;
-  static const double photoHeaderLabel = 15;
-  static const double photoFooterPadTop = 10;
-  static const double photoFooterPadH = AppSpacing.md;
-  static const double photoFooterPadBottom = 18;
-
-  /// The phone footer's author avatar, its "Name · caption" text and the gap
-  /// above the action row.
-  static const double photoFooterAvatar = 32;
-  static const double photoFooterText = 14;
-  static const double photoFooterActionsGap = AppSpacing.sm;
-
-  /// Follow and ALT sit beside the caption up to this text scale and from
-  /// this screen width; past either they move to a line under it.
-  static const double photoFooterInlineMaxScale = 1.3;
-  static const double photoFooterInlineMinWidth = 360;
+  static const double photoHeaderPadH = 20;
 
   /// The ALT chip (30 tall, 1.5 white border, radius 8, 12/800) and the alt
   /// text card above the row (navy, radius 12, 14/20).
@@ -405,6 +467,13 @@ abstract final class AppArticleReader {
   static const double followHeight = 34;
   static const double followPadding = 15;
   static const double followTextSize = 13;
+
+  /// The floating action pill: its widest, its gap to the screen's sides
+  /// and bottom, and the space left under the last reply so the pill never
+  /// covers it.
+  static const double pillMaxWidth = 480;
+  static const double pillMargin = 16;
+  static const double pillReserve = 88;
 }
 
 /// Account pages (Change handle, Download my data, Delete account) and the
@@ -464,17 +533,19 @@ abstract final class AppExplorePeopleLayout {
   static const double trendPaddingPhone = 20;
   static const double trendPaddingWide = 16;
 
-  /// Explore's Trending and Media sections (the Explore reference): the
-  /// section title's size, the gap above a section, the media row's target
-  /// tile width (columns = row width / this, 3 to [mediaMaxColumns]), the
-  /// tile's width : height and the See all page's grid gap.
+  /// Explore's section title size and the gap above a section (from the
+  /// Explore reference), and the media grid skeleton's sizing
+  /// (`ExploreMediaGridSkeleton`): its target tile width (columns = row
+  /// width / this, 3 to [mediaMaxColumns]), the tile's width : height and
+  /// its grid gap.
   static const double sectionTitleSize = 22;
   static const double sectionGap = 20;
   static const double mediaTileTarget = 150;
   static const int mediaMinColumns = 3;
   static const int mediaMaxColumns = 6;
 
-  /// The Trending Media grid on a tablet (600-1199), in both bands.
+  /// The media grid skeleton's columns on a tablet (600-1199), in both
+  /// bands.
   static const int mediaTabletColumns = 4;
   static const double mediaTileAspect = 0.75;
   static const double mediaGap = 6;

@@ -5,14 +5,16 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
+import '../../../../core/feature_flags/feature_flags.dart';
+import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../data/search_repository.dart' show Trend;
+import '../../domain/search_feature_flags.dart';
 import '../../domain/search_routes.dart';
 import '../bloc/trends_cubit.dart';
 import '../bloc/trends_state.dart';
-import 'explore_section_header.dart';
 import 'explore_phone_type.dart';
 import 'trend_row.dart';
 import 'trends_loader.dart';
@@ -21,24 +23,23 @@ import 'trends_status_views.dart';
 /// Rows the Trending page lists, at most: the one `GetTrends` asks for 30.
 const kExploreTrendsMaxRows = kTrendsFetchLimit;
 
-/// Rows of the "Popular" list on Explore: the top five.
-const kExplorePopularRows = 5;
+/// Rows of the Trending preview on For you.
+const kExploreForYouTrendRows = 4;
 
-/// Ranked hashtags on Explore, including the compact phone For you preview.
-/// Mount with `trends` enabled and a [TrendsCubit] in scope.
+/// For you's Trending preview: the top [kExploreForYouTrendRows] hashtags
+/// under a "Trending" heading whose "See all" pushes the whole list
+/// ([AppRouter.exploreTrendingPath]) when that page is open to the caller
+/// (`search`, `ui_shell` and `trends`, the route's own gate). Mount with
+/// `trends` enabled and a [TrendsCubit] in scope.
 class ExploreTrendsSection extends StatelessWidget {
-  const ExploreTrendsSection({
-    super.key,
-    this.showTitle = true,
-    this.forYou = false,
-  });
-
-  /// False under a "Trending" tab (the tab names it; no second heading).
-  final bool showTitle;
-  final bool forYou;
+  const ExploreTrendsSection({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final trendingPageOpen =
+        isFeatureEnabled(context, kFeatureSearch) &&
+        isFeatureEnabled(context, kFeatureUiShell) &&
+        isFeatureEnabled(context, kFeatureTrends);
     return TrendsLoader(
       child: BlocBuilder<TrendsCubit, TrendsState>(
         builder: (context, state) {
@@ -73,41 +74,27 @@ class ExploreTrendsSection extends StatelessWidget {
                 );
               }
           }
-          final shown = trends.take(forYou ? 4 : kExplorePopularRows).toList();
+          final shown = trends.take(kExploreForYouTrendRows).toList();
           final latest = state.latest;
           return SliverMainAxisGroup(
             slivers: [
-              if (forYou)
-                const SliverToBoxAdapter(child: ExplorePhoneHeading('Trending'))
-              else
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: AppExplorePeopleLayout.sectionGap,
-                    ),
-                    child: ExploreSectionHeader(
-                      title: 'Popular',
-                      showTitle: showTitle,
-                      onSeeAll: () =>
-                          context.push(AppRouter.exploreTrendingPath),
-                    ),
-                  ),
+              SliverToBoxAdapter(
+                child: ExplorePhoneHeading(
+                  'Trending',
+                  onSeeAll: trendingPageOpen
+                      ? () => context.push(AppRouter.exploreTrendingPath)
+                      : null,
                 ),
+              ),
               SliverToBoxAdapter(child: ExploreTrendsNote(state: state)),
               if (body != null)
                 SliverToBoxAdapter(child: body)
               else
                 SliverList.builder(
                   itemCount: shown.length,
-                  itemBuilder: (context, i) => forYou
-                      ? _ForYouTrendRow(trend: shown[i])
-                      : exploreTrendRow(
-                          context,
-                          shown[i],
-                          last: i == shown.length - 1,
-                        ),
+                  itemBuilder: (context, i) => _ForYouTrendRow(trend: shown[i]),
                 ),
-              if (body == null && latest != null && (!forYou || shown.isEmpty))
+              if (body == null && latest != null && shown.isEmpty)
                 SliverToBoxAdapter(
                   child: exploreLatestRow(
                     context,
@@ -137,7 +124,7 @@ class _ForYouTrendRow extends StatelessWidget {
         ? '1 post'
         : '${NumberFormat.decimalPattern().format(count)} posts';
     final tag = '#${trend.tag}';
-    void open() => _openTag(context, trend.tag, inExplore: false);
+    void open() => _openTag(context, trend.tag);
     return Semantics(
       button: true,
       label: 'Trending number ${trend.rank}, $tag, $posts',
@@ -208,30 +195,22 @@ class _ForYouTrendRow extends StatelessWidget {
 }
 
 /// One ranked trend row that opens the tag's results (Explore's section and
-/// the Trending page share it).
-///
-/// With [inExplore] (the Trending tab has Posts or Media sections) the row
-/// opens the hashtag in that tab (`/explore?tag=`) instead of the results.
+/// the Trending page share it). The results are pushed, so Back returns to
+/// the page the row was on.
 Widget exploreTrendRow(
   BuildContext context,
   Trend trend, {
   bool last = false,
-  bool inExplore = false,
 }) => TrendRow(
   key: ValueKey(trend.tag),
   trend: trend,
   ranked: true,
   last: last,
-  onTap: () => _openTag(context, trend.tag, inExplore: inExplore),
+  onTap: () => _openTag(context, trend.tag),
 );
 
-void _openTag(BuildContext context, String tag, {required bool inExplore}) =>
-    inExplore
-    ? context.go(
-        exploreTagLocation(tag),
-        extra: DateTime.now().microsecondsSinceEpoch,
-      )
-    : context.push(searchResultsLocation('#$tag'));
+void _openTag(BuildContext context, String tag) =>
+    context.push(searchResultsLocation('#$tag'));
 
 /// The newest hashtag row ("Latest", or "Just posted" when Popular is empty). It opens the tag's
 /// results like any other row.
@@ -239,14 +218,13 @@ Widget exploreLatestRow(
   BuildContext context,
   Trend latest, {
   required String kicker,
-  bool inExplore = false,
 }) => TrendRow(
   key: ValueKey('latest-${latest.tag}'),
   trend: latest,
   ranked: true,
   last: true,
   kicker: kicker,
-  onTap: () => _openTag(context, latest.tag, inExplore: inExplore),
+  onTap: () => _openTag(context, latest.tag),
 );
 
 /// The honest one-liner under the Trending title: "Couldn't refresh" while a

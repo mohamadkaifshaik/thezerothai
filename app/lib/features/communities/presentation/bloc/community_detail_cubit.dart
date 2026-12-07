@@ -10,10 +10,14 @@ import '../../data/communities_repository.dart';
 import '../../domain/community_role.dart';
 import 'community_detail_state.dart';
 
+/// How many faces the header's facepile shows.
+const int kCommunityFacepileMembers = 3;
+
 /// Header, About data and Join / Leave / Pin state of one community page.
 ///
 /// - **Open.** One `GetCommunity` per [load] (header, rules, owner,
-///   moderators). Nothing else here makes an RPC until the user acts.
+///   moderators). Nothing else here makes an RPC until the user acts, except
+///   [loadRecentMembers], which the community page asks for once.
 /// - **Join / Leave.** Optimistic; the answer's `Community` replaces the
 ///   header (the client reads `viewer_role` from it and derives nothing). A
 ///   failure rolls back and is returned for the screen's snackbar; a `banned`
@@ -79,6 +83,30 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
       // A refresh that fails keeps the header it has.
       if (state.community != null) return;
       emit(state.copyWith(status: CommunityDetailStatus.error, error: error));
+    }
+  }
+
+  /// The facepile's people: one `ListCommunityMembers` page of three
+  /// (JOINED, most recently joined first). Silent: a failure leaves the
+  /// moderators in the pile and touches nothing else.
+  Future<void> loadRecentMembers() async {
+    if (isClosed || state.status == CommunityDetailStatus.unavailable) return;
+    try {
+      final page = await _communities.listMembers(
+        communityId: communityId,
+        pageSize: kCommunityFacepileMembers,
+      );
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          recentMembers: [
+            for (final m in page.members.take(kCommunityFacepileMembers))
+              m.user,
+          ],
+        ),
+      );
+    } catch (_) {
+      // Decorative: the header reads the same without the faces.
     }
   }
 

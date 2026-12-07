@@ -150,7 +150,8 @@ void main() {
       tester.getRect(box).top,
       greaterThan(tester.getRect(_card(2)).bottom),
     );
-    expect(find.text('Reply'), findsOneWidget);
+    // Empty, the bar offers Expand; Reply comes with text.
+    expect(find.byTooltip('Expand reply'), findsOneWidget);
     expect(find.text('Newest'), findsOneWidget);
   });
 

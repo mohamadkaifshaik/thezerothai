@@ -50,6 +50,8 @@ var expectedDailyCaps = map[string][]string{
 		communitiesv1connect.CommunityServiceHideCommunityPostProcedure, communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
 	},
 	"search_people_daily": {searchv1connect.SearchServiceSearchPeopleProcedure},
+	// MarkNotInterested (Explore feed RPC, EXPLORE_HIDDEN_PER_DAY): its own counter.
+	"explore_hidden_daily": {searchv1connect.SearchServiceMarkNotInterestedProcedure},
 	"follow_list_daily": {
 		graphv1connect.GraphServiceListFollowersProcedure, graphv1connect.GraphServiceListFollowingProcedure,
 	},

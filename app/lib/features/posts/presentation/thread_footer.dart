@@ -3,10 +3,20 @@ part of 'thread_screen.dart';
 /// Below the replies: the viewer's reply in flight, then the page state
 /// (spinner / inline retry / "Show more replies" / empty guidance).
 class _Footer extends StatelessWidget {
-  const _Footer({required this.state, required this.empty});
+  const _Footer({
+    required this.state,
+    required this.empty,
+    this.showComposerPending = true,
+    this.emptySubtitle = 'Start the conversation below.',
+  });
 
   final ThreadState state;
   final bool empty;
+
+  /// Show the docked composer's reply in flight (needs a [ComposerCubit]
+  /// above). A page with no composer of its own turns it off.
+  final bool showComposerPending;
+  final String emptySubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -52,45 +62,149 @@ class _Footer extends StatelessWidget {
         ),
       );
     } else if (empty) {
-      page = const AppEmptyView(
+      page = AppEmptyView(
         icon: Icons.chat_bubble_outline,
         title: 'No replies yet',
-        subtitle: 'Start the conversation below.',
+        subtitle: emptySubtitle,
       );
     } else {
       page = const SizedBox.shrink();
     }
     return Column(
       children: [
-        BlocBuilder<ComposerCubit, ComposerState>(
-          buildWhen: (a, b) => a.isSubmitting != b.isSubmitting,
-          builder: (context, composer) => composer.isSubmitting
-              ? Column(
-                  children: [
-                    PendingPostRow(
-                      text: composer.draft.text,
-                      author: viewerAuthorSnapshot(
-                        context.read<OnboardingBloc>().state.profile,
+        if (showComposerPending)
+          BlocBuilder<ComposerCubit, ComposerState>(
+            buildWhen: (a, b) => a.isSubmitting != b.isSubmitting,
+            builder: (context, composer) => composer.isSubmitting
+                ? Column(
+                    children: [
+                      PendingPostRow(
+                        text: composer.draft.text,
+                        author: viewerAuthorSnapshot(
+                          context.read<OnboardingBloc>().state.profile,
+                        ),
+                        // The spinner on the button is the one live
+                        // announcement ("Sending reply").
+                        semanticsLabel: null,
                       ),
-                      // The spinner on the button is the one live
-                      // announcement ("Sending reply").
-                      semanticsLabel: null,
-                    ),
-                    const Divider(height: 1),
-                  ],
-                )
-              : const SizedBox.shrink(),
-        ),
+                      const Divider(height: 1),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        _BackgroundReplies(state: state),
         page,
       ],
     );
   }
 }
 
+/// The viewer's replies with media that are uploading or failed (the reply
+/// page closed at once and the [ReplySender] carries them), to a post this
+/// thread shows. Each goes once it is sent: the thread takes the reply in.
+class _BackgroundReplies extends StatelessWidget {
+  const _BackgroundReplies({required this.state});
+
+  final ThreadState state;
+
+  static ReplySender? _senderOf(BuildContext context) {
+    try {
+      return context.read<ReplySender>();
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sender = _senderOf(context);
+    if (sender == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<List<PendingReply>>(
+      valueListenable: sender.replies,
+      builder: (context, replies, _) {
+        final here = [
+          for (final r in replies)
+            if (r.status != PendingReplyStatus.sent &&
+                threadShowsPost(state, r.replyToPostId))
+              r,
+        ];
+        if (here.isEmpty) return const SizedBox.shrink();
+        final author = viewerAuthorSnapshot(
+          context.read<OnboardingBloc>().state.profile,
+        );
+        final theme = Theme.of(context);
+        return Column(
+          children: [
+            for (final r in here) ...[
+              PendingPostRow(
+                key: ValueKey('background-reply-${r.localId}'),
+                text: r.text,
+                author: author,
+                thumbnails: r.thumbnails,
+                semanticsLabel: r.status == PendingReplyStatus.failed
+                    ? 'Reply not sent'
+                    : 'Sending your reply',
+                statusText: switch (r.status) {
+                  PendingReplyStatus.failed => r.error ?? 'Not sent.',
+                  _ when r.uploading =>
+                    r.video
+                        ? 'Uploading video...'
+                        : r.photosTotal == 1
+                        ? 'Uploading photo...'
+                        : 'Uploading ${r.photosDone + 1} of '
+                              '${r.photosTotal}...',
+                  _ => 'Replying...',
+                },
+              ),
+              if (r.status == PendingReplyStatus.failed)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: postCardGutterOf(context) + kPostAvatarInset,
+                    bottom: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => sender.retry(r.localId),
+                        child: const Text('Retry'),
+                      ),
+                      TextButton(
+                        onPressed: () => sender.dismiss(r.localId),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        child: const Text('Discard'),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 1),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Whether [state] shows the post [postId] (the open post, its context, the
+/// author's chain or a loaded reply): a reply to it belongs to this thread.
+bool threadShowsPost(ThreadState state, String postId) {
+  if (postId.isEmpty) return false;
+  bool same(pb.PostView? v) => v != null && v.post.postId == postId;
+  return same(state.focal) ||
+      same(state.parent) ||
+      same(state.root) ||
+      state.authorThread.any(same) ||
+      state.replies.any(same) ||
+      state.subReplies.values.any((list) => list.any(same));
+}
+
 /// Docked below the thread on phones and inline on wider screens.
 class _ReplyComposer extends StatefulWidget {
   const _ReplyComposer({
     required this.focusNode,
+    this.postId,
     this.blocked = false,
     this.blockedHint = kReplyNotAllowedHint,
     this.compact = false,
@@ -105,9 +219,17 @@ class _ReplyComposer extends StatefulWidget {
   /// Focused by Reply on the open post.
   final FocusNode focusNode;
 
-  /// The phone row (below 600 dp): a 36 dp avatar, the 15 sp prompt and the
-  /// compact Reply, at the design's 12 / 20 padding. Wider keeps the 48 dp
-  /// avatar column and the 20 sp prompt.
+  /// The open post: the phone bar's Photo, Emoji and Expand open the reply
+  /// page for it.
+  final String? postId;
+
+  /// Phones (below 600 dp): the photo viewer's "Post your reply" bar in the
+  /// app's theme. A rounded box at least [AppPhotoPanel.replyBarHeight] tall
+  /// with a hairline outline, holding the viewer's 32 dp avatar and the field
+  /// (typed in place), then Photo (with `media`), Emoji and Expand, which
+  /// open the reply page with their picker ([ReplyStart]). Once there is
+  /// text they give way to the length ring and Reply. Wider keeps the 48 dp
+  /// avatar column, the 20 sp prompt and Reply.
   final bool compact;
 
   @override
@@ -151,11 +273,6 @@ class _ReplyComposerState extends State<_ReplyComposer> {
         final textStyle = compact
             ? AppTextStyles.dzBody(theme)
             : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400);
-        final border = OutlineInputBorder(
-          borderRadius: BorderRadius.circular(22),
-          borderSide: BorderSide(color: AppPostDetail.controlBorder(context)),
-        );
-        final light = theme.brightness == Brightness.light;
         final field = TextField(
           controller: _controller,
           focusNode: widget.focusNode,
@@ -175,66 +292,130 @@ class _ReplyComposerState extends State<_ReplyComposer> {
             hintStyle: textStyle?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            filled: compact,
-            fillColor: compact && light
-                ? AppPalette.white
-                : theme.colorScheme.surface,
-            constraints: compact ? const BoxConstraints(minHeight: 44) : null,
             isDense: compact,
+            // Phones: the bar is the box (no field fill of its own), and the
+            // hint keeps to one line as the viewer's does: wrapped beside
+            // the three buttons it made the empty bar taller than 55 dp.
+            filled: compact ? false : null,
+            floatingLabelBehavior: compact ? FloatingLabelBehavior.never : null,
+            hintMaxLines: compact ? 1 : null,
             contentPadding: compact
-                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
-                : null,
-            border: compact ? border : InputBorder.none,
-            enabledBorder: compact ? border : InputBorder.none,
-            focusedBorder: compact
-                ? border.copyWith(
-                    borderSide: BorderSide(color: theme.colorScheme.primary),
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.smd,
                   )
-                : InputBorder.none,
-            disabledBorder: compact ? border : InputBorder.none,
+                : null,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
           ),
           onChanged: cubit.textChanged,
         );
         if (compact) {
+          final typing = state.draft.text.isNotEmpty || state.isSubmitting;
+          final postId = widget.postId;
+          final canOpen =
+              postId != null && !widget.blocked && !state.sessionEnded;
+          final posts = context.read<PostsRepository>();
+          final photo = ReplyPickers(
+            mediaFlag: isFeatureEnabled(context, kFeatureMedia),
+            gifFlag: isFeatureEnabled(context, kFeatureGif),
+            mediaSub: posts.subFeatureEnabled(kPostsSubFeatureMedia),
+            gifSub: posts.subFeatureEnabled(kFeatureGif),
+          ).photo;
+          Widget open(IconData data, String label, ReplyStart start) =>
+              IconButton(
+                tooltip: label,
+                icon: Icon(data, color: theme.colorScheme.primary),
+                onPressed: () => context.push(
+                  AppRouter.composeReplyPath(postId!, start: start),
+                ),
+              );
           return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            padding: const EdgeInsets.all(AppPhotoPanel.replyBarMargin),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: AppAvatar(
-                        url: avatarUrl,
-                        radius: 18,
-                        name: viewer.displayName,
+                DecoratedBox(
+                  key: const ValueKey('thread-reply-bar'),
+                  decoration: BoxDecoration(
+                    color: AppPostDetail.replyBarFill(context),
+                    // One device pixel, as the viewer's.
+                    border: Border.all(
+                      color: AppPostDetail.controlBorder(context),
+                      width: 0,
+                    ),
+                    // Round at one line; a taller draft keeps the corners.
+                    borderRadius: BorderRadius.circular(
+                      AppPhotoPanel.replyBarHeight / 2,
+                    ),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppPhotoPanel.replyBarHeight,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: AppSpacing.sm,
+                        end: typing ? AppSpacing.sm : 0,
+                      ),
+                      child: Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: AppAvatar(
+                              url: avatarUrl,
+                              radius: AppPhotoPanel.replyAvatar / 2,
+                              name: viewer.displayName,
+                            ),
+                          ),
+                          Expanded(child: field),
+                          if (typing) ...[
+                            CharacterCounter.ring(
+                              remaining: state.draft.remaining,
+                              ringOf: state.draft.maxCodePoints,
+                              ringSize: 20,
+                              showNumber: false,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            AppPillButton(
+                              label: 'Reply',
+                              compact: true,
+                              size: AppButtonSize.replyDock,
+                              variant: AppButtonVariant.navy,
+                              busy: state.isSubmitting,
+                              busySemanticsLabel: 'Sending reply',
+                              onPressed: state.canSubmit && !widget.blocked
+                                  ? cubit.submit
+                                  : null,
+                            ),
+                          ] else if (canOpen) ...[
+                            if (photo)
+                              open(
+                                Icons.image_outlined,
+                                'Add photo',
+                                ReplyStart.photo,
+                              ),
+                            open(
+                              Icons.emoji_emotions_outlined,
+                              'Add emoji',
+                              ReplyStart.emoji,
+                            ),
+                            open(
+                              Icons.open_in_full,
+                              'Expand reply',
+                              ReplyStart.text,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(child: field),
-                    const SizedBox(width: 8),
-                    CharacterCounter.ring(
-                      remaining: state.draft.remaining,
-                      ringOf: state.draft.maxCodePoints,
-                      ringSize: 20,
-                      showNumber: false,
-                    ),
-                    const SizedBox(width: 8),
-                    AppPillButton(
-                      label: 'Reply',
-                      compact: true,
-                      size: AppButtonSize.replyDock,
-                      variant: AppButtonVariant.navy,
-                      busy: state.isSubmitting,
-                      busySemanticsLabel: 'Sending reply',
-                      onPressed: state.canSubmit && !widget.blocked
-                          ? cubit.submit
-                          : null,
-                    ),
-                  ],
+                  ),
                 ),
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 46),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.sm + AppPhotoPanel.replyAvatar,
+                  ),
                   child: Row(
                     children: [
                       DraftProblemHint(

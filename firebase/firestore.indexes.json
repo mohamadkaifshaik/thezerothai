@@ -372,6 +372,17 @@
 
     { "collectionGroup": "postRemovals", "fieldPath": "state", "indexes": [] },
 
+    {
+      "collectionGroup": "exploreHidden",
+      "fieldPath": "authorId",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "DESCENDING", "queryScope": "COLLECTION" },
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+
     { "collectionGroup": "scheduled", "fieldPath": "draft", "indexes": [] },
     { "collectionGroup": "scheduled", "fieldPath": "requestHash", "indexes": [] },
 

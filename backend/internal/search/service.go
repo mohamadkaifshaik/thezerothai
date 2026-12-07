@@ -25,7 +25,9 @@ type service struct {
 	// trendsLatest is the latest-hashtag rule (WithTrendsLatest), handed to trendsCache by New.
 	trendsLatest *latestRule
 	dir          DirectoryDeps // SearchLists and SearchCommunities (WithDirectory); a nil seam is Unimplemented
-	now          func() time.Time
+	// feed is the Explore feed wiring (WithExploreFeed), handed to pr by New so the option order does not matter.
+	feed ExploreFeedDeps
+	now  func() time.Time
 }
 
 // WithPeople wires SearchPeople: the identity handle reader, the graph snapshot and the prefix cache.
@@ -53,6 +55,10 @@ func WithTrendsLatest(src LatestSource, protected identity.ProtectedAuthors, dir
 	return func(s *service) { s.trendsLatest = &latestRule{src: src, prot: protected, dir: dir} }
 }
 
+// WithExploreFeed wires ExploreFeed and MarkNotInterested on top of WithPosts (order among options does not matter). A
+// nil Hidden, or no WithPosts, leaves both Unimplemented for an enabled caller; a nil Signals means no recommended source.
+func WithExploreFeed(d ExploreFeedDeps) Option { return func(s *service) { s.feed = d } }
+
 // New builds the Service: the flag gate of each RPC, then the rules of each RPC whose option is given (WithPeople:;
 // WithPosts:; WithTrends:). A nil FlagChecker is off for everyone; an RPC whose option is missing
 // answers Unimplemented to a caller its flag lets through.
@@ -64,6 +70,9 @@ func New(fc FlagChecker, opts ...Option) Service {
 	if s.trends != nil {
 		s.trends.deny = trendKeySet(s.trendsDeny)
 		s.trends.latest = s.trendsLatest
+	}
+	if s.pr != nil && s.feed.Hidden != nil {
+		s.pr.hidden, s.pr.signals = s.feed.Hidden, s.feed.Signals
 	}
 	return s
 }
@@ -147,4 +156,33 @@ func (s *service) PostsWith(ctx context.Context, uid string, req PostsRequest) (
 		return nil, errNotImplemented()
 	}
 	return s.pr.search(ctx, uid, req.Query, req.Tab, req.PageSize, req.PageToken, req.FromFollowing)
+}
+
+// ExploreFeed is the Explore grid. Flags: search, then explore_feed, both before any read. Without WithPosts or without
+// WithExploreFeed's HiddenStore: Unimplemented. The rules are postsRuntime.exploreFeedPage.
+func (s *service) ExploreFeed(ctx context.Context, uid string, pageSize int32, pageToken string) (*searchv1.ExploreFeedResponse, error) {
+	if err := s.exploreFeedGate(ctx, uid); err != nil {
+		return nil, err
+	}
+	return s.pr.exploreFeedPage(ctx, uid, pageSize, pageToken)
+}
+
+// MarkNotInterested records a Not interested. Flags: search, then explore_feed, both before any read. Unimplemented as
+// ExploreFeed. The rules are postsRuntime.markNotInterested.
+func (s *service) MarkNotInterested(ctx context.Context, uid, postID string) error {
+	if err := s.exploreFeedGate(ctx, uid); err != nil {
+		return err
+	}
+	return s.pr.markNotInterested(ctx, uid, postID)
+}
+
+// exploreFeedGate is exploreGate for flag explore_feed plus the HiddenStore wiring (nil error means s.pr.hidden is set).
+func (s *service) exploreFeedGate(ctx context.Context, uid string) error {
+	if err := s.exploreGate(ctx, uid, FlagExploreFeed); err != nil {
+		return err
+	}
+	if s.pr.hidden == nil {
+		return errNotImplemented()
+	}
+	return nil
 }

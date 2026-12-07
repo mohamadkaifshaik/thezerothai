@@ -667,6 +667,12 @@ func uidScanCaseTable() map[string]uidScanCase {
 		searchv1connect.SearchServiceExplorePostsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &searchv1.ExplorePostsRequest{PageSize: 20}
 		}},
+		searchv1connect.SearchServiceExploreFeedProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &searchv1.ExploreFeedRequest{PageSize: 20}
+		}},
+		searchv1connect.SearchServiceMarkNotInterestedProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &searchv1.MarkNotInterestedRequest{PostId: w.BPost}
+		}},
 
 		// ---- timeline ----
 		timelinev1connect.TimelineServiceGetHomeTimelineProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {

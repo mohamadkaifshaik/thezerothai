@@ -21,7 +21,8 @@ enum FollowPillStyle {
 /// the pill, which grows with the text size. A [busy] pill keeps its size and
 /// shows a spinner in the label colour; one with a null [onPressed] that is
 /// not busy is drawn at 50 %. [onDark] draws it as on the dark theme whatever
-/// the theme is (the navy hero).
+/// the theme is (the navy hero). [photoViewer] is X's photo viewer: a filled
+/// pill is X's grey with white text, and the rest is drawn as [onDark].
 ///
 /// It does not announce itself: wrap it in the caller's own [Semantics].
 class FollowPill extends StatefulWidget {
@@ -34,6 +35,7 @@ class FollowPill extends StatefulWidget {
     this.large = false,
     this.busy = false,
     this.onDark = false,
+    this.photoViewer = false,
     this.homeSuggestion = false,
     this.exploreSuggestion = false,
     this.postDetail = false,
@@ -56,6 +58,11 @@ class FollowPill extends StatefulWidget {
   final bool articleReader;
   final bool busy;
   final bool onDark;
+
+  /// X's photo viewer: a filled pill is [AppPhotoPanel.pill] with
+  /// [AppColors.onPhotoBackground] text; the other styles are drawn as
+  /// [onDark].
+  final bool photoViewer;
 
   /// Expands horizontally to fill its parent (paired action rows on Profile).
   final bool expanded;
@@ -87,7 +94,8 @@ class _FollowPillState extends State<FollowPill> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = widget.onDark || theme.brightness == Brightness.dark;
+    final onDark = widget.onDark || widget.photoViewer;
+    final dark = onDark || theme.brightness == Brightness.dark;
     final active = _enabled && (_hovered || _pressed);
     final reveal =
         widget.style == FollowPillStyle.outlined && widget.hoverLabel != null;
@@ -98,14 +106,18 @@ class _FollowPillState extends State<FollowPill> {
     Color? border;
     switch (widget.style) {
       case FollowPillStyle.filled:
-        fill = dark
+        fill = widget.photoViewer
+            ? AppPhotoPanel.pill
+            : dark
             ? AppFollowButton.darkFill
             : widget.postDetail || widget.articleReader
             ? AppPostDetail.inkLight
             : widget.homeSuggestion || widget.exploreSuggestion
             ? AppPalette.navy
             : AppFollowButton.lightFill;
-        ink = dark
+        ink = widget.photoViewer
+            ? AppColors.onPhotoBackground
+            : dark
             ? AppFollowButton.darkFillText
             : AppFollowButton.lightFillText;
       case FollowPillStyle.danger:
@@ -124,12 +136,12 @@ class _FollowPillState extends State<FollowPill> {
                   !dark
               ? AppPalette.white
               : Colors.transparent;
-          ink = widget.onDark
+          ink = onDark
               ? AppPalette.pearl
               : widget.articleReader && !dark
               ? AppPostDetail.inkLight
               : theme.colorScheme.onSurface;
-          border = widget.expanded && widget.onDark
+          border = widget.expanded && onDark
               ? AppProfileLayout.onDarkOutline
               : dark
               ? AppFollowButton.darkBorder
@@ -204,7 +216,7 @@ class _FollowPillState extends State<FollowPill> {
               ? null
               : Border.all(
                   color: border,
-                  width: widget.expanded && widget.onDark
+                  width: widget.expanded && onDark
                       ? 1.5
                       : AppFollowButton.borderWidth,
                 ),

@@ -3,7 +3,8 @@ part of 'reply_composer_screen.dart';
 // The phone reply page (screen 42): a 60 dp header with the Reply pill, the
 // post being answered joined to the viewer's avatar by a rail, a borderless
 // field with an inline photo preview, a toolbar under a hairline (photo, GIF,
-// the counter) and a "Discard reply?" bottom sheet. Phone only (< 600 dp);
+// emoji, the counter), the emoji panel in place of the keyboard and a
+// "Discard reply?" bottom sheet. Phone only (< 600 dp);
 // the tablet and desktop dialogs keep the editor in `reply_composer_screen`.
 
 /// Whether the reply composer draws the phone page: full screen under 600 dp.
@@ -94,19 +95,26 @@ class _ReplyDiscardSheet extends StatelessWidget {
   }
 }
 
-/// The phone page: header, scrolling body and toolbar.
+/// The phone page: header, scrolling body, toolbar and, while [emojiOpen],
+/// the emoji panel under the toolbar in place of the keyboard.
 class _ReplyPhonePage extends StatelessWidget {
   const _ReplyPhonePage({
     required this.parent,
     required this.state,
     required this.text,
     required this.fieldKey,
+    required this.focus,
     required this.blocked,
     required this.repliesOn,
     required this.tools,
+    this.keyboardContent,
+    required this.emojiOpen,
     required this.onClose,
     required this.onSend,
     required this.onChanged,
+    required this.onFieldTap,
+    required this.onToggleEmoji,
+    required this.onEmoji,
   });
 
   final pb.PostView parent;
@@ -116,15 +124,27 @@ class _ReplyPhonePage extends StatelessWidget {
   final bool blocked;
   final bool repliesOn;
   final bool tools;
+
+  /// What the keyboard may insert (Gboard's GIFs, stickers); null takes
+  /// none.
+  final ContentInsertionConfiguration? keyboardContent;
   final VoidCallback? onClose;
   final VoidCallback? onSend;
   final ValueChanged<String> onChanged;
+  final FocusNode focus;
+
+  /// The emoji panel shows (the field gave up focus, so no keyboard).
+  final bool emojiOpen;
+  final VoidCallback onFieldTap;
+  final VoidCallback onToggleEmoji;
+  final ValueChanged<String> onEmoji;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final viewer = viewerAuthorSnapshot(
       context.read<OnboardingBloc>().state.profile,
     );
@@ -168,7 +188,10 @@ class _ReplyPhonePage extends StatelessWidget {
                           TextField(
                             key: fieldKey,
                             controller: text,
-                            autofocus: !blocked,
+                            focusNode: focus,
+                            // Opened on the emoji panel: no keyboard over it.
+                            autofocus: !blocked && !emojiOpen,
+                            onTap: onFieldTap,
                             enabled: !blocked && !state.isSubmitting,
                             minLines: 5,
                             maxLines: null,
@@ -203,6 +226,7 @@ class _ReplyPhonePage extends StatelessWidget {
                               disabledBorder: InputBorder.none,
                             ),
                             onChanged: onChanged,
+                            contentInsertionConfiguration: keyboardContent,
                           ),
                           if (tools)
                             const Padding(
@@ -234,9 +258,41 @@ class _ReplyPhonePage extends StatelessWidget {
           tools: tools && !blocked
               ? _ReplyTools(submitting: state.isSubmitting, phone: true)
               : null,
+          emoji: blocked
+              ? null
+              : IconButton(
+                  tooltip: emojiOpen ? 'Show keyboard' : 'Add emoji',
+                  isSelected: emojiOpen,
+                  onPressed: state.isSubmitting ? null : onToggleEmoji,
+                  icon: Icon(
+                    emojiOpen
+                        ? Icons.keyboard_outlined
+                        : Icons.emoji_emotions_outlined,
+                  ),
+                ),
           problem: state.draft.problem,
           draft: state.draft,
         ),
+        if (emojiOpen && !blocked)
+          SizedBox(
+            key: const ValueKey('reply-emoji-panel'),
+            height: EmojiPanel.defaultHeight,
+            // Taps on the panel are not taps outside the field.
+            child: TextFieldTapRegion(
+              child: EmojiPanel(
+                onSelected: onEmoji,
+                colors: EmojiPanelColors(
+                  background: light
+                      ? AppPalette.pearl
+                      : theme.colorScheme.surface,
+                  accent: accent,
+                  icon: theme.colorScheme.onSurfaceVariant,
+                  skinTone: theme.colorScheme.surfaceContainerHigh,
+                  skinToneIndicator: theme.colorScheme.outline,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -331,6 +387,12 @@ class _ReplyTargetPost extends StatelessWidget {
     final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final post = parent.post;
     final author = post.author;
+    // An article post's cover is its media and its title often its text:
+    // the article card shows both (as PostCard does), so neither repeats.
+    final article = post.hasArticle() ? post.article : null;
+    final text = article != null && post.text.trim() == article.title.trim()
+        ? ''
+        : post.text;
     final name = author.displayName.isEmpty
         ? '@${author.handle}'
         : author.displayName;
@@ -349,140 +411,158 @@ class _ReplyTargetPost extends StatelessWidget {
     ].join();
     final base = AppTextStyles.dzBody(theme)
         .copyWith(fontSize: AppReplyPage.metaSize, letterSpacing: 0);
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: AppThread.avatar,
-            child: Column(
-              children: [
-                AppAvatar(
-                  url: author.avatarUrl,
-                  radius: AppThread.avatar / 2,
-                  name: author.displayName,
-                ),
-                Expanded(
-                  child: Container(
-                    key: const ValueKey('reply-rail'),
-                    width: AppThread.railWidth,
-                    margin: const EdgeInsets.symmetric(
-                      vertical: AppThread.railGap,
-                    ),
-                    color: light
-                        ? AppReplyPage.rail
-                        : theme.colorScheme.outline,
-                  ),
-                ),
-              ],
-            ),
+    // The rail is laid out against the row's height by the Stack (not an
+    // IntrinsicHeight: the media preview below cannot report intrinsic sizes).
+    return Stack(
+      children: [
+        PositionedDirectional(
+          start: (AppThread.avatar - AppThread.railWidth) / 2,
+          top: AppThread.avatar + AppThread.railGap,
+          bottom: AppThread.railGap,
+          width: AppThread.railWidth,
+          child: ColoredBox(
+            key: const ValueKey('reply-rail'),
+            color: light ? AppReplyPage.rail : theme.colorScheme.outline,
           ),
-          const SizedBox(width: AppReplyPage.columnGap),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppReplyPage.bodyTop),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The name and the handle and time share the width
-                  // (PostCard's author line): each ellipsizes within its
-                  // half, and the tick after the name always stays.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: base.copyWith(
-                            color: ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (verified != null) ...[
-                        const SizedBox(width: AppSpacing.xs),
-                        VerifiedBadge(kind: verified),
-                      ],
-                      if (meta.isNotEmpty)
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppAvatar(
+              url: author.avatarUrl,
+              radius: AppThread.avatar / 2,
+              name: author.displayName,
+            ),
+            const SizedBox(width: AppReplyPage.columnGap),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppReplyPage.bodyTop),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The name and the handle and time share the width
+                    // (PostCard's author line): each ellipsizes within its
+                    // half, and the tick after the name always stays.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
                         Flexible(
                           child: Text(
-                            meta,
+                            name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: base.copyWith(color: muted),
+                            style: base.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        for (final span in parsePostText(
-                          post.text,
-                          post.mentions,
-                        ))
-                          TextSpan(
-                            text: span.text,
-                            style: span.kind == PostSpanKind.plain
-                                ? null
-                                : TextStyle(
-                                    color: accent,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                        if (verified != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          VerifiedBadge(kind: verified),
+                        ],
+                        if (meta.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: base.copyWith(color: muted),
+                            ),
                           ),
                       ],
                     ),
-                    maxLines: AppReplyPage.targetMaxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: base.copyWith(
-                      height: AppReplyPage.targetLine / AppReplyPage.metaSize,
-                      color: light ? AppReplyPage.targetInk : ink,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text.rich(
-                    TextSpan(
-                      text: 'Replying to ',
-                      children: [
+                    // A media-only post leaves no empty line above its media.
+                    if (text.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text.rich(
                         TextSpan(
-                          text: '@${author.handle}',
-                          style: TextStyle(
-                            color: accent,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          children: [
+                            for (final span in parsePostText(
+                              text,
+                              post.mentions,
+                            ))
+                              TextSpan(
+                                text: span.text,
+                                style: span.kind == PostSpanKind.plain
+                                    ? null
+                                    : TextStyle(
+                                        color: accent,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                              ),
+                          ],
                         ),
-                      ],
+                        maxLines: AppReplyPage.targetMaxLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: base.copyWith(
+                          height:
+                              AppReplyPage.targetLine / AppReplyPage.metaSize,
+                          color: light ? AppReplyPage.targetInk : ink,
+                        ),
+                      ),
+                    ],
+                    if (article != null)
+                      Padding(
+                        key: const ValueKey('reply-target-article'),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: ArticlePreviewCard(
+                          article: article,
+                          openOnTap: false,
+                        ),
+                      )
+                    else if (post.media.isNotEmpty)
+                      Padding(
+                        key: const ValueKey('reply-target-media'),
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: PostMediaPreview(media: post.media),
+                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text.rich(
+                      TextSpan(
+                        text: 'Replying to ',
+                        children: [
+                          TextSpan(
+                            text: '@${author.handle}',
+                            style: TextStyle(
+                              color: accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: base.copyWith(
+                        fontSize: AppReplyPage.replyingToSize,
+                        color: muted,
+                      ),
                     ),
-                    style: base.copyWith(
-                      fontSize: AppReplyPage.replyingToSize,
-                      color: muted,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// Under a hairline: photo and GIF (teal, 44 dp targets), the draft problem
-/// and the counter at the end.
+/// Under a hairline: photo, GIF and emoji (teal, 44 dp targets), the draft
+/// problem and the counter at the end.
 class _ReplyPhoneToolbar extends StatelessWidget {
   const _ReplyPhoneToolbar({
     super.key,
     required this.problem,
     required this.draft,
     this.tools,
+    this.emoji,
   });
 
   final Widget? tools;
+
+  /// The emoji panel's toggle, after [tools].
+  final Widget? emoji;
   final PostDraftProblem? problem;
   final PostDraft draft;
 
@@ -507,7 +587,7 @@ class _ReplyPhoneToolbar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppReplyPage.toolTarget),
           child: Row(
             children: [
-              if (tools case final tools?)
+              if (tools != null || emoji != null)
                 IconButtonTheme(
                   data: IconButtonThemeData(
                     style: IconButton.styleFrom(
@@ -517,7 +597,10 @@ class _ReplyPhoneToolbar extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
-                  child: tools,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [?tools, ?emoji],
+                  ),
                 ),
               if (problem == PostDraftProblem.tooManyLines ||
                   problem == PostDraftProblem.forbiddenCharacter ||

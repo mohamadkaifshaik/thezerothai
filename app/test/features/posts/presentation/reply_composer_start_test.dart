@@ -12,6 +12,10 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_start.dart';
 import 'package:dzeroth/features/posts/presentation/reply_composer_screen.dart';
+import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/emoji_panel.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart'
+    show EmojiPicker;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPermission;
@@ -29,8 +33,8 @@ class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 /// The reply composer opened by the photo viewer's "Post your reply" bar
-/// (`?start=`): the field focused for text and emoji, a picker started for
-/// photo and GIF.
+/// (`?start=`): the field focused for text, the emoji panel for emoji, a
+/// picker started for photo and GIF.
 void main() {
   setUpAll(registerMediaFallbacks);
 
@@ -74,9 +78,10 @@ void main() {
     WidgetTester tester,
     ReplyStart start, {
     Set<String> features = const {'posts', 'replies', 'media'},
+    Size size = const Size(390, 844),
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     final onboarding = _Onboarding();
     whenListen(
@@ -115,18 +120,85 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  testWidgets('text and emoji just focus the field (no picker)', (
+  testWidgets('text just focuses the field (no picker, no emoji panel)', (
     tester,
   ) async {
-    for (final start in [ReplyStart.text, ReplyStart.emoji]) {
-      await open(tester, start);
+    await open(tester, ReplyStart.text);
+    expect(picker.calls, 0);
+    expect(find.byTooltip('Remove photo 1'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).autofocus, isTrue);
+    expect(find.byType(EmojiPanel), findsNothing);
+  });
+
+  group('emoji', () {
+    testWidgets('opens on the emoji panel, with no keyboard over it', (
+      tester,
+    ) async {
+      await open(tester, ReplyStart.emoji);
       expect(picker.calls, 0);
-      expect(find.byTooltip('Remove photo 1'), findsNothing);
+      expect(find.byType(EmojiPanel), findsOneWidget);
+      expect(find.byType(EmojiPicker), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byType(TextField)).autofocus,
-        isTrue,
+        isFalse,
       );
-    }
+      expect(find.byTooltip('Show keyboard'), findsOneWidget);
+    });
+
+    testWidgets('a picked emoji goes in the field and can be sent', (
+      tester,
+    ) async {
+      await open(tester, ReplyStart.emoji);
+      tester.widget<EmojiPanel>(find.byType(EmojiPanel)).onSelected('😀');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '😀',
+      );
+      // The draft has text: Reply is on.
+      final reply = find.widgetWithText(AppPillButton, 'Reply');
+      expect(tester.widget<AppPillButton>(reply).onPressed, isNotNull);
+    });
+
+    testWidgets('the toolbar button and a tap on the field swap the panel '
+        'and the keyboard', (tester) async {
+      await open(tester, ReplyStart.text);
+      await tester.tap(find.byTooltip('Add emoji'));
+      await tester.pump();
+      expect(find.byType(EmojiPanel), findsOneWidget);
+      await tester.tap(find.byTooltip('Show keyboard'));
+      await tester.pump();
+      expect(find.byType(EmojiPanel), findsNothing);
+
+      await tester.tap(find.byTooltip('Add emoji'));
+      await tester.pump();
+      expect(find.byType(EmojiPanel), findsOneWidget);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(find.byType(EmojiPanel), findsNothing);
+    });
+
+    testWidgets('back closes the panel before the screen', (tester) async {
+      await open(tester, ReplyStart.emoji);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      await navigator.maybePop();
+      await tester.pump();
+      expect(find.byType(EmojiPanel), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('a blocked reply has no emoji button and no panel', (
+      tester,
+    ) async {
+      when(() => posts.getPost(any())).thenAnswer(
+        (_) async => postView(
+          1,
+        )..viewerReplyPermission = ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED,
+      );
+      await open(tester, ReplyStart.emoji);
+      expect(find.byTooltip('Add emoji'), findsNothing);
+      expect(find.byType(EmojiPanel), findsNothing);
+    });
   });
 
   testWidgets('photo starts the picker and shows the chosen photo', (
@@ -252,6 +324,68 @@ void main() {
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsNothing);
       await pickPhotos(tester, picker, ['b']);
       expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
+    });
+  });
+
+  // Gboard's GIF tab, a sticker: the keyboard hands the field the content.
+  // Without a configuration Gboard says "This app does not allow images
+  // here"; New Post took them and the reply page must too.
+  group('keyboard content', () {
+    Future<void> insert(WidgetTester tester, String mimeType) async {
+      final config = tester
+          .widget<TextField>(find.byType(TextField))
+          .contentInsertionConfiguration;
+      expect(config, isNotNull);
+      config!.onContentInserted(
+        KeyboardInsertedContent(
+          mimeType: mimeType,
+          uri: 'content://keyboard/1',
+          data: imageBytes('k'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final (name, size) in [
+      ('the phone page', const Size(390, 844)),
+      ('the tablet dialog', const Size(1024, 768)),
+    ]) {
+      testWidgets('$name takes GIFs and images from the keyboard', (
+        tester,
+      ) async {
+        await open(tester, ReplyStart.text, size: size);
+        final config = tester
+            .widget<TextField>(find.byType(TextField))
+            .contentInsertionConfiguration;
+        expect(config?.allowedMimeTypes, [
+          'image/gif',
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+        ]);
+        await insert(tester, 'image/png');
+        expect(find.text('Edit image'), findsNothing);
+        expect(find.bySemanticsLabel('Photo 1 of 1'), findsOneWidget);
+      });
+    }
+
+    testWidgets('a keyboard GIF with the gif flag off says why', (
+      tester,
+    ) async {
+      await open(tester, ReplyStart.text);
+      await insert(tester, 'image/gif');
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.byType(AttachmentTile), findsNothing);
+    });
+
+    testWidgets('a text-only reply (media off) takes none', (tester) async {
+      await open(tester, ReplyStart.text, features: const {'posts', 'replies'});
+      expect(
+        tester
+            .widget<TextField>(find.byType(TextField))
+            .contentInsertionConfiguration,
+        isNull,
+      );
     });
   });
 }

@@ -3,8 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
-import '../../../core/router/app_router.dart';
-import '../../../core/router/compose_gate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/home_retap_signal.dart';
 import '../../../core/widgets/telemetry_consent_card.dart';
@@ -27,7 +25,6 @@ import '../../timeline/data/timeline_repository.dart';
 import '../../timeline/domain/feed_key.dart';
 import '../../timeline/presentation/bloc/timeline_cubit.dart';
 import '../../timeline/presentation/timeline_feed_view.dart';
-import 'widgets/home_composer_entry.dart';
 import 'widgets/home_tabs_view.dart';
 import 'widgets/home_top_bar.dart';
 import '../../../core/session/user_ids.dart';
@@ -52,8 +49,6 @@ class HomeScreen extends StatelessWidget {
     final viewerUserId = context.select(
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
-    // The same rule as the shell's "New post" button.
-    final canCompose = canComposeAt(context, AppRouter.homePath);
     final tabbed =
         isFeatureEnabled(context, kFeatureLists) &&
         isFeatureEnabled(context, kFeatureUiShell);
@@ -61,7 +56,6 @@ class HomeScreen extends StatelessWidget {
       return Scaffold(
         body: _FollowingFeed(
           viewerUserId: viewerUserId,
-          canCompose: canCompose,
           // One tab: custom list tabs arrive with the Lists wave.
           tabBar: AppTabBar(
             autoWidth: true,
@@ -85,7 +79,6 @@ class HomeScreen extends StatelessWidget {
         body: HomeTabsView(
           following: (context, tabBar, active) => _FollowingFeed(
             viewerUserId: viewerUserId,
-            canCompose: canCompose,
             tabBar: tabBar,
             active: active,
             showPinnedControl: true,
@@ -97,13 +90,12 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// The Following tab: the chronological home feed with the opt-in card,
-/// "Who to follow" and the composer entry above it. [tabBar] is the tab row
+/// The Following tab: the chronological home feed with the opt-in card and
+/// "Who to follow" above it. [tabBar] is the tab row
 /// of its header; [active] is false while another Home tab is shown.
 class _FollowingFeed extends StatelessWidget {
   const _FollowingFeed({
     required this.viewerUserId,
-    required this.canCompose,
     required this.tabBar,
     required this.active,
     this.showPinnedControl = false,
@@ -115,7 +107,6 @@ class _FollowingFeed extends StatelessWidget {
   final bool includeTopBar;
 
   final String? viewerUserId;
-  final bool canCompose;
   final Widget tabBar;
   final bool active;
 
@@ -195,11 +186,8 @@ class _FollowingFeed extends StatelessWidget {
                 pinned: showPinnedControl,
                 tabBar: tabBar,
               ),
-            // The entry row first, as in the designs; the cards follow it.
-            if (canCompose)
-              SliverToBoxAdapter(
-                child: HomeComposerEntry(referenceStyle: referenceStyle),
-              ),
+            // No "What's your plan?" entry row (removed at the owner's
+            // request, 2026-12-05): posting is the pencil button.
             // One opt-in card above the feed; hidden unless the
             // notifications flag is on and push can be offered.
             const SliverToBoxAdapter(

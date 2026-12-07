@@ -193,7 +193,7 @@ void main() {
   });
 
   testWidgets(
-    'phone uses equal pills and scrolls compact rows beneath the hero',
+    'phone uses equal pills and the hero scrolls away with the rows',
     (tester) async {
       when(() => lists.header('77')).thenReturn(_header(ownerId: 'viewer'));
       when(() => timeline.refresh(feed)).thenAnswer(
@@ -215,7 +215,8 @@ void main() {
       final edit = tester.getRect(
         find.widgetWithText(OutlinedButton, 'Edit List'),
       );
-      expect(pin.size, const Size(174, 44));
+      // Drawn 44 dp tall, in a 48 dp target.
+      expect(pin.size, const Size(174, 48));
       expect(edit.size, pin.size);
       expect(edit.left - pin.right, 10);
 
@@ -234,9 +235,10 @@ void main() {
         findsNothing,
       );
 
+      // The navy hero scrolls with the feed, as the Community page's does.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
       await tester.pumpAndSettle();
-      expect(tester.getRect(hero), heroRect);
+      expect(hero.hitTestable(), findsNothing);
       expect(first.hitTestable(), findsNothing);
     },
   );

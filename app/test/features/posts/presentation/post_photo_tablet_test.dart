@@ -14,6 +14,7 @@ import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_detail_screen.dart';
 import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
+import 'package:dzeroth/features/posts/presentation/widgets/photo_thumb_strip.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -133,9 +134,17 @@ void main() {
         tester,
       ) async {
         await open(tester, width: width, height: height);
-        expect(find.text(width < 600 ? '1 of 2' : '1 / 2'), findsOneWidget);
+        if (width < 600) {
+          // The phone (X): no counter or arrows; the thumbnail strip and
+          // swiping turn the page.
+          expect(find.text('1 of 2'), findsNothing);
+          expect(find.byTooltip('Next image'), findsNothing);
+          expect(find.byType(PhotoThumbStrip), findsOneWidget);
+        } else {
+          expect(find.text('1 / 2'), findsOneWidget);
+          expect(find.byTooltip('Next image'), findsOneWidget);
+        }
         expect(find.byTooltip('Close media'), findsOneWidget);
-        expect(find.byTooltip('Next image'), findsOneWidget);
         final caption = find.textContaining('Two photos of the harbour.');
         // With the pane the post itself is beside the photo, once.
         expect(caption, findsOneWidget);
