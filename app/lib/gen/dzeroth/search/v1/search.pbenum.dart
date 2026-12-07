@@ -48,5 +48,41 @@ class SearchTab extends $pb.ProtobufEnum {
   const SearchTab._(super.value, super.name);
 }
 
+/// Which source supplied an ExploreFeedItem. A new source is an additive value.
+class ExploreFeedSource extends $pb.ProtobufEnum {
+  /// Never sent by the server; a client treats it as VIRAL.
+  static const ExploreFeedSource EXPLORE_FEED_SOURCE_UNSPECIFIED =
+      ExploreFeedSource._(
+          0, _omitEnumNames ? '' : 'EXPLORE_FEED_SOURCE_UNSPECIFIED');
+
+  /// An account the caller follows, newest first.
+  static const ExploreFeedSource EXPLORE_FEED_SOURCE_FOLLOWING =
+      ExploreFeedSource._(
+          1, _omitEnumNames ? '' : 'EXPLORE_FEED_SOURCE_FOLLOWING');
+
+  /// Ranked by engagement over the recent media window.
+  static const ExploreFeedSource EXPLORE_FEED_SOURCE_VIRAL =
+      ExploreFeedSource._(2, _omitEnumNames ? '' : 'EXPLORE_FEED_SOURCE_VIRAL');
+
+  /// Matches the authors and hashtags of the caller's recent likes and bookmarks.
+  static const ExploreFeedSource EXPLORE_FEED_SOURCE_RECOMMENDED =
+      ExploreFeedSource._(
+          3, _omitEnumNames ? '' : 'EXPLORE_FEED_SOURCE_RECOMMENDED');
+
+  static const $core.List<ExploreFeedSource> values = <ExploreFeedSource>[
+    EXPLORE_FEED_SOURCE_UNSPECIFIED,
+    EXPLORE_FEED_SOURCE_FOLLOWING,
+    EXPLORE_FEED_SOURCE_VIRAL,
+    EXPLORE_FEED_SOURCE_RECOMMENDED,
+  ];
+
+  static final $core.List<ExploreFeedSource?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ExploreFeedSource? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExploreFeedSource._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

@@ -35,6 +35,10 @@ abstract class SearchServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $6.ExploreMediaRequest request);
   $async.Future<$6.ExplorePostsResponse> explorePosts(
       $pb.ServerContext ctx, $6.ExplorePostsRequest request);
+  $async.Future<$6.ExploreFeedResponse> exploreFeed(
+      $pb.ServerContext ctx, $6.ExploreFeedRequest request);
+  $async.Future<$6.MarkNotInterestedResponse> markNotInterested(
+      $pb.ServerContext ctx, $6.MarkNotInterestedRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -52,6 +56,10 @@ abstract class SearchServiceBase extends $pb.GeneratedService {
         return $6.ExploreMediaRequest();
       case 'ExplorePosts':
         return $6.ExplorePostsRequest();
+      case 'ExploreFeed':
+        return $6.ExploreFeedRequest();
+      case 'MarkNotInterested':
+        return $6.MarkNotInterestedRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -74,6 +82,10 @@ abstract class SearchServiceBase extends $pb.GeneratedService {
         return exploreMedia(ctx, request as $6.ExploreMediaRequest);
       case 'ExplorePosts':
         return explorePosts(ctx, request as $6.ExplorePostsRequest);
+      case 'ExploreFeed':
+        return exploreFeed(ctx, request as $6.ExploreFeedRequest);
+      case 'MarkNotInterested':
+        return markNotInterested(ctx, request as $6.MarkNotInterestedRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

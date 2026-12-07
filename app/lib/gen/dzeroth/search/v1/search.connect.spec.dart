@@ -171,4 +171,50 @@ abstract final class SearchService {
     dzerothsearchv1search.ExplorePostsResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
+  /// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
+  /// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
+  /// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by viewCount only where the
+  /// caller may see it, then post id), RECOMMENDED (posts matching the authors and hashtags of the caller's last 50 likes
+  /// and last 50 bookmarks, minus a penalty per MarkNotInterested on that author; posts the caller already liked,
+  /// bookmarked or hid are left out). A caller with no likes or bookmarks gets no RECOMMENDED items (its slots go to the
+  /// next source); it is never filled with newest posts labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+  /// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
+  /// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
+  /// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
+  /// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
+  /// next_page_token is non-empty (it is never empty while a source still has rows): keep following it until it is "".
+  /// Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+  /// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
+  /// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
+  /// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
+  /// ExplorePosts token => VALIDATION "page_token" before any lookup. next_page_token "" => end of the feed. Staleness:
+  /// the candidate window (shared by callers), the caller's likes and bookmarks and the hidden set are cached 60 s per
+  /// instance; every per-viewer filter runs per call, so counts may drift between pages. Rate limit: the SearchPosts
+  /// bucket (RATE_LIMIT_SEARCH_POSTS_PER_MIN per uid per instance). Cost: bounded reads, none that grows with followers
+  /// or with the caller's total likes. Writes nothing.
+  static const exploreFeed = connect.Spec(
+    '/$name/ExploreFeed',
+    connect.StreamType.unary,
+    dzerothsearchv1search.ExploreFeedRequest.new,
+    dzerothsearchv1search.ExploreFeedResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
+  /// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
+  /// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
+  /// hidden ids, cached 60 s per uid and refreshed at once by the caller's own write on the same instance), and the
+  /// author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes nothing but
+  /// the timestamps. The post must be viewable by the caller, else it is refused like other post writes (NOT_FOUND-style,
+  /// never revealing a blocked or protected post). Flags: "search", then "explore_feed", both before any read. Rate
+  /// limit: the default write bucket. Writes one document; touches no counter and sends no notification.
+  static const markNotInterested = connect.Spec(
+    '/$name/MarkNotInterested',
+    connect.StreamType.unary,
+    dzerothsearchv1search.MarkNotInterestedRequest.new,
+    dzerothsearchv1search.MarkNotInterestedResponse.new,
+    idempotency: connect.Idempotency.idempotent,
+  );
 }
