@@ -62,10 +62,13 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
 
   /// Hides [postId] from the grid at once, and tells the server so later
   /// feeds leave it out too. The local hide stands whether or not that call
-  /// succeeds: a failure is swallowed, never shown.
+  /// succeeds: a failure is swallowed, never shown. A post already hidden
+  /// sends nothing.
   void hide(String postId) {
-    if (_hidden.add(postId)) reemit();
-    unawaited(_markNotInterested(postId));
+    if (_hidden.add(postId)) {
+      reemit();
+      unawaited(_markNotInterested(postId));
+    }
   }
 
   Future<void> _markNotInterested(String postId) async {

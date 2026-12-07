@@ -150,6 +150,22 @@ void main() {
       },
     );
 
+    test('hiding the same post twice sends one markNotInterested', () async {
+      final repo = FakeExploreFeedRepository(
+        pages: {
+          null: _page([_item(_photo('p1')), _item(_photo('p2'))], null),
+        },
+      );
+      final cubit = ExploreFeedCubit(repository: repo);
+      await cubit.start();
+      cubit.hide('p1');
+      cubit.hide('p1');
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.notInterested, ['p1']);
+      expect(_ids(cubit.state), ['p2']);
+      await cubit.close();
+    });
+
     test('a hidden post stays hidden after refresh and loadMore', () async {
       final repo = FakeExploreFeedRepository(
         pages: {
