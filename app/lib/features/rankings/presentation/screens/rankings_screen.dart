@@ -16,7 +16,6 @@ import '../../domain/ranking_models.dart';
 import '../bloc/rankings_cubit.dart';
 import '../bloc/rankings_state.dart';
 import '../widgets/creator_breakdown_panel.dart';
-import '../widgets/podium_section.dart';
 import '../widgets/rank_row_card.dart';
 import '../widgets/rankings_header.dart';
 import '../widgets/your_rank_bar.dart';
@@ -257,16 +256,14 @@ class _RankingsScreenState extends State<RankingsScreen> {
         final mainColumn = Column(
           children: [
             RankingsHeader(
-              regionLabel: regionLabel,
               scope: state.scope,
-              window: state.window,
               category: state.category,
+              viewerName: profile.name,
+              viewerAvatarUrl: profile.avatar,
               onScopeChanged: cubit.setScope,
-              onWindowChanged: cubit.setWindow,
               onCategoryChanged: cubit.setCategory,
-              onChangeRegion: () => _openOptInSheet(context, viewer),
-            ),
-            Expanded(
+              onFilter: () => _openOptInSheet(context, viewer),
+            ),            Expanded(
               child: RefreshIndicator(
                 onRefresh: () => cubit.load(forceRefresh: true),
                 child: _buildBody(context, state, entries, selected?.userId),
@@ -393,47 +390,46 @@ class _RankingsScreenState extends State<RankingsScreen> {
       );
     }
 
-    final top3 = entries.take(3).toList();
-    final rest = entries.skip(3).toList();
-
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(
-          child: PodiumSection(
-            entries: top3,
-            selectedUserId: selectedUserId,
-            onSelect: (e) => _onSelectCreator(context, e, state),
-          ),
-        ),
-        if (rest.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child: Text(
-                'RANKS #4 – #10',
-                style: AppTextStyles.dzSectionCaps(theme),
-              ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Top 10',
+                    style: AppTextStyles.dzScreenTitle(
+                      theme,
+                    ).copyWith(fontSize: 26, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                RankingWindowDropdown(
+                  window: state.window,
+                  onChanged: context.read<RankingsCubit>().setWindow,
+                ),
+              ],
             ),
           ),
-          SliverList.builder(
-            itemCount: rest.length,
-            itemBuilder: (context, index) {
-              final entry = rest[index];
-              return RankRowCard(
-                entry: entry,
-                selected: entry.userId == selectedUserId,
-                onTap: () => _onSelectCreator(context, entry, state),
-              );
-            },
-          ),
-        ],
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        ),
+        SliverList.builder(
+          itemCount: entries.length,
+          itemBuilder: (context, index) {
+            final entry = entries[index];
+            return RankRowCard(
+              entry: entry,
+              selected: entry.userId == selectedUserId,
+              onTap: () => _onSelectCreator(context, entry, state),
+            );
+          },
+        ),        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         const ShellBottomInsetSliver(),
       ],
     );

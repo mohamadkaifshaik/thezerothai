@@ -26,7 +26,6 @@ class RankRowCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final colors = context.appColors;
-    final isDark = theme.brightness == Brightness.dark;
     final ptsLabel = '${_ptsFmt.format(entry.totalPoints)} pts';
 
     final (trendIcon, trendColor) = switch (entry.trend) {
@@ -39,40 +38,27 @@ class RankRowCard extends StatelessWidget {
       button: true,
       label:
           'Rank ${entry.rank}, ${entry.displayName}, @${entry.handle}, $ptsLabel',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
-        ),
-        child: Material(
-          color: Colors.transparent,
+      child: Material(
+          color: selected
+              ? colors.selectedIndicator.withValues(alpha: 0.08)
+              : Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.tile),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
+              constraints: const BoxConstraints(minHeight: 72),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.smd,
               ),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(AppRadius.tile),
-                border: Border.all(
-                  color: selected ? colors.selectedIndicator : colors.hairline,
-                  width: selected ? 1.5 : 1,
-                ),
-                boxShadow: isDark ? null : AppShadows.softRaised,
-              ),
               child: Row(
                 children: [
                   SizedBox(
-                    width: 34,
+                    width: 44,
                     child: Text(
-                      '#${entry.rank}',
+                      '${entry.rank}',
                       style: AppTextStyles.dzCount(theme).copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 19,
                         color: cs.onSurface,
                       ),
                     ),
@@ -80,7 +66,7 @@ class RankRowCard extends StatelessWidget {
                   AppAvatar(
                     url: entry.avatarUrl,
                     name: entry.displayName,
-                    radius: AppAvatarSize.row.diameter / 2,
+                    radius: 25,
                   ),
                   const SizedBox(width: AppSpacing.smd),
                   Expanded(
@@ -90,7 +76,9 @@ class RankRowCard extends StatelessWidget {
                       children: [
                         Text(
                           entry.displayName,
-                          style: AppTextStyles.dzRowTitleS(theme),
+                          style: AppTextStyles.dzRowTitleS(
+                            theme,
+                          ).copyWith(fontSize: 17, fontWeight: FontWeight.w700),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -110,8 +98,8 @@ class RankRowCard extends StatelessWidget {
                   Text(
                     ptsLabel,
                     style: AppTextStyles.dzCount(theme).copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                      fontSize: 16,
                       color: cs.onSurface,
                     ),
                   ),
@@ -120,7 +108,6 @@ class RankRowCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
