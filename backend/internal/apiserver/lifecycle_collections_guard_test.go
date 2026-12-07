@@ -36,6 +36,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
@@ -239,6 +240,13 @@ var lifecycleCollections = []collectionRow{
 	// user's uid. The `keys` step erases them as its second phase, after the last device, orphan marks included; the `keys`
 	// section exports them as removed_devices.
 	{Name: "keyDeviceRemovals", Sub: true, Disposition: erasedByStep, Step: "keys", Section: "keys", Owner: "keys", Cite: "erasure and export follow the ADR-0011 Q1 pattern; removal-server design 2026-11-23, 2.1 (owner-approved 2026-11-23: 90-day mark, right-to-delete as the keys step's phase 2), ADR pending"},
+	// Explore "Not interested" (Explore feed RPC, Task 5). users/{uid}/exploreHidden/{postId} {authorId, createdAt, expireAt (TTL,
+	// createdAt + 90 days)}: the user's private hide signal; authorId is a pseudonymous uid of the hidden post's author. Deleting
+	// users/{uid} does not remove it. The `explore_hidden` step (search.HiddenEraser, BeforeIdentity, appended last after keys)
+	// deletes every document in batches of 400 (the TTL is only the backstop, too late to count as erasure), and the
+	// `explore_hidden` section exports post id, author id and time newest first, as bookmarks does. The documents are the
+	// owner's own data, so no residue allowlist entry exists.
+	{Name: "exploreHidden", Sub: true, Disposition: erasedByStep, Step: "explore_hidden", Section: "explore_hidden", Owner: "search", Cite: "erasure and export follow the ADR-0011 Q1 pattern (as bookmarks, ADR-0023 D6, D8); Explore feed RPC design 2026-12-07 (Not interested), ADR pending"},
 }
 
 // gcsPrefixRow is one GCS object namespace.
@@ -462,6 +470,9 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 		t.Fatal(err)
 	}
 	if err := registerKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
 		t.Fatal(err)
 	}
 	return l.StepNames(), l.ExportSectionNames()

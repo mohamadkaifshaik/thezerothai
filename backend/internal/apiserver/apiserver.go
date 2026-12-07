@@ -899,6 +899,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := registerKeysLifecycle(lifecycle, keysRepo); err != nil {
 		return nil, nil, fmt.Errorf("keys lifecycle registry: %w", err)
 	}
+	// Explore "Not interested" records (users/{uid}/exploreHidden): the erase step and export section are registered whether
+	// or not FEATURE_EXPLORE_FEED is on, appended after keys (step names are persisted in running deletion jobs).
+	if err := registerExploreHiddenLifecycle(lifecycle, search.NewHiddenLifecycleStore(fsClient)); err != nil {
+		return nil, nil, fmt.Errorf("explore_hidden lifecycle registry: %w", err)
+	}
 	// The KeyService (built after messaging: GetKeyDevices and ClaimKeyPackages ask the messaging send rules through
 	// messaging.Permission). All six routes are mounted behind FEATURE_E2EE_DM (default off), so the interceptor chain
 	// covers them; the handler runs the flag class per RPC.
