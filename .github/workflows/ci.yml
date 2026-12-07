@@ -560,7 +560,7 @@ jobs:
           check-latest: true
           cache-dependency-path: backend/go.sum
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
 
@@ -697,7 +697,7 @@ jobs:
           version: ${{ env.FLUTTER_VERSION }}
           sha: ab2912035e160d9cad6306df307576da6128ebdb
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
 
