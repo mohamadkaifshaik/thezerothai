@@ -1,0 +1,130 @@
+package search
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"cloud.google.com/go/firestore"
+	"connectrpc.com/connect"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+)
+
+const (
+	// hiddenCollection is the subcollection users/{uid}/exploreHidden, one doc per hidden post (doc id = post id).
+	hiddenCollection = "exploreHidden"
+	// hiddenRetention is how long a Not-interested record lives (TTL field expireAt).
+	hiddenRetention = 90 * 24 * time.Hour
+	// hiddenReadLimit is how many of the newest records feed the ranking.
+	hiddenReadLimit = 500
+	// hiddenTTL is the per-uid instance cache of the hidden set.
+	hiddenTTL = 60 * time.Second
+	// hiddenCacheEntries is the per-instance capacity of that cache.
+	hiddenCacheEntries = 10_000
+)
+
+// HiddenStore is the Not-interested record store (users/{uid}/exploreHidden/{postID}).
+type HiddenStore interface {
+	// Add records h; repeating it for the same post is a no-op that keeps the first CreatedAt.
+	Add(ctx context.Context, uid string, h HiddenPost) error
+	// Newest returns at most n records, newest CreatedAt first.
+	Newest(ctx context.Context, uid string, n int) ([]HiddenPost, error)
+}
+
+type firestoreHidden struct{ fs *firestore.Client }
+
+// NewFirestoreHiddenStore returns the Firestore HiddenStore. Newest orders by the automatic single-field index on createdAt.
+func NewFirestoreHiddenStore(c *firestore.Client) HiddenStore { return &firestoreHidden{fs: c} }
+
+func (s *firestoreHidden) col(uid string) *firestore.CollectionRef {
+	return s.fs.Collection("users").Doc(uid).Collection(hiddenCollection)
+}
+
+func (s *firestoreHidden) Add(ctx context.Context, uid string, h HiddenPost) error {
+	created := h.CreatedAt.UTC()
+	_, err := s.col(uid).Doc(h.PostID).Create(ctx, map[string]any{
+		"authorId":  h.AuthorID,
+		"createdAt": created,
+		"expireAt":  created.Add(hiddenRetention),
+	})
+	if err != nil && status.Code(err) != codes.AlreadyExists { // the first record wins
+		return fmt.Errorf("search: add hidden post: %w", err)
+	}
+	return nil
+}
+
+func (s *firestoreHidden) Newest(ctx context.Context, uid string, n int) ([]HiddenPost, error) {
+	snaps, err := s.col(uid).OrderBy("createdAt", firestore.Desc).Limit(n).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("search: read hidden posts: %w", err)
+	}
+	out := make([]HiddenPost, 0, len(snaps))
+	for _, d := range snaps {
+		var rec struct {
+			AuthorID  string    `firestore:"authorId"`
+			CreatedAt time.Time `firestore:"createdAt"`
+		}
+		if err := d.DataTo(&rec); err != nil {
+			return nil, fmt.Errorf("search: decode hidden post: %w", err)
+		}
+		out = append(out, HiddenPost{PostID: d.Ref.ID, AuthorID: rec.AuthorID, CreatedAt: rec.CreatedAt})
+	}
+	return out, nil
+}
+
+// markNotInterested records that uid is not interested in postID. The post must be one uid may see (the filter SearchPosts
+// applies); otherwise the same NOT_FOUND GetPost gives, so a caller cannot probe hidden posts. The write is idempotent and
+// drops uid's cached hidden set so the next Explore read sees it.
+func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string) error {
+	if r.hidden == nil {
+		return apierr.New(connect.CodeUnimplemented, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "not interested is not available")
+	}
+	got, err := r.d.Posts.GetMany(ctx, []string{postID})
+	if err != nil {
+		return logger.RedactErr(fmt.Errorf("search: read post: %w", err), uid)
+	}
+	p := got[postID]
+	if p == nil {
+		return postNotFound()
+	}
+	fl, err := r.filter(ctx, uid, []*posts.Post{p}, false)
+	if err != nil {
+		return err
+	}
+	if len(fl.kept) == 0 {
+		return postNotFound()
+	}
+	err = r.hidden.Add(ctx, uid, HiddenPost{PostID: p.ID, AuthorID: p.AuthorID, CreatedAt: r.d.Now()})
+	if err != nil {
+		return logger.RedactErr(err, uid)
+	}
+	r.hiddenCache.Delete(uid)
+	return nil
+}
+
+// hiddenSet is uid's newest hiddenReadLimit Not-interested records, from the 60 s instance cache or one query.
+func (r *postsRuntime) hiddenSet(ctx context.Context, uid string) ([]HiddenPost, error) {
+	if hs, ok := r.hiddenCache.Get(uid); ok {
+		return hs, nil
+	}
+	if r.hidden == nil {
+		return nil, nil
+	}
+	hs, err := r.hidden.Newest(ctx, uid, hiddenReadLimit)
+	if err != nil {
+		return nil, logger.RedactErr(err, uid)
+	}
+	r.hiddenCache.Set(uid, hs)
+	return hs, nil
+}
+
+// postNotFound is the NOT_FOUND GetPost gives for a missing, deleted or hidden post (same code, reason and text).
+func postNotFound() error {
+	return apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
+}

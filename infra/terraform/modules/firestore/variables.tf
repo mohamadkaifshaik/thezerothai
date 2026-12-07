@@ -92,6 +92,13 @@ variable "ttl_fields" {
       collection = "impressions"
       field      = "expireAt"
     }
+    # A Not-interested record (users/{uid}/exploreHidden/{postId}, Explore feed); expireAt = createdAt + 90 days.
+    # Collection-group key. The account erasure deletes them outright; the TTL bounds retention.
+    # Edited only, not applied: apply it before the explore_feed flag turns on in a project.
+    explore_hidden_expire_at = {
+      collection = "exploreHidden"
+      field      = "expireAt"
+    }
     # A creator's daily stats (users/{uid}/dailyStats/{yyyymmdd IST}, F2 Creator Studio insights); expireAt = the IST
     # day's start + 400 days. Collection-group key. The account erasure deletes them outright; the TTL bounds retention.
     # Edited only, not applied: apply it before FEATURE_CREATOR_INSIGHTS leaves off in a project.

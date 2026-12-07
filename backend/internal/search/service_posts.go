@@ -117,7 +117,8 @@ func WithPosts(d PostsDeps) Option {
 		if n <= 0 {
 			n = defaultTagEntries
 		}
-		s.pr = &postsRuntime{d: d, fc: s.flags, entries: cache.New[string, []*posts.Post](n, tagEntryTTL)}
+		s.pr = &postsRuntime{d: d, fc: s.flags, entries: cache.New[string, []*posts.Post](n, tagEntryTTL),
+			hiddenCache: cache.New[string, []HiddenPost](hiddenCacheEntries, hiddenTTL)}
 	}
 }
 
@@ -126,6 +127,9 @@ type postsRuntime struct {
 	fc      posts.FlagChecker
 	entries tagStore
 	sf      singleflight.Group
+	// hidden is the Not-interested store (nil until apiserver wires it) and hiddenCache the per-uid 60 s hidden set.
+	hidden      HiddenStore
+	hiddenCache *cache.LRU[string, []HiddenPost]
 }
 
 type tabKind int
