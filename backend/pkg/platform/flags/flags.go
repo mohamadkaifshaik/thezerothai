@@ -179,14 +179,29 @@ func (r *Registry) rawOn(uid, name string) bool {
 	return ok && !r.broken[name] && s.enabledFor(uid)
 }
 
-// GloballyOff reports whether the named flag is the kill switch: switched off for every caller, so Enabled(uid, name)
-// is false for every uid. It is true for an unknown name and for mode Off (or an invalid mode); it is false for a
-// retired flag, for On, and for Allowlist and Percent whatever the list or percentage (even an empty allowlist or
-// percent 0): those are rollouts, not the kill switch, and a caller outside the cohort may still need to read or undo
-// what they already created. It never reports true where Enabled is true for some uid. Implements the optional
-// posts.GloballyOffChecker.
+// GloballyOff reports whether the named flag is effectively off for every caller (Enabled(uid, name) is false for every
+// uid): unknown, broken by a rejected cycle/self-parent, mode Off (or invalid), or requiring any ancestor that is itself
+// globally off. It is false for a retired flag (unless an ancestor is globally off), for On, and for Allowlist and Percent
+// whatever the list or percentage (even an empty allowlist or percent 0): those are rollouts, not the kill switch, and a
+// caller outside the cohort may still need to read or undo what they already created. It never reports true where Enabled
+// is true for some uid. Implements the optional posts.GloballyOffChecker.
 func (r *Registry) GloballyOff(name string) bool {
 	if r == nil {
+		return true
+	}
+	if r.rawGloballyOff(name) {
+		return true
+	}
+	for _, a := range r.ancestors[name] {
+		if r.rawGloballyOff(a) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Registry) rawGloballyOff(name string) bool {
+	if r.broken[name] {
 		return true
 	}
 	s, ok := r.specs[name]

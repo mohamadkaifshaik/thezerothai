@@ -177,14 +177,20 @@ func (r *FirestoreRepo) Unblock(ctx context.Context, callerUID, targetUID string
 			rel = Relationship{UserID: targetUID, FollowState: followStateOf(callerDoc, targetUID), Muting: callerDoc.hasMuted(targetUID)}
 			return nil
 		}
+		_, targetExists, err := r.getGraphTxExists(ctx, tx, targetUID)
+		if err != nil {
+			return err
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Update(r.graphRef(callerUID), []firestore.Update{
 			{Path: "blocked", Value: firestore.ArrayRemove(targetUID)},
 			{Path: "updatedAt", Value: now},
 		})
-		b.Update(r.graphRef(targetUID), []firestore.Update{
-			{Path: "blockedBy", Value: firestore.ArrayRemove(callerUID)},
-		})
+		if targetExists {
+			b.Update(r.graphRef(targetUID), []firestore.Update{
+				{Path: "blockedBy", Value: firestore.ArrayRemove(callerUID)},
+			})
+		}
 		if b.Err() != nil {
 			return b.Err()
 		}

@@ -251,6 +251,16 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 		if err != nil {
 			return CreateResult{}, nil, err
 		}
+		if p.ArticlePublication != nil || p.Draft.Article != nil {
+			if claim.HasGIF() {
+				return CreateResult{}, nil, ErrMediaNotReady
+			}
+			for _, ref := range claim.Refs() {
+				if ref.ContentType == "video/mp4" || ref.ContentType == "image/gif" {
+					return CreateResult{}, nil, ErrMediaNotReady
+				}
+			}
+		}
 		if claim.HasGIF() { // The second gate, then the only-image rule; nothing is staged yet
 			if !p.GifEnabled {
 				return CreateResult{}, nil, ErrGifDisabled

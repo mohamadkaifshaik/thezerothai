@@ -801,6 +801,7 @@ class ThreadCubit extends Cubit<ThreadState> {
     if (state.status != ThreadStatus.ready) return;
     _marking = true;
     final marked = _unread;
+    var succeeded = false;
     try {
       await _repository.markConversationRead(
         idempotencyKey: _markKey ??= _uuid.v4(),
@@ -808,16 +809,16 @@ class ThreadCubit extends Cubit<ThreadState> {
       );
       _markKey = null;
       _unread = math.max(0, _unread - marked);
+      succeeded = true;
     } on AppException catch (error, stack) {
       // Not worth a banner: the count stays and the next arrival or resume
       // tries again with the same key.
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+    } finally {
       _marking = false;
-      return;
     }
-    _marking = false;
     // More arrived while the call was in flight.
-    if (!isClosed && _unread > 0) unawaited(_markReadIfNeeded());
+    if (succeeded && !isClosed && _unread > 0) unawaited(_markReadIfNeeded());
   }
 
   /// The caller blocked the peer from this screen (the graph flow ran): the

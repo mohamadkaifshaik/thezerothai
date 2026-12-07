@@ -240,3 +240,16 @@ func assertResourceExhausted(t *testing.T, err error) {
 		t.Fatalf("Code() = %v, want ResourceExhausted", cerr.Code())
 	}
 }
+
+func TestResolveClientIP_MultipleXFFHeaders(t *testing.T) {
+	h := http.Header{}
+	h.Add("X-Forwarded-For", "1.2.3.4")
+	h.Add("X-Forwarded-For", "5.6.7.8")
+	got := ratelimit.ResolveClientIP(h, 0)
+	if got.IP != "5.6.7.8" || got.Hops != 2 {
+		t.Fatalf("ResolveClientIP = %+v, want IP=5.6.7.8 Hops=2", got)
+	}
+	if hops := ratelimit.XFFHopCount(h); hops != 2 {
+		t.Fatalf("XFFHopCount = %d, want 2", hops)
+	}
+}

@@ -579,8 +579,9 @@ module "scheduler" {
   # Dev carries only trends-refresh; exercise other cron routes in dev by calling them directly.
   jobs = {
     "daily-maintenance" = {
-      schedule = "0 3 * * *"
-      path     = "/internal/cron/daily-maintenance"
+      schedule                 = "0 3 * * *"
+      path                     = "/internal/cron/daily-maintenance"
+      attempt_deadline_seconds = 60
     }
 
     # The scheduled-post publish sweep. The route answers 204, or 500 only when its due query fails
@@ -624,7 +625,7 @@ module "monitoring" {
   enable_ops_alerts       = true # R4: prod keeps uptime, 5xx and Firestore-reads alerts, plus DLQ, Scheduler and heartbeat alerts
 
   # E2EE: alert on the epoch order fallback before any prod E2EE_DM change (5a ledger).
-  enable_epoch_order_fallback_alert = true # cost-approved: <owner, date>
+  enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)
 
   # Credit-mode detectors. Stage 0 values by default (flood alert off, reads threshold 40k).
   enable_request_flood_alert    = var.enable_request_flood_alert    # ADR-0022 until:2026-12-26

@@ -20,6 +20,7 @@ flutter_rust_bridge = { version = "=2.13.0", default-features = false, features 
     "rust-async",
     "thread-pool",
 ] }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 # The bridge's `#[frb]` attribute expands to `cfg(frb_expand)`, a cfg its code generator sets.
 [lints.rust]

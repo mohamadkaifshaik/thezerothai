@@ -22,7 +22,7 @@ variable "pubsub_push_service_account_email" {
 
 variable "request_timeout_seconds" {
   type    = number
-  default = 30
+  default = 60
 }
 
 variable "jobs" {

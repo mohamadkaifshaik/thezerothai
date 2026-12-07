@@ -262,7 +262,7 @@ func (r *Refresher) run(ctx context.Context, now time.Time) (RunResult, error) {
 			res.PostsScanned++
 			read = true
 			wm = Watermark{At: p.CreatedAt, ID: p.ID}
-			if !p.Visible() || p.Kind == posts.KindRepost || protected.Has(p.AuthorID) {
+			if !p.Visible() || (p.IsReply && p.CommunityHidden) || p.Kind == posts.KindRepost || protected.Has(p.AuthorID) {
 				continue
 			}
 			for _, t := range p.Hashtags {

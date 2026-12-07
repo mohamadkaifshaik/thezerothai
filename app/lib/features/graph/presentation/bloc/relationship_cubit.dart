@@ -43,6 +43,9 @@ class RelationshipCubit extends Cubit<RelationshipState> {
     _changesSub = relationshipChangesOf(_graphRepository)?.listen((change) {
       if (isClosed || change.userId != userId || state.isUpdating) return;
       if (state.relationship == change.relationship) return;
+      _followKey.clear();
+      _blockKey.clear();
+      _muteKey.clear();
       emit(state.copyWith(relationship: change.relationship, error: null));
     });
   }
@@ -61,15 +64,15 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   // One idempotency key per user "intent" (the idempotency rule):
   // generated on the first attempt, reused on every retry of that same
   // intent (including a user tapping the button again after a failed
-  // attempt), and cleared only once the server confirms it — so a dropped
-  // response can never double the mutation.
-  String? _followKey;
-  String? _blockKey;
-  String? _muteKey;
+  // attempt), minted fresh if the intent flips, and cleared once the server
+  // confirms it — so a dropped response can never double the mutation.
+  final _followKey = _IntentKey();
+  final _blockKey = _IntentKey();
+  final _muteKey = _IntentKey();
 
   Future<void> follow() => _mutate(
-    keyOf: () => _followKey ??= _uuid.v4(),
-    onSuccess: () => _followKey = null,
+    keyOf: () => _followKey.keyFor(true, _uuid),
+    onSuccess: _followKey.clear,
     optimistic: (r) => r.updated(
       followState: targetIsPrivate
           ? graph.FollowState.FOLLOW_STATE_REQUESTED
@@ -79,8 +82,8 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> unfollow() => _mutate(
-    keyOf: () => _followKey ??= _uuid.v4(),
-    onSuccess: () => _followKey = null,
+    keyOf: () => _followKey.keyFor(false, _uuid),
+    onSuccess: _followKey.clear,
     optimistic: (r) =>
         r.updated(followState: graph.FollowState.FOLLOW_STATE_NONE),
     call: (key) =>
@@ -88,8 +91,8 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> block() => _mutate(
-    keyOf: () => _blockKey ??= _uuid.v4(),
-    onSuccess: () => _blockKey = null,
+    keyOf: () => _blockKey.keyFor(true, _uuid),
+    onSuccess: _blockKey.clear,
     optimistic: (r) => r.updated(
       blocking: true,
       followState: graph.FollowState.FOLLOW_STATE_NONE,
@@ -98,23 +101,23 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   );
 
   Future<void> unblock() => _mutate(
-    keyOf: () => _blockKey ??= _uuid.v4(),
-    onSuccess: () => _blockKey = null,
+    keyOf: () => _blockKey.keyFor(false, _uuid),
+    onSuccess: _blockKey.clear,
     optimistic: (r) => r.updated(blocking: false),
     call: (key) =>
         _graphRepository.unblock(userId: userId, idempotencyKey: key),
   );
 
   Future<void> mute() => _mutate(
-    keyOf: () => _muteKey ??= _uuid.v4(),
-    onSuccess: () => _muteKey = null,
+    keyOf: () => _muteKey.keyFor(true, _uuid),
+    onSuccess: _muteKey.clear,
     optimistic: (r) => r.updated(muting: true),
     call: (key) => _graphRepository.mute(userId: userId, idempotencyKey: key),
   );
 
   Future<void> unmute() => _mutate(
-    keyOf: () => _muteKey ??= _uuid.v4(),
-    onSuccess: () => _muteKey = null,
+    keyOf: () => _muteKey.keyFor(false, _uuid),
+    onSuccess: _muteKey.clear,
     optimistic: (r) => r.updated(muting: false),
     call: (key) => _graphRepository.unmute(userId: userId, idempotencyKey: key),
   );
@@ -165,5 +168,23 @@ class RelationshipCubit extends Cubit<RelationshipState> {
   Future<void> close() async {
     await _changesSub?.cancel();
     return super.close();
+  }
+}
+
+class _IntentKey {
+  String? key;
+  bool? intent;
+
+  String keyFor(bool wanted, Uuid uuid) {
+    if (key == null || intent != wanted) {
+      key = uuid.v4();
+      intent = wanted;
+    }
+    return key!;
+  }
+
+  void clear() {
+    key = null;
+    intent = null;
   }
 }

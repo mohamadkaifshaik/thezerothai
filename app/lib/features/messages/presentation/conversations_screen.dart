@@ -417,11 +417,9 @@ class _ConversationsViewState extends State<ConversationsList>
                       return RefreshIndicator(
                         onRefresh: cubit.refresh,
                         child: CustomScrollView(
-                          key: widget.storage == null
-                              ? null
-                              : PageStorageKey<String>(
-                                  'conversations-${widget.folder.value}',
-                                ),
+                          key: PageStorageKey<String>(
+                            'conversations-${widget.folder.value}',
+                          ),
                           controller: _controller,
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [

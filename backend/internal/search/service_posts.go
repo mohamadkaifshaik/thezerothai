@@ -580,7 +580,7 @@ func (r *postsRuntime) filterSnap(ctx context.Context, uid string, rows []*posts
 	// The free rules first, so the author-status batch holds only the authors of rows that could still be shown.
 	cands := make([]*posts.Post, 0, len(rows))
 	for _, p := range rows {
-		if !p.Visible() {
+		if !p.Visible() || (p.IsReply && p.CommunityHidden && p.AuthorID != uid) {
 			f.tally.hidden++
 			continue
 		}

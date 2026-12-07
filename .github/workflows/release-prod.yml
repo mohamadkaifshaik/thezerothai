@@ -31,9 +31,8 @@ on:
     tags: ["v*"]
   workflow_dispatch: {}
 
-permissions:
-  contents: read
-  id-token: write
+# Least privilege by default; each job asks for only what it needs.
+permissions: {}
 
 env:
   # Not KO_GO_PATH: ko reads that variable as the path to the `go` binary.
@@ -48,6 +47,9 @@ jobs:
     name: Build image, deploy --no-traffic --tag candidate, smoke test
     runs-on: ubuntu-latest
     environment: prod
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       api_origin: ${{ steps.rc_url.outputs.api_origin }}
       rc_url: ${{ steps.rc_url.outputs.url }}
@@ -77,6 +79,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+
+      # Fail closed BEFORE any cloud access or mutation: `firebase deploy --only firestore:indexes`
+      # also applies `fieldOverrides`, and a new/changed override can remove single-field indexing.
+      - name: Fail closed on unacknowledged fieldOverrides changes
+        run: bash scripts/promotion/check-field-overrides.sh firebase/firestore.indexes.json firebase/field-overrides.ack
 
       - uses: ./.github/actions/setup-firebase
 
@@ -119,12 +126,16 @@ jobs:
       # real firebase.json (firestore/storage/hosting config) lives.
       # app/firebase.json is a separate, flutterfire-generated file that only
       # has a "flutter" key — running from app/ would silently no-op or fail.
-      - name: Deploy Firestore rules + indexes (must be READY before code needs them)
+      # Indexes only (never firestore:rules): composite indexes are additive and
+      # may take minutes to build before the candidate is tested. Firestore rules
+      # mutate live prod behavior immediately and are deployed only in
+      # promote-prod.yml after VERDICT: GO.
+      - name: Deploy additive Firestore indexes (must be READY before code needs them)
         if: hashFiles('firebase.json') != ''
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
         run: |
-          firebase deploy --only firestore:rules,firestore:indexes \
+          firebase deploy --only firestore:indexes \
             --project "${FIREBASE_PROJECT_ID}" --non-interactive
 
       - name: Deploy Cloud Run revision (NO TRAFFIC, tagged candidate)
@@ -172,8 +183,27 @@ jobs:
             echo "::error::No traffic tag 'candidate' found on ${SERVICE} after the --no-traffic --tag=candidate deploy."
             exit 1
           fi
+          revision=$(jq -r '[.status.traffic[]? | select(.tag == "candidate") | .revisionName] | first // empty' <<< "$service_json")
+          if [ -z "${revision}" ]; then
+            echo "::error::No revision name found for traffic tag 'candidate' on ${SERVICE}."
+            exit 1
+          fi
+          echo "revision=${revision}" >> "$GITHUB_OUTPUT"
           echo "url=${url}" >> "$GITHUB_OUTPUT"
           echo "candidate revision: ${url}"
+
+      - name: Validate candidate revision (flags, E2EE couplings, scaling ceiling)
+        env:
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+          REVISION: ${{ steps.rc_url.outputs.revision }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/cand.json"' EXIT
+          gcloud run revisions describe "${REVISION}" \
+            --project="${PROJECT}" --region="${REGION}" \
+            --format=json > "$RUNNER_TEMP/cand.json"
+          bash scripts/promotion/validate-revision.sh "$RUNNER_TEMP/cand.json" scripts/promotion/flag-ceiling.json prod
 
       - name: Smoke test candidate revision (/health)
         env:
@@ -192,6 +222,8 @@ jobs:
     needs: build-and-stage
     permissions:
       contents: read # no id-token: this job builds third-party code (Rust build scripts from the binding PR on) and never touches GCP
+    outputs:
+      aab_sha256: ${{ steps.hash_aab.outputs.sha256 }}
     # N1: hashFiles() cannot be used in a job-level `if:` (only step-level) —
     # it fails to parse there. app/pubspec.yaml is committed, so this job
     # always runs; the Flutter build step itself would fail loudly if it ever
@@ -283,6 +315,13 @@ jobs:
               raise SystemExit("Android bundle version differs from the release metadata")
           PY
 
+      - name: Hash the unsigned release bundle
+        id: hash_aab
+        run: |
+          set -euo pipefail
+          bundle=app/build/app/outputs/bundle/release/app-release.aab
+          echo "sha256=$(sha256sum "$bundle" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-unsigned
@@ -311,6 +350,17 @@ jobs:
         with:
           name: android-unsigned
           path: unsigned
+
+      - name: Verify unsigned bundle SHA-256
+        env:
+          EXPECTED_SHA256: ${{ needs.build-android.outputs.aab_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPECTED_SHA256" ]; then
+            echo "::error::Missing expected SHA-256 from build-android job."
+            exit 1
+          fi
+          printf '%s  %s\n' "$EXPECTED_SHA256" "unsigned/app-release.aab" | sha256sum -c -
 
       - name: Sign the bundle with the Play upload key
         env:

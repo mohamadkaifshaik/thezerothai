@@ -14,9 +14,15 @@ chmod +x "$work/gcloud"
 gate() { bash "$here/../prod-canary.sh" "$@"; }
 reject() { if gate "$1" >/dev/null 2>&1; then echo "unexpected success: $2" >&2; exit 1; fi; }
 traffic() {
-  jq -n --argjson p "$1" '{status:{traffic:[
+  jq -n --argjson p "$1" '{metadata:{generation:7},status:{observedGeneration:7,
+    conditions:[{type:"Ready",status:"True"}],traffic:[
     {revisionName:"old",percent:(100-$p)},
     {revisionName:"new",tag:"candidate",url:"https://candidate---api.run.app",percent:$p}]}}' > "$work/traffic"
+}
+# The gate needs a current, Ready service status.
+stale() {
+  jq "$1" "$work/traffic" > "$work/time"
+  mv "$work/time" "$work/traffic"
 }
 age() {
   jq --argjson age "$1" '.started=(now-$age)' "$work/canary.json" > "$work/time"
@@ -46,4 +52,9 @@ echo 200 > "$work/getprofile-code"
 gate verify
 traffic 100
 gate verify
+traffic 10
+stale '.status.observedGeneration = 6'
+reject verify stale-status
+stale '.status.observedGeneration = 7 | .status.conditions[0].status = "False"'
+reject verify not-ready
 echo "Production canary fixtures passed"

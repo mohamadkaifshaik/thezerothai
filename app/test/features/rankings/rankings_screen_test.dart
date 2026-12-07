@@ -208,9 +208,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Top 10 Rankings'), findsOneWidget);
-    expect(find.text('Hyderabad · District Board'), findsOneWidget);
-    expect(find.text('Top 3 Podium'), findsOneWidget);
+    expect(find.text('Top 10'), findsOneWidget);
+    expect(find.text('Your rank: #42'), findsOneWidget);
     expect(find.text('Suresh K.'), findsOneWidget);
     expect(find.text('Ananya R.'), findsOneWidget);
     expect(find.text('Rahul M.'), findsOneWidget);
@@ -247,10 +246,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Join Hyderabad Rankings'), findsOneWidget);
-      expect(find.text('Opt In'), findsOneWidget);
+      expect(find.text('Join regional rankings'), findsOneWidget);
+      expect(find.text('Opt in'), findsOneWidget);
 
-      await tester.tap(find.text('Opt In'));
+      await tester.tap(find.text('Opt in'));
       await tester.pumpAndSettle();
 
       expect(repo.lastOptInArea, 'in.hyd');

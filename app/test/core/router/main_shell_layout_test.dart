@@ -509,8 +509,8 @@ void main() {
       expect(find.text('home body'), findsOneWidget);
     });
 
-    testWidgets('unread activity is the dot on the Notifications cell, '
-        'spoken with its count', (tester) async {
+    testWidgets('unread activity does not add Notifications to the phone bar, '
+        'and shows on the rail', (tester) async {
       final handle = tester.ensureSemantics();
       final badge = UnreadBadgeCubit(7);
       addTearDown(badge.close);
@@ -521,10 +521,18 @@ void main() {
           of: find.byType(AppBottomBar),
           matching: find.byType(AppUnreadDot),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('7'), findsNothing);
-      expect(find.bySemanticsLabel('Notifications, 7 unread'), findsOneWidget);
+
+      await pump(tester, width: 1400, badge: badge);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('7'),
+        ),
+        findsOneWidget,
+      );
       handle.dispose();
     });
 

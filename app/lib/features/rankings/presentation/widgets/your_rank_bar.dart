@@ -2,7 +2,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../domain/ranking_models.dart';
 
@@ -38,12 +37,10 @@ class YourRankBar extends StatelessWidget {
     final String headline;
     final String subtitle;
     if (!viewer.optedIn) {
-      headline = viewer.suggestedCityName.isNotEmpty
-          ? 'Join ${viewer.suggestedCityName} Rankings'
-          : 'Join Regional Rankings';
-      subtitle = 'Opt in to appear on District, State & Country boards';
+      headline = 'Join regional rankings';
+      subtitle = 'Show your profile on the board.';
     } else if (viewer.rank > 0) {
-      headline = '#${viewer.rank} Your Rank in';
+      headline = 'Your rank: #${viewer.rank}';
       final pts = '${_ptsFmt.format(viewer.totalPoints)} pts';
       final gap = viewer.pointsToTop10 > 0
           ? ' · ${_ptsFmt.format(viewer.pointsToTop10)} to Top 10'
@@ -54,66 +51,70 @@ class YourRankBar extends StatelessWidget {
       subtitle = 'Host a plan or post to start earning points';
     }
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.navBarSurface,
-        border: Border(
-          top: BorderSide(color: AppPalette.hairlineDark, width: 1),
+    final cs = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: colors.uiBorder),
         ),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.smd,
-      ),
-      child: Row(
-        children: [
-          AppAvatar(
-            url: viewerAvatarUrl,
-            name: viewerName.isEmpty ? 'You' : viewerName,
-            radius: AppAvatarSize.row.diameter / 2,
-          ),
-          const SizedBox(width: AppSpacing.smd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  headline,
-                  style: AppTextStyles.dzRowTitleS(
-                    theme,
-                  ).copyWith(color: AppPalette.pearl),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.dzMeta(
-                    theme,
-                  ).copyWith(color: AppPalette.mutedOnDark),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    headline,
+                    style: AppTextStyles.dzRowTitleS(theme).copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.dzMeta(
+                      theme,
+                    ).copyWith(fontSize: 15, color: colors.text2),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          if (viewer.optedIn)
-            AppPillButton(
-              label: '+ Host Plan',
-              compact: true,
-              onPressed: onHostPlan,
-            )
-          else
-            AppPillButton(
-              label: 'Opt In',
-              compact: true,
-              busy: submittingRegion,
-              onPressed: submittingRegion ? null : onOptIn,
-            ),
-        ],
+            const SizedBox(width: AppSpacing.sm),
+            if (viewer.optedIn)
+              AppPillButton(
+                label: '+ Host Plan',
+                compact: true,
+                onPressed: onHostPlan,
+              )
+            else
+              AppPillButton(
+                label: 'Opt in',
+                compact: true,
+                busy: submittingRegion,
+                onPressed: submittingRegion ? null : onOptIn,
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@
 package pubsubpush
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -11,10 +12,11 @@ import (
 )
 
 // Verifier checks that an incoming request carries a valid OIDC token whose audience matches this
-// service's URL and whose `email` claim is one of the allowed push/scheduler service accounts.
+// service's URL and whose verified `email` claim is one of the allowed push/scheduler service accounts.
 type Verifier struct {
 	audience      string
 	allowedEmails map[string]struct{}
+	validate      func(ctx context.Context, idToken, audience string) (*idtoken.Payload, error)
 }
 
 // NewVerifier builds a Verifier. audience is normally the Cloud Run service URL (the value configured
@@ -22,14 +24,20 @@ type Verifier struct {
 func NewVerifier(audience string, allowedEmails ...string) *Verifier {
 	set := make(map[string]struct{}, len(allowedEmails))
 	for _, e := range allowedEmails {
-		set[e] = struct{}{}
+		if e != "" {
+			set[e] = struct{}{}
+		}
 	}
-	return &Verifier{audience: audience, allowedEmails: set}
+	return &Verifier{audience: audience, allowedEmails: set, validate: idtoken.Validate}
 }
 
 // Middleware wraps an internal handler, rejecting any request without a valid, authorized OIDC token.
 func (v *Verifier) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if v == nil || v.audience == "" || len(v.allowedEmails) == 0 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		authz := r.Header.Get("Authorization")
 		const prefix = "Bearer "
 		if !strings.HasPrefix(authz, prefix) {
@@ -37,12 +45,21 @@ func (v *Verifier) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		token := strings.TrimPrefix(authz, prefix)
-		payload, err := idtoken.Validate(r.Context(), token, v.audience)
+		validate := v.validate
+		if validate == nil {
+			validate = idtoken.Validate
+		}
+		payload, err := validate(r.Context(), token, v.audience)
 		if err != nil {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		verified, _ := payload.Claims["email_verified"].(bool)
 		email, _ := payload.Claims["email"].(string)
+		if !verified {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		if _, ok := v.allowedEmails[email]; !ok {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return

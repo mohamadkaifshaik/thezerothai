@@ -131,7 +131,7 @@ func wireMedia(cfg config.Config, log *slog.Logger, fs *firestore.Client, featur
 	}
 	server := media.NewServer(svc, featureFlags)
 	if cfg.VideoCaptions {
-		server.WithVideoCaptions(media.GoogleCaptions{})
+		server.WithVideoCaptions(&media.GoogleCaptions{})
 	}
 	return &mediaModule{
 		delivery: newMediaDelivery(cfg.MediaPublicBaseURL, buckets.Public.SignedMediaURL),

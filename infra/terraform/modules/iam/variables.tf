@@ -68,3 +68,9 @@ variable "artifact_registry_location" {
   type        = string
   default     = ""
 }
+
+variable "tfstate_bucket" {
+  description = "Optional GCS bucket name holding Terraform remote state (e.g. \"dzeroth-tfstate\"). When set, binds roles/storage.objectViewer for tf-plan with an IAM condition scoped strictly to thezerothai/<env>/ so one environment's plan SA cannot read another environment's state (M17). Leave empty when the state bucket lives in another project that this env's plan SA cannot inspect."
+  type        = string
+  default     = ""
+}

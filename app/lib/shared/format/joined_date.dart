@@ -17,3 +17,9 @@ String? joinedText(pb.Timestamp? createdAt) {
   if (createdAt == null || createdAt.seconds <= Int64.ZERO) return null;
   return 'Joined ${formatJoinedMonth(createdAt.toDateTime())}';
 }
+
+/// Compact month/year form for narrow headers, e.g. `Joined Sep 2026`.
+String? shortJoinedText(pb.Timestamp? createdAt) {
+  if (createdAt == null || createdAt.seconds <= Int64.ZERO) return null;
+  return 'Joined ${DateFormat.yMMM().format(createdAt.toDateTime().toLocal())}';
+}

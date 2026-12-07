@@ -247,8 +247,12 @@ class _VideoEditorViewState extends State<VideoEditorView> {
         _project = project;
         _opened = project;
       });
-      final frames = await widget.filmstrip(widget.path, duration, 10);
-      if (mounted) setState(() => _frames = frames);
+      try {
+        final frames = await widget.filmstrip(widget.path, duration, 10);
+        if (mounted) setState(() => _frames = frames);
+      } catch (_) {
+        // Filmstrip is decorative; the editor remains usable without it.
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }

@@ -1,32 +1,59 @@
 // @ffmpeg/core 0.12.10, single-threaded UMD distribution. Loaded only on a video pick.
 importScripts('ffmpeg/ffmpeg-core.js');
 
+let wasmBinaryPromise = null;
+
+function loadWasmBinary() {
+  if (!wasmBinaryPromise) {
+    wasmBinaryPromise = fetch('ffmpeg/ffmpeg-core.wasm')
+      .then((res) => {
+        if (!res.ok) throw new Error('wasm_fetch');
+        return res.arrayBuffer();
+      })
+      .catch((err) => {
+        wasmBinaryPromise = null;
+        throw err;
+      });
+  }
+  return wasmBinaryPromise;
+}
+
 self.onmessage = async ({data}) => {
+  let stage = 'init';
   try {
-    const core = await createFFmpegCore({
-      wasmBinary: await (await fetch('ffmpeg/ffmpeg-core.wasm')).arrayBuffer(),
-    });
-    core.FS.writeFile('input', new Uint8Array(await (await fetch(data.url)).arrayBuffer()));
+    stage = 'wasm_fetch';
+    const wasmBinary = await loadWasmBinary();
+    stage = 'core_init';
+    const core = await createFFmpegCore({ wasmBinary });
+    stage = 'input_fetch';
+    const inputRes = await fetch(data.url);
+    if (!inputRes.ok) throw new Error('input_fetch');
+    core.FS.writeFile('input', new Uint8Array(await inputRes.arrayBuffer()));
     if (data.captionCommands) {
+      stage = 'audio_extraction';
       const captionAudio = [];
       for (const segment of data.captionCommands) {
         core.reset();
-        if (core.exec(...segment.args) !== 0) throw new Error('audio extraction');
+        if (core.exec(...segment.args) !== 0) throw new Error('audio_extraction');
         captionAudio.push(core.FS.readFile(segment.output));
       }
       self.postMessage({captionAudio}, captionAudio.map(chunk => chunk.buffer));
       return;
     }
+    stage = 'artwork';
     for (const item of data.artwork ?? []) {
       core.FS.writeFile(item.path, item.png);
     }
+    stage = 'encode';
     if (core.exec(...data.encode) !== 0) throw new Error('encode');
     core.reset();
     // The 0.12.10 probe can leave ret at -1 after writing a successful report.
     // Each pick has a fresh filesystem, so read the newly produced report.
+    stage = 'probe';
     core.ffprobe(...data.probe);
     const metadata = core.FS.readFile('metadata.json', {encoding: 'utf8'});
     if (!JSON.parse(metadata).streams?.length) throw new Error('metadata');
+    stage = 'poster';
     let poster;
     const candidates = Array.isArray(data.poster[0]) ? data.poster : [data.poster];
     for (const args of candidates) {
@@ -42,8 +69,10 @@ self.onmessage = async ({data}) => {
       }
     }
     if (!poster) throw new Error('poster');
+    stage = 'read_video';
     const video = core.FS.readFile('post.mp4');
     // Hash the encoded container bytes, including its headers, in the worker.
+    stage = 'digest';
     core.reset();
     if (core.exec('-f', 'data', '-i', 'post.mp4', '-map', '0:0', '-c', 'copy',
                   '-f', 'md5', 'digest.txt') !== 0) throw new Error('digest');
@@ -52,6 +81,6 @@ self.onmessage = async ({data}) => {
     const fullMd5 = btoa(String.fromCharCode(...digest[1].match(/../g).map(pair => parseInt(pair, 16))));
     self.postMessage({metadata, video, poster, fullMd5}, [video.buffer, poster.buffer]);
   } catch (_) {
-    self.postMessage({error: true});
+    self.postMessage({error: true, stage});
   }
 };

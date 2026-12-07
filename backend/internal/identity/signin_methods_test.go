@@ -83,8 +83,9 @@ func (f *fakeSignInMethodsAuth) DeleteUser(_ context.Context, _ string) error { 
 // fakeSignInMethodsStore is an in-memory SignInMethodsStore for unit tests.
 type fakeSignInMethodsStore struct {
 	repo         *fakeRepo
-	idem         map[string]string // uid|rpc|key -> reqHash
-	removeCounts map[string]int64  // uid -> count today
+	idem         map[string]string            // uid|rpc|key -> reqHash
+	removeState  map[string]RemoveReplayState // uid|rpc|key -> state
+	removeCounts map[string]int64             // uid -> count today
 	applyCalls   int
 	checkErr     error
 }
@@ -93,6 +94,7 @@ func newFakeSignInMethodsStore(repo *fakeRepo) *fakeSignInMethodsStore {
 	return &fakeSignInMethodsStore{
 		repo:         repo,
 		idem:         map[string]string{},
+		removeState:  map[string]RemoveReplayState{},
 		removeCounts: map[string]int64{},
 	}
 }
@@ -120,50 +122,67 @@ func (f *fakeSignInMethodsStore) ConfirmBaseline(_ context.Context, uid, idempot
 	return p, nil
 }
 
-func (f *fakeSignInMethodsStore) CheckRemoveQuotaAndKey(_ context.Context, uid, idempotencyKey, reqHash string, now time.Time, dailyLimit int64) error {
+func (f *fakeSignInMethodsStore) CheckRemoveQuotaAndKey(_ context.Context, uid, idempotencyKey, reqHash string, now time.Time, dailyLimit int64) (RemoveReplayState, error) {
 	if f.checkErr != nil {
-		return f.checkErr
+		return RemoveStateNew, f.checkErr
 	}
 	k := uid + "|" + rpcRemoveSignInMethod + "|" + idempotencyKey
 	if prev, ok := f.idem[k]; ok {
 		if prev != reqHash {
-			return ErrKeyReused
+			return RemoveStateNew, ErrKeyReused
 		}
-		return nil
+		if st, ok := f.removeState[k]; ok {
+			return st, nil
+		}
+		return RemoveStateApplied, nil
 	}
 	if f.removeCounts[uid]+1 > dailyLimit {
-		return quota.ExceededError(quota.SignInMethodRemovals, now)
+		return RemoveStateNew, quota.ExceededError(quota.SignInMethodRemovals, now)
 	}
-	return nil
+	return RemoveStateNew, nil
 }
 
-func (f *fakeSignInMethodsStore) ApplyRemove(_ context.Context, uid, idempotencyKey, reqHash string, cut, now time.Time, dailyLimit int64, prune func(*AuthBaseline) *AuthBaseline) (Profile, error) {
+func (f *fakeSignInMethodsStore) ApplyRemove(_ context.Context, uid, idempotencyKey, reqHash string, cut, now time.Time, dailyLimit int64, prune func(*AuthBaseline) *AuthBaseline) (Profile, RemoveReplayState, error) {
 	f.applyCalls++
 	k := uid + "|" + rpcRemoveSignInMethod + "|" + idempotencyKey
-	replay := false
 	if prev, ok := f.idem[k]; ok {
 		if prev != reqHash {
-			return Profile{}, ErrKeyReused
+			return Profile{}, RemoveStateNew, ErrKeyReused
 		}
-		replay = true
+		p, exists := f.repo.profiles[uid]
+		if !exists {
+			return Profile{}, RemoveStateNew, ErrNotFound
+		}
+		st := f.removeState[k]
+		if st == RemoveStateNew {
+			st = RemoveStateApplied
+		}
+		return p, st, nil
 	}
 	p, ok := f.repo.profiles[uid]
 	if !ok {
-		return Profile{}, ErrNotFound
+		return Profile{}, RemoveStateNew, ErrNotFound
 	}
-	if !replay {
-		if f.removeCounts[uid]+1 > dailyLimit {
-			return Profile{}, quota.ExceededError(quota.SignInMethodRemovals, now)
-		}
-		f.removeCounts[uid]++
-		f.idem[k] = reqHash
+	if f.removeCounts[uid]+1 > dailyLimit {
+		return Profile{}, RemoveStateNew, quota.ExceededError(quota.SignInMethodRemovals, now)
 	}
+	f.removeCounts[uid]++
+	f.idem[k] = reqHash
+	f.removeState[k] = RemoveStateApplied
 	if cut.After(p.SessionsValidAfter) {
 		p.SessionsValidAfter = cut
 	}
 	p.AuthBaselineEnc = encodeAuthBaseline(prune(p.AuthBaseline()))
 	f.repo.profiles[uid] = p
-	return p, nil
+	return p, RemoveStateApplied, nil
+}
+
+func (f *fakeSignInMethodsStore) MarkRemoveDone(_ context.Context, uid, idempotencyKey string) error {
+	k := uid + "|" + rpcRemoveSignInMethod + "|" + idempotencyKey
+	if _, ok := f.idem[k]; ok {
+		f.removeState[k] = RemoveStateDone
+	}
+	return nil
 }
 
 func newSignInMethodsTestHarness(t *testing.T, flagOn bool, now time.Time) (*Server, *service, *fakeRepo, *fakeSignInMethodsAuth, *fakeSignInMethodsStore, *bytes.Buffer) {
@@ -802,5 +821,69 @@ func TestConfirmSignInMethods_BoundsMethodRefs(t *testing.T) {
 	}
 	if auth.getCalls != 0 {
 		t.Fatalf("expected 0 Auth calls, got %d", auth.getCalls)
+	}
+}
+
+func TestRemoveSignInMethod_ReplaySkipsUnlinkWriteAndRevoke(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	srv, _, repo, auth, st, _ := newSignInMethodsTestHarness(t, true, now)
+	uid := "uid-replay-1"
+	googleSub := "gsub-replay-1"
+	confirmedAt := now.Add(-time.Hour)
+	repo.profiles[uid] = Profile{
+		UserID: uid,
+		Status: AccountStatusActive,
+		AuthBaselineEnc: encodeAuthBaseline(&AuthBaseline{
+			V: AuthBaselineVersionV2, ConfirmedAt: &confirmedAt, Password: true,
+			Subjects: map[string][]string{authn.SignInProviderGoogle: {sha256Hex(googleSub)}},
+		}),
+	}
+	auth.users[uid] = &fbauth.UserRecord{
+		UserInfo: &fbauth.UserInfo{UID: uid, Email: "u@example.com"},
+		ProviderUserInfo: []*fbauth.UserInfo{
+			{ProviderID: authn.SignInProviderGoogle, UID: googleSub, Email: "u@example.com"},
+			{ProviderID: authn.SignInProviderPassword, UID: "u@example.com", Email: "u@example.com"},
+		},
+	}
+	ctx := authn.WithClaims(context.Background(), authn.Claims{
+		UID: uid, SignInProvider: authn.SignInProviderGoogle, AuthTime: now.Add(-time.Minute),
+		Identities: map[string][]string{authn.SignInProviderGoogle: {googleSub}},
+	})
+	key := "remove-replay-key-0001"
+
+	// First attempt: ApplyRemove succeeds, RevokeSessionsAt fails -> state remains "applied".
+	auth.revokeErr = errors.New("transient revoke outage")
+	if _, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+		IdempotencyKey: key, MethodRef: "password",
+	})); err == nil {
+		t.Fatal("expected error when revoke fails")
+	}
+	if auth.updateCalls != 1 || st.applyCalls != 1 || auth.revokeCalls != 1 {
+		t.Fatalf("after first attempt: update=%d apply=%d revoke=%d, want 1,1,1", auth.updateCalls, st.applyCalls, auth.revokeCalls)
+	}
+
+	// Simulate user re-linking password before replay.
+	auth.users[uid].ProviderUserInfo = append(auth.users[uid].ProviderUserInfo,
+		&fbauth.UserInfo{ProviderID: authn.SignInProviderPassword, UID: "u@example.com", Email: "u@example.com"})
+
+	// Second attempt (state == "applied"): must NOT unlink or re-run ApplyRemove; only retries RevokeSessionsAt and marks "done".
+	auth.revokeErr = nil
+	if _, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+		IdempotencyKey: key, MethodRef: "password",
+	})); err != nil {
+		t.Fatalf("applied replay failed: %v", err)
+	}
+	if auth.updateCalls != 1 || st.applyCalls != 1 || auth.revokeCalls != 2 {
+		t.Fatalf("after applied replay: update=%d apply=%d revoke=%d, want 1,1,2", auth.updateCalls, st.applyCalls, auth.revokeCalls)
+	}
+
+	// Third attempt (state == "done"): must NOT unlink, apply, or revoke.
+	if _, err := srv.RemoveSignInMethod(ctx, connect.NewRequest(&identityv1.RemoveSignInMethodRequest{
+		IdempotencyKey: key, MethodRef: "password",
+	})); err != nil {
+		t.Fatalf("done replay failed: %v", err)
+	}
+	if auth.updateCalls != 1 || st.applyCalls != 1 || auth.revokeCalls != 2 {
+		t.Fatalf("after done replay: update=%d apply=%d revoke=%d, want 1,1,2", auth.updateCalls, st.applyCalls, auth.revokeCalls)
 	}
 }

@@ -275,11 +275,12 @@ func (s *Server) communityEntryRows(ctx context.Context, cid string, limit int, 
 			rows, exhaustive = mergeNewestFirst(fresh, e.posts), e.exhaustive
 		}
 	default:
-		rows, err = s.deps.Posts.ByCommunity(ctx, cid, posts.Window{}, limit)
+		fetch := max(limit, communityEntryMax)
+		rows, err = s.deps.Posts.ByCommunity(ctx, cid, posts.Window{}, fetch)
 		if err != nil {
 			return nil, false, time.Time{}, false, logger.RedactErr(fmt.Errorf("timeline: community fill: %w", err), cid)
 		}
-		exhaustive = len(rows) < limit
+		exhaustive = len(rows) < fetch
 	}
 	stored, storedExhaustive := rows, exhaustive
 	if len(stored) > communityEntryMax {

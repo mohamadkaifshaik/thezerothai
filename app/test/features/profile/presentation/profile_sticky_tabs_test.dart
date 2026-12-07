@@ -625,13 +625,13 @@ void main() {
   });
 
   group('Joined row', () {
-    testWidgets('own profile: "Joined March 2026" under the bio', (
+    testWidgets('own profile: "Joined Mar 2026" under the bio', (
       tester,
     ) async {
       arrange();
       await open(tester);
 
-      final joined = find.text('Joined March 2026');
+      final joined = find.text('Joined Mar 2026');
       expect(joined, findsOneWidget);
       expect(
         tester.getRect(joined).top,
@@ -647,7 +647,7 @@ void main() {
       arrange(own: false);
       await open(tester);
 
-      expect(find.text('Joined March 2026'), findsOneWidget);
+      expect(find.text('Joined Mar 2026'), findsOneWidget);
     });
 
     testWidgets('no created time: no row (never "January 1970")', (
@@ -665,7 +665,7 @@ void main() {
       arrange();
       await open(tester);
 
-      expect(spoken(tester, 'Joined March 2026'), 1);
+      expect(spoken(tester, 'Joined Mar 2026'), 1);
       handle.dispose();
     });
   });
@@ -689,7 +689,11 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            expect(find.text('Joined March 2026'), findsOneWidget);
+            // Phones show the short month, wider layouts the long one.
+            expect(
+              find.text(width < 600 ? 'Joined Mar 2026' : 'Joined March 2026'),
+              findsOneWidget,
+            );
             expect(find.text('Articles'), findsOneWidget);
             final bar = tester.getRect(find.byType(AppTabBar));
             expect(bar.width, lessThanOrEqualTo(600.5));
@@ -722,9 +726,9 @@ void main() {
     await open(tester, size: const Size(320, 900), textScale: 2);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Joined March 2026'), findsOneWidget);
+    expect(find.text('Joined Mar 2026'), findsOneWidget);
     expect(
-      tester.getRect(find.text('Joined March 2026')).right,
+      tester.getRect(find.text('Joined Mar 2026')).right,
       lessThanOrEqualTo(320),
     );
   });
@@ -735,7 +739,7 @@ void main() {
     arrange();
     await open(tester, theme: appDarkTheme);
 
-    final text = tester.widget<Text>(find.text('Joined March 2026'));
+    final text = tester.widget<Text>(find.text('Joined Mar 2026'));
     expect(text.style?.color, appDarkTheme.colorScheme.onSurfaceVariant);
   });
 }

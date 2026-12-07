@@ -30,6 +30,20 @@ const (
 	rpcRemoveSignInMethod   = "RemoveSignInMethod"
 	// maxConfirmMethodRefs bounds ConfirmSignInMethodsRequest.method_refs (an account has at most 3 allowed providers).
 	maxConfirmMethodRefs = 16
+
+	removeIdemStateKey     = "state"
+	removeIdemStateApplied = "applied"
+	removeIdemStateDone    = "done"
+)
+
+// RemoveReplayState tracks progress of a RemoveSignInMethod idempotency key so retries
+// skip already-completed steps and never re-unlink a re-linked provider or re-write Firestore.
+type RemoveReplayState int
+
+const (
+	RemoveStateNew     RemoveReplayState = iota // key not seen yet
+	RemoveStateApplied                          // ApplyRemove committed; only RevokeSessionsAt remains
+	RemoveStateDone                             // fully completed including RevokeSessionsAt
 )
 
 // SignInMethodState mirrors identityv1.SignInMethodState without importing proto in the domain layer.
@@ -65,11 +79,14 @@ type SignInMethodsStore interface {
 	// Returns ErrKeyReused if idempotencyKey was used with a different reqHash, ErrNotFound if users/{uid} is absent.
 	ConfirmBaseline(ctx context.Context, uid, idempotencyKey, reqHash string, now time.Time, update func(cur *AuthBaseline) *AuthBaseline) (Profile, error)
 	// CheckRemoveQuotaAndKey performs a read-only pre-check before mutating Firebase Auth so an over-quota caller or a
-	// reused idempotency key never unlinks a provider.
-	CheckRemoveQuotaAndKey(ctx context.Context, uid, idempotencyKey, reqHash string, now time.Time, dailyLimit int64) error
-	// ApplyRemove atomically checks/reserves quota (skipped on replay), writes idempotency/{key}, advances
-	// users/{uid}.sessionsValidAfter to max(stored, cut), and prunes the removed method from authBaseline with confirmedAt.
-	ApplyRemove(ctx context.Context, uid, idempotencyKey, reqHash string, cut, now time.Time, dailyLimit int64, prune func(cur *AuthBaseline) *AuthBaseline) (Profile, error)
+	// reused idempotency key never unlinks a provider. Returns RemoveStateApplied or RemoveStateDone on a matching replay.
+	CheckRemoveQuotaAndKey(ctx context.Context, uid, idempotencyKey, reqHash string, now time.Time, dailyLimit int64) (RemoveReplayState, error)
+	// ApplyRemove atomically checks/reserves quota (skipped on replay), writes idempotency/{key} with state="applied",
+	// advances users/{uid}.sessionsValidAfter to max(stored, cut), and prunes the removed method from authBaseline with confirmedAt.
+	// On replay it returns the current profile and recorded state without rewriting users/{uid}.
+	ApplyRemove(ctx context.Context, uid, idempotencyKey, reqHash string, cut, now time.Time, dailyLimit int64, prune func(cur *AuthBaseline) *AuthBaseline) (Profile, RemoveReplayState, error)
+	// MarkRemoveDone transitions idempotency/{key} state from "applied" to "done" after RevokeSessionsAt succeeds.
+	MarkRemoveDone(ctx context.Context, uid, idempotencyKey string) error
 }
 
 // WithSignInMethodsStore wires the transactional store and daily removal cap for ConfirmSignInMethods and
@@ -240,7 +257,8 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 	}
 	reqHash := idempotency.HashRequest("ref=" + methodRef)
 	// Pre-check quota and idempotency key reuse before calling Firebase Auth.
-	if err := s.signInMethodsStore.CheckRemoveQuotaAndKey(ctx, uid, idempotencyKey, reqHash, now, dailyLimit); err != nil {
+	replayState, err := s.signInMethodsStore.CheckRemoveQuotaAndKey(ctx, uid, idempotencyKey, reqHash, now, dailyLimit)
+	if err != nil {
 		if errors.Is(err, ErrKeyReused) {
 			return nil, false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency_key was already used with a different request")
 		}
@@ -249,6 +267,32 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 			return nil, false, ae
 		}
 		return nil, false, logger.RedactErr(fmt.Errorf("identity: check remove sign-in method: %w", err), uid)
+	}
+
+	if replayState == RemoveStateDone {
+		rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
+		if err != nil {
+			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in methods are temporarily unavailable, please retry").WithCause(err)
+		}
+		return buildSignInMethodViews(rec, claims, profile.AuthBaseline()), true, nil
+	}
+
+	cut := claims.AuthTime.UTC()
+	if replayState == RemoveStateApplied {
+		if !profile.SessionsValidAfter.IsZero() && profile.SessionsValidAfter.After(cut) {
+			cut = profile.SessionsValidAfter
+		}
+		revokeCtx, cancel := context.WithTimeout(ctx, signInMethodsAuthTimeout)
+		defer cancel()
+		if err := s.RevokeSessionsAt(revokeCtx, uid, cut); err != nil && !errors.Is(err, ErrNoSessionCut) {
+			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(err)
+		}
+		_ = s.signInMethodsStore.MarkRemoveDone(ctx, uid, idempotencyKey)
+		rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
+		if err != nil {
+			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in methods are temporarily unavailable, please retry").WithCause(err)
+		}
+		return buildSignInMethodViews(rec, claims, profile.AuthBaseline()), true, nil
 	}
 
 	rec, err := s.signup.listMethods(ctx, newSignInMethodsTarget(uid))
@@ -297,8 +341,7 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 		}
 	}
 
-	cut := claims.AuthTime.UTC()
-	updated, err := s.signInMethodsStore.ApplyRemove(ctx, uid, idempotencyKey, reqHash, cut, now, dailyLimit, func(cur *AuthBaseline) *AuthBaseline {
+	updated, state, err := s.signInMethodsStore.ApplyRemove(ctx, uid, idempotencyKey, reqHash, cut, now, dailyLimit, func(cur *AuthBaseline) *AuthBaseline {
 		return applyPruneBaseline(cur, afterRec, methodRef, hasLinkedPassword, now)
 	})
 	if err != nil {
@@ -317,10 +360,13 @@ func (s *service) RemoveSignInMethod(ctx context.Context, uid, idempotencyKey, m
 	}
 	s.cache.SetProfile(updated)
 
-	revokeCtx, cancel := context.WithTimeout(ctx, signInMethodsAuthTimeout)
-	defer cancel()
-	if err := s.RevokeSessionsAt(revokeCtx, uid, cut); err != nil && !errors.Is(err, ErrNoSessionCut) {
-		return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(err)
+	if state != RemoveStateDone {
+		revokeCtx, cancel := context.WithTimeout(ctx, signInMethodsAuthTimeout)
+		defer cancel()
+		if err := s.RevokeSessionsAt(revokeCtx, uid, cut); err != nil && !errors.Is(err, ErrNoSessionCut) {
+			return nil, false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-in method removal is temporarily unavailable, please retry").WithCause(err)
+		}
+		_ = s.signInMethodsStore.MarkRemoveDone(ctx, uid, idempotencyKey)
 	}
 
 	return buildSignInMethodViews(afterRec, claims, updated.AuthBaseline()), true, nil

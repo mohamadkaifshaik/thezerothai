@@ -30,13 +30,13 @@ func TestRegistry_Require(t *testing.T) {
 		features []string
 	}{
 		{"all on", Spec{Name: "a", Mode: On}, Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: On}, "u1", true, true, true, false, []string{"a", "b", "c"}},
-		{"parent off turns the chain off", Spec{Name: "a", Mode: Off}, Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: On}, "u1", false, false, false, false, nil},
-		{"middle off turns the child off only", Spec{Name: "a", Mode: On}, Spec{Name: "b", Mode: Off}, Spec{Name: "c", Mode: On}, "u1", true, false, false, false, []string{"a"}},
+		{"parent off turns the chain off", Spec{Name: "a", Mode: Off}, Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: On}, "u1", false, false, false, true, nil},
+		{"middle off turns the child off only", Spec{Name: "a", Mode: On}, Spec{Name: "b", Mode: Off}, Spec{Name: "c", Mode: On}, "u1", true, false, false, true, []string{"a"}},
 		{"child off stays off", Spec{Name: "a", Mode: On}, Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: Off}, "u1", true, true, false, true, []string{"a", "b"}},
 		{"parent allowlist outside", allow("a", "u2"), Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: On}, "u1", false, false, false, false, nil},
 		{"parent allowlist inside", allow("a", "u1"), Spec{Name: "b", Mode: On}, Spec{Name: "c", Mode: On}, "u1", true, true, true, false, []string{"a", "b", "c"}},
 		{"child allowlist outside", Spec{Name: "a", Mode: On}, Spec{Name: "b", Mode: On}, allow("c", "u2"), "u1", true, true, false, false, []string{"a", "b"}},
-		{"retired child still needs its parent", Spec{Name: "a", Mode: Off}, Spec{Name: "b", Mode: On}, NewRetired("c"), "u1", false, false, false, false, nil},
+		{"retired child still needs its parent", Spec{Name: "a", Mode: Off}, Spec{Name: "b", Mode: On}, NewRetired("c"), "u1", false, false, false, true, nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,8 +66,8 @@ func TestRegistry_Require_UnknownParentIsOff(t *testing.T) {
 	if r.Enabled("u1", "c") {
 		t.Error("c requires an unknown flag and must be off")
 	}
-	if r.GloballyOff("c") {
-		t.Error("GloballyOff reads the raw mode (on)")
+	if !r.GloballyOff("c") {
+		t.Error("GloballyOff(c) = false, want true when required parent is unknown")
 	}
 }
 
@@ -80,8 +80,8 @@ func TestRegistry_Require_CycleRejectedAtRegistration(t *testing.T) {
 		if r.Enabled("u1", name) {
 			t.Errorf("%s must be off (cycle or self-parent)", name)
 		}
-		if r.GloballyOff(name) {
-			t.Errorf("GloballyOff(%s) reads the raw mode (on)", name)
+		if !r.GloballyOff(name) {
+			t.Errorf("GloballyOff(%s) = false, want true for broken/cycle flag", name)
 		}
 	}
 	want := []CouplingWarning{

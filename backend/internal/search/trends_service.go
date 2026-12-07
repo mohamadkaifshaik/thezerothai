@@ -80,7 +80,7 @@ func (c *trendsCache) latestTag(ctx context.Context, hidden []string) *TrendItem
 	var cands []candidate
 	var uids []string
 	for _, p := range recent {
-		if !p.Visible() || p.Kind == posts.KindRepost || prot.Has(p.AuthorID) {
+		if !p.Visible() || (p.IsReply && p.CommunityHidden) || p.Kind == posts.KindRepost || prot.Has(p.AuthorID) {
 			continue
 		}
 		for _, t := range p.Hashtags {

@@ -58,18 +58,40 @@ func WarmVideoDecoder() (time.Duration, error) {
 	return time.Since(start), err
 }
 
+// maxVideoStdoutBytes caps the host memory one FFmpeg/FFprobe WASM invocation can allocate via stdout.
+const maxVideoStdoutBytes = 8 << 20
+
+var errVideoStdoutLimit = errors.New("media: video decoder stdout exceeded limit")
+
+type limitedBuffer struct {
+	buf      bytes.Buffer
+	limit    int
+	exceeded bool
+}
+
+func (l *limitedBuffer) Write(p []byte) (int, error) {
+	if l.buf.Len()+len(p) > l.limit {
+		l.exceeded = true
+		return 0, errVideoStdoutLimit
+	}
+	return l.buf.Write(p)
+}
+
 func (v *videoDecoder) run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
-	var out bytes.Buffer
-	rc, err := wasm.Run(ctx, v.runtime, v.module, wasm.Args{Name: name, Args: args, Stdout: &out, Config: func(cfg wazero.ModuleConfig) wazero.ModuleConfig {
+	out := &limitedBuffer{limit: maxVideoStdoutBytes}
+	rc, err := wasm.Run(ctx, v.runtime, v.module, wasm.Args{Name: name, Args: args, Stdout: out, Config: func(cfg wazero.ModuleConfig) wazero.ModuleConfig {
 		return cfg.WithFSConfig(wazero.NewFSConfig().WithReadOnlyDirMount(dir, "/"))
 	}})
+	if out.exceeded {
+		return nil, refuseInvalid("video_decode")
+	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
 	if err != nil || rc != 0 {
 		return nil, refuseInvalid("video_decode")
 	}
-	return out.Bytes(), nil
+	return out.buf.Bytes(), nil
 }
 
 // videoSampleCount returns zero for durations outside the post limits.

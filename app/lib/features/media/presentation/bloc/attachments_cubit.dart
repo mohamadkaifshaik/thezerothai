@@ -859,6 +859,13 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
         }
       }
       rethrow;
+    } on Object {
+      for (final a in state.items) {
+        if (a.status == AttachmentStatus.uploading) {
+          _update(a.id, (x) => x.copyWith(status: AttachmentStatus.ready));
+        }
+      }
+      rethrow;
     }
 
     AppException? firstError;
@@ -1043,6 +1050,9 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
       _update(id, (a) => a.copyWith(status: AttachmentStatus.unchecked));
     } on AppException {
       _update(id, (a) => a.copyWith(status: AttachmentStatus.failed));
+    } on Object {
+      _update(id, (a) => a.copyWith(status: AttachmentStatus.unchecked));
+      rethrow;
     }
   }
 

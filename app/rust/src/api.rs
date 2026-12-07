@@ -8,6 +8,7 @@
 //! Callers must serialize calls: see `dzmls`.
 
 use flutter_rust_bridge::frb;
+use zeroize::Zeroizing;
 
 /// A failed call: `code` is one of the stable `dzmls` error codes.
 pub struct MlsError {
@@ -127,6 +128,7 @@ pub fn generate_key_packages(
     count: u32,
     last_resort: bool,
 ) -> Result<KeyPackages, MlsError> {
+    let device_state = Zeroizing::new(device_state);
     let k = dzmls::generate_key_packages(&device_state, count, last_resort)?;
     Ok(KeyPackages {
         device_state: k.device_state,
@@ -150,6 +152,7 @@ pub fn inspect_key_package(key_package: Vec<u8>) -> Result<KeyPackageInfo, MlsEr
 }
 
 pub fn create_group(device_state: Vec<u8>, group_id: Vec<u8>) -> Result<Vec<u8>, MlsError> {
+    let device_state = Zeroizing::new(device_state);
     Ok(dzmls::create_group(&device_state, &group_id)?)
 }
 
@@ -159,6 +162,8 @@ pub fn commit_change(
     add_key_packages: Vec<Vec<u8>>,
     remove_device_ids: Vec<Vec<u8>>,
 ) -> Result<Commit, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     Ok(dzmls::commit_change(
         &device_state,
         &group_state,
@@ -169,18 +174,25 @@ pub fn commit_change(
 }
 
 pub fn self_update(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<Commit, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     Ok(dzmls::self_update(&device_state, &group_state)?.into())
 }
 
 pub fn confirm_commit(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<Vec<u8>, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     Ok(dzmls::confirm_commit(&device_state, &group_state)?)
 }
 
 pub fn discard_commit(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<Vec<u8>, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     Ok(dzmls::discard_commit(&device_state, &group_state)?)
 }
 
 pub fn join_from_welcome(device_state: Vec<u8>, welcome: Vec<u8>) -> Result<Joined, MlsError> {
+    let device_state = Zeroizing::new(device_state);
     let j = dzmls::join_from_welcome(&device_state, &welcome)?;
     Ok(Joined {
         device_state: j.device_state,
@@ -195,6 +207,9 @@ pub fn encrypt(
     group_state: Vec<u8>,
     plaintext: Vec<u8>,
 ) -> Result<Encrypted, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let plaintext = Zeroizing::new(plaintext);
     let e = dzmls::encrypt(&device_state, &group_state, &plaintext)?;
     Ok(Encrypted {
         group_state: e.group_state,
@@ -208,6 +223,8 @@ pub fn process(
     group_state: Vec<u8>,
     wire: Vec<u8>,
 ) -> Result<Processed, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     let p = dzmls::process(&device_state, &group_state, &wire)?;
     let (message, commit) = match p.event {
         dzmls::Event::Message {
@@ -247,6 +264,7 @@ pub fn process(
 }
 
 pub fn describe(group_state: Vec<u8>) -> Result<GroupInfo, MlsError> {
+    let group_state = Zeroizing::new(group_state);
     let g = dzmls::describe(&group_state)?;
     Ok(GroupInfo {
         group_id: g.group_id,
@@ -277,11 +295,14 @@ pub fn security_code(a: Party, b: Party) -> Result<String, MlsError> {
 
 /// AES-256-GCM for local storage: `nonce (12) || ciphertext || tag (16)` under a 32-byte key.
 pub fn seal(key: Vec<u8>, aad: Vec<u8>, plaintext: Vec<u8>) -> Result<Vec<u8>, MlsError> {
+    let key = Zeroizing::new(key);
+    let plaintext = Zeroizing::new(plaintext);
     Ok(dzmls::seal(&key, &aad, &plaintext)?)
 }
 
 /// The inverse of [`seal`]; a wrong key, wrong aad or altered bytes fail with `bad_input`.
 pub fn open(key: Vec<u8>, aad: Vec<u8>, sealed: Vec<u8>) -> Result<Vec<u8>, MlsError> {
+    let key = Zeroizing::new(key);
     Ok(dzmls::open(&key, &aad, &sealed)?)
 }
 

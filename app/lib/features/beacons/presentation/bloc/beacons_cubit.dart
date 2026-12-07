@@ -213,6 +213,16 @@ class BeaconsCubit extends Cubit<BeaconsState> {
       );
     } on AppException catch (error) {
       if (_stale(generation)) return;
+      if (state.views.isNotEmpty) {
+        emit(
+          state.copyWith(
+            status: BeaconsLoad.ready,
+            loadingMore: false,
+            error: error,
+          ),
+        );
+        return;
+      }
       emit(
         state.copyWith(
           status: BeaconsLoad.error,

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -303,6 +304,8 @@ func TestAccountStatusInterceptor_AllowRestricted(t *testing.T) {
 		{"suspended, another procedure allowed", acct{true, authn.AccountStatusSuspended}, []string{"/x.v1.S/Other"}, connect.CodePermissionDenied, false},
 		{"deleting, nothing allowed", acct{true, authn.AccountStatusDeleting}, nil, connect.CodePermissionDenied, false},
 		{"no profile is still PROFILE_REQUIRED", acct{false, authn.AccountStatusUnknown}, []string{procedure}, connect.CodeFailedPrecondition, false},
+		{"unknown status rejected even when restricted allowed", acct{true, authn.AccountStatusUnknown}, []string{procedure}, connect.CodePermissionDenied, false},
+		{"unknown status rejected", acct{true, authn.AccountStatusUnknown}, nil, connect.CodePermissionDenied, false},
 		{"active passes", acct{true, authn.AccountStatusActive}, nil, 0, true},
 	}
 	for _, tt := range tests {
@@ -322,5 +325,16 @@ func TestAccountStatusInterceptor_AllowRestricted(t *testing.T) {
 				t.Fatalf("err = %v, want code %v", err, tt.wantCode)
 			}
 		})
+	}
+}
+
+func TestIsRecentSignIn_FailsClosedOnNonPositiveMaxAge(t *testing.T) {
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: "u", AuthTime: now})
+	if authn.IsRecentSignIn(ctx, 0, now) {
+		t.Fatal("expected false for maxAge == 0")
+	}
+	if authn.IsRecentSignIn(ctx, -time.Second, now) {
+		t.Fatal("expected false for maxAge < 0")
 	}
 }

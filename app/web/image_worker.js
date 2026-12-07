@@ -91,7 +91,7 @@ function draw(req) {
   if (look?.stickers?.length || markup) {
     ctx.scale(req.w / req.sw, req.h / req.sh);
     ctx.translate(-req.sx, -req.sy);
-    for (const { color, points } of look.stickers) {
+    for (const { color, points } of look?.stickers ?? []) {
       ctx.beginPath();
       ctx.moveTo(...points[0]);
       for (const point of points.slice(1)) ctx.lineTo(...point);
@@ -99,7 +99,7 @@ function draw(req) {
       ctx.fillStyle = color;
       ctx.fill();
     }
-    if (markup) {
+    if (markup && look) {
       const { markupTurns, width, height } = look;
       if (markupTurns === 1) ctx.transform(0, 1, -1, 0, width, 0);
       else if (markupTurns === 2) ctx.transform(-1, 0, 0, -1, width, height);
@@ -111,9 +111,9 @@ function draw(req) {
   return { canvas, ctx };
 }
 
-self.onmessage = async (event) => {
-  const req = event.data;
-  if (!req || typeof req !== 'object' || !isInt(req.seq, 1, Number.MAX_SAFE_INTEGER)) return;
+let queue = Promise.resolve();
+
+async function handleMessage(req) {
   const seq = req.seq;
   try {
     switch (req.op) {
@@ -126,8 +126,9 @@ self.onmessage = async (event) => {
           bitmap.close();
           bitmap = null;
         }
+        let decoded;
         try {
-          bitmap = await createImageBitmap(new Blob([req.bytes]), { imageOrientation: 'from-image' });
+          decoded = await createImageBitmap(new Blob([req.bytes]), { imageOrientation: 'from-image' });
         } catch (e) {
           // A TypeError is this engine refusing the call (an option it does not know), not a bad file:
           // report it as a capability failure so Dart falls back to package:image.
@@ -138,17 +139,23 @@ self.onmessage = async (event) => {
           }
           return;
         }
+        bitmap?.close();
+        bitmap = decoded;
         self.postMessage({ seq, ok: true, width: bitmap.width, height: bitmap.height });
         return;
       }
-      case 'look':
-        look = req.look;
+      case 'look': {
+        look = req.look ?? null;
         markup?.close();
-        markup = look.markup
+        markup = null;
+        const nextMarkup = look?.markup
           ? await createImageBitmap(new Blob([look.markup], { type: 'image/png' }))
           : null;
+        markup?.close();
+        markup = nextMarkup;
         self.postMessage({ seq, ok: true });
         return;
+      }
       case 'jpeg': {
         checkDraw(req, true);
         const { canvas } = draw(req);
@@ -174,4 +181,10 @@ self.onmessage = async (event) => {
   } catch (e) {
     self.postMessage({ seq, ok: false, kind: 'env', error: String(e) });
   }
+}
+
+self.onmessage = (event) => {
+  const req = event.data;
+  if (!req || typeof req !== 'object' || !isInt(req.seq, 1, Number.MAX_SAFE_INTEGER)) return;
+  queue = queue.then(() => handleMessage(req));
 };

@@ -519,9 +519,15 @@ void main() {
         );
 
         expect(find.byTooltip('Share profile'), findsOneWidget);
-        expect(find.text('Share profile'), findsOneWidget);
-
-        await tester.tap(find.text('Share profile'));
+        if (width < 600) {
+          // On phone, Share lives in the toolbar so Edit profile stays
+          // prominent.
+          expect(find.text('Share profile'), findsNothing);
+          await tester.tap(find.byTooltip('Share profile'));
+        } else {
+          expect(find.text('Share profile'), findsOneWidget);
+          await tester.tap(find.text('Share profile'));
+        }
         await tester.pumpAndSettle();
         expect(find.text('Copy link'), findsOneWidget);
 
@@ -728,17 +734,14 @@ void main() {
       final rig = ProfileTabletRig();
       await rig.pump(
         tester,
+        location: '/profile/$kRigOtherHandle',
         width: _phone,
         flags: _fullFlags,
         shareLinks: ShareLinks(origin: 'https://dzeroth.com'),
       );
       expect(
-        tester
-            .getSize(find.widgetWithText(FilledButton, 'Edit profile'))
-            .height,
-        tester
-            .getSize(find.widgetWithText(OutlinedButton, 'Share profile'))
-            .height,
+        tester.getSize(find.widgetWithText(OutlinedButton, 'Message')).height,
+        greaterThanOrEqualTo(AppProfilePhone.buttonHeight),
       );
 
       await rig.pump(

@@ -13,7 +13,7 @@ resource "google_cloud_scheduler_job" "jobs" {
   time_zone = "Etc/UTC"
 
   // A job may carry its own deadline (attempt_deadline_seconds); jobs that do not keep the module-wide
-  // request_timeout_seconds, so existing jobs (daily-maintenance: 30s) are unchanged.
+  // request_timeout_seconds (default 60s, above the 30s Cloud Run request timeout).
   attempt_deadline = "${coalesce(each.value.attempt_deadline_seconds, var.request_timeout_seconds)}s"
 
   // Every job retries 3 times on a non-2xx answer (the cron routes answer 204, or 500 only when their query fails).

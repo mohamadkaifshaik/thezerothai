@@ -99,6 +99,41 @@ List<NotificationsTab> notificationsTabsFor(BuildContext context) {
   ];
 }
 
+class _NotificationsUiCache {
+  static const int _maxSubjectEntries = 250;
+
+  NotificationsTab? lastTab;
+  final Map<(bool, String), String?> subjects = {};
+
+  void clear() {
+    lastTab = null;
+    subjects.clear();
+  }
+
+  void rememberSubject(bool isPlan, String id, String? text) {
+    final key = (isPlan, id);
+    if (!subjects.containsKey(key) && subjects.length >= _maxSubjectEntries) {
+      subjects.remove(subjects.keys.first);
+    }
+    subjects[key] = text;
+  }
+}
+
+final _notificationsUiCaches = Expando<_NotificationsUiCache>(
+  'notifications_ui_cache',
+);
+
+_NotificationsUiCache _uiCacheFor(NotificationsRepository repo) {
+  final existing = _notificationsUiCaches[repo];
+  if (existing != null) return existing;
+  final created = _NotificationsUiCache();
+  _notificationsUiCaches[repo] = created;
+  try {
+    repo.addSessionResetListener(created.clear);
+  } catch (_) {}
+  return created;
+}
+
 class _NotificationsView extends StatefulWidget {
   const _NotificationsView();
 
@@ -112,21 +147,39 @@ class _NotificationsViewState extends State<_NotificationsView>
   TabController? _tabController;
   List<NotificationsTab> _tabs = const [NotificationsTab.all];
   late DateTime _now = DateTime.now();
+  bool _tickerEnabled = true;
 
-  // Keep subject reads tied to the open inbox and share them across filters.
+  // Keep in-flight subject reads tied to the open inbox, backed by
+  // NotificationsRepository's session cache so remounts and resumes never
+  // collapse rows or re-fetch already resolved excerpts.
   final _subjects = <(bool, String), Future<String?>>{};
 
-  Future<String?>? _subjectOf(pb.Notification notification, bool plans) {
+  ({String? cached, Future<String?>? future}) _subjectOf(
+    pb.Notification notification,
+    bool plans,
+  ) {
+    final uiCache = _uiCacheFor(context.read<NotificationsRepository>());
     final type = notification.type;
     if (type == NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST ||
         type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED) {
       final id = notification.beaconId;
       final repository = context.read<BeaconsRepository?>();
-      if (!plans || repository == null || !isBeaconId(id)) return null;
-      return _subjects.putIfAbsent(
-        (true, id),
-        () => _readSubject(
-          () async => (await repository.getBeacon(id)).beacon.title,
+      if (!plans || repository == null || !isBeaconId(id)) {
+        return (cached: null, future: null);
+      }
+      if (uiCache.subjects.containsKey((true, id))) {
+        return (cached: uiCache.subjects[(true, id)], future: null);
+      }
+      return (
+        cached: null,
+        future: _subjects.putIfAbsent(
+          (true, id),
+          () => _readSubject(
+            uiCache,
+            true,
+            id,
+            () async => (await repository.getBeacon(id)).beacon.title,
+          ),
         ),
       );
     }
@@ -134,22 +187,42 @@ class _NotificationsViewState extends State<_NotificationsView>
     if (type != NotificationType.NOTIFICATION_TYPE_REPLY &&
         type != NotificationType.NOTIFICATION_TYPE_MENTION &&
         type != NotificationType.NOTIFICATION_TYPE_LIKE) {
-      return null;
+      return (cached: null, future: null);
     }
     final id = notification.postId;
     final repository = context.read<PostsRepository?>();
-    if (id.isEmpty || repository == null) return null;
-    return _subjects.putIfAbsent(
-      (false, id),
-      () => _readSubject(() async => (await repository.getPost(id)).post.text),
+    if (id.isEmpty || repository == null) {
+      return (cached: null, future: null);
+    }
+    if (uiCache.subjects.containsKey((false, id))) {
+      return (cached: uiCache.subjects[(false, id)], future: null);
+    }
+    return (
+      cached: null,
+      future: _subjects.putIfAbsent(
+        (false, id),
+        () => _readSubject(
+          uiCache,
+          false,
+          id,
+          () async => (await repository.getPost(id)).post.text,
+        ),
+      ),
     );
   }
 
-  Future<String?> _readSubject(Future<String> Function() read) async {
+  Future<String?> _readSubject(
+    _NotificationsUiCache uiCache,
+    bool isPlan,
+    String id,
+    Future<String> Function() read,
+  ) async {
     final reportError = context.read<UnexpectedErrorReporter>();
     try {
       final text = (await read()).trim().replaceAll(RegExp(r'\s+'), ' ');
-      return text.isEmpty ? null : text;
+      final resolved = text.isEmpty ? null : text;
+      uiCache.rememberSubject(isPlan, id, resolved);
+      return resolved;
     } on AppException {
       // The post or plan may have disappeared or become inaccessible.
       return null;
@@ -160,16 +233,17 @@ class _NotificationsViewState extends State<_NotificationsView>
   }
 
   Future<void> _refresh(NotificationsCubit cubit) {
-    setState(() {
-      _now = DateTime.now();
-      _subjects.clear();
-    });
+    final now = DateTime.now();
+    if (now.difference(_now) >= const Duration(seconds: 60)) {
+      setState(() => _now = now);
+    }
     return cubit.refresh();
   }
 
   /// A filter of the loaded rows, no extra RPC. A tab that goes away (Plans
   /// when `beacons` turns off) falls back to All.
   NotificationsTab _tab = NotificationsTab.all;
+  bool _restoredTab = false;
 
   /// F14: the relationship to each follow row's actor, one batched
   /// `GetRelationships` per page (made on first use, with `graph` on).
@@ -198,6 +272,19 @@ class _NotificationsViewState extends State<_NotificationsView>
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (!_restoredTab) {
+      _restoredTab = true;
+      final saved = _uiCacheFor(
+        context.read<NotificationsRepository>(),
+      ).lastTab;
+      if (saved != null) _tab = saved;
+    }
+  }
+
   void _syncTabController(List<NotificationsTab> tabs) {
     final same =
         _tabController != null &&
@@ -224,6 +311,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     if (controller == null || controller.indexIsChanging) return;
     final next = _tabs[controller.index];
     if (next != _tab) {
+      _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
       setState(() => _tab = next);
     }
   }
@@ -252,12 +340,13 @@ class _NotificationsViewState extends State<_NotificationsView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Resume only: never poll in the background or on a timer.
-    if (state == AppLifecycleState.resumed && mounted) {
-      setState(() {
-        _now = DateTime.now();
-        _subjects.clear();
-      });
+    // Resume only: never poll in the background or on a timer, and never
+    // churn covered routes or clear cached subjects on shade dismissal.
+    if (state == AppLifecycleState.resumed && mounted && _tickerEnabled) {
+      final now = DateTime.now();
+      if (now.difference(_now) >= const Duration(seconds: 60)) {
+        setState(() => _now = now);
+      }
       unawaited(context.read<NotificationsCubit>().refreshIfStale());
     }
   }
@@ -292,7 +381,9 @@ class _NotificationsViewState extends State<_NotificationsView>
               ? Duration.zero
               : null,
         );
-        setState(() => _tab = tabs[index]);
+        final next = tabs[index];
+        _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
+        setState(() => _tab = next);
       },
       tabs: [for (final t in tabs) AppTab(label: t.label)],
     );
@@ -371,8 +462,8 @@ class _NotificationsViewState extends State<_NotificationsView>
     return MultiBlocListener(
       listeners: [
         BlocListener<PushCubit, PushState>(
-          // An FCM nudge while the screen is open: one throttled refresh.
-          listenWhen: (a, b) => b.received > a.received,
+          // An FCM nudge while the screen is visible: one throttled refresh.
+          listenWhen: (a, b) => _tickerEnabled && b.received > a.received,
           listener: (context, _) => cubit.refreshOnPush(),
         ),
         BlocListener<NotificationsCubit, NotificationsState>(
@@ -469,8 +560,7 @@ class _NotificationsViewState extends State<_NotificationsView>
       final Widget child;
       if (state.status == NotificationsStatus.error && state.error != null) {
         child = AppErrorView(error: state.error!, onRetry: cubit.refresh);
-      } else if (state.status == NotificationsStatus.loading ||
-          state.refreshing) {
+      } else if (state.status == NotificationsStatus.loading) {
         child = const PostListSkeleton(
           semanticsLabel: 'Loading notifications',
           indentBody: true,
@@ -569,7 +659,9 @@ class _NotificationsViewState extends State<_NotificationsView>
               beaconId: n.beaconId,
             );
             final followBackActor = followBack ? followBackActorOf(n) : null;
-            final subject = phone ? _subjectOf(n, plans) : null;
+            final subject = phone
+                ? _subjectOf(n, plans)
+                : (cached: null, future: null);
             Widget row([String? subjectText]) => NotificationRow(
               notification: n,
               unread: unread,
@@ -615,16 +707,14 @@ class _NotificationsViewState extends State<_NotificationsView>
                       ),
                     ),
                   ),
-                if (subject == null)
-                  row()
+                if (subject.future == null)
+                  row(subject.cached)
                 else
                   FutureBuilder<String?>(
-                    future: subject,
-                    builder: (context, snapshot) => row(
-                      snapshot.connectionState == ConnectionState.done
-                          ? snapshot.data
-                          : null,
-                    ),
+                    future: subject.future,
+                    initialData: subject.cached,
+                    builder: (context, snapshot) =>
+                        row(snapshot.data ?? subject.cached),
                   ),
                 if (!phone) const Divider(height: 1),
               ],

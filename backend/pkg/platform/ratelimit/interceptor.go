@@ -212,7 +212,7 @@ type ClientIPResult struct {
 // the detection above runs; when the rightmost entry is not recognized as Google's own, this is exactly
 // the original "trust the rightmost entry" behavior (safe default when offline evidence is inconclusive).
 func ResolveClientIP(h http.Header, trustedProxyHops int) ClientIPResult {
-	xff := h.Get("X-Forwarded-For")
+	xff := strings.Join(h.Values("X-Forwarded-For"), ",")
 	if xff == "" {
 		return ClientIPResult{}
 	}
@@ -256,7 +256,7 @@ func ClientIP(h http.Header, hops int) string {
 // XFFHopCount returns the number of comma-separated entries in X-Forwarded-For, or 0 if the header is
 // absent. Safe to log on its own (a count, never an address).
 func XFFHopCount(h http.Header) int {
-	xff := h.Get("X-Forwarded-For")
+	xff := strings.Join(h.Values("X-Forwarded-For"), ",")
 	if xff == "" {
 		return 0
 	}

@@ -97,6 +97,9 @@ const recentSignInSkew = 30 * time.Second
 // request-log field. Use it where a stale sign-in is a normal, non-error outcome (GetAccountExport withholding the
 // download URL so status polling stays open), not a rejection. A zero maxAge makes every token fail (fail closed).
 func IsRecentSignIn(ctx context.Context, maxAge time.Duration, now time.Time) bool {
+	if maxAge <= 0 {
+		return false
+	}
 	claims, _ := ClaimsFromContext(ctx)
 	if claims.AuthTime.IsZero() {
 		return false

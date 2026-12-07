@@ -274,17 +274,12 @@ void reportUnexpectedError(Object error, StackTrace stack) {
   );
 }
 
-/// Sign-out: end the shared session epoch first (timeline, graph and
-/// identity writes of in-flight requests are then dropped) and clear the
-/// timeline's in-flight work, then wipe the
-/// local cache in one transaction, so nothing of the previous user survives
-/// or is written back (privacy: the privacy rule).
-Future<void> wipeSessionData({
+void _endSessionSync({
   required AppDatabase database,
   required TimelineRepository timelineRepository,
   NotificationsRepository? notificationsRepository,
   MessagingRepository? messagingRepository,
-}) async {
+}) {
   // Ends the shared SessionEpoch and forgets in-flight and queued timeline
   // work (a new user must never be handed the old user's future).
   // End the epoch here directly, so a wipe path can never leave graph and
@@ -294,6 +289,25 @@ Future<void> wipeSessionData({
   timelineRepository.clearSession();
   notificationsRepository?.clearSession();
   messagingRepository?.clearSession();
+}
+
+/// Sign-out: end the shared session epoch first (timeline, graph and
+/// identity writes of in-flight requests are then dropped) and clear the
+/// timeline's in-memory work, then wipe the
+/// local cache in one transaction, so nothing of the previous user survives
+/// or is written back (privacy: the privacy rule).
+Future<void> wipeSessionData({
+  required AppDatabase database,
+  required TimelineRepository timelineRepository,
+  NotificationsRepository? notificationsRepository,
+  MessagingRepository? messagingRepository,
+}) async {
+  _endSessionSync(
+    database: database,
+    timelineRepository: timelineRepository,
+    notificationsRepository: notificationsRepository,
+    messagingRepository: messagingRepository,
+  );
   await database.clearAll();
 }
 
@@ -429,7 +443,11 @@ StreamSubscription<AuthState> wireAuthSession({
   }
 
   void authenticate(AppUser user) => unawaited(
-    cacheOps.then((_) => onboardingBloc.add(OnboardingUserAuthenticated(user))),
+    cacheOps.then((_) {
+      if (lastUser?.uid == user.uid && lastStatus == AuthStatus.authenticated) {
+        onboardingBloc.add(OnboardingUserAuthenticated(user));
+      }
+    }),
   );
 
   // [switched]: a direct switch from another user. The flag read now is the
@@ -465,15 +483,17 @@ StreamSubscription<AuthState> wireAuthSession({
           : SessionEnd.sessionLost;
       unawaited(vaultSession?.onSessionEnded(previous.uid, end));
       onboardingBloc.add(const OnboardingUserSignedOut());
-      // Privacy: the privacy rule. The epoch ends now (late writes of the
-      // old session are dropped); the wipe is awaited by the next step.
-      final wipe = wipeSessionData(
+      // Privacy: the privacy rule. The epoch and in-memory session state end
+      // immediately (late writes of the old session are dropped), while the
+      // async DB clear runs lazily in the cache queue so it never overlaps an
+      // earlier claimCacheFor or leaks an unhandled rejection.
+      _endSessionSync(
         database: database,
         timelineRepository: timelineRepository,
         notificationsRepository: notificationsRepository,
         messagingRepository: messagingRepository,
       );
-      chain(() => wipe);
+      chain(() => database.clearAll());
       onSignedOut?.call();
       onSessionEnd?.call(end);
     }

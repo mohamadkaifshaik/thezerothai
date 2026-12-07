@@ -78,7 +78,11 @@ void main() {
 
       expect(tester.takeException(), isNull);
       // The header's data, each one inside the screen.
-      final joined = joinedText(w3Profile(W3ProfileRig.target).createdAt)!;
+      // Phones show the short month, wider layouts the long one.
+      final createdAt = w3Profile(W3ProfileRig.target).createdAt;
+      final joined = env.size.width < 600
+          ? shortJoinedText(createdAt)!
+          : joinedText(createdAt)!;
       for (final text in [
         'Mumbai, India',
         'example.com',
@@ -437,8 +441,13 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byIcon(Icons.location_on_outlined), findsNothing);
       expect(find.text('example.com'), findsNothing);
+      final createdAt = w3Profile(W3ProfileRig.target).createdAt;
       expect(
-        find.text(joinedText(w3Profile(W3ProfileRig.target).createdAt)!),
+        find.text(
+          env.size.width < 600
+              ? shortJoinedText(createdAt)!
+              : joinedText(createdAt)!,
+        ),
         findsOneWidget,
       );
       await rig.pinTabBar(tester);

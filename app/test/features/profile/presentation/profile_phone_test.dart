@@ -142,7 +142,8 @@ void main() {
           greaterThan(tester.getTopLeft(find.byTooltip('Share profile')).dx),
         );
 
-        // 56 dp avatar, name 16 / w700, the status in the theme's accent ink.
+        // 60 dp avatar, name 22 / w700, short status in a tinted pill on its
+        // own line below the identity row.
         expect(
           tester.getSize(find.byType(AppAvatar).first).width,
           AppProfilePhone.avatar,
@@ -157,8 +158,8 @@ void main() {
         );
         expect(find.text('@kaif'), findsOneWidget);
         expect(
-          tester.getTopLeft(find.text('Life Of Pi')).dx,
-          greaterThan(tester.getTopLeft(find.text('Kaif Shaik')).dx),
+          tester.getTopLeft(find.text('Life Of Pi')).dy,
+          greaterThan(tester.getTopLeft(find.text('Kaif Shaik')).dy),
         );
 
         // Bio, then the website link in the accent colour.
@@ -183,20 +184,11 @@ void main() {
           findsOneWidget,
         );
 
-        // Edit profile (filled) and Share profile (outlined), 36 dp pills
-        // side by side.
+        // Edit profile (filled) is prominent; Share lives in the toolbar.
         final edit = find.widgetWithText(FilledButton, 'Edit profile');
-        final share = find.widgetWithText(OutlinedButton, 'Share profile');
         expect(edit, findsOneWidget);
-        expect(share, findsOneWidget);
-        expect(
-          tester.getTopLeft(edit).dy,
-          closeTo(tester.getTopLeft(share).dy, 0.5),
-        );
-        expect(
-          tester.getSize(edit).width,
-          closeTo(tester.getSize(share).width, 0.5),
-        );
+        expect(find.widgetWithText(OutlinedButton, 'Share profile'), findsNothing);
+        expect(find.byTooltip('Share profile'), findsOneWidget);
         final filled = tester.widget<FilledButton>(edit);
         expect(
           filled.style?.backgroundColor?.resolve(const {}),
