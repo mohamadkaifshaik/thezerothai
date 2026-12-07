@@ -36,6 +36,7 @@ import '../../graph/presentation/graph_feature_flags.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
+import '../../onboarding/presentation/bloc/onboarding_state.dart';
 import '../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/posts_feature_flag.dart';
@@ -360,9 +361,23 @@ class _ProfileViewState extends State<_ProfileView> {
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
     _barBottom = topInset + kToolbarHeight;
-    return BlocListener<ProfileCubit, ProfileState>(
-      listenWhen: (a, b) => a.profile?.handle != b.profile?.handle,
-      listener: _syncUrl,
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ProfileCubit, ProfileState>(
+          listenWhen: (a, b) => a.profile?.handle != b.profile?.handle,
+          listener: _syncUrl,
+        ),
+        BlocListener<OnboardingBloc, OnboardingState>(
+          listenWhen: (a, b) =>
+              b.profile != null && a.profile != b.profile,
+          listener: (context, onboarding) {
+            final updated = onboarding.profile;
+            if (updated == null) return;
+            final cubit = context.read<ProfileCubit>();
+            if (!cubit.isClosed) cubit.profileUpdated(updated);
+          },
+        ),
+      ],
       child: _ProfileChrome(
         topInset: topInset,
         barBottom: _barBottom,

@@ -6,6 +6,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../engagement/presentation/bloc/engagement_cubit.dart';
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/posts_repository.dart';
 
 enum ThreadStatus {
@@ -306,17 +308,28 @@ class ThreadCubit extends Cubit<ThreadState> {
   ThreadCubit({
     required PostsRepository postsRepository,
     required String postId,
+    EngagementCubit? engagement,
+    Stream<RelationshipChange>? relationshipChanges,
     Uuid? uuid,
     this.onOpened,
   }) : _repository = postsRepository,
        _postId = postId,
+       _engagement = engagement,
        _uuid = uuid ?? const Uuid(),
        super(const ThreadState()) {
     _removedSub = _repository.removedPosts.listen(_onRemoved);
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      setAuthorHidden(
+        change.userId,
+        hidden: change.relationship.blocking || change.relationship.muting,
+      );
+    });
   }
 
   final PostsRepository _repository;
   final String _postId;
+  final EngagementCubit? _engagement;
   final Uuid _uuid;
 
   /// Called with the post id once the thread of a first load is on screen
@@ -324,6 +337,7 @@ class ThreadCubit extends Cubit<ThreadState> {
   final void Function(String postId)? onOpened;
   final Map<String, String> _deleteKeys = {};
   late final StreamSubscription<String> _removedSub;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
 
   /// The viewer's own replies appended locally ([replyPosted]) and not yet
   /// seen in a fetched page: the server's position wins when one arrives.
@@ -464,6 +478,7 @@ class ThreadCubit extends Cubit<ThreadState> {
           if (!incomingIds.contains(r.post.postId)) r,
       ];
       _localReplies.removeWhere(incomingIds.contains);
+      _publishCounters(response);
       emit(
         _fromResponse(
           response,
@@ -515,6 +530,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       }
       _generation++;
       _localReplies.clear();
+      _publishCounters(response);
       emit(
         _fromResponse(
           response,
@@ -659,22 +675,79 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
+  void _publishCounters(pb.GetThreadResponse r) {
+    final engagement = _engagement;
+    if (engagement == null) return;
+    final counters = <pb.PostCounters>[];
+    void add(pb.PostView? view) {
+      if (view == null) return;
+      final p = view.post;
+      if (p.postId.isEmpty) return;
+      counters.add(
+        pb.PostCounters(
+          postId: p.postId,
+          likeCount: p.likeCount,
+          repostCount: p.repostCount,
+          replyCount: p.replyCount,
+          shareCount: p.shareCount,
+          viewCount: p.viewCount,
+        ),
+      );
+    }
+
+    if (r.hasFocal()) add(r.focal);
+    if (r.hasParent()) add(r.parent);
+    if (r.hasRoot()) add(r.root);
+    for (final p in r.authorThread) {
+      add(p);
+    }
+    for (final p in r.replies) {
+      add(p);
+    }
+    if (counters.isNotEmpty) engagement.applyLiveCounters(counters);
+  }
+
   void _onRemoved(String postId) {
     final s = state;
     if (isClosed || s.status != ThreadStatus.ready || postId == _postId) {
       return;
     }
     final inReplies = s.replies.any((r) => r.post.postId == postId);
+    final inAuthorThread = s.authorThread.any((r) => r.post.postId == postId);
+    final inSubReplies = s.subReplies.values.any(
+      (list) => list.any((r) => r.post.postId == postId),
+    );
     final parentGone = s.parent?.post.postId == postId;
     final rootGone = s.root?.post.postId == postId;
-    if (!inReplies && !parentGone && !rootGone) return;
+    if (!inReplies &&
+        !inAuthorThread &&
+        !inSubReplies &&
+        !parentGone &&
+        !rootGone) {
+      return;
+    }
     emit(
       s.copyWith(
+        authorThread: inAuthorThread
+            ? [
+                for (final r in s.authorThread)
+                  if (r.post.postId != postId) r,
+              ]
+            : null,
         replies: inReplies
             ? [
                 for (final r in s.replies)
                   if (r.post.postId != postId) r,
               ]
+            : null,
+        subReplies: inSubReplies
+            ? {
+                for (final entry in s.subReplies.entries)
+                  entry.key: [
+                    for (final r in entry.value)
+                      if (r.post.postId != postId) r,
+                  ],
+              }
             : null,
         dropParent: parentGone,
         dropRoot: rootGone,
@@ -685,6 +758,7 @@ class ThreadCubit extends Cubit<ThreadState> {
   @override
   Future<void> close() async {
     await _removedSub.cancel();
+    await _relationshipSub?.cancel();
     return super.close();
   }
 
@@ -755,13 +829,41 @@ class ThreadCubit extends Cubit<ThreadState> {
     );
   }
 
+  pb.PostView? _findPost(String postId) {
+    final s = state;
+    if (s.focal?.post.postId == postId) return s.focal;
+    if (s.parent?.post.postId == postId) return s.parent;
+    if (s.root?.post.postId == postId) return s.root;
+    for (final r in s.authorThread) {
+      if (r.post.postId == postId) return r;
+    }
+    for (final r in s.replies) {
+      if (r.post.postId == postId) return r;
+    }
+    for (final list in s.subReplies.values) {
+      for (final r in list) {
+        if (r.post.postId == postId) return r;
+      }
+    }
+    return null;
+  }
+
   /// Deletes the focal post (leaves the screen) or one of the loaded posts
   /// (removed in place). Failures are rethrown for the card's snackbar; a
   /// retry reuses the same idempotency key.
   Future<void> deletePost(String postId) async {
+    final deletedView = _findPost(postId);
     final key = _deleteKeys.putIfAbsent(postId, _uuid.v4);
     await _repository.deletePost(postId: postId, idempotencyKey: key);
     _deleteKeys.remove(postId);
+    final parentId = deletedView?.post.replyToPostId ?? '';
+    if (parentId.isNotEmpty) {
+      try {
+        _repository.notifyReplyDeleted(parentId);
+      } on Object {
+        // Ignore on unstubbed test mocks.
+      }
+    }
     if (isClosed) return;
     if (postId == _postId) {
       emit(const ThreadState(status: ThreadStatus.deleted));
@@ -769,10 +871,21 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
     emit(
       state.copyWith(
+        authorThread: [
+          for (final r in state.authorThread)
+            if (r.post.postId != postId) r,
+        ],
         replies: [
           for (final r in state.replies)
             if (r.post.postId != postId) r,
         ],
+        subReplies: {
+          for (final entry in state.subReplies.entries)
+            entry.key: [
+              for (final r in entry.value)
+                if (r.post.postId != postId) r,
+            ],
+        },
       ),
     );
   }

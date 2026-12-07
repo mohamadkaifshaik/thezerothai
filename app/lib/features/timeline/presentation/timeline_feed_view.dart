@@ -251,7 +251,9 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     // minute boundary was crossed, not on every 30 s tick.
     final now = DateTime.now();
     if (_minuteOf(now) != _minuteOf(_now)) setState(() => _now = now);
-    unawaited(context.read<TimelineCubit>().refreshIfStale());
+    final cubit = context.read<TimelineCubit>();
+    unawaited(cubit.refreshIfStale());
+    unawaited(cubit.refreshCounters());
   }
 
   static int _minuteOf(DateTime t) =>

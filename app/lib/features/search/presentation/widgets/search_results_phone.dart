@@ -8,12 +8,14 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/post/post_card.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/search_query.dart';
 import '../../domain/search_results_tab.dart';
 import '../../domain/search_routes.dart';
@@ -163,46 +165,56 @@ class SearchResultsPhonePeople extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final item in people)
-                Material(
-                  key: ValueKey('search-preview-${item.user.userId}'),
-                  color: light ? AppPalette.white : theme.colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(color: AppPostDetail.rule(context)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () =>
-                        context.push(AppRouter.profilePath(item.user.handle)),
-                    child: SizedBox(
-                      width: 130,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 13,
-                        ),
-                        child: Column(
-                          spacing: 4,
-                          children: [
-                            _SearchAvatar(
-                              url: item.user.avatarUrl,
-                              name: item.user.displayName,
-                              diameter: 48,
-                              fontSize: 16,
+                Builder(
+                  builder: (context) {
+                    final user = applyUserSummaryOverlay(
+                      item.user,
+                      watchUserSummary(context, item.user.userId),
+                    );
+                    return Material(
+                      key: ValueKey('search-preview-${user.userId}'),
+                      color: light
+                          ? AppPalette.white
+                          : theme.colorScheme.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(color: AppPostDetail.rule(context)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () =>
+                            context.push(AppRouter.profilePath(user.handle)),
+                        child: SizedBox(
+                          width: 130,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 13,
                             ),
-                            _cardName(theme, light, item),
-                            Text(
-                              '@${item.user.handle}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.dzFootnote(theme)
-                                  .copyWith(color: muted, height: 15 / 12),
+                            child: Column(
+                              spacing: 4,
+                              children: [
+                                _SearchAvatar(
+                                  url: user.avatarUrl,
+                                  name: user.displayName,
+                                  diameter: 48,
+                                  fontSize: 16,
+                                ),
+                                _cardName(theme, light, user),
+                                Text(
+                                  '@${user.handle}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.dzFootnote(theme)
+                                      .copyWith(color: muted, height: 15 / 12),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -215,9 +227,8 @@ class SearchResultsPhonePeople extends StatelessWidget {
   static Widget _cardName(
     ThemeData theme,
     bool light,
-    graph.UserListItem item,
+    common.AuthorSnapshot user,
   ) {
-    final user = item.user;
     final verified = verifiedKindOf(
       brand: user.verified,
       subscriber: user.subscriptionVerified,
@@ -265,7 +276,10 @@ class SearchResultsPhonePost extends StatelessWidget {
     final ink = light ? AppPostDetail.inkLight : scheme.onSurface;
     final muted = light ? AppPostDetail.mutedLight : scheme.onSurfaceVariant;
     final post = view.post;
-    final author = post.author;
+    final author = applyUserSummaryOverlay(
+      post.author,
+      watchUserSummary(context, post.author.userId),
+    );
     final handle = '@${author.handle}';
     final name = author.displayName.isEmpty ? handle : author.displayName;
     final verified = verifiedKindOf(

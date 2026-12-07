@@ -196,13 +196,16 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                       index: index,
                     );
                   }
-                  return _PhotoViewer(
+                  return PostPhotoViewer(
                     view: view,
                     index: widget.index,
                     chrome: _chrome,
                     dismiss: _dismiss,
                     photoIo: widget.photoIo,
                     canSave: _canSave,
+                    onPageChanged: (page) => context.replace(
+                      AppRouter.postPhotoPath(view.post.postId, page + 1),
+                    ),
                   );
                 },
               ),
@@ -215,25 +218,10 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                   child: SafeArea(
                     child: Align(
                       alignment: AlignmentDirectional.topStart,
-                      child: Padding(
-                        padding: phone
-                            ? kPhotoPhoneHeaderPadding
-                            : const EdgeInsets.all(AppSpacing.sm),
-                        child: _PhotoButton(
-                          tooltip: 'Close media',
-                          onPressed: () =>
-                              closePostPhoto(context, widget.postId),
-                          icon: Icons.close,
-                          // X's back arrow (the app has no Dz left arrow).
-                          glyph: phone
-                              ? const Icon(
-                                  Icons.arrow_back,
-                                  size: AppIconSize.actionViewer,
-                                  color: AppColors.onPhotoBackground,
-                                )
-                              : null,
-                          fill: phone ? AppPhotoPanel.pill : null,
-                        ),
+                      child: PhotoCloseButton(
+                        phone: phone,
+                        onPressed: () =>
+                            closePostPhoto(context, widget.postId),
                       ),
                     ),
                   ),
@@ -321,6 +309,43 @@ void closePostPhoto(BuildContext context, String postId) {
   }
 }
 
+/// The top-start close/back button of the photo and video viewers: a round
+/// grey back-arrow pill on phones, and a pearl-wash close button on wider
+/// windows.
+class PhotoCloseButton extends StatelessWidget {
+  const PhotoCloseButton({
+    super.key,
+    required this.phone,
+    required this.onPressed,
+    this.tooltip = 'Close media',
+  });
+
+  final bool phone;
+  final VoidCallback onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: phone
+        ? kPhotoPhoneHeaderPadding
+        : const EdgeInsets.all(AppSpacing.sm),
+    child: _PhotoButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icons.close,
+      // X's back arrow (the app has no Dz left arrow).
+      glyph: phone
+          ? const Icon(
+              Icons.arrow_back,
+              size: AppIconSize.actionViewer,
+              color: AppColors.onPhotoBackground,
+            )
+          : null,
+      fill: phone ? AppPhotoPanel.pill : null,
+    ),
+  );
+}
+
 /// A round control over the black stage: a pearl wash (or [fill]) and a
 /// white glyph (the PostPhoto designs).
 class _PhotoButton extends StatelessWidget {
@@ -390,31 +415,59 @@ class _PhotoCounter extends StatelessWidget {
   );
 }
 
-class _PhotoViewer extends StatefulWidget {
-  const _PhotoViewer({
+/// The full-screen photo stage and chrome used by [PostPhotoScreen] and
+/// Explore's viewer: zoomable photos, horizontal gallery paging, thumbnail
+/// strip (phone) or arrows/counter/details pane (wide), More menu, long-press
+/// actions sheet, and [PhotoBottomPanel].
+class PostPhotoViewer extends StatefulWidget {
+  const PostPhotoViewer({
+    super.key,
     required this.view,
     required this.index,
     required this.chrome,
-    required this.dismiss,
-    required this.photoIo,
-    required this.canSave,
+    this.dismiss,
+    this.photoIo = const DefaultViewerPhotoIo(),
+    this.canSave = false,
+    this.onPageChanged,
+    this.onClose,
+    this.enableHero = true,
+    this.onZoomChanged,
   });
   final pb.PostView view;
+
+  /// One-based initial media index in [view].
   final int index;
   final ValueNotifier<bool> chrome;
 
   /// The offset of a swipe to close in progress (the screen's stage and
-  /// Close fade with it).
-  final ValueNotifier<double> dismiss;
+  /// Close fade with it). Null disables vertical swipe-to-dismiss (e.g.
+  /// inside a vertical pager such as Explore's viewer).
+  final ValueNotifier<double>? dismiss;
   final ViewerPhotoIo photoIo;
 
   /// Whether this device can save a photo to its gallery.
   final bool canSave;
+
+  /// Called with the zero-based page index when the gallery turns a page.
+  /// When null, the viewer tracks the active photo locally without replacing
+  /// the route.
+  final ValueChanged<int>? onPageChanged;
+
+  /// Called when Escape or swipe-to-dismiss closes the viewer. Defaults to
+  /// [closePostPhoto].
+  final VoidCallback? onClose;
+
+  /// Whether to wrap each photo in the post card's [Hero] tag.
+  final bool enableHero;
+
+  /// Called when the active photo enters or leaves zoomed state.
+  final ValueChanged<bool>? onZoomChanged;
+
   @override
-  State<_PhotoViewer> createState() => _PhotoViewerState();
+  State<PostPhotoViewer> createState() => _PostPhotoViewerState();
 }
 
-class _PhotoViewerState extends State<_PhotoViewer>
+class _PostPhotoViewerState extends State<PostPhotoViewer>
     with SingleTickerProviderStateMixin {
   /// The height the bottom panel (with the dots and the safe area under it)
   /// takes while it is shown; the photo is contained in the area above it,
@@ -427,28 +480,41 @@ class _PhotoViewerState extends State<_PhotoViewer>
   /// The photo is being loaded for Post Photo or Share: another hold (and
   /// so another Post Photo or Share) is ignored until it is done.
   bool _busy = false;
+  late int _currentIndex;
   late final PageController _pages;
 
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.index;
     final last = math.max(0, widget.view.post.media.length - 1);
-    _pages = PageController(initialPage: (widget.index - 1).clamp(0, last));
+    _pages = PageController(initialPage: (_currentIndex - 1).clamp(0, last));
   }
 
   /// Paging is allowed only while the picture is not zoomed in past its
   /// opening fit, so a pan on a zoomed picture never turns the page.
   void _onZoomed(bool zoomed) {
-    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+    if (zoomed != _zoomed) {
+      setState(() => _zoomed = zoomed);
+      widget.onZoomChanged?.call(zoomed);
+    }
   }
 
   void _toggleChrome() => widget.chrome.value = !widget.chrome.value;
 
+  void _close() =>
+      (widget.onClose ??
+          () => closePostPhoto(context, widget.view.post.postId))();
+
   @override
-  void didUpdateWidget(covariant _PhotoViewer oldWidget) {
+  void didUpdateWidget(covariant PostPhotoViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index != widget.index) {
-      _zoomed = false;
+      _currentIndex = widget.index;
+      if (_zoomed) {
+        _zoomed = false;
+        widget.onZoomChanged?.call(false);
+      }
       final target = widget.index - 1;
       if (_pages.hasClients &&
           target >= 0 &&
@@ -477,35 +543,42 @@ class _PhotoViewerState extends State<_PhotoViewer>
     duration: AppMotion.expoOutShort,
   )..addListener(_onSpringBack);
 
-  void _onSpringBack() => widget.dismiss.value =
-      _springFrom * (1 - AppMotion.expoOut.transform(_springBack.value));
+  void _onSpringBack() {
+    final dismiss = widget.dismiss;
+    if (dismiss == null) return;
+    dismiss.value =
+        _springFrom * (1 - AppMotion.expoOut.transform(_springBack.value));
+  }
 
   /// A one-finger drag at 1x on a phone: the page follows it (not under
   /// reduced motion) and the stage and controls fade.
   void _onDismissDrag(double offset) {
+    final dismiss = widget.dismiss;
+    if (dismiss == null) return;
     _springBack.stop();
     _dragOffset = offset;
-    if (!MediaQuery.disableAnimationsOf(context)) widget.dismiss.value = offset;
+    if (!MediaQuery.disableAnimationsOf(context)) dismiss.value = offset;
   }
 
   /// The drag let go: far or fast enough, up or down, closes the viewer;
   /// otherwise the page springs back (jumps under reduced motion).
   void _onDismissEnd(double velocity) {
+    final dismiss = widget.dismiss;
     final offset = _dragOffset;
     _dragOffset = 0;
-    if (_closing) return;
+    if (_closing || dismiss == null) return;
     if (offset.abs() >= kPhotoDismissDistance ||
         velocity.abs() >= kPhotoDismissVelocity) {
       _closing = true;
-      closePostPhoto(context, widget.view.post.postId);
+      _close();
       return;
     }
-    if (widget.dismiss.value == 0) return;
+    if (dismiss.value == 0) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      widget.dismiss.value = 0;
+      dismiss.value = 0;
       return;
     }
-    _springFrom = widget.dismiss.value;
+    _springFrom = dismiss.value;
     unawaited(_springBack.forward(from: 0));
   }
 
@@ -622,7 +695,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
 
   /// Arrows and keys: turn the page; [_onPage] then updates the location.
   void _move(int offset) {
-    final next = widget.index + offset;
+    final next = _currentIndex + offset;
     if (next < 1 || next > widget.view.post.media.length) return;
     if (!_pages.hasClients) return;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -704,7 +777,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   /// location so Close still returns to the post. On a phone, where no
   /// counter shows it, the new page is announced to screen readers.
   void _onPage(int page) {
-    if (page + 1 == widget.index) return;
+    if (page + 1 == _currentIndex) return;
     final media = widget.view.post.media;
     if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobile) {
       unawaited(
@@ -718,11 +791,21 @@ class _PhotoViewerState extends State<_PhotoViewer>
     // A spring-back in flight ends here: a video page replaces this viewer
     // (and its controller), which would leave the stage faded.
     _springBack.stop();
-    widget.dismiss.value = 0;
+    widget.dismiss?.value = 0;
     if (media[page].contentType == kVideoContentType) {
       widget.chrome.value = true;
     }
-    context.replace(AppRouter.postPhotoPath(widget.view.post.postId, page + 1));
+    if (widget.onPageChanged != null) {
+      widget.onPageChanged!(page);
+    } else {
+      setState(() {
+        _currentIndex = page + 1;
+        if (_zoomed) {
+          _zoomed = false;
+          widget.onZoomChanged?.call(false);
+        }
+      });
+    }
   }
 
   /// Everything that sits over the picture and hides on a tap: the top
@@ -742,7 +825,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   }) {
     final captionShown = !(wide && _showDetails);
     final phone = window < AppBreakpoints.mobile;
-    final item = media[widget.index - 1];
+    final item = media[_currentIndex - 1];
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -764,7 +847,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
             children: [
               // The phone has no arrows (X): the strip and swiping turn the
               // page.
-              if (!phone && !_zoomed && widget.index > 1)
+              if (!phone && !_zoomed && _currentIndex > 1)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
@@ -776,7 +859,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                     ),
                   ),
                 ),
-              if (!phone && !_zoomed && widget.index < media.length)
+              if (!phone && !_zoomed && _currentIndex < media.length)
                 Align(
                   alignment: Alignment.centerRight,
                   child: Padding(
@@ -833,7 +916,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
                   child: Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.md),
                     child: _PhotoCounter(
-                      index: widget.index,
+                      index: _currentIndex,
                       count: media.length,
                     ),
                   ),
@@ -859,8 +942,8 @@ class _PhotoViewerState extends State<_PhotoViewer>
                       strip: phone && media.length > 1 && !_zoomed
                           ? PhotoThumbStrip(
                               media: media,
-                              current: widget.index - 1,
-                              onSelect: (i) => _move(i - (widget.index - 1)),
+                              current: _currentIndex - 1,
+                              onSelect: (i) => _move(i - (_currentIndex - 1)),
                             )
                           : null,
                     ),
@@ -927,7 +1010,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
           );
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final heroPostId = widget.view.post.postId;
-    final picture = !reduceMotion && heroPostId.isNotEmpty
+    final picture = widget.enableHero && !reduceMotion && heroPostId.isNotEmpty
         ? Hero(tag: postPhotoHeroTag(heroPostId, i), child: rawPicture)
         : rawPicture;
     // A phone (X) also has swipe up or down to close and the hold sheet.
@@ -937,6 +1020,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
       final hold = options == null
           ? null
           : () => unawaited(_hold(sheetContext, item, options));
+      final canDismiss = phone && widget.dismiss != null;
       final photo = _ZoomablePhoto(
         key: ValueKey('photo-$i'),
         aspect: item.width > 0 && item.height > 0
@@ -944,8 +1028,8 @@ class _PhotoViewerState extends State<_PhotoViewer>
             : 0,
         onTap: _toggleChrome,
         onZoomed: _onZoomed,
-        onDismissDrag: phone ? _onDismissDrag : null,
-        onDismissEnd: phone ? _onDismissEnd : null,
+        onDismissDrag: canDismiss ? _onDismissDrag : null,
+        onDismissEnd: canDismiss ? _onDismissEnd : null,
         // With nothing to offer a hold still does nothing: it never acts as
         // the tap that hides the controls.
         onLongPress: phone ? (hold ?? () {}) : null,
@@ -976,14 +1060,16 @@ class _PhotoViewerState extends State<_PhotoViewer>
         // controls are shown and takes the whole screen when they are
         // hidden.
         child: phone
-            ? ValueListenableBuilder<double>(
-                valueListenable: widget.dismiss,
-                child: photo,
-                builder: (context, offset, photo) => Transform.translate(
-                  offset: Offset(0, i == widget.index - 1 ? offset : 0),
-                  child: photo,
-                ),
-              )
+            ? (widget.dismiss == null
+                  ? photo
+                  : ValueListenableBuilder<double>(
+                      valueListenable: widget.dismiss!,
+                      child: photo,
+                      builder: (context, offset, photo) => Transform.translate(
+                        offset: Offset(0, i == _currentIndex - 1 ? offset : 0),
+                        child: photo,
+                      ),
+                    ))
             : _abovePanel(photo),
       );
     }
@@ -999,7 +1085,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
   @override
   Widget build(BuildContext context) {
     final media = widget.view.post.media;
-    if (widget.index < 1 || widget.index > media.length) {
+    if (_currentIndex < 1 || _currentIndex > media.length) {
       return const Center(
         child: Text(
           'This image is not available.',
@@ -1018,8 +1104,7 @@ class _PhotoViewerState extends State<_PhotoViewer>
     final engagement = isFeatureEnabled(context, kFeatureEngagement);
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            closePostPhoto(context, widget.view.post.postId),
+        const SingleActivator(LogicalKeyboardKey.escape): _close,
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
       },
@@ -1034,6 +1119,17 @@ class _PhotoViewerState extends State<_PhotoViewer>
                 ? math.min(_paneWidth, window * .4)
                 : _paneWidth;
             final sheet = tablet && !wide;
+            final chromeChild = _ChromeFade(
+              chrome: widget.chrome,
+              child: _chromeLayer(
+                context,
+                media: media,
+                wide: wide,
+                sheet: sheet,
+                window: window,
+                engagement: engagement,
+              ),
+            );
             return Row(
               children: [
                 Expanded(
@@ -1061,20 +1157,12 @@ class _PhotoViewerState extends State<_PhotoViewer>
                         ),
                       ),
                       Positioned.fill(
-                        child: _DismissFade(
-                          dismiss: widget.dismiss,
-                          child: _ChromeFade(
-                            chrome: widget.chrome,
-                            child: _chromeLayer(
-                              context,
-                              media: media,
-                              wide: wide,
-                              sheet: sheet,
-                              window: window,
-                              engagement: engagement,
-                            ),
-                          ),
-                        ),
+                        child: widget.dismiss == null
+                            ? chromeChild
+                            : _DismissFade(
+                                dismiss: widget.dismiss!,
+                                child: chromeChild,
+                              ),
                       ),
                     ],
                   ),

@@ -13,6 +13,9 @@ import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 import '../../../lists/presentation/lists_error_messages.dart';
 import '../../../lists/presentation/widgets/list_unavailable_view.dart';
+import '../../../engagement/presentation/bloc/engagement_cubit.dart';
+import '../../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../posts/data/posts_repository.dart';
 import '../../../timeline/data/timeline_repository.dart';
@@ -51,14 +54,32 @@ class HomeListTab extends StatefulWidget {
 class _HomeListTabState extends State<HomeListTab> {
   bool get _isCommunity => widget.tab.kind == HomeTabKind.community;
 
-  late final TimelineCubit _timeline = TimelineCubit(
-    feed: _isCommunity
-        ? FeedKey.community(widget.tab.id)
-        : FeedKey.list(widget.tab.id),
-    timeline: context.read<TimelineRepository>(),
-    posts: context.read<PostsRepository>(),
-    viewerUserId: context.read<OnboardingBloc>().state.myUserId,
-  )..load();
+  late final TimelineCubit _timeline = _createTimeline();
+
+  TimelineCubit _createTimeline() {
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
+    EngagementCubit? engagement;
+    try {
+      engagement = context.read<EngagementCubit>();
+    } on ProviderNotFoundException {
+      engagement = null;
+    }
+    return TimelineCubit(
+      feed: _isCommunity
+          ? FeedKey.community(widget.tab.id)
+          : FeedKey.list(widget.tab.id),
+      timeline: context.read<TimelineRepository>(),
+      posts: context.read<PostsRepository>(),
+      viewerUserId: context.read<OnboardingBloc>().state.myUserId,
+      engagement: engagement,
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
+    )..load();
+  }
 
   @override
   void dispose() {
@@ -77,10 +98,9 @@ class _HomeListTabState extends State<HomeListTab> {
 
   @override
   Widget build(BuildContext context) {
-    final communityArtboard =
-        _isCommunity &&
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final communities = communityArtboard
+    final referenceStyle = isFeatureEnabled(context, kFeatureUiShell);
+    final communities =
+        _isCommunity && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
         ? context.read<CommunitiesRepository?>()
         : null;
     final viewerUserId = context.select(
@@ -103,12 +123,8 @@ class _HomeListTabState extends State<HomeListTab> {
             : 'Posts from people on this List will show up here.',
         fillViewport: true,
         showPending: false,
-        homeReferenceStyle:
-            communityArtboard || isFeatureEnabled(context, kFeatureUiShell),
-        communityReferenceStyle: _isCommunity,
-        newPostsPillTop: communityArtboard
-            ? MediaQuery.paddingOf(context).top + 8
-            : HomeTopBar.belowHeaders(context),
+        homeReferenceStyle: referenceStyle,
+        newPostsPillTop: HomeTopBar.belowHeaders(context),
         unavailableView: BlocSelector<HomeTabsCubit, HomeTabsState, bool>(
           selector: (state) => state.saving,
           builder: (context, saving) => _isCommunity
@@ -119,10 +135,9 @@ class _HomeListTabState extends State<HomeListTab> {
           if (widget.includeTopBar)
             ...HomeTopBar.slivers(
               context,
-              phoneTitle: 'Home',
+              phoneTitle: 'Posts',
               pinned: true,
-              tabBar: HomeTabBar(community: communityArtboard),
-              community: communityArtboard,
+              tabBar: const HomeTabBar(),
             ),
           if (communities != null)
             SliverToBoxAdapter(

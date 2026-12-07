@@ -339,6 +339,12 @@ class _ProfilePostsState extends State<_ProfilePosts> {
     required String? viewerUserId,
   }) {
     final profileCubit = context.read<ProfileCubit>();
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
     return _cubits.putIfAbsent(
       spec.id,
       () =>
@@ -349,6 +355,9 @@ class _ProfilePostsState extends State<_ProfilePosts> {
               viewerUserId: viewerUserId,
               // An undone repost leaves the tab.
               engagement: _engagementOrNull(context),
+              relationshipChanges: graph == null
+                  ? null
+                  : relationshipChangesOf(graph),
               // The header's post count follows a delete at once (a deleted post
               // can only be the viewer's own).
               onPostDeleted: (_) {

@@ -21,6 +21,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/profile_hero_finders.dart';
@@ -409,5 +410,134 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('post 2'), findsOneWidget);
+  });
+
+  group('tapping profile on posts', () {
+    Future<List<String>> openWithRouter(
+      WidgetTester tester, {
+      required String profileUserId,
+      required String postAuthorId,
+    }) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      arrange(profileUserId: profileUserId);
+      stubFeed(
+        FeedKey.user(profileUserId),
+        snapshotOf([1], authorId: postAuthorId),
+      );
+
+      final pushed = <String>[];
+      final router = GoRouter(
+        initialLocation: '/profile/kaif',
+        routes: [
+          GoRoute(
+            path: '/profile/:handle',
+            builder: (context, state) =>
+                ProfileScreen(handle: state.pathParameters['handle']!),
+          ),
+          GoRoute(
+            path: '/u/:userId',
+            builder: (context, state) {
+              pushed.add('/u/${state.pathParameters['userId']}');
+              return const Scaffold(body: Text('pushed profile'));
+            },
+          ),
+          GoRoute(
+            path: '/post/:id',
+            builder: (context, state) {
+              pushed.add('/post/${state.pathParameters['id']}');
+              return const Scaffold(body: Text('pushed post'));
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<IdentityRepository>.value(
+              value: identityRepository,
+            ),
+            RepositoryProvider<GraphRepository>.value(value: graphRepository),
+            RepositoryProvider<TimelineRepository>.value(value: timeline),
+            RepositoryProvider<PostsRepository>.value(value: posts),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<OnboardingBloc>.value(value: onboardingBloc),
+              BlocProvider<PendingPostsCubit>.value(value: pending),
+            ],
+            child: MaterialApp.router(
+              theme: appLightTheme,
+              routerConfig: router,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return pushed;
+    }
+
+    testWidgets(
+      'own profile: tapping own avatar or author name does not push a duplicate profile',
+      (tester) async {
+        final pushed = await openWithRouter(
+          tester,
+          profileUserId: 'viewer-uid',
+          postAuthorId: 'viewer-uid',
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel('Open profile of @hviewer-uid'),
+        );
+        await tester.pumpAndSettle();
+        expect(pushed, isEmpty);
+
+        await tester.tap(find.text('@hviewer-uid').first);
+        await tester.pumpAndSettle();
+        expect(pushed, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'other profile: tapping the same profile avatar or author name does not push a duplicate profile',
+      (tester) async {
+        final pushed = await openWithRouter(
+          tester,
+          profileUserId: 'target-uid',
+          postAuthorId: 'target-uid',
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel('Open profile of @htarget-uid'),
+        );
+        await tester.pumpAndSettle();
+        expect(pushed, isEmpty);
+
+        await tester.tap(find.text('@htarget-uid').first);
+        await tester.pumpAndSettle();
+        expect(pushed, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'profile: tapping a different author on a post still opens their profile',
+      (tester) async {
+        final pushed = await openWithRouter(
+          tester,
+          profileUserId: 'target-uid',
+          postAuthorId: 'other-uid',
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel('Open profile of @hother-uid'),
+        );
+        await tester.pumpAndSettle();
+        expect(pushed, ['/u/other-uid']);
+      },
+    );
   });
 }

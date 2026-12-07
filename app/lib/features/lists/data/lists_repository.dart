@@ -81,6 +81,10 @@ class ListsRepository {
   final Map<String, pb.ListInfo> _headers = {};
   final StreamController<pb.ListInfo> _headerChanges =
       StreamController<pb.ListInfo>.broadcast(sync: true);
+  final StreamController<pb.ListInfo> _created =
+      StreamController<pb.ListInfo>.broadcast(sync: true);
+  final StreamController<String> _deleted =
+      StreamController<String>.broadcast(sync: true);
 
   /// Whether list RPCs may be sent at all right now.
   bool get enabled => _gate.enabled;
@@ -93,6 +97,16 @@ class ListsRepository {
 
   /// Emits every header seen (a list screen filters by id).
   Stream<pb.ListInfo> get headerChanges => _headerChanges.stream;
+
+  /// Emits each list created by the caller in this session.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate.
+  Stream<pb.ListInfo>? get createdLists => _created.stream;
+
+  /// Emits each list id deleted by the caller in this session.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate.
+  Stream<String>? get deletedLists => _deleted.stream;
 
   /// Records a list header from any source (this repository, the list
   /// timeline) and tells `onListSeen` (the Home tab title).
@@ -134,7 +148,9 @@ class ListsRepository {
     );
     if (isPrivate != null) request.isPrivate = isPrivate;
     final r = await _call(() => _apiClient.lists.createList(request));
-    return _seen(r.list, epoch);
+    final list = _seen(r.list, epoch);
+    if (list.listId.isNotEmpty && !_created.isClosed) _created.add(list);
+    return list;
   }
 
   /// Field presence is the signal: a null argument leaves the field unchanged.
@@ -166,6 +182,8 @@ class ListsRepository {
         pb.DeleteListRequest(idempotencyKey: idempotencyKey, listId: listId),
       ),
     );
+    _headers.remove(listId);
+    if (listId.isNotEmpty && !_deleted.isClosed) _deleted.add(listId);
   }
 
   Future<pb.ListInfo> getList(String listId) async {

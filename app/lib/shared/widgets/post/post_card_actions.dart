@@ -46,6 +46,10 @@ extension _PostCardOps on PostCard {
   void _openProfile(BuildContext context, String userId) {
     // An account that is gone (the tombstone id) has no profile to open.
     if (userId.isEmpty || isUnavailableUserId(userId)) return;
+    // Already viewing this profile: don't push a duplicate screen on top.
+    if (context.read<ProfileCubit?>()?.state.profile?.userId == userId) {
+      return;
+    }
     final handler = onOpenProfile;
     if (handler != null) {
       handler(userId);

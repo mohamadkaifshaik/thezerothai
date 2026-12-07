@@ -25,6 +25,7 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
     required ExploreFeedRepository repository,
     this.pageSize = kExploreFeedPageSize,
     Stream<RelationshipChange>? relationshipChanges,
+    Stream<String>? removedPosts,
   }) : _repository = repository,
        super(
          const ExploreFeedState(),
@@ -39,11 +40,16 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
           : _hiddenAuthors.remove(change.userId);
       if (changed) reemit();
     });
+    _removedSub = removedPosts?.listen((postId) {
+      if (isClosed) return;
+      if (_hidden.add(postId)) reemit();
+    });
   }
 
   final ExploreFeedRepository _repository;
   final int pageSize;
   StreamSubscription<RelationshipChange>? _relationshipSub;
+  StreamSubscription<String>? _removedSub;
 
   /// The feed each post came from. Within one run of pages the first feed
   /// that supplied a post keeps it; page one (a start, a refresh, a restart)
@@ -124,6 +130,7 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
   @override
   Future<void> close() async {
     await _relationshipSub?.cancel();
+    await _removedSub?.cancel();
     return super.close();
   }
 

@@ -125,7 +125,10 @@ class _PhoneRequestRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = item.user;
+    final user = applyUserSummaryOverlay(
+      item.user,
+      watchUserSummary(context, item.user.userId),
+    );
     final gone = isUnavailableUserId(user.userId);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;

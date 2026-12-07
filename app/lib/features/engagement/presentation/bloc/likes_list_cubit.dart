@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/likes_repository.dart';
 import '../../domain/engagement_entry.dart'
     show EngagementEntry, engagementTargetId;
@@ -46,6 +47,8 @@ class LikesListCubit extends Cubit<LikesListState> {
     required LikesRepository repository,
     required EngagementCubit engagement,
     this.pageSize = 20,
+    Stream<String>? removedPosts,
+    Stream<RelationshipChange>? relationshipChanges,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _onUnexpectedError = onUnexpectedError,
        _repository = repository,
@@ -54,6 +57,18 @@ class LikesListCubit extends Cubit<LikesListState> {
        super(const LikesListState()) {
     _engagementSub = engagement.stream.listen((_) => _onEngagement());
     _sessionSub = repository.sessionEnds.listen((_) => _sessionEnded());
+    _removedSub = removedPosts?.listen((postId) {
+      if (isClosed) return;
+      if (_removedPosts.add(postId)) _syncHidden();
+    });
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      final hide = change.relationship.blocking || change.relationship.muting;
+      final changed = hide
+          ? _hiddenAuthors.add(change.userId)
+          : _hiddenAuthors.remove(change.userId);
+      if (changed) _syncHidden();
+    });
   }
 
   final LikesRepository _repository;
@@ -62,6 +77,10 @@ class LikesListCubit extends Cubit<LikesListState> {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
   late final StreamSubscription<Object?> _engagementSub;
   late final StreamSubscription<void> _sessionSub;
+  StreamSubscription<String>? _removedSub;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
+  final Set<String> _removedPosts = {};
+  final Set<String> _hiddenAuthors = {};
 
   /// The repository's session when the rows on screen were asked for.
   int _seenSession;
@@ -239,10 +258,15 @@ class LikesListCubit extends Cubit<LikesListState> {
   /// presence cannot disagree.
   Set<String> _hiddenIds(List<pb.PostView> items) {
     final entries = _engagement.state.entries;
-    if (entries.isEmpty) return const {};
+    if (entries.isEmpty && _removedPosts.isEmpty && _hiddenAuthors.isEmpty) {
+      return const {};
+    }
     return {
       for (final view in items)
-        if (_unliked(entries[engagementTargetId(view.post)], view))
+        if (_unliked(entries[engagementTargetId(view.post)], view) ||
+            _removedPosts.contains(view.post.postId) ||
+            _removedPosts.contains(engagementTargetId(view.post)) ||
+            _hiddenAuthors.contains(view.post.author.userId))
           engagementTargetId(view.post),
     };
   }
@@ -254,6 +278,8 @@ class LikesListCubit extends Cubit<LikesListState> {
   Future<void> close() async {
     await _engagementSub.cancel();
     await _sessionSub.cancel();
+    await _removedSub?.cancel();
+    await _relationshipSub?.cancel();
     return super.close();
   }
 }

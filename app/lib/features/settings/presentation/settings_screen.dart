@@ -175,16 +175,7 @@ class SettingsScreen extends StatelessWidget {
                       Navigator.of(context).maybePop();
                       return;
                     }
-                    final handle = context
-                        .read<OnboardingBloc?>()
-                        ?.state
-                        .profile
-                        ?.handle;
-                    router!.go(
-                      handle == null || handle.isEmpty
-                          ? AppRouter.homePath
-                          : AppRouter.profilePath(handle),
-                    );
+                    router!.go(AppRouter.homePath);
                   }
                 : null,
           ),

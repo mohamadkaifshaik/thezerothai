@@ -38,6 +38,8 @@ import '../../../shared/widgets/post/unavailable_post_box.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
 import '../../engagement/domain/engagement_feature_flag.dart';
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
@@ -257,11 +259,29 @@ class ThreadScreen extends StatelessWidget {
       key: ValueKey('thread-$postId'),
       providers: [
         BlocProvider<ThreadCubit>(
-          create: (context) => ThreadCubit(
-            postsRepository: context.read<PostsRepository>(),
-            postId: postId,
-            onOpened: postOpenRecorder(context),
-          )..load(),
+          create: (context) {
+            GraphRepository? graphRepo;
+            try {
+              graphRepo = context.read<GraphRepository>();
+            } on ProviderNotFoundException {
+              graphRepo = null;
+            }
+            EngagementCubit? engagementCubit;
+            try {
+              engagementCubit = context.read<EngagementCubit>();
+            } on ProviderNotFoundException {
+              engagementCubit = null;
+            }
+            return ThreadCubit(
+              postsRepository: context.read<PostsRepository>(),
+              postId: postId,
+              engagement: engagementCubit,
+              relationshipChanges: graphRepo == null
+                  ? null
+                  : relationshipChangesOf(graphRepo),
+              onOpened: postOpenRecorder(context),
+            )..load();
+          },
         ),
         BlocProvider<ThreadModerationCubit>(
           create: (context) => ThreadModerationCubit(

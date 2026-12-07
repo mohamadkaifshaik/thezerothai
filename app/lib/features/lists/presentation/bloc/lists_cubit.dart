@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
@@ -11,7 +13,36 @@ import 'lists_state.dart';
 class ListsCubit extends Cubit<ListsState> {
   ListsCubit({required ListsRepository repository, this.ownerId = ''})
     : _repository = repository,
-      super(const ListsState());
+      super(const ListsState()) {
+    try {
+      _headerSub = _repository.headerChanges.listen((list) {
+        if (isClosed) return;
+        if (state.lists.any((l) => l.listId == list.listId)) {
+          updated(list);
+        }
+      });
+    } on Object {
+      _headerSub = null;
+    }
+    try {
+      _createdSub = _repository.createdLists?.listen((list) {
+        if (isClosed || ownerId.isNotEmpty) return;
+        if (state.status == ListsStatus.ready) created(list);
+      });
+    } on Object {
+      _createdSub = null;
+    }
+    try {
+      _deletedSub = _repository.deletedLists?.listen((listId) {
+        if (isClosed) return;
+        if (state.lists.any((l) => l.listId == listId)) {
+          deleted(listId);
+        }
+      });
+    } on Object {
+      _deletedSub = null;
+    }
+  }
 
   /// Whose lists: empty = the caller's own; a user id = that user's public
   /// lists (`/u/:id/lists`).
@@ -21,7 +52,18 @@ class ListsCubit extends Cubit<ListsState> {
   static const _maxPages = 3;
 
   final ListsRepository _repository;
+  StreamSubscription<pb.ListInfo>? _headerSub;
+  StreamSubscription<pb.ListInfo>? _createdSub;
+  StreamSubscription<String>? _deletedSub;
   int _generation = 0;
+
+  @override
+  Future<void> close() async {
+    await _headerSub?.cancel();
+    await _createdSub?.cancel();
+    await _deletedSub?.cancel();
+    return super.close();
+  }
 
   Future<void> load({bool showLoading = true}) async {
     final generation = ++_generation;

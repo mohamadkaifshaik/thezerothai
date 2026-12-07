@@ -200,6 +200,11 @@ class PostEngagementBar extends StatelessWidget {
             : (live != null
                   ? live.shareCount.toInt()
                   : (current.shareCount ?? 0));
+        final effectiveViews = views == null
+            ? null
+            : (live != null && live.viewCount.toInt() > views
+                  ? live.viewCount.toInt()
+                  : views);
         Widget bar({
           bool bookmarked = false,
           VoidCallback? onBookmark,
@@ -215,7 +220,7 @@ class PostEngagementBar extends StatelessWidget {
           repostCount: effectiveRepostCount,
           likeCount: effectiveLikeCount,
           shareCount: shareCountOn ? effectiveShareCount : 0,
-          viewCount: views,
+          viewCount: effectiveViews,
           liked: current.liked,
           reposted: current.reposted,
           bookmarked: bookmarked,

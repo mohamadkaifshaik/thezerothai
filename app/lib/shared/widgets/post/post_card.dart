@@ -25,6 +25,7 @@ import '../../../core/widgets/app_tap_area.dart';
 import '../../../features/beacons/presentation/widgets/post_beacon_embed.dart';
 import '../../../features/communities/domain/communities_feature_flag.dart';
 import '../../../features/communities/presentation/communities_error_messages.dart';
+import '../../../features/profile/presentation/bloc/profile_cubit.dart';
 import '../../../features/profile/presentation/bloc/user_summary_cubit.dart';
 import '../../../features/engagement/domain/engagement_entry.dart';
 import '../../../features/engagement/domain/impression_target.dart';

@@ -215,40 +215,65 @@ class _SettingsRows {
         _ => [(category.label, of(category))],
       };
 
-  /// Settings landing groups. The phone artboard puts session actions below
-  /// the cards and gives quick access to push, dark mode and help.
-  List<(String?, List<Widget>)> landingGroups({required bool phone}) => [
-    ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
-    (
-      'Privacy & safety',
-      [
-        ?blockedAndMuted,
-        ?messageSettings,
-        if (!phone) ?encryption,
-        ?location,
-        ?readReceipts,
-        ?protect,
-        ...telemetry,
-        if (phone) ?encryption,
-        ?messages,
-      ],
-    ),
-    (
-      'App',
-      [
-        if (phone) ?notifications,
-        darkMode,
-        ?help,
-        ?textSize,
-        ?dataUsage,
-        ?undoSend,
-        if (!phone) ?notifications,
-        ?scheduled,
-      ],
-    ),
-    ('Data', [?export, ?unsent, privacyPolicy, communityRules, ?deleteAccount]),
-    if (!phone) ('Session', [signOut]),
-  ];
+  /// Settings landing groups. On phones, rows are grouped by intent with
+  /// session actions below the cards; non-phone flat layouts keep the legacy
+  /// grouping until tablet/desktop reordering is planned.
+  List<(String?, List<Widget>)> landingGroups({required bool phone}) {
+    if (phone) {
+      return [
+        ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
+        (
+          'Privacy & safety',
+          [
+            ?protect,
+            ?blockedAndMuted,
+            ?messageSettings,
+            ?readReceipts,
+            ?encryption,
+            ?messages,
+            ?location,
+            ...telemetry,
+          ],
+        ),
+        ('Posting & content', [?scheduled, ?undoSend]),
+        ('Preferences', [?notifications, darkMode, ?textSize, ?dataUsage]),
+        ('Data', [?export, ?unsent, ?deleteAccount]),
+        ('About & support', [?help, communityRules, privacyPolicy]),
+      ];
+    }
+    return [
+      ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
+      (
+        'Privacy & safety',
+        [
+          ?blockedAndMuted,
+          ?messageSettings,
+          ?encryption,
+          ?location,
+          ?readReceipts,
+          ?protect,
+          ...telemetry,
+          ?messages,
+        ],
+      ),
+      (
+        'App',
+        [
+          darkMode,
+          ?textSize,
+          ?dataUsage,
+          ?undoSend,
+          ?notifications,
+          ?scheduled,
+        ],
+      ),
+      (
+        'Data',
+        [?export, ?unsent, privacyPolicy, communityRules, ?deleteAccount],
+      ),
+      ('Session', [signOut]),
+    ];
+  }
 
   /// The categories list's subtitle for [category]: what its page holds,
   /// named only from the rows the caller sees (at most three).

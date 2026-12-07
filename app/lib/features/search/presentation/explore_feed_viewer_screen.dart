@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show listEquals, ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,28 +9,17 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/session/user_ids.dart';
-import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../shared/media/media_cache_key.dart';
-import '../../../shared/widgets/post/post_action_bar.dart';
-import '../../../shared/widgets/post/post_share_menu.dart';
-import '../../../shared/widgets/primitives/app_avatar.dart';
-import '../../engagement/domain/engagement_entry.dart';
 import '../../engagement/domain/engagement_feature_flag.dart';
-import '../../engagement/presentation/widgets/post_engagement_bar.dart';
-import '../../graph/domain/graph_feature_flag.dart';
-import '../../media/domain/processed_image.dart'
-    show kGifContentType, kVideoContentType;
+import '../../media/data/viewer_photo_io.dart';
+import '../../media/domain/processed_image.dart' show kVideoContentType;
 import '../../media/domain/video_edit.dart';
-import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../posts/domain/posts_feature_flag.dart';
-import '../../posts/domain/reply_audience.dart';
+import '../../posts/presentation/post_photo_screen.dart';
 import '../../posts/presentation/post_video_viewer.dart';
 import '../../posts/presentation/widgets/photo_bottom_panel.dart'
-    show PostAuthorFollowControl, kPhotoPhoneHeaderPadding;
+    show PhotoBottomPanel, kPhotoPhoneHeaderPadding;
 import '../domain/explore_feed.dart';
 import '../domain/explore_media.dart';
 import 'bloc/explore_feed_cubit.dart';
@@ -40,13 +28,6 @@ import 'widgets/explore_feed_tile.dart' show exploreEntryIsSensitive;
 
 /// Settling on one of this many last pages asks the feed for more.
 const kExploreViewerLoadMoreAhead = 3;
-
-/// The width of the action rail down the right edge, in dp.
-const double kExploreViewerRailWidth = 64;
-
-/// The most of the screen's height the author, label and caption may take;
-/// an opened caption scrolls inside it.
-const double kExploreViewerInfoMaxFraction = 0.45;
 
 /// What the viewer's route needs: the Explore grid's own feed (shared, never
 /// closed here) and the entry that was tapped.
@@ -62,7 +43,7 @@ class ExploreFeedViewerArgs {
 }
 
 /// The small label that says which feed a post came from. Shown only in the
-/// viewer, near the author.
+/// viewer, under the top-end header control.
 String exploreFeedSourceLabel(ExploreFeedSource source) => switch (source) {
   ExploreFeedSource.following => 'Following',
   ExploreFeedSource.viral => 'Trending',
@@ -73,13 +54,13 @@ String exploreFeedSourceLabel(ExploreFeedSource source) => switch (source) {
 /// the grid's feed, opening at the tapped one and following the feed as it
 /// changes (more pages, hidden posts), always on the same post.
 ///
-/// A photo is drawn whole on black; several page sideways with dots. A video
-/// is the app's [PostVideoViewer] (its own author panel, actions, controls and
-/// mini player); a sensitive one is a placeholder, never fetched. Over a
-/// photo sit the action rail (reply, repost, like, bookmark, share, by their
-/// flags), the author with Follow, the caption (two lines, then "more") and
-/// the feed's label. The "Explore" header with Back stays on top; a tap on
-/// the picture hides and shows all of it.
+/// Each photo entry reuses the app's [PostPhotoViewer] (zoom, horizontal
+/// gallery paging, thumbnail strip, More menu, long-press actions sheet, and
+/// [PhotoBottomPanel] with the horizontal action row and reply bar). Each
+/// video entry reuses [PostVideoViewer] (its own author panel, actions,
+/// controls and mini player); a sensitive video shows a placeholder (never
+/// fetched) with [PhotoBottomPanel]. The shared [PhotoCloseButton] stays on
+/// top; a tap on the media hides and shows all controls.
 ///
 /// On a phone the system bars are hidden while it is open. Settling within
 /// [kExploreViewerLoadMoreAhead] pages of the end asks the feed for more.
@@ -87,10 +68,14 @@ class ExploreFeedViewerScreen extends StatefulWidget {
   const ExploreFeedViewerScreen({
     super.key,
     required this.args,
+    this.photoIo = const DefaultViewerPhotoIo(),
     this.createVideoController,
   });
 
   final ExploreFeedViewerArgs args;
+
+  /// Reads and saves the photo on screen.
+  final ViewerPhotoIo photoIo;
 
   /// Makes each clip's player instead of the network one (tests).
   @visibleForTesting
@@ -106,11 +91,14 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
   late int _current;
   late final PageController _pages;
 
-  /// The header, rail and author are shown; a tap on the picture flips it.
+  /// The close button, source label and viewer controls are shown; a tap on
+  /// the media flips it.
   final _chrome = ValueNotifier<bool>(true);
   bool _changedSystemUi = false;
   bool _closing = false;
   bool _loadMoreQueued = false;
+  bool _canSave = false;
+  bool _zoomed = false;
 
   ExploreFeedCubit get _cubit => widget.args.cubit;
 
@@ -122,6 +110,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
         ? 0
         : widget.args.initialIndex.clamp(0, _entries.length - 1);
     _pages = PageController(initialPage: _current);
+    unawaited(_readCanSave());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_entries.isEmpty) {
@@ -131,6 +120,16 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       _hideSystemUi();
       _maybeLoadMore();
     });
+  }
+
+  Future<void> _readCanSave() async {
+    bool canSave;
+    try {
+      canSave = await widget.photoIo.canSave();
+    } on Object {
+      canSave = false;
+    }
+    if (mounted && canSave != _canSave) setState(() => _canSave = canSave);
   }
 
   /// Whether this route was the top one, and the screen in landscape, at
@@ -221,15 +220,27 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
 
   void _onPage(int page) {
     if (page < 0 || page >= _entries.length) return;
-    _current = page;
+    if (_current != page || _zoomed) {
+      setState(() {
+        _current = page;
+        _zoomed = false;
+      });
+    }
     _maybeLoadMore();
+  }
+
+  void _onZoomChanged(bool zoomed) {
+    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
   }
 
   /// The feed changed: stay on the same post (found by id), else on the
   /// page where it was; close when nothing is left.
   void _onEntries(List<ExploreFeedEntry> next) {
     if (next.isEmpty) {
-      setState(() => _entries = next);
+      setState(() {
+        _entries = next;
+        _zoomed = false;
+      });
       _close();
       return;
     }
@@ -241,6 +252,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
     setState(() {
       _entries = next;
       _current = index;
+      if (move) _zoomed = false;
     });
     if (!move || !_pages.hasClients) return;
     if (index < oldCount) {
@@ -264,6 +276,15 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final currentEntry = _entries.elementAtOrNull(_current);
+    final currentVideo =
+        currentEntry != null &&
+        currentEntry.tile.kind == ExploreMediaKind.video &&
+        !exploreEntryIsSensitive(currentEntry);
+    final phone =
+        size.width < AppBreakpoints.mobile ||
+        (currentVideo && videoViewerPhoneLayout(size));
     return Theme(
       data: appViewerTheme,
       child: BlocListener<ExploreFeedCubit, ExploreFeedState>(
@@ -279,6 +300,9 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
               PageView.builder(
                 key: const ValueKey('explore-viewer-pages'),
                 controller: _pages,
+                physics: _zoomed
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
                 scrollDirection: Axis.vertical,
                 itemCount: _entries.length,
                 onPageChanged: _onPage,
@@ -289,63 +313,25 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
                     key: ValueKey<String>(entry.tile.postId),
                     entry: entry,
                     chrome: _chrome,
+                    photoIo: widget.photoIo,
+                    canSave: _canSave,
                     onClose: _close,
+                    onZoomChanged: i == _current ? _onZoomChanged : null,
                     createVideoController: widget.createVideoController,
                   );
                 },
               ),
-              PositionedDirectional(
-                top: 0,
-                start: 0,
-                end: 0,
+              Positioned.fill(
                 child: _ChromeFade(
                   chrome: _chrome,
-                  child: _Header(onBack: _back),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Back and "Explore" at the top, over a light scrim.
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppGradients.photoScrimTop),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: kPhotoPhoneHeaderPadding,
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: onBack,
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: AppColors.onPhotoBackground,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Explore',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.onPhotoBackground,
-                      fontWeight: FontWeight.w700,
+                  child: SafeArea(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: PhotoCloseButton(
+                        phone: phone,
+                        tooltip: 'Back',
+                        onPressed: _back,
+                      ),
                     ),
                   ),
                 ),
@@ -406,20 +392,49 @@ pb.PostView _singleClip(ExploreFeedEntry entry) {
   return view;
 }
 
-/// One entry: its picture or video, and (for a photo or a sensitive video)
-/// the rail, author and caption over it.
+/// The post view and 1-based starting index for a photo entry. If the post
+/// mixes videos with photos, videos are omitted so horizontal paging stays
+/// within the post's photos.
+({pb.PostView view, int index}) _photoSeed(ExploreFeedEntry entry) {
+  final all = entry.post.post.media;
+  final hasVideo = all.any((m) => m.contentType == kVideoContentType);
+  if (!hasVideo) {
+    final start = all.isEmpty ? 0 : entry.tile.index.clamp(0, all.length - 1);
+    return (view: entry.post, index: start + 1);
+  }
+  final view = entry.post.deepCopy();
+  final photos = [
+    for (final m in all)
+      if (m.contentType != kVideoContentType) m,
+  ];
+  view.post.media
+    ..clear()
+    ..addAll(photos.isEmpty ? [entry.tile.media] : photos);
+  final start = photos.indexOf(entry.tile.media);
+  return (view: view, index: (start < 0 ? 0 : start) + 1);
+}
+
+/// One entry: its photo ([PostPhotoViewer]) or video ([PostVideoViewer]), or
+/// a sensitive video's placeholder with [PhotoBottomPanel], plus the source
+/// label pill under the top-end header control.
 class _ViewerPage extends StatefulWidget {
   const _ViewerPage({
     super.key,
     required this.entry,
     required this.chrome,
+    required this.photoIo,
+    required this.canSave,
     required this.onClose,
+    this.onZoomChanged,
     this.createVideoController,
   });
 
   final ExploreFeedEntry entry;
   final ValueNotifier<bool> chrome;
+  final ViewerPhotoIo photoIo;
+  final bool canSave;
   final VoidCallback onClose;
+  final ValueChanged<bool>? onZoomChanged;
   final VideoPlayerController Function(String url)? createVideoController;
 
   @override
@@ -427,26 +442,21 @@ class _ViewerPage extends StatefulWidget {
 }
 
 class _ViewerPageState extends State<_ViewerPage> {
-  /// The photo on screen of a multi-photo post.
-  final _photo = ValueNotifier<int>(0);
-
   /// The post as the video viewer gets it: the entry's clip is its only
   /// playable one, so its own vertical pager has a single page and every
   /// vertical swipe moves between Explore entries.
   late pb.PostView _clipView = _singleClip(widget.entry);
+
+  /// The post and 1-based start index for [PostPhotoViewer].
+  late ({pb.PostView view, int index}) _photo = _photoSeed(widget.entry);
 
   @override
   void didUpdateWidget(_ViewerPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entry != widget.entry) {
       _clipView = _singleClip(widget.entry);
+      _photo = _photoSeed(widget.entry);
     }
-  }
-
-  @override
-  void dispose() {
-    _photo.dispose();
-    super.dispose();
   }
 
   void _toggleChrome() => widget.chrome.value = !widget.chrome.value;
@@ -456,9 +466,18 @@ class _ViewerPageState extends State<_ViewerPage> {
     final entry = widget.entry;
     final label = _SourceLabel(source: entry.source);
     final video = entry.tile.kind == ExploreMediaKind.video;
+    final header =
+        MediaQuery.paddingOf(context).top +
+        kPhotoPhoneHeaderPadding.vertical +
+        AppSpacing.minTapTarget;
+    final sourcePill = PositionedDirectional(
+      top: header,
+      end: AppPostsLayout.photoHeaderPadH,
+      child: _ChromeFade(chrome: widget.chrome, child: label),
+    );
     if (video && exploreEntryIsSensitive(entry)) {
-      // No picture and no player, but the post's author, caption and
-      // actions, as on a photo (Reply opens the post).
+      final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+      final engagement = isFeatureEnabled(context, kFeatureEngagement);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -469,23 +488,28 @@ class _ViewerPageState extends State<_ViewerPage> {
               child: _SensitivePlaceholder(media: entry.tile.media),
             ),
           ),
+          sourcePill,
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: _ChromeFade(
               chrome: widget.chrome,
-              child: _PhotoInfo(entry: entry, label: label),
+              child: SafeArea(
+                top: false,
+                child: PhotoBottomPanel(
+                  view: entry.post,
+                  engagement: engagement,
+                  phone: phone,
+                  replyBar: false,
+                ),
+              ),
             ),
           ),
         ],
       );
     }
     if (video) {
-      final header =
-          MediaQuery.paddingOf(context).top +
-          kPhotoPhoneHeaderPadding.vertical +
-          AppSpacing.minTapTarget;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -499,63 +523,25 @@ class _ViewerPageState extends State<_ViewerPage> {
             chrome: widget.chrome,
             createController: widget.createVideoController,
           ),
-          // The video viewer draws its own author and actions: the label
-          // sits under the header, across from the AI chip.
-          PositionedDirectional(
-            top: header,
-            end: AppPostsLayout.photoHeaderPadH,
-            child: _ChromeFade(chrome: widget.chrome, child: label),
-          ),
+          sourcePill,
         ],
       );
     }
-    final photos = [
-      for (final media in entry.post.post.media)
-        if (media.contentType != kVideoContentType) media,
-    ];
-    // The tile's photo first (not found: the first one).
-    final start = photos.indexOf(entry.tile.media);
     return Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleChrome,
-            child: photos.length > 1
-                ? _PhotoPager(
-                    photos: photos,
-                    start: start < 0 ? 0 : start,
-                    current: _photo,
-                  )
-                : _Photo(
-                    media: photos.isEmpty ? entry.tile.media : photos.first,
-                    label: 'Image',
-                  ),
-          ),
+        PostPhotoViewer(
+          key: ValueKey((entry.tile.postId, entry.tile.index)),
+          view: _photo.view,
+          index: _photo.index,
+          chrome: widget.chrome,
+          photoIo: widget.photoIo,
+          canSave: widget.canSave,
+          onClose: widget.onClose,
+          enableHero: false,
+          onZoomChanged: widget.onZoomChanged,
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: _ChromeFade(
-            chrome: widget.chrome,
-            child: _PhotoInfo(
-              entry: entry,
-              label: label,
-              dots: photos.length > 1
-                  ? ValueListenableBuilder<int>(
-                      valueListenable: _photo,
-                      builder: (context, current, _) => ExploreViewerDots(
-                        key: const ValueKey('explore-viewer-dots'),
-                        count: photos.length,
-                        current: current,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-        ),
+        sourcePill,
       ],
     );
   }
@@ -601,129 +587,6 @@ class _SensitivePlaceholder extends StatelessWidget {
   }
 }
 
-/// The photos of one post, paged sideways; [current] follows the page.
-class _PhotoPager extends StatefulWidget {
-  const _PhotoPager({
-    required this.photos,
-    required this.start,
-    required this.current,
-  });
-
-  final List<common.MediaRef> photos;
-  final int start;
-  final ValueNotifier<int> current;
-
-  @override
-  State<_PhotoPager> createState() => _PhotoPagerState();
-}
-
-class _PhotoPagerState extends State<_PhotoPager> {
-  late final PageController _pages = PageController(initialPage: widget.start);
-
-  @override
-  void initState() {
-    super.initState();
-    widget.current.value = widget.start;
-  }
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final count = widget.photos.length;
-    return PageView.builder(
-      key: const ValueKey('explore-viewer-images'),
-      controller: _pages,
-      itemCount: count,
-      onPageChanged: (page) => widget.current.value = page,
-      itemBuilder: (context, i) =>
-          _Photo(media: widget.photos[i], label: 'Image ${i + 1} of $count'),
-    );
-  }
-}
-
-/// One photo, whole (contain) on black. A GIF shows its still frame: opening
-/// a viewer never starts an animation by itself.
-class _Photo extends StatelessWidget {
-  const _Photo({required this.media, required this.label});
-
-  final common.MediaRef media;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = media.contentType == kGifContentType
-        ? media.thumbUrl
-        : media.url;
-    const broken = Center(
-      child: Icon(
-        Icons.broken_image_outlined,
-        color: AppColors.onPhotoBackground,
-      ),
-    );
-    return Semantics(
-      image: true,
-      label: media.altText.isEmpty ? label : media.altText,
-      child: url.isEmpty
-          ? broken
-          : CachedNetworkImage(
-              imageUrl: url,
-              cacheKey: stableMediaCacheKey(url),
-              fit: BoxFit.contain,
-              width: double.infinity,
-              height: double.infinity,
-              placeholder: (_, _) =>
-                  const ColoredBox(color: AppColors.photoBackground),
-              errorWidget: (_, _, _) => broken,
-            ),
-    );
-  }
-}
-
-/// The dots under a multi-photo post: one per photo, [current] solid.
-class ExploreViewerDots extends StatelessWidget {
-  const ExploreViewerDots({
-    super.key,
-    required this.count,
-    required this.current,
-  });
-
-  final int count;
-  final int current;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Image ${current + 1} of $count',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < count; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: SizedBox.square(
-                dimension: 6,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.onPhotoBackground.withValues(
-                      alpha: i == current ? 1 : 0.4,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Which feed the post came from: small and translucent, on a small dark
 /// pill so it reads over a bright frame too.
 class _SourceLabel extends StatelessWidget {
@@ -753,269 +616,6 @@ class _SourceLabel extends StatelessWidget {
             color: AppColors.onPhotoBackground.withValues(alpha: 0.85),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Over a photo's bottom: the dots, the label, the author with Follow and
-/// the caption on the left, the action rail on the right; clear of the
-/// bottom safe area.
-class _PhotoInfo extends StatelessWidget {
-  const _PhotoInfo({required this.entry, required this.label, this.dots});
-
-  final ExploreFeedEntry entry;
-  final Widget label;
-  final Widget? dots;
-
-  @override
-  Widget build(BuildContext context) {
-    final post = entry.post.post;
-    final text = post.text.trim();
-    final maxInfo =
-        MediaQuery.sizeOf(context).height * kExploreViewerInfoMaxFraction;
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppGradients.photoScrimBottom),
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: AppSpacing.md,
-          top: AppSpacing.xl,
-          bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: maxInfo),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          label,
-                          _AuthorRow(author: post.author),
-                          if (text.isNotEmpty) _Caption(text: text),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: kExploreViewerRailWidth,
-                  child: _ActionRail(view: entry.post),
-                ),
-              ],
-            ),
-            if (dots != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  top: AppSpacing.sm,
-                  end: AppSpacing.md,
-                ),
-                child: dots,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Avatar, name and handle (opening the profile) and Follow: Follow only with
-/// `graph`, for a known author who is not the viewer.
-class _AuthorRow extends StatelessWidget {
-  const _AuthorRow({required this.author});
-
-  final common.AuthorSnapshot author;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final viewerId = context.select(
-      (OnboardingBloc bloc) => bloc.state.myUserId,
-    );
-    final known =
-        author.userId.isNotEmpty && !isUnavailableUserId(author.userId);
-    final showFollow =
-        isFeatureEnabled(context, kFeatureGraph) &&
-        known &&
-        author.userId != viewerId;
-    final display = author.displayName.trim();
-    final handle = author.handle.trim();
-    final name = display.isNotEmpty ? display : '@$handle';
-    final who = InkWell(
-      onTap: known
-          ? () => context.push(AppRouter.profileByIdPath(author.userId))
-          : null,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Row(
-          children: [
-            AppAvatar(
-              url: author.avatarUrl,
-              name: name,
-              radius: AppPhotoPanel.authorAvatar / 2,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Semantics(
-                link: known,
-                label: 'Open profile of $name',
-                excludeSemantics: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onPhotoBackground,
-                      ),
-                    ),
-                    if (display.isNotEmpty && handle.isNotEmpty)
-                      Text(
-                        '@$handle',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppPhotoPanel.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!showFollow) return who;
-    return Row(
-      children: [
-        Flexible(child: who),
-        const SizedBox(width: AppSpacing.sm),
-        PostAuthorFollowControl(author: author, photoViewer: true),
-      ],
-    );
-  }
-}
-
-/// The caption, two lines and then "more", which opens the rest in place
-/// ("less" closes it).
-class _Caption extends StatefulWidget {
-  const _Caption({required this.text});
-
-  final String text;
-
-  @override
-  State<_Caption> createState() => _CaptionState();
-}
-
-class _CaptionState extends State<_Caption> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AppColors.onPhotoBackground);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: 2,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final long = painter.didExceedMaxLines;
-        painter.dispose();
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.text,
-              maxLines: _open ? null : 2,
-              overflow: _open ? null : TextOverflow.ellipsis,
-              style: style,
-            ),
-            if (long)
-              TextButton(
-                onPressed: () => setState(() => _open = !_open),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppPhotoPanel.muted,
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(
-                    AppSpacing.minTapTarget,
-                    AppSpacing.minTapTarget,
-                  ),
-                  alignment: AlignmentDirectional.centerStart,
-                ),
-                child: Text(_open ? 'less' : 'more'),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// The actions, one above the other down the right edge. With `engagement`
-/// it is the app's [PostEngagementBar] (reply, repost, like, bookmark by its
-/// flag, share), so likes and reposts are the session's, optimistic and
-/// rolled back on failure, with one snackbar; without it only reply and
-/// share. Reply opens the post.
-class _ActionRail extends StatelessWidget {
-  const _ActionRail({required this.view});
-
-  final pb.PostView view;
-
-  @override
-  Widget build(BuildContext context) {
-    final target = engagementTargetId(view.post);
-    if (target.isEmpty) return const SizedBox.shrink();
-    void openPost() => unawaited(context.push(AppRouter.postPath(target)));
-    // The bar's spread row, in a column this narrow, puts each action on a
-    // line of its own.
-    if (isFeatureEnabled(context, kFeatureEngagement)) {
-      return PostEngagementBar(
-        view: view,
-        focal: true,
-        style: PostActionBarStyle.photoViewerPhone,
-        layout: PostActionBarLayout.spread,
-        iconSize: AppPhotoPanel.actionIcon,
-        onReply: openPost,
-      );
-    }
-    final replies =
-        isFeatureEnabled(context, kPostsSubFeatureReplies) &&
-        !replyKnownNotAllowed(view);
-    final links = ShareLinksScope.maybeOf(context);
-    return PostActionBar(
-      showDisabled: false,
-      style: PostActionBarStyle.photoViewerPhone,
-      layout: PostActionBarLayout.spread,
-      iconSize: AppPhotoPanel.actionIcon,
-      showCounts: false,
-      actions: PostActions(
-        onReply: replies ? openPost : null,
-        onShareAt: links == null
-            ? null
-            : (anchor) => unawaited(
-                showPostShareMenu(
-                  context,
-                  url: links.postUrl(target),
-                  nativeShare: links.nativeShare,
-                  anchor: anchor,
-                ),
-              ),
       ),
     );
   }

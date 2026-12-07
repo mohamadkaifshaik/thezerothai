@@ -19,6 +19,9 @@ import 'timeline_state.dart';
 /// Automatic refreshes happen at most this often (section 7).
 const kAutoRefreshInterval = Duration(seconds: 60);
 
+/// Lightweight live-counter refreshes happen at most this often per feed.
+const kCountersRefreshInterval = Duration(seconds: 20);
+
 /// Drives one cached feed (Home, or one tab of a profile) over
 /// [TimelineRepository] (section 7).
 ///
@@ -101,6 +104,8 @@ class TimelineCubit extends Cubit<TimelineState> {
   final Set<String> _hiddenAuthors = {};
   String? _excludedPostId;
   final Map<String, String> _deleteKeys = {};
+  bool _refreshingCounters = false;
+  DateTime? _lastCountersRefresh;
 
   /// Opens the feed: cache first, then (throttled) one refresh.
   Future<void> load() async {
@@ -149,6 +154,48 @@ class TimelineCubit extends Cubit<TimelineState> {
     final since = _timeline.sinceRefreshAttempt(_feed);
     if (since != null && since < kAutoRefreshInterval) return;
     await _refresh(userInitiated: false);
+  }
+
+  /// Lightweight batch refresh of live counters for up to 30 visible posts,
+  /// merged into the app-wide [EngagementCubit] so other users' likes,
+  /// reposts, replies, shares and views update without a full feed refetch.
+  Future<void> refreshCounters() async {
+    final engagement = _engagement;
+    if (isClosed ||
+        engagement == null ||
+        state.unavailable ||
+        _refreshingCounters ||
+        state.entries.isEmpty) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastCountersRefresh;
+    if (last != null && now.difference(last) < kCountersRefreshInterval) {
+      return;
+    }
+    final ids = <String>[];
+    final seen = <String>{};
+    for (final entry in state.entries) {
+      final view = entry.postView;
+      if (view == null) continue;
+      final id = engagementTargetId(view.post);
+      if (id.isNotEmpty && seen.add(id)) {
+        ids.add(id);
+        if (ids.length >= 30) break;
+      }
+    }
+    if (ids.isEmpty) return;
+    _refreshingCounters = true;
+    _lastCountersRefresh = now;
+    try {
+      final counters = await _posts.getPostCounters(ids);
+      if (isClosed || counters.isEmpty) return;
+      engagement.applyLiveCounters(counters);
+    } on Object {
+      // Best-effort: live counters never surface errors or disrupt the feed.
+    } finally {
+      _refreshingCounters = false;
+    }
   }
 
   Future<void> _refresh({required bool userInitiated}) async {
@@ -312,6 +359,14 @@ class TimelineCubit extends Cubit<TimelineState> {
       rethrow;
     }
     _deleteKeys.remove(postId);
+    final parentId = removedView?.post.replyToPostId ?? '';
+    if (parentId.isNotEmpty) {
+      try {
+        _posts.notifyReplyDeleted(parentId);
+      } on Object {
+        // Ignore on unstubbed test mocks.
+      }
+    }
     if (removedView != null) onPostDeleted?.call(removedView);
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -65,16 +67,38 @@ class SearchCommunitiesCubit extends Cubit<SearchCommunitiesState> {
     required SearchRepository repository,
     required this.query,
     this.pageSize = 20,
+    Stream<Community>? communityChanges,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _repository = repository,
        _onUnexpectedError = onUnexpectedError,
-       super(const SearchCommunitiesState());
+       super(const SearchCommunitiesState()) {
+    _changesSub = communityChanges?.listen((updated) {
+      if (isClosed || state.communities.isEmpty) return;
+      final id = updated.communityId;
+      if (!state.communities.any((c) => c.communityId == id)) return;
+      emit(
+        state.copyWith(
+          communities: [
+            for (final c in state.communities)
+              c.communityId == id ? updated : c,
+          ],
+        ),
+      );
+    });
+  }
 
   final SearchRepository _repository;
   final String query;
   final int pageSize;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
+  StreamSubscription<Community>? _changesSub;
   int _round = 0;
+
+  @override
+  Future<void> close() async {
+    await _changesSub?.cancel();
+    return super.close();
+  }
 
   /// First page with the skeleton (also the error view's Retry).
   Future<void> load() async {

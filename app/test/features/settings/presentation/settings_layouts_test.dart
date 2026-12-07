@@ -56,9 +56,16 @@ List<double> _tops(WidgetTester tester, List<String> texts) => [
 
 void main() {
   group('phone (< 600dp): rounded cards', () {
-    const titles = ['Your account', 'Privacy & safety', 'App', 'Data'];
+    const titles = [
+      'Your account',
+      'Privacy & safety',
+      'Posting & content',
+      'Preferences',
+      'Data',
+      'About & support',
+    ];
 
-    testWidgets('four cards, uppercase labels in order, header '
+    testWidgets('six cards, uppercase labels in order, header '
         'semantics read the title', (tester) async {
       final handle = tester.ensureSemantics();
       final rig = SettingsTabletRig();

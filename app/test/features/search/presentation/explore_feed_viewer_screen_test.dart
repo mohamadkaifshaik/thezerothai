@@ -13,7 +13,11 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
+import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
 import 'package:dzeroth/features/posts/presentation/post_video_viewer.dart';
+import 'package:dzeroth/features/posts/presentation/widgets/photo_bottom_panel.dart';
+import 'package:dzeroth/features/posts/presentation/widgets/photo_thumb_strip.dart';
+import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_feed_viewer_screen.dart';
@@ -124,6 +128,14 @@ void main() {
     scroll.dispose();
   });
 
+  /// Pumps past route/page transitions without waiting forever on
+  /// [PostPhotoViewer]'s loading spinner for fake network URLs.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
   /// The app: the grid (or a plain page) at `/`, the viewer at its path, the
   /// post and profile pages, under the providers the real app has.
   Future<void> pumpApp(
@@ -223,7 +235,7 @@ void main() {
       ),
     );
     await cubit.start();
-    await tester.pumpAndSettle();
+    await settle(tester);
     if (openAt != null) {
       unawaited(
         router.push(
@@ -231,7 +243,7 @@ void main() {
           extra: ExploreFeedViewerArgs(cubit: cubit, initialIndex: openAt),
         ),
       );
-      await tester.pumpAndSettle();
+      await settle(tester);
     }
   }
 
@@ -240,12 +252,12 @@ void main() {
 
   Future<void> swipeUp(WidgetTester tester) async {
     await tester.fling(pages(), const Offset(0, -500), 1500);
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   Future<void> swipeDown(WidgetTester tester) async {
     await tester.fling(pages(), const Offset(0, 500), 1500);
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   /// A video post of [count] clips.
@@ -273,9 +285,10 @@ void main() {
     testWidgets('opens at the initial index', (tester) async {
       await pumpApp(tester, items: _items(5), openAt: 2);
       expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
+      expect(find.byType(PostPhotoViewer), findsOneWidget);
+      expect(find.byType(PhotoCloseButton), findsOneWidget);
       expect(find.text('Author 3'), findsOneWidget);
       expect(find.text('Author 1'), findsNothing);
-      expect(find.text('Explore'), findsOneWidget);
     });
 
     testWidgets('swiping up shows the next entry', (tester) async {
@@ -310,7 +323,7 @@ void main() {
       await pumpApp(tester, items: _items(5), openAt: 2);
       expect(find.text('Author 3'), findsOneWidget);
       cubit.hide(_post(1).post.postId);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.text('Author 3'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await swipeUp(tester);
@@ -326,7 +339,7 @@ void main() {
         items: [..._items(3, from: 20), ..._items(4)],
       );
       await cubit.refresh();
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(cubit.state.entries.length, 7);
       expect(find.text('Author 2'), findsOneWidget);
       await swipeUp(tester);
@@ -338,7 +351,7 @@ void main() {
     ) async {
       await pumpApp(tester, items: _items(3), openAt: 2);
       cubit.hide(_post(3).post.postId);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('Author 2'), findsOneWidget);
     });
@@ -347,7 +360,7 @@ void main() {
       await pumpApp(tester, items: _items(1), openAt: 0);
       expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
       cubit.hide(_post(1).post.postId);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(tester.takeException(), isNull);
       expect(find.byType(ExploreFeedViewerScreen), findsNothing);
       expect(find.text('home page'), findsOneWidget);
@@ -428,14 +441,14 @@ void main() {
       noLabels();
       for (var i = 0; i < 3; i++) {
         await tester.longPress(find.byType(ExploreFeedTile).at(i));
-        await tester.pumpAndSettle();
+        await settle(tester);
         expect(
           find.byKey(const ValueKey('explore-feed-preview')),
           findsOneWidget,
         );
         noLabels();
         await tester.tapAt(const Offset(5, 5));
-        await tester.pumpAndSettle();
+        await settle(tester);
       }
     });
   });
@@ -485,16 +498,32 @@ void main() {
       expect(find.byType(CachedNetworkImage), findsNothing);
     });
 
-    testWidgets('a photo is drawn whole from its full image', (tester) async {
-      await pumpApp(tester, items: _items(1), openAt: 0);
+    testWidgets('a photo reuses PostPhotoViewer and PhotoBottomPanel', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        items: _items(1),
+        features: const {'engagement', 'posts', 'replies'},
+        openAt: 0,
+      );
+      expect(find.byType(PostPhotoViewer), findsOneWidget);
+      expect(find.byType(PhotoBottomPanel), findsOneWidget);
+      expect(find.byType(PhotoMoreMenu), findsOneWidget);
       final image = tester.widget<CachedNetworkImage>(
         find.byType(CachedNetworkImage),
       );
       expect(image.imageUrl, 'https://m.test/1.webp');
       expect(image.fit, BoxFit.contain);
+      final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
+      expect(bar.style, PostActionBarStyle.photoViewer);
+      expect(bar.layout, PostActionBarLayout.spread);
+      expect(find.byKey(const ValueKey('photo-reply-bar')), findsOneWidget);
     });
 
-    testWidgets('a multi-image post pages sideways with dots', (tester) async {
+    testWidgets('a multi-image post pages sideways with the thumbnail strip', (
+      tester,
+    ) async {
       final view = _post(1);
       view.post.media.addAll([
         common.MediaRef(
@@ -516,25 +545,29 @@ void main() {
         ],
         openAt: 0,
       );
-      final dots = find.byKey(const ValueKey('explore-viewer-dots'));
-      expect(dots, findsOneWidget);
-      int active() => tester.widget<ExploreViewerDots>(dots).current;
-      expect(tester.widget<ExploreViewerDots>(dots).count, 3);
+      final strip = find.byType(PhotoThumbStrip);
+      expect(strip, findsOneWidget);
+      int active() => tester.widget<PhotoThumbStrip>(strip).current;
+      expect(tester.widget<PhotoThumbStrip>(strip).media, hasLength(3));
       expect(active(), 0);
-      final images = find.byKey(const ValueKey('explore-viewer-images'));
-      await tester.fling(images, const Offset(-300, 0), 1500);
-      await tester.pumpAndSettle();
+      final gallery = find.descendant(
+        of: find.byType(PostPhotoViewer),
+        matching: find.byType(PageView),
+      );
+      await tester.fling(gallery, const Offset(-300, 0), 1500);
+      await settle(tester);
       expect(active(), 1);
+      expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
       expect(find.text('Author 1'), findsOneWidget);
-      // A single-image post has no dots.
+      // A single-image post has no thumbnail strip.
       await swipeUp(tester);
       expect(find.text('Author 2'), findsOneWidget);
-      expect(dots, findsNothing);
+      expect(strip, findsNothing);
     });
   });
 
   group('chrome', () {
-    testWidgets('a long caption is clamped to two lines with more', (
+    testWidgets('a long caption is clamped to two lines and opens the post', (
       tester,
     ) async {
       final long = List.filled(40, 'word').join(' ');
@@ -550,31 +583,32 @@ void main() {
       );
       Text caption() => tester.widget<Text>(find.text(long));
       expect(caption().maxLines, 2);
-      await tester.tap(find.text('more'));
-      await tester.pumpAndSettle();
-      expect(caption().maxLines, isNull);
+      await tester.tap(find.text(long));
+      await settle(tester);
+      expect(find.text('post page ${_post(1).post.postId}'), findsOneWidget);
     });
 
-    testWidgets('Reply opens the post', (tester) async {
+    testWidgets('photo actions match home photo viewer engagement bar', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await pumpApp(
         tester,
         items: _items(2),
-        features: const {'engagement', 'replies'},
+        features: const {'engagement', 'posts', 'replies'},
         openAt: 1,
       );
+      final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
+      expect(bar.style, PostActionBarStyle.photoViewer);
+      expect(bar.layout, PostActionBarLayout.spread);
       expect(find.bySemanticsLabel(RegExp('^Like')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Repost')), findsOneWidget);
       expect(find.bySemanticsLabel('Share'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel(RegExp('^Reply')));
-      await tester.pumpAndSettle();
-      expect(find.text('post page ${_post(2).post.postId}'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Reply')), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('without engagement there is no like or repost', (
-      tester,
-    ) async {
+    testWidgets('without engagement there is no action bar', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(
         tester,
@@ -582,11 +616,10 @@ void main() {
         features: const {'replies'},
         openAt: 0,
       );
+      expect(find.byType(PostActionBar), findsNothing);
       expect(find.bySemanticsLabel(RegExp('^Like')), findsNothing);
       expect(find.bySemanticsLabel(RegExp('^Repost')), findsNothing);
       expect(find.bySemanticsLabel(RegExp('^Bookmark')), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('^Reply')), findsOneWidget);
-      expect(find.bySemanticsLabel('Share'), findsOneWidget);
       handle.dispose();
     });
 
@@ -622,14 +655,11 @@ void main() {
             source: ExploreFeedSource.following,
           ),
         ],
-        features: const {'engagement', 'replies', 'graph'},
+        features: const {'engagement', 'posts', 'replies', 'graph'},
         size: const Size(360, 640),
         textScale: 1.3,
         openAt: 0,
       );
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.text('more'));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 
@@ -647,7 +677,7 @@ void main() {
       );
       platformCalls.clear();
       await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(ExploreFeedViewerScreen), findsNothing);
       expect(
         platformCalls.where(
@@ -666,9 +696,9 @@ void main() {
       // The video viewer's full screen turns the phone to landscape and,
       // leaving it, back to portrait with the bars shown.
       tester.view.physicalSize = const Size(800, 360);
-      await tester.pumpAndSettle();
+      await settle(tester);
       tester.view.physicalSize = const Size(360, 800);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(immersiveIssued(), isTrue);
       expect(tester.takeException(), isNull);
     });
@@ -678,11 +708,11 @@ void main() {
     ) async {
       await pumpApp(tester, items: _items(2), openAt: 0);
       unawaited(router.push('/post/1'));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.text('post page 1'), findsOneWidget);
       platformCalls.clear();
       router.pop();
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
       expect(immersiveIssued(), isTrue);
     });
@@ -748,7 +778,7 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('a sensitive video page has the author, Follow and rail', (
+    testWidgets('a sensitive video page has the author, Follow and PhotoBottomPanel', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -769,13 +799,13 @@ void main() {
       );
       expect(find.byType(PostVideoViewer), findsNothing);
       expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.byType(PhotoBottomPanel), findsOneWidget);
+      final bar = tester.widget<PostActionBar>(find.byType(PostActionBar));
+      expect(bar.style, PostActionBarStyle.photoViewer);
       expect(find.text('Author 1'), findsOneWidget);
       expect(find.byType(FollowButton), findsOneWidget);
       expect(source(), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Like')), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel(RegExp('^Reply')));
-      await tester.pumpAndSettle();
-      expect(find.text('post page ${_post(1).post.postId}'), findsOneWidget);
       handle.dispose();
     });
   });
@@ -783,16 +813,16 @@ void main() {
   testWidgets('back returns to the grid where it was scrolled', (tester) async {
     await pumpApp(tester, items: _items(30), grid: true);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await settle(tester);
     final before = scroll.offset;
     expect(before, greaterThan(300));
     final id = _post(13).post.postId;
     await tester.tap(find.byKey(ValueKey('explore-feed-$id')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(ExploreFeedViewerScreen), findsOneWidget);
     expect(find.text('Author 13'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(ExploreFeedViewerScreen), findsNothing);
     expect(scroll.offset, before);
     expect(cubit.isClosed, isFalse);

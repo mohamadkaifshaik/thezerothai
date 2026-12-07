@@ -60,6 +60,33 @@ const _flatRows = [
   'Sign out',
 ];
 
+/// The phone list's order: Your account, Privacy & safety, Posting & content,
+/// Preferences, Data, About & support (Log out sits in the footer).
+const _phoneRows = [
+  'Edit profile',
+  'Change handle',
+  'Email',
+  kProtectPostsTitle,
+  'Blocked & Muted Accounts',
+  'Scheduled posts',
+  'Dark mode',
+  'Download my data',
+  'Delete account',
+  'Help & feedback',
+  'Community rules',
+  'Privacy Policy',
+];
+
+/// The phone list's group labels (uppercase), in order.
+const _phoneLabels = [
+  'YOUR ACCOUNT',
+  'PRIVACY & SAFETY',
+  'POSTING & CONTENT',
+  'PREFERENCES',
+  'DATA',
+  'ABOUT & SUPPORT',
+];
+
 /// The flat list's group labels (uppercase), in order.
 const _flatLabels = [
   'YOUR ACCOUNT',
@@ -223,14 +250,7 @@ void main() {
             expect(find.byType(SettingsList), findsOneWidget);
             final shown = _titles(tester, find.byType(SettingsList));
             if (width < AppBreakpoints.mobile) {
-              expect(shown, [
-                for (final row in _flatRows)
-                  if (row == 'Dark mode') ...[
-                    row,
-                    'Help & feedback',
-                  ] else if (row != 'Sign out')
-                    row,
-              ]);
+              expect(shown, _phoneRows);
               expect(
                 find.widgetWithText(OutlinedButton, 'Log out'),
                 findsOneWidget,
@@ -239,14 +259,15 @@ void main() {
               expect(shown, _flatRows);
               expect([...shown]..sort(), [..._legacyFlatRows]..sort());
             }
+            final expectedLabels = width < AppBreakpoints.mobile
+                ? _phoneLabels
+                : _flatLabels;
             expect(
               [
-                for (final label in _flatLabels)
+                for (final label in expectedLabels)
                   if (find.text(label).evaluate().isNotEmpty) label,
               ],
-              width < AppBreakpoints.mobile
-                  ? _flatLabels.where((label) => label != 'SESSION')
-                  : _flatLabels,
+              expectedLabels,
             );
             expect(find.text('Select a setting'), findsNothing);
             // The legacy column: at most 600 dp.
