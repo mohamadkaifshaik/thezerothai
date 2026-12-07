@@ -333,6 +333,7 @@ jobs:
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}"
+          bash ../scripts/prepare-web-landing.sh build/web
 
       - name: Verify source of stage-10 evidence
         if: steps.stage.outputs.stage == '100'
