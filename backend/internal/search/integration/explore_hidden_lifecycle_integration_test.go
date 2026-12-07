@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 )
 
@@ -133,4 +134,81 @@ func TestHiddenLifecycle_ScrubsTheDeletedAuthor(t *testing.T) {
 	if again, done, err := step.PurgeUser(ctx, b, search.HiddenCheckpoint{}); err != nil || !done || again.Deleted != 0 || again.Authored != 0 {
 		t.Fatalf("re-run: %+v done %v err %v", again, done, err)
 	}
+}
+
+// TestHiddenLifecycle_ExportCrossesPages: 520 records (pairs sharing a createdAt, so the __name__ tiebreak matters) make
+// the 500-row export page run StartAfter(createdAt, docRef) against the emulator, both through WriteSection and through
+// ExportHiddenPage with a small page: newest first (createdAt desc, then id desc), no duplicates, none missing.
+func TestHiddenLifecycle_ExportCrossesPages(t *testing.T) {
+	client := newClient(t)
+	ctx := context.Background()
+	hidden := search.NewFirestoreHiddenStore(client)
+	life := search.NewHiddenLifecycleStore(client)
+	const uid, n = "lc-pages", 520
+	for i := range n {
+		h := search.HiddenPost{PostID: pid(9000 + i), AuthorID: "a", CreatedAt: base.Add(time.Duration(i/2) * time.Second)}
+		if err := hidden.Add(ctx, uid, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Newest first: the larger i is newer (or ties with its pair and has the larger id).
+	want := make([]string, n)
+	for i := range n {
+		want[i] = pid(9000 + n - 1 - i)
+	}
+	check := func(name string, got []string) {
+		t.Helper()
+		seen := map[string]bool{}
+		for _, id := range got {
+			if seen[id] {
+				t.Fatalf("%s: %s exported twice", name, id)
+			}
+			seen[id] = true
+		}
+		if len(got) != n {
+			t.Fatalf("%s: %d rows, want %d", name, len(got), n)
+		}
+		for i := range got {
+			if got[i] != want[i] {
+				t.Fatalf("%s: row %d = %s, want %s (newest first)", name, i, got[i], want[i])
+			}
+		}
+	}
+
+	var buf bytes.Buffer
+	if err := search.NewHiddenExporter(life).WriteSection(ctx, uid, &buf); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		ExploreHidden []struct{ PostID string } `json:"exploreHidden"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
+		t.Fatalf("export is not valid JSON: %v", err)
+	}
+	var got []string
+	for _, r := range doc.ExploreHidden {
+		got = append(got, r.PostID)
+	}
+	check("WriteSection", got)
+
+	got = nil
+	var after *posts.Position
+	for pages := 0; ; pages++ {
+		page, err := life.ExportHiddenPage(ctx, uid, after, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range page {
+			got = append(got, h.PostID)
+		}
+		if len(page) < 7 {
+			break
+		}
+		last := page[len(page)-1]
+		after = &posts.Position{CreatedAt: last.CreatedAt, ID: last.PostID}
+		if pages > n {
+			t.Fatal("the export never ends")
+		}
+	}
+	check("ExportHiddenPage(7)", got)
 }

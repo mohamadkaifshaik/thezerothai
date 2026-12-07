@@ -157,6 +157,10 @@ func NewHiddenEraser(repo HiddenLifecycleStore) *HiddenEraser { return &HiddenEr
 // in the same call; done is true when a page of the second phase was short, which includes the empty pages of an account
 // that never hid anything and whose posts nobody hid, or whose documents a previous run already deleted (an idempotent
 // re-run is a no-op). On an error the checkpoint passed in is returned unchanged.
+//
+// Known race (low risk, accepted): a MarkNotInterested by another user that reads the author's post before the
+// deletion hides it and writes after the second phase's last (short) page can leave one record naming the deleted
+// author. Nothing re-runs the step for it; the 90-day TTL on expireAt is the backstop that removes it.
 func (e *HiddenEraser) PurgeUser(ctx context.Context, uid string, cp HiddenCheckpoint) (HiddenCheckpoint, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return cp, false, err
