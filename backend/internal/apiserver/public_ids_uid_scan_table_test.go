@@ -53,6 +53,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	rankingsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 	timelinev1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1"
@@ -696,6 +698,24 @@ func uidScanCaseTable() map[string]uidScanCase {
 		}},
 		timelinev1connect.TimelineServiceSetHomeTabsProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &timelinev1.SetHomeTabsRequest{IdempotencyKey: uidScanKey("tabs"), Tabs: []*commonv1.HomeTab{{Kind: commonv1.HomeTabKind_HOME_TAB_KIND_LIST, Id: w.FList}}}
+		}},
+		beaconsv1connect.BeaconServiceCheckInBeaconProcedure: {Phase: uidScanWrite, Want: "any", Why: "check-in depends on beacon time window and participant state", Build: func(w *uidScanWorld, _ uidScanView) proto.Message {
+			return &beaconsv1.CheckInBeaconRequest{BeaconId: w.FBeacon, IdempotencyKey: uidScanKey("bcheckin")}
+		}},
+		rankingsv1connect.RankingServiceGetLeaderboardProcedure: {Phase: uidScanRead, Want: "ok", Build: func(_ *uidScanWorld, _ uidScanView) proto.Message {
+			return &rankingsv1.GetLeaderboardRequest{Scope: rankingsv1.RankingScope_RANKING_SCOPE_DISTRICT, GeoCode: "in.hyd", Window: rankingsv1.RankingWindow_RANKING_WINDOW_WEEK, Category: rankingsv1.RankingCategory_RANKING_CATEGORY_ALL}
+		}},
+		rankingsv1connect.RankingServiceGetCreatorBreakdownProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &rankingsv1.GetCreatorBreakdownRequest{CreatorUserId: v.id(w.A), Window: rankingsv1.RankingWindow_RANKING_WINDOW_WEEK}
+		}},
+		rankingsv1connect.RankingServiceSetRankingRegionProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(_ *uidScanWorld, _ uidScanView) proto.Message {
+			return &rankingsv1.SetRankingRegionRequest{AreaId: "in.hyd", IdempotencyKey: uidScanKey("rsetreg")}
+		}},
+		rankingsv1connect.RankingServiceClearRankingRegionProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(_ *uidScanWorld, _ uidScanView) proto.Message {
+			return &rankingsv1.ClearRankingRegionRequest{IdempotencyKey: uidScanKey("rclrreg")}
+		}},
+		rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Phase: uidScanWrite, Want: "any", Why: "seeded post may not carry a video attachment", Build: func(w *uidScanWorld, _ uidScanView) proto.Message {
+			return &rankingsv1.RecordContentSignalRequest{PostId: w.APost, Kind: rankingsv1.ContentSignalKind_CONTENT_SIGNAL_KIND_VIDEO_WATCH_COMPLETE, IdempotencyKey: uidScanKey("rsig")}
 		}},
 	}
 }

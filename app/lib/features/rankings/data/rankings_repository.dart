@@ -1,0 +1,198 @@
+import 'dart:math';
+
+import '../../../core/network/api_client.dart';
+import '../../../gen/dzeroth/rankings/v1/rankings.pb.dart' as pb;
+import '../domain/ranking_models.dart';
+
+/// Repository talking to `dzeroth.rankings.v1.RankingService`.
+abstract class RankingsRepository {
+  Future<LeaderboardData> getLeaderboard({
+    required RankingScope scope,
+    required RankingWindow window,
+    required RankingCategory category,
+    String geoCode = '',
+  });
+
+  Future<ViewerRank> setRankingRegion({required String areaId});
+
+  Future<ViewerRank> clearRankingRegion();
+
+  Future<bool> recordContentSignal({
+    required String postId,
+    required bool isVideoWatch,
+  });
+}
+
+class ApiRankingsRepository implements RankingsRepository {
+  ApiRankingsRepository(this._api);
+
+  final ApiClient _api;
+  final Random _rng = Random.secure();
+
+  String _idemKey(String prefix) {
+    final buf = StringBuffer(prefix)..write('_');
+    const chars =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    for (var i = 0; i < 20; i++) {
+      buf.write(chars[_rng.nextInt(chars.length)]);
+    }
+    return buf.toString();
+  }
+
+  @override
+  Future<LeaderboardData> getLeaderboard({
+    required RankingScope scope,
+    required RankingWindow window,
+    required RankingCategory category,
+    String geoCode = '',
+  }) => guardApiCall(() async {
+    final resp = await _api.rankings.getLeaderboard(
+      pb.GetLeaderboardRequest(
+        scope: _toProtoScope(scope),
+        geoCode: geoCode,
+        window: _toProtoWindow(window),
+        category: _toProtoCategory(category),
+      ),
+    );
+    return LeaderboardData(
+      scope: _fromProtoScope(resp.scope),
+      geoCode: resp.geoCode,
+      regionLabel: resp.regionLabel,
+      window: _fromProtoWindow(resp.window),
+      category: _fromProtoCategory(resp.category),
+      entries: [for (final e in resp.entries) _fromProtoEntry(e)],
+      viewerRank: _fromProtoViewerRank(resp.viewerRank),
+      updatedAt: resp.hasUpdatedAt()
+          ? resp.updatedAt.toDateTime(toLocal: true)
+          : DateTime.now(),
+    );
+  });
+
+  @override
+  Future<ViewerRank> setRankingRegion({required String areaId}) =>
+      guardApiCall(() async {
+        final resp = await _api.rankings.setRankingRegion(
+          pb.SetRankingRegionRequest(
+            areaId: areaId,
+            idempotencyKey: _idemKey('rankreg'),
+          ),
+        );
+        return _fromProtoViewerRank(resp.viewerRank);
+      });
+
+  @override
+  Future<ViewerRank> clearRankingRegion() => guardApiCall(() async {
+    final resp = await _api.rankings.clearRankingRegion(
+      pb.ClearRankingRegionRequest(idempotencyKey: _idemKey('rankclr')),
+    );
+    return _fromProtoViewerRank(resp.viewerRank);
+  });
+
+  @override
+  Future<bool> recordContentSignal({
+    required String postId,
+    required bool isVideoWatch,
+  }) => guardApiCall(() async {
+    final resp = await _api.rankings.recordContentSignal(
+      pb.RecordContentSignalRequest(
+        postId: postId,
+        kind: isVideoWatch
+            ? pb.ContentSignalKind.CONTENT_SIGNAL_KIND_VIDEO_WATCH_COMPLETE
+            : pb.ContentSignalKind.CONTENT_SIGNAL_KIND_ARTICLE_READ_DWELL,
+        idempotencyKey: _idemKey('ranksig'),
+      ),
+    );
+    return resp.recorded;
+  });
+
+  static pb.RankingScope _toProtoScope(RankingScope s) => switch (s) {
+    RankingScope.district => pb.RankingScope.RANKING_SCOPE_DISTRICT,
+    RankingScope.state => pb.RankingScope.RANKING_SCOPE_STATE,
+    RankingScope.country => pb.RankingScope.RANKING_SCOPE_COUNTRY,
+  };
+
+  static RankingScope _fromProtoScope(pb.RankingScope s) => switch (s) {
+    pb.RankingScope.RANKING_SCOPE_STATE => RankingScope.state,
+    pb.RankingScope.RANKING_SCOPE_COUNTRY => RankingScope.country,
+    _ => RankingScope.district,
+  };
+
+  static pb.RankingWindow _toProtoWindow(RankingWindow w) => switch (w) {
+    RankingWindow.week => pb.RankingWindow.RANKING_WINDOW_WEEK,
+    RankingWindow.month => pb.RankingWindow.RANKING_WINDOW_MONTH,
+  };
+
+  static RankingWindow _fromProtoWindow(pb.RankingWindow w) =>
+      w == pb.RankingWindow.RANKING_WINDOW_MONTH
+      ? RankingWindow.month
+      : RankingWindow.week;
+
+  static pb.RankingCategory _toProtoCategory(RankingCategory c) => switch (c) {
+    RankingCategory.all => pb.RankingCategory.RANKING_CATEGORY_ALL,
+    RankingCategory.plans => pb.RankingCategory.RANKING_CATEGORY_PLANS,
+    RankingCategory.videos => pb.RankingCategory.RANKING_CATEGORY_VIDEOS,
+    RankingCategory.articles => pb.RankingCategory.RANKING_CATEGORY_ARTICLES,
+    RankingCategory.posts => pb.RankingCategory.RANKING_CATEGORY_POSTS,
+  };
+
+  static RankingCategory _fromProtoCategory(pb.RankingCategory c) =>
+      switch (c) {
+        pb.RankingCategory.RANKING_CATEGORY_PLANS => RankingCategory.plans,
+        pb.RankingCategory.RANKING_CATEGORY_VIDEOS => RankingCategory.videos,
+        pb.RankingCategory.RANKING_CATEGORY_ARTICLES =>
+          RankingCategory.articles,
+        pb.RankingCategory.RANKING_CATEGORY_POSTS => RankingCategory.posts,
+        _ => RankingCategory.all,
+      };
+
+  static ScoreBreakdown _fromProtoBreakdown(pb.ScoreBreakdown b) =>
+      ScoreBreakdown(
+        plansPoints: b.plansPoints.toInt(),
+        videosPoints: b.videosPoints.toInt(),
+        articlesPoints: b.articlesPoints.toInt(),
+        postsPoints: b.postsPoints.toInt(),
+        totalPoints: b.totalPoints.toInt(),
+      );
+
+  static LeaderboardEntry _fromProtoEntry(pb.LeaderboardEntry e) =>
+      LeaderboardEntry(
+        rank: e.rank,
+        previousRank: e.previousRank,
+        userId: e.user.publicId.isNotEmpty ? e.user.publicId : e.user.userId,
+        handle: e.user.handle,
+        displayName: e.user.displayName.isNotEmpty
+            ? e.user.displayName
+            : e.user.handle,
+        avatarUrl: e.user.avatarUrl,
+        verified: e.user.verified,
+        subscriptionVerified: e.user.subscriptionVerified,
+        primaryStrength: e.primaryStrength,
+        totalPoints: e.totalPoints.toInt(),
+        breakdown: _fromProtoBreakdown(e.breakdown),
+        activePlan: e.hasActivePlan() && e.activePlan.beaconId.isNotEmpty
+            ? ActivePlanPreview(
+                beaconId: e.activePlan.beaconId,
+                title: e.activePlan.title,
+                venue: e.activePlan.venue,
+                startAt: e.activePlan.hasStartAt()
+                    ? e.activePlan.startAt.toDateTime(toLocal: true)
+                    : DateTime.now(),
+              )
+            : null,
+      );
+
+  static ViewerRank _fromProtoViewerRank(pb.ViewerRank v) => ViewerRank(
+    optedIn: v.optedIn,
+    rank: v.rank,
+    totalPoints: v.totalPoints.toInt(),
+    pointsToTop10: v.pointsToTop10.toInt(),
+    geoCode: v.geoCode,
+    regionLabel: v.regionLabel,
+    suggestedCityId: v.suggestedCityId,
+    suggestedCityName: v.suggestedCityName,
+    geoCooldownUntil: v.hasGeoCooldownUntil()
+        ? v.geoCooldownUntil.toDateTime(toLocal: true)
+        : null,
+    breakdown: _fromProtoBreakdown(v.breakdown),
+  );
+}

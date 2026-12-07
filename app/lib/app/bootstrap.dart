@@ -83,6 +83,7 @@ import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
 import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
+import '../features/rankings/data/rankings_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
@@ -785,6 +786,7 @@ Future<void> bootstrap() async {
     rateLimitHold: searchHold,
     onUnexpectedError: reportUnexpectedError,
   );
+  final rankingsRepository = ApiRankingsRepository(apiClient);
   runApp(
     AppWidget(
       publicIdTransition: publicIdTransition,
@@ -829,6 +831,7 @@ Future<void> bootstrap() async {
       pollRepository: pollRepository,
       bookmarksRepository: bookmarksRepository,
       searchRepository: searchRepository,
+      rankingsRepository: rankingsRepository,
       exploreFeedRepository: RpcExploreFeedRepository(
         apiClient: apiClient,
         rateLimitHold: searchHold,

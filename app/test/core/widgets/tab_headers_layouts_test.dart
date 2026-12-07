@@ -4,7 +4,7 @@ import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
-import 'package:dzeroth/features/home/presentation/widgets/pinned_timelines_button.dart';
+import 'package:dzeroth/features/home/presentation/widgets/home_notifications_button.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
@@ -403,7 +403,7 @@ void main() {
           final actions = find.descendant(
             of: bar(),
             matching: tab == _Tab.home
-                ? find.byType(PinnedTimelinesButton)
+                ? find.byType(HomeNotificationsButton)
                 : phone && tab == _Tab.explore
                 ? find.ancestor(
                     of: find.byTooltip('Explore settings'),

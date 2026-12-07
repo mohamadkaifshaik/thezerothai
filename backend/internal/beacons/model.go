@@ -584,6 +584,8 @@ type Service interface {
 	// ListNearby returns a page of public OPEN and FULL beacons in one area (Explore Nearby, Location P2), soonest first,
 	// with the K-anonymous count on the first page. FEATURE_LOCATION on for viewer is checked here, before any read.
 	ListNearby(ctx context.Context, viewer string, in NearbyInput) (NearbyPage, error)
+	// CheckInBeacon verifies that uid is an ACCEPTED participant during the plan window and records attendance.
+	CheckInBeacon(ctx context.Context, uid, key, beaconID string) (time.Time, error)
 }
 
 // Limits are the caps the service needs, from config (BeaconsConfig).
@@ -642,6 +644,8 @@ type Deps struct {
 	// MyArea reads the caller's stored area for ListNearbyBeacons without an area_id (location.Reader, 1 read). Nil is
 	// "no area" (area_not_set).
 	MyArea location.Reader
+	// OnCheckIn is an optional best-effort callback fired on verified plan check-in (e.g. rankings scoring).
+	OnCheckIn func(ctx context.Context, organiserUID, attendeeUID, beaconID string, at time.Time)
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }

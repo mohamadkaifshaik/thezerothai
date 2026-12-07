@@ -1,0 +1,180 @@
+syntax = "proto3";
+
+// Rankings: Regional Influencer Ranking System (District, State, Country Top 10) across Plans (beacons), Videos,
+// Articles, and Posts/Media over rolling Weekly and Monthly windows.
+// Owner module: backend/internal/rankings.
+// Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
+// rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}_{boardKey}.
+//
+// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
+// has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService
+// (returned only to the caller, never publicly). Region changes enforce a 30-day anti-geo-hopping cooldown.
+//
+// Flag FEATURE_RANKINGS (wire name "rankings", default off).
+package dzeroth.rankings.v1;
+
+import "dzeroth/common/v1/common.proto";
+import "dzeroth/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1;rankingsv1";
+
+service RankingService {
+  // Top 10 regional leaderboard for a geographic scope, rolling time window, and content category,
+  // plus the caller's own rank summary and opt-in status.
+  rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Detailed multi-modal score breakdown for a creator in a given rolling window, including an active
+  // public local plan preview if they are hosting one.
+  rpc GetCreatorBreakdown(GetCreatorBreakdownRequest) returns (GetCreatorBreakdownResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Explicit opt-in to regional leaderboards (or region update subject to the 30-day cooldown).
+  rpc SetRankingRegion(SetRankingRegionRequest) returns (SetRankingRegionResponse);
+
+  // Withdraw from public regional leaderboards (DPDP withdrawal; always allowed).
+  rpc ClearRankingRegion(ClearRankingRegionRequest) returns (ClearRankingRegionResponse);
+
+  // Record a deduplicated client-observed engagement signal (video watch completion or article read dwell).
+  rpc RecordContentSignal(RecordContentSignalRequest) returns (RecordContentSignalResponse);
+}
+
+enum RankingScope {
+  RANKING_SCOPE_UNSPECIFIED = 0;
+  RANKING_SCOPE_DISTRICT = 1;
+  RANKING_SCOPE_STATE = 2;
+  RANKING_SCOPE_COUNTRY = 3;
+}
+
+enum RankingWindow {
+  RANKING_WINDOW_UNSPECIFIED = 0;
+  RANKING_WINDOW_WEEK = 1;
+  RANKING_WINDOW_MONTH = 2;
+}
+
+enum RankingCategory {
+  RANKING_CATEGORY_UNSPECIFIED = 0;
+  RANKING_CATEGORY_ALL = 1;
+  RANKING_CATEGORY_PLANS = 2;
+  RANKING_CATEGORY_VIDEOS = 3;
+  RANKING_CATEGORY_ARTICLES = 4;
+  RANKING_CATEGORY_POSTS = 5;
+}
+
+enum ContentSignalKind {
+  CONTENT_SIGNAL_KIND_UNSPECIFIED = 0;
+  // Viewer watched >= 85% of a post's video clip (+8 pts, deduped per viewer/video).
+  CONTENT_SIGNAL_KIND_VIDEO_WATCH_COMPLETE = 1;
+  // Viewer dwelled >= 20s reading an article (+6 pts, deduped per viewer/article).
+  CONTENT_SIGNAL_KIND_ARTICLE_READ_DWELL = 2;
+}
+
+message ScoreBreakdown {
+  int64 plans_points = 1;
+  int64 videos_points = 2;
+  int64 articles_points = 3;
+  int64 posts_points = 4;
+  int64 total_points = 5;
+}
+
+message ActivePlanPreview {
+  string beacon_id = 1;
+  string title = 2;
+  string venue = 3;
+  google.protobuf.Timestamp start_at = 4;
+}
+
+message LeaderboardEntry {
+  // 1..10.
+  int32 rank = 1;
+  // Previous snapshot rank (0 when newly entered or unchanged baseline).
+  int32 previous_rank = 2;
+  dzeroth.common.v1.AuthorSnapshot user = 3;
+  // Dominant scoring pillar label, e.g. "Plan Host", "Video Creator", "Microblogger", "Post Creator".
+  string primary_strength = 4;
+  int64 total_points = 5;
+  ScoreBreakdown breakdown = 6;
+  // Present when the creator currently hosts an open public plan.
+  ActivePlanPreview active_plan = 7;
+}
+
+message ViewerRank {
+  bool opted_in = 1;
+  // 0 when unranked or not opted in.
+  int32 rank = 2;
+  int64 total_points = 3;
+  // 0 when already in the Top 10 or not opted in.
+  int64 points_to_top_10 = 4;
+  string geo_code = 5;
+  string region_label = 6;
+  // Pre-filled suggestion from LocationService when opted_in is false (visible only to caller).
+  string suggested_city_id = 7;
+  string suggested_city_name = 8;
+  // Non-null when a region change cooldown is active.
+  google.protobuf.Timestamp geo_cooldown_until = 9;
+  ScoreBreakdown breakdown = 10;
+}
+
+message GetLeaderboardRequest {
+  RankingScope scope = 1;
+  // Optional standardized geo code (e.g. "in.hyd", "IN-TG", "IN"). Empty defaults to caller's region or "IN".
+  string geo_code = 2;
+  RankingWindow window = 3;
+  RankingCategory category = 4;
+}
+
+message GetLeaderboardResponse {
+  RankingScope scope = 1;
+  string geo_code = 2;
+  string region_label = 3;
+  RankingWindow window = 4;
+  RankingCategory category = 5;
+  repeated LeaderboardEntry entries = 6;
+  ViewerRank viewer_rank = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message GetCreatorBreakdownRequest {
+  string creator_user_id = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  RankingWindow window = 2;
+}
+
+message GetCreatorBreakdownResponse {
+  dzeroth.common.v1.AuthorSnapshot user = 1;
+  string primary_strength = 2;
+  ScoreBreakdown breakdown = 3;
+  ActivePlanPreview active_plan = 4;
+  string region_label = 5;
+}
+
+message SetRankingRegionRequest {
+  // Catalogue area_id or city_id (e.g. "in.hyd" or "in.blr.indiranagar"). Resolved to district/state/country.
+  string area_id = 1;
+  string idempotency_key = 2;
+}
+
+message SetRankingRegionResponse {
+  ViewerRank viewer_rank = 1;
+}
+
+message ClearRankingRegionRequest {
+  string idempotency_key = 1;
+}
+
+message ClearRankingRegionResponse {
+  ViewerRank viewer_rank = 1;
+}
+
+message RecordContentSignalRequest {
+  // Post ID (19-digit Snowflake) carrying the video or article.
+  string post_id = 1;
+  ContentSignalKind kind = 2;
+  string idempotency_key = 3;
+}
+
+message RecordContentSignalResponse {
+  bool recorded = 1;
+}

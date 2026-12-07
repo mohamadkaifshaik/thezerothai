@@ -225,12 +225,8 @@ class _ListsScreenState extends State<ListsScreen> {
               child: CustomScrollView(
                 slivers: [
                   if (pinned.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: ListsSectionHeader(
-                        title: 'Pinned',
-                        actionLabel: 'Manage',
-                        onAction: () => context.push(AppRouter.pinnedPath),
-                      ),
+                    const SliverToBoxAdapter(
+                      child: ListsSectionHeader(title: 'Pinned'),
                     ),
                     SliverList.builder(
                       itemCount: pinned.length,

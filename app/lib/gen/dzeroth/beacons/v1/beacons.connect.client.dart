@@ -350,4 +350,23 @@ extension type BeaconServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+  /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+  Future<dzerothbeaconsv1beacons.CheckInBeaconResponse> checkInBeacon(
+    dzerothbeaconsv1beacons.CheckInBeaconRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BeaconService.checkInBeacon,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

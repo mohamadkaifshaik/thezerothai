@@ -1,0 +1,144 @@
+package rankings
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+const (
+	// Multi-modal effort/intent-weighted points.
+	PointsPlanCheckIn   int64 = 25
+	PointsVideoEngage   int64 = 8
+	PointsArticleEngage int64 = 6
+	PointsPostSave      int64 = 4
+	PointsPostComment   int64 = 3
+	PointsPostLike      int64 = 2
+	PointsPostRepost    int64 = 2
+
+	// Anti-gaming limits.
+	MaxPlanCheckInsPerAttendeePerDay = 3
+	MaxPlanCheckInsPerBeacon         = 10
+	GeoChangeCooldown                = 30 * 24 * time.Hour
+
+	// Retention TTLs.
+	EventLedgerTTL = 35 * 24 * time.Hour
+	DailyScoreTTL  = 45 * 24 * time.Hour
+	UserRankTTL    = 35 * 24 * time.Hour
+
+	// TopN is the number of creators stored per board.
+	TopN = 10
+)
+
+var istLocation = time.FixedZone("IST", 5*3600+30*60)
+
+// ISTDay returns YYYYMMDD in Asia/Kolkata (+05:30), matching Dzeroth's dailyStats/impressions convention.
+func ISTDay(t time.Time) string {
+	return t.In(istLocation).Format("20060102")
+}
+
+// RollingDays returns the last n IST calendar day keys (newest first, inclusive of now).
+func RollingDays(now time.Time, n int) []string {
+	if n <= 0 {
+		return nil
+	}
+	base := now.In(istLocation)
+	days := make([]string, n)
+	for i := 0; i < n; i++ {
+		days[i] = base.AddDate(0, 0, -i).Format("20060102")
+	}
+	return days
+}
+
+// BoardKey builds the deterministic document ID for a materialized Top-10 snapshot.
+func BoardKey(scope Scope, geoCode string, window Window, category Category) string {
+	return fmt.Sprintf("%s_%s_%s_%s", scope, strings.ToLower(strings.TrimSpace(geoCode)), window, category)
+}
+
+// ScoreDeltaFor maps an EngagementInput into its weighted ScoreBreakdown delta and deduplication keys.
+// Returns ok=false if the event is invalid or self-engagement.
+func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
+	if in.CreatorUID == "" || in.ActorUID == "" || in.ContentID == "" {
+		return RecordEventParams{}, false
+	}
+	// Anti-gaming: self-engagement never earns ranking points.
+	if in.CreatorUID == in.ActorUID {
+		return RecordEventParams{}, false
+	}
+	now := in.At
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	day := ISTDay(now)
+
+	p := RecordEventParams{
+		CreatorUID: in.CreatorUID,
+		Day:        day,
+		Now:        now,
+	}
+
+	switch in.Kind {
+	case EventPlanCheckIn:
+		p.EventKey = fmt.Sprintf("plan_%s_%s", in.ContentID, in.ActorUID)
+		p.DailyCapKey = fmt.Sprintf("cap_plan_day_%s_%s", in.ActorUID, day)
+		p.DailyCapLimit = MaxPlanCheckInsPerAttendeePerDay
+		p.PlanCapKey = fmt.Sprintf("cap_plan_beacon_%s", in.ContentID)
+		p.PlanCapLimit = MaxPlanCheckInsPerBeacon
+		p.Delta = ScoreBreakdown{PlansPoints: PointsPlanCheckIn, TotalPoints: PointsPlanCheckIn}
+
+	case EventVideoWatch, EventVideoShare, EventVideoComment:
+		// Deduplicated once per viewer/video across watch completion, share, or comment.
+		p.EventKey = fmt.Sprintf("video_%s_%s", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{VideosPoints: PointsVideoEngage, TotalPoints: PointsVideoEngage}
+
+	case EventArticleDwell, EventArticleBookmark, EventArticleRepost:
+		// Deduplicated once per viewer/article across read-time dwell, bookmark, or repost.
+		p.EventKey = fmt.Sprintf("article_%s_%s", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{ArticlesPoints: PointsArticleEngage, TotalPoints: PointsArticleEngage}
+
+	case EventPostSave:
+		p.EventKey = fmt.Sprintf("post_%s_%s_save", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{PostsPoints: PointsPostSave, TotalPoints: PointsPostSave}
+
+	case EventPostComment:
+		p.EventKey = fmt.Sprintf("post_%s_%s_comment", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{PostsPoints: PointsPostComment, TotalPoints: PointsPostComment}
+
+	case EventPostLike:
+		p.EventKey = fmt.Sprintf("post_%s_%s_like", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{PostsPoints: PointsPostLike, TotalPoints: PointsPostLike}
+
+	case EventPostRepost:
+		p.EventKey = fmt.Sprintf("post_%s_%s_repost", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{PostsPoints: PointsPostRepost, TotalPoints: PointsPostRepost}
+
+	default:
+		return RecordEventParams{}, false
+	}
+
+	return p, true
+}
+
+// PrimaryStrength returns the creator's dominant content pillar badge label.
+func PrimaryStrength(b ScoreBreakdown) string {
+	type pillar struct {
+		label string
+		pts   int64
+	}
+	pillars := []pillar{
+		{label: "Plan Host", pts: b.PlansPoints},
+		{label: "Video Creator", pts: b.VideosPoints},
+		{label: "Microblogger", pts: b.ArticlesPoints},
+		{label: "Post Creator", pts: b.PostsPoints},
+	}
+	best := pillars[0]
+	for _, p := range pillars[1:] {
+		if p.pts > best.pts {
+			best = p
+		}
+	}
+	if best.pts == 0 {
+		return "Rising Creator"
+	}
+	return best.label
+}

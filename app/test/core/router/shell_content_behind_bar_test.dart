@@ -104,7 +104,6 @@ void main() {
     'Lists': (t) => _lists(t, AppRouter.listsPath),
     'List detail': (t) => _lists(t, '/lists/${lists.kRigListId}'),
     'List members': (t) => _lists(t, '/lists/${lists.kRigListId}/members'),
-    'Manage pinned': (t) => _lists(t, AppRouter.pinnedPath),
     'Communities': (t) => _communities(t, AppRouter.communitiesPath),
     'Community': (t) =>
         _communities(t, AppRouter.communityPath(communities.kRigCommunityId)),

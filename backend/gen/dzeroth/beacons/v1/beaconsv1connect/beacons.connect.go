@@ -151,6 +151,9 @@ const (
 	// BeaconServiceListNearbyBeaconsProcedure is the fully-qualified name of the BeaconService's
 	// ListNearbyBeacons RPC.
 	BeaconServiceListNearbyBeaconsProcedure = "/dzeroth.beacons.v1.BeaconService/ListNearbyBeacons"
+	// BeaconServiceCheckInBeaconProcedure is the fully-qualified name of the BeaconService's
+	// CheckInBeacon RPC.
+	BeaconServiceCheckInBeaconProcedure = "/dzeroth.beacons.v1.BeaconService/CheckInBeacon"
 )
 
 // BeaconServiceClient is a client for the dzeroth.beacons.v1.BeaconService service.
@@ -275,6 +278,9 @@ type BeaconServiceClient interface {
 	// graph). If the backing Firestore index is not ready the answer is an empty first page with no count, never an
 	// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
 	ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error)
+	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
 }
 
 // NewBeaconServiceClient constructs a client for the dzeroth.beacons.v1.BeaconService service. By
@@ -378,6 +384,12 @@ func NewBeaconServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		checkInBeacon: connect.NewClient[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse](
+			httpClient,
+			baseURL+BeaconServiceCheckInBeaconProcedure,
+			connect.WithSchema(beaconServiceMethods.ByName("CheckInBeacon")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -397,6 +409,7 @@ type beaconServiceClient struct {
 	listParticipants     *connect.Client[v1.ListParticipantsRequest, v1.ListParticipantsResponse]
 	listSharedBeacons    *connect.Client[v1.ListSharedBeaconsRequest, v1.ListSharedBeaconsResponse]
 	listNearbyBeacons    *connect.Client[v1.ListNearbyBeaconsRequest, v1.ListNearbyBeaconsResponse]
+	checkInBeacon        *connect.Client[v1.CheckInBeaconRequest, v1.CheckInBeaconResponse]
 }
 
 // CreateBeacon calls dzeroth.beacons.v1.BeaconService.CreateBeacon.
@@ -467,6 +480,11 @@ func (c *beaconServiceClient) ListSharedBeacons(ctx context.Context, req *connec
 // ListNearbyBeacons calls dzeroth.beacons.v1.BeaconService.ListNearbyBeacons.
 func (c *beaconServiceClient) ListNearbyBeacons(ctx context.Context, req *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error) {
 	return c.listNearbyBeacons.CallUnary(ctx, req)
+}
+
+// CheckInBeacon calls dzeroth.beacons.v1.BeaconService.CheckInBeacon.
+func (c *beaconServiceClient) CheckInBeacon(ctx context.Context, req *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {
+	return c.checkInBeacon.CallUnary(ctx, req)
 }
 
 // BeaconServiceHandler is an implementation of the dzeroth.beacons.v1.BeaconService service.
@@ -591,6 +609,9 @@ type BeaconServiceHandler interface {
 	// graph). If the backing Firestore index is not ready the answer is an empty first page with no count, never an
 	// error. Rate limit: RATE_LIMIT_BEACONS_READ_PER_MIN.
 	ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error)
+	// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+	// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+	CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error)
 }
 
 // NewBeaconServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -690,6 +711,12 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	beaconServiceCheckInBeaconHandler := connect.NewUnaryHandler(
+		BeaconServiceCheckInBeaconProcedure,
+		svc.CheckInBeacon,
+		connect.WithSchema(beaconServiceMethods.ByName("CheckInBeacon")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.beacons.v1.BeaconService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BeaconServiceCreateBeaconProcedure:
@@ -720,6 +747,8 @@ func NewBeaconServiceHandler(svc BeaconServiceHandler, opts ...connect.HandlerOp
 			beaconServiceListSharedBeaconsHandler.ServeHTTP(w, r)
 		case BeaconServiceListNearbyBeaconsProcedure:
 			beaconServiceListNearbyBeaconsHandler.ServeHTTP(w, r)
+		case BeaconServiceCheckInBeaconProcedure:
+			beaconServiceCheckInBeaconHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -783,4 +812,8 @@ func (UnimplementedBeaconServiceHandler) ListSharedBeacons(context.Context, *con
 
 func (UnimplementedBeaconServiceHandler) ListNearbyBeacons(context.Context, *connect.Request[v1.ListNearbyBeaconsRequest]) (*connect.Response[v1.ListNearbyBeaconsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.ListNearbyBeacons is not implemented"))
+}
+
+func (UnimplementedBeaconServiceHandler) CheckInBeacon(context.Context, *connect.Request[v1.CheckInBeaconRequest]) (*connect.Response[v1.CheckInBeaconResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.beacons.v1.BeaconService.CheckInBeacon is not implemented"))
 }

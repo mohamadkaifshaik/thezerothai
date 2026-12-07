@@ -3206,6 +3206,152 @@ class ListNearbyBeaconsResponse extends $pb.GeneratedMessage {
   NearbyCount ensureCount() => $_ensure(3);
 }
 
+class CheckInBeaconRequest extends $pb.GeneratedMessage {
+  factory CheckInBeaconRequest({
+    $core.String? beaconId,
+    $core.String? idempotencyKey,
+  }) {
+    final result = CheckInBeaconRequest._();
+    if (beaconId != null) result.beaconId = beaconId;
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    return result;
+  }
+
+  CheckInBeaconRequest._();
+
+  factory CheckInBeaconRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckInBeaconRequest()..mergeFromBuffer(data, registry);
+  factory CheckInBeaconRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckInBeaconRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckInBeaconRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: CheckInBeaconRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'beaconId')
+    ..aOS(2, _omitFieldNames ? '' : 'idempotencyKey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckInBeaconRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckInBeaconRequest copyWith(void Function(CheckInBeaconRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckInBeaconRequest))
+          as CheckInBeaconRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CheckInBeaconRequest() / CheckInBeaconRequest.new instead')
+  static CheckInBeaconRequest create() => CheckInBeaconRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckInBeaconRequest._();
+  @$core.override
+  CheckInBeaconRequest createEmptyInstance() => CheckInBeaconRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckInBeaconRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckInBeaconRequest>(
+          CheckInBeaconRequest.$_createMessage);
+  static CheckInBeaconRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get beaconId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set beaconId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBeaconId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBeaconId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get idempotencyKey => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set idempotencyKey($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIdempotencyKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIdempotencyKey() => $_clearField(2);
+}
+
+class CheckInBeaconResponse extends $pb.GeneratedMessage {
+  factory CheckInBeaconResponse({
+    $core.bool? checkedIn,
+    $1.Timestamp? checkedInAt,
+  }) {
+    final result = CheckInBeaconResponse._();
+    if (checkedIn != null) result.checkedIn = checkedIn;
+    if (checkedInAt != null) result.checkedInAt = checkedInAt;
+    return result;
+  }
+
+  CheckInBeaconResponse._();
+
+  factory CheckInBeaconResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckInBeaconResponse()..mergeFromBuffer(data, registry);
+  factory CheckInBeaconResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckInBeaconResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CheckInBeaconResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: CheckInBeaconResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'checkedIn')
+    ..aOM<$1.Timestamp>(2, _omitFieldNames ? '' : 'checkedInAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckInBeaconResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckInBeaconResponse copyWith(
+          void Function(CheckInBeaconResponse) updates) =>
+      super.copyWith((message) => updates(message as CheckInBeaconResponse))
+          as CheckInBeaconResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CheckInBeaconResponse() / CheckInBeaconResponse.new instead')
+  static CheckInBeaconResponse create() => CheckInBeaconResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CheckInBeaconResponse._();
+  @$core.override
+  CheckInBeaconResponse createEmptyInstance() => CheckInBeaconResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CheckInBeaconResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckInBeaconResponse>(
+          CheckInBeaconResponse.$_createMessage);
+  static CheckInBeaconResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get checkedIn => $_getBF(0);
+  @$pb.TagNumber(1)
+  set checkedIn($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCheckedIn() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCheckedIn() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $1.Timestamp get checkedInAt => $_getN(1);
+  @$pb.TagNumber(2)
+  set checkedInAt($1.Timestamp value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCheckedInAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCheckedInAt() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.Timestamp ensureCheckedInAt() => $_ensure(1);
+}
+
 class BeaconServiceApi {
   final $pb.RpcClient _client;
 
@@ -3385,6 +3531,13 @@ class BeaconServiceApi {
           $pb.ClientContext? ctx, ListNearbyBeaconsRequest request) =>
       _client.invoke<ListNearbyBeaconsResponse>(ctx, 'BeaconService',
           'ListNearbyBeacons', request, ListNearbyBeaconsResponse());
+
+  /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+  /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+  $async.Future<CheckInBeaconResponse> checkInBeacon(
+          $pb.ClientContext? ctx, CheckInBeaconRequest request) =>
+      _client.invoke<CheckInBeaconResponse>(ctx, 'BeaconService',
+          'CheckInBeacon', request, CheckInBeaconResponse());
 }
 
 const $core.bool _omitFieldNames =

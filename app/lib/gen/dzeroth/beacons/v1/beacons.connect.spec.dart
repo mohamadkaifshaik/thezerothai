@@ -218,4 +218,13 @@ abstract final class BeaconService {
     dzerothbeaconsv1beacons.ListNearbyBeaconsResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+  /// Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+  static const checkInBeacon = connect.Spec(
+    '/$name/CheckInBeacon',
+    connect.StreamType.unary,
+    dzerothbeaconsv1beacons.CheckInBeaconRequest.new,
+    dzerothbeaconsv1beacons.CheckInBeaconResponse.new,
+  );
 }

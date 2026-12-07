@@ -30,6 +30,7 @@ import (
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1"
 )
@@ -45,6 +46,7 @@ const (
 // change this table in the same PR, so a reviewer sees every user-id field the edge translation touches.
 var wantAnnotated = map[protoreflect.FullName]commonv1.UserRefKind{
 	"dzeroth.articles.v1.Article.author_id":                            translate,
+	"dzeroth.rankings.v1.GetCreatorBreakdownRequest.creator_user_id":   translate,
 	"dzeroth.beacons.v1.ListSharedBeaconsRequest.peer_user_id":         translate,
 	"dzeroth.beacons.v1.RemoveParticipantRequest.user_id":              translate,
 	"dzeroth.beacons.v1.RespondToJoinRequestRequest.user_id":           translate,

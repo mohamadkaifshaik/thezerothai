@@ -89,6 +89,7 @@ func pubChainCfg(mode flags.Mode, allow, creators []string) func(*config.Config)
 		c.FeatureReplies = flags.Spec{Name: "replies", Mode: flags.On}
 		c.FeatureReports = flags.Spec{Name: "reports", Mode: flags.On} // ReportContent's gate (an ACCOUNT target is a user id)
 		c.FeatureE2EEDM = flags.Spec{Name: "e2ee_dm", Mode: flags.On}  // GetKeyDevices' and ClaimKeyPackages' gate
+		c.FeatureRankings = flags.Spec{Name: "rankings", Mode: flags.On}
 		c.Communities.Creators = creators
 		pubRelaxAllLimits(c)
 		spec := flags.Spec{Name: identity.PublicIDsFlag, Mode: mode, Allowlist: map[string]struct{}{}}
@@ -523,6 +524,8 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	// moderation/service.go Report, ACCOUNT target: Accounts.GetProfile (identity GetProfile) answers notFoundErr()
 	// before anything is written (target_type ACCOUNT, reason SPAM set by pubBase).
 	"/dzeroth.moderation.v1.ModerationService/ReportContent target_id": pubNotFound,
+	// rankings/service.go GetCreatorBreakdown: unknown or inactive creator is NOT_FOUND.
+	"/dzeroth.rankings.v1.RankingService/GetCreatorBreakdown creator_user_id": pubNotFound,
 }
 
 // pubCheckAnswer asserts the flag-off baseline is the documented unknown-user answer.

@@ -232,8 +232,8 @@ class AppRouter {
   static String planPeoplePath(String beaconId) =>
       '${planPath(beaconId)}/people';
   static String planEditPath(String beaconId) => '${planPath(beaconId)}/edit';
-  // Manage pinned (the Home tabs); needs `lists` and `ui_shell`.
-  static const pinnedPath = '/home/pinned';
+  // Regional Influencer Rankings (District / State / Country Top 10).
+  static const rankingsPath = '/rankings';
   // The search results, behind the `search` flag; build links with
   // `searchResultsLocation` (domain/search_routes.dart).
   static const searchRoute = '/search';
@@ -713,14 +713,6 @@ class AppRouter {
   /// caller. The server stays authoritative.
   String? _listsFlagRedirect(String loc) {
     final features = _onboardingBloc.state.enabledFeatures;
-    // Manage pinned also needs the new shell, the only chrome with
-    // the Home tab bar.
-    if (loc == pinnedPath) {
-      return features.contains(kFeatureLists) &&
-              features.contains(kFeatureUiShell)
-          ? null
-          : homePath;
-    }
     if (!_listsRoutes.hasMatch(loc)) return null;
     if (loc == discoverListsPath && !features.contains(kFeatureListFollows)) {
       return homePath;

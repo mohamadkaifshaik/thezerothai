@@ -184,8 +184,8 @@ void main() {
     double x(IconData icon) => tester
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
-    expect(x(Icons.home), lessThan(x(Icons.notifications_none)));
-    expect(x(Icons.notifications_none), lessThan(x(Icons.mail_outline)));
+    expect(x(Icons.home), lessThan(x(Icons.emoji_events_outlined)));
+    expect(x(Icons.emoji_events_outlined), lessThan(x(Icons.mail_outline)));
     expect(
       find.descendant(of: bar, matching: byNavIcon(Icons.person_outline)),
       findsNothing,

@@ -37,6 +37,7 @@ import (
 	moderationv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
 	notificationsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 	timelinev1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1/timelinev1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
@@ -50,6 +51,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
@@ -446,6 +448,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := requireAuthorStatusSeams([]protectedSeam{{"engagement.Deps.Directory (identity.Directory)", engagementDir}}); err != nil {
 		return nil, nil, err
 	}
+	rankSlot := &rankingWriterSlot{}
 	engagementMod, err := engagement.New(engagement.Deps{
 		Repo: engagementRepo, Posts: postsSvc.(posts.Engagement), Reader: postsSvc, Directory: engagementDir,
 		Events:   engagementNotifier{slot: notifSlot},
@@ -463,6 +466,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		ShareRepo: engagementRepo,
 		// RecordImpressions: users/{uid}/impressions (F1 post views).
 		ImpressionRepo: engagementRepo,
+		OnRankEvent:    rankSlot.onEngagement,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("engagement: %w", err)
@@ -870,6 +874,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			NearbyKMin: cfg.Location.NearbyKMin,
 		},
 		Areas: locationMod.catalog, MyArea: locationMod.svc, // plan areas and ListNearbyBeacons (Location P2)
+		OnCheckIn: rankSlot.onCheckIn,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -904,6 +909,22 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := registerExploreHiddenLifecycle(lifecycle, search.NewHiddenLifecycleStore(fsClient)); err != nil {
 		return nil, nil, fmt.Errorf("explore_hidden lifecycle registry: %w", err)
 	}
+	rankingsRepo := rankings.NewFirestoreRepo(fsClient)
+	if err := registerRankingsLifecycle(lifecycle, rankingsRepo); err != nil {
+		return nil, nil, fmt.Errorf("rankings lifecycle registry: %w", err)
+	}
+	rankingsSvc := rankings.NewService(rankings.Deps{
+		Repo:        rankingsRepo,
+		Geo:         rankings.NewGeoResolver(locationMod.catalog),
+		Location:    locationMod.svc,
+		Directory:   identitySvc.(identity.Directory),
+		ActivePlans: rankingsActivePlanAdapter{svc: beaconsSvc},
+		PostMeta:    rankingsPostMetaAdapter{reader: postsSvc},
+		Flags:       featureFlags,
+		CacheTTL:    cfg.CacheTTL,
+	})
+	rankSlot.w = rankingsSvc
+	rankingsHandler := rankings.NewHandler(rankingsSvc)
 	// The KeyService (built after messaging: GetKeyDevices and ClaimKeyPackages ask the messaging send rules through
 	// messaging.Permission). All six routes are mounted behind FEATURE_E2EE_DM (default off), so the interceptor chain
 	// covers them; the handler runs the flag class per RPC.
@@ -941,6 +962,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return locationv1connect.NewLocationServiceHandler(locationMod.server, o...)
+	})
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return rankingsv1connect.NewRankingServiceHandler(rankingsHandler, o...)
 	})
 
 	// Search and trends: FEATURE_SEARCH gates SearchPeople and SearchPosts, FEATURE_TRENDS gates GetTrends,
@@ -1014,6 +1038,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		ciphertextStep,
 	}, log, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/trends-refresh", withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, log))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
 	// recovery. The kill switch (FEATURE_SCHEDULED_POSTS / FEATURE_POSTS globally off) and
 	// DEGRADED_MODE=readonly are checked inside the sweep, which then answers 204.

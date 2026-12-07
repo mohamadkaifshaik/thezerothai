@@ -252,6 +252,10 @@
     "verified": false,
     "website": "https://example.com/me"
   },
+  "rankings": {
+    "dailyScores": [],
+    "profile": null
+  },
   "reports": {
     "reports": [
       {

@@ -21,7 +21,7 @@ const Map<String, String> kScreenNames = {
   '/session-error': 'session_error',
   '/account-deleted': 'account_deleted',
   '/home': 'home',
-  '/home/pinned': 'pinned',
+  '/rankings': 'rankings',
   '/follow-requests': 'follow_requests',
   '/explore': 'explore',
   '/explore/trending': 'explore_trending',

@@ -1,0 +1,491 @@
+package rankings
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/location"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+)
+
+// Deps wires the rankings Service.
+type Deps struct {
+	Repo        Repo
+	Geo         *GeoResolver
+	Location    location.Reader
+	Directory   identity.Directory
+	ActivePlans ActivePlanReader
+	PostMeta    PostMetaReader
+	Flags       FlagChecker
+	CacheTTL    time.Duration
+	Now         func() time.Time
+}
+
+// Service implements rankings reads, opt-in region management, and engagement scoring.
+type Service struct {
+	repo        Repo
+	geo         *GeoResolver
+	location    location.Reader
+	directory   identity.Directory
+	activePlans ActivePlanReader
+	postMeta    PostMetaReader
+	flags       FlagChecker
+	cacheMu     sync.RWMutex
+	cacheTTL    time.Duration
+	snapCache   *cache.LRU[string, BoardSnapshot]
+	now         func() time.Time
+}
+
+// NewService constructs a rankings Service with an in-memory per-instance snapshot cache.
+func NewService(d Deps) *Service {
+	ttl := d.CacheTTL
+	if ttl <= 0 {
+		ttl = 60 * time.Second
+	}
+	nowFn := d.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	return &Service{
+		repo:        d.Repo,
+		geo:         d.Geo,
+		location:    d.Location,
+		directory:   d.Directory,
+		activePlans: d.ActivePlans,
+		postMeta:    d.PostMeta,
+		flags:       d.Flags,
+		cacheTTL:    ttl,
+		snapCache:   cache.New[string, BoardSnapshot](512, ttl),
+		now:         nowFn,
+	}
+}
+
+var _ ScoreWriter = (*Service)(nil)
+
+// LeaderboardView is the hydrated domain response of GetLeaderboard.
+type LeaderboardView struct {
+	Scope       Scope
+	GeoCode     string
+	RegionLabel string
+	Window      Window
+	Category    Category
+	Entries     []HydratedEntry
+	Viewer      ViewerRankView
+	UpdatedAt   time.Time
+}
+
+// HydratedEntry combines a SnapshotEntry with live identity profile metadata.
+type HydratedEntry struct {
+	SnapshotEntry
+	Profile *identity.Profile
+}
+
+// ViewerRankView is the caller's personal rank and opt-in status.
+type ViewerRankView struct {
+	OptedIn           bool
+	Rank              int32
+	TotalPoints       int64
+	PointsToTop10     int64
+	GeoCode           string
+	RegionLabel       string
+	SuggestedCityID   string
+	SuggestedCityName string
+	GeoCooldownUntil  time.Time
+	Breakdown         ScoreBreakdown
+}
+
+// CreatorBreakdownView is the hydrated response of GetCreatorBreakdown.
+type CreatorBreakdownView struct {
+	Profile         *identity.Profile
+	PrimaryStrength string
+	Breakdown       ScoreBreakdown
+	ActivePlan      *ActivePlanInfo
+	RegionLabel     string
+}
+
+// GetLeaderboard serves a cached Top-10 regional board plus the caller's own rank and opt-in info.
+func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Scope, geoCode string, window Window, category Category) (*LeaderboardView, error) {
+	if err := GuardNotOff(ctx, s.flags, callerUID); err != nil {
+		return nil, err
+	}
+	if scope == "" {
+		scope = ScopeDistrict
+	}
+	if window == "" {
+		window = WindowWeek
+	}
+	if category == "" {
+		category = CategoryAll
+	}
+
+	prof, err := s.repo.GetProfile(ctx, callerUID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Pre-fill city suggestion from LocationService when viewer has not opted in yet.
+	var suggestedCityID, suggestedCityName string
+	if (prof == nil || !prof.OptedIn) && s.location != nil && s.geo != nil {
+		if areaID, ok, err := s.location.MyArea(ctx, callerUID); err == nil && ok {
+			if h, err := s.geo.ResolveArea(areaID); err == nil {
+				suggestedCityID = h.DistrictCode
+				suggestedCityName = h.DistrictName
+			}
+		}
+	}
+
+	// Resolve target geoCode and display label.
+	resolvedGeo := strings.TrimSpace(geoCode)
+	if resolvedGeo == "" {
+		if prof != nil && prof.OptedIn {
+			resolvedGeo = prof.GeoCodeFor(scope)
+		} else if suggestedCityID != "" && s.geo != nil {
+			if h, err := s.geo.ResolveArea(suggestedCityID); err == nil {
+				switch scope {
+				case ScopeCountry:
+					resolvedGeo = h.CountryCode
+				case ScopeState:
+					resolvedGeo = h.StateCode
+				default:
+					resolvedGeo = h.DistrictCode
+				}
+			}
+		}
+	}
+	if resolvedGeo == "" {
+		switch scope {
+		case ScopeCountry:
+			resolvedGeo = DefaultCountryCode
+		case ScopeState:
+			resolvedGeo = "IN-TG"
+		default:
+			resolvedGeo = "in.hyd"
+		}
+	}
+
+	regionLabel := resolvedGeo
+	if s.geo != nil {
+		if lbl, ok := s.geo.LabelFor(scope, resolvedGeo); ok {
+			regionLabel = lbl
+		}
+	}
+
+	boardKey := BoardKey(scope, resolvedGeo, window, category)
+	snap, err := s.getSnapshotCached(ctx, boardKey)
+	if err != nil {
+		return nil, err
+	}
+
+	// Hydrate Top-10 entries with live profiles.
+	entries := make([]HydratedEntry, 0, len(snap.Entries))
+	uids := make([]string, 0, len(snap.Entries))
+	for _, e := range snap.Entries {
+		uids = append(uids, e.UID)
+	}
+	profiles := s.batchProfiles(ctx, uids)
+	for _, e := range snap.Entries {
+		p := profiles[e.UID]
+		if p != nil && (p.IsPrivate || p.Status != identity.AccountStatusActive) {
+			continue
+		}
+		entries = append(entries, HydratedEntry{SnapshotEntry: e, Profile: p})
+	}
+
+	// Build caller's own rank summary.
+	viewer := ViewerRankView{
+		GeoCode:           resolvedGeo,
+		RegionLabel:       regionLabel,
+		SuggestedCityID:   suggestedCityID,
+		SuggestedCityName: suggestedCityName,
+	}
+	if prof != nil && prof.OptedIn {
+		viewer.OptedIn = true
+		viewer.GeoCooldownUntil = prof.GeoCooldownUntil
+		viewer.GeoCode = prof.GeoCodeFor(scope)
+		viewer.RegionLabel = prof.RegionLabelFor(scope)
+
+		viewerBoardKey := BoardKey(scope, viewer.GeoCode, window, category)
+		if ur, err := s.repo.GetUserRank(ctx, callerUID, viewerBoardKey); err == nil && ur != nil {
+			viewer.Rank = ur.Rank
+			viewer.TotalPoints = ur.TotalPoints
+			viewer.PointsToTop10 = ur.PointsToTop
+			viewer.Breakdown = ur.Breakdown
+		} else {
+			// Fallback to direct rolling window sum if user hasn't been rolled up yet.
+			if b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, RollingDays(s.now(), window.Days())); err == nil {
+				pts := b.CategoryScore(category)
+				viewer.Breakdown = b
+				viewer.TotalPoints = pts
+				if snap.CutoffScore > pts {
+					viewer.PointsToTop10 = snap.CutoffScore - pts + 1
+				}
+			}
+		}
+	}
+
+	updatedAt := snap.UpdatedAt
+	if updatedAt.IsZero() {
+		updatedAt = s.now().UTC()
+	}
+
+	return &LeaderboardView{
+		Scope:       scope,
+		GeoCode:     resolvedGeo,
+		RegionLabel: regionLabel,
+		Window:      window,
+		Category:    category,
+		Entries:     entries,
+		Viewer:      viewer,
+		UpdatedAt:   updatedAt,
+	}, nil
+}
+
+// GetCreatorBreakdown returns a creator's rolling window score split and active public plan preview.
+func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID string, window Window) (*CreatorBreakdownView, error) {
+	if err := GuardNotOff(ctx, s.flags, callerUID); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(creatorUID) == "" {
+		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "creator_user_id is required").
+			WithMeta("field", "creator_user_id")
+	}
+	if window == "" {
+		window = WindowWeek
+	}
+
+	profiles := s.batchProfiles(ctx, []string{creatorUID})
+	p := profiles[creatorUID]
+	if p == nil || p.Status != identity.AccountStatusActive || (p.IsPrivate && creatorUID != callerUID) {
+		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
+	}
+
+	days := RollingDays(s.now(), window.Days())
+	breakdown, err := s.repo.GetCreatorWindowScore(ctx, creatorUID, days)
+	if err != nil {
+		return nil, err
+	}
+
+	var activePlan *ActivePlanInfo
+	if s.activePlans != nil {
+		if plan, err := s.activePlans.NextPublicPlanByOrganiser(ctx, creatorUID, s.now()); err == nil {
+			activePlan = plan
+		}
+	}
+
+	regionLabel := ""
+	if rp, err := s.repo.GetProfile(ctx, creatorUID); err == nil && rp != nil && rp.OptedIn {
+		regionLabel = rp.DistrictName
+	}
+
+	return &CreatorBreakdownView{
+		Profile:         p,
+		PrimaryStrength: PrimaryStrength(breakdown),
+		Breakdown:       breakdown,
+		ActivePlan:      activePlan,
+		RegionLabel:     regionLabel,
+	}, nil
+}
+
+// SetRankingRegion opts the caller into regional rankings (or updates their region subject to the 30-day cooldown).
+func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemKey string) (*ViewerRankView, error) {
+	if err := Guard(ctx, s.flags, callerUID); err != nil {
+		return nil, err
+	}
+	if !idempotency.KeyFormatValid(idemKey) {
+		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid idempotency key").
+			WithMeta("field", "idempotency_key")
+	}
+	areaID = strings.TrimSpace(areaID)
+	if s.geo == nil || !s.geo.Pickable(areaID) {
+		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "unknown or retired area").
+			WithMeta("field", "area_id")
+	}
+	h, err := s.geo.ResolveArea(areaID)
+	if err != nil {
+		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "unknown region").
+			WithMeta("field", "area_id")
+	}
+
+	now := s.now().UTC()
+	next := RankingProfile{
+		UID:              callerUID,
+		OptedIn:          true,
+		CountryCode:      h.CountryCode,
+		CountryName:      h.CountryName,
+		StateCode:        h.StateCode,
+		StateName:        h.StateName,
+		DistrictCode:     h.DistrictCode,
+		DistrictName:     h.DistrictName,
+		GeoCooldownUntil: now.Add(GeoChangeCooldown),
+		UpdatedAt:        now,
+	}
+
+	fullKey := idempotency.Key(callerUID, "rankings.SetRankingRegion", idemKey)
+	reqHash := hashBody("set_region|" + h.DistrictCode)
+	saved, _, err := s.repo.SetProfile(ctx, callerUID, fullKey, reqHash, next, now)
+	if err != nil {
+		if errors.Is(err, ErrKeyReused) {
+			return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency key reused with different request")
+		}
+		if errors.Is(err, ErrGeoCooldownActive) {
+			return nil, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "region can only be changed once every 30 days").
+				WithMeta("reason", "geo_cooldown_active")
+		}
+		return nil, err
+	}
+
+	return &ViewerRankView{
+		OptedIn:          saved.OptedIn,
+		GeoCode:          saved.DistrictCode,
+		RegionLabel:      saved.DistrictName,
+		GeoCooldownUntil: saved.GeoCooldownUntil,
+	}, nil
+}
+
+// ClearRankingRegion withdraws the caller from public regional leaderboards (DPDP withdrawal; never flag-blocked).
+func (s *Service) ClearRankingRegion(ctx context.Context, callerUID, idemKey string) (*ViewerRankView, error) {
+	if !idempotency.KeyFormatValid(idemKey) {
+		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid idempotency key").
+			WithMeta("field", "idempotency_key")
+	}
+	fullKey := idempotency.Key(callerUID, "rankings.ClearRankingRegion", idemKey)
+	reqHash := hashBody("clear_region")
+	if _, err := s.repo.ClearProfile(ctx, callerUID, fullKey, reqHash, s.now().UTC()); err != nil {
+		if errors.Is(err, ErrKeyReused) {
+			return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency key reused with different request")
+		}
+		return nil, err
+	}
+	return &ViewerRankView{OptedIn: false}, nil
+}
+
+// RecordContentSignal records a client-observed video watch completion (+8) or article read dwell (+6).
+func (s *Service) RecordContentSignal(ctx context.Context, callerUID, postID string, kind EventKind, idemKey string) (bool, error) {
+	if err := Guard(ctx, s.flags, callerUID); err != nil {
+		return false, err
+	}
+	if !idempotency.KeyFormatValid(idemKey) {
+		return false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid idempotency key").
+			WithMeta("field", "idempotency_key")
+	}
+	if !ids.ValidPostID(postID) {
+		return false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid post_id").
+			WithMeta("field", "post_id")
+	}
+	if kind != EventVideoWatch && kind != EventArticleDwell {
+		return false, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid signal kind").
+			WithMeta("field", "kind")
+	}
+	if s.postMeta == nil {
+		return false, nil
+	}
+	meta, err := s.postMeta.RankingPostMeta(ctx, postID)
+	if err != nil || meta == nil {
+		return false, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
+	}
+	if kind == EventVideoWatch && !meta.HasVideo {
+		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no video")
+	}
+	if kind == EventArticleDwell && !meta.HasArticle {
+		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no article")
+	}
+
+	params, ok := ScoreDeltaFor(EngagementInput{
+		CreatorUID: meta.AuthorID,
+		ActorUID:   callerUID,
+		ContentID:  postID,
+		Kind:       kind,
+		At:         s.now(),
+	})
+	if !ok {
+		return false, nil
+	}
+	return s.repo.RecordScoreEvent(ctx, params)
+}
+
+// RecordEngagement implements ScoreWriter for beacons, engagement, and posts modules.
+func (s *Service) RecordEngagement(ctx context.Context, in EngagementInput) error {
+	if s == nil || s.repo == nil {
+		return nil
+	}
+	if s.flags != nil && s.flags.GloballyOff(FlagName) {
+		return nil
+	}
+	if in.At.IsZero() {
+		in.At = s.now()
+	}
+	params, ok := ScoreDeltaFor(in)
+	if !ok {
+		return nil
+	}
+	if _, err := s.repo.RecordScoreEvent(ctx, params); err != nil {
+		slog.WarnContext(ctx, "rankings_record_engagement_failed", "kind", string(in.Kind), "err", err)
+		return err
+	}
+	return nil
+}
+
+// InvalidateBoardCache drops cached snapshots (called after rollup or local seeding).
+func (s *Service) InvalidateBoardCache() {
+	s.cacheMu.Lock()
+	s.snapCache = cache.New[string, BoardSnapshot](512, s.cacheTTL)
+	s.cacheMu.Unlock()
+}
+
+func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (BoardSnapshot, error) {
+	s.cacheMu.RLock()
+	c := s.snapCache
+	s.cacheMu.RUnlock()
+	if c != nil {
+		if snap, ok := c.Get(boardKey); ok {
+			return snap, nil
+		}
+	}
+	snap, err := s.repo.GetSnapshot(ctx, boardKey)
+	if err != nil {
+		return BoardSnapshot{}, err
+	}
+	if snap == nil {
+		empty := BoardSnapshot{BoardKey: boardKey}
+		if c != nil {
+			c.Set(boardKey, empty)
+		}
+		return empty, nil
+	}
+	if c != nil {
+		c.Set(boardKey, *snap)
+	}
+	return *snap, nil
+}
+
+func (s *Service) batchProfiles(ctx context.Context, uids []string) map[string]*identity.Profile {
+	out := make(map[string]*identity.Profile, len(uids))
+	if s.directory == nil || len(uids) == 0 {
+		return out
+	}
+	if batch, err := s.directory.GetProfiles(ctx, uids); err == nil {
+		for uid, p := range batch {
+			cp := p
+			out[uid] = &cp
+		}
+	}
+	return out
+}
+
+func hashBody(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}

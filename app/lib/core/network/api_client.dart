@@ -19,6 +19,7 @@ import '../../gen/dzeroth/beacons/v1/beacons.connect.client.dart';
 import '../../gen/dzeroth/billing/v1/billing.connect.client.dart';
 import '../../gen/dzeroth/location/v1/location.connect.client.dart';
 import '../../gen/dzeroth/keys/v1/keys.connect.client.dart';
+import '../../gen/dzeroth/rankings/v1/rankings.connect.client.dart';
 import 'app_exception.dart';
 import 'auth_token_provider.dart';
 import 'connect_error_mapper.dart';
@@ -106,6 +107,9 @@ class ApiClient {
 
   /// E2EE key directory. Only the encryption key repository calls it.
   late final keys = KeyServiceClient(_transport);
+
+  /// Regional influencer rankings. Only `RankingsRepository` calls it.
+  late final rankings = RankingServiceClient(_transport);
 }
 
 /// Runs [call], converting any thrown error into a typed [AppException].

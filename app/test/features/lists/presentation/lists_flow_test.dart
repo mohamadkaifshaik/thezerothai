@@ -11,7 +11,6 @@ import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/list_detail_screen.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
 import 'package:dzeroth/features/lists/presentation/lists_screen.dart';
-import 'package:dzeroth/features/lists/presentation/manage_pinned_screen.dart';
 import 'package:dzeroth/features/lists/presentation/widgets/add_to_lists_sheet.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -173,10 +172,6 @@ void main() {
         GoRoute(
           path: AppRouter.homePath,
           builder: (_, _) => const HomeScreen(),
-        ),
-        GoRoute(
-          path: AppRouter.pinnedPath,
-          builder: (_, _) => const ManagePinnedScreen(),
         ),
         GoRoute(
           path: AppRouter.listsPath,

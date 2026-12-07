@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	beaconsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
@@ -310,4 +311,22 @@ func (s *Server) ListNearbyBeacons(ctx context.Context, req *connect.Request[bea
 		return nil, err
 	}
 	return connect.NewResponse(toNearbyResponse(page)), nil
+}
+
+// CheckInBeacon verifies an accepted participant's attendance during the plan window.
+func (s *Server) CheckInBeacon(ctx context.Context, req *connect.Request[beaconsv1.CheckInBeaconRequest]) (*connect.Response[beaconsv1.CheckInBeaconResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "CheckInBeacon", true)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	m := req.Msg
+	at, err := s.svc.CheckInBeacon(ctx, uid, m.GetIdempotencyKey(), m.GetBeaconId())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&beaconsv1.CheckInBeaconResponse{
+		CheckedIn:   true,
+		CheckedInAt: timestamppb.New(at),
+	}), nil
 }

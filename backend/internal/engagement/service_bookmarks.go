@@ -141,6 +141,9 @@ func (s *service) addBookmark(ctx context.Context, uid, key, postID string) (_ B
 	if res.Outcome != BookmarkReplayed {
 		id := res.State.PostID
 		s.cache.updateBookmarks(uid, func(b []string) []string { return withID(b, id) })
+		if res.Outcome == BookmarkWritten && s.d.OnRankEvent != nil {
+			s.d.OnRankEvent(context.WithoutCancel(ctx), target.AuthorID, uid, target.ID, postHasVideo(target), target.Article != nil, "bookmark", s.now())
+		}
 	}
 	return res.State, nil
 }
