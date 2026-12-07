@@ -49,9 +49,9 @@ func seedHiddenLife(uid string, n int) map[string][]ExportedHidden {
 	base := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	rows := make([]ExportedHidden, n)
 	for i := range rows { // newest first
-		rows[i] = ExportedHidden{PostID: fmt.Sprintf("%019d", 5000+n-i), AuthorID: "a", CreatedAt: base.Add(time.Duration(n-i) * time.Minute)}
+		rows[i] = ExportedHidden{PostID: fmt.Sprintf("%019d", 5000+n-i), CreatedAt: base.Add(time.Duration(n-i) * time.Minute)}
 	}
-	return map[string][]ExportedHidden{uid: rows, "keep": {{PostID: "k1", AuthorID: "z", CreatedAt: base}}}
+	return map[string][]ExportedHidden{uid: rows, "keep": {{PostID: "k1", CreatedAt: base}}}
 }
 
 // The erase step deletes at most 400 per call, finishes on the first short page, is a no-op on a re-run and leaves other

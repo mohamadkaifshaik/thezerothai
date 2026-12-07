@@ -36,8 +36,8 @@ func TestHiddenLifecycle_EraseAndExport(t *testing.T) {
 	}
 	var doc struct {
 		ExploreHidden []struct {
-			PostID, AuthorID string
-			CreatedAt        time.Time
+			PostID    string
+			CreatedAt time.Time
 		} `json:"exploreHidden"`
 	}
 	if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
@@ -45,6 +45,10 @@ func TestHiddenLifecycle_EraseAndExport(t *testing.T) {
 	}
 	if len(doc.ExploreHidden) != n || doc.ExploreHidden[0].PostID != pid(7000+n-1) || doc.ExploreHidden[n-1].PostID != pid(7000) {
 		t.Fatalf("export rows = %d, want %d newest first", len(doc.ExploreHidden), n)
+	}
+
+	if bytes.Contains(buf.Bytes(), []byte("authorId")) {
+		t.Fatal("the export carries authorId")
 	}
 
 	left := func(uid string) int {

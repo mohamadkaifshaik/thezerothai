@@ -1,7 +1,7 @@
 // purge_hidden.go is the right-to-delete and right-to-access path of users/{uid}/exploreHidden (the private "Not
 // interested" signal). Deleting users/{uid} does not delete its subcollections, so the `explore_hidden` account-deletion
 // step (HiddenEraser, registered BeforeIdentity, appended after `keys`) removes the documents, and the `explore_hidden`
-// export section lists post id, author id and time per row. Neither is flag-gated: documents outlive the flag (the 90-day
+// export section lists post id and time per row. Neither is flag-gated: documents outlive the flag (the 90-day
 // TTL on expireAt is only the backstop, too late to count as erasure). It mirrors engagement's purge_bookmarks.go.
 package search
 
@@ -44,10 +44,9 @@ func NewHiddenLifecycleStore(c *firestore.Client) HiddenLifecycleStore {
 	return &firestoreHidden{fs: c}
 }
 
-// ExportedHidden is one row of the `explore_hidden` export section. It never carries the post's content.
+// ExportedHidden is one row of the `explore_hidden` export section. It never carries the post's content or its author (another user's uid).
 type ExportedHidden struct {
 	PostID    string    `json:"postId"`
-	AuthorID  string    `json:"authorId"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -91,13 +90,12 @@ func (s *firestoreHidden) ExportHiddenPage(ctx context.Context, uid string, afte
 	out := make([]ExportedHidden, 0, len(docs))
 	for _, d := range docs {
 		var rec struct {
-			AuthorID  string    `firestore:"authorId"`
 			CreatedAt time.Time `firestore:"createdAt"`
 		}
 		if err := d.DataTo(&rec); err != nil {
 			return nil, logger.RedactErrPosts(fmt.Errorf("search: export decode hidden %s: %w", d.Ref.ID, err), []string{d.Ref.ID}, uid)
 		}
-		out = append(out, ExportedHidden{PostID: d.Ref.ID, AuthorID: rec.AuthorID, CreatedAt: rec.CreatedAt.UTC()})
+		out = append(out, ExportedHidden{PostID: d.Ref.ID, CreatedAt: rec.CreatedAt.UTC()})
 	}
 	return out, nil
 }
@@ -145,7 +143,7 @@ func NewHiddenExporter(src HiddenLifecycleStore) *HiddenExporter { return &Hidde
 // Name is the section name.
 func (*HiddenExporter) Name() string { return "explore_hidden" }
 
-// WriteSection streams {"exploreHidden":[{"postId","authorId","createdAt"}]} to w, newest first, in pages of 500 (memory
+// WriteSection streams {"exploreHidden":[{"postId","createdAt"}]} to w, newest first, in pages of 500 (memory
 // stays bounded). Reads: one per record, minimum 1.
 func (x *HiddenExporter) WriteSection(ctx context.Context, uid string, w io.Writer) error {
 	if _, err := io.WriteString(w, `{"exploreHidden":[`); err != nil {
