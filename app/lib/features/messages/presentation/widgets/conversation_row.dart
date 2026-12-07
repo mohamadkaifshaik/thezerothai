@@ -297,8 +297,12 @@ class ConversationRow extends StatelessWidget {
                             InboxCountBadge(
                               count: conversation.unreadCount.toInt(),
                               size: 20,
-                              fill: AppPalette.tealText,
-                              ink: AppPalette.white,
+                              fill: theme.brightness == Brightness.light
+                                  ? AppPalette.tealText
+                                  : colors.primary,
+                              ink: theme.brightness == Brightness.light
+                                  ? AppPalette.white
+                                  : colors.onPrimary,
                             ),
                           ],
                           if (silent) ...[

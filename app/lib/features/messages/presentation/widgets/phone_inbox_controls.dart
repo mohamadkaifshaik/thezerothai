@@ -104,7 +104,7 @@ class PhoneInboxControls extends StatelessWidget {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 34),
                       padding: const EdgeInsets.symmetric(horizontal: 15),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      tapTargetSize: MaterialTapTargetSize.padded,
                       visualDensity: VisualDensity.standard,
                       foregroundColor: option == filter
                           ? (light ? AppPalette.white : colors.onPrimary)

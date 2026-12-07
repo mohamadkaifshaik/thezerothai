@@ -66,7 +66,7 @@ class FollowRequestsRow extends StatelessWidget {
             ),
           ],
         ),
-        onTap: () => context.go(AppRouter.followRequestsPath),
+        onTap: () => context.push(AppRouter.followRequestsPath),
       ),
     );
   }

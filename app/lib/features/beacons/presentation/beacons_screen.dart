@@ -22,6 +22,7 @@ import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_chip.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_round_action.dart';
 import '../../communities/data/communities_repository.dart';
@@ -333,16 +334,24 @@ class PlansList extends StatelessWidget {
                           )
                         : null,
                   );
-            // The phone's floating button starts a new plan (not while
-            // the feature is paused).
+            // Show the floating '+' when browsing a populated (or filtered)
+            // list; on the phone empty state, "Create a plan" is the sole CTA.
+            final showingPhoneEmpty =
+                phone &&
+                state.status == BeaconsLoad.ready &&
+                !state.filtered &&
+                state.views.isEmpty &&
+                !state.hasMore;
             return ShellFab(
-              action: ShellFabAction(
-                tooltip: 'New plan',
-                icon: Icons.add,
-                dzIcon: DzIcons.planAdd,
-                dzIconSize: 26,
-                onPressed: () => _push(context, AppRouter.planNewPath),
-              ),
+              action: showingPhoneEmpty
+                  ? null
+                  : ShellFabAction(
+                      tooltip: 'New plan',
+                      icon: Icons.add,
+                      dzIcon: DzIcons.planAdd,
+                      dzIconSize: 26,
+                      onPressed: () => _push(context, AppRouter.planNewPath),
+                    ),
               child: LayoutBuilder(
                 builder: (context, box) {
                   // The top bar spans the pane; everything else sits in the
@@ -384,6 +393,9 @@ class PlansList extends StatelessWidget {
                       return cubit.load();
                     },
                     child: CustomScrollView(
+                      key: PageStorageKey<String>(
+                        'plans-list-${state.selected.id}-${state.activity.value}',
+                      ),
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
                         if (phoneBar != null)
@@ -566,6 +578,13 @@ class PlansList extends StatelessWidget {
           ];
         }
         return [
+          if (state.error != null)
+            SliverToBoxAdapter(
+              child: AppNoticeBanner(
+                message: beaconsErrorMessage(state.error!),
+                onRetry: cubit.load,
+              ),
+            ),
           if (phone) const SliverToBoxAdapter(child: SizedBox(height: 4)),
           SliverList.builder(
             itemCount: state.views.length + (state.hasMore ? 1 : 0),

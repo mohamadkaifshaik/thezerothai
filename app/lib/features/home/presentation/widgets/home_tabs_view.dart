@@ -1,11 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell_fab.dart';
 import '../../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../../shared/widgets/primitives/nested_refresh.dart';
-import '../../../lists/domain/home_tab_entry.dart';
 import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 import 'home_list_tab.dart';
@@ -105,29 +103,19 @@ class _HomeTabsViewState extends State<HomeTabsView>
           )
           ..add(state.selectedKey);
         final selected = state.selectedKey;
-        final communitySelected = state.tabs.any(
-          (tab) => tab.key == selected && tab.kind == HomeTabKind.community,
-        );
-        final communityArtboard =
-            communitySelected &&
-            MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-        final tabBar = HomeTabBar(
-          community: communityArtboard,
-          controller: controller,
-        );
+        final tabBar = HomeTabBar(controller: controller);
         return ShellFab(
           action: null,
-          suppressFallback: communityArtboard,
           child: NestedRefresh(
             child: NestedScrollView(
+              key: const PageStorageKey<String>('home-nested-scroll'),
               floatHeaderSlivers: true,
               headerSliverBuilder: (context, _) {
                 final slivers = HomeTopBar.slivers(
                   context,
-                  phoneTitle: communitySelected ? 'Home' : 'Posts',
+                  phoneTitle: 'Posts',
                   pinned: true,
                   tabBar: tabBar,
-                  community: communityArtboard,
                 );
                 return [
                   if (slivers.length > 1)

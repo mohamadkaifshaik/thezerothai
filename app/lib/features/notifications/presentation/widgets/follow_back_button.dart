@@ -33,14 +33,15 @@ class FollowBackSlot extends StatelessWidget {
           a.relationships[actorId] != b.relationships[actorId] ||
           a.failed.contains(actorId) != b.failed.contains(actorId),
       builder: (context, state) {
+        final graphRepository = context.read<GraphRepository>();
         final answered = state.relationships[actorId];
-        if (answered == null) {
+        final cached = graphRepository.cached(actorId);
+        final seed = cached ?? answered;
+        if (seed == null) {
           return state.failed.contains(actorId)
               ? const SizedBox.shrink()
               : const _PendingPill();
         }
-        final graphRepository = context.read<GraphRepository>();
-        final seed = graphRepository.cached(actorId) ?? answered;
         // A blocked account is not offered a follow (the shared button
         // would read "Unblock", which this row is not about).
         if (seed.blocking) return const SizedBox.shrink();

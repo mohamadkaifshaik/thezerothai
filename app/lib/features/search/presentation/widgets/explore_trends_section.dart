@@ -9,7 +9,6 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../data/search_repository.dart' show Trend;
 import '../../domain/search_feature_flags.dart';
 import '../../domain/search_routes.dart';
@@ -62,26 +61,46 @@ class ExploreTrendsSection extends StatelessWidget {
             case TrendsStatus.ready:
               // With a Latest row to show, an empty Popular list is not an empty state.
               if (trends.isEmpty && state.latest == null) {
-                body = const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: AppEmptyView(
-                    icon: Icons.trending_up,
-                    title: 'Nothing is trending yet',
-                    subtitle:
-                        'Popular hashtags show up here once enough '
-                        'people use them.',
+                final theme = Theme.of(context);
+                final colors = theme.colorScheme;
+                body = Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.trending_up,
+                        size: AppIconSize.md,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Nothing is trending yet',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }
           }
           final shown = trends.take(kExploreForYouTrendRows).toList();
           final latest = state.latest;
+          final showSeeAll =
+              trendingPageOpen && (trends.isNotEmpty || latest != null);
           return SliverMainAxisGroup(
             slivers: [
               SliverToBoxAdapter(
                 child: ExplorePhoneHeading(
                   'Trending',
-                  onSeeAll: trendingPageOpen
+                  onSeeAll: showSeeAll
                       ? () => context.push(AppRouter.exploreTrendingPath)
                       : null,
                 ),
@@ -92,7 +111,10 @@ class ExploreTrendsSection extends StatelessWidget {
               else
                 SliverList.builder(
                   itemCount: shown.length,
-                  itemBuilder: (context, i) => _ForYouTrendRow(trend: shown[i]),
+                  itemBuilder: (context, i) => _ForYouTrendRow(
+                    key: ValueKey(shown[i].tag),
+                    trend: shown[i],
+                  ),
                 ),
               if (body == null && latest != null && shown.isEmpty)
                 SliverToBoxAdapter(
@@ -111,7 +133,7 @@ class ExploreTrendsSection extends StatelessWidget {
 }
 
 class _ForYouTrendRow extends StatelessWidget {
-  const _ForYouTrendRow({required this.trend});
+  const _ForYouTrendRow({super.key, required this.trend});
 
   final Trend trend;
 

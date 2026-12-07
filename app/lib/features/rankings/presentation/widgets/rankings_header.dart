@@ -70,24 +70,28 @@ class RankingsHeader extends StatelessWidget {
                     ),
                   ),
                   if (onFilter != null)
-                    Semantics(
-                      button: true,
-                      label: 'Ranking filters',
-                      child: Material(
-                        color: cs.surfaceContainerLowest,
-                        shape: const CircleBorder(),
-                        elevation: 2,
-                        shadowColor: Colors.black26,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: onFilter,
-                          child: SizedBox(
-                            width: 52,
-                            height: 52,
-                            child: Icon(
-                              Icons.tune_rounded,
-                              color: cs.onSurface,
-                              size: AppIconSize.md,
+                    Tooltip(
+                      message: 'Ranking filters',
+                      child: Semantics(
+                        button: true,
+                        label: 'Ranking filters',
+                        excludeSemantics: true,
+                        child: Material(
+                          color: cs.surfaceContainerLowest,
+                          shape: const CircleBorder(),
+                          elevation: 2,
+                          shadowColor: Colors.black26,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onFilter,
+                            child: SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: Icon(
+                                Icons.tune_rounded,
+                                color: cs.onSurface,
+                                size: AppIconSize.md,
+                              ),
                             ),
                           ),
                         ),
@@ -274,6 +278,9 @@ class _CategoryChip extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final cs = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final selectedBg = light ? AppPalette.navy : cs.primary;
+    final selectedFg = light ? AppPalette.white : cs.onPrimary;
     return Semantics(
       button: true,
       selected: selected,
@@ -283,13 +290,15 @@ class _CategoryChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTapTarget,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
-              color: selected ? AppPalette.navy : Colors.transparent,
+              color: selected ? selectedBg : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(
-                color: selected ? AppPalette.navy : colors.uiBorder,
+                color: selected ? selectedBg : colors.uiBorder,
               ),
             ),
             alignment: Alignment.center,
@@ -298,7 +307,7 @@ class _CategoryChip extends StatelessWidget {
               style: AppTextStyles.dzRowTitleS(theme).copyWith(
                 fontSize: 16,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? AppPalette.white : cs.onSurface,
+                color: selected ? selectedFg : cs.onSurface,
               ),
             ),
           ),

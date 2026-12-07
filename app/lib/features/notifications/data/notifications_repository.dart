@@ -54,6 +54,23 @@ class NotificationsRepository {
   Duration? _attemptedAt;
   Future<void> _tail = Future<void>.value();
   final Map<String, Future<NotificationsSnapshot>> _inflight = {};
+  NotificationsSnapshot? _memorySnapshot;
+  final List<void Function()> _sessionResetListeners = [];
+
+  /// The most recent snapshot read in this session, available synchronously so
+  /// remounted screens render immediately without a loading-skeleton flash.
+  NotificationsSnapshot? get lastSnapshot => _memorySnapshot;
+
+  /// Registers a callback invoked when [clearSession] or [forgetIdKinds] runs.
+  void addSessionResetListener(void Function() listener) {
+    _sessionResetListeners.add(listener);
+  }
+
+  void _notifySessionReset() {
+    for (final listener in List<void Function()>.of(_sessionResetListeners)) {
+      listener();
+    }
+  }
 
   /// The gate, so UI can follow the flag turning off mid-session.
   ServiceFeatureGate get gate => _gate;
@@ -69,6 +86,8 @@ class NotificationsRepository {
     _tail = Future<void>.value();
     _refreshedAt = null;
     _attemptedAt = null;
+    _memorySnapshot = null;
+    _notifySessionReset();
   }
 
   /// `public_ids` flipped: forget in-flight work and the throttles so the next
@@ -79,6 +98,8 @@ class NotificationsRepository {
     _tail = Future<void>.value();
     _refreshedAt = null;
     _attemptedAt = null;
+    _memorySnapshot = null;
+    _notifySessionReset();
   }
 
   /// Time since the last successful [refresh] in this session; null if none.
@@ -98,7 +119,12 @@ class NotificationsRepository {
   RateLimitedException? rateLimitedFor() => _hold.check();
 
   /// What is on disk. Never touches the network.
-  Future<NotificationsSnapshot> cached() => _store.read();
+  Future<NotificationsSnapshot> cached() async {
+    final session = _store.session;
+    final snapshot = await _store.read();
+    if (_store.session == session) _memorySnapshot = snapshot;
+    return snapshot;
+  }
 
   /// First open / pull-to-refresh / resume / push received.
   Future<NotificationsSnapshot> refresh() {
@@ -106,7 +132,10 @@ class NotificationsRepository {
     return _single('refresh', () async {
       try {
         final snapshot = await _refresh(session);
-        if (_store.session == session) _refreshedAt = _elapsed();
+        if (_store.session == session) {
+          _refreshedAt = _elapsed();
+          _memorySnapshot = snapshot;
+        }
         return snapshot;
       } finally {
         if (_store.session == session) _attemptedAt = _elapsed();
@@ -164,7 +193,13 @@ class NotificationsRepository {
         nextPageToken: page.nextPageToken,
         session: session,
       );
-      return _keepPaging(session, await _store.read(), added: page.items);
+      final snapshot = await _keepPaging(
+        session,
+        await _store.read(),
+        added: page.items,
+      );
+      if (_store.session == session) _memorySnapshot = snapshot;
+      return snapshot;
     });
   }
 
@@ -188,7 +223,9 @@ class NotificationsRepository {
         nextPageToken: page.nextPageToken,
         session: session,
       );
-      return _store.read();
+      final snapshot = await _store.read();
+      if (_store.session == session) _memorySnapshot = snapshot;
+      return snapshot;
     });
   }
 

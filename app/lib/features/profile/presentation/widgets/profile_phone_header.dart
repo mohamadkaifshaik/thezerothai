@@ -60,15 +60,8 @@ class _ProfilePhoneHeader extends StatelessWidget {
               onPressed: hero.onEditProfile,
               label: 'Edit profile',
             );
-      secondary = canShare
-          ? Builder(
-              builder: (context) => _PhonePill(
-                filled: false,
-                onPressed: () => _shareProfile(context, profile.handle),
-                label: 'Share profile',
-              ),
-            )
-          : null;
+      // Share lives in the top toolbar so Edit profile stays prominent.
+      secondary = null;
     } else {
       primary = hero.showActions && !hero.isBlocking
           ? FollowButton(
@@ -97,6 +90,13 @@ class _ProfilePhoneHeader extends StatelessWidget {
       if (hero.website case final site?) site.uri: 'Website: ${site.host}',
     };
     final location = profile.location.trim();
+    final status = profile.profileStatus.trim();
+    final joinedLabel =
+        (profile.hasCreatedAt() ? shortJoinedText(profile.createdAt) : null) ??
+        hero.joined;
+    final largeText =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        AppProfileLayout.largeTextScale;
 
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
@@ -169,6 +169,9 @@ class _ProfilePhoneHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppProfilePhone.identityTop),
           Row(
+            crossAxisAlignment: largeText
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               AppAvatar(
                 url: profile.avatarUrl,
@@ -180,11 +183,15 @@ class _ProfilePhoneHeader extends StatelessWidget {
               Expanded(child: _identity(context)),
             ],
           ),
+          if (status.isNotEmpty) ...[
+            const SizedBox(height: AppProfilePhone.statusTop),
+            _statusWidget(context, status),
+          ],
           if (profile.bio.isNotEmpty) ...[
             const SizedBox(height: AppProfilePhone.bioTop),
             Text(
               profile.bio,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: theme.textTheme.bodyLarge?.copyWith(
                 fontSize: AppProfilePhone.bioSize,
                 height: AppProfilePhone.bioHeight,
                 color: colors.onSurface,
@@ -200,18 +207,28 @@ class _ProfilePhoneHeader extends StatelessWidget {
                   ? () => _openWebsite(context, link.key, hero.onOpenWebsite)
                   : null,
             ),
-          if (location.isNotEmpty || hero.joined != null) ...[
+          if (location.isNotEmpty || joinedLabel != null) ...[
             const SizedBox(height: AppProfilePhone.metaTop),
             Wrap(
               spacing: AppProfilePhone.metaGap,
+              runSpacing: AppSpacing.xs,
               children: [
                 if (location.isNotEmpty)
                   Semantics(
                     label: 'Location: $location',
                     excludeSemantics: true,
-                    child: _meta(context, location),
+                    child: _metaItem(
+                      context,
+                      Icons.location_on_outlined,
+                      location,
+                    ),
                   ),
-                if (hero.joined != null) _meta(context, hero.joined!),
+                if (joinedLabel != null)
+                  _metaItem(
+                    context,
+                    Icons.calendar_month_outlined,
+                    joinedLabel,
+                  ),
               ],
             ),
           ],
@@ -226,16 +243,25 @@ class _ProfilePhoneHeader extends StatelessWidget {
               container: true,
               explicitChildNodes: true,
               sortKey: const OrdinalSortKey(1),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  if (primary != null) Expanded(child: primary),
-                  if (primary != null && secondary != null)
-                    const SizedBox(width: AppProfilePhone.buttonGap),
-                  if (secondary != null) Expanded(child: secondary),
-                ],
-              ),
+              child: largeText && primary != null && secondary != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        primary,
+                        const SizedBox(height: AppProfilePhone.buttonGap),
+                        secondary,
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        if (primary != null) Expanded(child: primary),
+                        if (primary != null && secondary != null)
+                          const SizedBox(width: AppProfilePhone.buttonGap),
+                        if (secondary != null) Expanded(child: secondary),
+                      ],
+                    ),
             ),
           ],
         ],
@@ -258,16 +284,68 @@ class _ProfilePhoneHeader extends StatelessWidget {
     );
   }
 
-  Widget _meta(BuildContext context, String text) => Text(
-    text,
-    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontSize: AppProfilePhone.metaSize,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-  );
+  static const int _shortStatusMaxChars = 24;
 
-  /// Name (with the verified and protected marks) and the profile's status,
-  /// over `@handle` (with "Follows you").
+  Widget _statusWidget(BuildContext context, String status) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = context.appColors.accentText;
+    if (status.length <= _shortStatusMaxChars) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Text(
+              status,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: AppProfilePhone.statusSize,
+                fontWeight: FontWeight.w600,
+                color: accent,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Text(
+      status,
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontSize: AppProfilePhone.metaSize,
+        height: 1.35,
+        color: colors.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _metaItem(BuildContext context, IconData icon, String text) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: muted),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: AppProfilePhone.metaSize,
+              color: muted,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Name (with the verified and protected marks) over `@handle` (with
+  /// "Follows you"). Status sits on its own line below the identity row so it
+  /// never crowds the name or badge.
   Widget _identity(BuildContext context) {
     final profile = hero.profile;
     final theme = Theme.of(context);
@@ -275,55 +353,40 @@ class _ProfilePhoneHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppProfilePhone.nameGap,
-          children: [
-            Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: profile.displayName),
-                    if (_verifiedKind(profile) case final kind?) ...[
-                      const TextSpan(text: '  '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: VerifiedBadge(kind: kind),
-                      ),
-                    ],
-                    if (profile.isPrivate) ...[
-                      const TextSpan(text: ' '),
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: ProtectedBadge(),
-                      ),
-                    ],
-                  ],
-                ),
-                key: hero.nameKey,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: AppProfilePhone.nameSize,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                ),
-              ),
+        Semantics(
+          header: true,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: profile.displayName),
+                if (_verifiedKind(profile) case final kind?) ...[
+                  const TextSpan(text: '  '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: VerifiedBadge(kind: kind),
+                  ),
+                ],
+                if (profile.isPrivate) ...[
+                  const TextSpan(text: ' '),
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: ProtectedBadge(),
+                  ),
+                ],
+              ],
             ),
-            if (profile.profileStatus.isNotEmpty)
-              Text(
-                profile.profileStatus,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontSize: AppProfilePhone.statusSize,
-                  fontWeight: FontWeight.w600,
-                  color: context.appColors.accentText,
-                ),
-              ),
-          ],
+            key: hero.nameKey,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontSize: AppProfilePhone.nameSize,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: colors.onSurface,
+            ),
+          ),
         ),
+        const SizedBox(height: 2),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: AppSpacing.sm,
@@ -464,15 +527,25 @@ class _PhoneLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = Text(
-      uri.host,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: AppProfilePhone.bioSize,
-        fontWeight: FontWeight.w600,
-        color: context.appColors.accentText,
-      ),
+    final accent = context.appColors.accentText;
+    final text = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.link, size: 15, color: accent),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            uri.host,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: AppProfilePhone.handleSize,
+              fontWeight: FontWeight.w600,
+              color: accent,
+            ),
+          ),
+        ),
+      ],
     );
     final box = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),

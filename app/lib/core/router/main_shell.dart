@@ -459,7 +459,9 @@ class MainShell extends StatelessWidget {
             badgeLabel: unreadBadgeLabel(unread),
             badgeSemanticLabel: '${unreadBadgeLabel(unread)} unread',
             dzIcon: t.destination.dzIcon,
+            dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
             floatingSelectedColor: t.destination.floatingSelectedColor,
+            group: t.destination.group,
           )
         else if (t.tab == _Tab.messages && unreadMessages > 0)
           AppNavDestination(
@@ -468,7 +470,9 @@ class MainShell extends StatelessWidget {
             label: t.destination.label,
             badgeCount: unreadMessages,
             dzIcon: t.destination.dzIcon,
+            dzFilledWhenSelected: t.destination.dzFilledWhenSelected,
             floatingSelectedColor: t.destination.floatingSelectedColor,
+            group: t.destination.group,
             badgeLabel: unreadBadgeLabel(unreadMessages),
             badgeSemanticLabel: unreadMessages == 1
                 ? '1 unread conversation'

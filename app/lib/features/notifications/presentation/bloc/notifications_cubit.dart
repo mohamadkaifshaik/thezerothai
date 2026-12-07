@@ -96,6 +96,36 @@ class NotificationsState {
       notice: identical(notice, _keep) ? this.notice : notice as AppException?,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NotificationsState &&
+          status == other.status &&
+          (identical(entries, other.entries) ||
+              listEquals(entries, other.entries)) &&
+          hasMore == other.hasMore &&
+          refreshing == other.refreshing &&
+          loadingMore == other.loadingMore &&
+          loadMoreFailed == other.loadMoreFailed &&
+          loadingGapKey == other.loadingGapKey &&
+          highlightSince == other.highlightSince &&
+          error == other.error &&
+          notice == other.notice;
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    Object.hashAll(entries),
+    hasMore,
+    refreshing,
+    loadingMore,
+    loadMoreFailed,
+    loadingGapKey,
+    highlightSince,
+    error,
+    notice,
+  );
 }
 
 const Object _keep = Object();
@@ -121,7 +151,28 @@ class NotificationsCubit extends Cubit<NotificationsState> {
   }) : _repository = repository,
        _badge = badge,
        _uuid = uuid ?? const Uuid(),
-       super(const NotificationsState());
+       super(_initialState(repository)) {
+    final snap = repository.lastSnapshot;
+    if (snap != null) {
+      _serverSeenAt = snap.seenAt;
+      if (snap.seenAt != null) _highlightSet = true;
+    }
+  }
+
+  static NotificationsState _initialState(NotificationsRepository repository) {
+    final snap = repository.lastSnapshot;
+    if (snap == null) return const NotificationsState();
+    final hasLoadedResult =
+        snap.hasNotifications || repository.sinceRefresh != null;
+    return NotificationsState(
+      status: hasLoadedResult
+          ? NotificationsStatus.ready
+          : NotificationsStatus.loading,
+      entries: snap.entries,
+      hasMore: snap.hasMore,
+      highlightSince: snap.seenAt,
+    );
+  }
 
   final NotificationsRepository _repository;
   final UnreadBadgeCubit _badge;
@@ -139,24 +190,24 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     final cached = await _repository.cached();
     if (isClosed) return;
     _serverSeenAt = cached.seenAt;
+    DateTime? nextHighlight = state.highlightSince;
     if (!_highlightSet && cached.seenAt != null) {
       _highlightSet = true;
-      emit(state.copyWith(highlightSince: cached.seenAt));
+      nextHighlight = cached.seenAt;
     }
+    final since = _repository.sinceRefresh;
+    final freshEnough = since != null && since < kNotificationsRefreshInterval;
     emit(
       state.copyWith(
-        status: cached.hasNotifications
+        status: cached.hasNotifications || freshEnough
             ? NotificationsStatus.ready
             : NotificationsStatus.loading,
         entries: cached.entries,
         hasMore: cached.hasMore,
+        highlightSince: nextHighlight,
       ),
     );
-    final since = _repository.sinceRefresh;
-    if (since != null && since < kNotificationsRefreshInterval) {
-      if (state.status == NotificationsStatus.loading) {
-        emit(state.copyWith(status: NotificationsStatus.ready));
-      }
+    if (freshEnough) {
       unawaited(_markSeenIfNeeded());
       return;
     }
@@ -213,9 +264,8 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     try {
       final snapshot = await _repository.refresh();
       if (isClosed) return;
-      _apply(snapshot);
       emit(
-        state.copyWith(
+        _applyTo(snapshot).copyWith(
           status: NotificationsStatus.ready,
           refreshing: false,
           error: null,
@@ -226,31 +276,36 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     } on AppException catch (error, stack) {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      emit(state.copyWith(refreshing: false));
-      _failed(error);
+      _failed(error, clearRefreshing: true);
     }
   }
 
-  void _failed(AppException error) {
-    if (state.hasNotifications) {
-      emit(state.copyWith(notice: error));
-    } else if (state.status == NotificationsStatus.loading ||
-        state.status == NotificationsStatus.error) {
-      emit(state.copyWith(status: NotificationsStatus.error, error: error));
+  void _failed(AppException error, {bool clearRefreshing = false}) {
+    final base = clearRefreshing ? state.copyWith(refreshing: false) : state;
+    if (base.hasNotifications) {
+      emit(base.copyWith(notice: error));
+    } else if (base.status == NotificationsStatus.loading ||
+        base.status == NotificationsStatus.error) {
+      emit(base.copyWith(status: NotificationsStatus.error, error: error));
     } else {
-      emit(state.copyWith(notice: error));
+      emit(base.copyWith(notice: error));
     }
   }
 
-  void _apply(NotificationsSnapshot snapshot) {
+  NotificationsState _applyTo(NotificationsSnapshot snapshot) {
     // The highlight is the `seen_at` from before this visit marks anything
     // seen: fixed by the first answer (cache or network) that has one.
+    DateTime? nextHighlight = state.highlightSince;
     if (!_highlightSet) {
       _highlightSet = true;
-      emit(state.copyWith(highlightSince: snapshot.seenAt));
+      nextHighlight = snapshot.seenAt;
     }
     _serverSeenAt = snapshot.seenAt ?? _serverSeenAt;
-    emit(state.copyWith(entries: snapshot.entries, hasMore: snapshot.hasMore));
+    return state.copyWith(
+      entries: snapshot.entries,
+      hasMore: snapshot.hasMore,
+      highlightSince: nextHighlight,
+    );
   }
 
   /// Infinite scroll (the screen calls it near the end).
@@ -277,8 +332,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     try {
       final snapshot = await _repository.loadOlder();
       if (isClosed) return;
-      _apply(snapshot);
-      emit(state.copyWith(loadingMore: false));
+      emit(_applyTo(snapshot).copyWith(loadingMore: false));
     } on AppException catch (error, stack) {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
@@ -293,8 +347,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     try {
       final snapshot = await _repository.fillGap(gapItemKey);
       if (isClosed) return;
-      _apply(snapshot);
-      emit(state.copyWith(loadingGapKey: null));
+      emit(_applyTo(snapshot).copyWith(loadingGapKey: null));
     } on AppException catch (error, stack) {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);

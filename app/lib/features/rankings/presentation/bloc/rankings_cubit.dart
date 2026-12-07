@@ -45,7 +45,7 @@ class RankingsCubit extends Cubit<RankingsState> {
       }
     }
 
-    final reqEpoch = _epoch;
+    final reqEpoch = ++_epoch;
     emit(state.copyWith(status: RankingsStatus.loading, clearError: true));
     try {
       final data = await _repository.getLeaderboard(

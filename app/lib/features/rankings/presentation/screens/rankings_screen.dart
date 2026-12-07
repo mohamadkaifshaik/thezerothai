@@ -8,6 +8,7 @@ import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/context_pane_slots.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/app_sheet.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
@@ -391,8 +392,19 @@ class _RankingsScreenState extends State<RankingsScreen> {
     }
 
     return CustomScrollView(
+      key: PageStorageKey<String>(
+        'rankings-${state.scope.name}-${state.category.name}',
+      ),
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        if (state.status == RankingsStatus.failed && state.errorMessage != null)
+          SliverToBoxAdapter(
+            child: AppNoticeBanner(
+              message: state.errorMessage!,
+              onRetry: () =>
+                  context.read<RankingsCubit>().load(forceRefresh: true),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -424,6 +436,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           itemBuilder: (context, index) {
             final entry = entries[index];
             return RankRowCard(
+              key: ValueKey<String>(entry.userId),
               entry: entry,
               selected: entry.userId == selectedUserId,
               onTap: () => _onSelectCreator(context, entry, state),
