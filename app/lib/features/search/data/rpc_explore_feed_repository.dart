@@ -25,10 +25,10 @@ class RpcExploreFeedRepository implements ExploreFeedRepository {
     );
     final items = <ExploreFeedItem>[];
     for (final item in response.items) {
-      final source = _sourceOf(item.source);
-      // A source this app does not know (a newer server) is dropped.
-      if (source == null || !item.hasPost()) continue;
-      items.add(ExploreFeedItem(post: item.post, source: source));
+      if (!item.hasPost()) continue;
+      items.add(
+        ExploreFeedItem(post: item.post, source: _sourceOf(item.source)),
+      );
     }
     return ExploreFeedPage(
       items: items,
@@ -62,16 +62,15 @@ class RpcExploreFeedRepository implements ExploreFeedRepository {
     }
   }
 
-  ExploreFeedSource? _sourceOf(pbe.ExploreFeedSource source) {
+  /// UNSPECIFIED, and a source this app does not know (a newer server's value
+  /// decodes as UNSPECIFIED), is treated as viral, as the proto says.
+  ExploreFeedSource _sourceOf(pbe.ExploreFeedSource source) {
     if (source == pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_FOLLOWING) {
       return ExploreFeedSource.following;
-    }
-    if (source == pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_VIRAL) {
-      return ExploreFeedSource.viral;
     }
     if (source == pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_RECOMMENDED) {
       return ExploreFeedSource.recommended;
     }
-    return null;
+    return ExploreFeedSource.viral;
   }
 }

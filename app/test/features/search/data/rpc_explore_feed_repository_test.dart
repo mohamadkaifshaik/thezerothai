@@ -57,16 +57,43 @@ void main() {
     expect(page.items, isEmpty);
   });
 
-  test('unknown or unspecified source value is skipped', () async {
+  test('an unspecified or unknown source is treated as viral', () async {
+    // A source this app does not know (a newer server's value 99 in field 2)
+    // decodes as the default, UNSPECIFIED.
+    final unknown = pb.ExploreFeedItem.fromBuffer([
+      ...pb.ExploreFeedItem(
+        post: posts.PostView(post: posts.Post(postId: 'c')),
+      ).writeToBuffer(),
+      16,
+      99,
+    ]);
+    expect(
+      unknown.source,
+      pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_UNSPECIFIED,
+    );
     answer = (_, _) => pb.ExploreFeedResponse(
       items: [
         _wire('a', pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_UNSPECIFIED),
-        _wire('b', pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_VIRAL),
-        _wire(
-          'c',
-          pbe.ExploreFeedSource.valueOf(99) ??
-              pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_UNSPECIFIED,
+        _wire('b', pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_FOLLOWING),
+        unknown,
+      ],
+    );
+    final page = await repo.load();
+    expect(page.items.map((i) => i.post.post.postId), ['a', 'b', 'c']);
+    expect(page.items.map((i) => i.source), [
+      ExploreFeedSource.viral,
+      ExploreFeedSource.following,
+      ExploreFeedSource.viral,
+    ]);
+  });
+
+  test('an item without a post is dropped', () async {
+    answer = (_, _) => pb.ExploreFeedResponse(
+      items: [
+        pb.ExploreFeedItem(
+          source: pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_VIRAL,
         ),
+        _wire('b', pbe.ExploreFeedSource.EXPLORE_FEED_SOURCE_VIRAL),
       ],
     );
     final page = await repo.load();
