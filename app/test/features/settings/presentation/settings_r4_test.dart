@@ -663,11 +663,7 @@ void main() {
           textSize: cubit,
         );
         final titles = _titles(tester);
-        // Phones put Help & feedback between them (the App card).
-        expect(
-          titles.indexOf('Text size'),
-          titles.indexOf('Dark mode') + (width < 600 ? 2 : 1),
-        );
+        expect(titles.indexOf('Text size'), titles.indexOf('Dark mode') + 1);
         await _tap(tester, find.widgetWithText(AppFilterPill, '130%'));
         expect(cubit.state, AppTextSize.larger);
         expect(store.value, 'larger');

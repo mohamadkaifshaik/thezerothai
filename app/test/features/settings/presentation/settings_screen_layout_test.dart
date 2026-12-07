@@ -12,6 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
@@ -272,9 +273,9 @@ const _phoneOrder = <String>[
   'Email ($_email)',
   _merged,
   'Download my data',
-  'Privacy Policy',
-  'Community rules',
   'Delete account',
+  'Community rules',
+  'Privacy Policy',
   'Sign out',
 ];
 
@@ -325,6 +326,7 @@ void main() {
     WidgetTester tester, {
     Set<String> flags = const {},
     String? email = _email,
+    identity.Profile? profile,
     Brightness brightness = Brightness.dark,
     Size size = const Size(390, 1500),
     double textScale = 1,
@@ -357,7 +359,7 @@ void main() {
     whenListen(
       onboardingBloc,
       const Stream<OnboardingState>.empty(),
-      initialState: OnboardingState(enabledFeatures: flags),
+      initialState: OnboardingState(enabledFeatures: flags, profile: profile),
     );
     final router = GoRouter(
       routes: [
@@ -409,7 +411,13 @@ void main() {
   ];
 
   // Phone card labels render in uppercase.
-  const groupTitles = ['Your account', 'Privacy & safety', 'App', 'Data'];
+  const groupTitles = [
+    'Your account',
+    'Privacy & safety',
+    'Preferences',
+    'Data',
+    'About & support',
+  ];
 
   group('rows per flag combination (same as origin/main)', () {
     for (final (flags, withEmail, expected) in _beforeRows) {
@@ -432,21 +440,28 @@ void main() {
     }
   });
 
-  testWidgets('everything gated off: only App and Data cards show', (
-    tester,
-  ) async {
-    await open(tester, email: null);
+  testWidgets(
+    'everything gated off: only Preferences and About & support cards show',
+    (tester) async {
+      await open(tester, email: null);
 
-    for (final shown in ['APP', 'DATA']) {
-      expect(find.text(shown), findsOneWidget);
-    }
-    for (final hidden in ['YOUR ACCOUNT', 'PRIVACY & SAFETY', 'SESSION']) {
-      expect(find.text(hidden), findsNothing);
-    }
-    expect(find.byType(SettingsGroup), findsNWidgets(2));
-  });
+      for (final shown in ['PREFERENCES', 'ABOUT & SUPPORT']) {
+        expect(find.text(shown), findsOneWidget);
+      }
+      for (final hidden in [
+        'YOUR ACCOUNT',
+        'PRIVACY & SAFETY',
+        'POSTING & CONTENT',
+        'DATA',
+        'SESSION',
+      ]) {
+        expect(find.text(hidden), findsNothing);
+      }
+      expect(find.byType(SettingsGroup), findsNWidgets(2));
+    },
+  );
 
-  testWidgets('everything on: the four cards, in order, with their rows', (
+  testWidgets('everything on: the five cards, in order, with their rows', (
     tester,
   ) async {
     await open(
@@ -459,7 +474,7 @@ void main() {
         tester.getTopLeft(find.text(t.toUpperCase())).dy,
     ];
     expect([...tops]..sort(), tops);
-    expect(find.byType(SettingsGroup), findsNWidgets(4));
+    expect(find.byType(SettingsGroup), findsNWidgets(5));
   });
 
   testWidgets('phone follows the reference card, header, and footer styling', (
@@ -568,6 +583,21 @@ void main() {
 
       expect(find.text('Home page'), findsOneWidget);
     });
+
+    testWidgets(
+      'the phone Back chevron goes to Home when Settings cannot pop',
+      (tester) async {
+        await open(
+          tester,
+          profile: identity.Profile(handle: 'maya'),
+        );
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Home page'), findsOneWidget);
+      },
+    );
 
     testWidgets('Privacy Policy still goes through the launcher', (
       tester,

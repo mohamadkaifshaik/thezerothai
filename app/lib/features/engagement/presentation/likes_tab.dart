@@ -7,6 +7,9 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
+import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../data/likes_repository.dart';
 import 'bloc/engagement_cubit.dart';
 import 'bloc/engagement_state.dart';
@@ -64,11 +67,35 @@ class LikesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<LikesListCubit>(
-      create: (context) => LikesListCubit(
-        repository: context.read<LikesRepository>(),
-        engagement: context.read<EngagementCubit>(),
-        onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-      )..load(),
+      create: (context) {
+        GraphRepository? graph;
+        try {
+          graph = context.read<GraphRepository>();
+        } on ProviderNotFoundException {
+          graph = null;
+        }
+        PostsRepository? posts;
+        try {
+          posts = context.read<PostsRepository>();
+        } on ProviderNotFoundException {
+          posts = null;
+        }
+        Stream<String>? removedPosts;
+        try {
+          removedPosts = posts?.removedPosts;
+        } on Object {
+          removedPosts = null;
+        }
+        return LikesListCubit(
+          repository: context.read<LikesRepository>(),
+          engagement: context.read<EngagementCubit>(),
+          removedPosts: removedPosts,
+          relationshipChanges: graph == null
+              ? null
+              : relationshipChangesOf(graph),
+          onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+        )..load();
+      },
       child: _LikesTabView(
         active: active,
         onUnavailable: onUnavailable,

@@ -19,6 +19,7 @@ import '../../../shared/widgets/user/protected_badge.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
+import '../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../data/graph_repository.dart';
 import 'bloc/user_list_cubit.dart';
 import 'bloc/user_list_state.dart';

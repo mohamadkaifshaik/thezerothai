@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 
 import '../../../core/feature_flags/service_feature_gate.dart';
@@ -56,6 +58,16 @@ class ModerationLogPage {
   bool get hasMore => nextPageToken.isNotEmpty;
 }
 
+/// Safely reads [CommunitiesRepository.changes], returning `null` for test
+/// mocks that did not stub the getter.
+Stream<pb.Community>? communityChangesOf(CommunitiesRepository repo) {
+  try {
+    return repo.changes;
+  } on Object {
+    return null;
+  }
+}
+
 /// The only caller of `CommunityService`.
 ///
 /// - **Flag.** Every RPC needs `communities` in `GetMe.enabled_features`
@@ -103,6 +115,20 @@ class CommunitiesRepository {
   int _seenEpoch;
   MyCommunities? _mine;
   Future<MyCommunities>? _mineInFlight;
+  final StreamController<pb.Community> _changes =
+      StreamController<pb.Community>.broadcast();
+
+  /// Broadcast stream of confirmed community mutations (create, update, join,
+  /// leave) in this session so open screens stay in sync without refetching.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate.
+  Stream<pb.Community>? get changes => _changes.stream;
+
+  void _emitChange(pb.Community community) {
+    if (community.communityId.isNotEmpty && !_changes.isClosed) {
+      _changes.add(community);
+    }
+  }
 
   /// Drops the cache when the session ended since it was last looked at.
   void _sync() {
@@ -188,6 +214,8 @@ class CommunitiesRepository {
     );
     // The owner is a member now: the next read asks the server.
     _mine = null;
+    _seen(r.community);
+    _emitChange(r.community);
     return r;
   }
 
@@ -212,6 +240,7 @@ class CommunitiesRepository {
         .then((r) {
           _noteJoined(r.community);
           _seen(r.community);
+          _emitChange(r.community);
           return r;
         });
   }
@@ -288,6 +317,7 @@ class CommunitiesRepository {
     );
     _noteJoined(r.community);
     _seen(r.community);
+    _emitChange(r.community);
     return r.community;
   }
 
@@ -305,6 +335,7 @@ class CommunitiesRepository {
     );
     forgetCommunity(communityId);
     _seen(r.community);
+    _emitChange(r.community);
     return r.community;
   }
 

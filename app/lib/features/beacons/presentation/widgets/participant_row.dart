@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 
 /// One participant (R12, the designs' PlanPeople): a 44 dp avatar, name,
 /// @handle and, on a request row for the organiser, the note. The text area
@@ -51,7 +52,10 @@ class ParticipantRow extends StatelessWidget {
     final divider = phoneStyle && light
         ? AppPalette.lightContainerHighest
         : context.appColors.hairline;
-    final u = participant.user;
+    final u = applyUserSummaryOverlay(
+      participant.user,
+      watchUserSummary(context, participant.user.userId),
+    );
     final name = u.displayName.isEmpty ? u.handle : u.displayName;
     final title = rosterRole == 'Organiser' ? '$name (you)' : name;
     final detail = rosterRole ?? '@${u.handle}';

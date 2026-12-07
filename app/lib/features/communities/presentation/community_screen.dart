@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -24,6 +25,9 @@ import '../../moderation/domain/reports_feature_flag.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../../messages/presentation/report_conversation.dart'
     show thankForReport;
+import '../../engagement/presentation/bloc/engagement_cubit.dart';
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/posts_feature_flag.dart';
@@ -89,12 +93,30 @@ class _CommunityScreenState extends State<CommunityScreen> {
     communities: context.read<CommunitiesRepository>(),
     tabs: context.read<HomeTabsRepository>(),
   );
-  late final TimelineCubit _timeline = TimelineCubit(
-    feed: FeedKey.community(widget.communityId),
-    timeline: context.read<TimelineRepository>(),
-    posts: context.read<PostsRepository>(),
-    viewerUserId: context.read<OnboardingBloc>().state.myUserId,
-  );
+  late final TimelineCubit _timeline = _createTimeline();
+
+  TimelineCubit _createTimeline() {
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
+    EngagementCubit? engagement;
+    try {
+      engagement = context.read<EngagementCubit>();
+    } on ProviderNotFoundException {
+      engagement = null;
+    }
+    return TimelineCubit(
+      feed: FeedKey.community(widget.communityId),
+      timeline: context.read<TimelineRepository>(),
+      posts: context.read<PostsRepository>(),
+      viewerUserId: context.read<OnboardingBloc>().state.myUserId,
+      engagement: engagement,
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
+    );
+  }
 
   late final CommunityModerationCubit _moderation;
 
@@ -541,6 +563,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             'posts update when you refresh.',
                         fillViewport: true,
                         showPending: false,
+                        homeReferenceStyle: isFeatureEnabled(
+                          context,
+                          kFeatureUiShell,
+                        ),
                         // Under the pinned tab bar.
                         newPostsPillTop:
                             AppTabBar.heightFor(context, style: tabStyle) +

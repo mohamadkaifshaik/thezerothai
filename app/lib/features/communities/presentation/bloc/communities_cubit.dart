@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -21,14 +23,55 @@ import 'communities_state.dart';
 class CommunitiesCubit extends Cubit<CommunitiesState> {
   CommunitiesCubit({required CommunitiesRepository repository})
     : _repository = repository,
-      super(const CommunitiesState());
+      super(const CommunitiesState()) {
+    _changesSub = communityChangesOf(_repository)?.listen(_onCommunityChanged);
+  }
 
   static const _uuid = Uuid();
   static const _pageSize = 50;
 
   final CommunitiesRepository _repository;
   final Map<String, String> _joinKeys = {};
+  StreamSubscription<pb.Community>? _changesSub;
   int _generation = 0;
+
+  void _onCommunityChanged(pb.Community updated) {
+    if (isClosed) return;
+    final id = updated.communityId;
+    if (id.isEmpty) return;
+    final inDir = state.directory.any((c) => c.communityId == id);
+    final inMine = state.mine.any((c) => c.communityId == id);
+    final isMember = updated.role.isMember;
+    final nextDirectory = inDir
+        ? [for (final c in state.directory) c.communityId == id ? updated : c]
+        : state.directory;
+    List<pb.Community> nextMine = state.mine;
+    if (isMember) {
+      if (inMine) {
+        nextMine = [
+          for (final c in state.mine) c.communityId == id ? updated : c,
+        ];
+      } else if (state.mineStatus == CommunitiesLoad.ready) {
+        nextMine = [...state.mine, updated];
+      }
+    } else if (inMine) {
+      nextMine = [
+        for (final c in state.mine)
+          if (c.communityId != id) c,
+      ];
+    }
+    if (identical(nextDirectory, state.directory) &&
+        identical(nextMine, state.mine)) {
+      return;
+    }
+    emit(state.copyWith(directory: nextDirectory, mine: nextMine));
+  }
+
+  @override
+  Future<void> close() async {
+    await _changesSub?.cancel();
+    return super.close();
+  }
 
   Future<void> load() {
     final generation = ++_generation;

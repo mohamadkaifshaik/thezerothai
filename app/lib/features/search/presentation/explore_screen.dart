@@ -17,6 +17,7 @@ import '../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 
 import '../../graph/data/graph_repository.dart'
     show GraphRepository, relationshipChangesOf;
+import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../domain/explore_feed.dart';
@@ -128,11 +129,24 @@ class _ExploreScreenState extends State<ExploreScreen>
       } on ProviderNotFoundException {
         graph = null;
       }
+      PostsRepository? posts;
+      try {
+        posts = context.read<PostsRepository>();
+      } on ProviderNotFoundException {
+        posts = null;
+      }
+      Stream<String>? removedPosts;
+      try {
+        removedPosts = posts?.removedPosts;
+      } on Object {
+        removedPosts = null;
+      }
       _feed = ExploreFeedCubit(
         repository: context.read<ExploreFeedRepository>(),
         relationshipChanges: graph == null
             ? null
             : relationshipChangesOf(graph),
+        removedPosts: removedPosts,
       );
     } on ProviderNotFoundException {
       _feed = null;

@@ -27,6 +27,7 @@ import '../../communities/domain/communities_feature_flag.dart';
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../lists/domain/lists_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
+import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../graph/presentation/widgets/user_list_row.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
@@ -438,11 +439,33 @@ class _ResultsTabState extends State<_ResultsTab> {
   void initState() {
     super.initState();
     if (_ownsPosts) {
+      GraphRepository? graph;
+      try {
+        graph = context.read<GraphRepository>();
+      } on ProviderNotFoundException {
+        graph = null;
+      }
+      PostsRepository? posts;
+      try {
+        posts = context.read<PostsRepository>();
+      } on ProviderNotFoundException {
+        posts = null;
+      }
+      Stream<String>? removedPosts;
+      try {
+        removedPosts = posts?.removedPosts;
+      } on Object {
+        removedPosts = null;
+      }
       _posts = SearchResultsCubit(
         repository: context.read<SearchRepository>(),
         tab: widget.tab,
         query: widget.query,
         fromFollowing: widget.fromFollowing,
+        removedPosts: removedPosts,
+        relationshipChanges: graph == null
+            ? null
+            : relationshipChangesOf(graph),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
       )..load();
     }

@@ -4,6 +4,7 @@ import 'article_preview_card.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../features/posts/domain/post_text_parser.dart';
+import '../../../features/profile/presentation/bloc/user_summary_cubit.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../format/relative_time.dart';
 import '../primitives/app_avatar.dart';
@@ -70,16 +71,19 @@ class EmbeddedPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final author = applyUserSummaryOverlay(
+      embedded.author,
+      watchUserSummary(context, embedded.author.userId),
+    );
     final hidden = placeholder;
     if (hidden == EmbedPlaceholder.protected) {
-      return ProtectedPostBox(author: embedded.author);
+      return ProtectedPostBox(author: author);
     }
     if (hidden != null) {
       return UnavailablePostBox(message: placeholderMessage(hidden));
     }
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final author = embedded.author;
     final name = author.displayName.isEmpty
         ? '@${author.handle}'
         : author.displayName;

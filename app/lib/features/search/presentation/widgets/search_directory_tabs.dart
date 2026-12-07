@@ -13,6 +13,8 @@ import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../shared/widgets/primitives/app_chip.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../../communities/data/communities_repository.dart'
+    show CommunitiesRepository, communityChangesOf;
 import '../../../communities/presentation/widgets/community_row.dart';
 import '../../../lists/data/lists_repository.dart';
 import '../../../lists/domain/list_follow_rules.dart';
@@ -334,9 +336,18 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
     super.initState();
     final query = widget.query;
     if (query == null) return;
+    CommunitiesRepository? communities;
+    try {
+      communities = context.read<CommunitiesRepository>();
+    } on ProviderNotFoundException {
+      communities = null;
+    }
     _cubit = SearchCommunitiesCubit(
       repository: context.read<SearchRepository>(),
       query: query,
+      communityChanges: communities == null
+          ? null
+          : communityChangesOf(communities),
       onUnexpectedError: context.read<UnexpectedErrorReporter>(),
     )..load();
   }

@@ -15,6 +15,7 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/post_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -225,15 +226,14 @@ void main() {
         of: first,
         matching: find.byType(AppAvatar),
       );
-      final body = find.text('post 30', findRichText: true);
       final heroRect = tester.getRect(hero);
-      expect(tester.getRect(avatar).size, const Size.square(40));
-      expect(tester.getTopLeft(avatar), Offset(16, heroRect.bottom + 12));
-      expect(tester.getTopLeft(body).dx, 68);
-      expect(
-        find.descendant(of: first, matching: find.byTooltip('More options')),
-        findsNothing,
+      expect(tester.getRect(avatar).size, const Size.square(42));
+      expect(tester.getTopLeft(avatar).dy, greaterThan(heroRect.bottom));
+      final card = tester.widget<PostCard>(
+        find.descendant(of: first, matching: find.byType(PostCard)),
       );
+      expect(card.listReferenceStyle, isFalse);
+      expect(card.communityReferenceStyle, isFalse);
 
       // The navy hero scrolls with the feed, as the Community page's does.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));

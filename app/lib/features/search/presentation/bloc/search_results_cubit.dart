@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/search_repository.dart';
 import '../../domain/search_query.dart';
 import '../../domain/search_results_tab.dart';
@@ -48,11 +51,26 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     this.pageSize = 20,
     this.peopleLimit = 10,
     bool fromFollowing = false,
+    Stream<String>? removedPosts,
+    Stream<RelationshipChange>? relationshipChanges,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _repository = repository,
        _fromFollowing = fromFollowing,
        _onUnexpectedError = onUnexpectedError,
-       super(const SearchResultsState());
+       super(const SearchResultsState()) {
+    _removedSub = removedPosts?.listen((postId) {
+      if (isClosed) return;
+      if (_removedPosts.add(postId)) _applyFilters();
+    });
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      final hide = change.relationship.blocking || change.relationship.muting;
+      final changed = hide
+          ? _hiddenAuthors.add(change.userId)
+          : _hiddenAuthors.remove(change.userId);
+      if (changed) _applyFilters();
+    });
+  }
 
   final SearchRepository _repository;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
@@ -60,6 +78,10 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
   final SearchQuery query;
   final int pageSize;
   final int peopleLimit;
+  StreamSubscription<String>? _removedSub;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
+  final Set<String> _removedPosts = {};
+  final Set<String> _hiddenAuthors = {};
 
   bool _fromFollowing;
 
@@ -174,7 +196,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
         emit(
           SearchResultsState(
             status: SearchResultsStatus.ready,
-            posts: page.posts,
+            posts: _filterPosts(page.posts),
             // Top is one page with no token.
             nextPageToken: tab == SearchResultsTab.top
                 ? null
@@ -222,7 +244,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
           status: SearchResultsStatus.ready,
           posts: [
             ...state.posts,
-            for (final v in page.posts)
+            for (final v in _filterPosts(page.posts))
               if (known.add(v.post.postId)) v,
           ],
           nextPageToken: page.nextPageToken,
@@ -257,5 +279,31 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     } else {
       emit(state.copyWith(status: SearchResultsStatus.ready, notice: mapped));
     }
+  }
+
+  List<PostView> _filterPosts(List<PostView> posts) {
+    if (_removedPosts.isEmpty && _hiddenAuthors.isEmpty) return posts;
+    return [
+      for (final v in posts)
+        if (!_removedPosts.contains(v.post.postId) &&
+            !_hiddenAuthors.contains(v.post.author.userId) &&
+            (!v.post.hasEmbedded() ||
+                !_hiddenAuthors.contains(v.post.embedded.author.userId)))
+          v,
+    ];
+  }
+
+  void _applyFilters() {
+    if (state.posts.isEmpty) return;
+    final filtered = _filterPosts(state.posts);
+    if (filtered.length == state.posts.length) return;
+    emit(state.copyWith(posts: filtered));
+  }
+
+  @override
+  Future<void> close() async {
+    await _removedSub?.cancel();
+    await _relationshipSub?.cancel();
+    return super.close();
   }
 }

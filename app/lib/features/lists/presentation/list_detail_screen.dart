@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
@@ -14,6 +15,9 @@ import '../../messages/presentation/report_conversation.dart'
     show thankForReport;
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../moderation/presentation/report_sheet.dart';
+import '../../engagement/presentation/bloc/engagement_cubit.dart';
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../timeline/data/timeline_repository.dart';
@@ -70,12 +74,30 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
     lists: _lists,
     tabs: context.read<HomeTabsRepository>(),
   );
-  late final TimelineCubit _timeline = TimelineCubit(
-    feed: FeedKey.list(widget.listId),
-    timeline: context.read<TimelineRepository>(),
-    posts: context.read<PostsRepository>(),
-    viewerUserId: context.read<OnboardingBloc>().state.myUserId,
-  );
+  late final TimelineCubit _timeline = _createTimeline();
+
+  TimelineCubit _createTimeline() {
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
+    EngagementCubit? engagement;
+    try {
+      engagement = context.read<EngagementCubit>();
+    } on ProviderNotFoundException {
+      engagement = null;
+    }
+    return TimelineCubit(
+      feed: FeedKey.list(widget.listId),
+      timeline: context.read<TimelineRepository>(),
+      posts: context.read<PostsRepository>(),
+      viewerUserId: context.read<OnboardingBloc>().state.myUserId,
+      engagement: engagement,
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
+    );
+  }
 
   @override
   void initState() {
@@ -286,7 +308,10 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       'Posts from people on this List will show up here.',
                   fillViewport: true,
                   showPending: false,
-                  listReferenceStyle: true,
+                  homeReferenceStyle: isFeatureEnabled(
+                    context,
+                    kFeatureUiShell,
+                  ),
                   // Below the top row (Back and the menu on the phone hero,
                   // the bar on wide layouts).
                   newPostsPillTop: AppSize.headerRow + AppSpacing.sm,

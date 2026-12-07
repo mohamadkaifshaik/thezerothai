@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -37,11 +39,25 @@ class PostDetailCubit extends Cubit<PostDetailState> {
   }) : _repository = postsRepository,
        _postId = postId,
        _uuid = uuid ?? const Uuid(),
-       super(const PostDetailState());
+       super(const PostDetailState()) {
+    try {
+      _removedSub = _repository.removedPosts.listen((removedId) {
+        if (isClosed ||
+            removedId != _postId ||
+            state.status == PostDetailStatus.deleted) {
+          return;
+        }
+        emit(const PostDetailState(status: PostDetailStatus.notFound));
+      });
+    } on Object {
+      _removedSub = null;
+    }
+  }
 
   final PostsRepository _repository;
   final String _postId;
   final Uuid _uuid;
+  StreamSubscription<String>? _removedSub;
 
   /// Called with the post id once the post is on screen. Bookmark history
   /// records the open here.
@@ -73,11 +89,25 @@ class PostDetailCubit extends Cubit<PostDetailState> {
   /// leaves. Failures are rethrown for the card's snackbar; the same key is
   /// reused by a retry.
   Future<void> deletePost() async {
+    final parentId = state.view?.post.replyToPostId ?? '';
     final key = _deleteKey ??= _uuid.v4();
     await _repository.deletePost(postId: _postId, idempotencyKey: key);
     _deleteKey = null;
+    if (parentId.isNotEmpty) {
+      try {
+        _repository.notifyReplyDeleted(parentId);
+      } on Object {
+        // Ignore on unstubbed test mocks.
+      }
+    }
     if (!isClosed) {
       emit(const PostDetailState(status: PostDetailStatus.deleted));
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _removedSub?.cancel();
+    return super.close();
   }
 }

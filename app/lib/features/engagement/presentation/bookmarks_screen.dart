@@ -16,6 +16,9 @@ import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
+import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../data/bookmarks_repository.dart';
 import '../data/likes_repository.dart';
 import '../data/post_history_repository.dart';
@@ -364,10 +367,34 @@ class _BookmarksTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<BookmarksListCubit>(
-      create: (context) => BookmarksListCubit(
-        repository: context.read<BookmarksRepository>(),
-        onUnexpectedError: context.read<UnexpectedErrorReporter>(),
-      )..load(),
+      create: (context) {
+        GraphRepository? graph;
+        try {
+          graph = context.read<GraphRepository>();
+        } on ProviderNotFoundException {
+          graph = null;
+        }
+        PostsRepository? posts;
+        try {
+          posts = context.read<PostsRepository>();
+        } on ProviderNotFoundException {
+          posts = null;
+        }
+        Stream<String>? removedPosts;
+        try {
+          removedPosts = posts?.removedPosts;
+        } on Object {
+          removedPosts = null;
+        }
+        return BookmarksListCubit(
+          repository: context.read<BookmarksRepository>(),
+          removedPosts: removedPosts,
+          relationshipChanges: graph == null
+              ? null
+              : relationshipChangesOf(graph),
+          onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+        )..load();
+      },
       child: _BookmarksTabView(active: active, phone: phone),
     );
   }

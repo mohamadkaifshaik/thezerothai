@@ -48,6 +48,8 @@ class PostsRepository {
 
   final StreamController<String> _removed = StreamController.broadcast();
   final StreamController<String> _replied = StreamController.broadcast();
+  final StreamController<String> _deletedReplyParents =
+      StreamController.broadcast();
 
   /// Ids of posts that left every cached feed (deleted by the caller, or
   /// NOT_FOUND on open). A screen that is still mounted under another one
@@ -59,6 +61,12 @@ class PostsRepository {
   ///
   /// Nullable so unstubbed test mocks return `null` without boilerplate.
   Stream<String>? get repliedPostIds => _replied.stream;
+
+  /// Parent post ids whose reply was deleted in this session so every mounted
+  /// card decrements its reply count without waiting for a feed refresh.
+  ///
+  /// Nullable so unstubbed test mocks return `null` without boilerplate.
+  Stream<String>? get deletedReplyParentIds => _deletedReplyParents.stream;
 
   /// Whether the posts sub-feature [name] (`replies`, `quotes`, `media`) is
   /// usable right now (the coarse flag is on and no FEATURE_DISABLED answer
@@ -393,6 +401,14 @@ class PostsRepository {
       ),
     );
     await forgetPostLocally(postId);
+  }
+
+  /// Notifies open cards that a reply to [parentPostId] was deleted so their
+  /// reply count decrements immediately without waiting for a feed refresh.
+  void notifyReplyDeleted(String parentPostId) {
+    if (parentPostId.isNotEmpty && !_deletedReplyParents.isClosed) {
+      _deletedReplyParents.add(parentPostId);
+    }
   }
 
   /// Drops [postId] from every cached feed and tells the open feeds, with no

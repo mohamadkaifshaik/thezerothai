@@ -62,12 +62,13 @@ class SearchResultsState {
 
   SearchResultsState copyWith({
     SearchResultsStatus? status,
+    List<PostView>? posts,
     AppException? notice,
     bool clearNotice = false,
   }) {
     return SearchResultsState(
       status: status ?? this.status,
-      posts: posts,
+      posts: posts ?? this.posts,
       people: people,
       nextPageToken: nextPageToken,
       note: note,

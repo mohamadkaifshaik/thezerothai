@@ -654,6 +654,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   StreamSubscription<void>? _publicIdsSub;
   StreamSubscription<RelationshipChange>? _relationshipChangesSub;
   StreamSubscription<String>? _repliedPostsSub;
+  StreamSubscription<String>? _deletedReplyParentsSub;
 
   /// The id of the profile that was showing when the account last changed
   /// (null once the onboarding state was reset): it is never taken for the new
@@ -668,6 +669,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   /// The user the Messages access probe last ran for.
   String? _probedUid;
   int _lastUnread = 0;
+  DateTime? _lastResumeRefresh;
   int _lastUnreadConversations = 0;
 
   /// The uid whose session is on screen, to tell a switch from a refresh.
@@ -873,6 +875,14 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       );
     } on UnimplementedError {
       _repliedPostsSub = null;
+    }
+    try {
+      _deletedReplyParentsSub = widget.postsRepository.deletedReplyParentIds
+          ?.listen(
+            (parentPostId) => _engagement.adjustReplyCount(parentPostId, -1),
+          );
+    } on UnimplementedError {
+      _deletedReplyParentsSub = null;
     }
     _onOnboarding(widget.onboardingBloc.state);
     // Plan 5b Task 14: only with a device (a tree without the wiring has
@@ -1152,6 +1162,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _publicIdsSub?.cancel();
     _relationshipChangesSub?.cancel();
     _repliedPostsSub?.cancel();
+    _deletedReplyParentsSub?.cancel();
     _e2eeFlagSub?.cancel();
     widget.encryptionDevice?.vaultStatus.removeListener(_onVaultStatus);
     widget.e2eeFlagApplied?.removeListener(_encryptionAccessMayHaveChanged);
@@ -1190,12 +1201,25 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// App or tab resumed: silently refresh `GetMe` (throttled to 60 s) so
+  /// notification/message badges and follow-request counts stay fresh even
+  /// without foreground push (e.g. web or push-denied devices).
   /// App or tab hidden (on the web `visibilitychange` arrives here as
   /// hidden / paused): send the views collected so far.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed ||
-        state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.resumed) {
+      final now = DateTime.now();
+      final last = _lastResumeRefresh;
+      if (_accountUid != null &&
+          widget.onboardingBloc.state.status == OnboardingStatus.ready &&
+          (last == null || now.difference(last) >= const Duration(seconds: 60))) {
+        _lastResumeRefresh = now;
+        widget.onboardingBloc.add(const OnboardingRefreshRequested());
+      }
+      return;
+    }
+    if (state == AppLifecycleState.inactive) {
       return;
     }
     unawaited(widget.impressionTracker?.onBackground());

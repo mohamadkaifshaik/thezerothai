@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/bookmarks_repository.dart';
 import '../../domain/bookmark_entry.dart';
 import '../../domain/engagement_entry.dart' show engagementTargetId;
@@ -40,6 +41,8 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
     required BookmarksRepository repository,
     this.pageSize = 20,
     bool? Function(pb.PostView view) serverStateOf = serverBookmarkedOf,
+    Stream<String>? removedPosts,
+    Stream<RelationshipChange>? relationshipChanges,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _repository = repository,
        _serverStateOf = serverStateOf,
@@ -47,6 +50,18 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
        _seenSession = repository.sessionGeneration,
        super(const BookmarksListState()) {
     _sub = repository.events.listen(_onEvent);
+    _removedSub = removedPosts?.listen((postId) {
+      if (isClosed) return;
+      if (_removedPosts.add(postId)) _syncHiddenSilent();
+    });
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      final hide = change.relationship.blocking || change.relationship.muting;
+      final changed = hide
+          ? _hiddenAuthors.add(change.userId)
+          : _hiddenAuthors.remove(change.userId);
+      if (changed) _syncHiddenSilent();
+    });
   }
 
   final BookmarksRepository _repository;
@@ -56,6 +71,10 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
   final int pageSize;
   late final StreamSubscription<BookmarkEvent> _sub;
+  StreamSubscription<String>? _removedSub;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
+  final Set<String> _removedPosts = {};
+  final Set<String> _hiddenAuthors = {};
 
   /// The repository's session when the rows on screen were asked for.
   int _seenSession;
@@ -327,19 +346,32 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
     );
   }
 
+  /// Updates hidden ids for deleted posts or blocked/muted authors without
+  /// raising the "Removed from Bookmarks" Undo snackbar.
+  void _syncHiddenSilent() {
+    final hidden = _hiddenIds(state.items);
+    if (setEquals(hidden, state.hidden)) return;
+    emit(state.copyWith(hidden: hidden));
+  }
+
   /// The server flag of a row is deliberately not consulted: a listed row is
   /// bookmarked by definition (the page recorded it in the local set), also
   /// for a caller whose `userLikes` hydration is off, and only the session
   /// overlay can take it away.
   Set<String> _hiddenIds(List<pb.PostView> items) => {
     for (final view in items)
-      if (!_repository.isBookmarked(engagementTargetId(view.post)))
+      if (!_repository.isBookmarked(engagementTargetId(view.post)) ||
+          _removedPosts.contains(view.post.postId) ||
+          _removedPosts.contains(engagementTargetId(view.post)) ||
+          _hiddenAuthors.contains(view.post.author.userId))
         engagementTargetId(view.post),
   };
 
   @override
   Future<void> close() async {
     await _sub.cancel();
+    await _removedSub?.cancel();
+    await _relationshipSub?.cancel();
     return super.close();
   }
 }

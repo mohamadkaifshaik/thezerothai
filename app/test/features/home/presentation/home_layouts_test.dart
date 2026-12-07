@@ -21,7 +21,9 @@ import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dar
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import 'package:dzeroth/shared/widgets/post/post_video.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -180,7 +182,7 @@ void main() {
       find.descendant(of: find.byType(HomeScreen), matching: f);
 
   testWidgets(
-    'Community scrolls its header away while the shell bar stays put',
+    'Community tab matches Following scroll, header, and portrait video scaling',
     (tester) async {
       const community = HomeTabEntry(
         kind: HomeTabKind.community,
@@ -194,10 +196,22 @@ void main() {
       when(() => timeline.sinceRefresh(feedKey)).thenReturn(null);
       when(() => timeline.sinceRefreshAttempt(feedKey)).thenReturn(null);
       final snapshot = TimelineSnapshot(
-        entries: List.generate(
-          20,
-          (i) => postEntry(20 - i, text: 'Community post ${20 - i}'),
-        ),
+        entries: [
+          postEntry(21, text: 'Portrait clip in community')
+            ..postView!.post.media.add(
+              common.MediaRef(
+                url: 'https://cdn.example/clip.mp4',
+                thumbUrl: '',
+                contentType: 'video/mp4',
+                width: 1080,
+                height: 1920,
+              ),
+            ),
+          ...List.generate(
+            20,
+            (i) => postEntry(20 - i, text: 'Community post ${20 - i}'),
+          ),
+        ],
         sinceToken: 'community',
         olderPageToken: '',
       );
@@ -218,6 +232,12 @@ void main() {
       await tester.tap(find.text('Makers'));
       await tester.pumpAndSettle();
       expect(find.text('12 members'), findsOneWidget);
+      final videoRect = tester.getRect(find.byType(PostVideo));
+      expect(
+        videoRect.height,
+        greaterThan(videoRect.width),
+        reason: 'portrait videos in pinned Community tabs keep portrait scale',
+      );
       final bar = find.byType(AppFloatingBottomBar);
       final bounds = tester.getRect(bar);
       await _capture(tester, 'community-phone-light');
@@ -233,6 +253,7 @@ void main() {
       expect(find.text('DZEROTH').hitTestable(), findsNothing);
       expect(find.text('Following').hitTestable(), findsNothing);
       expect(tester.getRect(bar).top, greaterThan(bounds.top));
+
       await tester.drag(scroll, const Offset(0, 300));
       await tester.pumpAndSettle();
       expect(find.text('DZEROTH').hitTestable(), findsOneWidget);

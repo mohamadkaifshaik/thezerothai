@@ -12,6 +12,7 @@ import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../data/graph_repository.dart';
 import '../bloc/relationship_cubit.dart';
 import '../bloc/relationship_state.dart';
@@ -122,7 +123,10 @@ class UserListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = item.user;
+    final user = applyUserSummaryOverlay(
+      item.user,
+      watchUserSummary(context, item.user.userId),
+    );
     final theme = Theme.of(context);
     final onFollowed = this.onFollowed;
     final onGone = this.onGone;

@@ -87,22 +87,22 @@ void main() {
     }
   });
 
-  testWidgets('shown with both flags, in the App group, and opens the list', (
-    tester,
-  ) async {
-    await open(tester, {kFeaturePosts, kFeatureScheduledPosts});
+  testWidgets(
+    'shown with both flags, in the Posting & content group, and opens the list',
+    (tester) async {
+      await open(tester, {kFeaturePosts, kFeatureScheduledPosts});
 
-    // The row sits in the App group (the default test window is flat).
-    expect(find.text('APP'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byWidgetPredicate(
-          (w) => w is SettingsGroup && w.title == 'App',
+      // The row sits in the Posting & content group on phones.
+      expect(find.text('POSTING & CONTENT'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is SettingsGroup && w.title == 'Posting & content',
+          ),
+          matching: find.text('Scheduled posts'),
         ),
-        matching: find.text('Scheduled posts'),
-      ),
-      findsOneWidget,
-    );
+        findsOneWidget,
+      );
     expect(find.byIcon(Icons.schedule_send_outlined), findsOneWidget);
 
     await tester.tap(find.text('Scheduled posts'));

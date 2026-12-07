@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../lists/data/home_tabs_repository.dart';
 import '../../../lists/domain/home_tab_entry.dart';
 import '../../data/communities_repository.dart';
@@ -37,6 +38,12 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     _tabsSub = tabs.changes.listen((_) {
       if (!isClosed) emit(_pins(state));
     });
+    _communitySub = communityChangesOf(communities)
+        ?.where((c) => c.communityId == communityId)
+        .listen((updated) {
+          if (isClosed || state.community == null) return;
+          emit(state.copyWith(community: updated));
+        });
   }
 
   static const _uuid = Uuid();
@@ -45,6 +52,7 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   final CommunitiesRepository _communities;
   final HomeTabsRepository _tabs;
   late final StreamSubscription<List<HomeTabEntry>> _tabsSub;
+  StreamSubscription<pb.Community>? _communitySub;
   String? _joinKey;
   String? _leaveKey;
   int _generation = 0;
@@ -218,6 +226,7 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   @override
   Future<void> close() async {
     await _tabsSub.cancel();
+    await _communitySub?.cancel();
     return super.close();
   }
 }
