@@ -106,7 +106,7 @@ func (s *exploreSignals) half(ctx context.Context, k signalKey, flag string, rea
 		}
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), exploreSignalsReadTimeout)
 		defer cancel()
-		got, err := read(rctx, int32(n))
+		got, err := read(rctx, int32(n)) //nolint:gosec // n is clamped to 1..exploreSignalsMaxPage above
 		if err != nil {
 			return nil, err
 		}

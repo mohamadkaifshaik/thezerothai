@@ -112,7 +112,7 @@ func TestExploreSignals_FlagOffHalfIsEmptyAndNotRead(t *testing.T) {
 	if len(marked) != 1 || b.calls != 1 {
 		t.Fatalf("bookmarks on: marked=%v calls=%d", ids(marked), b.calls)
 	}
-	s, l, b, _ = newSignalsRig(engagement.LikesListFlagName) // bookmarks off
+	s, _, b, _ = newSignalsRig(engagement.LikesListFlagName) // bookmarks off
 	liked, marked, err = s.Recent(context.Background(), "u", 20, 20)
 	if err != nil || len(liked) != 2 || len(marked) != 0 || b.calls != 0 {
 		t.Fatalf("bookmarks off: liked=%v marked=%v calls=%d err=%v", ids(liked), ids(marked), b.calls, err)

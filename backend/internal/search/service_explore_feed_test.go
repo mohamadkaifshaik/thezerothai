@@ -591,10 +591,10 @@ func pagingFixture() (window, all []*posts.Post, liked *posts.Post) {
 	n := 1000
 	next := func() int { n--; return n }
 	for i := 0; i < 140; i++ {
-		switch {
-		case i%14 == 0:
+		switch i % 14 {
+		case 0:
 			window = append(window, efMedia(next(), "f1", int64(i%5)))
-		case i%14 == 1:
+		case 1:
 			window = append(window, efMedia(next(), "fav", int64(i%3)))
 		default:
 			window = append(window, efMedia(next(), fmt.Sprintf("v%d", i%5), int64((i*7)%11)))

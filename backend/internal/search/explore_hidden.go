@@ -185,7 +185,7 @@ func plausibleDocID(id string) bool {
 	if len(id) > maxDocIDBytes || id == "." || id == ".." {
 		return false
 	}
-	return !(len(id) >= 4 && strings.HasPrefix(id, "__") && strings.HasSuffix(id, "__"))
+	return len(id) < 4 || !strings.HasPrefix(id, "__") || !strings.HasSuffix(id, "__")
 }
 
 // postNotFound is the NOT_FOUND GetPost gives for a missing, deleted or hidden post (same code, reason and text).
