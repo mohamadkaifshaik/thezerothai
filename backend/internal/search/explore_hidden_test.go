@@ -201,3 +201,88 @@ func TestMarkNotInterestedMalformedIDRefusedBeforeAnyRead(t *testing.T) {
 		t.Fatalf("1500-byte id: err = %v reads = %d, want NOT_FOUND after one read", err, reads)
 	}
 }
+
+// gatedHidden is a memHidden whose first Newest takes its result, then signals entered and waits for release before
+// returning it: a read that started before a write and returns after it. Later reads pass through.
+type gatedHidden struct {
+	*memHidden
+	entered, release chan struct{}
+	once             sync.Once
+}
+
+func (g *gatedHidden) Newest(ctx context.Context, uid string, n int) ([]HiddenPost, error) {
+	hs, err := g.memHidden.Newest(ctx, uid, n)
+	g.once.Do(func() {
+		g.entered <- struct{}{}
+		<-g.release
+	})
+	return hs, err
+}
+
+// A hidden-set read that started before a Not interested write must not put its stale set back in the cache after
+// the write's invalidation: the next read sees the new record.
+func TestHiddenSetStaleReadNotCachedAfterWrite(t *testing.T) {
+	p := mkPost(1, "a")
+	rt, mem := hiddenRuntime(t, p)
+	g := &gatedHidden{memHidden: mem, entered: make(chan struct{}), release: make(chan struct{})}
+	rt.hidden = g
+	ctx := context.Background()
+	done := make(chan []HiddenPost)
+	go func() {
+		hs, err := rt.hiddenSet(ctx, "u")
+		if err != nil {
+			t.Error(err)
+		}
+		done <- hs
+	}()
+	<-g.entered // the read holds the set from before the write
+	if err := rt.markNotInterested(ctx, "u", p.ID); err != nil {
+		t.Fatal(err)
+	}
+	close(g.release)
+	if stale := <-done; len(stale) != 0 {
+		t.Fatalf("the in-flight read returned %+v, want the set from before the write", stale)
+	}
+	got, err := rt.hiddenSet(ctx, "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].PostID != p.ID {
+		t.Fatalf("after the write: %+v, want the new record (the stale read was cached)", got)
+	}
+}
+
+// hiddenSet hands each caller its own slice: mutating it never changes what the next caller gets.
+func TestHiddenSetReturnsACopy(t *testing.T) {
+	p := mkPost(1, "a")
+	rt, _ := hiddenRuntime(t, p)
+	ctx := context.Background()
+	if err := rt.markNotInterested(ctx, "u", p.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ { // the read that fills the cache, then a cache hit
+		hs, err := rt.hiddenSet(ctx, "u")
+		if err != nil || len(hs) != 1 {
+			t.Fatalf("read %d: %+v %v", i, hs, err)
+		}
+		hs[0].PostID = "mutated"
+	}
+	if hs, _ := rt.hiddenSet(ctx, "u"); len(hs) != 1 || hs[0].PostID != p.ID {
+		t.Fatalf("cached set = %+v, want it untouched by callers", hs)
+	}
+}
+
+// Explore never lists a REPOST: Not interested on a repost id is the post NOT_FOUND and writes nothing (it would
+// otherwise record the reposter as the author).
+func TestMarkNotInterestedRepostRefused(t *testing.T) {
+	rp := mkPost(1, "reposter", func(p *posts.Post) { p.Kind, p.EmbeddedAuthorID = posts.KindRepost, "orig" })
+	rt, h := hiddenRuntime(t, rp)
+	err := rt.markNotInterested(context.Background(), "u", rp.ID)
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodeNotFound || ae.Error() != postNotFound().Error() {
+		t.Fatalf("err = %v, want the post NOT_FOUND", err)
+	}
+	if h.adds != 0 {
+		t.Fatalf("adds = %d, want 0", h.adds)
+	}
+}

@@ -130,6 +130,7 @@ type postsRuntime struct {
 	// hidden is the Not-interested store (nil until apiserver wires it) and hiddenCache the per-uid 60 s hidden set.
 	hidden      HiddenStore
 	hiddenCache *cache.LRU[string, []HiddenPost]
+	hiddenGen   hiddenGens
 	// signals is the Explore feed's affinity source (nil: no recommended source); window the shared candidate window.
 	signals AffinitySignals
 	window  windowCache

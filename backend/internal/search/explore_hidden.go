@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -15,6 +18,7 @@ import (
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -100,7 +104,7 @@ func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string
 		return logger.RedactErrPosts(fmt.Errorf("search: read post: %w", err), []string{postID}, uid)
 	}
 	p := got[postID]
-	if p == nil {
+	if p == nil || p.Kind == posts.KindRepost { // Explore never lists a REPOST (its AuthorID is the reposter)
 		return postNotFound()
 	}
 	fl, err := r.filter(ctx, uid, []*posts.Post{p}, false)
@@ -114,24 +118,65 @@ func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string
 	if err != nil {
 		return logger.RedactErrPosts(err, []string{postID}, uid)
 	}
-	r.hiddenCache.Delete(uid)
+	r.hiddenGen.invalidate(uid, r.hiddenCache)
 	return nil
 }
 
-// hiddenSet is uid's newest hiddenReadLimit Not-interested records, from the 60 s instance cache or one query.
+// hiddenSet is uid's newest hiddenReadLimit Not-interested records, from the 60 s instance cache or one query. The
+// caller gets its own copy (the cached slice is never handed out). A read that overlapped a write by uid on this
+// instance is returned but not cached, so it cannot put a stale set back after the write's invalidation.
 func (r *postsRuntime) hiddenSet(ctx context.Context, uid string) ([]HiddenPost, error) {
 	if hs, ok := r.hiddenCache.Get(uid); ok {
-		return hs, nil
+		return slices.Clone(hs), nil
 	}
 	if r.hidden == nil {
 		return nil, nil
 	}
+	gen := r.hiddenGen.load(uid)
 	hs, err := r.hidden.Newest(ctx, uid, hiddenReadLimit)
 	if err != nil {
 		return nil, logger.RedactErr(err, uid)
 	}
-	r.hiddenCache.Set(uid, hs)
-	return hs, nil
+	r.hiddenGen.setIfUnchanged(uid, gen, r.hiddenCache, hs)
+	return slices.Clone(hs), nil
+}
+
+// hiddenGenStripes is how many write generations hiddenGens keeps (uids share a stripe by hash).
+const hiddenGenStripes = 256
+
+// hiddenGens orders hidden-set cache fills against Not interested writes: a write bumps its uid's generation and drops
+// the cache entry under mu; a read fills the cache only if the generation it saw before reading is still current, under
+// the same mu. Uids sharing a stripe only cost a skipped fill. Bounded memory, no per-uid map.
+type hiddenGens struct {
+	mu  sync.Mutex
+	gen [hiddenGenStripes]uint64
+}
+
+func hiddenStripe(uid string) int {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(uid))
+	return int(h.Sum32() % hiddenGenStripes)
+}
+
+func (g *hiddenGens) load(uid string) uint64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.gen[hiddenStripe(uid)]
+}
+
+func (g *hiddenGens) invalidate(uid string, c *cache.LRU[string, []HiddenPost]) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.gen[hiddenStripe(uid)]++
+	c.Delete(uid)
+}
+
+func (g *hiddenGens) setIfUnchanged(uid string, seen uint64, c *cache.LRU[string, []HiddenPost], hs []HiddenPost) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.gen[hiddenStripe(uid)] == seen {
+		c.Set(uid, hs)
+	}
 }
 
 // plausibleDocID reports whether id can be a Firestore document id: at most 1500 bytes, not "." or "..", not of the
