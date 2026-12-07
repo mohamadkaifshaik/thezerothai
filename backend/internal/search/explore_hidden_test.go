@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -60,6 +61,11 @@ func (g getReader) Get(_ context.Context, id string) (*posts.Post, error) {
 }
 
 func (g getReader) GetMany(_ context.Context, ids []string) (map[string]*posts.Post, error) {
+	for _, id := range ids {
+		if id == "" || strings.Contains(id, "/") {
+			return nil, posts.ErrInvalidID
+		}
+	}
 	out := map[string]*posts.Post{}
 	for _, id := range ids {
 		if p, ok := g.byID[id]; ok {
@@ -146,5 +152,19 @@ func TestHiddenSetReadsNewest500(t *testing.T) {
 	}
 	if h.lastN != 500 {
 		t.Fatalf("Newest asked for %d, want 500", h.lastN)
+	}
+}
+
+func TestMarkNotInterestedInvalidIDNotFound(t *testing.T) {
+	rt, h := hiddenRuntime(t)
+	for _, id := range []string{"", "a/b"} {
+		err := rt.markNotInterested(context.Background(), "u", id)
+		var ae *apierr.Error
+		if !errors.As(err, &ae) || ae.Code != connect.CodeNotFound {
+			t.Fatalf("%q: err = %v, want NOT_FOUND", id, err)
+		}
+	}
+	if h.adds != 0 {
+		t.Fatalf("adds = %d, want 0", h.adds)
 	}
 }

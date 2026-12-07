@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -86,8 +87,11 @@ func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string
 		return apierr.New(connect.CodeUnimplemented, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "not interested is not available")
 	}
 	got, err := r.d.Posts.GetMany(ctx, []string{postID})
+	if errors.Is(err, posts.ErrInvalidID) { // an empty id or one with '/': never a post, the same NOT_FOUND
+		return postNotFound()
+	}
 	if err != nil {
-		return logger.RedactErr(fmt.Errorf("search: read post: %w", err), uid)
+		return logger.RedactErrPosts(fmt.Errorf("search: read post: %w", err), []string{postID}, uid)
 	}
 	p := got[postID]
 	if p == nil {
@@ -102,7 +106,7 @@ func (r *postsRuntime) markNotInterested(ctx context.Context, uid, postID string
 	}
 	err = r.hidden.Add(ctx, uid, HiddenPost{PostID: p.ID, AuthorID: p.AuthorID, CreatedAt: r.d.Now()})
 	if err != nil {
-		return logger.RedactErr(err, uid)
+		return logger.RedactErrPosts(err, []string{postID}, uid)
 	}
 	r.hiddenCache.Delete(uid)
 	return nil
