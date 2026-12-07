@@ -108,7 +108,7 @@ func openExploreCursor(key []byte, uid, token string, now time.Time) (exploreFee
 		return exploreFeedCursor{}, tokenError()
 	}
 	var c exploreFeedCursor
-	if err := json.Unmarshal(b, &c); err != nil {
+	if err := json.Unmarshal(b, &c); err != nil || c.SnapshotAt.IsZero() { // every issued token carries its snapshot time
 		return exploreFeedCursor{}, tokenError()
 	}
 	return c, nil

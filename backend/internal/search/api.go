@@ -12,6 +12,7 @@ import (
 	"context"
 
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 )
 
 const (
@@ -58,6 +59,26 @@ type Service interface {
 	Lists(ctx context.Context, uid, query string, pageSize int32, pageToken string) (*searchv1.SearchListsResponse, error)
 	// Communities answers SearchCommunities (flags search, search_lists, communities): ACTIVE communities by folded-name prefix.
 	Communities(ctx context.Context, uid, query string, pageSize int32, pageToken string) (*searchv1.SearchCommunitiesResponse, error)
+	// ExploreFeed answers ExploreFeed (flags search and explore_feed): the Explore grid, following + viral + recommended
+	// media interleaved and deduplicated, each item tagged with its source, paged by a sealed token.
+	ExploreFeed(ctx context.Context, uid string, pageSize int32, pageToken string) (*searchv1.ExploreFeedResponse, error)
+	// MarkNotInterested answers MarkNotInterested (flags search and explore_feed): records users/{uid}/exploreHidden/{postID}
+	// (idempotent) so ExploreFeed drops the post from every source and lowers its author's affinity.
+	MarkNotInterested(ctx context.Context, uid, postID string) error
+}
+
+// AffinitySignals is the caller's recent engagement that drives the Explore feed's recommended source: at most likes
+// liked and bookmarks bookmarked posts, newest first (the adapter caches them 60 s per uid). The posts are shared and
+// immutable.
+type AffinitySignals interface {
+	Recent(ctx context.Context, uid string, likes, bookmarks int) (liked, bookmarked []*posts.Post, err error)
+}
+
+// ExploreFeedDeps are what ExploreFeed and MarkNotInterested need beyond WithPosts. Hidden is required (nil leaves both
+// RPCs Unimplemented for an enabled caller); a nil Signals means no recommended source.
+type ExploreFeedDeps struct {
+	Signals AffinitySignals
+	Hidden  HiddenStore
 }
 
 // PostsRequest is a SearchPosts request after the transport layer.
