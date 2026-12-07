@@ -16,9 +16,9 @@ dependencies:
   freezed_annotation: ^3.1.0
 
   # Navigation
-  go_router: ^18.1.4
+  go_router: ^18.1.5
   # Material and Cupertino moved out of the framework in Flutter 3.50.
-  material_ui: ^1.11.1
+  material_ui: ^1.12.0
   cupertino_ui: ^1.1.7
   # usePathUrlStrategy on web; a no-op on mobile.
   flutter_web_plugins:
@@ -39,7 +39,7 @@ dependencies:
   crypto: ^3.0.8
 
   # Media / images
-  cached_network_image: ^4.0.7
+  cached_network_image: ^4.1.1
   flutter_cache_manager: ^3.5.0
 
   # Local cache (offline-first)
@@ -57,7 +57,7 @@ dependencies:
   # project edits are needed (see share_plus's setup notes).
   share_plus: ^13.3.1
   # NFC for the composer's code-point counter (ADR-0010 D9 step 3). Pure Dart.
-  unorm_dart: ^0.3.0
+  unorm_dart: ^0.3.4
   image: ^4.13.1
   file_selector: ^1.1.0
   image_picker: ^1.2.4
@@ -66,8 +66,8 @@ dependencies:
   html: ^0.15.7
   firebase_crashlytics: ^5.4.1
   firebase_analytics: ^12.6.1
-  purchases_flutter: ^12.0.0
-  purchases_ui_flutter: ^12.0.0
+  purchases_flutter: ^12.1.0
+  purchases_ui_flutter: ^12.1.0
   connectivity_plus: ^7.3.2
   dzmls_flutter:
     path: rust_builder
