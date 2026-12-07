@@ -157,7 +157,7 @@
         "SHELLS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "TRENDING_MEDIA": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "TRENDING_POSTS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
-        "EXPLORE_FEED": {"mode": "off"},
+        "EXPLORE_FEED": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "PUBLIC_IDS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "TRENDS": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
         "UI_SHELL": {"mode": "on", "max_allowlist": 6, "max_percent": 100},
