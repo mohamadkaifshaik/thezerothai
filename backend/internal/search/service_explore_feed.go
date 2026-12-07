@@ -37,6 +37,11 @@ const (
 	// followingRounds bounds the following source's reads per call (the stall guard: a run of text-only posts or reposts
 	// by followees moves the position by at most followingRounds*authorsPage rows a call, never stalling it).
 	followingRounds = 3
+	// followingMaxRounds is the hard read bound of the following source per call (10 reads, 500 rows). When the merged
+	// page is empty while following's last read was full, the call keeps reading following (and filtering) from the
+	// advanced position until one item survives or a read is short. If this bound is reached with nothing to serve, the
+	// feed ENDS: an empty page with token "" (never an empty page with a token).
+	followingMaxRounds = 10
 )
 
 // windowCache is the instance copy of the candidate window. rows is shared and never mutated.
@@ -62,8 +67,8 @@ func (c *windowCache) put(rows []*posts.Post, now time.Time) {
 	c.rows, c.at, c.set = rows, now, true
 }
 
-// candidateWindow is the newest candidateWindowSize media-feed rows (ByMediaFeed, paged with Window.Before because the
-// reader clamps to 50) that pass keepMediaFeed, newest first, unfiltered per viewer. It is shared across callers and
+// candidateWindow scans up to the candidateWindowSize newest media-feed rows (ByMediaFeed, paged with Window.Before because
+// the reader clamps to 50) and keeps the ones that pass keepMediaFeed (the media ones), newest first, unfiltered per viewer. It is shared across callers and
 // cached candidateWindowTTL per instance; concurrent misses share one load (singleflight), detached from the first
 // caller's cancellation. The returned slice is shared: never mutate it.
 //
@@ -158,7 +163,7 @@ func rankedAfter(score float64, id string, pos *sourcePos) bool {
 //
 // Sources (own posts, hidden posts, replies and REPOSTs are never candidates; keepMediaFeed is the row rule):
 //   - following: ByAuthors over snap.RecentFollowing (newest <= 30 followees), newest first from the token's (createdAt,
-//     id), up to followingRounds reads until a page's worth of candidates. Posts by those authors belong to following only
+//     id), up to followingRounds reads until a page's worth of candidates (up to followingMaxRounds when the page would be empty). Posts by those authors belong to following only
 //     (viral and recommended skip them), so following never overlaps the others.
 //   - viral: the window ranked by viralScore at the session's snapshot time, ties by id.
 //   - recommended: window posts plus ByAuthors(top affinityAuthors) whose affinity score is > 0, ranked by that score,
@@ -304,7 +309,7 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 		}
 	}
 
-	folRows, folFull := r.followingRows(ctx, uid, followees, cur.Following, n, eligible)
+	folRows, folFull, folReads := r.followingRows(ctx, uid, followees, cur.Following, n, eligible, followingRounds)
 	var folRem []exploreCand
 	for _, p := range folRows {
 		if eligible(p) {
@@ -343,6 +348,40 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 	folRem, viralRem, recRem = keep(folRem), keep(viralRem), keep(recRem)
 
 	page := mergePage(folRem, viralRem, recRem, n)
+
+	// Never an empty page with a token: viral and recommended are empty here, so only following may have more. Keep
+	// reading it from after the last row read, up to followingMaxRounds reads per call; at the bound the feed ends.
+	for len(page) == 0 && folFull {
+		if folReads >= followingMaxRounds {
+			folFull = false // hard bound reached with nothing visible: the feed ends ("" token)
+			break
+		}
+		last := folRows[len(folRows)-1]
+		var used int
+		folRows, folFull, used = r.followingRows(ctx, uid, followees, &sourcePos{At: last.CreatedAt, ID: last.ID}, n, eligible,
+			min(followingRounds, followingMaxRounds-folReads))
+		folReads += used
+		folRem = folRem[:0]
+		var more []*posts.Post
+		for _, p := range folRows {
+			if eligible(p) {
+				folRem = append(folRem, exploreCand{Post: p, Source: searchv1.ExploreFeedSource_EXPLORE_FEED_SOURCE_FOLLOWING})
+				more = append(more, p)
+			}
+		}
+		ffl, err := r.filter(ctx, uid, more, false)
+		if err != nil {
+			return nil, err
+		}
+		ffl.tally.add(fl.tally)
+		fl = ffl
+		kept = make(map[string]bool, len(fl.kept))
+		for _, p := range fl.kept {
+			kept[p.ID] = true
+		}
+		folRem = keep(folRem)
+		page = mergePage(folRem, nil, nil, n)
+	}
 
 	next := exploreFeedCursor{SnapshotAt: at, Following: cur.Following, Viral: cur.Viral, Recommended: cur.Recommended}
 	served := make(map[string]bool, len(page))
@@ -393,23 +432,25 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 	return resp, nil
 }
 
-// followingRows reads the followees' posts newest first, strictly older than pos, up to followingRounds reads of
-// authorsPage, stopping once n candidates (eligible rows, before the per-viewer filter) were read or a read was not full.
-// full reports whether the last read was full (older rows may exist). A failed read is logged and ends the reads.
-func (r *postsRuntime) followingRows(ctx context.Context, uid string, followees []string, pos *sourcePos, n int, eligible func(*posts.Post) bool) (rows []*posts.Post, full bool) {
+// followingRows reads the followees' posts newest first, strictly older than pos, up to rounds reads of authorsPage,
+// stopping once n candidates (eligible rows, before the per-viewer filter) were read or a read was not full. full reports
+// whether the last read was full (older rows may exist); reads is how many reads ran. A failed read is logged and ends
+// the reads (full false).
+func (r *postsRuntime) followingRows(ctx context.Context, uid string, followees []string, pos *sourcePos, n int, eligible func(*posts.Post) bool, rounds int) (rows []*posts.Post, full bool, reads int) {
 	if len(followees) == 0 {
-		return nil, false
+		return nil, false, 0
 	}
 	var w posts.Window
 	if pos != nil {
 		w.Before = &posts.Position{CreatedAt: pos.At, ID: pos.ID}
 	}
 	cands := 0
-	for range followingRounds {
+	for range rounds {
 		got, err := r.d.Posts.ByAuthors(ctx, followees, w, authorsPage)
+		reads++
 		if err != nil {
 			warnSource(ctx, "following", logger.RedactErr(err, append([]string{uid}, followees...)...))
-			return rows, false
+			return rows, false, reads
 		}
 		rows = append(rows, got...)
 		full = len(got) == authorsPage
@@ -424,7 +465,7 @@ func (r *postsRuntime) followingRows(ctx context.Context, uid string, followees 
 		last := got[len(got)-1]
 		w.Before = &posts.Position{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
-	return rows, full
+	return rows, full, reads
 }
 
 // mergePage is mergeExplore over prefixes that fit the page. Viral (priority over recommended) gets only as many

@@ -684,26 +684,71 @@ func TestExploreFeedPagingSurvivesCacheRefresh(t *testing.T) {
 
 func TestExploreFeedAllEmptyReturnsEmptyNoToken(t *testing.T) {
 	for _, tt := range []struct {
-		name string
-		opts []efOpt
+		name   string
+		window []*posts.Post
+		opts   []efOpt
 	}{
-		{"nothing anywhere", []efOpt{efFollowing("f1"), liking(efMedia(1, "fav", 0))}},
-		{"every source fails", []efOpt{efFollowing("f1"), liking(efMedia(1, "fav", 0)), func(r *efRig) {
+		{"nothing anywhere", nil, []efOpt{efFollowing("f1"), liking(efMedia(1, "fav", 0))}},
+		{"every source fails", []*posts.Post{efMedia(3, "v", 1)}, []efOpt{efFollowing("f1"), liking(efMedia(1, "fav", 0)), func(r *efRig) {
 			r.fr.err = errors.New("boom")
 			r.signals.err = errors.New("boom")
 		}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			var window []*posts.Post
-			if tt.name != "nothing anywhere" {
-				window = []*posts.Post{efMedia(3, "v", 1)}
-			}
-			r := newEFRig(window, window, tt.opts...)
+			r := newEFRig(tt.window, tt.window, tt.opts...)
 			resp := feedPage(t, r, "u1", 0, "")
 			if len(resp.GetItems()) != 0 || resp.GetNextPageToken() != "" {
 				t.Fatalf("items %v token %q, want an empty page and no token", itemIDs(resp), resp.GetNextPageToken())
 			}
 		})
+	}
+}
+
+// textRun is count text-only posts by author, numbered down from top (newest first).
+func textRun(top, count int, author string) []*posts.Post {
+	out := make([]*posts.Post, 0, count)
+	for i := 0; i < count; i++ {
+		out = append(out, mkPost(top-i, author))
+	}
+	return out
+}
+
+// A long run of text-only followee posts (more than one call's first 3 reads) before a media post: the call keeps reading
+// following and serves the media post; no step is an empty page with a token.
+func TestExploreFeedFollowingLongTextRunServesMedia(t *testing.T) {
+	all := append(textRun(2000, 160, "f1"), efMedia(100, "f1", 0))
+	r := newEFRig(nil, all, efFollowing("f1"))
+	ids, src := drainFeed(t, r, "u1", 24)
+	if !slices.Equal(ids, []string{idOf(100)}) || src[idOf(100)] != srcFollowing {
+		t.Fatalf("served %v (%v), want the one media post as FOLLOWING", ids, src)
+	}
+}
+
+// A muted followee still among the newest followees fills whole reads that the per-viewer filter drops: no step is an
+// empty page with a token, and the older visible followee post is served.
+func TestExploreFeedFollowingFilteredRunNoEmptyTokenPage(t *testing.T) {
+	var all []*posts.Post
+	for i := 0; i < 60; i++ {
+		all = append(all, efMedia(2000-i, "mut", 0))
+	}
+	all = append(all, efMedia(100, "ok", 0))
+	r := newEFRig(nil, all, efFollowing("mut", "ok"), ef(withSnap(func(s *graph.Snapshot) { s.Muted["mut"] = true })))
+	ids, _ := drainFeed(t, r, "u1", 24)
+	if !slices.Equal(ids, []string{idOf(100)}) {
+		t.Fatalf("served %v, want only the visible followee post", ids)
+	}
+}
+
+// More than the hard read bound (10 reads, 500 rows) of non-candidate followee rows: the feed ends (empty page, no token).
+func TestExploreFeedFollowingHardBoundEndsFeed(t *testing.T) {
+	all := append(textRun(5000, 520, "f1"), efMedia(100, "f1", 0))
+	r := newEFRig(nil, all, efFollowing("f1"))
+	resp := feedPage(t, r, "u1", 0, "")
+	if len(resp.GetItems()) != 0 || resp.GetNextPageToken() != "" {
+		t.Fatalf("items %v token %q, want an empty page and no token", itemIDs(resp), resp.GetNextPageToken())
+	}
+	if n := len(r.fr.authorsCalls); n != 10 {
+		t.Fatalf("ByAuthors calls = %d, want the hard bound of 10", n)
 	}
 }
 
