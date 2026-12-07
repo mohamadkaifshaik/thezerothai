@@ -115,6 +115,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// SearchPeople (30/min) and SearchPosts (20/min) have their own per-user buckets; GetTrends uses the 60/min
 	// default. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
 	rlSearchPeople := ratelimit.NewLimiter(cfg.RateLimit.SearchPeoplePerUserPerMinute, idleBucketTTL)
+	// ExploreFeed shares this bucket. MarkNotInterested (an idempotent one-document write) has no entry: it is on the 60/min default bucket, like GetTrends.
 	rlSearchPosts := ratelimit.NewLimiter(cfg.RateLimit.SearchPostsPerUserPerMinute, idleBucketTTL)
 	// SearchLists and SearchCommunities share one bucket (RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN, 20/min); no daily cap.
 	rlSearchDirectory := ratelimit.NewLimiter(cfg.RateLimit.SearchDirectoryPerUserPerMinute, idleBucketTTL)
@@ -294,6 +295,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			searchv1connect.SearchServiceSearchPostsProcedure:                    rlSearchPosts,
 			searchv1connect.SearchServiceExploreMediaProcedure:                   rlSearchPosts,
 			searchv1connect.SearchServiceExplorePostsProcedure:                   rlSearchPosts,
+			searchv1connect.SearchServiceExploreFeedProcedure:                    rlSearchPosts,
 			searchv1connect.SearchServiceSearchListsProcedure:                    rlSearchDirectory,
 			searchv1connect.SearchServiceSearchCommunitiesProcedure:              rlSearchDirectory,
 			messagingv1connect.MessagingServiceSendMessageProcedure:              rlMessagesSend,

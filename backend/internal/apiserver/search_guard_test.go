@@ -49,14 +49,22 @@ func searchViolations(rl ratelimit.Config) []string {
 			out = append(out, "search procedure "+p+" must not be on a daily cap")
 		}
 	}
-	// The Trending feeds (ExploreMedia, ExplorePosts) share the SearchPosts bucket and are on no daily cap.
-	for _, p := range []string{searchv1connect.SearchServiceExploreMediaProcedure, searchv1connect.SearchServiceExplorePostsProcedure} {
+	// The Trending feeds (ExploreMedia, ExplorePosts, ExploreFeed) share the SearchPosts bucket and are on no daily cap.
+	for _, p := range []string{searchv1connect.SearchServiceExploreMediaProcedure, searchv1connect.SearchServiceExplorePostsProcedure, searchv1connect.SearchServiceExploreFeedProcedure} {
 		if b := rl.PerProcedure[p]; b == nil || b != rl.PerProcedure[searchv1connect.SearchServiceSearchPostsProcedure] {
 			out = append(out, "trending feed "+p+" must share the SearchPosts bucket")
 		}
 		if _, ok := rl.DailyCaps[p]; ok {
 			out = append(out, "search procedure "+p+" must not be on a daily cap")
 		}
+	}
+	// MarkNotInterested is an idempotent write on the default bucket (no entry of its own, like GetTrends) and on no daily cap.
+	mni := searchv1connect.SearchServiceMarkNotInterestedProcedure
+	if rl.PerProcedure[mni] != nil {
+		out = append(out, "MarkNotInterested must be on the default bucket")
+	}
+	if _, ok := rl.DailyCaps[mni]; ok {
+		out = append(out, "search procedure "+mni+" must not be on a daily cap")
 	}
 	return out
 }
@@ -92,6 +100,15 @@ func TestSearchWiring_Guard(t *testing.T) {
 		{"explore posts on another bucket", func(c *ratelimit.Config) {
 			c.PerProcedure[searchv1connect.SearchServiceExplorePostsProcedure] = c.PerProcedure[people]
 		}, "trending feed " + searchv1connect.SearchServiceExplorePostsProcedure},
+		{"explore feed loses its bucket", func(c *ratelimit.Config) {
+			delete(c.PerProcedure, searchv1connect.SearchServiceExploreFeedProcedure)
+		}, "trending feed " + searchv1connect.SearchServiceExploreFeedProcedure},
+		{"explore feed on another bucket", func(c *ratelimit.Config) {
+			c.PerProcedure[searchv1connect.SearchServiceExploreFeedProcedure] = c.PerProcedure[people]
+		}, "trending feed " + searchv1connect.SearchServiceExploreFeedProcedure},
+		{"not interested gets its own bucket", func(c *ratelimit.Config) {
+			c.PerProcedure[searchv1connect.SearchServiceMarkNotInterestedProcedure] = c.PerProcedure[people]
+		}, "MarkNotInterested must be on the default bucket"},
 		{"communities on another bucket", func(c *ratelimit.Config) {
 			c.PerProcedure[searchv1connect.SearchServiceSearchCommunitiesProcedure] = c.PerProcedure[posts]
 		}, "one shared bucket"},

@@ -958,6 +958,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			Posts: postsSvc, Graph: graphSvc, Viewer: engagementMod, Audience: searchAudience, Authors: searchAuthors,
 			CursorKey: cfg.CursorHMACKey, TagEntries: cfg.Search.TagCacheEntries, Plans: plans,
 		}),
+		// ExploreFeed and MarkNotInterested: Not interested rows live under users/{uid}/exploreHidden; the recommended source
+		// reads the caller's recent likes and bookmarks through engagement (60 s per-uid cache, each half behind its own flag).
+		search.WithExploreFeed(search.ExploreFeedDeps{
+			Signals: newExploreSignals(engagementMod, engagementMod, featureFlags),
+			Hidden:  search.NewFirestoreHiddenStore(fsClient),
+		}),
 		search.WithTrends(trendsStore, nil),
 		// The Latest row: the newest-first posts scan, the same protected set as the sweep and the ACTIVE check.
 		search.WithTrendsLatest(postsSvc.(posts.RecentReader), protectedAuthors, searchAuthors),
