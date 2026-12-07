@@ -42,6 +42,9 @@
     "reposts": [],
     "shares": []
   },
+  "explore_hidden": {
+    "exploreHidden": []
+  },
   "exportVersion": 2,
   "follow_requests": {
     "received": [],
