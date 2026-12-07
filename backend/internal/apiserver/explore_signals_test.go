@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,5 +146,94 @@ func TestExploreSignals_CacheIsBounded(t *testing.T) {
 	s.mu.Unlock()
 	if n > exploreSignalsMaxEntries {
 		t.Fatalf("cache holds %d entries, cap %d", n, exploreSignalsMaxEntries)
+	}
+}
+
+// gatedLikes is a LikesList whose reads block until release and count how many ran.
+type gatedLikes struct {
+	mu      sync.Mutex
+	calls   int
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (g *gatedLikes) ListLikedPosts(context.Context, string, int32, string) (engagement.LikesPage, error) {
+	g.mu.Lock()
+	g.calls++
+	first := g.calls == 1
+	g.mu.Unlock()
+	if first {
+		close(g.entered)
+	}
+	<-g.release
+	return engagement.LikesPage{Posts: []*posts.Post{{ID: "l1"}}}, nil
+}
+
+// Concurrent misses for one {uid, kind, n} share one read; every caller gets its result.
+func TestExploreSignals_ConcurrentMissesShareOneRead(t *testing.T) {
+	g := &gatedLikes{entered: make(chan struct{}), release: make(chan struct{})}
+	s := newExploreSignals(g, &fakeBookmarks{}, flagSet{engagement.LikesListFlagName: true})
+	const callers = 8
+	var wg sync.WaitGroup
+	got := make([][]*posts.Post, callers)
+	for i := range callers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			liked, _, err := s.Recent(context.Background(), "u", 20, 0)
+			if err != nil {
+				t.Error(err)
+			}
+			got[i] = liked
+		}()
+	}
+	<-g.entered
+	time.Sleep(50 * time.Millisecond) // let the other callers reach the read while the first one is in flight
+	close(g.release)
+	wg.Wait()
+	if g.calls != 1 {
+		t.Fatalf("reads = %d for %d concurrent misses, want 1", g.calls, callers)
+	}
+	for i, l := range got {
+		if len(l) != 1 || l[0].ID != "l1" {
+			t.Fatalf("caller %d got %v", i, ids(l))
+		}
+	}
+}
+
+// A full cache of live entries evicts part of it, never all of it (no cliff where every uid misses at once).
+func TestExploreSignals_FullCacheEvictsPartNotAll(t *testing.T) {
+	s, l, _, _ := newSignalsRig(engagement.LikesListFlagName)
+	ctx := context.Background()
+	for i := 0; i < exploreSignalsMaxEntries; i++ {
+		if _, _, err := s.Recent(ctx, "u"+time.Duration(i).String(), 20, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.Recent(ctx, "one-more", 20, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	n := len(s.m)
+	s.mu.Unlock()
+	if n < exploreSignalsMaxEntries/2 || n > exploreSignalsMaxEntries {
+		t.Fatalf("after the cap: %d entries, want between %d and %d", n, exploreSignalsMaxEntries/2, exploreSignalsMaxEntries)
+	}
+	// Most earlier uids are still served from the cache.
+	before, hits := l.calls, 0
+	for i := 0; i < exploreSignalsMaxEntries; i++ {
+		if _, _, err := s.Recent(ctx, "u"+time.Duration(i).String(), 20, 0); err != nil {
+			t.Fatal(err)
+		}
+		if l.calls == before {
+			hits++
+		}
+		before = l.calls
+		if i == 100 { // enough to tell part from all; stop before the refills churn the cache
+			break
+		}
+	}
+	if hits == 0 {
+		t.Fatal("every earlier uid missed: the cap emptied the cache")
 	}
 }
