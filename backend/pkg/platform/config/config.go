@@ -812,6 +812,16 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: SHARES_RECORDED_PER_DAY must be > 0 (got %d)", sharesRecordedPerDay)
 	}
 	rl.SharesRecordedPerDay = int64(sharesRecordedPerDay)
+	// MarkNotInterested daily call cap (limit_name "explore_hidden_daily"); see RateLimitConfig.ExploreHiddenPerDay. A cap
+	// of 0 would lock every user out of the RPC.
+	exploreHiddenPerDay, err := getInt("EXPLORE_HIDDEN_PER_DAY", 300)
+	if err != nil {
+		return Config{}, err
+	}
+	if exploreHiddenPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: EXPLORE_HIDDEN_PER_DAY must be > 0 (got %d)", exploreHiddenPerDay)
+	}
+	rl.ExploreHiddenPerDay = int64(exploreHiddenPerDay)
 	// RecordImpressions daily call cap (limit_name "impressions_daily"); see RateLimitConfig.ImpressionsRecordedPerDay. A cap
 	// of 0 would lock every user out of the RPC.
 	impressionsRecordedPerDay, err := getInt("IMPRESSIONS_RECORDED_PER_DAY", 500)

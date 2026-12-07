@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
@@ -58,13 +59,20 @@ func searchViolations(rl ratelimit.Config) []string {
 			out = append(out, "search procedure "+p+" must not be on a daily cap")
 		}
 	}
-	// MarkNotInterested is an idempotent write on the default bucket (no entry of its own, like GetTrends) and on no daily cap.
+	// MarkNotInterested is a one-document write: it shares the AddBookmark / RemoveBookmark per-minute bucket (the same
+	// limiter) and has its own daily cap, explore_hidden_daily, shared with no other procedure.
 	mni := searchv1connect.SearchServiceMarkNotInterestedProcedure
-	if rl.PerProcedure[mni] != nil {
-		out = append(out, "MarkNotInterested must be on the default bucket")
+	if b := rl.PerProcedure[mni]; b == nil || b != rl.PerProcedure[engagementv1connect.EngagementServiceAddBookmarkProcedure] {
+		out = append(out, "MarkNotInterested must share the bookmarks bucket")
 	}
-	if _, ok := rl.DailyCaps[mni]; ok {
-		out = append(out, "search procedure "+mni+" must not be on a daily cap")
+	named, ok := rl.DailyCaps[mni]
+	if !ok || named.Cap == nil || named.Name != "explore_hidden_daily" {
+		out = append(out, "MarkNotInterested has no explore_hidden_daily DailyCaps entry")
+	}
+	for p, n := range rl.DailyCaps {
+		if p != mni && ok && n.Cap == named.Cap {
+			out = append(out, "the explore_hidden_daily cap must not be shared with "+p)
+		}
 	}
 	return out
 }
@@ -106,9 +114,18 @@ func TestSearchWiring_Guard(t *testing.T) {
 		{"explore feed on another bucket", func(c *ratelimit.Config) {
 			c.PerProcedure[searchv1connect.SearchServiceExploreFeedProcedure] = c.PerProcedure[people]
 		}, "trending feed " + searchv1connect.SearchServiceExploreFeedProcedure},
-		{"not interested gets its own bucket", func(c *ratelimit.Config) {
+		{"not interested on another bucket", func(c *ratelimit.Config) {
 			c.PerProcedure[searchv1connect.SearchServiceMarkNotInterestedProcedure] = c.PerProcedure[people]
-		}, "MarkNotInterested must be on the default bucket"},
+		}, "MarkNotInterested must share the bookmarks bucket"},
+		{"not interested back on the default bucket", func(c *ratelimit.Config) {
+			delete(c.PerProcedure, searchv1connect.SearchServiceMarkNotInterestedProcedure)
+		}, "MarkNotInterested must share the bookmarks bucket"},
+		{"not interested loses its daily cap", func(c *ratelimit.Config) {
+			delete(c.DailyCaps, searchv1connect.SearchServiceMarkNotInterestedProcedure)
+		}, "no explore_hidden_daily"},
+		{"not interested cap is shared", func(c *ratelimit.Config) {
+			c.DailyCaps[posts] = c.DailyCaps[searchv1connect.SearchServiceMarkNotInterestedProcedure]
+		}, "must not be shared with " + posts},
 		{"communities on another bucket", func(c *ratelimit.Config) {
 			c.PerProcedure[searchv1connect.SearchServiceSearchCommunitiesProcedure] = c.PerProcedure[posts]
 		}, "one shared bucket"},
@@ -128,7 +145,7 @@ func TestSearchWiring_Guard(t *testing.T) {
 	}
 }
 
-// searchServer serves the two search RPCs and GetTrends behind the real rate-limit interceptor built from cfg and returns a
+// searchServer serves the two search RPCs, GetTrends, MarkNotInterested and AddBookmark behind the real rate-limit interceptor built from cfg and returns a
 // caller: invoke(uid, procedure) is nil when the call reached the handler.
 func searchServer(t *testing.T, cfg ratelimit.Config) func(uid, proc string) error {
 	t.Helper()
@@ -139,7 +156,8 @@ func searchServer(t *testing.T, cfg ratelimit.Config) func(uid, proc string) err
 	})
 	opts := connect.WithInterceptors(uidOf, ratelimit.Interceptor(cfg))
 	mux := http.NewServeMux()
-	for _, p := range append(append([]string{}, searchProcedures...), searchv1connect.SearchServiceGetTrendsProcedure) {
+	for _, p := range append(append([]string{}, searchProcedures...), searchv1connect.SearchServiceGetTrendsProcedure,
+		searchv1connect.SearchServiceMarkNotInterestedProcedure, engagementv1connect.EngagementServiceAddBookmarkProcedure) {
 		mux.Handle(p, connect.NewUnaryHandler(p,
 			func(context.Context, *connect.Request[commonv1.ErrorDetail]) (*connect.Response[commonv1.ErrorDetail], error) {
 				return connect.NewResponse(&commonv1.ErrorDetail{}), nil
@@ -236,5 +254,80 @@ func TestSearchPosts_PerMinuteBucket(t *testing.T) {
 	}
 	if err := invoke("uid-other", postsProc); err != nil {
 		t.Fatalf("another user must not share the bucket: %v", err)
+	}
+}
+
+// rateLimitedAs fails unless err is RESOURCE_EXHAUSTED + RATE_LIMITED with metadata["limit"] == limit.
+func rateLimitedAs(t *testing.T, err error, limit string) {
+	t.Helper()
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeResourceExhausted {
+		t.Fatalf("err = %v, want ResourceExhausted", err)
+	}
+	got := ""
+	for _, d := range ce.Details() {
+		if v, verr := d.Value(); verr == nil {
+			if ed, ok := v.(*commonv1.ErrorDetail); ok {
+				if ed.GetReason() != commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED {
+					t.Errorf("reason = %v, want RATE_LIMITED", ed.GetReason())
+				}
+				got = ed.GetMetadata()["limit"]
+			}
+		}
+	}
+	if got != limit {
+		t.Errorf("limit = %q, want %q", got, limit)
+	}
+}
+
+// TestMarkNotInterested_DailyCap: through the wired interceptor the (cap+1)-th MarkNotInterested call of one uid is
+// RATE_LIMITED with limit=explore_hidden_daily; AddBookmark does not draw on that counter; another uid is untouched.
+func TestMarkNotInterested_DailyCap(t *testing.T) {
+	const dailyCap = 5
+	cfg := defaultRateLimitCfg()
+	cfg.RateLimit.PerUserPerMinute = 100000
+	cfg.RateLimit.PerIPPerMinute = 100000
+	cfg.RateLimit.BookmarksPerUserPerMinute = 100000
+	cfg.RateLimit.ExploreHiddenPerDay = dailyCap
+	invoke := searchServer(t, RateLimitConfig(cfg))
+	mni := searchv1connect.SearchServiceMarkNotInterestedProcedure
+	for i := 0; i < 2*dailyCap; i++ {
+		if err := invoke("uid-h", engagementv1connect.EngagementServiceAddBookmarkProcedure); err != nil {
+			t.Fatalf("AddBookmark call %d must pass: %v", i+1, err)
+		}
+	}
+	for i := 0; i < dailyCap; i++ {
+		if err := invoke("uid-h", mni); err != nil {
+			t.Fatalf("MarkNotInterested call %d must pass: %v", i+1, err)
+		}
+	}
+	rateLimitedAs(t, invoke("uid-h", mni), "explore_hidden_daily")
+	if err := invoke("uid-other", mni); err != nil {
+		t.Errorf("another uid must be unaffected: %v", err)
+	}
+}
+
+// TestMarkNotInterested_SharesTheBookmarksBucket: MarkNotInterested and AddBookmark draw on one per-minute bucket
+// (RATE_LIMIT_BOOKMARKS_PER_MIN), not the 60/min default.
+func TestMarkNotInterested_SharesTheBookmarksBucket(t *testing.T) {
+	cfg := defaultRateLimitCfg()
+	cfg.RateLimit.PerUserPerMinute = 100000
+	cfg.RateLimit.PerIPPerMinute = 100000
+	cfg.RateLimit.BookmarksPerUserPerMinute = 4
+	cfg.RateLimit.BookmarkMutationsPerDay = 100000
+	cfg.RateLimit.ExploreHiddenPerDay = 100000
+	invoke := searchServer(t, RateLimitConfig(cfg))
+	mni := searchv1connect.SearchServiceMarkNotInterestedProcedure
+	for i := 0; i < 2; i++ {
+		if err := invoke("uid-b", engagementv1connect.EngagementServiceAddBookmarkProcedure); err != nil {
+			t.Fatalf("AddBookmark call %d must pass: %v", i+1, err)
+		}
+		if err := invoke("uid-b", mni); err != nil {
+			t.Fatalf("MarkNotInterested call %d must pass: %v", i+1, err)
+		}
+	}
+	var ce *connect.Error
+	if err := invoke("uid-b", mni); !errors.As(err, &ce) || ce.Code() != connect.CodeResourceExhausted {
+		t.Fatalf("the fifth call on the shared bucket: err = %v, want ResourceExhausted", err)
 	}
 }

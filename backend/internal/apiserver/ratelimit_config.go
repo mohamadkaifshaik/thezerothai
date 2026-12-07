@@ -115,7 +115,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// SearchPeople (30/min) and SearchPosts (20/min) have their own per-user buckets; GetTrends uses the 60/min
 	// default. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
 	rlSearchPeople := ratelimit.NewLimiter(cfg.RateLimit.SearchPeoplePerUserPerMinute, idleBucketTTL)
-	// ExploreFeed shares this bucket. MarkNotInterested (an idempotent one-document write) has no entry: it is on the 60/min default bucket, like GetTrends.
+	// ExploreFeed shares this bucket.
 	rlSearchPosts := ratelimit.NewLimiter(cfg.RateLimit.SearchPostsPerUserPerMinute, idleBucketTTL)
 	// SearchLists and SearchCommunities share one bucket (RATE_LIMIT_SEARCH_DIRECTORY_PER_MIN, 20/min); no daily cap.
 	rlSearchDirectory := ratelimit.NewLimiter(cfg.RateLimit.SearchDirectoryPerUserPerMinute, idleBucketTTL)
@@ -136,6 +136,10 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// already bookmarked Add and a Remove of a missing bookmark reserve no quota but still store an idempotency doc, so the per-minute
 	// bucket alone left them unbounded. See config.RateLimitConfig.BookmarkMutationsPerDay for the default's math. Logged as limit_name "bookmark_mutation_daily". ListBookmarks is a read and has no daily cap.
 	bookmarkMutationDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.BookmarkMutationsPerDay)
+	// MarkNotInterested (an idempotent one-document write, like AddBookmark) shares the bookmarks per-minute bucket
+	// (rlBookmarks, RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min) and has its own per-uid daily call cap, limit_name
+	// "explore_hidden_daily" (EXPLORE_HIDDEN_PER_DAY, default 300), counting every call, a repeat hide included.
+	exploreHiddenDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ExploreHiddenPerDay)
 
 	// SendMessage has its own per-user bucket (RATE_LIMIT_MESSAGES_SEND_PER_MIN, 20/min per instance) and a per-uid
 	// daily call cap (MESSAGES_SENDS_PER_DAY, limit_name "messages_daily"); ListConversations and ListMessages share one read
@@ -296,6 +300,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			searchv1connect.SearchServiceExploreMediaProcedure:                   rlSearchPosts,
 			searchv1connect.SearchServiceExplorePostsProcedure:                   rlSearchPosts,
 			searchv1connect.SearchServiceExploreFeedProcedure:                    rlSearchPosts,
+			searchv1connect.SearchServiceMarkNotInterestedProcedure:              rlBookmarks,
 			searchv1connect.SearchServiceSearchListsProcedure:                    rlSearchDirectory,
 			searchv1connect.SearchServiceSearchCommunitiesProcedure:              rlSearchDirectory,
 			messagingv1connect.MessagingServiceSendMessageProcedure:              rlMessagesSend,
@@ -389,7 +394,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			communitiesv1connect.CommunityServiceHideCommunityPostProcedure: {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
 			communitiesv1connect.CommunityServiceSetMemberRoleProcedure:     {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
 
-			searchv1connect.SearchServiceSearchPeopleProcedure: {Name: "search_people_daily", Cap: searchPeopleDailyCap},
+			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
+			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},
 
 			graphv1connect.GraphServiceListFollowersProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
 			graphv1connect.GraphServiceListFollowingProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},

@@ -230,17 +230,19 @@ type SearchServiceClient interface {
 	// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
 	// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
 	// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
-	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by viewCount only where the
-	// caller may see it, then post id), RECOMMENDED (posts matching the authors and hashtags of the caller's last 50 likes
-	// and last 50 bookmarks, minus a penalty per MarkNotInterested on that author; posts the caller already liked,
-	// bookmarked or hid are left out). A caller with no likes or bookmarks gets no RECOMMENDED items (its slots go to the
-	// next source); it is never filled with newest posts labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by post id), RECOMMENDED
+	// (posts matching the authors and hashtags of the caller's last 50 likes and last 50 bookmarks, minus a penalty per
+	// MarkNotInterested on that author; posts the caller already liked, bookmarked or hid are left out). Posts by the
+	// caller's newest 30 followees are only ever FOLLOWING, never VIRAL or RECOMMENDED. A caller with no likes or
+	// bookmarks gets no RECOMMENDED items (its slots go to the next source); it is never filled with newest posts
+	// labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
 	// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
 	// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
 	// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
 	// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
-	// next_page_token is non-empty (it is never empty while a source still has rows): keep following it until it is "".
-	// Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+	// next_page_token is non-empty: keep following it until it is "". A page is never empty with a non-empty token: when
+	// one call reaches its hard read bound (10 reads, 500 rows) with nothing visible to serve, the feed ends there with an
+	// empty page and next_page_token "". Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
 	// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
 	// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
 	// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
@@ -253,11 +255,15 @@ type SearchServiceClient interface {
 	// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
 	// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
 	// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
-	// hidden ids, cached 60 s per uid and refreshed at once by the caller's own write on the same instance), and the
-	// author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes nothing but
-	// the timestamps. The post must be viewable by the caller, else it is refused like other post writes (NOT_FOUND-style,
-	// never revealing a blocked or protected post). Flags: "search", then "explore_feed", both before any read. Rate
-	// limit: the default write bucket. Writes one document; touches no counter and sends no notification.
+	// hidden ids, cached 60 s per uid and normally refreshed by the caller's own write on the same instance, best effort),
+	// and the author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes
+	// nothing (the first record is kept; its 90-day expiry is not extended). The post must be viewable by the caller, else
+	// it is refused like other post writes (NOT_FOUND-style, never revealing a blocked or protected post). Flags:
+	// "search", then "explore_feed", both before any read. Rate limit: the AddBookmark / RemoveBookmark per-minute bucket
+	// (RATE_LIMIT_BOOKMARKS_PER_MIN, shared with them, per uid per instance) and its own per-uid daily call cap
+	// (EXPLORE_HIDDEN_PER_DAY, default 300, counting every call) => RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"]
+	// = "explore_hidden_daily". Writes one document; touches no counter and sends no notification. When the author
+	// deletes their account, the records naming them are erased from every user's hidden set.
 	MarkNotInterested(context.Context, *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error)
 }
 
@@ -515,17 +521,19 @@ type SearchServiceHandler interface {
 	// The blended Explore grid feed: posts with their own images, mixed from three sources and tagged with the source
 	// that supplied each (ExploreFeedItem.source). Sources: FOLLOWING (root posts and quotes with their own images by
 	// accounts the caller follows, newest first, over the caller's newest 30 followees), VIRAL (the newest ~200 media
-	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by viewCount only where the
-	// caller may see it, then post id), RECOMMENDED (posts matching the authors and hashtags of the caller's last 50 likes
-	// and last 50 bookmarks, minus a penalty per MarkNotInterested on that author; posts the caller already liked,
-	// bookmarked or hid are left out). A caller with no likes or bookmarks gets no RECOMMENDED items (its slots go to the
-	// next source); it is never filled with newest posts labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
+	// posts, ranked by (likeCount + 2*repostCount + replyCount) / (ageHours + 2)^1.5, ties by post id), RECOMMENDED
+	// (posts matching the authors and hashtags of the caller's last 50 likes and last 50 bookmarks, minus a penalty per
+	// MarkNotInterested on that author; posts the caller already liked, bookmarked or hid are left out). Posts by the
+	// caller's newest 30 followees are only ever FOLLOWING, never VIRAL or RECOMMENDED. A caller with no likes or
+	// bookmarks gets no RECOMMENDED items (its slots go to the next source); it is never filled with newest posts
+	// labelled RECOMMENDED. Composition: the pattern RECOMMENDED,
 	// VIRAL, FOLLOWING repeats; a post found by several sources is listed once, with the priority FOLLOWING > VIRAL >
 	// RECOMMENDED; an exhausted source's slot goes to the next source. Rows per caller: hidden posts (MarkNotInterested),
 	// blocked or muted authors (either way), a protected author's post the caller does not follow, an author that is not
 	// ACTIVE, moderated posts and the caller's own posts are dropped from every source. A page may be SHORT while
-	// next_page_token is non-empty (it is never empty while a source still has rows): keep following it until it is "".
-	// Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
+	// next_page_token is non-empty: keep following it until it is "". A page is never empty with a non-empty token: when
+	// one call reaches its hard read bound (10 reads, 500 rows) with nothing visible to serve, the feed ends there with an
+	// empty page and next_page_token "". Flags: "search", then "explore_feed" (FEATURE_EXPLORE_FEED), both before any read; "trending_media" and
 	// "trending_posts" do not gate this RPC. page_size 0 => 24; max 50 (clamped); negative => VALIDATION "page_size".
 	// page_token: opaque, sealed, bound to the caller and to this RPC, 24 h TTL; it holds each source's last position and
 	// the instant the viral score was taken, never an offset; expired, foreign, tampered or an ExploreMedia or
@@ -538,11 +546,15 @@ type SearchServiceHandler interface {
 	// Tells the Explore feed to stop showing one post to the caller ("Not interested"). Writes
 	// users/{uid}/exploreHidden/{postId} with the post's author id, createdAt and expireAt (createdAt + 90 days, a
 	// Firestore TTL field); the hidden post then disappears from every ExploreFeed source (the feed reads the newest 500
-	// hidden ids, cached 60 s per uid and refreshed at once by the caller's own write on the same instance), and the
-	// author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes nothing but
-	// the timestamps. The post must be viewable by the caller, else it is refused like other post writes (NOT_FOUND-style,
-	// never revealing a blocked or protected post). Flags: "search", then "explore_feed", both before any read. Rate
-	// limit: the default write bucket. Writes one document; touches no counter and sends no notification.
+	// hidden ids, cached 60 s per uid and normally refreshed by the caller's own write on the same instance, best effort),
+	// and the author's affinity for RECOMMENDED goes down. Idempotent: hiding the same post again is OK and changes
+	// nothing (the first record is kept; its 90-day expiry is not extended). The post must be viewable by the caller, else
+	// it is refused like other post writes (NOT_FOUND-style, never revealing a blocked or protected post). Flags:
+	// "search", then "explore_feed", both before any read. Rate limit: the AddBookmark / RemoveBookmark per-minute bucket
+	// (RATE_LIMIT_BOOKMARKS_PER_MIN, shared with them, per uid per instance) and its own per-uid daily call cap
+	// (EXPLORE_HIDDEN_PER_DAY, default 300, counting every call) => RESOURCE_EXHAUSTED + RATE_LIMITED, metadata["limit"]
+	// = "explore_hidden_daily". Writes one document; touches no counter and sends no notification. When the author
+	// deletes their account, the records naming them are erased from every user's hidden set.
 	MarkNotInterested(context.Context, *connect.Request[v1.MarkNotInterestedRequest]) (*connect.Response[v1.MarkNotInterestedResponse], error)
 }
 
