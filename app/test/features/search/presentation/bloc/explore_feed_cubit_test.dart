@@ -130,6 +130,26 @@ void main() {
       await cubit.close();
     });
 
+    test(
+      'hide calls markNotInterested and keeps the local hide when it fails',
+      () async {
+        final repo = FakeExploreFeedRepository(
+          pages: {
+            null: _page([_item(_photo('p1')), _item(_photo('p2'))], null),
+          },
+        )..notInterestedError = StateError('boom');
+        final cubit = ExploreFeedCubit(repository: repo);
+        await cubit.start();
+        cubit.hide('p1');
+        expect(_ids(cubit.state), ['p2']);
+        await Future<void>.delayed(Duration.zero);
+        expect(repo.notInterested, ['p1']);
+        expect(_ids(cubit.state), ['p2']);
+        expect(cubit.state.error, isNull);
+        await cubit.close();
+      },
+    );
+
     test('a hidden post stays hidden after refresh and loadMore', () async {
       final repo = FakeExploreFeedRepository(
         pages: {

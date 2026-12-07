@@ -23,3 +23,9 @@ const kFeatureTrendingMedia = 'trending_media';
 /// (top posts of the top trends through `SearchPosts`, which checks only
 /// `search`) is asked only while both are on for the caller.
 const kFeatureTrendingPosts = 'trending_posts';
+
+/// `explore_feed` (`FEATURE_EXPLORE_FEED`): the server-composed Explore grid
+/// (`ExploreFeed`) and `MarkNotInterested`. The server also needs `search` on
+/// for the caller; when it answers FEATURE_DISABLED the grid shows its
+/// existing failure state.
+const kFeatureExploreFeed = 'explore_feed';

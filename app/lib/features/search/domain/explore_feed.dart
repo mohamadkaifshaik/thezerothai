@@ -32,4 +32,8 @@ abstract interface class ExploreFeedRepository {
   /// Sign-out or a switch of account: forgets what the previous account's
   /// feed held (a server-composed feed holds nothing and does nothing).
   void clearSession();
+
+  /// "Not interested": asks the server to leave [postId] out of this
+  /// account's feed from now on. Errors propagate.
+  Future<void> markNotInterested(String postId);
 }

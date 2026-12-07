@@ -33,6 +33,19 @@ class FakeExploreFeedRepository implements ExploreFeedRepository {
   /// How many times [clearSession] ran.
   int clears = 0;
 
+  /// The post id of every [markNotInterested] call, in order.
+  final List<String> notInterested = [];
+
+  /// Thrown by [markNotInterested] while set (after the call is recorded).
+  Object? notInterestedError;
+
+  @override
+  Future<void> markNotInterested(String postId) async {
+    notInterested.add(postId);
+    final failure = notInterestedError;
+    if (failure != null) throw failure;
+  }
+
   @override
   void clearSession() => clears++;
 

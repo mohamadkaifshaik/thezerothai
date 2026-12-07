@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../data/search_repository.dart';
 import '../../domain/explore_feed.dart';
 import '../../domain/explore_media.dart';
@@ -58,9 +60,20 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
     );
   }
 
-  /// Hides [postId] from the grid. Local: nothing is asked or stored.
+  /// Hides [postId] from the grid at once, and tells the server so later
+  /// feeds leave it out too. The local hide stands whether or not that call
+  /// succeeds: a failure is swallowed, never shown.
   void hide(String postId) {
     if (_hidden.add(postId)) reemit();
+    unawaited(_markNotInterested(postId));
+  }
+
+  Future<void> _markNotInterested(String postId) async {
+    try {
+      await _repository.markNotInterested(postId);
+    } on Object {
+      // Best effort; the post stays hidden for this cubit's lifetime.
+    }
   }
 
   List<ExploreFeedEntry> _entries(List<List<PostView>> pages) {

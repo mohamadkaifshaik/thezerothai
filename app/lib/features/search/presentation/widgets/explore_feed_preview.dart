@@ -65,7 +65,7 @@ class _Pick {
 /// rolled back on failure); a failure is told in a snackbar. Share opens the
 /// post's share menu and needs [ShareLinksScope] (as on every post card).
 /// View profile opens the author's profile. Not interested only hides the tile
-/// ([ExploreFeedCubit.hide]): local, nothing is asked or stored.
+/// ([ExploreFeedCubit.hide]) at once, and tells the server (best effort).
 ///
 /// Back, a tap outside or any item closes it. A video plays as soon as the
 /// preview opens, muted and looped, its first frame fading in over the still

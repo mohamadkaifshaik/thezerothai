@@ -80,8 +80,7 @@ import '../features/messages/data/messaging_repository.dart';
 import '../features/messages/data/messaging_store.dart';
 import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
-import '../features/search/data/explore_feed_phase1/composed_explore_feed_repository.dart';
-import '../features/search/data/explore_feed_phase1/following_media_source.dart';
+import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
@@ -825,14 +824,7 @@ Future<void> bootstrap() async {
       pollRepository: pollRepository,
       bookmarksRepository: bookmarksRepository,
       searchRepository: searchRepository,
-      exploreFeedRepository: ComposedExploreFeedRepository(
-        search: searchRepository,
-        following: ConnectFollowingMediaSource(apiClient: apiClient),
-        // Read at every load: flags and accounts change during a session.
-        featureFlag: (name) =>
-            onboardingBloc.state.enabledFeatures.contains(name),
-        ownUserId: () => onboardingBloc.state.myUserId,
-      ),
+      exploreFeedRepository: RpcExploreFeedRepository(apiClient: apiClient),
       likesRepository: likesRepository,
       listsRepository: listsRepository,
       homeTabsRepository: homeTabsRepository,
