@@ -1,8 +1,10 @@
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/features/search/data/rpc_explore_feed_repository.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart'
-    show SearchUnavailableException;
+    show SearchRateLimitedException, SearchUnavailableException;
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
@@ -142,7 +144,103 @@ void main() {
     expect(seen.single.postId, 'p9');
   });
 
-  test('clearSession is a no-op', () {
+  test('clearSession with no hold is a no-op', () {
     repo.clearSession();
   });
+
+  group('with a rate-limit hold', () {
+    late FakeTransport transport;
+    late RateLimitHold hold;
+
+    setUp(() {
+      transport = FakeTransport((p, i) async => answer(p, i));
+      hold = RateLimitHold();
+      repo = RpcExploreFeedRepository(
+        apiClient: ApiClient.withTransport(transport),
+        rateLimitHold: hold,
+      );
+    });
+
+    connect.ConnectException rateLimited() => withDetail(
+      connect.Code.resourceExhausted,
+      common.ErrorReason.ERROR_REASON_RATE_LIMITED,
+      metadata: {'limit': 'search_posts'},
+    );
+
+    test('RATE_LIMITED on load is held: the next load sends no RPC', () async {
+      answer = (_, _) => throw rateLimited();
+      await expectLater(
+        repo.load(),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+      expect(transport.calledProcedures, hasLength(1));
+      answer = (_, _) => pb.ExploreFeedResponse();
+      await expectLater(
+        repo.load(),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+      expect(transport.calledProcedures, hasLength(1));
+    });
+
+    test(
+      'a hold recorded elsewhere (the search repository) stops load',
+      () async {
+        hold.record(const RateLimitedException('slow down'));
+        await expectLater(
+          repo.load(),
+          throwsA(isA<SearchRateLimitedException>()),
+        );
+        expect(transport.calledProcedures, isEmpty);
+      },
+    );
+
+    test('markNotInterested neither checks nor records the hold', () async {
+      hold.record(const RateLimitedException('slow down'));
+      answer = (_, _) => pb.MarkNotInterestedResponse();
+      await repo.markNotInterested('p1');
+      expect(transport.calledProcedures, hasLength(1));
+
+      hold.clear();
+      answer = (_, _) => throw rateLimited();
+      await expectLater(
+        repo.markNotInterested('p1'),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+      expect(hold.check(), isNull);
+    });
+
+    test('clearSession releases the hold', () async {
+      answer = (_, _) => throw rateLimited();
+      await expectLater(
+        repo.load(),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+      repo.clearSession();
+      answer = (_, _) => pb.ExploreFeedResponse();
+      await repo.load();
+      expect(transport.calledProcedures, hasLength(2));
+    });
+  });
+
+  test(
+    'an UnknownApiException is reported to onUnexpectedError and rethrown',
+    () async {
+      final reported = <Object>[];
+      repo = RpcExploreFeedRepository(
+        apiClient: ApiClient.withTransport(
+          FakeTransport((p, i) async => answer(p, i)),
+        ),
+        onUnexpectedError: (error, _) => reported.add(error),
+      );
+      answer = (_, _) =>
+          throw connect.ConnectException(connect.Code.internal, 'boom');
+      await expectLater(repo.load(), throwsA(isA<UnknownApiException>()));
+      await expectLater(
+        repo.markNotInterested('p1'),
+        throwsA(isA<UnknownApiException>()),
+      );
+      expect(reported, hasLength(2));
+      expect(reported, everyElement(isA<UnknownApiException>()));
+    },
+  );
 }

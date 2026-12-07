@@ -22,6 +22,7 @@ import '../core/crypto/crypto_engine_factory.dart';
 import '../core/crypto/guarded_crypto_engine.dart';
 import '../core/network/api_client.dart';
 import '../core/network/network_type_service.dart';
+import '../core/network/rate_limit_hold.dart';
 import '../core/vault/vault_cipher.dart';
 import '../core/vault/vault_markers.dart';
 import '../core/vault/vault_open.dart' as vault_open;
@@ -776,8 +777,12 @@ Future<void> bootstrap() async {
     onSessionEnd: (end) => e2eePipeline?.forgetNotes(end),
   );
 
+  // One rate-limit hold for search reads and ExploreFeed: ExploreFeed shares
+  // the SearchPosts bucket on the server.
+  final searchHold = RateLimitHold();
   final searchRepository = ConnectSearchRepository(
     apiClient: apiClient,
+    rateLimitHold: searchHold,
     onUnexpectedError: reportUnexpectedError,
   );
   runApp(
@@ -824,7 +829,11 @@ Future<void> bootstrap() async {
       pollRepository: pollRepository,
       bookmarksRepository: bookmarksRepository,
       searchRepository: searchRepository,
-      exploreFeedRepository: RpcExploreFeedRepository(apiClient: apiClient),
+      exploreFeedRepository: RpcExploreFeedRepository(
+        apiClient: apiClient,
+        rateLimitHold: searchHold,
+        onUnexpectedError: reportUnexpectedError,
+      ),
       likesRepository: likesRepository,
       listsRepository: listsRepository,
       homeTabsRepository: homeTabsRepository,
