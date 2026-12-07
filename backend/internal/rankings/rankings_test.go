@@ -1,0 +1,352 @@
+package rankings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/location"
+)
+
+type fakeFlags struct {
+	enabled map[string]bool
+	off     bool
+}
+
+func (f *fakeFlags) Enabled(uid, name string) bool {
+	if f.off {
+		return false
+	}
+	if f.enabled == nil {
+		return true
+	}
+	return f.enabled[uid]
+}
+func (f *fakeFlags) GloballyOff(name string) bool { return f.off }
+
+type fakeLocationReader struct {
+	areas map[string]string
+}
+
+func (f *fakeLocationReader) MyArea(_ context.Context, uid string) (string, bool, error) {
+	id, ok := f.areas[uid]
+	return id, ok, nil
+}
+
+type fakeDirectory struct {
+	identity.Directory
+	profiles map[string]identity.Profile
+}
+
+func (f *fakeDirectory) GetProfile(_ context.Context, uid string) (*identity.Profile, error) {
+	p, ok := f.profiles[uid]
+	if !ok {
+		return nil, nil
+	}
+	return &p, nil
+}
+
+func (f *fakeDirectory) GetProfiles(_ context.Context, uids []string) (map[string]identity.Profile, error) {
+	out := make(map[string]identity.Profile, len(uids))
+	for _, u := range uids {
+		if p, ok := f.profiles[u]; ok {
+			out[u] = p
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeDirectory) Forget(...string) {}
+
+type memRepo struct {
+	profiles  map[string]RankingProfile
+	idem      map[string]string
+	events    map[string]bool
+	caps      map[string]int
+	daily     map[string]DailyScore
+	snapshots map[string]BoardSnapshot
+	userRanks map[string]UserRankDoc
+}
+
+func newMemRepo() *memRepo {
+	return &memRepo{
+		profiles:  map[string]RankingProfile{},
+		idem:      map[string]string{},
+		events:    map[string]bool{},
+		caps:      map[string]int{},
+		daily:     map[string]DailyScore{},
+		snapshots: map[string]BoardSnapshot{},
+		userRanks: map[string]UserRankDoc{},
+	}
+}
+
+func (m *memRepo) GetProfile(_ context.Context, uid string) (*RankingProfile, error) {
+	p, ok := m.profiles[uid]
+	if !ok {
+		return nil, nil
+	}
+	return &p, nil
+}
+
+func (m *memRepo) ListOptedInProfiles(_ context.Context) ([]RankingProfile, error) {
+	out := make([]RankingProfile, 0, len(m.profiles))
+	for _, p := range m.profiles {
+		if p.OptedIn {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func (m *memRepo) SetProfile(_ context.Context, uid, idemKey, reqHash string, next RankingProfile, now time.Time) (RankingProfile, bool, error) {
+	if prevHash, ok := m.idem[idemKey]; ok {
+		if prevHash != reqHash {
+			return RankingProfile{}, false, ErrKeyReused
+		}
+		return m.profiles[uid], true, nil
+	}
+	if cur, ok := m.profiles[uid]; ok && cur.OptedIn && cur.DistrictCode != next.DistrictCode && now.Before(cur.GeoCooldownUntil) {
+		return RankingProfile{}, false, ErrGeoCooldownActive
+	}
+	m.profiles[uid] = next
+	m.idem[idemKey] = reqHash
+	return next, false, nil
+}
+
+func (m *memRepo) ClearProfile(_ context.Context, uid, idemKey, reqHash string, _ time.Time) (bool, error) {
+	if prevHash, ok := m.idem[idemKey]; ok {
+		if prevHash != reqHash {
+			return false, ErrKeyReused
+		}
+		return true, nil
+	}
+	delete(m.profiles, uid)
+	m.idem[idemKey] = reqHash
+	return false, nil
+}
+
+func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool, error) {
+	if m.events[p.EventKey] {
+		return false, nil
+	}
+	if p.DailyCapKey != "" && p.DailyCapLimit > 0 && m.caps[p.DailyCapKey] >= p.DailyCapLimit {
+		return false, nil
+	}
+	if p.PlanCapKey != "" && p.PlanCapLimit > 0 && m.caps[p.PlanCapKey] >= p.PlanCapLimit {
+		return false, nil
+	}
+	m.events[p.EventKey] = true
+	if p.DailyCapKey != "" {
+		m.caps[p.DailyCapKey]++
+	}
+	if p.PlanCapKey != "" {
+		m.caps[p.PlanCapKey]++
+	}
+	key := fmt.Sprintf("%s_%s", p.CreatorUID, p.Day)
+	ds := m.daily[key]
+	if ds.UID == "" {
+		ds.UID = p.CreatorUID
+		ds.Day = p.Day
+		if prof, ok := m.profiles[p.CreatorUID]; ok && prof.OptedIn {
+			ds.CountryCode = prof.CountryCode
+			ds.StateCode = prof.StateCode
+			ds.DistrictCode = prof.DistrictCode
+		}
+	}
+	ds.Breakdown.Add(p.Delta)
+	ds.UpdatedAt = p.Now
+	m.daily[key] = ds
+	return true, nil
+}
+
+func (m *memRepo) GetCreatorWindowScore(_ context.Context, uid string, days []string) (ScoreBreakdown, error) {
+	var total ScoreBreakdown
+	for _, d := range days {
+		if ds, ok := m.daily[fmt.Sprintf("%s_%s", uid, d)]; ok {
+			total.Add(ds.Breakdown)
+		}
+	}
+	return total, nil
+}
+
+func (m *memRepo) ListDailyScoresInDays(_ context.Context, days []string) ([]DailyScore, error) {
+	set := map[string]bool{}
+	for _, d := range days {
+		set[d] = true
+	}
+	out := make([]DailyScore, 0, len(m.daily))
+	for _, ds := range m.daily {
+		if set[ds.Day] {
+			out = append(out, ds)
+		}
+	}
+	return out, nil
+}
+
+func (m *memRepo) GetSnapshot(_ context.Context, boardKey string) (*BoardSnapshot, error) {
+	s, ok := m.snapshots[boardKey]
+	if !ok {
+		return nil, nil
+	}
+	return &s, nil
+}
+
+func (m *memRepo) PutSnapshot(_ context.Context, snap BoardSnapshot) error {
+	m.snapshots[snap.BoardKey] = snap
+	return nil
+}
+
+func (m *memRepo) GetUserRank(_ context.Context, uid, boardKey string) (*UserRankDoc, error) {
+	doc, ok := m.userRanks[fmt.Sprintf("%s_%s", uid, boardKey)]
+	if !ok {
+		return nil, nil
+	}
+	return &doc, nil
+}
+
+func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {
+	for _, d := range docs {
+		m.userRanks[fmt.Sprintf("%s_%s", d.UID, d.BoardKey)] = d
+	}
+	return nil
+}
+
+func TestGeoResolver_AllEmbeddedCitiesHaveState(t *testing.T) {
+	cat, err := location.DefaultCatalog()
+	if err != nil {
+		t.Fatalf("DefaultCatalog: %v", err)
+	}
+	geo := NewGeoResolver(cat)
+	areas, _ := cat.Page("", location.MaxAreas)
+	for _, a := range areas {
+		h, err := geo.ResolveArea(a.ID)
+		if err != nil {
+			t.Fatalf("ResolveArea(%s): %v", a.ID, err)
+		}
+		if h.CountryCode != "IN" || h.DistrictCode == "" || h.StateCode == "" || h.StateCode == "IN-UN" {
+			t.Errorf("area %s (%s): unexpected hierarchy %+v", a.ID, a.Name, h)
+		}
+	}
+}
+
+func TestScoreDeltaFor_WeightsAndAntiGaming(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+
+	// Self-engagement is rejected.
+	if _, ok := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u1", ContentID: "p1", Kind: EventPostLike, At: now}); ok {
+		t.Fatal("expected self-engagement to be ignored")
+	}
+
+	// Plan check-in awards +25 with both daily and per-plan caps.
+	p, ok := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u2", ContentID: "b1", Kind: EventPlanCheckIn, At: now})
+	if !ok || p.Delta.PlansPoints != 25 || p.DailyCapLimit != MaxPlanCheckInsPerAttendeePerDay || p.PlanCapLimit != MaxPlanCheckInsPerBeacon {
+		t.Fatalf("unexpected plan check-in delta: %+v", p)
+	}
+
+	// Video share and video watch share the same viewer/video dedup key.
+	v1, _ := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u2", ContentID: "vid1", Kind: EventVideoWatch, At: now})
+	v2, _ := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u2", ContentID: "vid1", Kind: EventVideoShare, At: now})
+	if v1.EventKey != v2.EventKey || v1.Delta.VideosPoints != 8 {
+		t.Fatalf("video dedup/weight mismatch: %+v vs %+v", v1, v2)
+	}
+
+	// Article dwell & bookmark share viewer/article dedup key (+6).
+	a1, _ := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u2", ContentID: "art1", Kind: EventArticleDwell, At: now})
+	a2, _ := ScoreDeltaFor(EngagementInput{CreatorUID: "u1", ActorUID: "u2", ContentID: "art1", Kind: EventArticleBookmark, At: now})
+	if a1.EventKey != a2.EventKey || a1.Delta.ArticlesPoints != 6 {
+		t.Fatalf("article dedup/weight mismatch: %+v vs %+v", a1, a2)
+	}
+}
+
+func TestService_OptInCooldownAndRollup(t *testing.T) {
+	cat, err := location.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	repo := newMemRepo()
+	dir := &fakeDirectory{
+		profiles: map[string]identity.Profile{
+			"u1": {UserID: "u1", Handle: "ananya_r", DisplayName: "Ananya R.", Status: identity.AccountStatusActive},
+			"u2": {UserID: "u2", Handle: "suresh_k", DisplayName: "Suresh K.", Status: identity.AccountStatusActive},
+			"u3": {UserID: "u3", Handle: "rahul_m", DisplayName: "Rahul M.", Status: identity.AccountStatusActive},
+		},
+	}
+	svc := NewService(Deps{
+		Repo:      repo,
+		Geo:       NewGeoResolver(cat),
+		Location:  &fakeLocationReader{areas: map[string]string{"u3": "in.hyd"}},
+		Directory: dir,
+		Flags:     &fakeFlags{},
+		Now:       func() time.Time { return now },
+	})
+
+	ctx := context.Background()
+
+	// u3 has not opted in: GetLeaderboard pre-fills SuggestedCityID from LocationService.
+	lb, err := svc.GetLeaderboard(ctx, "u3", ScopeDistrict, "", WindowWeek, CategoryAll)
+	if err != nil {
+		t.Fatalf("GetLeaderboard: %v", err)
+	}
+	if lb.Viewer.OptedIn || lb.Viewer.SuggestedCityID != "in.hyd" || lb.Viewer.SuggestedCityName != "Hyderabad" {
+		t.Fatalf("expected pre-filled Hyderabad suggestion, got %+v", lb.Viewer)
+	}
+
+	// u1 & u2 opt into Hyderabad.
+	if _, err := svc.SetRankingRegion(ctx, "u1", "in.hyd", "idem-key-000000000001"); err != nil {
+		t.Fatalf("SetRankingRegion u1: %v", err)
+	}
+	if _, err := svc.SetRankingRegion(ctx, "u2", "in.hyd", "idem-key-000000000002"); err != nil {
+		t.Fatalf("SetRankingRegion u2: %v", err)
+	}
+
+	// Geo-hopping to Bengaluru within 30 days is rejected.
+	if _, err := svc.SetRankingRegion(ctx, "u1", "in.blr", "idem-key-000000000003"); err == nil {
+		t.Fatal("expected 30-day geo-change cooldown error")
+	}
+
+	// Record engagement: u1 gets plan check-in (+25), u2 gets video watch (+8) + duplicate video share (0).
+	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "u3", ContentID: "b1", Kind: EventPlanCheckIn, At: now})
+	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u2", ActorUID: "u3", ContentID: "v1", Kind: EventVideoWatch, At: now})
+	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u2", ActorUID: "u3", ContentID: "v1", Kind: EventVideoShare, At: now})
+
+	res, err := svc.RunRollup(ctx)
+	if err != nil {
+		t.Fatalf("RunRollup: %v", err)
+	}
+	if res.BoardsWritten == 0 {
+		t.Fatal("expected materialized boards")
+	}
+
+	lb, err = svc.GetLeaderboard(ctx, "u2", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	if err != nil {
+		t.Fatalf("GetLeaderboard after rollup: %v", err)
+	}
+	if len(lb.Entries) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(lb.Entries))
+	}
+	if lb.Entries[0].UID != "u1" || lb.Entries[0].TotalPoints != 25 || lb.Entries[0].PrimaryStrength != "Plan Host" {
+		t.Fatalf("unexpected #1 entry: %+v", lb.Entries[0])
+	}
+	if lb.Entries[1].UID != "u2" || lb.Entries[1].TotalPoints != 8 || lb.Entries[1].PrimaryStrength != "Video Creator" {
+		t.Fatalf("unexpected #2 entry: %+v", lb.Entries[1])
+	}
+	if !lb.Viewer.OptedIn || lb.Viewer.Rank != 2 || lb.Viewer.TotalPoints != 8 {
+		t.Fatalf("unexpected viewer rank: %+v", lb.Viewer)
+	}
+
+	// DPDP withdrawal clears opt-in.
+	cleared, err := svc.ClearRankingRegion(ctx, "u2", "idem-key-000000000004")
+	if err != nil {
+		t.Fatalf("ClearRankingRegion: %v", err)
+	}
+	if cleared.OptedIn {
+		t.Fatal("expected opted_in=false after ClearRankingRegion")
+	}
+	if _, err := repo.GetProfile(ctx, "u2"); err != nil && !errors.Is(err, nil) {
+		t.Fatal(err)
+	}
+}

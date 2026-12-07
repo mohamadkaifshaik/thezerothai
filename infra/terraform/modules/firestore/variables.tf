@@ -115,6 +115,18 @@ variable "ttl_fields" {
       collection = "keyDeviceRemovals"
       field      = "expireAt"
     }
+    rankings_events_expire_at = {
+      collection = "rankingsEvents"
+      field      = "expireAt"
+    }
+    rankings_daily_expire_at = {
+      collection = "rankingsDaily"
+      field      = "expireAt"
+    }
+    rankings_user_ranks_expire_at = {
+      collection = "rankingsUserRanks"
+      field      = "expireAt"
+    }
   }
 }
 

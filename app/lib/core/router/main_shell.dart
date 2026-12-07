@@ -113,6 +113,7 @@ class MainShell extends StatelessWidget {
     required bool lists,
     required bool communities,
     required bool plans,
+    required bool rankings,
     required bool settings,
     void Function(BuildContext anchor)? onMore,
   }) {
@@ -156,14 +157,28 @@ class MainShell extends StatelessWidget {
             ),
           )
         : null;
-    final notificationsTab = notifications
+    final rankingsTab = rankings
         ? const _Destination(
+            _Tab.rankings,
+            AppNavDestination(
+              icon: Icons.emoji_events_outlined,
+              selectedIcon: Icons.emoji_events,
+              label: 'Rankings',
+              floatingSelectedColor: AppPalette.phoneNavSelection,
+            ),
+          )
+        : null;
+    final notificationsTab = notifications
+        ? _Destination(
             _Tab.notifications,
             AppNavDestination(
               icon: Icons.notifications_none,
               selectedIcon: Icons.notifications,
               label: 'Notifications',
               dzIcon: DzIcons.bell,
+              // In the new shell, Notifications lives in Home's top header
+              // while Rankings takes its slot in the phone bottom bar.
+              group: newShell ? secondary : AppNavGroup.primary,
               floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
@@ -205,9 +220,11 @@ class MainShell extends StatelessWidget {
       home,
       ?exploreTab,
       ?plansTab,
-      ?notificationsTab,
+      ?rankingsTab,
+      if (!newShell) ?notificationsTab,
       ?messagesTab,
       if (!newShell) ...[profileTab, ?settingsTab],
+      if (newShell) ?notificationsTab,
       if (lists)
         const _Destination(
           _Tab.lists,
@@ -274,6 +291,7 @@ class MainShell extends StatelessWidget {
     if (location.startsWith(AppRouter.listsPath)) return _Tab.lists;
     if (location.startsWith(AppRouter.communitiesPath)) return _Tab.communities;
     if (location.startsWith(AppRouter.plansPath)) return _Tab.plans;
+    if (location.startsWith(AppRouter.rankingsPath)) return _Tab.rankings;
     // The shell pages belong to the rail's More item. (Premium is a dialog on
     // the root navigator: the page under it keeps its own tab.)
     if (location == AppRouter.creatorStudioPath ||
@@ -418,6 +436,7 @@ class MainShell extends StatelessWidget {
       // Never gated on `beacons` (ADR-0034 section 4); the legacy chrome has
       // no Plans tab.
       plans: newShell,
+      rankings: newShell,
       settings: !newShell,
       // The tablet rail keeps More whenever it has rows, folded secondary
       // destinations included (a short window); `AppNavRail` hides it when
@@ -559,6 +578,8 @@ class MainShell extends StatelessWidget {
           context.go(AppRouter.communitiesPath);
         case _Tab.plans:
           context.go(AppRouter.plansPath);
+        case _Tab.rankings:
+          context.go(AppRouter.rankingsPath);
         case _Tab.bookmarks:
           context.go(AppRouter.bookmarksPath);
         case _Tab.settings:
@@ -607,7 +628,7 @@ class MainShell extends StatelessWidget {
           AppRouter.explorePath,
           AppRouter.plansPath,
           AppRouter.plansMinePath,
-          AppRouter.notificationsPath,
+          AppRouter.rankingsPath,
           AppRouter.messagesPath,
         }.contains(_shellTopLocation(context) ?? location),
         // The redesigned rail look (600dp and up) with the new shell only.
@@ -730,6 +751,8 @@ class MainShell extends StatelessWidget {
                   location: sidePaneLocation,
                   placeholder: const ProfileMediaStripPlaceholder(),
                 ),
+              if (newShell && sidePaneLocation == AppRouter.rankingsPath)
+                const ContextPaneSlot(location: AppRouter.rankingsPath),
               if (newShell && isFollowSuggestionsEnabled(context))
                 const WhoToFollowCard(
                   title: 'You might like',
@@ -871,6 +894,7 @@ enum _Tab {
   lists,
   communities,
   plans,
+  rankings,
   profile,
   settings,
   more,

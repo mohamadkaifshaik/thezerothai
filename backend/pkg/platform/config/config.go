@@ -365,6 +365,9 @@ type Config struct {
 	// (which honours only a globally-off flag). FEATURE_TRENDS[_ALLOWLIST|_PERCENT], default off in every environment;
 	// it never ramps ahead of FEATURE_SEARCH.
 	FeatureTrends flags.Spec
+	// FeatureRankings is the flag (wire name `rankings`) gating Regional Influencer Rankings (RankingService).
+	// FEATURE_RANKINGS[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureRankings flags.Spec
 	// FeatureTrendingMedia is the flag (wire name `trending_media`) gating ExploreMedia, the global media feed of the
 	// Trending page, per caller, after FEATURE_SEARCH. FEATURE_TRENDING_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment; it never ramps ahead of FEATURE_SEARCH.
@@ -1331,6 +1334,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureRankings, err := flags.LoadSpec("RANKINGS", "rankings", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureTrendingMedia, err := flags.LoadSpec("TRENDING_MEDIA", "trending_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1523,6 +1530,7 @@ func Load() (Config, error) {
 		FeaturePrivateAccounts:       featurePrivateAccounts,
 		FeatureSearch:                featureSearch,
 		FeatureTrends:                featureTrends,
+		FeatureRankings:              featureRankings,
 		FeatureTrendingMedia:         featureTrendingMedia,
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,

@@ -1,0 +1,150 @@
+package apiserver
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+)
+
+// rankingWriterSlot lets modules built before rankingsSvc (engagement, beacons) forward events once wired.
+type rankingWriterSlot struct {
+	w rankings.ScoreWriter
+}
+
+func (s *rankingWriterSlot) onCheckIn(ctx context.Context, organiserUID, attendeeUID, beaconID string, at time.Time) {
+	if s == nil || s.w == nil {
+		return
+	}
+	_ = s.w.RecordEngagement(ctx, rankings.EngagementInput{
+		CreatorUID: organiserUID,
+		ActorUID:   attendeeUID,
+		ContentID:  beaconID,
+		Kind:       rankings.EventPlanCheckIn,
+		At:         at,
+	})
+}
+
+func (s *rankingWriterSlot) onEngagement(ctx context.Context, creatorUID, actorUID, postID string, hasVideo, hasArticle bool, action string, at time.Time) {
+	if s == nil || s.w == nil {
+		return
+	}
+	var kind rankings.EventKind
+	switch action {
+	case "like":
+		kind = rankings.EventPostLike
+	case "repost":
+		if hasArticle {
+			kind = rankings.EventArticleRepost
+		} else {
+			kind = rankings.EventPostRepost
+		}
+	case "bookmark":
+		if hasArticle {
+			kind = rankings.EventArticleBookmark
+		} else {
+			kind = rankings.EventPostSave
+		}
+	case "share":
+		if hasVideo {
+			kind = rankings.EventVideoShare
+		} else {
+			kind = rankings.EventPostSave
+		}
+	case "comment":
+		if hasVideo {
+			kind = rankings.EventVideoComment
+		} else {
+			kind = rankings.EventPostComment
+		}
+	default:
+		return
+	}
+	_ = s.w.RecordEngagement(ctx, rankings.EngagementInput{
+		CreatorUID: creatorUID,
+		ActorUID:   actorUID,
+		ContentID:  postID,
+		Kind:       kind,
+		At:         at,
+	})
+}
+
+type rankingsPostMetaAdapter struct {
+	reader posts.Reader
+}
+
+func (a rankingsPostMetaAdapter) RankingPostMeta(ctx context.Context, postID string) (*rankings.PostMeta, error) {
+	if a.reader == nil {
+		return nil, nil
+	}
+	p, err := a.reader.Get(ctx, postID)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	hasVideo := false
+	for _, m := range p.Media {
+		if m.ContentType == "video/mp4" {
+			hasVideo = true
+			break
+		}
+	}
+	return &rankings.PostMeta{
+		PostID:     p.ID,
+		AuthorID:   p.AuthorID,
+		HasVideo:   hasVideo,
+		HasArticle: p.Article != nil,
+	}, nil
+}
+
+type rankingsActivePlanAdapter struct {
+	svc beacons.Service
+}
+
+func (a rankingsActivePlanAdapter) NextPublicPlanByOrganiser(ctx context.Context, organiserUID string, now time.Time) (*rankings.ActivePlanInfo, error) {
+	if a.svc == nil {
+		return nil, nil
+	}
+	page, err := a.svc.ListMyBeacons(ctx, organiserUID, beacons.MyBeaconsInput{
+		Role:  beacons.RoleOrganiser,
+		Past:  false,
+		Limit: 5,
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range page.Views {
+		if v.Beacon.CommunityID == "" && !v.Beacon.Hidden && v.Beacon.Status == beacons.StatusOpen && v.Beacon.EndAt.After(now) {
+			return &rankings.ActivePlanInfo{
+				BeaconID: v.Beacon.ID,
+				Title:    v.Beacon.Title,
+				Venue:    v.Beacon.Venue,
+				StartAt:  v.Beacon.StartAt,
+			}, nil
+		}
+	}
+	return nil, nil
+}
+
+func rankingsRollupHandler(svc *rankings.Service, log *slog.Logger) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		res, err := svc.RunRollup(ctx)
+		if err != nil {
+			log.ErrorContext(ctx, "rankings_rollup_failed", "err", err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(res)
+	})
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"cloud.google.com/go/firestore"
 
@@ -104,6 +105,45 @@ func (s *service) WithdrawJoinRequest(ctx context.Context, uid, key, beaconID st
 // LeaveBeacon implements Service.
 func (s *service) LeaveBeacon(ctx context.Context, uid, key, beaconID string) error {
 	return s.selfTransition(ctx, "leave", rpcLeaveBeacon, uid, key, beaconID, s.d.Repo.Leave)
+}
+
+// CheckInBeacon implements Service: verifies an ACCEPTED participant during [startAt - 15m, endAt + 60m]
+// and fires the optional OnCheckIn hook (e.g. rankings +25 pts).
+func (s *service) CheckInBeacon(ctx context.Context, uid, key, beaconID string) (time.Time, error) {
+	begin(ctx, "checkin")
+	if err := validateKey(key); err != nil {
+		return time.Time{}, err
+	}
+	if err := validateBeaconID(beaconID); err != nil {
+		return time.Time{}, err
+	}
+	beaconsMap, err := s.d.Repo.GetBeacons(ctx, []string{beaconID})
+	if err != nil {
+		return time.Time{}, mapErr(ctx, "checkin", uid, beaconID, err)
+	}
+	b, ok := beaconsMap[beaconID]
+	if !ok {
+		return time.Time{}, notFound()
+	}
+	if b.Hidden || b.Status == StatusCancelled {
+		return time.Time{}, stateConflict("cancelled")
+	}
+	mem, err := s.d.Repo.GetMemberships(ctx, uid, []string{beaconID})
+	if err != nil {
+		return time.Time{}, mapErr(ctx, "checkin", uid, beaconID, err)
+	}
+	m, ok := mem[beaconID]
+	if !ok || m.Role != RoleParticipant || m.State != "accepted" {
+		return time.Time{}, stateConflict("not_participant")
+	}
+	now := s.now().UTC()
+	if now.Before(b.StartAt.Add(-15*time.Minute)) || now.After(b.EndAt.Add(60*time.Minute)) {
+		return time.Time{}, stateConflict("outside_checkin_window")
+	}
+	if s.d.OnCheckIn != nil {
+		s.d.OnCheckIn(context.WithoutCancel(ctx), b.OrganiserID, uid, beaconID, now)
+	}
+	return now, nil
 }
 
 // organiserAction is the shared front of RespondToJoinRequest and RemoveParticipant: fields, then visibility and the

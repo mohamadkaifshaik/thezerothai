@@ -10,8 +10,9 @@ import '../../../../core/widgets/app_shell_scope.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../notifications/domain/notifications_feature_flag.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import 'pinned_timelines_button.dart';
+import 'home_notifications_button.dart';
 
 /// The Home header row: the centred DZEROTH wordmark on a phone, the
 /// start-aligned "Home" title on the tablet and desktop layouts (the Feed
@@ -74,6 +75,7 @@ abstract final class HomeTopBar {
       data: MediaQuery.of(context),
       child: tabBar,
     );
+    final showNotifications = isFeatureEnabled(context, kFeatureNotifications);
     return [
       SliverAppBar(
         floating: !community,
@@ -133,10 +135,10 @@ abstract final class HomeTopBar {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    trailing: pinned
+                    trailing: showNotifications
                         ? const Padding(
                             padding: EdgeInsetsDirectional.only(end: 2),
-                            child: PinnedTimelinesButton(referenceStyle: true),
+                            child: HomeNotificationsButton(referenceStyle: true),
                           )
                         : const SizedBox(width: AppSpacing.minTapTarget),
                   ),
@@ -167,11 +169,12 @@ abstract final class HomeTopBar {
     required bool pinned,
   }) {
     final phone = _phone(context);
+    final showNotifications = isFeatureEnabled(context, kFeatureNotifications);
     return AppTopBar.sliver(
       title: phone ? phoneTitle : 'Home',
       centerTitle: phone,
       wordmark: phone,
-      actions: pinned ? const [PinnedTimelinesButton()] : null,
+      actions: showNotifications ? const [HomeNotificationsButton()] : null,
     );
   }
 }

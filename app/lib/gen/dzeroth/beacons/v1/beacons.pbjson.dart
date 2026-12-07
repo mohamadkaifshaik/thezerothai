@@ -1193,6 +1193,42 @@ final $typed_data.Uint8List listNearbyBeaconsResponseDescriptor = $convert.base6
     '1tYXJ5UgRhcmVhEjUKBWNvdW50GAQgASgLMh8uZHplcm90aC5iZWFjb25zLnYxLk5lYXJieUNv'
     'dW50UgVjb3VudA==');
 
+@$core.Deprecated('Use checkInBeaconRequestDescriptor instead')
+const CheckInBeaconRequest$json = {
+  '1': 'CheckInBeaconRequest',
+  '2': [
+    {'1': 'beacon_id', '3': 1, '4': 1, '5': 9, '10': 'beaconId'},
+    {'1': 'idempotency_key', '3': 2, '4': 1, '5': 9, '10': 'idempotencyKey'},
+  ],
+};
+
+/// Descriptor for `CheckInBeaconRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkInBeaconRequestDescriptor = $convert.base64Decode(
+    'ChRDaGVja0luQmVhY29uUmVxdWVzdBIbCgliZWFjb25faWQYASABKAlSCGJlYWNvbklkEicKD2'
+    'lkZW1wb3RlbmN5X2tleRgCIAEoCVIOaWRlbXBvdGVuY3lLZXk=');
+
+@$core.Deprecated('Use checkInBeaconResponseDescriptor instead')
+const CheckInBeaconResponse$json = {
+  '1': 'CheckInBeaconResponse',
+  '2': [
+    {'1': 'checked_in', '3': 1, '4': 1, '5': 8, '10': 'checkedIn'},
+    {
+      '1': 'checked_in_at',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'checkedInAt'
+    },
+  ],
+};
+
+/// Descriptor for `CheckInBeaconResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List checkInBeaconResponseDescriptor = $convert.base64Decode(
+    'ChVDaGVja0luQmVhY29uUmVzcG9uc2USHQoKY2hlY2tlZF9pbhgBIAEoCFIJY2hlY2tlZEluEj'
+    '4KDWNoZWNrZWRfaW5fYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgtjaGVj'
+    'a2VkSW5BdA==');
+
 const $core.Map<$core.String, $core.dynamic> BeaconServiceBase$json = {
   '1': 'BeaconService',
   '2': [
@@ -1272,6 +1308,11 @@ const $core.Map<$core.String, $core.dynamic> BeaconServiceBase$json = {
       '3': '.dzeroth.beacons.v1.ListNearbyBeaconsResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'CheckInBeacon',
+      '2': '.dzeroth.beacons.v1.CheckInBeaconRequest',
+      '3': '.dzeroth.beacons.v1.CheckInBeaconResponse'
+    },
   ],
 };
 
@@ -1322,6 +1363,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       ListNearbyBeaconsResponse$json,
   '.dzeroth.beacons.v1.NearbyBeacon': NearbyBeacon$json,
   '.dzeroth.beacons.v1.NearbyCount': NearbyCount$json,
+  '.dzeroth.beacons.v1.CheckInBeaconRequest': CheckInBeaconRequest$json,
+  '.dzeroth.beacons.v1.CheckInBeaconResponse': CheckInBeaconResponse$json,
 };
 
 /// Descriptor for `BeaconService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1353,4 +1396,6 @@ final $typed_data.Uint8List beaconServiceDescriptor = $convert.base64Decode(
     'dFNoYXJlZEJlYWNvbnNSZXF1ZXN0Gi0uZHplcm90aC5iZWFjb25zLnYxLkxpc3RTaGFyZWRCZW'
     'Fjb25zUmVzcG9uc2UiA5ACARJ1ChFMaXN0TmVhcmJ5QmVhY29ucxIsLmR6ZXJvdGguYmVhY29u'
     'cy52MS5MaXN0TmVhcmJ5QmVhY29uc1JlcXVlc3QaLS5kemVyb3RoLmJlYWNvbnMudjEuTGlzdE'
-    '5lYXJieUJlYWNvbnNSZXNwb25zZSIDkAIB');
+    '5lYXJieUJlYWNvbnNSZXNwb25zZSIDkAIBEmQKDUNoZWNrSW5CZWFjb24SKC5kemVyb3RoLmJl'
+    'YWNvbnMudjEuQ2hlY2tJbkJlYWNvblJlcXVlc3QaKS5kemVyb3RoLmJlYWNvbnMudjEuQ2hlY2'
+    'tJbkJlYWNvblJlc3BvbnNl');

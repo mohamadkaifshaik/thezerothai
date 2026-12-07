@@ -36,6 +36,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
@@ -77,6 +78,11 @@ var lifecycleCollections = []collectionRow{
 	{Name: "billingCustomers", Disposition: erasedByStep, Step: "billing_bindings", Section: "billing_bindings", Owner: "billing", Cite: "ADR-0011 Q1; runbook releases/SUBSCRIPTIONS.md: binding erasure also removes the verified snapshot; export omits private provider identifiers"},
 	{Name: "billingCustomerOwners", Disposition: erasedByStep, Step: "billing_bindings", ExportNote: "private reverse identity mapping, removed with the forward binding and never exported", Owner: "billing", Cite: "ADR-0011 Q1; runbook releases/SUBSCRIPTIONS.md: paired transactional binding erasure"},
 	{Name: "articles", Disposition: erasedByStep, Step: "articles", Section: "articles", Owner: "articles", Cite: "ADR-0011 Q1/Q10: article eraser and export cover owned drafts and published bodies"},
+	{Name: "rankingsProfiles", Disposition: erasedByStep, Step: "rankings", Section: "rankings", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: DPDP opt-in regional leaderboard profile; erased and exported on account lifecycle"},
+	{Name: "rankingsDaily", Disposition: erasedByStep, Step: "rankings", Section: "rankings", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: 45-day TTL per-creator daily breakdown; erased and exported on account lifecycle"},
+	{Name: "rankingsUserRanks", Disposition: erasedByStep, Step: "rankings", ExportNote: "derived rank cache rebuilt on rollup (35-day TTL), erased on account deletion", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: regional ranking derived rank cache"},
+	{Name: "rankingsEvents", Disposition: notPersonal, ExportNote: "35-day TTL deduplication keys only, no user content", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking anti-gaming deduplication ledger (35-day TTL)"},
+	{Name: "rankingsSnapshots", Disposition: notPersonal, ExportNote: "materialized public Top-10 regional snapshots", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking public Top-10 snapshot cache"},
 	{Name: "users", Disposition: erasedByStep, Step: "users_doc", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 7 (users/{uid} last)"},
 	{Name: "private", Sub: true, Disposition: erasedByStep, Step: "identity", ExportNote: "reserved for PII, none at Stage 0 (ADR-0003 row users/{uid}/private)", Owner: "identity", Cite: "ADR-0011 Q1 step 5"},
 	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid)"},
@@ -475,6 +481,9 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 		t.Fatal(err)
 	}
 	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if err := registerRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
 	return l.StepNames(), l.ExportSectionNames()

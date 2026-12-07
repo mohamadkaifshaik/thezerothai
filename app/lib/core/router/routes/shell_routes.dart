@@ -22,8 +22,8 @@ import '../../../features/beacons/presentation/my_beacons_screen.dart';
 import '../../../features/lists/presentation/discover_lists_screen.dart';
 import '../../../features/lists/presentation/list_detail_screen.dart';
 import '../../../features/lists/presentation/list_members_screen.dart';
-import '../../../features/lists/presentation/manage_pinned_screen.dart';
 import '../../../features/lists/presentation/lists_screen.dart';
+import '../../../features/rankings/presentation/screens/rankings_screen.dart';
 import '../../../features/lists/presentation/user_lists_screen.dart';
 import '../../../features/graph/presentation/follow_requests_screen.dart';
 import '../../../features/graph/presentation/graph_list_screen.dart';
@@ -160,8 +160,8 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       ),
     ),
     GoRoute(
-      path: AppRouter.pinnedPath,
-      builder: (context, state) => const AuthGate(child: ManagePinnedScreen()),
+      path: AppRouter.rankingsPath,
+      builder: (context, state) => const AuthGate(child: RankingsScreen()),
     ),
     GoRoute(
       path: AppRouter.listsPath,

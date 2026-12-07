@@ -93,6 +93,8 @@ type Deps struct {
 	CacheEntries int
 	// AllowAnonymous is config.AuthEmulator only.
 	AllowAnonymous bool
+	// OnRankEvent is an optional best-effort callback for regional rankings scoring.
+	OnRankEvent func(ctx context.Context, creatorUID, actorUID, postID string, hasVideo, hasArticle bool, action string, at time.Time)
 	// Now is overridable for tests; nil means time.Now.
 	Now func() time.Time
 }
@@ -424,7 +426,11 @@ func (s *service) like(ctx context.Context, uid, key, postID string) (_ Result, 
 	ectx := context.WithoutCancel(ctx)
 	s.trim(ectx, uid)
 	if !replayed {
-		s.d.Events.Liked(ectx, uid, target, s.now())
+		now := s.now()
+		s.d.Events.Liked(ectx, uid, target, now)
+		if s.d.OnRankEvent != nil {
+			s.d.OnRankEvent(ectx, target.AuthorID, uid, target.ID, postHasVideo(target), target.Article != nil, "like", now)
+		}
 	}
 	out := s.result(ctx, uid, target, likeDelta, 0)
 	out.LikeCount = oc.count
@@ -593,7 +599,11 @@ func (s *service) repost(ctx context.Context, uid, key, postID string) (_ Result
 	ectx := context.WithoutCancel(ctx)
 	s.trim(ectx, uid)
 	if res.Post != nil {
-		s.d.Events.Reposted(ectx, uid, target, repostID, s.now())
+		now := s.now()
+		s.d.Events.Reposted(ectx, uid, target, repostID, now)
+		if s.d.OnRankEvent != nil {
+			s.d.OnRankEvent(ectx, target.AuthorID, uid, target.ID, postHasVideo(target), target.Article != nil, "repost", now)
+		}
 	}
 	out := s.result(ctx, uid, target, 0, repostDelta)
 	out.RepostPostID = repostID
@@ -650,4 +660,16 @@ func (s *service) undoRepost(ctx context.Context, uid, key, postID string) (_ Re
 	out := s.result(ctx, uid, orig, 0, delta)
 	out.RepostedByViewer = false
 	return out, nil
+}
+
+func postHasVideo(p *posts.Post) bool {
+	if p == nil {
+		return false
+	}
+	for _, m := range p.Media {
+		if m.ContentType == "video/mp4" {
+			return true
+		}
+	}
+	return false
 }

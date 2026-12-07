@@ -218,6 +218,9 @@ service BeaconService {
   rpc ListNearbyBeacons(ListNearbyBeaconsRequest) returns (ListNearbyBeaconsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Accepted participant checks in during the plan window ([start_at - 15m, end_at + 60m]).
+  // Idempotent per attendee per beacon; awards verified check-in points to the organiser's ranking score.
+  rpc CheckInBeacon(CheckInBeaconRequest) returns (CheckInBeaconResponse);
 }
 
 enum BeaconActivity {
@@ -611,4 +614,14 @@ message ListNearbyBeaconsResponse {
   dzeroth.location.v1.AreaSummary area = 3;
   // First page only; unset on later pages.
   NearbyCount count = 4;
+}
+
+message CheckInBeaconRequest {
+  string beacon_id = 1;
+  string idempotency_key = 2;
+}
+
+message CheckInBeaconResponse {
+  bool checked_in = 1;
+  google.protobuf.Timestamp checked_in_at = 2;
 }

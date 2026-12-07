@@ -85,6 +85,8 @@ import '../features/settings/presentation/reset_encryption_screen.dart'
     show ResetEncryptionHolder;
 import '../features/search/data/recent_searches_store.dart';
 import '../features/search/data/search_repository.dart';
+import '../features/rankings/data/rankings_repository.dart';
+import '../features/rankings/presentation/bloc/rankings_cubit.dart';
 import '../features/search/domain/explore_feed.dart';
 import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
@@ -151,6 +153,7 @@ class AppWidget extends StatefulWidget {
     this.impressionTracker,
     required this.bookmarksRepository,
     this.searchRepository,
+    this.rankingsRepository,
     this.exploreFeedRepository,
     this.pollRepository,
     required this.likesRepository,
@@ -229,6 +232,7 @@ class AppWidget extends StatefulWidget {
 
   /// Search (`FEATURE_SEARCH`); null in tests that do not search.
   final SearchRepository? searchRepository;
+  final RankingsRepository? rankingsRepository;
 
   /// The Explore grid's feed; null in tests and shells that do not show it.
   final ExploreFeedRepository? exploreFeedRepository;
@@ -436,6 +440,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final TrendsCubit? _trends = widget.searchRepository == null
       ? null
       : TrendsCubit(repository: widget.searchRepository!);
+  late final RankingsCubit? _rankings = widget.rankingsRepository == null
+      ? null
+      : RankingsCubit(repository: widget.rankingsRepository!);
   // The `/plans` list and its "Your plans" section, shared by the band A
   // list and the band B list pane (tablet plan section 5.2). Its cubits are
   // created on first read only (never at app start, never with `beacons`
@@ -695,6 +702,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ..register('user summaries', _userSummaries.reset, idBearing: true)
       ..register('suggestions', _suggestions.reset, idBearing: true)
       ..register('trends', () => _trends?.reset())
+      ..register('rankings', () => _rankings?.reset(), idBearing: true)
       ..register('graph', widget.graphRepository.clearCache, idBearing: true)
       ..register('likes', widget.likesRepository.clearSession, idBearing: true)
       ..register('posts', () => widget.postsRepository.clearSession())
@@ -1245,6 +1253,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           RepositoryProvider<SearchRepository>.value(
             value: widget.searchRepository!,
           ),
+        if (widget.rankingsRepository != null)
+          RepositoryProvider<RankingsRepository>.value(
+            value: widget.rankingsRepository!,
+          ),
         if (widget.exploreFeedRepository != null)
           RepositoryProvider<ExploreFeedRepository>.value(
             value: widget.exploreFeedRepository!,
@@ -1315,6 +1327,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           // `context.watch<EncryptionStatusCubit?>()`.
           if (_encryptionStatus case final status?)
             BlocProvider<EncryptionStatusCubit>.value(value: status),
+          if (_rankings case final rankings?)
+            BlocProvider<RankingsCubit>.value(value: rankings),
         ],
         child: ShareLinksScope(
           links: widget.shareLinks,
