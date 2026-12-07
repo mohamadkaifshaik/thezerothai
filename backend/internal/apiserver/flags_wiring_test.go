@@ -706,3 +706,43 @@ func TestFeatureRegistry_IncludesSignInQuarantine(t *testing.T) {
 		t.Error("allowlist: want on for uid-a only and not globally off")
 	}
 }
+
+// TestFeatureRegistry_IncludesExploreFeed: every mode of FEATURE_EXPLORE_FEED reaches the registry Build wires, so
+// ExploreFeed is gated by it and GetMe.enabled_features can report `explore_feed`; unset is off for everyone.
+func TestFeatureRegistry_IncludesExploreFeed(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		env         map[string]string
+		inA, inZ    bool
+		globallyOff bool
+	}{
+		{"unset is off", nil, false, false, true},
+		{"off", map[string]string{"FEATURE_EXPLORE_FEED": "off"}, false, false, true},
+		{"allowlist", map[string]string{"FEATURE_EXPLORE_FEED": "allowlist", "FEATURE_EXPLORE_FEED_ALLOWLIST": "uid-a"}, true, false, false},
+		{"percent 100", map[string]string{"FEATURE_EXPLORE_FEED": "percent", "FEATURE_EXPLORE_FEED_PERCENT": "100"}, true, true, false},
+		{"on", map[string]string{"FEATURE_EXPLORE_FEED": "on"}, true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, k := range []string{"FEATURE_EXPLORE_FEED", "FEATURE_EXPLORE_FEED_ALLOWLIST", "FEATURE_EXPLORE_FEED_PERCENT"} {
+				t.Setenv(k, tc.env[k])
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			if cfg.FeatureExploreFeed.Name != search.FlagExploreFeed {
+				t.Fatalf("config wire name %q != search.FlagExploreFeed %q", cfg.FeatureExploreFeed.Name, search.FlagExploreFeed)
+			}
+			reg := featureRegistry(cfg)
+			if got := reg.Enabled("uid-a", search.FlagExploreFeed); got != tc.inA {
+				t.Errorf("uid-a enabled = %v, want %v", got, tc.inA)
+			}
+			if got := reg.Enabled("uid-z", search.FlagExploreFeed); got != tc.inZ {
+				t.Errorf("uid-z enabled = %v, want %v", got, tc.inZ)
+			}
+			if got := reg.GloballyOff(search.FlagExploreFeed); got != tc.globallyOff {
+				t.Errorf("globally off = %v, want %v", got, tc.globallyOff)
+			}
+		})
+	}
+}

@@ -25,6 +25,8 @@ const (
 	FlagTrendingMedia = "trending_media"
 	// FlagTrendingPosts is the wire name of FEATURE_TRENDING_POSTS. It gates ExplorePosts per caller, after FlagSearch.
 	FlagTrendingPosts = "trending_posts"
+	// FlagExploreFeed is the wire name of FEATURE_EXPLORE_FEED. It gates ExploreFeed and MarkNotInterested per caller, after FlagSearch.
+	FlagExploreFeed = "explore_feed"
 )
 
 // FlagChecker is the seam to pkg/platform/flags.Registry (*flags.Registry satisfies it): Enabled answers "is the flag on
