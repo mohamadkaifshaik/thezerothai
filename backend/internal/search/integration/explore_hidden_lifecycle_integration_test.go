@@ -78,3 +78,59 @@ func TestHiddenLifecycle_EraseAndExport(t *testing.T) {
 		t.Fatalf("empty export = %q err %v", buf.String(), err)
 	}
 }
+
+// TestHiddenLifecycle_ScrubsTheDeletedAuthor: when author B deletes the account, the explore_hidden step deletes B's own
+// records and then, through the collection-group query on authorId, every other user's record of B's posts (A's p1, p2;
+// D's p4), keeping the records of other authors' posts (A's p3); a re-run is a no-op.
+func TestHiddenLifecycle_ScrubsTheDeletedAuthor(t *testing.T) {
+	client := newClient(t)
+	ctx := context.Background()
+	hidden := search.NewFirestoreHiddenStore(client)
+	const a, b, c, d = "scrub-a", "scrub-b", "scrub-c", "scrub-d"
+	seed := []struct {
+		owner, author string
+		post          int
+	}{
+		{a, b, 8001}, {a, b, 8002}, {a, c, 8003}, {d, b, 8004}, {b, c, 8005}, {b, c, 8006},
+	}
+	for i, s := range seed {
+		h := search.HiddenPost{PostID: pid(s.post), AuthorID: s.author, CreatedAt: base.Add(time.Duration(i) * time.Second)}
+		if err := hidden.Add(ctx, s.owner, h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left := func(uid string) []string {
+		docs, err := client.Collection("users").Doc(uid).Collection("exploreHidden").Documents(ctx).GetAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, s := range docs {
+			ids = append(ids, s.Ref.ID)
+		}
+		return ids
+	}
+
+	step := search.NewHiddenEraser(search.NewHiddenLifecycleStore(client))
+	cp, done, err := step.PurgeUser(ctx, b, search.HiddenCheckpoint{})
+	if err != nil || !done || cp.Deleted != 2 || cp.Authored != 3 {
+		t.Fatalf("cp %+v done %v err %v", cp, done, err)
+	}
+	if got := left(b); len(got) != 0 {
+		t.Errorf("B's own records left: %v", got)
+	}
+	if got := left(a); len(got) != 1 || got[0] != pid(8003) {
+		t.Errorf("A's records = %v, want only %s (another author's post)", got, pid(8003))
+	}
+	if got := left(d); len(got) != 0 {
+		t.Errorf("D's records of B's post left: %v", got)
+	}
+	// No record anywhere still names B.
+	rest, err := client.CollectionGroup("exploreHidden").Where("authorId", "==", b).Documents(ctx).GetAll()
+	if err != nil || len(rest) != 0 {
+		t.Fatalf("records naming B after the step: %d (err %v)", len(rest), err)
+	}
+	if again, done, err := step.PurgeUser(ctx, b, search.HiddenCheckpoint{}); err != nil || !done || again.Deleted != 0 || again.Authored != 0 {
+		t.Fatalf("re-run: %+v done %v err %v", again, done, err)
+	}
+}

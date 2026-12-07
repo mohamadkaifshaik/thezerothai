@@ -1,8 +1,11 @@
 // purge_hidden.go is the right-to-delete and right-to-access path of users/{uid}/exploreHidden (the private "Not
 // interested" signal). Deleting users/{uid} does not delete its subcollections, so the `explore_hidden` account-deletion
 // step (HiddenEraser, registered BeforeIdentity, appended after `keys`) removes the documents, and the `explore_hidden`
-// export section lists post id and time per row. Neither is flag-gated: documents outlive the flag (the 90-day
-// TTL on expireAt is only the backstop, too late to count as erasure). It mirrors engagement's purge_bookmarks.go.
+// export section lists post id and time per row. Each record also names the hidden post's author (authorId, another
+// user's uid), so the same step then deletes every other user's record whose authorId is the deleted uid (a
+// collection-group query on the COLLECTION_GROUP index of exploreHidden.authorId): no record names a deleted account
+// afterwards. Neither is flag-gated: documents outlive the flag (the 90-day TTL on expireAt is only the backstop, too
+// late to count as erasure). It mirrors engagement's purge_bookmarks.go.
 package search
 
 import (
@@ -35,6 +38,9 @@ type HiddenLifecycleStore interface {
 	PurgeHiddenPage(ctx context.Context, uid string) (deleted int, err error)
 	// ExportHiddenPage returns uid's records strictly after `after` (nil = from the newest), newest first, at most limit.
 	ExportHiddenPage(ctx context.Context, uid string, after *posts.Position, limit int) ([]ExportedHidden, error)
+	// PurgeAuthorHiddenPage deletes up to hiddenPurgePage (400) records, in any user's exploreHidden, whose authorId is
+	// author, in one atomic batch, and reports how many. Self-resuming and idempotent like PurgeHiddenPage.
+	PurgeAuthorHiddenPage(ctx context.Context, author string) (deleted int, err error)
 }
 
 var _ HiddenLifecycleStore = (*firestoreHidden)(nil)
@@ -72,6 +78,34 @@ func (s *firestoreHidden) PurgeHiddenPage(ctx context.Context, uid string) (int,
 	return len(docs), nil
 }
 
+// PurgeAuthorHiddenPage implements HiddenLifecycleStore: exploreHidden (collection group) WHERE authorId == author.
+func (s *firestoreHidden) PurgeAuthorHiddenPage(ctx context.Context, author string) (int, error) {
+	docs, err := s.fs.CollectionGroup(hiddenCollection).Where("authorId", "==", author).Select().Limit(hiddenPurgePage).
+		Documents(ctx).GetAll()
+	if err != nil {
+		return 0, logger.RedactErr(fmt.Errorf("search: purge hidden by author %s: query: %w", logger.HashUID(author), err), author)
+	}
+	if len(docs) == 0 {
+		return 0, nil
+	}
+	ids := make([]string, len(docs))
+	uids := make([]string, 0, len(docs)+1)
+	uids = append(uids, author)
+	b := store.NewFirestoreBatch(s.fs)
+	for i, d := range docs {
+		ids[i] = d.Ref.ID
+		if owner := d.Ref.Parent.Parent; owner != nil {
+			uids = append(uids, owner.ID)
+		}
+		b.Delete(d.Ref)
+	}
+	if err := b.Commit(ctx); err != nil {
+		// The commit error names users/{owner}/exploreHidden/{postId} paths: redact the author, every owner and the post ids.
+		return 0, logger.RedactErrPosts(fmt.Errorf("search: purge hidden by author %s: %w", logger.HashUID(author), err), ids, uids...)
+	}
+	return len(docs), nil
+}
+
 // ExportHiddenPage implements HiddenLifecycleStore: createdAt DESC, __name__ DESC (the automatic single-field index),
 // resumed with StartAfter by value. Reads: one per document, minimum 1.
 func (s *firestoreHidden) ExportHiddenPage(ctx context.Context, uid string, after *posts.Position, limit int) ([]ExportedHidden, error) {
@@ -100,14 +134,18 @@ func (s *firestoreHidden) ExportHiddenPage(ctx context.Context, uid string, afte
 	return out, nil
 }
 
-// HiddenCheckpoint resumes HiddenEraser.PurgeUser across calls. Deleted documents drop out of the next page, so the
-// purge is self-resuming and the checkpoint only carries the running count for logging. It is the step's own type.
+// HiddenCheckpoint resumes HiddenEraser.PurgeUser across calls. Deleted documents drop out of the next page, so each
+// phase is self-resuming; the checkpoint carries the phase (OwnDone: the user's own records are gone, now the records
+// other users hold about the user's posts) and the running counts for logging. A checkpoint written before the second
+// phase existed ({"Deleted": n}) decodes to phase one. It is the step's own type.
 type HiddenCheckpoint struct {
-	Deleted int
+	Deleted  int
+	OwnDone  bool `json:",omitempty"`
+	Authored int  `json:",omitempty"`
 }
 
-// HiddenEraser is the `explore_hidden` account-deletion step: it deletes every users/{uid}/exploreHidden document, at
-// most 400 per call.
+// HiddenEraser is the `explore_hidden` account-deletion step: it deletes every users/{uid}/exploreHidden document, then
+// every other user's exploreHidden document whose authorId is uid, at most 400 per phase per call.
 type HiddenEraser struct {
 	repo HiddenLifecycleStore
 }
@@ -115,21 +153,38 @@ type HiddenEraser struct {
 // NewHiddenEraser builds the step on a HiddenLifecycleStore.
 func NewHiddenEraser(repo HiddenLifecycleStore) *HiddenEraser { return &HiddenEraser{repo: repo} }
 
-// PurgeUser deletes one page. done is true when the page was short, which includes the empty page of an account that never
-// hid anything or whose documents a previous run already deleted (an idempotent re-run is a no-op).
+// PurgeUser deletes one page of the current phase. A short page of the user's own records moves on to the second phase
+// in the same call; done is true when a page of the second phase was short, which includes the empty pages of an account
+// that never hid anything and whose posts nobody hid, or whose documents a previous run already deleted (an idempotent
+// re-run is a no-op). On an error the checkpoint passed in is returned unchanged.
 func (e *HiddenEraser) PurgeUser(ctx context.Context, uid string, cp HiddenCheckpoint) (HiddenCheckpoint, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return cp, false, err
 	}
-	n, err := e.repo.PurgeHiddenPage(ctx, uid)
+	next := cp
+	if !next.OwnDone {
+		n, err := e.repo.PurgeHiddenPage(ctx, uid)
+		if err != nil {
+			return cp, false, err
+		}
+		next.Deleted += n
+		if n > 0 {
+			slog.InfoContext(ctx, "search_purge_hidden", "uid_hash", logger.HashUID(uid), "docs", n, "deleted_total", next.Deleted)
+		}
+		if n >= hiddenPurgePage {
+			return next, false, nil
+		}
+		next.OwnDone = true
+	}
+	m, err := e.repo.PurgeAuthorHiddenPage(ctx, uid)
 	if err != nil {
 		return cp, false, err
 	}
-	next := HiddenCheckpoint{Deleted: cp.Deleted + n}
-	if n > 0 {
-		slog.InfoContext(ctx, "search_purge_hidden", "uid_hash", logger.HashUID(uid), "docs", n, "deleted_total", next.Deleted)
+	next.Authored += m
+	if m > 0 {
+		slog.InfoContext(ctx, "search_purge_hidden_by_author", "uid_hash", logger.HashUID(uid), "docs", m, "deleted_total", next.Authored)
 	}
-	return next, n < hiddenPurgePage, nil
+	return next, m < hiddenPurgePage, nil
 }
 
 // HiddenExporter writes the `explore_hidden` export section.
