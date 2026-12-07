@@ -51,7 +51,7 @@ resource "google_storage_bucket" "media" {
   public_access_prevention = "enforced"
 
   cors {
-    origin          = ["*"]
+    origin          = var.cors_origins
     method          = ["GET", "HEAD"]
     response_header = ["Content-Type"]
     max_age_seconds = 3600

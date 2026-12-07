@@ -18,6 +18,7 @@ use openmls::prelude::{
     ProcessedMessageContent, ProtocolMessage, Sender, StagedCommit, ValidationError, WireFormat,
 };
 use openmls_rust_crypto::OpenMlsRustCrypto;
+use zeroize::Zeroizing;
 
 use crate::MAX_WIRE_LEN;
 use crate::device::load_signer;
@@ -54,7 +55,7 @@ pub fn encrypt(
             plaintext.len()
         )));
     }
-    let padded = padding::pad(plaintext);
+    let padded = Zeroizing::new(padding::pad(plaintext));
     let ((ciphertext, epoch), device_out, group_out) = with_provider(
         device_state,
         Some(group_state),
@@ -80,6 +81,7 @@ pub fn encrypt(
             Ok((ciphertext, group.epoch().as_u64()))
         },
     )?;
+    let device_out = Zeroizing::new(device_out);
     device_unchanged(device_state, &device_out)?;
     Ok(Encrypted {
         group_state: group_out.ok_or_else(|| MlsError::internal("group state missing"))?,
@@ -182,10 +184,13 @@ pub fn process(
             let sender_device_id = processed.credential().serialized_content().to_vec();
             let sender = processed.sender().clone();
             match processed.into_content() {
-                ProcessedMessageContent::ApplicationMessage(m) => Ok(Event::Message {
-                    plaintext: padding::unpad(&m.into_bytes())?,
-                    sender_device_id,
-                }),
+                ProcessedMessageContent::ApplicationMessage(m) => {
+                    let padded = Zeroizing::new(m.into_bytes());
+                    Ok(Event::Message {
+                        plaintext: padding::unpad(&padded)?,
+                        sender_device_id,
+                    })
+                }
                 ProcessedMessageContent::StagedCommitMessage(staged) => {
                     let Sender::Member(committer) = sender else {
                         return Err(MlsError::bad_input("commit is not from a member"));
@@ -200,6 +205,7 @@ pub fn process(
             }
         },
     )?;
+    let device_out = Zeroizing::new(device_out);
     device_unchanged(device_state, &device_out)?;
     Ok(Processed {
         group_state: group_out.ok_or_else(|| MlsError::internal("group state missing"))?,
@@ -385,11 +391,20 @@ fn map_process_error<E>(e: ProcessMessageError<E>, past_epoch: bool) -> MlsError
                 ErrorCode::Duplicate,
                 "message generation was already consumed",
             ),
-            ValidationError::UnableToDecrypt(_) if past_epoch => MlsError::new(
+            // OpenMLS reports missing past-epoch message secrets for PrivateMessages (e.g. a
+            // message from before this device joined) as SecretTreeError::TooDistantInThePast.
+            // AEAD decryption and malformed-content errors in a retained past epoch fall through
+            // to BadInput instead of being misclassified as WrongEpoch.
+            ValidationError::UnableToDecrypt(MessageDecryptionError::SecretTreeError(
+                SecretTreeError::TooDistantInThePast,
+            )) if past_epoch => MlsError::new(
                 ErrorCode::WrongEpoch,
                 "message is from an unavailable past epoch",
             ),
-            ValidationError::LibraryError(_) => MlsError::internal("processing the message failed"),
+            ValidationError::UnableToDecrypt(MessageDecryptionError::LibraryError(_))
+            | ValidationError::LibraryError(_) => {
+                MlsError::internal("processing the message failed")
+            }
             _ => MlsError::bad_input("message failed validation"),
         },
         _ => MlsError::bad_input("message cannot be processed"),
@@ -803,5 +818,29 @@ mod tests {
             process(&alice.state, &g, &wire).unwrap_err().code,
             ErrorCode::BadInput
         );
+    }
+
+    #[test]
+    fn tampered_past_epoch_message_is_bad_input_not_wrong_epoch() {
+        let ([alice, bob, _], [a2, b2, _]) = trio();
+        let msg = encrypt(&alice.state, &a2, b"from epoch two").unwrap();
+        let commit = raw_self_update(&alice, &msg.group_state, &[1; 16]);
+        let b3 = process(&bob.state, &b2, &commit).unwrap().group_state;
+
+        // Corrupt the AEAD tag/ciphertext of the retained past-epoch message.
+        let mut tampered = msg.ciphertext.clone();
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0x01;
+        assert_eq!(
+            process(&bob.state, &b3, &tampered).unwrap_err().code,
+            ErrorCode::BadInput
+        );
+
+        // Control: the untampered past-epoch message still decrypts cleanly.
+        let ok = process(&bob.state, &b3, &msg.ciphertext).unwrap();
+        match ok.event {
+            Event::Message { plaintext, .. } => assert_eq!(plaintext, b"from epoch two"),
+            Event::Commit { .. } => panic!("expected application message"),
+        }
     }
 }

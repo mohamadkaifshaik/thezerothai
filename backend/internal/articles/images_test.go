@@ -192,3 +192,18 @@ func TestSaveImageCoverCannotAlsoBeInline(t *testing.T) {
 		t.Fatal("a cover that is also an inline image was accepted")
 	}
 }
+
+func TestCheckNewImagesCrossUserReturnsNotFound(t *testing.T) {
+	s, r, _, ctx := setup()
+	s.flags = testFlags(true)
+	imgs := &fakeImages{usable: map[string]bool{imgA: true}}
+	s.images = imgs
+	r.rows[testID] = &record{ID: testID, AuthorID: "bob", Revision: 1, Body: body(imageBlock(imgA, "", ""))}
+	err := s.checkNewImages(ctx, "alice", testID, []string{imgA})
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("err = %v, want NotFound", err)
+	}
+	if len(imgs.calls) != 0 {
+		t.Fatalf("expected 0 image resolver calls, got %d", len(imgs.calls))
+	}
+}

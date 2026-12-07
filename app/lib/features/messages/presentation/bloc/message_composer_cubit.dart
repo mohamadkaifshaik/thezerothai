@@ -352,7 +352,21 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
       // Never the thrown object: an ArgumentError can carry what was typed.
       onUnexpectedError?.call(StateError('send'), stack);
       if (isClosed) {
-        _keepFailed(key, retried);
+        if (retried == null) {
+          _outbox.save(
+            _scope,
+            draft: state.draft.text.isEmpty ? text : state.draft.text,
+            rows: _replace(key, null),
+          );
+        } else {
+          _keepFailed(
+            key,
+            retried,
+            error: error is ArgumentError
+                ? const ValidationException('That message cannot be sent.')
+                : null,
+          );
+        }
         return;
       }
       emit(
@@ -373,21 +387,42 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     }
     if (isClosed) {
       // The screen is gone. Only a saved text must not come back as a draft.
-      if (outcome.kind == SendOutcomeKind.queued) {
-        _outbox
-          ..forgetKey(_scope, text)
-          ..save(
-            _scope,
-            draft: retried == null && state.draft.text == text
-                ? ''
-                : state.draft.text,
-            rows: [
-              for (final m in state.outgoing)
-                if (m.localId != key) m,
-            ],
-          );
-      } else {
-        _keepFailed(key, retried);
+      switch (outcome.kind) {
+        case SendOutcomeKind.queued:
+          _outbox
+            ..forgetKey(_scope, text)
+            ..save(
+              _scope,
+              draft: retried == null && state.draft.text == text
+                  ? ''
+                  : state.draft.text,
+              rows: _replace(key, null),
+            );
+        case SendOutcomeKind.refused:
+          final error = outcome.error;
+          if (error is CannotMessageException) {
+            _outbox
+              ..forgetKey(_scope, text)
+              ..removeRow(_scope, key);
+          } else if (retried == null) {
+            _outbox.save(
+              _scope,
+              draft: state.draft.text.isEmpty ? text : state.draft.text,
+              rows: _replace(key, null),
+            );
+          } else {
+            _keepFailed(key, retried, error: error);
+          }
+        case SendOutcomeKind.notEncrypted:
+          if (retried == null) {
+            _outbox.save(
+              _scope,
+              draft: state.draft.text.isEmpty ? text : state.draft.text,
+              rows: _replace(key, null),
+            );
+          } else {
+            _keepFailed(key, retried);
+          }
       }
       return;
     }
@@ -451,12 +486,18 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
 
   /// The screen is gone before a retried row's answer was used: the row waits
   /// in the outbox as "Not sent" again.
-  void _keepFailed(String key, OutgoingMessage? retried) {
+  void _keepFailed(
+    String key,
+    OutgoingMessage? retried, {
+    AppException? error,
+  }) {
     if (retried == null) return;
     _outbox.markFailed(
       _scope,
       key,
-      retried.error ?? const UnknownApiException('Something went wrong.'),
+      error ??
+          retried.error ??
+          const UnknownApiException('Something went wrong.'),
     );
   }
 

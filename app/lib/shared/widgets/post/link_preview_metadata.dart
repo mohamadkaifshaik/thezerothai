@@ -73,6 +73,7 @@ Future<LinkPreviewMetadata?> _readPreview(http.Client client, Uri uri) async {
     if (response.statusCode != 200 ||
         !(contentType.startsWith('text/html') ||
             contentType.startsWith('application/xhtml+xml'))) {
+      await response.stream.listen((_) {}).cancel();
       return null;
     }
 
@@ -81,13 +82,21 @@ Future<LinkPreviewMetadata?> _readPreview(http.Client client, Uri uri) async {
       bytes.addAll(chunk.take(_maxBytes - bytes.length));
       if (bytes.length >= _maxBytes) break;
     }
-    final encoding = RegExp(
+    final charset = RegExp(
       r'charset\s*=\s*([^;\s]+)',
       caseSensitive: false,
     ).firstMatch(contentType)?.group(1)?.replaceAll('"', '');
-    final markup = encoding == null || Encoding.getByName(encoding) == null
-        ? utf8.decode(bytes, allowMalformed: true)
-        : Encoding.getByName(encoding)!.decode(bytes);
+    final encoding = charset == null ? null : Encoding.getByName(charset);
+    String markup;
+    if (encoding == null || encoding == utf8) {
+      markup = utf8.decode(bytes, allowMalformed: true);
+    } else {
+      try {
+        markup = encoding.decode(bytes);
+      } on FormatException {
+        markup = utf8.decode(bytes, allowMalformed: true);
+      }
+    }
     final head = html.parse(markup).head;
     String read(String selector, int limit) {
       final element = head?.querySelector(selector);

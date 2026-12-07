@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 traffic=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
+# Freshness: a stale status (e.g. after a failed update-traffic) can still look valid.
+jq -e '(.metadata.generation != null) and (.metadata.generation == .status.observedGeneration) and ([.status.conditions[]? | select(.type == "Ready" and .status == "True")] | length == 1)' <<<"$traffic" >/dev/null \
+  || { echo "FAIL: Cloud Run service status is stale or not Ready" >&2; exit 1; }
 file="$RUNNER_TEMP/canary.json"
 candidate=$(jq -er --arg rev "$REVISION" '[.status.traffic[] | select(.tag=="candidate" and .revisionName==$rev) | .url] | select(length==1) | first' <<<"$traffic")
 [[ "$candidate" =~ ^https://[a-z0-9-]+[.]([a-z0-9-]+[.])*run[.]app$ ]]

@@ -7,6 +7,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -104,11 +105,35 @@ func opusDuration(audio []byte) time.Duration {
 }
 
 // GoogleCaptions uses Application Default Credentials. The service is only
-// attached to the route when VIDEO_CAPTIONS is enabled.
-type GoogleCaptions struct{}
+// attached to the route when VIDEO_CAPTIONS is enabled. The Speech API client
+// is built lazily on the first call and cached across requests.
+type GoogleCaptions struct {
+	newService func(ctx context.Context) (*speech.Service, error)
 
-func (GoogleCaptions) Recognize(ctx context.Context, audio []byte, language string, duration time.Duration) ([]*mediav1.VideoCaptionCue, error) {
-	client, err := speech.NewService(ctx)
+	mu  sync.Mutex
+	svc *speech.Service
+}
+
+func (g *GoogleCaptions) service(ctx context.Context) (*speech.Service, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.svc != nil {
+		return g.svc, nil
+	}
+	build := g.newService
+	if build == nil {
+		build = func(ctx context.Context) (*speech.Service, error) { return speech.NewService(ctx) }
+	}
+	svc, err := build(context.WithoutCancel(ctx))
+	if err != nil {
+		return nil, err
+	}
+	g.svc = svc
+	return svc, nil
+}
+
+func (g *GoogleCaptions) Recognize(ctx context.Context, audio []byte, language string, duration time.Duration) ([]*mediav1.VideoCaptionCue, error) {
+	client, err := g.service(ctx)
 	if err != nil {
 		return nil, err
 	}

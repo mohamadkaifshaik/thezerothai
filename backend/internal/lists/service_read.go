@@ -138,6 +138,113 @@ func (s *service) resolveList(ctx context.Context, viewer string, l List, wantSn
 	return a, nil
 }
 
+// loadLists loads lists by id through the instance cache first, fetching all cache misses in a single GetMany batch.
+func (s *service) loadLists(ctx context.Context, listIDs []string) (map[string]List, error) {
+	out := make(map[string]List, len(listIDs))
+	var misses []string
+	seen := make(map[string]struct{}, len(listIDs))
+	for _, id := range listIDs {
+		if !ids.ValidPostID(id) {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		if l, ok := s.cache.get(id); ok {
+			out[id] = l
+			continue
+		}
+		if s.cache.isMissing(id) {
+			continue
+		}
+		misses = append(misses, id)
+	}
+	if len(misses) == 0 {
+		return out, nil
+	}
+	fetched, err := s.d.Repo.GetMany(ctx, misses)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range misses {
+		if l, ok := fetched[id]; ok {
+			s.cache.put(l)
+			out[id] = l
+		} else {
+			s.cache.putMissing(id)
+		}
+	}
+	return out, nil
+}
+
+// resolvePublicBatch applies the non-owner visibility rules (identical to resolveList + dropping the viewer's own lists
+// and owners the viewer blocks) over a page of already-loaded lists with batched reads:
+// 1 viewer graph snapshot, 1 Directory.GetProfiles for all distinct candidate owners, and 1 graph snapshot per distinct
+// surviving owner.
+func (s *service) resolvePublicBatch(ctx context.Context, viewer string, rows []List) ([]View, error) {
+	cands := make([]List, 0, len(rows))
+	for _, l := range rows {
+		if l.OwnerID == viewer || hiddenFromOthers(l) {
+			continue
+		}
+		cands = append(cands, l)
+	}
+	if len(cands) == 0 {
+		return nil, nil
+	}
+	viewerSnap, err := s.social(ctx, viewer)
+	if err != nil {
+		return nil, err
+	}
+	afterViewer := cands[:0]
+	ownerSet := make(map[string]struct{}, len(cands))
+	ownerIDs := make([]string, 0, len(cands))
+	for _, l := range cands {
+		if viewerSnap.Blocked[l.OwnerID] || viewerSnap.BlockedBy[l.OwnerID] {
+			continue
+		}
+		afterViewer = append(afterViewer, l)
+		if _, seen := ownerSet[l.OwnerID]; !seen {
+			ownerSet[l.OwnerID] = struct{}{}
+			ownerIDs = append(ownerIDs, l.OwnerID)
+		}
+	}
+	if len(afterViewer) == 0 {
+		return nil, nil
+	}
+	profs, err := s.d.Directory.GetProfiles(ctx, ownerIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lists: load owner profiles: %w", err)
+	}
+	ownerSnaps := make(map[string]graph.Snapshot, len(ownerIDs))
+	views := make([]View, 0, len(afterViewer))
+	for _, l := range afterViewer {
+		op, ok := profs[l.OwnerID]
+		if !ok || op.Status != identity.AccountStatusActive {
+			continue
+		}
+		if hiddenByProtection(op, l.OwnerID, viewerSnap) {
+			continue
+		}
+		os, loaded := ownerSnaps[l.OwnerID]
+		if !loaded {
+			os, err = s.social(ctx, l.OwnerID)
+			if err != nil {
+				return nil, err
+			}
+			ownerSnaps[l.OwnerID] = os
+		}
+		if os.BlockedByOverflow || os.Blocked[viewer] {
+			continue
+		}
+		h := l.header()
+		h.MemberCount = countKept(l.MemberIDs, os.BlockedBy)
+		views = append(views, View{Header: h, Owner: op})
+	}
+	return views, nil
+}
+
 // hiddenByProtection is the protected-owner rule of D3 (M-2): the lists of a protected account are visible to that account and
 // to the viewers who follow it, as ListFollowing is. The owner's profile and the viewer's graph are both held already, so
 // the rule needs no further lookup. A pending follow request is not following. The answer comes from the profile's isPrivate, not from

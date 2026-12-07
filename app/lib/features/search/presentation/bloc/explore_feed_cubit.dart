@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../data/search_repository.dart';
 import '../../domain/explore_feed.dart';
 import '../../domain/explore_media.dart';
@@ -23,15 +24,26 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
   ExploreFeedCubit({
     required ExploreFeedRepository repository,
     this.pageSize = kExploreFeedPageSize,
+    Stream<RelationshipChange>? relationshipChanges,
   }) : _repository = repository,
        super(
          const ExploreFeedState(),
          maxCalls: kExploreFeedMaxCallsPerRound,
          wantedPerMore: kExploreFeedWantedPerMore,
-       );
+       ) {
+    _relationshipSub = relationshipChanges?.listen((change) {
+      if (isClosed) return;
+      final hide = change.relationship.blocking || change.relationship.muting;
+      final changed = hide
+          ? _hiddenAuthors.add(change.userId)
+          : _hiddenAuthors.remove(change.userId);
+      if (changed) reemit();
+    });
+  }
 
   final ExploreFeedRepository _repository;
   final int pageSize;
+  StreamSubscription<RelationshipChange>? _relationshipSub;
 
   /// The feed each post came from. Within one run of pages the first feed
   /// that supplied a post keeps it; page one (a start, a refresh, a restart)
@@ -42,6 +54,9 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
 
   /// "Not interested" posts: hidden for this cubit's lifetime.
   final Set<String> _hidden = {};
+
+  /// Authors blocked or muted during this cubit's lifetime.
+  final Set<String> _hiddenAuthors = {};
 
   @override
   Future<SearchPostsPage> fetchPage(String? token) async {
@@ -84,6 +99,14 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
     final entries = <ExploreFeedEntry>[];
     for (final page in pages) {
       for (final view in page) {
+        final embeddedAuthor = view.post.hasEmbedded()
+            ? view.post.embedded.author.userId
+            : '';
+        if (_hiddenAuthors.contains(view.post.author.userId) ||
+            (embeddedAuthor.isNotEmpty &&
+                _hiddenAuthors.contains(embeddedAuthor))) {
+          continue;
+        }
         final tile = exploreMediaTileOf(view);
         final source = tile == null ? null : _sources[tile.postId];
         if (tile == null ||
@@ -96,6 +119,12 @@ class ExploreFeedCubit extends PagedTrendingCubit<ExploreFeedState> {
       }
     }
     return entries;
+  }
+
+  @override
+  Future<void> close() async {
+    await _relationshipSub?.cancel();
+    return super.close();
   }
 
   @override

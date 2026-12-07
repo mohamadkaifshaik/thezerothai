@@ -654,7 +654,7 @@ module "monitoring" {
   enable_ops_alerts = false
 
   # E2EE: dev is where the messages (mlsKey, createdAt) index lands first, so the fallback alert runs here too (5a ledger).
-  enable_epoch_order_fallback_alert = true # cost-approved: <owner, date>
+  enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)
 
   depends_on = [module.cloud_run_api]
 }

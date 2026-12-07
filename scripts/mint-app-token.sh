@@ -29,8 +29,8 @@ payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((now - 60))" "$((now + 540)
 signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$APP_KEY" | b64url)
 jwt="$header.$payload.$signature"
 
-response=$(curl -sS -w '\n%{http_code}' -X POST \
-	-H "Authorization: Bearer $jwt" \
+response=$(printf 'Authorization: Bearer %s\n' "$jwt" | curl -sS -w '\n%{http_code}' -X POST \
+	-H @- \
 	-H "Accept: application/vnd.github+json" \
 	-H "X-GitHub-Api-Version: 2022-11-28" \
 	"$API_URL/app/installations/$INSTALLATION_ID/access_tokens")

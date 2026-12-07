@@ -56,6 +56,14 @@ resource "google_secret_manager_secret" "generated" {
   labels = var.labels
 }
 
+// NOTE (M17): `secret_data` persists the generated key in Terraform state.
+// Cross-environment exposure is mitigated by scoping each env's `tf-plan` SA to
+// its own `thezerothai/<env>/` prefix in the state bucket (see modules/iam).
+// Migrating to `ephemeral "random_password"` + `secret_data_wo` /
+// `secret_data_wo_version` (supported by hashicorp/google >= 6.24 and
+// hashicorp/random >= 3.7; requires raising required_version to >= 1.11.0)
+// forces replacement of this resource and rotates the live key, so perform it
+// only as a planned key rotation with state removal of `random_password.generated`.
 resource "google_secret_manager_secret_version" "generated" {
   for_each = var.generated_secret_ids
 

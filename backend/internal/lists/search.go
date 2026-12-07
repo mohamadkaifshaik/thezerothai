@@ -108,27 +108,18 @@ func (s *service) SearchLists(ctx context.Context, viewer, prefix string, pageSi
 		return SearchListsPage{}, mapErr(ctx, "search", viewer, "", err)
 	}
 	var page SearchListsPage
-	var visible []string
-	for _, l := range rows {
-		if l.IsPrivate { // the query excludes them; a fake or a race must never leak one
-			continue
-		}
-		a, err := s.resolveList(ctx, viewer, l, true)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return SearchListsPage{}, mapErr(ctx, "search", viewer, l.ID, err)
-		}
-		if a.isOwner || a.viewerSnap.Blocked[a.list.OwnerID] {
-			continue
-		}
-		page.Views = append(page.Views, a.view())
-		visible = append(visible, l.ID)
+	views, err := s.resolvePublicBatch(ctx, viewer, rows)
+	if err != nil {
+		return SearchListsPage{}, mapErr(ctx, "search", viewer, "", err)
 	}
+	page.Views = views
 	logger.SetRequestField(ctx, fieldSearchRows, len(page.Views))
 	logger.SetRequestField(ctx, fieldSearchDropped, len(rows)-len(page.Views))
-	if len(visible) > 0 {
+	if len(views) > 0 {
+		visible := make([]string, len(views))
+		for i, v := range views {
+			visible[i] = v.Header.ID
+		}
 		followed, err := s.FollowedAmong(ctx, viewer, visible)
 		if err != nil {
 			return SearchListsPage{}, mapErr(ctx, "search", viewer, "", err)

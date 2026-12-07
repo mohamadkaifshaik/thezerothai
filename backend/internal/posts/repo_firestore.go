@@ -534,7 +534,7 @@ func (r *FirestoreRepo) ByLatestFeed(ctx context.Context, w Window, limit int) (
 }
 
 // createdAfterFields is the projection of CreatedAfter (and of Recent: the same fields).
-var createdAfterFields = []string{"hashtags", "authorId", "moderation", "createdAt", "kind"}
+var createdAfterFields = []string{"hashtags", "authorId", "moderation", "createdAt", "kind", "communityHidden", "isReply"}
 
 // Recent returns the newest posts, newest first (createdAt DESC, __name__ DESC), projected like CreatedAfter. It runs on
 // the automatic single-field index of createdAt, with no composite index and no filter in the query.

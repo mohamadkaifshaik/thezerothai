@@ -248,10 +248,16 @@ class PostMedia extends StatelessWidget {
         )) {
       return _RefreshPostMedia(
         key: ValueKey(id),
+        initial: media,
         load: () async =>
             (await context.read<PostsRepository>().getPost(id)).post.media,
-        placeholder: _buildMedia(context, media, reserveOnly: true),
-        render: (refs) => _buildMedia(context, refs),
+        render: (refs, {VoidCallback? onExpiredError, VoidCallback? onRetry}) =>
+            _buildMedia(
+              context,
+              refs,
+              onExpiredError: onExpiredError,
+              onRetry: onRetry,
+            ),
       );
     }
     return _buildMedia(context, media);
@@ -260,7 +266,8 @@ class PostMedia extends StatelessWidget {
   Widget _buildMedia(
     BuildContext context,
     List<common.MediaRef> refs, {
-    bool reserveOnly = false,
+    VoidCallback? onExpiredError,
+    VoidCallback? onRetry,
   }) {
     final items = refs.take(kMaxPostImages).toList();
     if (items.isEmpty) return const SizedBox.shrink();
@@ -283,18 +290,17 @@ class PostMedia extends StatelessWidget {
         final column = constraints.maxWidth - insetStart - insetEnd;
         final reduceMotion = MediaQuery.disableAnimationsOf(context);
         Widget tile(int index, Size size, double radius) {
-          final rawChild = reserveOnly
-              ? ColoredBox(color: colors.surfaceContainerHigh)
-              : _MediaTile(
-                  media: items[index],
-                  useFullImage: useFullImage,
-                  onOpen: open(index),
-                  communityReferenceStyle: communityReferenceStyle,
-                );
+          final rawChild = _MediaTile(
+            media: items[index],
+            useFullImage: useFullImage,
+            onOpen: open(index),
+            communityReferenceStyle: communityReferenceStyle,
+            onExpiredError: onExpiredError,
+            onRetry: onRetry,
+          );
           final id = postId;
           final child =
               enableHero &&
-                  !reserveOnly &&
                   !reduceMotion &&
                   id != null &&
                   id.isNotEmpty &&
@@ -350,11 +356,6 @@ class PostMedia extends StatelessWidget {
         }
         if (communityReferenceStyle) {
           final size = Size(column, math.min(400, column * 400 / 358));
-          if (reserveOnly) {
-            return Column(
-              children: [tile(0, size, 14), const SizedBox(height: 18)],
-            );
-          }
           return _CommunityGallery(
             height: size.height,
             count: items.length,
@@ -385,9 +386,7 @@ class PostMedia extends StatelessWidget {
           showIndicator: showPageIndicator,
           insetStart: insetStart,
           insetEnd: insetEnd,
-          onOpen: reserveOnly || onOpenImage == null
-              ? null
-              : (i) => open(i)?.call(),
+          onOpen: onOpenImage == null ? null : (i) => open(i)?.call(),
           tile: (index, size) =>
               tile(index, size, referenceTiles ? 14 : AppRadius.postMediaTile),
         );
@@ -416,52 +415,75 @@ bool _needsFreshLink(String raw) {
 class _RefreshPostMedia extends StatefulWidget {
   const _RefreshPostMedia({
     super.key,
+    required this.initial,
     required this.load,
-    required this.placeholder,
     required this.render,
   });
-  final Widget placeholder;
+
+  final List<common.MediaRef> initial;
   final Future<List<common.MediaRef>> Function() load;
-  final Widget Function(List<common.MediaRef>) render;
+  final Widget Function(
+    List<common.MediaRef> refs, {
+    VoidCallback? onExpiredError,
+    VoidCallback? onRetry,
+  })
+  render;
 
   @override
   State<_RefreshPostMedia> createState() => _RefreshPostMediaState();
 }
 
 class _RefreshPostMediaState extends State<_RefreshPostMedia> {
-  late Future<List<common.MediaRef>> request;
-  @override
-  void initState() {
-    super.initState();
-    request = widget.load();
+  List<common.MediaRef>? _refreshed;
+  bool _loading = false;
+  bool _scheduled = false;
+  bool _failed = false;
+
+  void _scheduleRefresh() {
+    if (_loading || _scheduled || _failed || _refreshed != null) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (mounted && !_loading && !_failed && _refreshed == null) {
+        _startLoad();
+      }
+    });
+  }
+
+  void _startLoad() {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    widget.load().then(
+      (refs) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _refreshed = refs;
+        });
+      },
+      onError: (Object _) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      },
+    );
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<common.MediaRef>>(
-    future: request,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            widget.placeholder,
-            TextButton(
-              onPressed: () {
-                final next = widget.load();
-                setState(() {
-                  request = next;
-                });
-              },
-              child: const Text('Reload media'),
-            ),
-          ],
-        );
-      }
-      return snapshot.hasData
-          ? widget.render(snapshot.requireData)
-          : widget.placeholder;
-    },
-  );
+  Widget build(BuildContext context) {
+    final refreshed = _refreshed;
+    if (refreshed != null) return widget.render(refreshed);
+    return widget.render(
+      widget.initial,
+      onExpiredError: _failed ? null : _scheduleRefresh,
+      onRetry: _failed ? _startLoad : null,
+    );
+  }
 }
 
 /// Several images: tiles of one height in a lazy horizontal list spanning the
@@ -755,6 +777,8 @@ class _MediaTile extends StatelessWidget {
     required this.useFullImage,
     this.onOpen,
     this.communityReferenceStyle = false,
+    this.onExpiredError,
+    this.onRetry,
   });
 
   final common.MediaRef media;
@@ -762,6 +786,8 @@ class _MediaTile extends StatelessWidget {
 
   final VoidCallback? onOpen;
   final bool communityReferenceStyle;
+  final VoidCallback? onExpiredError;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -780,13 +806,23 @@ class _MediaTile extends StatelessWidget {
                       ? AppPalette.mediaPosterFallback
                       : colors.surfaceContainerHigh,
                 )
-              : _networkImage(media.thumbUrl, colors, media: media),
+              : _networkImage(
+                  media.thumbUrl,
+                  colors,
+                  media: media,
+                  onExpiredError: onExpiredError,
+                  onRetry: onRetry,
+                ),
         ),
         media.altText,
       );
     }
     if (media.contentType == kGifContentType) {
-      return _GifTile(media: media);
+      return _GifTile(
+        media: media,
+        onExpiredError: onExpiredError,
+        onRetry: onRetry,
+      );
     }
     final colors = Theme.of(context).colorScheme;
     // Lists use the thumbnail and load `url` only when it is too small for
@@ -799,11 +835,22 @@ class _MediaTile extends StatelessWidget {
       final url = media.url.isNotEmpty ? media.url : media.thumbUrl;
       picture = url.isEmpty
           ? placeholder
-          : _networkImage(url, colors, media: media);
+          : _networkImage(
+              url,
+              colors,
+              media: media,
+              onExpiredError: onExpiredError,
+              onRetry: onRetry,
+            );
     } else if (media.thumbUrl.isEmpty) {
       picture = placeholder;
     } else {
-      picture = _feedImage(media, colors);
+      picture = _feedImage(
+        media,
+        colors,
+        onExpiredError: onExpiredError,
+        onRetry: onRetry,
+      );
     }
     // Its own node: inside a PageView the image and its ALT chip would merge
     // into one, and a screen reader would lose the description.
@@ -873,7 +920,12 @@ double _aspectOf(common.MediaRef media) {
 /// The feed picture: the thumbnail, or the full file when the thumbnail has
 /// too few pixels for the frame ([PostMedia.thumbSuffices]), the thumbnail
 /// showing while it loads.
-Widget _feedImage(common.MediaRef media, ColorScheme colors) {
+Widget _feedImage(
+  common.MediaRef media,
+  ColorScheme colors, {
+  VoidCallback? onExpiredError,
+  VoidCallback? onRetry,
+}) {
   return LayoutBuilder(
     builder: (context, constraints) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -892,17 +944,43 @@ Widget _feedImage(common.MediaRef media, ColorScheme colors) {
           media.url.isNotEmpty &&
           !PostMedia.thumbSuffices(media, needed);
       if (!useFull) {
-        return _cached(media.thumbUrl, colors, needed);
+        return _cached(
+          media.thumbUrl,
+          colors,
+          needed,
+          onExpiredError: onExpiredError,
+          onRetry: onRetry,
+        );
       }
       // A row of narrow originals is already small. Fetching a second image
       // per strip competes with the pictures the feed is trying to display.
-      final thumbnail = _cached(media.thumbUrl, colors, needed);
+      final thumbnail = _cached(
+        media.thumbUrl,
+        colors,
+        needed,
+        onExpiredError: onExpiredError,
+        onRetry: onRetry,
+      );
       if (constraints.maxWidth < AppSpacing.minTapTarget &&
           unusualShapeOf(width: media.width, height: media.height) ==
               UnusualShape.narrow) {
-        return _cached(media.url, colors, needed, fallback: thumbnail);
+        return _cached(
+          media.url,
+          colors,
+          needed,
+          fallback: thumbnail,
+          onExpiredError: onExpiredError,
+          onRetry: onRetry,
+        );
       }
-      return _cached(media.url, colors, needed, placeholder: thumbnail);
+      return _cached(
+        media.url,
+        colors,
+        needed,
+        placeholder: thumbnail,
+        onExpiredError: onExpiredError,
+        onRetry: onRetry,
+      );
     },
   );
 }
@@ -915,6 +993,8 @@ Widget _cached(
   int width, {
   Widget? placeholder,
   Widget? fallback,
+  VoidCallback? onExpiredError,
+  VoidCallback? onRetry,
 }) {
   final blank = ColoredBox(color: colors.surfaceContainerHigh);
   return ColoredBox(
@@ -930,15 +1010,31 @@ Widget _cached(
       height: double.infinity,
       memCacheWidth: width > 0 ? width : null,
       placeholder: (_, _) => placeholder ?? blank,
-      errorWidget: (_, _, _) =>
-          fallback ??
-          ColoredBox(
+      errorWidget: (_, _, _) {
+        if (onExpiredError != null && _needsFreshLink(url)) {
+          onExpiredError();
+          return placeholder ?? blank;
+        }
+        if (fallback != null) return fallback;
+        if (onRetry != null && _needsFreshLink(url)) {
+          return ColoredBox(
             color: colors.surfaceContainerHigh,
-            child: Icon(
-              Icons.broken_image_outlined,
-              color: colors.onSurfaceVariant,
+            child: Center(
+              child: TextButton(
+                onPressed: onRetry,
+                child: const Text('Reload media'),
+              ),
             ),
+          );
+        }
+        return ColoredBox(
+          color: colors.surfaceContainerHigh,
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: colors.onSurfaceVariant,
           ),
+        );
+      },
     ),
   );
 }
@@ -950,6 +1046,8 @@ Widget _networkImage(
   ColorScheme colors, {
   required common.MediaRef media,
   Widget? placeholder,
+  VoidCallback? onExpiredError,
+  VoidCallback? onRetry,
 }) {
   return LayoutBuilder(
     builder: (context, constraints) {
@@ -960,7 +1058,14 @@ Widget _networkImage(
         _aspectOf(media),
         MediaQuery.devicePixelRatioOf(context),
       );
-      return _cached(url, colors, px, placeholder: placeholder);
+      return _cached(
+        url,
+        colors,
+        px,
+        placeholder: placeholder,
+        onExpiredError: onExpiredError,
+        onRetry: onRetry,
+      );
     },
   );
 }
@@ -971,9 +1076,15 @@ Widget _networkImage(
 /// has left the screen). The whole tile is the target (far over 48dp); the
 /// ALT chip stays a separate control.
 class _GifTile extends StatefulWidget {
-  const _GifTile({required this.media});
+  const _GifTile({
+    required this.media,
+    this.onExpiredError,
+    this.onRetry,
+  });
 
   final common.MediaRef media;
+  final VoidCallback? onExpiredError;
+  final VoidCallback? onRetry;
 
   @override
   State<_GifTile> createState() => _GifTileState();
@@ -1036,7 +1147,13 @@ class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
     final blank = ColoredBox(color: colors.surfaceContainerHigh);
     final still = media.thumbUrl.isEmpty
         ? blank
-        : _networkImage(media.thumbUrl, colors, media: media);
+        : _networkImage(
+            media.thumbUrl,
+            colors,
+            media: media,
+            onExpiredError: widget.onExpiredError,
+            onRetry: widget.onRetry,
+          );
     final alt = media.altText;
     final canPlay = media.url.isNotEmpty;
     final label = [
@@ -1065,6 +1182,8 @@ class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
                     colors,
                     media: media,
                     placeholder: still,
+                    onExpiredError: widget.onExpiredError,
+                    onRetry: widget.onRetry,
                   )
                 : still,
             if (!_playing && canPlay)

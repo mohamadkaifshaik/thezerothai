@@ -575,6 +575,23 @@ func (f *fakeRepo) Get(_ context.Context, id string) (List, error) {
 	return l, nil
 }
 
+func (f *fakeRepo) GetMany(_ context.Context, ids []string) (map[string]List, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+	out := make(map[string]List, len(ids))
+	for _, id := range ids {
+		f.gets = append(f.gets, id)
+		if l, ok := f.docs[id]; ok {
+			l.MemberIDs = append([]string(nil), l.MemberIDs...)
+			out[id] = l
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) ListByOwner(_ context.Context, owner, after string, limit int) ([]List, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

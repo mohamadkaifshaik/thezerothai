@@ -199,20 +199,29 @@ func (s *service) ListFollowedLists(ctx context.Context, viewer string, pageSize
 		return FollowedListsPage{}, mapErr(ctx, "followed", viewer, "", err)
 	}
 	var page FollowedListsPage
-	for _, r := range rows {
-		a, err := s.resolve(ctx, viewer, r.ListID, true)
-		if errors.Is(err, ErrNotFound) {
-			continue
+	if len(rows) > 0 {
+		listIDs := make([]string, len(rows))
+		for i, r := range rows {
+			listIDs[i] = r.ListID
 		}
+		byID, err := s.loadLists(ctx, listIDs)
 		if err != nil {
-			return FollowedListsPage{}, mapErr(ctx, "followed", viewer, r.ListID, err)
+			return FollowedListsPage{}, mapErr(ctx, "followed", viewer, "", err)
 		}
-		if a.isOwner || a.viewerSnap.Blocked[a.list.OwnerID] {
-			continue
+		ordered := make([]List, 0, len(byID))
+		for _, r := range rows {
+			if l, ok := byID[r.ListID]; ok {
+				ordered = append(ordered, l)
+			}
 		}
-		v := a.view()
-		v.FollowedByViewer = true
-		page.Views = append(page.Views, v)
+		views, err := s.resolvePublicBatch(ctx, viewer, ordered)
+		if err != nil {
+			return FollowedListsPage{}, mapErr(ctx, "followed", viewer, "", err)
+		}
+		for i := range views {
+			views[i].FollowedByViewer = true
+		}
+		page.Views = views
 	}
 	if len(rows) == limit {
 		last := rows[len(rows)-1]
@@ -239,22 +248,16 @@ func (s *service) DiscoverLists(ctx context.Context, viewer string, pageSize int
 		return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)
 	}
 	var page DiscoverListsPage
-	var visible []string
-	for _, l := range rows {
-		a, err := s.resolve(ctx, viewer, l.ID, true)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, l.ID, err)
-		}
-		if a.isOwner || a.viewerSnap.Blocked[a.list.OwnerID] {
-			continue
-		}
-		page.Views = append(page.Views, a.view())
-		visible = append(visible, l.ID)
+	views, err := s.resolvePublicBatch(ctx, viewer, rows)
+	if err != nil {
+		return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)
 	}
-	if len(visible) > 0 {
+	page.Views = views
+	if len(views) > 0 {
+		visible := make([]string, len(views))
+		for i, v := range views {
+			visible[i] = v.Header.ID
+		}
 		followed, err := s.FollowedAmong(ctx, viewer, visible)
 		if err != nil {
 			return DiscoverListsPage{}, mapErr(ctx, "discover", viewer, "", err)

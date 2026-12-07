@@ -172,7 +172,8 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     final before = oldWidget.entry.tile.media;
     final now = widget.entry.tile.media;
     if (_clipOf(before.url) == _clipOf(now.url) &&
-        before.videoLabels == now.videoLabels) {
+        before.videoLabels == now.videoLabels &&
+        oldWidget.entry.tile.kind == widget.entry.tile.kind) {
       // Only the signature changed: the player keeps the clip it has.
       return;
     }

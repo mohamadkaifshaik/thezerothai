@@ -214,6 +214,8 @@ type Repo interface {
 	// Get reads lists/{id} outside any transaction: ErrNotFound when it does not exist. It does
 	// not decide who may see the list; the service applies the list visibility rules.
 	Get(ctx context.Context, id string) (List, error)
+	// GetMany reads lists/{id} for every id in one batched GetAll. Missing ids are absent from the returned map.
+	GetMany(ctx context.Context, ids []string) (map[string]List, error)
 	// ListByOwner reads ownerId == owner ordered by list id, after the id `after` ("" = from the start), at most limit docs
 	// (reads = docs returned, minimum 1). Private and hidden lists are returned; filtering is the service's.
 	ListByOwner(ctx context.Context, owner, after string, limit int) ([]List, error)

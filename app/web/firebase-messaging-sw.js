@@ -46,9 +46,16 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clients) => {
+      .then(async (clients) => {
         for (const client of clients) {
           if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+            if (path !== '/' && client.url !== targetUrl && 'navigate' in client) {
+              try {
+                await client.navigate(targetUrl);
+              } catch (_) {
+                // Fall back to focusing the existing tab if navigate is rejected.
+              }
+            }
             return client.focus();
           }
         }

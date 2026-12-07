@@ -186,6 +186,8 @@ func (r *FirestoreBindings) stageWebhook(ctx context.Context, e InboxEvent, cust
 			// until reactivation); its own next reconcile restores the tick.
 			uid = candidate
 			updates = append(updates, firestore.Update{Path: "webhookPending", Value: true})
+		} else {
+			updates = append(updates, firestore.Update{Path: "webhookPending", Value: false})
 		}
 		return tx.Update(ref, updates)
 	})
@@ -211,6 +213,13 @@ func (p *WebhookProcessor) process(ctx context.Context, uid string) error {
 	if !before.Pending {
 		return nil
 	}
+	userSnap, err := p.store.client.Collection("users").Doc(uid).Get(ctx)
+	if status.Code(err) == codes.NotFound || (err == nil && !accountActive(userSnap)) {
+		return p.clearInactivePending(ctx, ref, uid, before.Version)
+	}
+	if err != nil {
+		return ErrUnavailable
+	}
 	if _, err = p.reconciler.Refresh(ctx, uid); err != nil {
 		return err
 	}
@@ -228,6 +237,43 @@ func (p *WebhookProcessor) process(ctx context.Context, uid string) error {
 			return ErrUnavailable
 		}
 		if current.Version != before.Version {
+			return ErrUnavailable
+		}
+		return tx.Update(ref, []firestore.Update{{Path: "webhookPending", Value: false}})
+	})
+	if err != nil {
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// clearInactivePending clears webhookPending for a missing or non-ACTIVE account so
+// the recovery sweep does not wedge on it permanently; reactivation reconciles on demand.
+func (p *WebhookProcessor) clearInactivePending(ctx context.Context, ref *firestore.DocumentRef, uid string, version int64) error {
+	err := p.store.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		u, err := tx.Get(p.store.client.Collection("users").Doc(uid))
+		if err != nil && status.Code(err) != codes.NotFound {
+			return err
+		}
+		if err == nil && accountActive(u) {
+			// Account became ACTIVE concurrently; let the next sweep or request reconcile it.
+			return ErrUnavailable
+		}
+		snap, err := tx.Get(ref)
+		if status.Code(err) == codes.NotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var current webhookDocument
+		if snap.DataTo(&current) != nil {
+			return ErrUnavailable
+		}
+		if !current.Pending {
+			return nil
+		}
+		if current.Version != version {
 			return ErrUnavailable
 		}
 		return tx.Update(ref, []firestore.Update{{Path: "webhookPending", Value: false}})
@@ -261,10 +307,11 @@ func (p *WebhookProcessor) Refresh(ctx context.Context) error {
 		p.recoveryCursor = ""
 		return nil
 	}
-	var failed bool
+	var failed, brokeEarly bool
 	for _, doc := range docs {
 		if !recoveryTimeAvailable(ctx) {
 			failed = true
+			brokeEarly = true
 			break
 		}
 		// Advance even on failure so a poison item cannot starve later work.
@@ -273,7 +320,7 @@ func (p *WebhookProcessor) Refresh(ctx context.Context) error {
 			failed = true
 		}
 	}
-	if ctx.Err() == nil && len(docs) < 50 {
+	if !brokeEarly && ctx.Err() == nil && len(docs) < 50 {
 		p.recoveryCursor = ""
 	}
 	if failed {

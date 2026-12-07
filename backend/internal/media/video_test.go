@@ -181,3 +181,30 @@ func TestWarmVideoDecoderIsShared(t *testing.T) {
 		t.Fatal("screening must reuse the warmed decoder")
 	}
 }
+
+func TestLibraryRefPreservesVideoLabels(t *testing.T) {
+	lib := NewLibrary(nil, "https://cdn.example")
+	ref := lib.ref(&Doc{
+		ID:          "1000000000000000001",
+		PublicPath:  "p.mp4",
+		ThumbPath:   "t.jpg",
+		ContentType: ContentTypeMP4,
+		VideoLabels: 2 | 8,
+	})
+	if ref.VideoLabels != 2|8 {
+		t.Fatalf("VideoLabels = %d, want %d", ref.VideoLabels, 2|8)
+	}
+}
+
+func TestLimitedBufferEnforcesCap(t *testing.T) {
+	b := &limitedBuffer{limit: 8}
+	if _, err := b.Write([]byte("12345678")); err != nil {
+		t.Fatalf("exact limit write failed: %v", err)
+	}
+	if b.exceeded {
+		t.Fatal("exceeded should be false at exact limit")
+	}
+	if _, err := b.Write([]byte("9")); err == nil || !b.exceeded {
+		t.Fatalf("over-limit write: err=%v exceeded=%v, want error and exceeded=true", err, b.exceeded)
+	}
+}

@@ -233,8 +233,8 @@ func TestFeatureRegistry_IncludesE2EEDM(t *testing.T) {
 // TestFeatureRegistry_E2EECoupling (P6 §1.3, as ruled in the 6-1 security review): the effective e2ee_dm is e2ee_dm &&
 // messaging and the effective e2ee_required is e2ee_required && messaging, NOT gated by e2ee_dm, for Enabled and GetMe's
 // EnabledFeatures alike: a user with required effective and e2ee_dm off (the fail-closed state) gets e2ee_required in
-// GetMe without e2ee_dm. GloballyOff (the kill switch K1 and RemoveKeyDevice read) keeps reading the raw flag.
-// e2ee_required is unset (off) by default.
+// GetMe without e2ee_dm. GloballyOff also reflects Off ancestors (e.g. messaging off makes e2ee_dm and e2ee_required
+// globally off). e2ee_required is unset (off) by default.
 func TestFeatureRegistry_E2EECoupling(t *testing.T) {
 	const in, out = "uid-a", "uid-z"
 	type want struct{ dm, required bool }
@@ -245,7 +245,7 @@ func TestFeatureRegistry_E2EECoupling(t *testing.T) {
 		dmGloballyOff, reqGloballyOff bool
 	}{
 		{"all unset", "", "", "", want{}, want{}, true, true},
-		{"e2ee_dm on, messaging off", "off", "on", "", want{}, want{}, false, true},
+		{"e2ee_dm on, messaging off", "off", "on", "", want{}, want{}, true, true},
 		{"e2ee_dm on, messaging allowlist", "allowlist", "on", "", want{dm: true}, want{}, false, true},
 		{"e2ee_dm and messaging on", "on", "on", "", want{dm: true}, want{dm: true}, false, true},
 		// Fail closed: required stays effective with e2ee_dm off (nothing can be exchanged; the client sees it in GetMe).
@@ -254,7 +254,7 @@ func TestFeatureRegistry_E2EECoupling(t *testing.T) {
 		{"required on, e2ee_dm allowlist", "on", "allowlist", "on", want{dm: true, required: true}, want{required: true}, false, false},
 		{"required on, e2ee_dm off, messaging allowlist", "allowlist", "off", "on", want{required: true}, want{}, true, false},
 		// Messaging off: required is not effective (messaging refuses first anyway).
-		{"required on, messaging off", "off", "on", "on", want{}, want{}, false, false},
+		{"required on, messaging off", "off", "on", "on", want{}, want{}, true, true},
 		{"required on, messaging allowlist", "allowlist", "on", "on", want{dm: true, required: true}, want{}, false, false},
 		{"required allowlist, all else on", "on", "on", "allowlist", want{dm: true, required: true}, want{dm: true}, false, false},
 		{"everything on", "on", "on", "on", want{dm: true, required: true}, want{dm: true, required: true}, false, false},
@@ -293,10 +293,10 @@ func TestFeatureRegistry_E2EECoupling(t *testing.T) {
 				}
 			}
 			if got := reg.GloballyOff(keys.FlagName); got != tc.dmGloballyOff {
-				t.Errorf("GloballyOff(e2ee_dm) = %v, want %v (the raw flag)", got, tc.dmGloballyOff)
+				t.Errorf("GloballyOff(e2ee_dm) = %v, want %v", got, tc.dmGloballyOff)
 			}
 			if got := reg.GloballyOff(messaging.E2EERequiredFlag); got != tc.reqGloballyOff {
-				t.Errorf("GloballyOff(e2ee_required) = %v, want %v (the raw flag)", got, tc.reqGloballyOff)
+				t.Errorf("GloballyOff(e2ee_required) = %v, want %v", got, tc.reqGloballyOff)
 			}
 		})
 	}
@@ -463,8 +463,8 @@ func TestCouplingLevel(t *testing.T) {
 // TestFeatureRegistry_E2EEClaim (P6 §4.1 items 1 and 5, §4.7, §7.2 c; 6-6 security L1): the registry built from config
 // knows `claim_live` under messaging.E2EEClaimFlag, defaults off, and its effective value is claim_live && effective
 // e2ee_required (which is e2ee_required && messaging) && device_sign_out, for Enabled and GetMe's EnabledFeatures alike:
-// switching E2EE_REQUIRED, MESSAGING or DEVICE_SIGN_OUT off withdraws the headline. GloballyOff keeps reading the raw
-// flag, for claim_live and for device_sign_out (the session cut's kill switch is not changed by the coupling).
+// switching E2EE_REQUIRED, MESSAGING or DEVICE_SIGN_OUT off withdraws the headline. GloballyOff reflects Off ancestors
+// for claim_live, while device_sign_out (which has no ancestors) is unchanged by the coupling.
 func TestFeatureRegistry_E2EEClaim(t *testing.T) {
 	const in, out = "uid-a", "uid-z"
 	for _, tc := range []struct {
@@ -475,13 +475,13 @@ func TestFeatureRegistry_E2EEClaim(t *testing.T) {
 	}{
 		{"all unset", "", "", "", "", false, false, true},
 		{"claim unset, required and sign-out on", "on", "on", "on", "", false, false, true},
-		{"claim on, required off", "on", "off", "on", "on", false, false, false},
-		{"claim on, required unset", "on", "", "on", "on", false, false, false},
-		{"claim on, required on, messaging off", "off", "on", "on", "on", false, false, false},
+		{"claim on, required off", "on", "off", "on", "on", false, false, true},
+		{"claim on, required unset", "on", "", "on", "on", false, false, true},
+		{"claim on, required on, messaging off", "off", "on", "on", "on", false, false, true},
 		{"claim on, required allowlist", "on", "allowlist", "on", "on", true, false, false},
 		{"claim on, messaging allowlist", "allowlist", "on", "on", "on", true, false, false},
-		{"claim on, sign-out off", "on", "on", "off", "on", false, false, false},
-		{"claim on, sign-out unset", "on", "on", "", "on", false, false, false},
+		{"claim on, sign-out off", "on", "on", "off", "on", false, false, true},
+		{"claim on, sign-out unset", "on", "on", "", "on", false, false, true},
 		{"claim on, sign-out allowlist", "on", "on", "allowlist", "on", true, false, false},
 		{"claim allowlist, all else on", "on", "on", "on", "allowlist", true, false, false},
 		{"claim off, all else on", "on", "on", "on", "off", false, false, true},
@@ -515,7 +515,7 @@ func TestFeatureRegistry_E2EEClaim(t *testing.T) {
 				}
 			}
 			if got := reg.GloballyOff(messaging.E2EEClaimFlag); got != tc.claimGloballyOff {
-				t.Errorf("GloballyOff(claim_live) = %v, want %v (the raw flag)", got, tc.claimGloballyOff)
+				t.Errorf("GloballyOff(claim_live) = %v, want %v", got, tc.claimGloballyOff)
 			}
 			if got, want := reg.GloballyOff(keys.DeviceSignOutFlag), tc.signOut == "" || tc.signOut == "off"; got != want {
 				t.Errorf("GloballyOff(device_sign_out) = %v, want %v (unchanged by the coupling)", got, want)

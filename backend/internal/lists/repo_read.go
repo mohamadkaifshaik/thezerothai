@@ -39,6 +39,41 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (List, error) {
 	return d.list(snap.Ref.ID), nil
 }
 
+// GetMany implements Repo: one batched GetAll of lists/{id} for all ids. Missing docs are omitted.
+func (r *FirestoreRepo) GetMany(ctx context.Context, ids []string) (map[string]List, error) {
+	if err := r.readable(); err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return map[string]List{}, nil
+	}
+	refs := make([]*firestore.DocumentRef, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		refs = append(refs, r.ref(id))
+	}
+	snaps, err := r.client.GetAll(ctx, refs)
+	if err != nil {
+		return nil, logger.RedactErr(fmt.Errorf("lists: get %d lists: %w", len(refs), err), ids...)
+	}
+	out := make(map[string]List, len(snaps))
+	for _, s := range snaps {
+		if !s.Exists() {
+			continue
+		}
+		var d listDoc
+		if err := s.DataTo(&d); err != nil {
+			return nil, logger.RedactErr(fmt.Errorf("lists: decode list: %w", err), s.Ref.ID)
+		}
+		out[s.Ref.ID] = d.list(s.Ref.ID)
+	}
+	return out, nil
+}
+
 // ListByOwner implements Repo: `ownerId == owner` ordered by document id on the automatic single-field index (no composite
 // index), StartAfter `after`, with a Limit. Never filters on isPrivate or hidden: hidden is absent when false, so an equality
 // filter on it would miss most documents, and the owner's lists are capped at LISTS_MAX_PER_USER anyway.

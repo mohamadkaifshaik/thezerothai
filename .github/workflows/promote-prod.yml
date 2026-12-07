@@ -47,10 +47,8 @@ on:
           - "10"
           - "100"
 
-permissions:
-  actions: read
-  contents: read
-  id-token: write
+# Least privilege by default; each job asks for only what it needs.
+permissions: {}
 
 concurrency:
   group: promote-prod
@@ -110,6 +108,10 @@ jobs:
     if: ${{ !cancelled() && (needs.crypto-web.result == 'success' || (needs.crypto-web.result == 'skipped' && github.event.inputs.stage != '100')) }}
     runs-on: ubuntu-latest
     environment: prod # deployment policy restricts this to tag refs matching v* (GitHub Free-compatible)
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - name: Validate stage input
         id: stage
@@ -162,6 +164,11 @@ jobs:
           # Whole-line match: a NO-GO report that merely mentions the GO string must not pass.
           grep -qx "VERDICT: GO" "$f" || { echo "::error::$f has no line that is exactly 'VERDICT: GO'"; exit 1; }
 
+      # Fail closed BEFORE any cloud access or mutation: `firebase deploy --only firestore:indexes`
+      # also applies `fieldOverrides`, and a new/changed override can remove single-field indexing.
+      - name: Fail closed on unacknowledged fieldOverrides changes
+        run: bash scripts/promotion/check-field-overrides.sh firebase/firestore.indexes.json firebase/field-overrides.ack
+
       - uses: ./.github/actions/setup-firebase
 
       - name: Auth to GCP (WIF)
@@ -193,9 +200,10 @@ jobs:
             exit 1
           fi
 
-          image=$(gcloud run revisions describe "${revision}" \
+          gcloud run revisions describe "${revision}" \
             --project="${PROJECT}" --region="${REGION}" \
-            --format='value(spec.containers[0].image)')
+            --format=json > "$RUNNER_TEMP/cand.json"
+          image=$(jq -r '.spec.containers[0].image // empty' "$RUNNER_TEMP/cand.json")
           if [ -z "${image}" ]; then
             echo "::error::Could not resolve the container image for revision ${revision}."
             exit 1
@@ -208,6 +216,12 @@ jobs:
           echo "revision=${revision}" >> "$GITHUB_OUTPUT"
           echo "Verified candidate revision ${revision} (image ${image}) matches tag ${RELEASE_TAG}"
 
+      - name: Validate candidate revision (flags, E2EE couplings, scaling ceiling)
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/cand.json"' EXIT
+          bash scripts/promotion/validate-revision.sh "$RUNNER_TEMP/cand.json" scripts/promotion/flag-ceiling.json prod
+
       # Deliberately no `working-directory:` here — firebase-tools reads
       # firebase.json from the step's cwd with no upward directory search, so
       # this must run from $GITHUB_WORKSPACE (repo root), which is where the
@@ -215,14 +229,12 @@ jobs:
       # is a separate, flutterfire-generated file that only has a "flutter"
       # key — running from app/ would silently no-op or fail.
       #
-      # Security audit L5: this MUST run before either traffic shift below
+      # Security audit L5 / H15: this MUST run before either traffic shift below
       # (stage 10 or 100), not just before stage 100 — indexes have to be
       # READY before the candidate revision serves any live traffic, not only before
-      # it serves all of it. release-prod.yml already deployed the same
-      # rules/indexes for this tag before staging the candidate revision, so this is
-      # normally a fast, idempotent no-op; it's a safety net if promotion
-      # happens before that had time to finish building, or if rules/indexes
-      # changed since (they shouldn't, for a tag that's already built).
+      # it serves all of it. release-prod.yml deploys only additive
+      # firestore:indexes before staging; firestore:rules are deployed only here
+      # after VERDICT: GO has been verified.
       - name: Deploy Firestore rules + indexes (must be READY before any traffic shifts)
         env:
           FIREBASE_PROJECT_ID: ${{ vars.PROD_PROJECT_ID }}
@@ -251,6 +263,7 @@ jobs:
         run: bash scripts/promotion/prod-canary.sh capture
 
       - name: Shift 10% traffic to the verified revision
+        id: shift_10
         if: steps.stage.outputs.stage == '10'
         env:
           SERVICE: ${{ vars.PROD_SERVICE_NAME }}
@@ -285,6 +298,26 @@ jobs:
           path: ${{ runner.temp }}/canary.json
           if-no-files-found: error
           retention-days: 2
+
+      - name: Roll back stage-10 traffic to baseline on failure
+        if: failure() && steps.stage.outputs.stage == '10' && (steps.shift_10.outcome == 'success' || steps.shift_10.outcome == 'failure')
+        env:
+          SERVICE: ${{ vars.PROD_SERVICE_NAME }}
+          PROJECT: ${{ vars.PROD_PROJECT_ID }}
+          REGION: ${{ vars.PROD_REGION }}
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/canary.json"
+          if [ ! -s "$file" ]; then
+            echo "::error::Cannot auto-rollback stage 10: $file is missing."
+            exit 1
+          fi
+          baseline=$(jq -er '.baseline' "$file")
+          echo "::warning::Stage-10 canary failed after traffic shift; rolling back 100% traffic to baseline revision ${baseline}."
+          gcloud run services update-traffic "${SERVICE}" \
+            --project="${PROJECT}" \
+            --region="${REGION}" \
+            --to-revisions="${baseline}=100"
 
       - name: Setup Flutter
         if: steps.stage.outputs.stage == '100'

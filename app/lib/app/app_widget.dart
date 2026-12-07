@@ -744,6 +744,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         () => widget.encryptionDevice?.resetForAccount(),
       )
       ..register('encryption reset run', () => _resetHolder?.reset())
+      ..register('video dock', _videoDock.close)
       ..register(
         'encryption status',
         () => _encryptionStatus?.resetDismissals(),
@@ -1017,6 +1018,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     )) {
       return;
     }
+    final accountUid = _accountUid;
     pb.Conversation? cached;
     try {
       cached = await widget.messagingRepository.cachedConversation(
@@ -1026,7 +1028,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       // No usable cache: count it, the next Inbox load or GetMe reconciles.
       cached = null;
     }
-    if (!mounted) return;
+    if (!mounted || _accountUid != accountUid) return;
     if (cached != null && cached.folder == Folder.FOLDER_REQUESTS) return;
     _messagesBadge.onMessagePush(
       conversationId,
@@ -1143,6 +1145,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     unawaited(_planMemorySub.cancel());
     PlanFormMemory.session.unbind();
     _screenViews.dispose();
+    _appRouter.dispose();
     _authSub.cancel();
     _onboardingSub.cancel();
     unawaited(_tickRefresh?.dispose());
@@ -1179,6 +1182,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _videoDock.dispose();
     if (widget.networkTypeService == null) _networkType.dispose();
     if (widget.ownPrivacyStore == null) _ownPrivacy.dispose();
+    if (widget.servicePausedCubit == null) _servicePaused.close();
     _pushOptIn.close();
     _telemetryConsentCubit?.close();
     _messagesBadge.close();

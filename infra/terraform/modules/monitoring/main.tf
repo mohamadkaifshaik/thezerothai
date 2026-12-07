@@ -606,7 +606,7 @@ resource "google_monitoring_alert_policy" "outbox_item_stuck" { # cost-approved:
 // and answers a retryable UNAVAILABLE before the sweep. The removal stays pending and the lost device's refresh token is
 // not revoked until a retry succeeds. The logger renames slog's msg key to `message` (pkg/platform/logger, replaceAttr),
 // as in outbox_item_stuck. Label-free counter, free like the metrics above; it exists in both envs.
-resource "google_logging_metric" "keys_session_revoke_failed" { # cost-approved: <owner, date> (free log-based metric)
+resource "google_logging_metric" "keys_session_revoke_failed" { # cost-approved: founder 2026-11-28 (PR #1139) (free log-based metric)
   project     = var.project_id
   name        = "keys_session_revoke_failed"
   description = "REMOTE device removals whose Firebase refresh-token revoke or revokeDone note failed after the inline retry (WARN keys_session_revoke_failed from the api, H1)."
@@ -622,7 +622,7 @@ resource "google_logging_metric" "keys_session_revoke_failed" { # cost-approved:
 // More than 3 in an hour: one failed removal is retried by the client, so a single Auth blip writes one or two lines and
 // stays quiet; a steady stream means Auth or the accountLifecycleAuth binding is broken for everyone. Prod only, with the
 // C4 alert (enable_auth_admin_alert); dev keeps the metric for Logs Explorer and the metric explorer.
-resource "google_monitoring_alert_policy" "keys_session_revoke_failed" { # cost-approved: <owner, date> (~$0.20/month, prod only)
+resource "google_monitoring_alert_policy" "keys_session_revoke_failed" { # cost-approved: founder 2026-11-28 (PR #1139) (~$0.20/month, prod only)
   count        = var.enable_auth_admin_alert ? 1 : 0
   project      = var.project_id
   display_name = "Session revoke failures (${var.env})"
@@ -660,7 +660,7 @@ resource "google_monitoring_alert_policy" "keys_session_revoke_failed" { # cost-
 // removal and its cut still succeed, but Firebase refresh tokens issued before the cut stay valid and nothing replays the
 // revoke later, so every capped line is worth a look (security review of the revoke cap: threshold 1). Keys writes one
 // WARN line per capped removal: message keys_session_revoke_capped, uid_hash, cap=cut|uid. Prod only, with C4.
-resource "google_logging_metric" "keys_session_revoke_capped" { # cost-approved: <owner, date> (free log-based metric)
+resource "google_logging_metric" "keys_session_revoke_capped" { # cost-approved: founder 2026-11-28 (PR #1139) (free log-based metric)
   project     = var.project_id
   name        = "keys_session_revoke_capped"
   description = "REMOTE device removals whose Firebase refresh-token revoke was skipped by the daily revoke cap (WARN keys_session_revoke_capped from the api)."
@@ -673,7 +673,7 @@ resource "google_logging_metric" "keys_session_revoke_capped" { # cost-approved:
   }
 }
 
-resource "google_monitoring_alert_policy" "keys_session_revoke_capped" { # cost-approved: <owner, date> (~$0.20/month, prod only)
+resource "google_monitoring_alert_policy" "keys_session_revoke_capped" { # cost-approved: founder 2026-11-28 (PR #1139) (~$0.20/month, prod only)
   count        = var.enable_auth_admin_alert ? 1 : 0
   project      = var.project_id
   display_name = "Session revoke skipped by the cap (${var.env})"
@@ -713,7 +713,7 @@ resource "google_monitoring_alert_policy" "keys_session_revoke_capped" { # cost-
 // conversation hash, kind; no uid). The request line also carries epoch_order_fallback=true, so the filter matches the
 // message, not the field, to count each request once. Any line means the index is not serving: E2EE DM receivers see no
 // new messages. The 5a ledger asks for this alert in dev and prod before any prod E2EE_DM change. Free label-free metric.
-resource "google_logging_metric" "epoch_order_fallback" { # cost-approved: <owner, date> (free log-based metric)
+resource "google_logging_metric" "epoch_order_fallback" { # cost-approved: founder 2026-11-28 (PR #1139) (free log-based metric)
   project     = var.project_id
   name        = "epoch_order_fallback"
   description = "ListEpochMessages requests that fell back because the messages (mlsKey, createdAt) index is missing or not READY (ERROR messaging_epoch_order_fallback from the api)."
@@ -729,7 +729,7 @@ resource "google_logging_metric" "epoch_order_fallback" { # cost-approved: <owne
 // Any occurrence in a rolling hour opens it (sum > 0). The window is a sliding one, so the incident opens within minutes
 // of the first line; the hour only keeps it open while fallbacks continue. Dev and prod (enable_epoch_order_fallback_alert):
 // dev is where a new index lands first, and a dev index that never became READY is the regression this catches.
-resource "google_monitoring_alert_policy" "epoch_order_fallback" { # cost-approved: <owner, date> (~$0.20/month per env, dev and prod)
+resource "google_monitoring_alert_policy" "epoch_order_fallback" { # cost-approved: founder 2026-11-28 (PR #1139) (~$0.20/month per env, dev and prod)
   count        = var.enable_epoch_order_fallback_alert ? 1 : 0
   project      = var.project_id
   display_name = "E2EE epoch order index fallback (${var.env})"

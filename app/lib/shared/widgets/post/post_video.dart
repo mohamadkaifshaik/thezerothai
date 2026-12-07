@@ -251,6 +251,33 @@ class _PostVideoState extends State<PostVideo>
     }
   }
 
+  @override
+  void didUpdateWidget(PostVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.url != oldWidget.url) {
+      final previous = _player;
+      final published = _published;
+      _player = null;
+      _published = null;
+      _failed = false;
+      _autoFailed = false;
+      _autoStarted = false;
+      _loadedAhead = false;
+      _userPaused = false;
+      _resumeOnReturn = false;
+      if (published != null) oldWidget.onViewerPlayer?.call(published, false);
+      previous?.dispose();
+      if ((_revealed || VideoLabel.warnings(widget.labels).isEmpty) &&
+          (widget.startOnOpen || widget.previewController != null)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _player == null) _start();
+        });
+      } else {
+        autoplayChanged();
+      }
+    }
+  }
+
   /// [ahead]: autoplay is loading the clip before it plays it.
   Future<void> _start({bool auto = false, bool ahead = false}) async {
     final previous = _player;
@@ -268,9 +295,11 @@ class _PostVideoState extends State<PostVideo>
       _loadedAhead = ahead;
       if (!auto) _userPaused = false;
     });
-    if (widget.communityReferenceStyle) {
-      _feedScroll ??= Scrollable.maybeOf(context)?.position
-        ?..addListener(_queueVisibilityCheck);
+    if (widget.communityReferenceStyle && _feedScroll == null) {
+      final position = Scrollable.maybeOf(context)?.position;
+      if (position != null) {
+        _feedScroll = position..addListener(_queueVisibilityCheck);
+      }
     }
     try {
       if (previous != null) await previous.dispose();

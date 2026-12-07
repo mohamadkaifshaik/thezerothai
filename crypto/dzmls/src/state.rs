@@ -18,6 +18,7 @@ use std::fmt;
 
 use openmls::prelude::OpenMlsProvider as _;
 use openmls_rust_crypto::OpenMlsRustCrypto;
+use zeroize::{Zeroize as _, Zeroizing};
 
 use crate::error::MlsError;
 
@@ -30,7 +31,66 @@ pub(crate) const ID_LEN: std::ops::RangeInclusive<usize> = 16..=64;
 /// Ed25519 public keys are 32 bytes.
 pub(crate) const SIGNATURE_PUBLIC_KEY_LEN: usize = 32;
 
-type Entries = BTreeMap<Vec<u8>, Vec<u8>>;
+/// Storage entries holding serialized OpenMLS state (including private keys and epoch secrets).
+/// Wipes all keys and values on drop.
+#[derive(Default, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
+struct Entries(BTreeMap<Vec<u8>, Vec<u8>>);
+
+impl Entries {
+    fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn keys(&self) -> std::collections::btree_map::Keys<'_, Vec<u8>, Vec<u8>> {
+        self.0.keys()
+    }
+
+    fn iter(&self) -> std::collections::btree_map::Iter<'_, Vec<u8>, Vec<u8>> {
+        self.0.iter()
+    }
+
+    fn insert(&mut self, key: Vec<u8>, value: Vec<u8>) {
+        if let Some(mut old) = self.0.insert(key, value) {
+            old.zeroize();
+        }
+    }
+
+    fn take_inner(&mut self) -> BTreeMap<Vec<u8>, Vec<u8>> {
+        std::mem::take(&mut self.0)
+    }
+}
+
+impl Drop for Entries {
+    fn drop(&mut self) {
+        for (mut key, mut value) in std::mem::take(&mut self.0) {
+            key.zeroize();
+            value.zeroize();
+        }
+    }
+}
+
+/// Wipes all entries in an OpenMLS `MemoryStorage` when dropped, on both success and error paths.
+struct StorageGuard<'a>(&'a OpenMlsRustCrypto);
+
+impl Drop for StorageGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut values) = self.0.storage().values.write() {
+            for (mut key, mut value) in values.drain() {
+                key.zeroize();
+                value.zeroize();
+            }
+        }
+    }
+}
 
 /// Which blob receives the storage entries a [`with_provider`] closure creates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,29 +176,33 @@ pub(crate) fn with_provider<T>(
     new_entries: Partition,
     f: impl FnOnce(&OpenMlsRustCrypto, &Header) -> Result<T, MlsError>,
 ) -> Result<(T, Vec<u8>, Option<Vec<u8>>), MlsError> {
-    let device = decode_device(device_state)?;
-    let group = group_state.map(decode_group).transpose()?;
+    let mut device = decode_device(device_state)?;
+    let mut group = group_state.map(decode_group).transpose()?;
 
     let device_keys: BTreeSet<Vec<u8>> = device.entries.keys().cloned().collect();
     let mut group_keys = BTreeSet::new();
+    if let Some(group) = &group {
+        for key in group.entries.keys() {
+            if device_keys.contains(key) {
+                return Err(MlsError::corrupt_state(
+                    "an entry is in both the device and the group state",
+                ));
+            }
+            group_keys.insert(key.clone());
+        }
+    }
+
     let provider = OpenMlsRustCrypto::default();
+    let _storage_guard = StorageGuard(&provider);
     {
         let mut values = provider
             .storage()
             .values
             .write()
             .map_err(|_| MlsError::internal("storage lock poisoned"))?;
-        values.extend(device.entries);
-        if let Some(group) = &group {
-            for (key, value) in &group.entries {
-                if device_keys.contains(key) {
-                    return Err(MlsError::corrupt_state(
-                        "an entry is in both the device and the group state",
-                    ));
-                }
-                group_keys.insert(key.clone());
-                values.insert(key.clone(), value.clone());
-            }
+        values.extend(device.entries.take_inner());
+        if let Some(group) = &mut group {
+            values.extend(group.entries.take_inner());
         }
     }
 
@@ -149,31 +213,31 @@ pub(crate) fn with_provider<T>(
     };
     let value = f(&provider, &header)?;
 
-    let values = std::mem::take(
-        &mut *provider
+    let mut device_out = Entries::new();
+    let mut group_out = Entries::new();
+    {
+        let mut values = provider
             .storage()
             .values
             .write()
-            .map_err(|_| MlsError::internal("storage lock poisoned"))?,
-    );
-    let mut device_out = Entries::new();
-    let mut group_out = Entries::new();
-    for (key, entry) in values {
-        let target = if device_keys.contains(&key) {
-            Partition::Device
-        } else if group_keys.contains(&key) {
-            Partition::Group
-        } else {
-            new_entries
-        };
-        match target {
-            Partition::Device => device_out.insert(key, entry),
-            Partition::Group => group_out.insert(key, entry),
-        };
+            .map_err(|_| MlsError::internal("storage lock poisoned"))?;
+        for (key, entry) in values.drain() {
+            let target = if device_keys.contains(&key) {
+                Partition::Device
+            } else if group_keys.contains(&key) {
+                Partition::Group
+            } else {
+                new_entries
+            };
+            match target {
+                Partition::Device => device_out.insert(key, entry),
+                Partition::Group => group_out.insert(key, entry),
+            }
+        }
     }
 
     let group_blob = match header.group_id.into_inner() {
-        Some(group_id) => Some(encode_group(&group_id, &group_out)?),
+        Some(group_id) => Some(Zeroizing::new(encode_group(&group_id, &group_out)?)),
         None if group_out.is_empty() => None,
         None => {
             return Err(MlsError::internal(
@@ -182,7 +246,11 @@ pub(crate) fn with_provider<T>(
         }
     };
     let device_blob = encode_device(&header.device_id, &header.signature_public_key, &device_out)?;
-    Ok((value, device_blob, group_blob))
+    Ok((
+        value,
+        device_blob,
+        group_blob.map(|mut b| std::mem::take(&mut *b)),
+    ))
 }
 
 /// Loads a group blob alone into a fresh OpenMLS memory storage and runs `f` with the storage and the blob's group
@@ -192,14 +260,15 @@ pub(crate) fn with_group_storage<T>(
     group_state: &[u8],
     f: impl FnOnce(&OpenMlsRustCrypto, &[u8]) -> Result<T, MlsError>,
 ) -> Result<T, MlsError> {
-    let group = decode_group(group_state)?;
+    let mut group = decode_group(group_state)?;
     let provider = OpenMlsRustCrypto::default();
+    let _storage_guard = StorageGuard(&provider);
     provider
         .storage()
         .values
         .write()
         .map_err(|_| MlsError::internal("storage lock poisoned"))?
-        .extend(group.entries);
+        .extend(group.entries.take_inner());
     f(&provider, &group.group_id)
 }
 
@@ -227,18 +296,18 @@ fn encode_device(
     signature_public_key: &[u8],
     entries: &Entries,
 ) -> Result<Vec<u8>, MlsError> {
-    let mut out = start(KIND_DEVICE);
+    let mut out = Zeroizing::new(start(KIND_DEVICE));
     put_short(&mut out, device_id)?;
     put_short(&mut out, signature_public_key)?;
     put_entries(&mut out, entries)?;
-    Ok(out)
+    Ok(std::mem::take(&mut *out))
 }
 
 fn encode_group(group_id: &[u8], entries: &Entries) -> Result<Vec<u8>, MlsError> {
-    let mut out = start(KIND_GROUP);
+    let mut out = Zeroizing::new(start(KIND_GROUP));
     put_short(&mut out, group_id)?;
     put_entries(&mut out, entries)?;
-    Ok(out)
+    Ok(std::mem::take(&mut *out))
 }
 
 fn decode_device(blob: &[u8]) -> Result<DeviceBlob, MlsError> {
@@ -294,7 +363,7 @@ fn put_u32(out: &mut Vec<u8>, n: usize) -> Result<(), MlsError> {
 
 fn put_entries(out: &mut Vec<u8>, entries: &Entries) -> Result<(), MlsError> {
     put_u32(out, entries.len())?;
-    for (key, value) in entries {
+    for (key, value) in entries.iter() {
         put_long(out, key)?;
         put_long(out, value)?;
     }
@@ -394,10 +463,12 @@ mod tests {
     const GROUP_ID: [u8; 20] = [3; 20];
 
     fn entries(pairs: &[(&[u8], &[u8])]) -> Entries {
-        pairs
-            .iter()
-            .map(|(k, v)| (k.to_vec(), v.to_vec()))
-            .collect()
+        Entries(
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_vec(), v.to_vec()))
+                .collect(),
+        )
     }
 
     fn device_blob(pairs: &[(&[u8], &[u8])]) -> Vec<u8> {
@@ -469,9 +540,9 @@ mod tests {
             let mut want_d = entries(&[(b"d1", b"new")]);
             let mut want_g = entries(&[(b"g1", b"new")]);
             if new_in_device {
-                want_d.extend(entries(created));
+                want_d.0.extend(entries(created).take_inner());
             } else {
-                want_g.extend(entries(created));
+                want_g.0.extend(entries(created).take_inner());
             }
             assert_eq!(d, want_d);
             assert_eq!(g, want_g);

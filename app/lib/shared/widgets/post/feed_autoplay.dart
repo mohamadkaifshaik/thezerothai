@@ -681,12 +681,22 @@ mixin AutoplayTileState<T extends StatefulWidget> on State<T>
     _onStage =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
+    _syncAutoplayRegistration(refreshExisting: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAutoplayRegistration(refreshExisting: false);
+  }
+
+  void _syncAutoplayRegistration({required bool refreshExisting}) {
     final scope = joinsAutoplay ? FeedAutoplayScope.maybeOf(context) : null;
     if (scope != _autoplay) {
       _autoplay?.unregister(this);
       _autoplay = scope;
       scope?.register(this);
-    } else {
+    } else if (refreshExisting) {
       scope?.refresh(this);
     }
   }

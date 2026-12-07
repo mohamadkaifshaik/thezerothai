@@ -227,13 +227,16 @@ func AccountStatusInterceptor(provider AccountStatusProvider, exempt map[string]
 				return nil, apierr.ToConnect(apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROFILE_REQUIRED, "create a profile first"))
 			}
 			switch status {
+			case AccountStatusActive:
+				return next(ctx, req)
 			case AccountStatusSuspended, AccountStatusDeleting:
 				if _, ok := cfg.allowRestricted[req.Spec().Procedure]; ok {
 					return next(ctx, req)
 				}
 				return nil, apierr.ToConnect(apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED, "account is restricted"))
+			default:
+				return nil, apierr.ToConnect(apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED, "account is restricted"))
 			}
-			return next(ctx, req)
 		}
 	}
 	return connect.UnaryInterceptorFunc(interceptor)

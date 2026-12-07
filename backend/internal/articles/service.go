@@ -256,6 +256,9 @@ func (s *Server) checkNewImages(ctx context.Context, uid, id string, imageIDs []
 	cur, err := s.repo.get(ctx, id)
 	switch {
 	case err == nil:
+		if cur.AuthorID != uid {
+			return missing()
+		}
 		stored = imageIDsOf(cur.Body)
 	case connect.CodeOf(err) != connect.CodeNotFound:
 		return err

@@ -1,9 +1,12 @@
 package pubsubpush
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"google.golang.org/api/idtoken"
 )
 
 func TestPlaceholderHandler_Accepted(t *testing.T) {
@@ -52,4 +55,72 @@ func TestNewVerifier_BuildsAllowedEmailSet(t *testing.T) {
 	if v.audience != "aud" {
 		t.Errorf("audience = %q, want aud", v.audience)
 	}
+}
+
+func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
+	stubValidate := func(claims map[string]any) func(context.Context, string, string) (*idtoken.Payload, error) {
+		return func(context.Context, string, string) (*idtoken.Payload, error) {
+			return &idtoken.Payload{Claims: claims}, nil
+		}
+	}
+
+	t.Run("empty audience", func(t *testing.T) {
+		v := NewVerifier("", "push@x.iam.gserviceaccount.com")
+		v.validate = stubValidate(map[string]any{"email": "push@x.iam.gserviceaccount.com", "email_verified": true})
+		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		rec := httptest.NewRecorder()
+		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	t.Run("empty allowed emails", func(t *testing.T) {
+		v := NewVerifier("https://api.example.com")
+		v.validate = stubValidate(map[string]any{"email": "push@x.iam.gserviceaccount.com", "email_verified": true})
+		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		rec := httptest.NewRecorder()
+		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	t.Run("email_verified false", func(t *testing.T) {
+		v := NewVerifier("https://api.example.com", "push@x.iam.gserviceaccount.com")
+		v.validate = stubValidate(map[string]any{"email": "push@x.iam.gserviceaccount.com", "email_verified": false})
+		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		rec := httptest.NewRecorder()
+		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", rec.Code)
+		}
+	})
+
+	t.Run("email_verified missing", func(t *testing.T) {
+		v := NewVerifier("https://api.example.com", "push@x.iam.gserviceaccount.com")
+		v.validate = stubValidate(map[string]any{"email": "push@x.iam.gserviceaccount.com"})
+		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		rec := httptest.NewRecorder()
+		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", rec.Code)
+		}
+	})
+
+	t.Run("verified allowed email passes", func(t *testing.T) {
+		v := NewVerifier("https://api.example.com", "push@x.iam.gserviceaccount.com")
+		v.validate = stubValidate(map[string]any{"email": "push@x.iam.gserviceaccount.com", "email_verified": true})
+		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
+		req.Header.Set("Authorization", "Bearer tok")
+		rec := httptest.NewRecorder()
+		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("status = %d, want 202", rec.Code)
+		}
+	})
 }

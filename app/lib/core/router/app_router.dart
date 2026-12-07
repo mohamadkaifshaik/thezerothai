@@ -304,10 +304,16 @@ class AppRouter {
   static String followersPath(String handle) => '/profile/$handle/followers';
   static String followingPath(String handle) => '/profile/$handle/following';
 
-  late final GoRouter router = GoRouter(
+  GoRouterRefreshStream? _refreshStream;
+  GoRouter? _router;
+
+  GoRouter get router => _router ??= GoRouter(
     initialLocation: '/',
     refreshListenable: Listenable.merge([
-      GoRouterRefreshStream([_authBloc.stream, _onboardingBloc.stream]),
+      _refreshStream ??= GoRouterRefreshStream([
+        _authBloc.stream,
+        _onboardingBloc.stream,
+      ]),
       ?_messagingGate,
     ]),
     redirect: _redirect,
@@ -326,6 +332,11 @@ class AppRouter {
       ...locationRootRoutes(),
     ],
   );
+
+  void dispose() {
+    _router?.dispose();
+    _refreshStream?.dispose();
+  }
 
   // The shared link a visitor cold-opened, kept in memory (never in a
   // visible URL) while the redirects send them through the splash, welcome,

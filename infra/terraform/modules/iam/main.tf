@@ -399,12 +399,29 @@ resource "google_billing_account_iam_member" "tf_plan_billing_viewer" {
   member             = "serviceAccount:${google_service_account.tf_plan.email}"
 }
 
-// Read access to remote state. The state bucket (dzeroth-tfstate, in the prod project) is created manually and is not
-// managed by Terraform, and a dev tf-plan SA could not refresh an IAM resource on a bucket in another project, so
-// this grant is deliberately NOT a Terraform resource. It must exist as an explicit BUCKET-level binding for each
-// env's tf-plan SA: `roles/storage.objectViewer` on gs://dzeroth-tfstate (the gcs backend needs objects.get and
-// objects.list). Do not rely on the project-viewer convenience binding on buckets (it vanished from tf-plan with
-// roles/viewer).
+// Read access to remote state (M17: scoped to this env's prefix only).
+// The state bucket (dzeroth-tfstate, in the prod project) is created manually and is not managed by Terraform,
+// and a dev tf-plan SA cannot refresh an IAM resource on a bucket in another project. When `var.tfstate_bucket`
+// is set (e.g. in prod, which owns the bucket), Terraform manages the prefix-scoped binding directly. For any
+// out-of-band binding (such as dev's tf-plan SA on gs://dzeroth-tfstate), apply the EXACT SAME condition so
+// neither environment's tf-plan SA can read the other environment's state (which holds generated secrets such
+// as cursor-hmac-key):
+//   resource.name.startsWith("projects/_/buckets/<bucket>/objects/thezerothai/<env>/") ||
+//   (resource.type == "storage.googleapis.com/Bucket" &&
+//    api.getAttribute('storage.googleapis.com/objectListPrefix', '').startsWith('thezerothai/<env>/'))
+resource "google_storage_bucket_iam_member" "tf_plan_state_viewer" {
+  count = var.tfstate_bucket == "" ? 0 : 1
+
+  bucket = var.tfstate_bucket
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.tf_plan.email}"
+
+  condition {
+    title       = "tfstate-prefix-${var.env}"
+    description = "Scope ${var.env} tf-plan SA to thezerothai/${var.env}/ only (M17: prevents cross-env state reads)."
+    expression  = "resource.name.startsWith(\"projects/_/buckets/${var.tfstate_bucket}/objects/thezerothai/${var.env}/\") || (resource.type == \"storage.googleapis.com/Bucket\" && api.getAttribute('storage.googleapis.com/objectListPrefix', '').startsWith('thezerothai/${var.env}/'))"
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Workload Identity Federation — GitHub Actions OIDC, no JSON keys.

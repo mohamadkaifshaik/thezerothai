@@ -400,7 +400,8 @@ class MediaUploader {
     // full file before its thumbnail.
     final failures = <String, AppException>{};
     Future<void> put(UploadJob job) async {
-      final reservation = _reservations[job.id]!;
+      final reservation = _reservations[job.id];
+      if (reservation == null) return;
       if (reservation.putDone) {
         onProgress?.call(job.id, 1);
         return;
@@ -447,15 +448,13 @@ class MediaUploader {
 
     await Future.wait([for (final job in todo) put(job)]);
 
-    // 3. Finalize everything that was PUT.
-    final toFinalize = [
+    // 3. Finalize everything that was PUT and still reserved (not forgotten).
+    final toFinalize = <(UploadJob, _Reservation)>[
       for (final job in todo)
-        if (_reservations[job.id]!.putDone) job,
+        if (_reservations[job.id] case final r? when r.putDone) (job, r),
     ];
     if (toFinalize.isNotEmpty) {
-      final ids = [
-        for (final job in toFinalize) _reservations[job.id]!.target.mediaId,
-      ];
+      final ids = [for (final (_, r) in toFinalize) r.target.mediaId];
       // Retrying the same set replays; the key is dropped once it answered.
       final finalizeIntent = 'f|${ids.join(',')}';
       final List<pb.MediaResult> results;
@@ -464,9 +463,9 @@ class MediaUploader {
           check: check,
           key: _key(finalizeIntent),
           items: [
-            for (final job in toFinalize)
+            for (final (job, r) in toFinalize)
               FinalizeRequestItem(
-                mediaId: _reservations[job.id]!.target.mediaId,
+                mediaId: r.target.mediaId,
                 blurhash: job.image.blurhash,
               ),
           ],
@@ -474,8 +473,8 @@ class MediaUploader {
           // for a lone GIF that is waited out, not treated as a lost object.
           waitForGifSlot:
               toFinalize.length == 1 &&
-              (toFinalize.single.image.isGif ||
-                  toFinalize.single.image.contentType == kVideoContentType),
+              (toFinalize.single.$1.image.isGif ||
+                  toFinalize.single.$1.image.contentType == kVideoContentType),
         );
       } on MediaNotReadyException catch (error) {
         // The server did not find the object: PUT it again (re-signed).
@@ -486,8 +485,7 @@ class MediaUploader {
           reservation.urlsDead = true;
         } else {
           // Unknown media id: any object may be the missing one.
-          for (final job in toFinalize) {
-            final r = _reservations[job.id]!;
+          for (final (_, r) in toFinalize) {
             r.putDone = false;
             r.urlsDead = true;
           }
@@ -496,8 +494,9 @@ class MediaUploader {
       }
       _keys.remove(finalizeIntent);
       final byMedia = {for (final r in results) r.mediaId: r};
-      for (final job in toFinalize) {
-        final mediaId = _reservations[job.id]!.target.mediaId;
+      for (final (job, r) in toFinalize) {
+        if (!identical(_reservations[job.id], r)) continue;
+        final mediaId = r.target.mediaId;
         final result = byMedia[mediaId];
         if (result == null) {
           failures[job.id] = _anomaly('Upload was not confirmed.');

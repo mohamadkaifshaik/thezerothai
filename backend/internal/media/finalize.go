@@ -373,6 +373,11 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 			s.dropOrphanedCopies(ctx, d, r, pub)
 			return r, spent, rerr
 		}
+		dctx, dcancel := context.WithTimeout(context.WithoutCancel(ctx), claimReleaseTimeout)
+		defer dcancel()
+		if derr := s.Objects.DeletePublic(dctx, pub); derr != nil {
+			s.Log.WarnContext(ctx, "media_public_delete_failed", append([]any{"error", logger.CauseChain(logger.ScrubErr(derr, d.OwnerID))}, logger.TraceAttrs(ctx)...)...)
+		}
 		return Result{}, spent, logger.RedactErr(fmt.Errorf("media: publish thumb: %w", err), uid)
 	}
 	// orphanCheckAt makes the image an orphan-sweep candidate if nothing attaches it within OrphanAfter (orphan_sweep.go).

@@ -136,6 +136,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
 
   Future<void> _create() async {
     if (_record != null && !await _save()) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final record = await _repository.create();
@@ -289,6 +290,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         final files = await picker.pickImages(limit: 1);
         if (files.isEmpty || !mounted) return;
         final image = await processor.process(files.single, ImagePurpose.post);
+        if (!mounted) return;
         _coverJob = UploadJob(id: const Uuid().v4(), image: image);
       }
       final outcomes = await _coverUploader!.upload(

@@ -45,9 +45,10 @@ const ops = {
 };
 
 // Every Uint8Array reachable from a result, so its buffer can be transferred.
+// Deduplicated via a Set so shared ArrayBuffers never trigger DataCloneError.
 function collectBuffers(value, out) {
   if (value instanceof Uint8Array) {
-    out.push(value.buffer);
+    out.add(value.buffer);
   } else if (Array.isArray(value)) {
     for (const item of value) collectBuffers(item, out);
   } else if (value !== null && typeof value === 'object') {
@@ -106,7 +107,7 @@ self.onmessage = async (event) => {
   }
   try {
     const result = fn(args || {});
-    self.postMessage({ id, ok: true, result }, collectBuffers(result, []));
+    self.postMessage({ id, ok: true, result }, Array.from(collectBuffers(result, new Set())));
   } catch (e) {
     self.postMessage(failure(id, e));
   }

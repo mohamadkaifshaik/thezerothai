@@ -226,8 +226,8 @@ func TestW536_ConcurrentColdFills(t *testing.T) {
 	}
 	fills := c.cp.callsSnapshot()
 	for _, q := range fills {
-		if q.limit > 20 || q.rows > 20 {
-			t.Errorf("a fill read beyond the page: %+v", q)
+		if q.limit > communityEntryMax || q.rows > communityEntryMax {
+			t.Errorf("a fill read beyond communityEntryMax: %+v", q)
 		}
 	}
 	t.Logf("%d concurrent cold opens ran %d fill queries (there is no single-flight: each racing request that misses pays its own fill, bounded by its page)", n, len(fills))

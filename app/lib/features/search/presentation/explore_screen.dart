@@ -15,6 +15,8 @@ import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 
+import '../../graph/data/graph_repository.dart'
+    show GraphRepository, relationshipChangesOf;
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../domain/explore_feed.dart';
@@ -120,8 +122,17 @@ class _ExploreScreenState extends State<ExploreScreen>
     if (_feedMade) return _feed;
     _feedMade = true;
     try {
+      GraphRepository? graph;
+      try {
+        graph = context.read<GraphRepository>();
+      } on ProviderNotFoundException {
+        graph = null;
+      }
       _feed = ExploreFeedCubit(
         repository: context.read<ExploreFeedRepository>(),
+        relationshipChanges: graph == null
+            ? null
+            : relationshipChangesOf(graph),
       );
     } on ProviderNotFoundException {
       _feed = null;

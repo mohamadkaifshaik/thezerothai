@@ -583,6 +583,7 @@ dependencies = [
  "openmls",
  "openmls_basic_credential",
  "openmls_rust_crypto",
+ "zeroize",
 ]
 
 [[package]]
@@ -591,6 +592,7 @@ version = "0.1.0"
 dependencies = [
  "dzmls",
  "flutter_rust_bridge",
+ "zeroize",
 ]
 
 [[package]]
