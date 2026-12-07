@@ -752,3 +752,22 @@ func TestExploreFeedItemSourceTags(t *testing.T) {
 		}
 	}
 }
+
+// failingHidden is a HiddenStore whose read fails.
+type failingHidden struct{ memHidden }
+
+func (*failingHidden) Newest(context.Context, string, int) ([]HiddenPost, error) {
+	return nil, errors.New("boom")
+}
+
+// The hidden set is a drop rule: when it cannot be read the call fails (never a page that may show hidden posts).
+func TestExploreFeedHiddenSetUnreadableIsError(t *testing.T) {
+	window := []*posts.Post{efMedia(1, "a", 1)}
+	fr := &feedReader{fakeReader: &fakeReader{media: window}, all: window}
+	deps := PostsDeps{Posts: fr, Graph: &fakeGraph{snap: snapshot()}, Viewer: &fakeViewer{}, Authors: newStatusDir(), CursorKey: testKey, Now: func() time.Time { return t0 }}
+	svc := New(flagMap{FlagSearch: true, FlagExploreFeed: true}, WithPosts(deps), WithExploreFeed(ExploreFeedDeps{Hidden: &failingHidden{}}))
+	resp, err := svc.ExploreFeed(context.Background(), "u1", 0, "")
+	if err == nil || resp != nil {
+		t.Fatalf("resp %v err %v, want an error and no page", resp, err)
+	}
+}

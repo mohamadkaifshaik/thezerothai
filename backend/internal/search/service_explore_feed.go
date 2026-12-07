@@ -169,8 +169,9 @@ func rankedAfter(score float64, id string, pos *sourcePos) bool {
 // served once while the counts do not change. A cache refresh between pages can repeat a post (spec, My call 8).
 //
 // The token holds each source's last consumed position and the snapshot time (decay is evaluated at one instant per
-// session); it is "" when no source has anything left. A failing source (window, ByAuthors, signals, hidden set) is
-// logged and counts as empty: every source failing is an empty page with no token, not an error.
+// session); it is "" when no source has anything left. A failing source (window, ByAuthors, signals) is
+// logged and counts as empty: every source failing is an empty page with no token, not an error. The hidden set is a
+// drop rule, not a source: failing to read it is an error.
 func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize int32, token string) (*searchv1.ExploreFeedResponse, error) {
 	if pageSize < 0 {
 		return nil, apierr.Validation("page_size", "page_size must not be negative")
@@ -193,10 +194,9 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 	}
 	at := cur.SnapshotAt
 
-	hidden, err := r.hiddenSet(ctx, uid)
+	hidden, err := r.hiddenSet(ctx, uid) // a drop rule: unreadable is an error, never an unchecked page
 	if err != nil {
-		warnSource(ctx, "hidden set", err)
-		hidden = nil
+		return nil, err
 	}
 	hiddenIDs := make(map[string]bool, len(hidden))
 	for _, h := range hidden {
