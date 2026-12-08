@@ -41,9 +41,10 @@ func buildPlanMeta(origin string, p *PlanPreview) PageMeta {
 	title := fmt.Sprintf("%s %s: %s · Dzeroth Plan", actEmoji, actLabel, truncateRunes(p.Title, 64))
 
 	parts := []string{statusLabel(p.Status)}
-	if p.Status == "open" {
+	switch p.Status {
+	case "open":
 		parts = append(parts, fmt.Sprintf("%d of %d spots left", p.SpotsLeft(), p.OpenSpots))
-	} else if p.Status == "full" {
+	case "full":
 		parts = append(parts, fmt.Sprintf("%d/%d spots filled", p.AcceptedCount, p.OpenSpots))
 	}
 	if !p.StartAt.IsZero() {

@@ -54,13 +54,13 @@ func (a webPreviewPlanAdapter) GetPublicPlan(ctx context.Context, beaconID strin
 }
 
 type webPreviewPostAdapter struct {
-	posts              posts.Reader
-	directory          identity.Directory
-	protected          *identity.ProtectedSetLoader
-	plans              beacons.PublicReader
-	flags              *flags.Registry
-	viewsThreshold     int64
-	now                func() time.Time
+	posts          posts.Reader
+	directory      identity.Directory
+	protected      *identity.ProtectedSetLoader
+	plans          beacons.PublicReader
+	flags          *flags.Registry
+	viewsThreshold int64
+	now            func() time.Time
 }
 
 func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string) (*webpreview.PostPreview, error) {
@@ -77,13 +77,13 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		}
 		return nil, err
 	}
-	if p == nil || !p.Visible() || p.Visibility == posts.VisibilityFollowers {
+	if p == nil || !p.Visible() {
 		return nil, webpreview.ErrNotFound
 	}
 	// If someone shared a REPOST row id directly, follow once to the original post.
 	if p.Kind == posts.KindRepost && p.RepostOfID != "" {
 		orig, origErr := a.posts.Get(ctx, p.RepostOfID)
-		if origErr != nil || orig == nil || !orig.Visible() || orig.Visibility == posts.VisibilityFollowers {
+		if origErr != nil || orig == nil || !orig.Visible() {
 			return nil, webpreview.ErrNotFound
 		}
 		p = orig

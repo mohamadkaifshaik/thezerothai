@@ -82,8 +82,13 @@ func TestRoutes_EveryRouteRefusesAnUnauthenticatedCaller(t *testing.T) {
 					t.Fatal(err)
 				}
 				resp.Body.Close()
-				if resp.StatusCode != http.StatusOK {
-					t.Errorf("GET %s = %d, want 200", p, resp.StatusCode)
+				want := http.StatusOK
+				if p == "/plans/" || p == "/post/" || p == "/rankings/" {
+					// Parameterized web-preview prefixes return 404 (not 401) for a bare prefix without an id/slug.
+					want = http.StatusNotFound
+				}
+				if resp.StatusCode != want {
+					t.Errorf("GET %s = %d, want %d", p, resp.StatusCode, want)
 				}
 			}
 		})

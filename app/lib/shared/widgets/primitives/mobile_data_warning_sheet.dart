@@ -178,7 +178,7 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                           width: 36,
                                           height: 36,
                                           decoration: BoxDecoration(
-                                            color: colors.tertiaryContainer,
+                                            color: colors.secondaryContainer,
                                             borderRadius: BorderRadius.circular(
                                               AppRadius.md,
                                             ),
@@ -186,7 +186,7 @@ class _MobileDataWarningSheetState extends State<MobileDataWarningSheet> {
                                           child: Icon(
                                             Icons.signal_cellular_alt,
                                             size: 20,
-                                            color: colors.onTertiaryContainer,
+                                            color: colors.onSecondaryContainer,
                                           ),
                                         ),
                                         const SizedBox(width: AppSpacing.smd),

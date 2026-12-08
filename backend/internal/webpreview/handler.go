@@ -2,6 +2,7 @@ package webpreview
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -68,62 +69,70 @@ func (h *Handler) enabled() bool {
 
 // ServePlan handles GET /plans/<19-digit-beacon-id>.
 func (h *Handler) ServePlan(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !h.enabled() || h.plans == nil {
-		h.renderNotFound(w, r)
-		return
-	}
-	id := strings.TrimPrefix(r.URL.Path, "/plans/")
-	if id == "" || strings.Contains(id, "/") || !ids.ValidPostID(id) {
-		h.renderNotFound(w, r)
-		return
-	}
-	plan, err := h.plans.GetPublicPlan(r.Context(), id)
-	if err != nil || plan == nil {
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			h.log.Warn("webpreview_plan_error", "err", err)
+	h.serveByID(w, r, "/plans/", "webpreview_plan_error", h.plans != nil, func(ctx context.Context, id string) (pageData, error) {
+		plan, err := h.plans.GetPublicPlan(ctx, id)
+		if err != nil {
+			return pageData{}, err
 		}
-		h.renderNotFound(w, r)
-		return
-	}
-	h.renderHTML(w, r, http.StatusOK, pageData{
-		Kind: "plan",
-		Meta: buildPlanMeta(h.origin, plan),
-		Plan: plan,
+		if plan == nil {
+			return pageData{}, ErrNotFound
+		}
+		return pageData{
+			Kind: "plan",
+			Meta: buildPlanMeta(h.origin, plan),
+			Plan: plan,
+		}, nil
 	})
 }
 
 // ServePost handles GET /post/<19-digit-post-id>.
 func (h *Handler) ServePost(w http.ResponseWriter, r *http.Request) {
+	h.serveByID(w, r, "/post/", "webpreview_post_error", h.posts != nil, func(ctx context.Context, id string) (pageData, error) {
+		post, err := h.posts.GetPublicPost(ctx, id)
+		if err != nil {
+			return pageData{}, err
+		}
+		if post == nil {
+			return pageData{}, ErrNotFound
+		}
+		return pageData{
+			Kind: "post",
+			Meta: buildPostMeta(h.origin, post),
+			Post: post,
+		}, nil
+	})
+}
+
+func (h *Handler) serveByID(
+	w http.ResponseWriter,
+	r *http.Request,
+	prefix string,
+	logEvent string,
+	ready bool,
+	fetch func(context.Context, string) (pageData, error),
+) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !h.enabled() || h.posts == nil {
+	if !h.enabled() || !ready {
 		h.renderNotFound(w, r)
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/post/")
+	id := strings.TrimPrefix(r.URL.Path, prefix)
 	if id == "" || strings.Contains(id, "/") || !ids.ValidPostID(id) {
 		h.renderNotFound(w, r)
 		return
 	}
-	post, err := h.posts.GetPublicPost(r.Context(), id)
-	if err != nil || post == nil {
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			h.log.Warn("webpreview_post_error", "err", err)
+	data, err := fetch(r.Context(), id)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			h.log.Warn(logEvent, "err", err)
 		}
 		h.renderNotFound(w, r)
 		return
 	}
-	h.renderHTML(w, r, http.StatusOK, pageData{
-		Kind: "post",
-		Meta: buildPostMeta(h.origin, post),
-		Post: post,
-	})
+	h.renderHTML(w, r, http.StatusOK, data)
 }
 
 // ServeRankings handles:
@@ -300,6 +309,6 @@ func (h *Handler) writePNG(w http.ResponseWriter, r *http.Request, data []byte, 
 	}
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		_, _ = w.Write(data)
+		_, _ = w.Write(data) //nolint:gosec // G705: server-encoded PNG bytes served with image/png and nosniff
 	}
 }
