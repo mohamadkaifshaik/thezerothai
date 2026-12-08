@@ -208,11 +208,11 @@ void main() {
       }
     }
   }
-  // Desktop with either flag off: the same bottom sheet as before (R-1).
+  // Desktop with ui_shell off: the same bottom sheet as before.
   for (final site in _sites) {
     for (final flags in [
-      {kFeatureUiShell},
       {kFeatureUiTablet},
+      <String>{},
     ]) {
       testWidgets('${site.name} at 1440 dp with only $flags is a bottom '
           'sheet', (tester) async {

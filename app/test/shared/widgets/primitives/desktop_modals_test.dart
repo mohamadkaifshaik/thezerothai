@@ -629,7 +629,6 @@ void main() {
     });
 
     for (final flags in [
-      {kFeatureUiShell},
       {kFeatureUiTablet},
       <String>{},
     ]) {
@@ -752,7 +751,6 @@ void main() {
     });
 
     for (final flags in [
-      {kFeatureUiShell},
       {kFeatureUiTablet},
       <String>{},
     ]) {
