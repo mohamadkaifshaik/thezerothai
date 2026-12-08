@@ -330,8 +330,32 @@ func (s *service) afterSend(ctx context.Context, uid string, in sendInput, res S
 	if s.d.Badge != nil {
 		s.d.Badge.Forget(uid, in.peer)
 	}
-	if s.d.Events != nil && !res.RecipientInRequests && !res.Silent {
-		s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: in.peer, ConversationID: in.convID, At: res.Msg.CreatedAt})
+	if s.d.Events != nil {
+		if in.enc != nil && in.enc.ControlMessage {
+			recipients := []string{uid}
+			if !res.RecipientInRequests && !res.Silent && in.peer != "" && in.peer != DeletedUID {
+				recipients = append(recipients, in.peer)
+			}
+			s.d.Events.ConversationSynced(ctx, SyncEvent{
+				ActorUID:       uid,
+				RecipientUIDs:  recipients,
+				ConversationID: in.convID,
+				At:             res.Msg.CreatedAt,
+			})
+		} else {
+			if !res.RecipientInRequests && !res.Silent {
+				s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: in.peer, ConversationID: in.convID, At: res.Msg.CreatedAt})
+			}
+			// Notify the sender's other devices on encrypted sends (including mls_init).
+			if in.enc != nil {
+				s.d.Events.ConversationSynced(ctx, SyncEvent{
+					ActorUID:       uid,
+					RecipientUIDs:  []string{uid},
+					ConversationID: in.convID,
+					At:             res.Msg.CreatedAt,
+				})
+			}
+		}
 	}
 	// Committed and not a replay: the share is recorded for Post.share_count, best effort.
 	s.recordShare(ctx, uid, in.shared)

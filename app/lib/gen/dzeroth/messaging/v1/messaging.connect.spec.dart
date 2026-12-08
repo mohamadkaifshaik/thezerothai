@@ -470,4 +470,23 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.ListMessageTombstonesResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+  /// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+  /// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  static const tombstoneOwnMessage = connect.Spec(
+    '/$name/TombstoneOwnMessage',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.TombstoneOwnMessageRequest.new,
+    dzerothmessagingv1messaging.TombstoneOwnMessageResponse.new,
+  );
+
+  /// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+  /// without passing Firebase ID tokens in query strings.
+  static const createRealtimeTicket = connect.Spec(
+    '/$name/CreateRealtimeTicket',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.CreateRealtimeTicketRequest.new,
+    dzerothmessagingv1messaging.CreateRealtimeTicketResponse.new,
+  );
 }

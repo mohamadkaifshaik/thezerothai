@@ -1024,8 +1024,8 @@ void main() {
   group('vault schema is pinned', () {
     final src = File('lib/core/vault/vault_database.dart').readAsStringSync();
 
-    test('kVaultSchemaVersion is 2 and vaultTables has the ten tables', () {
-      expect(vaultSchemaVersion(src), 2);
+    test('kVaultSchemaVersion is 3 and vaultTables has the ten tables', () {
+      expect(vaultSchemaVersion(src), 3);
       final tables = vaultTableNames(src);
       expect(tables, hasLength(10));
       expect(tables.toSet(), hasLength(10));

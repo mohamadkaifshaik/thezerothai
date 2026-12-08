@@ -445,6 +445,16 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 	}
 	res.RecipientInRequests = dec.RecipientInRequests
 
+	// Control messages (delete, receipt, ttl update, edit, reaction) do not
+	// overwrite inbox previews or increment unread counters on existing conversations.
+	if p.Enc != nil && p.Enc.ControlMessage && !res.Created {
+		if berr := b.Err(); berr != nil {
+			return res, berr
+		}
+		res.Msg = msg
+		return res, nil
+	}
+
 	// An encrypted message has no text, so its snippet is empty; the preview says encrypted instead.
 	snippet, encrypted := snippetOf(p.Text), p.Enc != nil
 	// The sender's own entry: always dmInbox (the requester sees the conversation in the Inbox, as on X). unreadCount is

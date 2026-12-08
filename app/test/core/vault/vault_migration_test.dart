@@ -371,8 +371,8 @@ void main() {
       expect(outbox.items.first.attempts, 2);
 
       await vault.close();
-      expect(await stamp(path, 2), 2);
-      expect(await userVersion(path, 2), 2);
+      expect(await stamp(path, kVaultSchemaVersion), kVaultSchemaVersion);
+      expect(await userVersion(path, kVaultSchemaVersion), kVaultSchemaVersion);
     },
   );
 
@@ -582,7 +582,7 @@ void main() {
       after['vault_meta']!.single['sentinel'],
       before['vault_meta']!.single['sentinel'],
     );
-    expect(await stamp(path, 2), 2);
+    expect(await stamp(path, kVaultSchemaVersion), kVaultSchemaVersion);
     final marks = await dump(
       path,
       2,
@@ -706,7 +706,7 @@ void main() {
     expect((await vault.message('c1', 'm1'))!.mine, isTrue);
     expect((await vault.outbox()).items.first.localId, 'k1');
     await vault.close();
-    expect(await stamp(path, 2), 2);
+    expect(await stamp(path, kVaultSchemaVersion), kVaultSchemaVersion);
   });
 
   test('opening twice migrates once', () async {
@@ -765,7 +765,7 @@ void main() {
     expect((await vault.message('c1', 'm1'))!.mine, isTrue);
     expect((await vault.outbox()).items, hasLength(2));
     await vault.close();
-    expect(await stamp(path, 2), 2);
+    expect(await stamp(path, kVaultSchemaVersion), kVaultSchemaVersion);
   });
 
   test('an upgraded v1 file has the same schema as a fresh v2 database, '
@@ -834,7 +834,7 @@ void main() {
     final vault = await open(path, cipher);
     expect(vault.createdThisOpen, isTrue);
     await vault.close();
-    expect(await stamp(path, 2), 2);
+    expect(await stamp(path, kVaultSchemaVersion), kVaultSchemaVersion);
     expect(cipher.openCalls, 0);
   });
 

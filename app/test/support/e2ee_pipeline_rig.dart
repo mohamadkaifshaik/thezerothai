@@ -1524,14 +1524,27 @@ class _RigVault implements SecureVault {
     String conversationId, {
     int limit = 50,
     String? beforeSortKey,
+    bool includeControl = false,
+    bool includeDeletedForMe = false,
   }) async {
     await _beforeMessages();
     return _inner.messages(
       conversationId,
       limit: limit,
       beforeSortKey: beforeSortKey,
+      includeControl: includeControl,
+      includeDeletedForMe: includeDeletedForMe,
     );
   }
+
+  @override
+  Future<List<({String conversationId, String messageId})>> expiredMessages(
+    int nowMicros, {
+    int limit = 100,
+  }) => _inner.expiredMessages(nowMicros, limit: limit);
+
+  @override
+  Future<int?> nextExpirationMicros() => _inner.nextExpirationMicros();
 
   @override
   Future<StoredMessage?> message(String conversationId, String messageId) =>

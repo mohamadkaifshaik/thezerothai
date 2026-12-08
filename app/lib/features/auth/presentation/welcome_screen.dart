@@ -57,6 +57,10 @@ class WelcomeScreen extends StatelessWidget {
             SocialSignInButtons(
               stacked: true,
               isSubmitting: busy,
+              googleBusy:
+                  busy && state.submittingAction == AuthSubmitAction.google,
+              appleBusy:
+                  busy && state.submittingAction == AuthSubmitAction.apple,
               onGoogleTap: () => bloc.add(const AuthGoogleSignInRequested()),
               onAppleTap: () => bloc.add(const AuthAppleSignInRequested()),
             ),
@@ -219,6 +223,14 @@ class _PhoneWelcome extends StatelessWidget {
                                 highlightGoogle: true,
                                 welcomeStyle: true,
                                 isSubmitting: state.isSubmitting,
+                                googleBusy:
+                                    state.isSubmitting &&
+                                    state.submittingAction ==
+                                        AuthSubmitAction.google,
+                                appleBusy:
+                                    state.isSubmitting &&
+                                    state.submittingAction ==
+                                        AuthSubmitAction.apple,
                                 onGoogleTap: () =>
                                     bloc.add(const AuthGoogleSignInRequested()),
                                 onAppleTap: () =>

@@ -11,8 +11,25 @@ self.addEventListener('push', (event) => {
   }
   const data = payload.data || {};
   const type = data.type || '';
-  // Silent nudges (message_sync, message_read) carry no visible banner.
-  if (type === 'message_sync' || type === 'message_read' || !payload.notification) {
+  // Silent nudges (message_sync, message_read) carry no visible banner, but
+  // wake open tabs via postMessage so they run immediate ordered MLS catch-up.
+  if (type === 'message_sync' || type === 'message_read') {
+    event.waitUntil(
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clients) => {
+          for (const client of clients) {
+            client.postMessage({
+              source: 'dzeroth-push',
+              type,
+              conversationId: data.conversationId || '',
+            });
+          }
+        }),
+    );
+    return;
+  }
+  if (!payload.notification) {
     return;
   }
   const title = payload.notification.title || 'Notification';

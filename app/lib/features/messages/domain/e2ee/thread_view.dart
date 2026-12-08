@@ -126,6 +126,25 @@ DecryptedMessage entryOfStored(StoredMessage row) {
     text: text,
     sharedPostId: shared,
     canReport: !row.mine && visible && content != null,
+    deliveryState: row.deliveryState,
+    deliveredAt: row.deliveredAtMicros == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(
+            row.deliveredAtMicros!,
+            isUtc: true,
+          ),
+    seenAt: row.seenAtMicros == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(row.seenAtMicros!, isUtc: true),
+    expiresAt: row.expiresAtMicros == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(
+            row.expiresAtMicros!,
+            isUtc: true,
+          ),
+    editedAt: row.editedAtMicros == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(row.editedAtMicros!, isUtc: true),
   );
 }
 
@@ -148,6 +167,8 @@ SystemLineEntry? lineOfStored(StoredMessage row) {
     SystemLine.deviceAdded => SystemLineKind.deviceAdded,
     SystemLine.deviceRemoved => SystemLineKind.deviceRemoved,
     SystemLine.unknownDevice => SystemLineKind.unknownDevice,
+    SystemLine.disappearingTimerChanged =>
+      SystemLineKind.disappearingTimerChanged,
     _ => null,
   };
   if (kind == null) return null;

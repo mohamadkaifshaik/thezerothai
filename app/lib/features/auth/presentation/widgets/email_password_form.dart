@@ -22,6 +22,7 @@ class EmailPasswordForm extends StatefulWidget {
     required this.submitLabel,
     required this.onSubmit,
     required this.isSubmitting,
+    this.showSubmitSpinner = true,
     this.confirmPassword = false,
     this.emailFocusNode,
     this.fieldIcons = false,
@@ -32,6 +33,7 @@ class EmailPasswordForm extends StatefulWidget {
 
   final String submitLabel;
   final bool isSubmitting;
+  final bool showSubmitSpinner;
   final bool confirmPassword;
   final FocusNode? emailFocusNode;
   final void Function(String email, String password) onSubmit;
@@ -280,12 +282,12 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
         variant: _phoneSignIn
             ? AppButtonVariant.navy
             : AppButtonVariant.primary,
-        busy: widget.isSubmitting,
+        busy: widget.isSubmitting && widget.showSubmitSpinner,
         size: _phoneSignIn ? AppButtonSize.authSubmit : AppButtonSize.large,
-        onPressed:
-            _phoneSignIn &&
-                (_validateEmail(_emailController.text) != null ||
-                    _passwordController.text.isEmpty)
+        onPressed: widget.isSubmitting ||
+                (_phoneSignIn &&
+                    (_validateEmail(_emailController.text) != null ||
+                        _passwordController.text.isEmpty))
             ? null
             : _submit,
       ),

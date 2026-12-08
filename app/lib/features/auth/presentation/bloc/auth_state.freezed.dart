@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthState {
 
- AuthStatus get status; AppUser? get user; bool get isSubmitting; AuthFailure? get failure;/// How the last signed-in session ended: [SessionEnd.userSignedOut]
+ AuthStatus get status; AppUser? get user; bool get isSubmitting; AuthSubmitAction? get submittingAction; bool get isSigningOut; AuthFailure? get failure;/// How the last signed-in session ended: [SessionEnd.userSignedOut]
 /// after an `AuthSignOutRequested`, [SessionEnd.accountDeleted] after the
 /// account-deletion flow, [SessionEnd.sessionLost] for every other
 /// transition to no user (an auth stream error included). Set in the
@@ -44,20 +44,20 @@ $AuthStateCopyWith<AuthState> get copyWith => _$AuthStateCopyWithImpl<AuthState>
 @override
 bool operator ==(Object other) {
   final _this = this as AuthState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.isSubmitting, _this.isSubmitting) || other.isSubmitting == _this.isSubmitting)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.lastSessionEnd, _this.lastSessionEnd) || other.lastSessionEnd == _this.lastSessionEnd)&&(identical(other.signedOutByDeviceRemoval, _this.signedOutByDeviceRemoval) || other.signedOutByDeviceRemoval == _this.signedOutByDeviceRemoval)&&(identical(other.signedOutAfterOwnRemoval, _this.signedOutAfterOwnRemoval) || other.signedOutAfterOwnRemoval == _this.signedOutAfterOwnRemoval));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.isSubmitting, _this.isSubmitting) || other.isSubmitting == _this.isSubmitting)&&(identical(other.submittingAction, _this.submittingAction) || other.submittingAction == _this.submittingAction)&&(identical(other.isSigningOut, _this.isSigningOut) || other.isSigningOut == _this.isSigningOut)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.lastSessionEnd, _this.lastSessionEnd) || other.lastSessionEnd == _this.lastSessionEnd)&&(identical(other.signedOutByDeviceRemoval, _this.signedOutByDeviceRemoval) || other.signedOutByDeviceRemoval == _this.signedOutByDeviceRemoval)&&(identical(other.signedOutAfterOwnRemoval, _this.signedOutAfterOwnRemoval) || other.signedOutAfterOwnRemoval == _this.signedOutAfterOwnRemoval));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AuthState;
-  return Object.hash(runtimeType,_this.status,_this.user,_this.isSubmitting,_this.failure,_this.lastSessionEnd,_this.signedOutByDeviceRemoval,_this.signedOutAfterOwnRemoval);
+  return Object.hash(runtimeType,_this.status,_this.user,_this.isSubmitting,_this.submittingAction,_this.isSigningOut,_this.failure,_this.lastSessionEnd,_this.signedOutByDeviceRemoval,_this.signedOutAfterOwnRemoval);
 }
 
 @override
 String toString() {
   final _this = this as AuthState;
-  return 'AuthState(status: ${_this.status}, user: ${_this.user}, isSubmitting: ${_this.isSubmitting}, failure: ${_this.failure}, lastSessionEnd: ${_this.lastSessionEnd}, signedOutByDeviceRemoval: ${_this.signedOutByDeviceRemoval}, signedOutAfterOwnRemoval: ${_this.signedOutAfterOwnRemoval})';
+  return 'AuthState(status: ${_this.status}, user: ${_this.user}, isSubmitting: ${_this.isSubmitting}, submittingAction: ${_this.submittingAction}, isSigningOut: ${_this.isSigningOut}, failure: ${_this.failure}, lastSessionEnd: ${_this.lastSessionEnd}, signedOutByDeviceRemoval: ${_this.signedOutByDeviceRemoval}, signedOutAfterOwnRemoval: ${_this.signedOutAfterOwnRemoval})';
 }
 
 
@@ -68,7 +68,7 @@ abstract mixin class $AuthStateCopyWith<$Res>  {
   factory $AuthStateCopyWith(AuthState value, $Res Function(AuthState) _then) = _$AuthStateCopyWithImpl;
 @useResult
 $Res call({
- AuthStatus status, AppUser? user, bool isSubmitting, AuthFailure? failure, SessionEnd? lastSessionEnd, bool signedOutByDeviceRemoval, bool signedOutAfterOwnRemoval
+ AuthStatus status, AppUser? user, bool isSubmitting, AuthSubmitAction? submittingAction, bool isSigningOut, AuthFailure? failure, SessionEnd? lastSessionEnd, bool signedOutByDeviceRemoval, bool signedOutAfterOwnRemoval
 });
 
 
@@ -85,11 +85,13 @@ class _$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? user = freezed,Object? isSubmitting = null,Object? failure = freezed,Object? lastSessionEnd = freezed,Object? signedOutByDeviceRemoval = null,Object? signedOutAfterOwnRemoval = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? user = freezed,Object? isSubmitting = null,Object? submittingAction = freezed,Object? isSigningOut = null,Object? failure = freezed,Object? lastSessionEnd = freezed,Object? signedOutByDeviceRemoval = null,Object? signedOutAfterOwnRemoval = null,}) {
   return _then(AuthState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AuthStatus,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as AppUser?,isSubmitting: null == isSubmitting ? _self.isSubmitting : isSubmitting // ignore: cast_nullable_to_non_nullable
+as bool,submittingAction: freezed == submittingAction ? _self.submittingAction : submittingAction // ignore: cast_nullable_to_non_nullable
+as AuthSubmitAction?,isSigningOut: null == isSigningOut ? _self.isSigningOut : isSigningOut // ignore: cast_nullable_to_non_nullable
 as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as AuthFailure?,lastSessionEnd: freezed == lastSessionEnd ? _self.lastSessionEnd : lastSessionEnd // ignore: cast_nullable_to_non_nullable
 as SessionEnd?,signedOutByDeviceRemoval: null == signedOutByDeviceRemoval ? _self.signedOutByDeviceRemoval : signedOutByDeviceRemoval // ignore: cast_nullable_to_non_nullable
@@ -203,10 +205,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthSubmitAction? submittingAction,  bool isSigningOut,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
-return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
+return $default(_that.status,_that.user,_that.isSubmitting,_that.submittingAction,_that.isSigningOut,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
   return orElse();
 
 }
@@ -224,10 +226,10 @@ return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.l
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthSubmitAction? submittingAction,  bool isSigningOut,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)  $default,) {final _that = this;
 switch (_that) {
 case _AuthState():
-return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
+return $default(_that.status,_that.user,_that.isSubmitting,_that.submittingAction,_that.isSigningOut,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -244,10 +246,10 @@ return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.l
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthStatus status,  AppUser? user,  bool isSubmitting,  AuthSubmitAction? submittingAction,  bool isSigningOut,  AuthFailure? failure,  SessionEnd? lastSessionEnd,  bool signedOutByDeviceRemoval,  bool signedOutAfterOwnRemoval)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
-return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
+return $default(_that.status,_that.user,_that.isSubmitting,_that.submittingAction,_that.isSigningOut,_that.failure,_that.lastSessionEnd,_that.signedOutByDeviceRemoval,_that.signedOutAfterOwnRemoval);case _:
   return null;
 
 }
@@ -259,12 +261,14 @@ return $default(_that.status,_that.user,_that.isSubmitting,_that.failure,_that.l
 
 
 class _AuthState extends AuthState {
-  const _AuthState({this.status = AuthStatus.unknown, this.user, this.isSubmitting = false, this.failure, this.lastSessionEnd, this.signedOutByDeviceRemoval = false, this.signedOutAfterOwnRemoval = false}): super._();
+  const _AuthState({this.status = AuthStatus.unknown, this.user, this.isSubmitting = false, this.submittingAction, this.isSigningOut = false, this.failure, this.lastSessionEnd, this.signedOutByDeviceRemoval = false, this.signedOutAfterOwnRemoval = false}): super._();
   
 
 @override@JsonKey() final  AuthStatus status;
 @override final  AppUser? user;
 @override@JsonKey() final  bool isSubmitting;
+@override final  AuthSubmitAction? submittingAction;
+@override@JsonKey() final  bool isSigningOut;
 @override final  AuthFailure? failure;
 /// How the last signed-in session ended: [SessionEnd.userSignedOut]
 /// after an `AuthSignOutRequested`, [SessionEnd.accountDeleted] after the
@@ -297,18 +301,18 @@ _$AuthStateCopyWith<_AuthState> get copyWith => __$AuthStateCopyWithImpl<_AuthSt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthState&&(identical(other.status, status) || other.status == status)&&(identical(other.user, user) || other.user == user)&&(identical(other.isSubmitting, isSubmitting) || other.isSubmitting == isSubmitting)&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.lastSessionEnd, lastSessionEnd) || other.lastSessionEnd == lastSessionEnd)&&(identical(other.signedOutByDeviceRemoval, signedOutByDeviceRemoval) || other.signedOutByDeviceRemoval == signedOutByDeviceRemoval)&&(identical(other.signedOutAfterOwnRemoval, signedOutAfterOwnRemoval) || other.signedOutAfterOwnRemoval == signedOutAfterOwnRemoval));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthState&&(identical(other.status, status) || other.status == status)&&(identical(other.user, user) || other.user == user)&&(identical(other.isSubmitting, isSubmitting) || other.isSubmitting == isSubmitting)&&(identical(other.submittingAction, submittingAction) || other.submittingAction == submittingAction)&&(identical(other.isSigningOut, isSigningOut) || other.isSigningOut == isSigningOut)&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.lastSessionEnd, lastSessionEnd) || other.lastSessionEnd == lastSessionEnd)&&(identical(other.signedOutByDeviceRemoval, signedOutByDeviceRemoval) || other.signedOutByDeviceRemoval == signedOutByDeviceRemoval)&&(identical(other.signedOutAfterOwnRemoval, signedOutAfterOwnRemoval) || other.signedOutAfterOwnRemoval == signedOutAfterOwnRemoval));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,user,isSubmitting,failure,lastSessionEnd,signedOutByDeviceRemoval,signedOutAfterOwnRemoval);
+    return Object.hash(runtimeType,status,user,isSubmitting,submittingAction,isSigningOut,failure,lastSessionEnd,signedOutByDeviceRemoval,signedOutAfterOwnRemoval);
 }
 
 @override
 String toString() {
-    return 'AuthState(status: $status, user: $user, isSubmitting: $isSubmitting, failure: $failure, lastSessionEnd: $lastSessionEnd, signedOutByDeviceRemoval: $signedOutByDeviceRemoval, signedOutAfterOwnRemoval: $signedOutAfterOwnRemoval)';
+    return 'AuthState(status: $status, user: $user, isSubmitting: $isSubmitting, submittingAction: $submittingAction, isSigningOut: $isSigningOut, failure: $failure, lastSessionEnd: $lastSessionEnd, signedOutByDeviceRemoval: $signedOutByDeviceRemoval, signedOutAfterOwnRemoval: $signedOutAfterOwnRemoval)';
 }
 
 
@@ -319,7 +323,7 @@ abstract mixin class _$AuthStateCopyWith<$Res> implements $AuthStateCopyWith<$Re
   factory _$AuthStateCopyWith(_AuthState value, $Res Function(_AuthState) _then) = __$AuthStateCopyWithImpl;
 @override @useResult
 $Res call({
- AuthStatus status, AppUser? user, bool isSubmitting, AuthFailure? failure, SessionEnd? lastSessionEnd, bool signedOutByDeviceRemoval, bool signedOutAfterOwnRemoval
+ AuthStatus status, AppUser? user, bool isSubmitting, AuthSubmitAction? submittingAction, bool isSigningOut, AuthFailure? failure, SessionEnd? lastSessionEnd, bool signedOutByDeviceRemoval, bool signedOutAfterOwnRemoval
 });
 
 
@@ -336,11 +340,13 @@ class __$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? user = freezed,Object? isSubmitting = null,Object? failure = freezed,Object? lastSessionEnd = freezed,Object? signedOutByDeviceRemoval = null,Object? signedOutAfterOwnRemoval = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? user = freezed,Object? isSubmitting = null,Object? submittingAction = freezed,Object? isSigningOut = null,Object? failure = freezed,Object? lastSessionEnd = freezed,Object? signedOutByDeviceRemoval = null,Object? signedOutAfterOwnRemoval = null,}) {
   return _then(_AuthState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AuthStatus,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as AppUser?,isSubmitting: null == isSubmitting ? _self.isSubmitting : isSubmitting // ignore: cast_nullable_to_non_nullable
+as bool,submittingAction: freezed == submittingAction ? _self.submittingAction : submittingAction // ignore: cast_nullable_to_non_nullable
+as AuthSubmitAction?,isSigningOut: null == isSigningOut ? _self.isSigningOut : isSigningOut // ignore: cast_nullable_to_non_nullable
 as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as AuthFailure?,lastSessionEnd: freezed == lastSessionEnd ? _self.lastSessionEnd : lastSessionEnd // ignore: cast_nullable_to_non_nullable
 as SessionEnd?,signedOutByDeviceRemoval: null == signedOutByDeviceRemoval ? _self.signedOutByDeviceRemoval : signedOutByDeviceRemoval // ignore: cast_nullable_to_non_nullable

@@ -147,6 +147,33 @@ void main() {
       expect(find.widgetWithText(AppPillButton, 'Log in'), findsOneWidget);
     });
 
+    testWidgets('shows spinner on Google button instead of email button '
+        'when Google sign-in is submitting', (tester) async {
+      const state = AuthState(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.google,
+      );
+      whenListen(authBloc, Stream<AuthState>.empty(), initialState: state);
+
+      await tester.pumpWidget(wrap(authBloc));
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.bySemanticsLabel('Continue with Google'),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppPillButton),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('shows a failure message and dismisses it', (tester) async {
       const failureState = AuthState(failure: AuthFailure.invalidCredentials());
       whenListen(

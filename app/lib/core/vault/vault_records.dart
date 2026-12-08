@@ -128,6 +128,8 @@ class ConversationSync {
     this.commitCallsToday = 0,
     this.epochMustAdvance = false,
     this.requestAccepted = false,
+    this.disappearingTtlSeconds = 0,
+    this.readReceiptsEnabled,
   });
 
   final int? firstSawGeneration;
@@ -149,6 +151,12 @@ class ConversationSync {
   final bool epochMustAdvance;
   final bool requestAccepted;
 
+  /// Per-conversation disappearing message TTL in seconds (0 = off).
+  final int disappearingTtlSeconds;
+
+  /// Optional per-conversation read-receipt override (null = inherit global).
+  final bool? readReceiptsEnabled;
+
   /// A copy with the given fields replaced. A nullable field can be set to
   /// null by passing null explicitly.
   ConversationSync copyWith({
@@ -163,6 +171,8 @@ class ConversationSync {
     int? commitCallsToday,
     bool? epochMustAdvance,
     bool? requestAccepted,
+    int? disappearingTtlSeconds,
+    Object? readReceiptsEnabled = _keep,
   }) => ConversationSync(
     firstSawGeneration: identical(firstSawGeneration, _keep)
         ? this.firstSawGeneration
@@ -185,6 +195,11 @@ class ConversationSync {
     commitCallsToday: commitCallsToday ?? this.commitCallsToday,
     epochMustAdvance: epochMustAdvance ?? this.epochMustAdvance,
     requestAccepted: requestAccepted ?? this.requestAccepted,
+    disappearingTtlSeconds:
+        disappearingTtlSeconds ?? this.disappearingTtlSeconds,
+    readReceiptsEnabled: identical(readReceiptsEnabled, _keep)
+        ? this.readReceiptsEnabled
+        : readReceiptsEnabled as bool?,
   );
 
   Uint8List encode() => _encodeJson({
@@ -202,6 +217,9 @@ class ConversationSync {
     'commitCallsToday': commitCallsToday,
     'epochMustAdvance': epochMustAdvance,
     'requestAccepted': requestAccepted,
+    if (disappearingTtlSeconds != 0)
+      'disappearingTtlSeconds': disappearingTtlSeconds,
+    if (readReceiptsEnabled != null) 'readReceiptsEnabled': readReceiptsEnabled,
   });
 
   /// [VaultCorruptException] (`vault_conversations`) for a value that is not
@@ -222,6 +240,10 @@ class ConversationSync {
           commitCallsToday: _int(m['commitCallsToday']),
           epochMustAdvance: _bool(m['epochMustAdvance']),
           requestAccepted: _bool(m['requestAccepted']),
+          disappearingTtlSeconds: _optInt(m['disappearingTtlSeconds']) ?? 0,
+          readReceiptsEnabled: m['readReceiptsEnabled'] == null
+              ? null
+              : _bool(m['readReceiptsEnabled']),
         );
       });
 }
@@ -274,6 +296,7 @@ abstract final class SystemLine {
   static const String deviceAdded = 'deviceAdded';
   static const String deviceRemoved = 'deviceRemoved';
   static const String unknownDevice = 'unknownDevice';
+  static const String disappearingTimerChanged = 'disappearingTimerChanged';
 }
 
 /// The `content` of a system row.

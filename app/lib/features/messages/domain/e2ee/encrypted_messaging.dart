@@ -103,6 +103,7 @@ enum SystemLineKind {
   deviceAdded,
   deviceRemoved,
   unknownDevice,
+  disappearingTimerChanged,
 }
 
 enum LineSide { mine, theirs, unattributed }
@@ -129,6 +130,11 @@ final class DecryptedMessage extends ThreadEntry {
     this.canReport = false,
     this.waitingToDecrypt = false,
     this.checkDetail,
+    this.deliveryState = 0,
+    this.deliveredAt,
+    this.seenAt,
+    this.expiresAt,
+    this.editedAt,
   });
 
   /// Gate item 26 (owner decision b of 2026-11-20): [check] with its detail, so the report sheet can tell a real
@@ -154,6 +160,12 @@ final class DecryptedMessage extends ThreadEntry {
   final SendProblem problem; // != none only with progress == notSent
   final AppException? error; // only with problem == refused
   final bool canReport; // the peer's (not mine) visible message whose exact bytes are still on this device (R13)
+  /// 0 = sent (server ack), 1 = delivered (peer decrypted), 2 = seen (peer read).
+  final int deliveryState;
+  final DateTime? deliveredAt;
+  final DateTime? seenAt;
+  final DateTime? expiresAt;
+  final DateTime? editedAt;
 }
 
 final class SystemLineEntry extends ThreadEntry {

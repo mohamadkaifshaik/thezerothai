@@ -23,6 +23,12 @@ String systemLineText(SystemLineEntry line, String peerName) {
       LineSide.unattributed || null => kLineUnknownDeviceRemoved,
     },
     SystemLineKind.unknownDevice => kLineUnknownDevice,
+    SystemLineKind.disappearingTimerChanged =>
+      line.side == LineSide.mine
+          ? 'You updated the disappearing message timer'
+          : (peerName.isEmpty
+                ? 'Disappearing message timer was updated'
+                : '$peerName updated the disappearing message timer'),
   };
 }
 
@@ -33,7 +39,9 @@ bool systemLineIsWarning(SystemLineEntry line) => switch (line.kind) {
     LineSide.mine || LineSide.theirs => false,
     LineSide.unattributed || null => true,
   },
-  SystemLineKind.encryptionReset || SystemLineKind.deviceRemoved => false,
+  SystemLineKind.encryptionReset ||
+  SystemLineKind.deviceRemoved ||
+  SystemLineKind.disappearingTimerChanged => false,
 };
 
 /// A centred, quiet line in an encrypted thread: `bodySmall` in
@@ -58,6 +66,8 @@ class SystemLineRow extends StatelessWidget {
         ? Icons.warning_amber_rounded
         : line.kind == SystemLineKind.encryptionReset
         ? Icons.lock_outline
+        : line.kind == SystemLineKind.disappearingTimerChanged
+        ? Icons.timer_outlined
         : null;
     return Padding(
       padding: const EdgeInsets.symmetric(

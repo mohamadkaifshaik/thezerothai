@@ -21,6 +21,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -222,5 +223,22 @@ func TestDevPlayWebhookEnforcesSelectedReceiptEnvironment(t *testing.T) {
 	}
 	if inbox.calls != 1 {
 		t.Fatal("wrong-environment event reached storage")
+	}
+}
+
+func TestRealtimeWSRouteRequiresTicket(t *testing.T) {
+	rt := newRouteTable(rejectingInterceptor(), denyInternal)
+	hub := realtime.NewHub(nil, nil, nil)
+	rt.realtimeWS(hub, func(string, time.Time) (string, error) {
+		return "", errors.New("bad ticket")
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/ws/messaging", nil)
+	rt.mux.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", w.Code)
+	}
+	if rt.records[0].class != routeRealtimeWS || rt.records[0].pattern != "/ws/messaging" {
+		t.Fatalf("records = %+v, want realtime_ws /ws/messaging", rt.records)
 	}
 }

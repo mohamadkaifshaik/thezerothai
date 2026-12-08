@@ -18,12 +18,18 @@ enum AuthStatus {
   authenticated,
 }
 
+/// Which sign-in / auth submission is currently in flight, so the UI can show
+/// the loader on the active control (email form, Google pill, Apple pill).
+enum AuthSubmitAction { email, google, apple, verification }
+
 @freezed
 abstract class AuthState with _$AuthState {
   const factory AuthState({
     @Default(AuthStatus.unknown) AuthStatus status,
     AppUser? user,
     @Default(false) bool isSubmitting,
+    AuthSubmitAction? submittingAction,
+    @Default(false) bool isSigningOut,
     AuthFailure? failure,
 
     /// How the last signed-in session ended: [SessionEnd.userSignedOut]

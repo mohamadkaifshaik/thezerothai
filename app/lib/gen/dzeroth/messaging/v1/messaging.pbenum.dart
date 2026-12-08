@@ -156,6 +156,76 @@ class MessageState extends $pb.ProtobufEnum {
   const MessageState._(super.value, super.name);
 }
 
+class MessageContentType extends $pb.ProtobufEnum {
+  static const MessageContentType MESSAGE_CONTENT_TYPE_UNSPECIFIED =
+      MessageContentType._(
+          0, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_UNSPECIFIED');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_TEXT =
+      MessageContentType._(
+          1, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_TEXT');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_MEDIA =
+      MessageContentType._(
+          2, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_MEDIA');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_DELETE =
+      MessageContentType._(
+          3, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_DELETE');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_EDIT =
+      MessageContentType._(
+          4, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_EDIT');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_RECEIPT =
+      MessageContentType._(
+          5, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_RECEIPT');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_TTL_UPDATE =
+      MessageContentType._(
+          6, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_TTL_UPDATE');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_REACTION =
+      MessageContentType._(
+          7, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_REACTION');
+
+  static const $core.List<MessageContentType> values = <MessageContentType>[
+    MESSAGE_CONTENT_TYPE_UNSPECIFIED,
+    MESSAGE_CONTENT_TYPE_TEXT,
+    MESSAGE_CONTENT_TYPE_MEDIA,
+    MESSAGE_CONTENT_TYPE_DELETE,
+    MESSAGE_CONTENT_TYPE_EDIT,
+    MESSAGE_CONTENT_TYPE_RECEIPT,
+    MESSAGE_CONTENT_TYPE_TTL_UPDATE,
+    MESSAGE_CONTENT_TYPE_REACTION,
+  ];
+
+  static final $core.List<MessageContentType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
+  static MessageContentType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MessageContentType._(super.value, super.name);
+}
+
+class MessageReceiptKind extends $pb.ProtobufEnum {
+  static const MessageReceiptKind MESSAGE_RECEIPT_KIND_UNSPECIFIED =
+      MessageReceiptKind._(
+          0, _omitEnumNames ? '' : 'MESSAGE_RECEIPT_KIND_UNSPECIFIED');
+  static const MessageReceiptKind MESSAGE_RECEIPT_KIND_DELIVERED =
+      MessageReceiptKind._(
+          1, _omitEnumNames ? '' : 'MESSAGE_RECEIPT_KIND_DELIVERED');
+  static const MessageReceiptKind MESSAGE_RECEIPT_KIND_READ =
+      MessageReceiptKind._(
+          2, _omitEnumNames ? '' : 'MESSAGE_RECEIPT_KIND_READ');
+
+  static const $core.List<MessageReceiptKind> values = <MessageReceiptKind>[
+    MESSAGE_RECEIPT_KIND_UNSPECIFIED,
+    MESSAGE_RECEIPT_KIND_DELIVERED,
+    MESSAGE_RECEIPT_KIND_READ,
+  ];
+
+  static final $core.List<MessageReceiptKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static MessageReceiptKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MessageReceiptKind._(super.value, super.name);
+}
+
 /// Why a person is suggested; the client renders the chip from it. Additive: a new source is a new value, and a client
 /// that does not know a value shows no chip.
 class MessageSuggestionReason extends $pb.ProtobufEnum {

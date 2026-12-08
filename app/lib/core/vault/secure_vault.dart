@@ -116,7 +116,21 @@ abstract interface class SecureVault {
     String conversationId, {
     int limit = 50,
     String? beforeSortKey,
+    bool includeControl = false,
+    bool includeDeletedForMe = false,
   });
+
+  /// Returns up to [limit] stored messages whose `expires_at` is <= [nowMicros]
+  /// and whose sealed `content` has not yet been wiped. Reads no sealed column
+  /// beyond returning ids/conversationIds.
+  Future<List<({String conversationId, String messageId})>> expiredMessages(
+    int nowMicros, {
+    int limit = 100,
+  });
+
+  /// Returns the earliest non-null `expires_at` (in microseconds) across all
+  /// non-wiped messages, or null if no disappearing messages are pending.
+  Future<int?> nextExpirationMicros();
 
   Future<StoredMessage?> message(String conversationId, String messageId);
 
@@ -229,6 +243,33 @@ abstract interface class VaultTx {
     String messageId,
     String state,
   );
+
+  /// Delete-for-me on a single message: wipes sealed `content` and sets
+  /// `deleted_for_me = 1`, keeping the tombstone row so re-sync never
+  /// resurrects it.
+  Future<void> deleteMessageForMe(String conversationId, String messageId);
+
+  /// Expires a disappearing message: wipes sealed `content`, clears
+  /// `expires_at`, and marks `deleted_for_me = 1` + `state = removed`.
+  Future<void> expireMessage(String conversationId, String messageId);
+
+  /// Monotonically advances an outgoing message's delivery state
+  /// (`sent -> delivered -> seen`). Never regresses a higher state.
+  Future<void> advanceDeliveryState(
+    String conversationId,
+    String messageId, {
+    required int deliveryState,
+    int? timestampMicros,
+  });
+
+  /// Updates all outgoing messages in [conversationId] created at or before
+  /// [upToCreatedAtMicros] monotonically to [deliveryState].
+  Future<void> advanceDeliveryStateUpTo(
+    String conversationId, {
+    required int upToCreatedAtMicros,
+    required int deliveryState,
+    int? timestampMicros,
+  });
 
   /// Delete-for-me: deletes the conversation's messages, all of them or
   /// those created at or before [upToCreatedAtMicros] (inclusive; a

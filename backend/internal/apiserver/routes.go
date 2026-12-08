@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
 )
 
@@ -41,6 +42,7 @@ const (
 	routeInternal       routeClass = "internal"
 	routePublic         routeClass = "public"
 	routeBillingWebhook routeClass = "billing_webhook"
+	routeRealtimeWS     routeClass = "realtime_ws"
 )
 
 // routeRecord is one registered route, kept so tests can assert on the whole table.
@@ -110,6 +112,15 @@ func (t *routeTable) revenuecat(inbox billing.EventInbox, authorization, signing
 	}
 	t.add("/webhooks/revenuecat", h, routeBillingWebhook)
 	return nil
+}
+
+// realtimeWS registers the messaging WebSocket endpoint at a fixed path with ticket verification.
+// Callers cannot mount a bare handler without a verifier.
+func (t *routeTable) realtimeWS(hub *realtime.Hub, verify realtime.TicketVerifier) {
+	if hub == nil || verify == nil {
+		panic("apiserver: realtimeWS requires non-nil hub and ticket verifier")
+	}
+	t.add("/ws/messaging", hub.WSHandler(verify), routeRealtimeWS)
 }
 
 func (t *routeTable) add(pattern string, h http.Handler, class routeClass) {

@@ -69,6 +69,9 @@ class _AuthScreenState extends State<AuthScreen> {
               key: _formKey,
               submitLabel: dense && !signUp ? 'Sign in' : copy.submitLabel,
               isSubmitting: state.isSubmitting,
+              showSubmitSpinner:
+                  state.submittingAction == null ||
+                  state.submittingAction == AuthSubmitAction.email,
               confirmPassword: signUp,
               fieldIcons: fieldIcons,
               dense: dense,
@@ -104,6 +107,12 @@ class _AuthScreenState extends State<AuthScreen> {
         social: ({required phoneSignIn}) => SocialSignInButtons(
           phoneSignIn: phoneSignIn,
           isSubmitting: state.isSubmitting,
+          googleBusy:
+              state.isSubmitting &&
+              state.submittingAction == AuthSubmitAction.google,
+          appleBusy:
+              state.isSubmitting &&
+              state.submittingAction == AuthSubmitAction.apple,
           onGoogleTap: () => bloc.add(const AuthGoogleSignInRequested()),
           onAppleTap: () => bloc.add(const AuthAppleSignInRequested()),
         ),

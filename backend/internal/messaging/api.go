@@ -90,6 +90,10 @@ type Service interface {
 	// CheckPostShare answers CheckPostShare (service_share_check.go): "messaging" and "dm_share_check" on for the caller,
 	// verified email, then SendMessage's shared_post_id gate and check (the same functions); writes nothing.
 	CheckPostShare(ctx context.Context, uid string, req *messagingv1.CheckPostShareRequest) (*messagingv1.CheckPostShareResponse, error)
+	// TombstoneOwnMessage purges ciphertext and tombstones a message previously sent by the caller ("Delete for Everyone").
+	TombstoneOwnMessage(ctx context.Context, uid string, req *messagingv1.TombstoneOwnMessageRequest) (*messagingv1.TombstoneOwnMessageResponse, error)
+	// CreateRealtimeTicket mints a short-lived HMAC-signed ticket for authenticating /ws/messaging.
+	CreateRealtimeTicket(ctx context.Context, uid string, req *messagingv1.CreateRealtimeTicketRequest) (*messagingv1.CreateRealtimeTicketResponse, error)
 }
 
 // Permission is the messaging send rules as a yes/no question for another module (the key directory,

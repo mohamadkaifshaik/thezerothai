@@ -85,7 +85,7 @@ func TestPurgePlaintext_MixedConversation(t *testing.T) {
 	e.putMsg(mixed, p1, MsgDoc{SenderID: alice, State: msgVisible, Text: "SECRET plain one", RequestHash: requestHash(mixed, "SECRET plain one", ""), CreatedAt: base})
 	e.putMsg(mixed, p2, MsgDoc{SenderID: bob, State: msgVisible, Text: "SECRET look", SharedPostID: "7300000000000000001", RequestHash: "h2", CreatedAt: base.Add(time.Second)})
 	enc := func(sender string, at time.Duration) MsgDoc {
-		return MsgDoc{SenderID: sender, State: msgVisible, RequestHash: "enc-h", Ciphertext: []byte("ct"), Commitment: itCommitment, MlsGen: 1, MlsEpoch: 1, MlsKey: "1:1", CreatedAt: base.Add(at), CtExpireAt: base.Add(at + CiphertextRetention)}
+		return MsgDoc{SenderID: sender, State: msgVisible, RequestHash: "enc-h", Ciphertext: []byte("ct"), Commitment: itCommitment, MlsGen: 1, MlsEpoch: 1, MlsKey: "1:1", CreatedAt: base.Add(at), CtExpireAt: time.Now().UTC().Add(at + CiphertextRetention)}
 	}
 	e.putMsg(mixed, e1, enc(alice, 2*time.Second))
 	e.putMsg(mixed, e2, enc(bob, 3*time.Second))

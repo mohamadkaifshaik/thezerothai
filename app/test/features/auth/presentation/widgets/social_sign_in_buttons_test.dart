@@ -90,4 +90,39 @@ void main() {
     expect((google, apple), (1, 1));
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('shows a spinner on the active provider pill while busy', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SocialSignInButtons(
+            isSubmitting: true,
+            googleBusy: true,
+            onGoogleTap: () {},
+            onAppleTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.bySemanticsLabel('Continue with Google'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.bySemanticsLabel('Continue with Apple'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

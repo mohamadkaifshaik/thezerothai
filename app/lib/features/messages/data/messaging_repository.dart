@@ -1354,6 +1354,37 @@ class MessagingRepository {
     }
   }
 
+  /// Requests server-side ciphertext tombstoning for a message previously sent
+  /// by the authenticated caller ("Delete for Everyone"). NOT_FOUND is treated
+  /// as already removed.
+  Future<void> tombstoneOwnMessage({
+    required String idempotencyKey,
+    required String conversationId,
+    required String messageId,
+  }) async {
+    try {
+      await _gate.runRead(
+        () => _apiClient.messaging.tombstoneOwnMessage(
+          pb.TombstoneOwnMessageRequest(
+            idempotencyKey: idempotencyKey,
+            conversationId: conversationId,
+            messageId: messageId,
+          ),
+        ),
+      );
+    } on NotFoundException {
+      // Already tombstoned or gone on server.
+    }
+  }
+
+  /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.
+  Future<pb.CreateRealtimeTicketResponse> createRealtimeTicket() =>
+      _gate.runRead(
+        () => _apiClient.messaging.createRealtimeTicket(
+          pb.CreateRealtimeTicketRequest(),
+        ),
+      );
+
   /// The caller blocked the sender of a received request: drops its row
   /// from the cached lists at once (no RPC), because a `since` refresh never
   /// removes a row and the server hides blocked requesters only on read. Its

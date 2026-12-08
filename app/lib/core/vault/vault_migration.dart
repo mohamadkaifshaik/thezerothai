@@ -53,6 +53,16 @@ Future<bool> _claim(
       // The key opened the sentinel: the sealed part of the v1 -> v2 step.
       await _migrateSealedV1(db, uid, cipher);
     }
+    if (meta.schemaVersion < kVaultSchemaVersion) {
+      // v2 -> v3 is purely additive clear columns; stamp once opened.
+      await db.transaction(() async {
+        await (db.update(db.vaultMeta)
+              ..where((t) => t.metaKey.equals(kVaultMetaKey)))
+            .write(const VaultMetaCompanion(
+              schemaVersion: Value(kVaultSchemaVersion),
+            ));
+      });
+    }
     return false;
   }
 

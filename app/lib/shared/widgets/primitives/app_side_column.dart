@@ -75,6 +75,7 @@ class AppSideColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = profile;
     return SingleChildScrollView(
+      primary: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
