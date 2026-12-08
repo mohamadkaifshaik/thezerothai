@@ -123,7 +123,11 @@ func newMsgDoc(p SendParams, now time.Time) MsgDoc {
 	msg := MsgDoc{SenderID: p.UID, Text: p.Text, State: msgVisible, RequestHash: p.RequestHash, CreatedAt: now, SharedPostID: p.SharedPostID}
 	if p.Enc != nil {
 		msg.Ciphertext, msg.Commitment, msg.MlsGen, msg.MlsEpoch = p.Enc.Ciphertext, p.Enc.Commitment, p.Enc.Gen, p.Enc.Epoch
-		msg.MlsKey, msg.CtExpireAt = mlsKey(p.Enc.Gen, p.Enc.Epoch), now.Add(CiphertextRetention)
+		ttl := CiphertextRetention
+		if p.Enc.TTL > 0 && p.Enc.TTL < ttl {
+			ttl = p.Enc.TTL
+		}
+		msg.MlsKey, msg.CtExpireAt = mlsKey(p.Enc.Gen, p.Enc.Epoch), now.Add(ttl)
 	}
 	return msg
 }

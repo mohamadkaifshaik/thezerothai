@@ -1,0 +1,278 @@
+// Package realtime provides a zero-knowledge WebSocket hub and Cloud Pub/Sub
+// fan-out bridge for instant E2EE message/commit/welcome hints, ephemeral typing
+// indicators, and online/last-seen presence.
+package realtime
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"golang.org/x/net/websocket"
+)
+
+// EventType enumerates opaque real-time signals routed over /ws/messaging.
+type EventType string
+
+const (
+	EventMessage  EventType = "message"
+	EventSync     EventType = "sync"
+	EventCommit   EventType = "commit"
+	EventWelcome  EventType = "welcome"
+	EventTyping   EventType = "typing"
+	EventPresence EventType = "presence"
+	EventPing     EventType = "ping"
+	EventPong     EventType = "pong"
+)
+
+// Event is the JSON frame exchanged over /ws/messaging and Cloud Pub/Sub.
+// It carries only opaque metadata (conversation_id, mls_gen, mls_epoch, msg_id)
+// — never plaintext or unencrypted message content.
+type Event struct {
+	Type           EventType `json:"type"`
+	ConversationID string    `json:"conversation_id,omitempty"`
+	MessageID      string    `json:"message_id,omitempty"`
+	MlsGen         uint64    `json:"mls_gen,omitempty"`
+	MlsEpoch       uint64    `json:"mls_epoch,omitempty"`
+	// Ephemeral typing / presence fields (never persisted to Firestore).
+	PeerUID        string `json:"peer_uid,omitempty"`
+	Typing         bool   `json:"typing,omitempty"`
+	Online         bool   `json:"online,omitempty"`
+	LastSeenUnixMs int64  `json:"last_seen_unix_ms,omitempty"`
+	SentAtUnixMs   int64  `json:"sent_at_unix_ms,omitempty"`
+}
+
+// FanoutEnvelope is published to Cloud Pub/Sub for cross-instance delivery.
+type FanoutEnvelope struct {
+	RecipientUIDs []string `json:"recipient_uids"`
+	Event         Event    `json:"event"`
+}
+
+// Publisher sends FanoutEnvelopes to the cross-instance bus (Cloud Pub/Sub).
+// When nil, Hub delivers locally in-process only.
+type Publisher interface {
+	PublishRealtime(ctx context.Context, env FanoutEnvelope) error
+}
+
+// TicketVerifier validates a short-lived HMAC WebSocket ticket and returns uid.
+type TicketVerifier func(token string, now time.Time) (uid string, err error)
+
+// Client represents one authenticated WebSocket connection for a user device.
+type Client struct {
+	uid  string
+	send chan []byte
+	done chan struct{}
+	once sync.Once
+}
+
+func (c *Client) close() {
+	c.once.Do(func() {
+		close(c.done)
+	})
+}
+
+// Hub manages local WebSocket connections, ephemeral presence, and cross-instance
+// Cloud Pub/Sub fan-out.
+type Hub struct {
+	mu       sync.RWMutex
+	clients  map[string]map[*Client]struct{}
+	lastSeen map[string]int64
+	pub      Publisher
+	now      func() time.Time
+	log      *slog.Logger
+}
+
+// NewHub creates a realtime Hub. pub may be nil for single-instance/local mode.
+func NewHub(pub Publisher, log *slog.Logger, now func() time.Time) *Hub {
+	if log == nil {
+		log = slog.Default()
+	}
+	if now == nil {
+		now = time.Now
+	}
+	return &Hub{
+		clients:  make(map[string]map[*Client]struct{}),
+		lastSeen: make(map[string]int64),
+		pub:      pub,
+		now:      now,
+		log:      log,
+	}
+}
+
+// Register adds a client for uid and marks uid online.
+func (h *Hub) Register(uid string) *Client {
+	c := &Client{
+		uid:  uid,
+		send: make(chan []byte, 64),
+		done: make(chan struct{}),
+	}
+	h.mu.Lock()
+	set := h.clients[uid]
+	if set == nil {
+		set = make(map[*Client]struct{})
+		h.clients[uid] = set
+	}
+	set[c] = struct{}{}
+	h.mu.Unlock()
+	return c
+}
+
+// Unregister removes a client and records last_seen if no other devices remain.
+func (h *Hub) Unregister(c *Client) {
+	c.close()
+	h.mu.Lock()
+	if set := h.clients[c.uid]; set != nil {
+		delete(set, c)
+		if len(set) == 0 {
+			delete(h.clients, c.uid)
+			h.lastSeen[c.uid] = h.now().UTC().UnixMilli()
+		}
+	}
+	h.mu.Unlock()
+}
+
+// IsOnline reports whether uid has at least one active WebSocket connection on this instance.
+func (h *Hub) IsOnline(uid string) (online bool, lastSeenUnixMs int64) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if len(h.clients[uid]) > 0 {
+		return true, 0
+	}
+	return false, h.lastSeen[uid]
+}
+
+// Broadcast publishes an event across instances via Cloud Pub/Sub (if configured)
+// and delivers locally to any matching connected clients on this instance.
+func (h *Hub) Broadcast(ctx context.Context, recipientUIDs []string, ev Event) {
+	if len(recipientUIDs) == 0 {
+		return
+	}
+	if ev.SentAtUnixMs == 0 {
+		ev.SentAtUnixMs = h.now().UTC().UnixMilli()
+	}
+	if h.pub != nil {
+		if err := h.pub.PublishRealtime(ctx, FanoutEnvelope{
+			RecipientUIDs: recipientUIDs,
+			Event:         ev,
+		}); err != nil {
+			h.log.WarnContext(ctx, "realtime_pubsub_publish_failed", "error", err.Error())
+		}
+		return
+	}
+	h.DeliverLocal(recipientUIDs, ev)
+}
+
+// DeliverLocal pushes an event to all currently connected sockets for recipientUIDs
+// on this instance. Slow clients with full send buffers drop the hint (they will
+// catch up via ordered sync on next tick/event).
+func (h *Hub) DeliverLocal(recipientUIDs []string, ev Event) {
+	raw, err := json.Marshal(ev)
+	if err != nil {
+		return
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, uid := range recipientUIDs {
+		for c := range h.clients[uid] {
+			select {
+			case c.send <- raw:
+			default:
+				// Non-blocking drop on slow consumer; MLS sync catches up cleanly.
+			}
+		}
+	}
+}
+
+// PubSubPushHandler handles Cloud Pub/Sub push deliveries at /internal/pubsub/realtime-fanout.
+func (h *Hub) PubSubPushHandler() http.Handler {
+	type pushBody struct {
+		Message struct {
+			Data []byte `json:"data"`
+		} `json:"message"`
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var body pushBody
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var env FanoutEnvelope
+		if err := json.Unmarshal(body.Message.Data, &env); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		h.DeliverLocal(env.RecipientUIDs, env.Event)
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+// WSHandler upgrades /ws/messaging?ticket=... after verifying the HMAC ticket.
+func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ticket := r.URL.Query().Get("ticket")
+		uid, err := verify(ticket, h.now())
+		if err != nil || uid == "" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		wsServer := websocket.Server{
+			Handshake: func(_ *websocket.Config, _ *http.Request) error { return nil },
+			Handler: func(conn *websocket.Conn) {
+				client := h.Register(uid)
+				defer h.Unregister(client)
+
+				// Writer goroutine
+				go func() {
+					for {
+						select {
+						case msg := <-client.send:
+							_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+							if err := websocket.Message.Send(conn, string(msg)); err != nil {
+								client.close()
+								return
+							}
+						case <-client.done:
+							return
+						}
+					}
+				}()
+
+				// Reader loop: handles ping and ephemeral typing signals.
+				for {
+					var raw string
+					if err := websocket.Message.Receive(conn, &raw); err != nil {
+						return
+					}
+					var ev Event
+					if err := json.Unmarshal([]byte(raw), &ev); err != nil {
+						continue
+					}
+					switch ev.Type {
+					case EventPing:
+						h.DeliverLocal([]string{uid}, Event{
+							Type:         EventPong,
+							SentAtUnixMs: h.now().UTC().UnixMilli(),
+						})
+					case EventTyping:
+						if ev.PeerUID != "" && ev.ConversationID != "" {
+							h.Broadcast(r.Context(), []string{ev.PeerUID}, Event{
+								Type:           EventTyping,
+								ConversationID: ev.ConversationID,
+								PeerUID:        uid,
+								Typing:         ev.Typing,
+							})
+						}
+					}
+				}
+			},
+		}
+		wsServer.ServeHTTP(w, r)
+	})
+}

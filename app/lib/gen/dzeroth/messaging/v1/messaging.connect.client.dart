@@ -600,4 +600,43 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+  /// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+  /// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  Future<dzerothmessagingv1messaging.TombstoneOwnMessageResponse> tombstoneOwnMessage(
+    dzerothmessagingv1messaging.TombstoneOwnMessageRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.tombstoneOwnMessage,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+  /// without passing Firebase ID tokens in query strings.
+  Future<dzerothmessagingv1messaging.CreateRealtimeTicketResponse> createRealtimeTicket(
+    dzerothmessagingv1messaging.CreateRealtimeTicketRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.createRealtimeTicket,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

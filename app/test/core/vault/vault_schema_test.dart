@@ -99,6 +99,13 @@ final Map<String, Map<String, String>> _schema = {
     'kind': 'TEXT',
     'mine': 'INTEGER',
     'sender_device_id': 'BLOB',
+    'deleted_for_me': 'INTEGER',
+    'edited_at': 'INTEGER',
+    'expires_at': 'INTEGER',
+    'delivery_state': 'INTEGER',
+    'delivered_at': 'INTEGER',
+    'seen_at': 'INTEGER',
+    'control_kind': 'INTEGER',
   },
   'vault_outbox': {
     ..._schemaV1['vault_outbox']!,
@@ -130,13 +137,13 @@ class _ReadOnlyUser implements QueryExecutorUser {
 }
 
 void main() {
-  test('a fresh database is at version 2', () async {
+  test('a fresh database is at version 3', () async {
     final db = VaultDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 2);
-    expect(kVaultSchemaVersion, 2);
+    expect(db.schemaVersion, 3);
+    expect(kVaultSchemaVersion, 3);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 2);
+    expect(version.read<int>('user_version'), 3);
   });
 
   test('tables, columns, types and primary keys are pinned', () async {
@@ -183,6 +190,10 @@ void main() {
       'vault_messages.content',
       'vault_messages.mine',
       'vault_messages.sender_device_id',
+      'vault_messages.edited_at',
+      'vault_messages.expires_at',
+      'vault_messages.delivered_at',
+      'vault_messages.seen_at',
       'vault_outbox.conversation_id',
       'vault_outbox.recipient_user_id',
       'vault_outbox.last_error',
@@ -211,6 +222,9 @@ void main() {
     final messages = await defaults('vault_messages');
     expect(messages['check_state'], "'ok'");
     expect(messages['kind'], "'message'");
+    expect(messages['deleted_for_me'], '0');
+    expect(messages['delivery_state'], '0');
+    expect(messages['control_kind'], '0');
     final outbox = await defaults('vault_outbox');
     expect(outbox['stage'], "'encrypted'");
   });

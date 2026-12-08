@@ -387,7 +387,7 @@ func (s *service) ListEpochMessages(ctx context.Context, uid string, req *messag
 	if err != nil {
 		return nil, s.failure(ctx, kindEpochMessages, uid, id, err)
 	}
-	resp := epochPage(conv, id, uid, rows)
+	resp := epochPage(conv, id, uid, rows, s.d.Now())
 	if len(rows) == limit {
 		last := rows[len(rows)-1]
 		resp.NextPageToken = cursor.EncodeAt(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: last.CreatedAt, DocID: last.ID}, now)
@@ -420,13 +420,13 @@ func (s *service) participantConv(ctx context.Context, op, uid, id string) (Conv
 // epochPage is a ListEpochMessages answer of rows, with cleared_at: the caller's own DeleteConversation time from the
 // conversation already read for the participant check (the 60 s instance copy, like ListMessages' own filter); no extra
 // read.
-func epochPage(conv ConvDoc, convID, uid string, rows []MessageRow) *messagingv1.ListEpochMessagesResponse {
+func epochPage(conv ConvDoc, convID, uid string, rows []MessageRow, now time.Time) *messagingv1.ListEpochMessagesResponse {
 	resp := &messagingv1.ListEpochMessagesResponse{Messages: make([]*messagingv1.Message, 0, len(rows))}
 	if c := conv.ClearedAt[uid]; !c.IsZero() {
 		resp.ClearedAt = timestamppb.New(c)
 	}
 	for _, r := range rows {
-		resp.Messages = append(resp.Messages, messageOf(r, convID, uid))
+		resp.Messages = append(resp.Messages, messageOfAt(r, convID, uid, now))
 	}
 	return resp
 }
@@ -470,12 +470,12 @@ func (s *service) listEpochByTime(ctx context.Context, uid, id, key, tok string,
 		logger.SetRequestField(ctx, fieldResults, 0)
 		s.d.Log.ErrorContext(ctx, "messaging_"+fieldOrderFallback, slog.Bool(fieldOrderFallback, true),
 			slog.String(fieldConvHash, logger.HashConversation(id)), slog.String(fieldKind, kindEpochMessages))
-		return epochPage(conv, id, uid, nil), nil
+		return epochPage(conv, id, uid, nil, s.d.Now()), nil
 	}
 	if err != nil {
 		return nil, s.failure(ctx, kindEpochMessages, uid, id, err)
 	}
-	resp := epochPage(conv, id, uid, rows)
+	resp := epochPage(conv, id, uid, rows, s.d.Now())
 	a := after
 	if len(rows) > 0 {
 		last := rows[len(rows)-1]

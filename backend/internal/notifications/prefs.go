@@ -57,8 +57,12 @@ func GroupOf(t Type) Group {
 		return GroupLikesReposts
 	case TypeFollow, TypeFollowRequest, TypeFollowAccepted:
 		return GroupFollowers
-	case TypeMessage, TypeMessageSync, TypeMessageRead:
+	case TypeMessage:
 		return GroupMessages
+	case TypeMessageSync, TypeMessageRead:
+		// Silent MLS sync & read-receipt nudges are protocol infrastructure,
+		// not audible user alerts: never suppress them when message alerts are muted.
+		return ""
 	}
 	return ""
 }

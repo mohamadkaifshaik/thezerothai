@@ -236,7 +236,7 @@ func (s *service) listMessages(ctx context.Context, uid string, in messagesInput
 	cards := s.sharedCards(ctx, uid, rows)
 	msgs := make([]*messagingv1.Message, 0, len(rows))
 	for _, r := range rows {
-		m := messageOf(r, in.convID, uid)
+		m := messageOfAt(r, in.convID, uid, s.d.Now())
 		if m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE && r.SharedPostID != "" && r.MlsGen < 1 { // never on an encrypted message
 			m.SharedPost = cards[r.SharedPostID]
 		}
@@ -303,6 +303,13 @@ func (s *service) messagesSinceToken(uid string, in messagesInput, rows []Messag
 // messageOf maps a stored message to the wire Message. There is no sender uid: from_self is the only sender signal (an
 // erased sender's senderId is DeletedUID, so it is never "self"). A tombstone keeps its state with an empty text.
 func messageOf(r MessageRow, convID, uid string) *messagingv1.Message {
+	return messageOfAt(r, convID, uid, time.Time{})
+}
+
+// messageOfAt is messageOf with read-time ciphertext expiration enforcement: if now is non-zero
+// and an encrypted message's CtExpireAt <= now, its ciphertext is withheld (CiphertextRemoved=true)
+// even before the background sweeper deletes it.
+func messageOfAt(r MessageRow, convID, uid string, now time.Time) *messagingv1.Message {
 	m := &messagingv1.Message{Id: r.ID, ConversationId: convID, FromSelf: r.SenderID == uid, CreatedAt: timestamppb.New(r.CreatedAt)}
 	switch r.State {
 	case msgVisible:
@@ -313,7 +320,7 @@ func messageOf(r MessageRow, convID, uid string) *messagingv1.Message {
 		m.State = messagingv1.MessageState_MESSAGE_STATE_REMOVED
 	}
 	setTextRemoved(m, r.MsgDoc)
-	setEncrypted(m, r.MsgDoc)
+	setEncryptedAt(m, r.MsgDoc, now)
 	return m
 }
 
@@ -331,12 +338,16 @@ func setTextRemoved(m *messagingv1.Message, d MsgDoc) {
 // message is VISIBLE, not swept and the bytes are there. Otherwise (a tombstone, whatever its stored bytes still say; a
 // swept message; no bytes) ciphertext_removed is set and both stay empty.
 func setEncrypted(m *messagingv1.Message, d MsgDoc) {
+	setEncryptedAt(m, d, time.Time{})
+}
+
+func setEncryptedAt(m *messagingv1.Message, d MsgDoc, now time.Time) {
 	if d.MlsGen < 1 {
 		return
 	}
 	m.Text = ""
 	m.MlsGeneration, m.MlsEpoch = wirePair(d.MlsGen), wirePair(d.MlsEpoch)
-	if m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE && d.ciphertextKept() {
+	if m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE && d.ciphertextKeptAt(now) {
 		m.Ciphertext, m.ReportCommitment = d.Ciphertext, d.Commitment
 		return
 	}
@@ -346,6 +357,17 @@ func setEncrypted(m *messagingv1.Message, d MsgDoc) {
 // ciphertextKept is the byte half of the "ciphertext and commitment are present" rule: not swept and the ciphertext is
 // there. setEncrypted and the report lookup (report.go) both combine it with the VISIBLE state.
 func (d MsgDoc) ciphertextKept() bool { return !d.CtRemoved && len(d.Ciphertext) > 0 }
+
+// ciphertextKeptAt enforces read-time expiration when now is non-zero.
+func (d MsgDoc) ciphertextKeptAt(now time.Time) bool {
+	if !d.ciphertextKept() {
+		return false
+	}
+	if !now.IsZero() && !d.CtExpireAt.IsZero() && !d.CtExpireAt.After(now) {
+		return false
+	}
+	return true
+}
 
 // encryptionOf is Conversation.encryption and its current pair as the conversation document has them (NONE with (0, 0)
 // for a plaintext conversation).
@@ -448,7 +470,14 @@ func (s *service) MarkRead(ctx context.Context, uid string, req *messagingv1.Mar
 		s.d.Badge.Forget(uid)
 	}
 	if found && receipt && s.d.Events != nil {
-		if conv, ok := s.convs.Get(id); ok && conv.State == stateAccepted && len(conv.Participants) == 2 {
+		conv, ok := s.convs.Get(id)
+		if !ok {
+			if fetched, exists, gerr := s.d.Repo.GetConversation(ctx, id); gerr == nil && exists {
+				conv, ok = fetched, true
+				s.putConv(id, fetched)
+			}
+		}
+		if ok && conv.State == stateAccepted && len(conv.Participants) == 2 {
 			if peer := peerOf(conv.Participants, uid); peer != "" {
 				s.d.Events.ConversationRead(ctx, MessageEvent{
 					ActorUID: uid, RecipientUID: peer, ConversationID: id, At: s.d.Now(),

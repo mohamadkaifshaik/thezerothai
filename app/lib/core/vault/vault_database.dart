@@ -180,6 +180,7 @@ class VaultGroups extends Table {
   name: 'vault_messages_by_sort',
   columns: {#conversationId, #sortKey},
 )
+@TableIndex(name: 'vault_messages_by_expires', columns: {#expiresAt})
 class VaultMessages extends Table {
   @override
   String get tableName => 'vault_messages';
@@ -215,6 +216,30 @@ class VaultMessages extends Table {
 
   /// Sealed (version 2): the sender's device id; NULL when not known.
   BlobColumn get senderDeviceId => blob().nullable()();
+
+  /// Clear (version 3): 1 when locally hidden via Delete for Me (content wiped,
+  /// tombstone kept so re-sync never resurrects the message).
+  IntColumn get deletedForMe => integer().withDefault(const Constant(0))();
+
+  /// Clear (version 3): last edit timestamp in microseconds, or NULL.
+  IntColumn get editedAt => integer().nullable()();
+
+  /// Clear (version 3): disappearing-message expiry in microseconds, or NULL.
+  IntColumn get expiresAt => integer().nullable()();
+
+  /// Clear (version 3): 0 = sent (server ack), 1 = delivered, 2 = seen.
+  IntColumn get deliveryState => integer().withDefault(const Constant(0))();
+
+  /// Clear (version 3): peer-delivered timestamp in microseconds, or NULL.
+  IntColumn get deliveredAt => integer().nullable()();
+
+  /// Clear (version 3): peer-seen timestamp in microseconds, or NULL.
+  IntColumn get seenAt => integer().nullable()();
+
+  /// Clear (version 3): 0 = regular visible/system row; non-zero = control
+  /// message kind (delete, edit, receipt, ttlUpdate, reaction) stored for
+  /// idempotency/dedup and excluded from visible thread pagination.
+  IntColumn get controlKind => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {conversationId, messageId};
@@ -286,7 +311,7 @@ class VaultSettings extends Table {
 }
 
 /// The schema version this build writes and stamps into `vault_meta`.
-const int kVaultSchemaVersion = 2;
+const int kVaultSchemaVersion = 3;
 
 /// The fixed primary key of the one `vault_meta` row.
 const String kVaultMetaKey = 'vault';
@@ -407,6 +432,19 @@ class VaultDatabase extends _$VaultDatabase {
         await _addColumn(m, vaultOutbox, vaultOutbox.expectedMessageId);
         await _addColumn(m, vaultOutbox, vaultOutbox.localId);
         await _addColumn(m, vaultOutbox, vaultOutbox.init);
+      }
+      if (from < 3) {
+        await _addColumn(m, vaultMessages, vaultMessages.deletedForMe);
+        await _addColumn(m, vaultMessages, vaultMessages.editedAt);
+        await _addColumn(m, vaultMessages, vaultMessages.expiresAt);
+        await _addColumn(m, vaultMessages, vaultMessages.deliveryState);
+        await _addColumn(m, vaultMessages, vaultMessages.deliveredAt);
+        await _addColumn(m, vaultMessages, vaultMessages.seenAt);
+        await _addColumn(m, vaultMessages, vaultMessages.controlKind);
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS vault_messages_by_expires '
+          'ON vault_messages (expires_at)',
+        );
       }
     },
     // Deleted rows are overwritten with zeros instead of lingering in free

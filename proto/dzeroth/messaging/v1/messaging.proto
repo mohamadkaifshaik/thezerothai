@@ -660,6 +660,15 @@ service MessagingService {
   rpc ListMessageTombstones(ListMessageTombstonesRequest) returns (ListMessageTombstonesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+  // purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+  // revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  rpc TombstoneOwnMessage(TombstoneOwnMessageRequest) returns (TombstoneOwnMessageResponse);
+
+  // Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+  // without passing Firebase ID tokens in query strings.
+  rpc CreateRealtimeTicket(CreateRealtimeTicketRequest) returns (CreateRealtimeTicketResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -845,6 +854,69 @@ message MessageContent {
   MessageEdit edit = 6;
   // Optional: delete-for-everyone tombstone for a previously sent message.
   MessageDelete delete = 7;
+  // Envelope schema version. 0 = legacy v1 (inferred from populated fields), 2 = explicit versioned envelope.
+  uint32 schema_version = 8;
+  // Explicit payload discriminator for v2+ envelopes; UNSPECIFIED falls back to legacy field inference.
+  MessageContentType type = 9;
+  // Optional disappearing-message duration in seconds (0 = does not expire).
+  int64 ttl_seconds = 10;
+  // Optional absolute expiration timestamp in Unix milliseconds (0 = does not expire).
+  int64 expires_at_unix_ms = 11;
+  // Optional batched delivery/read receipt control payload (when type == RECEIPT).
+  MessageReceipt receipt = 12;
+  // Optional conversation disappearing-timer update control payload (when type == TTL_UPDATE).
+  MessageTtlUpdate ttl_update = 13;
+  // Optional encrypted media attachment descriptor (when type == MEDIA).
+  MessageMedia media = 14;
+}
+
+enum MessageContentType {
+  MESSAGE_CONTENT_TYPE_UNSPECIFIED = 0;
+  MESSAGE_CONTENT_TYPE_TEXT = 1;
+  MESSAGE_CONTENT_TYPE_MEDIA = 2;
+  MESSAGE_CONTENT_TYPE_DELETE = 3;
+  MESSAGE_CONTENT_TYPE_EDIT = 4;
+  MESSAGE_CONTENT_TYPE_RECEIPT = 5;
+  MESSAGE_CONTENT_TYPE_TTL_UPDATE = 6;
+  MESSAGE_CONTENT_TYPE_REACTION = 7;
+}
+
+enum MessageReceiptKind {
+  MESSAGE_RECEIPT_KIND_UNSPECIFIED = 0;
+  MESSAGE_RECEIPT_KIND_DELIVERED = 1;
+  MESSAGE_RECEIPT_KIND_READ = 2;
+}
+
+message MessageReceipt {
+  // Whether this receipt signals delivery (peer decrypted) or read (peer viewed).
+  MessageReceiptKind kind = 1;
+  // Explicit message ids covered by this receipt batch (optional if watermark_unix_ms is set).
+  repeated string message_ids = 2;
+  // Inclusive watermark in Unix milliseconds: all prior messages from the peer up to this time are covered.
+  int64 watermark_unix_ms = 3;
+}
+
+message MessageTtlUpdate {
+  // New per-conversation disappearing message TTL in seconds. 0 disables disappearing messages.
+  int64 ttl_seconds = 1;
+}
+
+message MessageMedia {
+  // Opaque encrypted media blob identifier in object storage.
+  string object_id = 1;
+  // 32-byte symmetric AEAD key for decrypting the media blob.
+  bytes media_key = 2;
+  // AEAD nonce used to encrypt the media blob.
+  bytes nonce = 3;
+  // MIME type (e.g. "image/webp", "video/mp4").
+  string mime_type = 4;
+  // Ciphertext size in bytes.
+  int64 size_bytes = 5;
+  // Optional BlurHash placeholder string.
+  string blurhash = 6;
+  // Optional media dimensions in pixels.
+  uint32 width = 7;
+  uint32 height = 8;
 }
 
 message MessageReaction {
@@ -895,6 +967,30 @@ message SendMessageRequest {
   // Only to start encryption: a new conversation, or the first encrypted send of a plaintext one. Needs e2ee_dm on
   // for the caller and the recipient.
   MlsInit mls_init = 10;
+  // When true (encrypted sends only), this ciphertext carries an MLS control payload (delete, receipt, ttl update,
+  // edit, reaction): the server skips unreadCount increment, skips dmInbox.last preview overwrite, and emits a silent
+  // TypeMessageSync nudge instead of an audible TypeMessage push.
+  bool control_message = 11;
+  // Optional coarse disappearing-message TTL hint in seconds (encrypted sends only, clamped to [60s, 30d]). When set,
+  // server sets ciphertext expiration to min(now + ttl_seconds, now + 30d) so undelivered ciphertexts expire promptly.
+  int64 ttl_seconds = 12;
+}
+
+message TombstoneOwnMessageRequest {
+  string idempotency_key = 1;
+  string conversation_id = 2;
+  string message_id = 3;
+}
+
+message TombstoneOwnMessageResponse {}
+
+message CreateRealtimeTicketRequest {}
+
+message CreateRealtimeTicketResponse {
+  // Opaque short-lived HMAC-signed ticket valid for /ws/messaging?ticket=...
+  string ticket = 1;
+  // Ticket lifetime in seconds.
+  int64 expires_in_seconds = 2;
 }
 
 // The group creation that starts encryption, sent with the conversation's first encrypted message. Its commit is the

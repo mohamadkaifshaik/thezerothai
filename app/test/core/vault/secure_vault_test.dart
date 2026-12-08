@@ -224,7 +224,8 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows.single.metaKey, 'vault');
       expect(rows.single.ownerUid, _uid);
-      expect(rows.single.schemaVersion, 2, reason: 'a new vault is stamped 2');
+      expect(rows.single.schemaVersion, kVaultSchemaVersion,
+          reason: 'a new vault is stamped with kVaultSchemaVersion');
       expect(latin1.decode(rows.single.sentinel), isNot(contains('sentinel')));
       final opened = await cipher.open(
         'vault_meta.sentinel',
@@ -403,7 +404,9 @@ void main() {
       final path = newPath();
       await seed(path, FakeVaultCipher());
       final raw = fileDb(path);
-      await raw.customStatement('UPDATE vault_meta SET schema_version = 3');
+      await raw.customStatement(
+        'UPDATE vault_meta SET schema_version = ${kVaultSchemaVersion + 1}',
+      );
       await raw.close();
       await expectLater(
         open(fileDb(path), FakeVaultCipher()),
@@ -717,6 +720,13 @@ void main() {
             'check_state',
             'kind',
             'mine',
+            'deleted_for_me',
+            'edited_at',
+            'expires_at',
+            'delivery_state',
+            'delivered_at',
+            'seen_at',
+            'control_kind',
           },
           'vault_outbox': {
             'idempotency_key',

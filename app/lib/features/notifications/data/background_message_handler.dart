@@ -31,6 +31,12 @@ class DecryptedPushPreview {
 /// post a native `MessagingStyle` notification with per-chat stacking,
 /// Mark-as-Read, and Inline-Reply actions. Silent `message_sync` and
 /// `message_read` nudges never display a banner.
+/// Optional background vault preview resolver registered by the app shell
+/// (acquires OS-level [VaultFileLock] with bounded timeout before reading or
+/// advancing MLS state so foreground and background isolates never race).
+Future<DecryptedPushPreview?> Function(String conversationId)?
+backgroundPushPreviewResolver;
+
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
@@ -43,6 +49,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await handleBackgroundMessageData(
     message.data,
     notifier: const MethodChannelLocalMessageNotifier(),
+    decryptPreview: backgroundPushPreviewResolver,
   );
 }
 

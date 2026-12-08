@@ -43,6 +43,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/lists"
@@ -767,8 +768,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	suggestPlans, suggestCommunities := &latePlanMates{}, &lateCommunityMates{}
 	// The mls_init welcome-device check reads the key directory, bound below once keys is built.
 	keyDevices := &lateKeyDevices{}
+	// Real-time WebSocket hub + Cloud Pub/Sub fan-out for opaque MLS hints, typing, and presence.
+	realtimeHub := realtime.NewHub(nil, log, time.Now)
 	messagingSvc := messaging.New(featureFlags, messaging.Deps{
-		Repo: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot},
+		Repo: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
 		TxSocial: graphRepo, TxProfiles: identityRepo, AllowAnonymous: cfg.AuthEmulator, // Recipient graph and users doc in the send transaction
 		Badge: identity.NewMessageBadgeCache(identityCache),
 		Limits: messaging.Limits{
@@ -1051,10 +1054,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandler(postsSvc.(posts.Sweeper), log, cfg.ProjectID), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
+	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep))
 	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
 	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then
 	// acknowledges and drops (never a 5xx, so a switched-off feature cannot fill the DLQ).
 	routes.internal("/internal/pubsub/notifications-fanout", notifFanout.Handler())
+	routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
+	routes.public("/ws/messaging", realtimeHub.WSHandler(func(token string, now time.Time) (string, error) {
+		return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
+	}))
 
 	// M1: a coarse, pre-auth per-IP token bucket wraps the whole mux â€” /health,
 	// /internal/* and every module's Connect handler â€” as plain net/http middleware, so an unauthenticated

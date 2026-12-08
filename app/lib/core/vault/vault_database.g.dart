@@ -2859,6 +2859,84 @@ class $VaultMessagesTable extends VaultMessages
         type: DriftSqlType.blob,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _deletedForMeMeta = const VerificationMeta(
+    'deletedForMe',
+  );
+  @override
+  late final GeneratedColumn<int> deletedForMe = GeneratedColumn<int>(
+    'deleted_for_me',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _editedAtMeta = const VerificationMeta(
+    'editedAt',
+  );
+  @override
+  late final GeneratedColumn<int> editedAt = GeneratedColumn<int>(
+    'edited_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deliveryStateMeta = const VerificationMeta(
+    'deliveryState',
+  );
+  @override
+  late final GeneratedColumn<int> deliveryState = GeneratedColumn<int>(
+    'delivery_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<int> deliveredAt = GeneratedColumn<int>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _seenAtMeta = const VerificationMeta('seenAt');
+  @override
+  late final GeneratedColumn<int> seenAt = GeneratedColumn<int>(
+    'seen_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _controlKindMeta = const VerificationMeta(
+    'controlKind',
+  );
+  @override
+  late final GeneratedColumn<int> controlKind = GeneratedColumn<int>(
+    'control_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     conversationId,
@@ -2873,6 +2951,13 @@ class $VaultMessagesTable extends VaultMessages
     kind,
     mine,
     senderDeviceId,
+    deletedForMe,
+    editedAt,
+    expiresAt,
+    deliveryState,
+    deliveredAt,
+    seenAt,
+    controlKind,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2978,6 +3063,60 @@ class $VaultMessagesTable extends VaultMessages
         ),
       );
     }
+    if (data.containsKey('deleted_for_me')) {
+      context.handle(
+        _deletedForMeMeta,
+        deletedForMe.isAcceptableOrUnknown(
+          data['deleted_for_me']!,
+          _deletedForMeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('edited_at')) {
+      context.handle(
+        _editedAtMeta,
+        editedAt.isAcceptableOrUnknown(data['edited_at']!, _editedAtMeta),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('delivery_state')) {
+      context.handle(
+        _deliveryStateMeta,
+        deliveryState.isAcceptableOrUnknown(
+          data['delivery_state']!,
+          _deliveryStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('seen_at')) {
+      context.handle(
+        _seenAtMeta,
+        seenAt.isAcceptableOrUnknown(data['seen_at']!, _seenAtMeta),
+      );
+    }
+    if (data.containsKey('control_kind')) {
+      context.handle(
+        _controlKindMeta,
+        controlKind.isAcceptableOrUnknown(
+          data['control_kind']!,
+          _controlKindMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3035,6 +3174,34 @@ class $VaultMessagesTable extends VaultMessages
         DriftSqlType.blob,
         data['${effectivePrefix}sender_device_id'],
       ),
+      deletedForMe: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_for_me'],
+      )!,
+      editedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}edited_at'],
+      ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      ),
+      deliveryState: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivery_state'],
+      )!,
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivered_at'],
+      ),
+      seenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seen_at'],
+      ),
+      controlKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}control_kind'],
+      )!,
     );
   }
 
@@ -3076,6 +3243,30 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
 
   /// Sealed (version 2): the sender's device id; NULL when not known.
   final Uint8List? senderDeviceId;
+
+  /// Clear (version 3): 1 when locally hidden via Delete for Me (content wiped,
+  /// tombstone kept so re-sync never resurrects the message).
+  final int deletedForMe;
+
+  /// Clear (version 3): last edit timestamp in microseconds, or NULL.
+  final int? editedAt;
+
+  /// Clear (version 3): disappearing-message expiry in microseconds, or NULL.
+  final int? expiresAt;
+
+  /// Clear (version 3): 0 = sent (server ack), 1 = delivered, 2 = seen.
+  final int deliveryState;
+
+  /// Clear (version 3): peer-delivered timestamp in microseconds, or NULL.
+  final int? deliveredAt;
+
+  /// Clear (version 3): peer-seen timestamp in microseconds, or NULL.
+  final int? seenAt;
+
+  /// Clear (version 3): 0 = regular visible/system row; non-zero = control
+  /// message kind (delete, edit, receipt, ttlUpdate, reaction) stored for
+  /// idempotency/dedup and excluded from visible thread pagination.
+  final int controlKind;
   const VaultMessageRow({
     required this.conversationId,
     required this.messageId,
@@ -3089,6 +3280,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     required this.kind,
     this.mine,
     this.senderDeviceId,
+    required this.deletedForMe,
+    this.editedAt,
+    this.expiresAt,
+    required this.deliveryState,
+    this.deliveredAt,
+    this.seenAt,
+    required this.controlKind,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3111,6 +3309,21 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     if (!nullToAbsent || senderDeviceId != null) {
       map['sender_device_id'] = Variable<Uint8List>(senderDeviceId);
     }
+    map['deleted_for_me'] = Variable<int>(deletedForMe);
+    if (!nullToAbsent || editedAt != null) {
+      map['edited_at'] = Variable<int>(editedAt);
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<int>(expiresAt);
+    }
+    map['delivery_state'] = Variable<int>(deliveryState);
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<int>(deliveredAt);
+    }
+    if (!nullToAbsent || seenAt != null) {
+      map['seen_at'] = Variable<int>(seenAt);
+    }
+    map['control_kind'] = Variable<int>(controlKind);
     return map;
   }
 
@@ -3132,6 +3345,21 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       senderDeviceId: senderDeviceId == null && nullToAbsent
           ? const Value.absent()
           : Value(senderDeviceId),
+      deletedForMe: Value(deletedForMe),
+      editedAt: editedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editedAt),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      deliveryState: Value(deliveryState),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+      seenAt: seenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(seenAt),
+      controlKind: Value(controlKind),
     );
   }
 
@@ -3153,6 +3381,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       kind: serializer.fromJson<String>(json['kind']),
       mine: serializer.fromJson<int?>(json['mine']),
       senderDeviceId: serializer.fromJson<Uint8List?>(json['senderDeviceId']),
+      deletedForMe: serializer.fromJson<int>(json['deletedForMe']),
+      editedAt: serializer.fromJson<int?>(json['editedAt']),
+      expiresAt: serializer.fromJson<int?>(json['expiresAt']),
+      deliveryState: serializer.fromJson<int>(json['deliveryState']),
+      deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
+      seenAt: serializer.fromJson<int?>(json['seenAt']),
+      controlKind: serializer.fromJson<int>(json['controlKind']),
     );
   }
   @override
@@ -3171,6 +3406,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       'kind': serializer.toJson<String>(kind),
       'mine': serializer.toJson<int?>(mine),
       'senderDeviceId': serializer.toJson<Uint8List?>(senderDeviceId),
+      'deletedForMe': serializer.toJson<int>(deletedForMe),
+      'editedAt': serializer.toJson<int?>(editedAt),
+      'expiresAt': serializer.toJson<int?>(expiresAt),
+      'deliveryState': serializer.toJson<int>(deliveryState),
+      'deliveredAt': serializer.toJson<int?>(deliveredAt),
+      'seenAt': serializer.toJson<int?>(seenAt),
+      'controlKind': serializer.toJson<int>(controlKind),
     };
   }
 
@@ -3187,6 +3429,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     String? kind,
     Value<int?> mine = const Value.absent(),
     Value<Uint8List?> senderDeviceId = const Value.absent(),
+    int? deletedForMe,
+    Value<int?> editedAt = const Value.absent(),
+    Value<int?> expiresAt = const Value.absent(),
+    int? deliveryState,
+    Value<int?> deliveredAt = const Value.absent(),
+    Value<int?> seenAt = const Value.absent(),
+    int? controlKind,
   }) => VaultMessageRow(
     conversationId: conversationId ?? this.conversationId,
     messageId: messageId ?? this.messageId,
@@ -3202,6 +3451,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     senderDeviceId: senderDeviceId.present
         ? senderDeviceId.value
         : this.senderDeviceId,
+    deletedForMe: deletedForMe ?? this.deletedForMe,
+    editedAt: editedAt.present ? editedAt.value : this.editedAt,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    deliveryState: deliveryState ?? this.deliveryState,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+    seenAt: seenAt.present ? seenAt.value : this.seenAt,
+    controlKind: controlKind ?? this.controlKind,
   );
   VaultMessageRow copyWithCompanion(VaultMessagesCompanion data) {
     return VaultMessageRow(
@@ -3225,6 +3481,21 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       senderDeviceId: data.senderDeviceId.present
           ? data.senderDeviceId.value
           : this.senderDeviceId,
+      deletedForMe: data.deletedForMe.present
+          ? data.deletedForMe.value
+          : this.deletedForMe,
+      editedAt: data.editedAt.present ? data.editedAt.value : this.editedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      deliveryState: data.deliveryState.present
+          ? data.deliveryState.value
+          : this.deliveryState,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+      seenAt: data.seenAt.present ? data.seenAt.value : this.seenAt,
+      controlKind: data.controlKind.present
+          ? data.controlKind.value
+          : this.controlKind,
     );
   }
 
@@ -3242,7 +3513,14 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           ..write('checkState: $checkState, ')
           ..write('kind: $kind, ')
           ..write('mine: $mine, ')
-          ..write('senderDeviceId: $senderDeviceId')
+          ..write('senderDeviceId: $senderDeviceId, ')
+          ..write('deletedForMe: $deletedForMe, ')
+          ..write('editedAt: $editedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('deliveryState: $deliveryState, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('seenAt: $seenAt, ')
+          ..write('controlKind: $controlKind')
           ..write(')'))
         .toString();
   }
@@ -3261,6 +3539,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     kind,
     mine,
     $driftBlobEquality.hash(senderDeviceId),
+    deletedForMe,
+    editedAt,
+    expiresAt,
+    deliveryState,
+    deliveredAt,
+    seenAt,
+    controlKind,
   );
   @override
   bool operator ==(Object other) =>
@@ -3277,7 +3562,17 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           other.checkState == this.checkState &&
           other.kind == this.kind &&
           other.mine == this.mine &&
-          $driftBlobEquality.equals(other.senderDeviceId, this.senderDeviceId));
+          $driftBlobEquality.equals(
+            other.senderDeviceId,
+            this.senderDeviceId,
+          ) &&
+          other.deletedForMe == this.deletedForMe &&
+          other.editedAt == this.editedAt &&
+          other.expiresAt == this.expiresAt &&
+          other.deliveryState == this.deliveryState &&
+          other.deliveredAt == this.deliveredAt &&
+          other.seenAt == this.seenAt &&
+          other.controlKind == this.controlKind);
 }
 
 class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
@@ -3293,6 +3588,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
   final Value<String> kind;
   final Value<int?> mine;
   final Value<Uint8List?> senderDeviceId;
+  final Value<int> deletedForMe;
+  final Value<int?> editedAt;
+  final Value<int?> expiresAt;
+  final Value<int> deliveryState;
+  final Value<int?> deliveredAt;
+  final Value<int?> seenAt;
+  final Value<int> controlKind;
   final Value<int> rowid;
   const VaultMessagesCompanion({
     this.conversationId = const Value.absent(),
@@ -3307,6 +3609,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.kind = const Value.absent(),
     this.mine = const Value.absent(),
     this.senderDeviceId = const Value.absent(),
+    this.deletedForMe = const Value.absent(),
+    this.editedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.deliveryState = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.seenAt = const Value.absent(),
+    this.controlKind = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VaultMessagesCompanion.insert({
@@ -3322,6 +3631,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.kind = const Value.absent(),
     this.mine = const Value.absent(),
     this.senderDeviceId = const Value.absent(),
+    this.deletedForMe = const Value.absent(),
+    this.editedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.deliveryState = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.seenAt = const Value.absent(),
+    this.controlKind = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : conversationId = Value(conversationId),
        messageId = Value(messageId),
@@ -3343,6 +3659,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Expression<String>? kind,
     Expression<int>? mine,
     Expression<Uint8List>? senderDeviceId,
+    Expression<int>? deletedForMe,
+    Expression<int>? editedAt,
+    Expression<int>? expiresAt,
+    Expression<int>? deliveryState,
+    Expression<int>? deliveredAt,
+    Expression<int>? seenAt,
+    Expression<int>? controlKind,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3358,6 +3681,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       if (kind != null) 'kind': kind,
       if (mine != null) 'mine': mine,
       if (senderDeviceId != null) 'sender_device_id': senderDeviceId,
+      if (deletedForMe != null) 'deleted_for_me': deletedForMe,
+      if (editedAt != null) 'edited_at': editedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (deliveryState != null) 'delivery_state': deliveryState,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (seenAt != null) 'seen_at': seenAt,
+      if (controlKind != null) 'control_kind': controlKind,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3375,6 +3705,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Value<String>? kind,
     Value<int?>? mine,
     Value<Uint8List?>? senderDeviceId,
+    Value<int>? deletedForMe,
+    Value<int?>? editedAt,
+    Value<int?>? expiresAt,
+    Value<int>? deliveryState,
+    Value<int?>? deliveredAt,
+    Value<int?>? seenAt,
+    Value<int>? controlKind,
     Value<int>? rowid,
   }) {
     return VaultMessagesCompanion(
@@ -3390,6 +3727,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       kind: kind ?? this.kind,
       mine: mine ?? this.mine,
       senderDeviceId: senderDeviceId ?? this.senderDeviceId,
+      deletedForMe: deletedForMe ?? this.deletedForMe,
+      editedAt: editedAt ?? this.editedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      deliveryState: deliveryState ?? this.deliveryState,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      seenAt: seenAt ?? this.seenAt,
+      controlKind: controlKind ?? this.controlKind,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3433,6 +3777,27 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     if (senderDeviceId.present) {
       map['sender_device_id'] = Variable<Uint8List>(senderDeviceId.value);
     }
+    if (deletedForMe.present) {
+      map['deleted_for_me'] = Variable<int>(deletedForMe.value);
+    }
+    if (editedAt.present) {
+      map['edited_at'] = Variable<int>(editedAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (deliveryState.present) {
+      map['delivery_state'] = Variable<int>(deliveryState.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<int>(deliveredAt.value);
+    }
+    if (seenAt.present) {
+      map['seen_at'] = Variable<int>(seenAt.value);
+    }
+    if (controlKind.present) {
+      map['control_kind'] = Variable<int>(controlKind.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3454,6 +3819,13 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
           ..write('kind: $kind, ')
           ..write('mine: $mine, ')
           ..write('senderDeviceId: $senderDeviceId, ')
+          ..write('deletedForMe: $deletedForMe, ')
+          ..write('editedAt: $editedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('deliveryState: $deliveryState, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('seenAt: $seenAt, ')
+          ..write('controlKind: $controlKind, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4621,6 +4993,10 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     'vault_messages_by_sort',
     'CREATE INDEX vault_messages_by_sort ON vault_messages (conversation_id, sort_key)',
   );
+  late final Index vaultMessagesByExpires = Index(
+    'vault_messages_by_expires',
+    'CREATE INDEX vault_messages_by_expires ON vault_messages (expires_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4637,6 +5013,7 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     vaultOutbox,
     vaultSettings,
     vaultMessagesBySort,
+    vaultMessagesByExpires,
   ];
 }
 
@@ -6178,6 +6555,13 @@ typedef $$VaultMessagesTableCreateCompanionBuilder =
       Value<String> kind,
       Value<int?> mine,
       Value<Uint8List?> senderDeviceId,
+      Value<int> deletedForMe,
+      Value<int?> editedAt,
+      Value<int?> expiresAt,
+      Value<int> deliveryState,
+      Value<int?> deliveredAt,
+      Value<int?> seenAt,
+      Value<int> controlKind,
       Value<int> rowid,
     });
 typedef $$VaultMessagesTableUpdateCompanionBuilder =
@@ -6194,6 +6578,13 @@ typedef $$VaultMessagesTableUpdateCompanionBuilder =
       Value<String> kind,
       Value<int?> mine,
       Value<Uint8List?> senderDeviceId,
+      Value<int> deletedForMe,
+      Value<int?> editedAt,
+      Value<int?> expiresAt,
+      Value<int> deliveryState,
+      Value<int?> deliveredAt,
+      Value<int?> seenAt,
+      Value<int> controlKind,
       Value<int> rowid,
     });
 
@@ -6263,6 +6654,41 @@ class $$VaultMessagesTableFilterComposer
 
   ColumnFilters<Uint8List> get senderDeviceId => $composableBuilder(
     column: $table.senderDeviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedForMe => $composableBuilder(
+    column: $table.deletedForMe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get editedAt => $composableBuilder(
+    column: $table.editedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deliveryState => $composableBuilder(
+    column: $table.deliveryState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get controlKind => $composableBuilder(
+    column: $table.controlKind,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6335,6 +6761,41 @@ class $$VaultMessagesTableOrderingComposer
     column: $table.senderDeviceId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get deletedForMe => $composableBuilder(
+    column: $table.deletedForMe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get editedAt => $composableBuilder(
+    column: $table.editedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deliveryState => $composableBuilder(
+    column: $table.deliveryState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get controlKind => $composableBuilder(
+    column: $table.controlKind,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$VaultMessagesTableAnnotationComposer
@@ -6389,6 +6850,35 @@ class $$VaultMessagesTableAnnotationComposer
     column: $table.senderDeviceId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get deletedForMe => $composableBuilder(
+    column: $table.deletedForMe,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get editedAt =>
+      $composableBuilder(column: $table.editedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deliveryState => $composableBuilder(
+    column: $table.deliveryState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get seenAt =>
+      $composableBuilder(column: $table.seenAt, builder: (column) => column);
+
+  GeneratedColumn<int> get controlKind => $composableBuilder(
+    column: $table.controlKind,
+    builder: (column) => column,
+  );
 }
 
 class $$VaultMessagesTableTableManager
@@ -6440,6 +6930,13 @@ class $$VaultMessagesTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<int?> mine = const Value.absent(),
                 Value<Uint8List?> senderDeviceId = const Value.absent(),
+                Value<int> deletedForMe = const Value.absent(),
+                Value<int?> editedAt = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<int> deliveryState = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int?> seenAt = const Value.absent(),
+                Value<int> controlKind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion(
                 conversationId: conversationId,
@@ -6454,6 +6951,13 @@ class $$VaultMessagesTableTableManager
                 kind: kind,
                 mine: mine,
                 senderDeviceId: senderDeviceId,
+                deletedForMe: deletedForMe,
+                editedAt: editedAt,
+                expiresAt: expiresAt,
+                deliveryState: deliveryState,
+                deliveredAt: deliveredAt,
+                seenAt: seenAt,
+                controlKind: controlKind,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6470,6 +6974,13 @@ class $$VaultMessagesTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<int?> mine = const Value.absent(),
                 Value<Uint8List?> senderDeviceId = const Value.absent(),
+                Value<int> deletedForMe = const Value.absent(),
+                Value<int?> editedAt = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<int> deliveryState = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int?> seenAt = const Value.absent(),
+                Value<int> controlKind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion.insert(
                 conversationId: conversationId,
@@ -6484,6 +6995,13 @@ class $$VaultMessagesTableTableManager
                 kind: kind,
                 mine: mine,
                 senderDeviceId: senderDeviceId,
+                deletedForMe: deletedForMe,
+                editedAt: editedAt,
+                expiresAt: expiresAt,
+                deliveryState: deliveryState,
+                deliveredAt: deliveredAt,
+                seenAt: seenAt,
+                controlKind: controlKind,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

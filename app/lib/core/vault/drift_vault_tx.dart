@@ -412,6 +412,13 @@ class _DriftVaultTx implements VaultTx {
             kind: Value(m.kind),
             mine: Value(m.mine ? 1 : 0),
             senderDeviceId: Value(sealedSender),
+            deletedForMe: Value(m.deletedForMe ? 1 : 0),
+            editedAt: Value(m.editedAtMicros),
+            expiresAt: Value(m.expiresAtMicros),
+            deliveryState: Value(m.deliveryState),
+            deliveredAt: Value(m.deliveredAtMicros),
+            seenAt: Value(m.seenAtMicros),
+            controlKind: Value(m.controlKind),
           ),
         );
   }
@@ -438,8 +445,140 @@ class _DriftVaultTx implements VaultTx {
             content: const Value(null),
             // A check other than ok belongs to a visible message only.
             checkState: const Value(StoredMessageCheck.ok),
+            expiresAt: const Value(null),
           ),
         );
+  }
+
+  @override
+  Future<void> deleteMessageForMe(
+    String conversationId,
+    String messageId,
+  ) async {
+    _check();
+    await (_db.update(_db.vaultMessages)..where(
+          (t) =>
+              t.conversationId.equals(conversationId) &
+              t.messageId.equals(messageId),
+        ))
+        .write(
+          const VaultMessagesCompanion(
+            deletedForMe: Value(1),
+            state: Value(StoredMessageState.removed),
+            content: Value(null),
+            checkState: Value(StoredMessageCheck.ok),
+            expiresAt: Value(null),
+          ),
+        );
+  }
+
+  @override
+  Future<void> expireMessage(String conversationId, String messageId) async {
+    _check();
+    await (_db.update(_db.vaultMessages)..where(
+          (t) =>
+              t.conversationId.equals(conversationId) &
+              t.messageId.equals(messageId),
+        ))
+        .write(
+          const VaultMessagesCompanion(
+            deletedForMe: Value(1),
+            state: Value(StoredMessageState.removed),
+            content: Value(null),
+            checkState: Value(StoredMessageCheck.ok),
+            expiresAt: Value(null),
+          ),
+        );
+  }
+
+  @override
+  Future<void> advanceDeliveryState(
+    String conversationId,
+    String messageId, {
+    required int deliveryState,
+    int? timestampMicros,
+  }) async {
+    _check();
+    if (deliveryState == StoredMessageDeliveryState.delivered) {
+      await _db.customUpdate(
+        'UPDATE vault_messages '
+        'SET delivery_state = ?, delivered_at = COALESCE(delivered_at, ?) '
+        'WHERE conversation_id = ? AND message_id = ? '
+        'AND mine = 1 AND delivery_state < ?',
+        variables: [
+          Variable.withInt(deliveryState),
+          Variable(timestampMicros),
+          Variable.withString(conversationId),
+          Variable.withString(messageId),
+          Variable.withInt(deliveryState),
+        ],
+        updates: {_db.vaultMessages},
+      );
+    } else if (deliveryState == StoredMessageDeliveryState.seen) {
+      await _db.customUpdate(
+        'UPDATE vault_messages '
+        'SET delivery_state = ?, '
+        'delivered_at = COALESCE(delivered_at, ?), '
+        'seen_at = COALESCE(seen_at, ?) '
+        'WHERE conversation_id = ? AND message_id = ? '
+        'AND mine = 1 AND delivery_state < ?',
+        variables: [
+          Variable.withInt(deliveryState),
+          Variable(timestampMicros),
+          Variable(timestampMicros),
+          Variable.withString(conversationId),
+          Variable.withString(messageId),
+          Variable.withInt(deliveryState),
+        ],
+        updates: {_db.vaultMessages},
+      );
+    }
+  }
+
+  @override
+  Future<void> advanceDeliveryStateUpTo(
+    String conversationId, {
+    required int upToCreatedAtMicros,
+    required int deliveryState,
+    int? timestampMicros,
+  }) async {
+    _check();
+    if (upToCreatedAtMicros < 0) return;
+    final bound = '${upToCreatedAtMicros.toString().padLeft(20, '0')}|}';
+    if (deliveryState == StoredMessageDeliveryState.delivered) {
+      await _db.customUpdate(
+        'UPDATE vault_messages '
+        'SET delivery_state = ?, delivered_at = COALESCE(delivered_at, ?) '
+        'WHERE conversation_id = ? AND mine = 1 '
+        'AND sort_key <= ? AND delivery_state < ?',
+        variables: [
+          Variable.withInt(deliveryState),
+          Variable(timestampMicros),
+          Variable.withString(conversationId),
+          Variable.withString(bound),
+          Variable.withInt(deliveryState),
+        ],
+        updates: {_db.vaultMessages},
+      );
+    } else if (deliveryState == StoredMessageDeliveryState.seen) {
+      await _db.customUpdate(
+        'UPDATE vault_messages '
+        'SET delivery_state = ?, '
+        'delivered_at = COALESCE(delivered_at, ?), '
+        'seen_at = COALESCE(seen_at, ?) '
+        'WHERE conversation_id = ? AND mine = 1 '
+        'AND sort_key <= ? AND delivery_state < ?',
+        variables: [
+          Variable.withInt(deliveryState),
+          Variable(timestampMicros),
+          Variable(timestampMicros),
+          Variable.withString(conversationId),
+          Variable.withString(bound),
+          Variable.withInt(deliveryState),
+        ],
+        updates: {_db.vaultMessages},
+      );
+    }
   }
 
   @override

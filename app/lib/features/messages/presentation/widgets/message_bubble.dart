@@ -221,8 +221,9 @@ class MessageBubble extends StatelessWidget {
     this.onOpenPost,
     this.onRetry,
     this.onDiscard,
+    DateTime? seenAt,
   }) : _data = _BubbleData.fromEntry(entry),
-       seenAt = null;
+       seenAt = seenAt ?? entry.seenAt;
 
   /// What the build reads, from either source. Holds readable text: no
   /// `toString`.
@@ -475,15 +476,43 @@ class MessageBubble extends StatelessWidget {
                       // The peer's time is already in the bubble's label.
                       child: ExcludeSemantics(
                         excluding: !own,
-                        child: Text(
-                          seenAt == null
-                              ? clock
-                              : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
-                          key: timeKey,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: colors.onSurfaceVariant,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (data.isDisappearing) ...[
+                              Icon(
+                                Icons.timer_outlined,
+                                size: 12,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 3),
+                            ],
+                            Text(
+                              seenAt == null
+                                  ? clock
+                                  : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
+                              key: timeKey,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            if (own && !tombstone) ...[
+                              const SizedBox(width: 3),
+                              Icon(
+                                data.isSending
+                                    ? Icons.schedule
+                                    : (data.deliveryState >= 1 || seenAt != null
+                                          ? Icons.done_all
+                                          : Icons.check),
+                                size: 13,
+                                color:
+                                    (data.deliveryState >= 2 || seenAt != null)
+                                    ? context.appColors.accentText
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
@@ -592,6 +621,9 @@ class _BubbleData {
     this.failed = false,
     this.retryId,
     this.discardId,
+    this.deliveryState = 0,
+    this.isSending = false,
+    this.isDisappearing = false,
   });
 
   /// The plaintext path, exactly as the bubble always drew a message.
@@ -651,6 +683,12 @@ class _BubbleData {
       // Every own row that is not delivered can be discarded (gate items 14
       // and 15), whatever its problem.
       discardId: own && notDelivered ? entry.id : null,
+      deliveryState: entry.deliveryState,
+      isSending:
+          own &&
+          (entry.progress == SendProgress.sending ||
+              entry.progress == SendProgress.waiting),
+      isDisappearing: entry.expiresAt != null,
     );
   }
 
@@ -682,6 +720,9 @@ class _BubbleData {
   final bool failed;
   final String? retryId;
   final String? discardId;
+  final int deliveryState;
+  final bool isSending;
+  final bool isDisappearing;
 
   bool get hasCard => shared != null || idCard;
 }

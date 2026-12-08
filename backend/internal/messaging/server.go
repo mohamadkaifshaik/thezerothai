@@ -133,3 +133,13 @@ func (s *Server) AckWelcomes(ctx context.Context, req *connect.Request[messaging
 func (s *Server) ListMessageTombstones(ctx context.Context, req *connect.Request[messagingv1.ListMessageTombstonesRequest]) (*connect.Response[messagingv1.ListMessageTombstonesResponse], error) {
 	return call(ctx, s.floor, req, s.svc.ListMessageTombstones)
 }
+
+// TombstoneOwnMessage implements the RPC; the rules are Service.TombstoneOwnMessage.
+func (s *Server) TombstoneOwnMessage(ctx context.Context, req *connect.Request[messagingv1.TombstoneOwnMessageRequest]) (*connect.Response[messagingv1.TombstoneOwnMessageResponse], error) {
+	return call(ctx, s.floor, req, s.svc.TombstoneOwnMessage)
+}
+
+// CreateRealtimeTicket implements the RPC; the rules are Service.CreateRealtimeTicket.
+func (s *Server) CreateRealtimeTicket(ctx context.Context, req *connect.Request[messagingv1.CreateRealtimeTicketRequest]) (*connect.Response[messagingv1.CreateRealtimeTicketResponse], error) {
+	return call(ctx, s.floor, req, s.svc.CreateRealtimeTicket)
+}

@@ -67,6 +67,22 @@ type Repo interface {
 	ListWelcomes(ctx context.Context, uid, deviceID string, limit int) ([]WelcomeRow, error)
 	// AckWelcomes deletes users/{uid}/dmWelcomes/{id} for each id (a missing document is a no-op), in one batch.
 	AckWelcomes(ctx context.Context, uid string, ids []string) error
+	// TombstoneOwnMessage purges ciphertext and marks a message REMOVED if and only if msg.SenderID == p.UID.
+	TombstoneOwnMessage(ctx context.Context, p TombstoneOwnParams) (TombstoneOwnResult, error)
+}
+
+// TombstoneOwnParams are the inputs to Repo.TombstoneOwnMessage.
+type TombstoneOwnParams struct {
+	UID    string
+	ConvID string
+	MsgID  string
+	Now    time.Time
+}
+
+// TombstoneOwnResult is the outcome of Repo.TombstoneOwnMessage.
+type TombstoneOwnResult struct {
+	Conv    ConvDoc
+	Already bool
 }
 
 // CommitsQuery is one ListConversationCommits page: the caller (participant check), the conversation, the exclusive lower

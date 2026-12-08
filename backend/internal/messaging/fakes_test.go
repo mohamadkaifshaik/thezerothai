@@ -192,6 +192,39 @@ func (f *fakeRepo) Delete(_ context.Context, p DeleteParams) (DeleteResult, erro
 	return DeleteResult{Folder: folder, EntryDeleted: exists, Conv: *conv}, nil
 }
 
+func (f *fakeRepo) TombstoneOwnMessage(_ context.Context, p TombstoneOwnParams) (TombstoneOwnResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	conv, ok := f.convs[p.ConvID]
+	if !ok || peerOf(conv.Participants, p.UID) == "" {
+		return TombstoneOwnResult{}, ErrNotFound
+	}
+	msgs := f.msgs[p.ConvID]
+	for i := range msgs {
+		if msgs[i].ID != p.MsgID {
+			continue
+		}
+		if msgs[i].SenderID != p.UID {
+			return TombstoneOwnResult{}, ErrNotFound
+		}
+		if msgs[i].State != msgVisible {
+			return TombstoneOwnResult{Conv: conv, Already: true}, nil
+		}
+		msgs[i].State = msgRemoved
+		msgs[i].Text = ""
+		msgs[i].Ciphertext = nil
+		msgs[i].Commitment = nil
+		msgs[i].CtRemoved = true
+		f.msgs[p.ConvID] = msgs
+		conv.Rev++
+		conv.UpdatedAt = notBefore(wireTime(p.Now), conv.UpdatedAt.Add(time.Microsecond))
+		f.convs[p.ConvID] = conv
+		f.writes++
+		return TombstoneOwnResult{Conv: conv, Already: false}, nil
+	}
+	return TombstoneOwnResult{}, ErrNotFound
+}
+
 // ListMessages answers like the Firestore query: `createdAt DESC, __name__ DESC`, createdAt > ClearedAt, StartAfter /
 // EndBefore, Limit.
 func (f *fakeRepo) ListMessages(_ context.Context, convID string, q MessageQuery) ([]MessageRow, error) {

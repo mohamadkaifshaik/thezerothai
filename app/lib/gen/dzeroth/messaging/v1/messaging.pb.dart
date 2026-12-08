@@ -679,6 +679,13 @@ class MessageContent extends $pb.GeneratedMessage {
     MessageReaction? reaction,
     MessageEdit? edit,
     MessageDelete? delete,
+    $core.int? schemaVersion,
+    MessageContentType? type,
+    $fixnum.Int64? ttlSeconds,
+    $fixnum.Int64? expiresAtUnixMs,
+    MessageReceipt? receipt,
+    MessageTtlUpdate? ttlUpdate,
+    MessageMedia? media,
   }) {
     final result = MessageContent._();
     if (text != null) result.text = text;
@@ -688,6 +695,13 @@ class MessageContent extends $pb.GeneratedMessage {
     if (reaction != null) result.reaction = reaction;
     if (edit != null) result.edit = edit;
     if (delete != null) result.delete = delete;
+    if (schemaVersion != null) result.schemaVersion = schemaVersion;
+    if (type != null) result.type = type;
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
+    if (expiresAtUnixMs != null) result.expiresAtUnixMs = expiresAtUnixMs;
+    if (receipt != null) result.receipt = receipt;
+    if (ttlUpdate != null) result.ttlUpdate = ttlUpdate;
+    if (media != null) result.media = media;
     return result;
   }
 
@@ -716,6 +730,18 @@ class MessageContent extends $pb.GeneratedMessage {
         subBuilder: MessageEdit.$_createMessage)
     ..aOM<MessageDelete>(7, _omitFieldNames ? '' : 'delete',
         subBuilder: MessageDelete.$_createMessage)
+    ..aI(8, _omitFieldNames ? '' : 'schemaVersion',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aE<MessageContentType>(9, _omitFieldNames ? '' : 'type',
+        enumValues: MessageContentType.values)
+    ..aInt64(10, _omitFieldNames ? '' : 'ttlSeconds')
+    ..aInt64(11, _omitFieldNames ? '' : 'expiresAtUnixMs')
+    ..aOM<MessageReceipt>(12, _omitFieldNames ? '' : 'receipt',
+        subBuilder: MessageReceipt.$_createMessage)
+    ..aOM<MessageTtlUpdate>(13, _omitFieldNames ? '' : 'ttlUpdate',
+        subBuilder: MessageTtlUpdate.$_createMessage)
+    ..aOM<MessageMedia>(14, _omitFieldNames ? '' : 'media',
+        subBuilder: MessageMedia.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -818,6 +844,372 @@ class MessageContent extends $pb.GeneratedMessage {
   void clearDelete() => $_clearField(7);
   @$pb.TagNumber(7)
   MessageDelete ensureDelete() => $_ensure(6);
+
+  /// Envelope schema version. 0 = legacy v1 (inferred from populated fields), 2 = explicit versioned envelope.
+  @$pb.TagNumber(8)
+  $core.int get schemaVersion => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set schemaVersion($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSchemaVersion() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSchemaVersion() => $_clearField(8);
+
+  /// Explicit payload discriminator for v2+ envelopes; UNSPECIFIED falls back to legacy field inference.
+  @$pb.TagNumber(9)
+  MessageContentType get type => $_getN(8);
+  @$pb.TagNumber(9)
+  set type(MessageContentType value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasType() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearType() => $_clearField(9);
+
+  /// Optional disappearing-message duration in seconds (0 = does not expire).
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get ttlSeconds => $_getI64(9);
+  @$pb.TagNumber(10)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTtlSeconds() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTtlSeconds() => $_clearField(10);
+
+  /// Optional absolute expiration timestamp in Unix milliseconds (0 = does not expire).
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get expiresAtUnixMs => $_getI64(10);
+  @$pb.TagNumber(11)
+  set expiresAtUnixMs($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasExpiresAtUnixMs() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearExpiresAtUnixMs() => $_clearField(11);
+
+  /// Optional batched delivery/read receipt control payload (when type == RECEIPT).
+  @$pb.TagNumber(12)
+  MessageReceipt get receipt => $_getN(11);
+  @$pb.TagNumber(12)
+  set receipt(MessageReceipt value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasReceipt() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearReceipt() => $_clearField(12);
+  @$pb.TagNumber(12)
+  MessageReceipt ensureReceipt() => $_ensure(11);
+
+  /// Optional conversation disappearing-timer update control payload (when type == TTL_UPDATE).
+  @$pb.TagNumber(13)
+  MessageTtlUpdate get ttlUpdate => $_getN(12);
+  @$pb.TagNumber(13)
+  set ttlUpdate(MessageTtlUpdate value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasTtlUpdate() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearTtlUpdate() => $_clearField(13);
+  @$pb.TagNumber(13)
+  MessageTtlUpdate ensureTtlUpdate() => $_ensure(12);
+
+  /// Optional encrypted media attachment descriptor (when type == MEDIA).
+  @$pb.TagNumber(14)
+  MessageMedia get media => $_getN(13);
+  @$pb.TagNumber(14)
+  set media(MessageMedia value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasMedia() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearMedia() => $_clearField(14);
+  @$pb.TagNumber(14)
+  MessageMedia ensureMedia() => $_ensure(13);
+}
+
+class MessageReceipt extends $pb.GeneratedMessage {
+  factory MessageReceipt({
+    MessageReceiptKind? kind,
+    $core.Iterable<$core.String>? messageIds,
+    $fixnum.Int64? watermarkUnixMs,
+  }) {
+    final result = MessageReceipt._();
+    if (kind != null) result.kind = kind;
+    if (messageIds != null) result.messageIds.addAll(messageIds);
+    if (watermarkUnixMs != null) result.watermarkUnixMs = watermarkUnixMs;
+    return result;
+  }
+
+  MessageReceipt._();
+
+  factory MessageReceipt.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageReceipt()..mergeFromBuffer(data, registry);
+  factory MessageReceipt.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageReceipt()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageReceipt',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageReceipt.$_createMessage)
+    ..aE<MessageReceiptKind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: MessageReceiptKind.values)
+    ..pPS(2, _omitFieldNames ? '' : 'messageIds')
+    ..aInt64(3, _omitFieldNames ? '' : 'watermarkUnixMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageReceipt clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageReceipt copyWith(void Function(MessageReceipt) updates) =>
+      super.copyWith((message) => updates(message as MessageReceipt))
+          as MessageReceipt;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageReceipt() / MessageReceipt.new instead')
+  static MessageReceipt create() => MessageReceipt._();
+  static $pb.GeneratedMessage $_createMessage() => MessageReceipt._();
+  @$core.override
+  MessageReceipt createEmptyInstance() => MessageReceipt._();
+  @$core.pragma('dart2js:noInline')
+  static MessageReceipt getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageReceipt>(
+          MessageReceipt.$_createMessage);
+  static MessageReceipt? _defaultInstance;
+
+  /// Whether this receipt signals delivery (peer decrypted) or read (peer viewed).
+  @$pb.TagNumber(1)
+  MessageReceiptKind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(MessageReceiptKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// Explicit message ids covered by this receipt batch (optional if watermark_unix_ms is set).
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get messageIds => $_getList(1);
+
+  /// Inclusive watermark in Unix milliseconds: all prior messages from the peer up to this time are covered.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get watermarkUnixMs => $_getI64(2);
+  @$pb.TagNumber(3)
+  set watermarkUnixMs($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWatermarkUnixMs() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWatermarkUnixMs() => $_clearField(3);
+}
+
+class MessageTtlUpdate extends $pb.GeneratedMessage {
+  factory MessageTtlUpdate({
+    $fixnum.Int64? ttlSeconds,
+  }) {
+    final result = MessageTtlUpdate._();
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
+    return result;
+  }
+
+  MessageTtlUpdate._();
+
+  factory MessageTtlUpdate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageTtlUpdate()..mergeFromBuffer(data, registry);
+  factory MessageTtlUpdate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageTtlUpdate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageTtlUpdate',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageTtlUpdate.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'ttlSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageTtlUpdate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageTtlUpdate copyWith(void Function(MessageTtlUpdate) updates) =>
+      super.copyWith((message) => updates(message as MessageTtlUpdate))
+          as MessageTtlUpdate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageTtlUpdate() / MessageTtlUpdate.new instead')
+  static MessageTtlUpdate create() => MessageTtlUpdate._();
+  static $pb.GeneratedMessage $_createMessage() => MessageTtlUpdate._();
+  @$core.override
+  MessageTtlUpdate createEmptyInstance() => MessageTtlUpdate._();
+  @$core.pragma('dart2js:noInline')
+  static MessageTtlUpdate getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageTtlUpdate>(
+          MessageTtlUpdate.$_createMessage);
+  static MessageTtlUpdate? _defaultInstance;
+
+  /// New per-conversation disappearing message TTL in seconds. 0 disables disappearing messages.
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get ttlSeconds => $_getI64(0);
+  @$pb.TagNumber(1)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTtlSeconds() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTtlSeconds() => $_clearField(1);
+}
+
+class MessageMedia extends $pb.GeneratedMessage {
+  factory MessageMedia({
+    $core.String? objectId,
+    $core.List<$core.int>? mediaKey,
+    $core.List<$core.int>? nonce,
+    $core.String? mimeType,
+    $fixnum.Int64? sizeBytes,
+    $core.String? blurhash,
+    $core.int? width,
+    $core.int? height,
+  }) {
+    final result = MessageMedia._();
+    if (objectId != null) result.objectId = objectId;
+    if (mediaKey != null) result.mediaKey = mediaKey;
+    if (nonce != null) result.nonce = nonce;
+    if (mimeType != null) result.mimeType = mimeType;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (blurhash != null) result.blurhash = blurhash;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    return result;
+  }
+
+  MessageMedia._();
+
+  factory MessageMedia.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageMedia()..mergeFromBuffer(data, registry);
+  factory MessageMedia.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessageMedia()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessageMedia',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessageMedia.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'objectId')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'mediaKey', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'nonce', $pb.PbFieldType.OY)
+    ..aOS(4, _omitFieldNames ? '' : 'mimeType')
+    ..aInt64(5, _omitFieldNames ? '' : 'sizeBytes')
+    ..aOS(6, _omitFieldNames ? '' : 'blurhash')
+    ..aI(7, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(8, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageMedia clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessageMedia copyWith(void Function(MessageMedia) updates) =>
+      super.copyWith((message) => updates(message as MessageMedia))
+          as MessageMedia;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessageMedia() / MessageMedia.new instead')
+  static MessageMedia create() => MessageMedia._();
+  static $pb.GeneratedMessage $_createMessage() => MessageMedia._();
+  @$core.override
+  MessageMedia createEmptyInstance() => MessageMedia._();
+  @$core.pragma('dart2js:noInline')
+  static MessageMedia getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MessageMedia>(
+          MessageMedia.$_createMessage);
+  static MessageMedia? _defaultInstance;
+
+  /// Opaque encrypted media blob identifier in object storage.
+  @$pb.TagNumber(1)
+  $core.String get objectId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set objectId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasObjectId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearObjectId() => $_clearField(1);
+
+  /// 32-byte symmetric AEAD key for decrypting the media blob.
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get mediaKey => $_getN(1);
+  @$pb.TagNumber(2)
+  set mediaKey($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMediaKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMediaKey() => $_clearField(2);
+
+  /// AEAD nonce used to encrypt the media blob.
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get nonce => $_getN(2);
+  @$pb.TagNumber(3)
+  set nonce($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNonce() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNonce() => $_clearField(3);
+
+  /// MIME type (e.g. "image/webp", "video/mp4").
+  @$pb.TagNumber(4)
+  $core.String get mimeType => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set mimeType($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMimeType() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMimeType() => $_clearField(4);
+
+  /// Ciphertext size in bytes.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get sizeBytes => $_getI64(4);
+  @$pb.TagNumber(5)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSizeBytes() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSizeBytes() => $_clearField(5);
+
+  /// Optional BlurHash placeholder string.
+  @$pb.TagNumber(6)
+  $core.String get blurhash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set blurhash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBlurhash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBlurhash() => $_clearField(6);
+
+  /// Optional media dimensions in pixels.
+  @$pb.TagNumber(7)
+  $core.int get width => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set width($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWidth() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWidth() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get height => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set height($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHeight() => $_clearField(8);
 }
 
 class MessageReaction extends $pb.GeneratedMessage {
@@ -1050,6 +1442,8 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsEpoch,
     $core.List<$core.int>? reportCommitment,
     MlsInit? mlsInit,
+    $core.bool? controlMessage,
+    $fixnum.Int64? ttlSeconds,
   }) {
     final result = SendMessageRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1062,6 +1456,8 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
     if (reportCommitment != null) result.reportCommitment = reportCommitment;
     if (mlsInit != null) result.mlsInit = mlsInit;
+    if (controlMessage != null) result.controlMessage = controlMessage;
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
     return result;
   }
 
@@ -1103,6 +1499,8 @@ class SendMessageRequest extends $pb.GeneratedMessage {
         9, _omitFieldNames ? '' : 'reportCommitment', $pb.PbFieldType.OY)
     ..aOM<MlsInit>(10, _omitFieldNames ? '' : 'mlsInit',
         subBuilder: MlsInit.$_createMessage)
+    ..aOB(11, _omitFieldNames ? '' : 'controlMessage')
+    ..aInt64(12, _omitFieldNames ? '' : 'ttlSeconds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1240,6 +1638,290 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   void clearMlsInit() => $_clearField(10);
   @$pb.TagNumber(10)
   MlsInit ensureMlsInit() => $_ensure(9);
+
+  /// When true (encrypted sends only), this ciphertext carries an MLS control payload (delete, receipt, ttl update,
+  /// edit, reaction): the server skips unreadCount increment, skips dmInbox.last preview overwrite, and emits a silent
+  /// TypeMessageSync nudge instead of an audible TypeMessage push.
+  @$pb.TagNumber(11)
+  $core.bool get controlMessage => $_getBF(10);
+  @$pb.TagNumber(11)
+  set controlMessage($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasControlMessage() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearControlMessage() => $_clearField(11);
+
+  /// Optional coarse disappearing-message TTL hint in seconds (encrypted sends only, clamped to [60s, 30d]). When set,
+  /// server sets ciphertext expiration to min(now + ttl_seconds, now + 30d) so undelivered ciphertexts expire promptly.
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get ttlSeconds => $_getI64(11);
+  @$pb.TagNumber(12)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasTtlSeconds() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearTtlSeconds() => $_clearField(12);
+}
+
+class TombstoneOwnMessageRequest extends $pb.GeneratedMessage {
+  factory TombstoneOwnMessageRequest({
+    $core.String? idempotencyKey,
+    $core.String? conversationId,
+    $core.String? messageId,
+  }) {
+    final result = TombstoneOwnMessageRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (messageId != null) result.messageId = messageId;
+    return result;
+  }
+
+  TombstoneOwnMessageRequest._();
+
+  factory TombstoneOwnMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TombstoneOwnMessageRequest()..mergeFromBuffer(data, registry);
+  factory TombstoneOwnMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TombstoneOwnMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TombstoneOwnMessageRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: TombstoneOwnMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TombstoneOwnMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TombstoneOwnMessageRequest copyWith(
+          void Function(TombstoneOwnMessageRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as TombstoneOwnMessageRequest))
+          as TombstoneOwnMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use TombstoneOwnMessageRequest() / TombstoneOwnMessageRequest.new instead')
+  static TombstoneOwnMessageRequest create() => TombstoneOwnMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      TombstoneOwnMessageRequest._();
+  @$core.override
+  TombstoneOwnMessageRequest createEmptyInstance() =>
+      TombstoneOwnMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static TombstoneOwnMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TombstoneOwnMessageRequest>(
+          TombstoneOwnMessageRequest.$_createMessage);
+  static TombstoneOwnMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get conversationId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set conversationId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConversationId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConversationId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+}
+
+class TombstoneOwnMessageResponse extends $pb.GeneratedMessage {
+  factory TombstoneOwnMessageResponse() => TombstoneOwnMessageResponse._();
+
+  TombstoneOwnMessageResponse._();
+
+  factory TombstoneOwnMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TombstoneOwnMessageResponse()..mergeFromBuffer(data, registry);
+  factory TombstoneOwnMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TombstoneOwnMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TombstoneOwnMessageResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: TombstoneOwnMessageResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TombstoneOwnMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TombstoneOwnMessageResponse copyWith(
+          void Function(TombstoneOwnMessageResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as TombstoneOwnMessageResponse))
+          as TombstoneOwnMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use TombstoneOwnMessageResponse() / TombstoneOwnMessageResponse.new instead')
+  static TombstoneOwnMessageResponse create() =>
+      TombstoneOwnMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      TombstoneOwnMessageResponse._();
+  @$core.override
+  TombstoneOwnMessageResponse createEmptyInstance() =>
+      TombstoneOwnMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static TombstoneOwnMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TombstoneOwnMessageResponse>(
+          TombstoneOwnMessageResponse.$_createMessage);
+  static TombstoneOwnMessageResponse? _defaultInstance;
+}
+
+class CreateRealtimeTicketRequest extends $pb.GeneratedMessage {
+  factory CreateRealtimeTicketRequest() => CreateRealtimeTicketRequest._();
+
+  CreateRealtimeTicketRequest._();
+
+  factory CreateRealtimeTicketRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateRealtimeTicketRequest()..mergeFromBuffer(data, registry);
+  factory CreateRealtimeTicketRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateRealtimeTicketRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateRealtimeTicketRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateRealtimeTicketRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateRealtimeTicketRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateRealtimeTicketRequest copyWith(
+          void Function(CreateRealtimeTicketRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CreateRealtimeTicketRequest))
+          as CreateRealtimeTicketRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateRealtimeTicketRequest() / CreateRealtimeTicketRequest.new instead')
+  static CreateRealtimeTicketRequest create() =>
+      CreateRealtimeTicketRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CreateRealtimeTicketRequest._();
+  @$core.override
+  CreateRealtimeTicketRequest createEmptyInstance() =>
+      CreateRealtimeTicketRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateRealtimeTicketRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateRealtimeTicketRequest>(
+          CreateRealtimeTicketRequest.$_createMessage);
+  static CreateRealtimeTicketRequest? _defaultInstance;
+}
+
+class CreateRealtimeTicketResponse extends $pb.GeneratedMessage {
+  factory CreateRealtimeTicketResponse({
+    $core.String? ticket,
+    $fixnum.Int64? expiresInSeconds,
+  }) {
+    final result = CreateRealtimeTicketResponse._();
+    if (ticket != null) result.ticket = ticket;
+    if (expiresInSeconds != null) result.expiresInSeconds = expiresInSeconds;
+    return result;
+  }
+
+  CreateRealtimeTicketResponse._();
+
+  factory CreateRealtimeTicketResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateRealtimeTicketResponse()..mergeFromBuffer(data, registry);
+  factory CreateRealtimeTicketResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateRealtimeTicketResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateRealtimeTicketResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateRealtimeTicketResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'ticket')
+    ..aInt64(2, _omitFieldNames ? '' : 'expiresInSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateRealtimeTicketResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateRealtimeTicketResponse copyWith(
+          void Function(CreateRealtimeTicketResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as CreateRealtimeTicketResponse))
+          as CreateRealtimeTicketResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateRealtimeTicketResponse() / CreateRealtimeTicketResponse.new instead')
+  static CreateRealtimeTicketResponse create() =>
+      CreateRealtimeTicketResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CreateRealtimeTicketResponse._();
+  @$core.override
+  CreateRealtimeTicketResponse createEmptyInstance() =>
+      CreateRealtimeTicketResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CreateRealtimeTicketResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateRealtimeTicketResponse>(
+          CreateRealtimeTicketResponse.$_createMessage);
+  static CreateRealtimeTicketResponse? _defaultInstance;
+
+  /// Opaque short-lived HMAC-signed ticket valid for /ws/messaging?ticket=...
+  @$pb.TagNumber(1)
+  $core.String get ticket => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ticket($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTicket() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTicket() => $_clearField(1);
+
+  /// Ticket lifetime in seconds.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get expiresInSeconds => $_getI64(1);
+  @$pb.TagNumber(2)
+  set expiresInSeconds($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpiresInSeconds() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpiresInSeconds() => $_clearField(2);
 }
 
 /// The group creation that starts encryption, sent with the conversation's first encrypted message. Its commit is the
@@ -4447,6 +5129,21 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, ListMessageTombstonesRequest request) =>
       _client.invoke<ListMessageTombstonesResponse>(ctx, 'MessagingService',
           'ListMessageTombstones', request, ListMessageTombstonesResponse());
+
+  /// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+  /// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+  /// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  $async.Future<TombstoneOwnMessageResponse> tombstoneOwnMessage(
+          $pb.ClientContext? ctx, TombstoneOwnMessageRequest request) =>
+      _client.invoke<TombstoneOwnMessageResponse>(ctx, 'MessagingService',
+          'TombstoneOwnMessage', request, TombstoneOwnMessageResponse());
+
+  /// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+  /// without passing Firebase ID tokens in query strings.
+  $async.Future<CreateRealtimeTicketResponse> createRealtimeTicket(
+          $pb.ClientContext? ctx, CreateRealtimeTicketRequest request) =>
+      _client.invoke<CreateRealtimeTicketResponse>(ctx, 'MessagingService',
+          'CreateRealtimeTicket', request, CreateRealtimeTicketResponse());
 }
 
 const $core.bool _omitFieldNames =

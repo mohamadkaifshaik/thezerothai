@@ -262,20 +262,67 @@ class _DriftSecureVault implements SecureVault {
     String conversationId, {
     int limit = 50,
     String? beforeSortKey,
+    bool includeControl = false,
+    bool includeDeletedForMe = false,
   }) async {
     _checkOpen();
     if (limit < 1) throw ArgumentError.value(limit, 'limit', 'must be >= 1');
     final query = _db.select(_db.vaultMessages)
       ..where((t) {
-        final inConversation = t.conversationId.equals(conversationId);
-        return beforeSortKey == null
-            ? inConversation
-            : inConversation & t.sortKey.isSmallerThanValue(beforeSortKey);
+        Expression<bool> pred = t.conversationId.equals(conversationId);
+        if (beforeSortKey != null) {
+          pred = pred & t.sortKey.isSmallerThanValue(beforeSortKey);
+        }
+        if (!includeControl) {
+          pred = pred & t.controlKind.equals(StoredMessageControlKind.none);
+        }
+        if (!includeDeletedForMe) {
+          pred = pred & t.deletedForMe.equals(0);
+        }
+        return pred;
       })
       ..orderBy([(t) => OrderingTerm.desc(t.sortKey)])
       ..limit(limit);
     final rows = await query.get();
-    return [for (final row in rows) await _message(row)];
+    return Future.wait(rows.map(_message));
+  }
+
+  @override
+  Future<List<({String conversationId, String messageId})>> expiredMessages(
+    int nowMicros, {
+    int limit = 100,
+  }) async {
+    _checkOpen();
+    if (limit < 1) throw ArgumentError.value(limit, 'limit', 'must be >= 1');
+    final rows = await _db
+        .customSelect(
+          'SELECT conversation_id, message_id FROM vault_messages '
+          'WHERE expires_at IS NOT NULL AND expires_at <= ? '
+          'ORDER BY expires_at ASC LIMIT ?',
+          variables: [Variable.withInt(nowMicros), Variable.withInt(limit)],
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          conversationId: r.read<String>('conversation_id'),
+          messageId: r.read<String>('message_id'),
+        ),
+    ];
+  }
+
+  @override
+  Future<int?> nextExpirationMicros() async {
+    _checkOpen();
+    final row = await _db
+        .customSelect(
+          'SELECT MIN(expires_at) AS next_exp FROM vault_messages '
+          'WHERE expires_at IS NOT NULL',
+          readsFrom: {_db.vaultMessages},
+        )
+        .getSingleOrNull();
+    return row?.readNullable<int>('next_exp');
   }
 
   @override
@@ -367,6 +414,13 @@ class _DriftSecureVault implements SecureVault {
       check: check,
       kind: kind,
       senderDeviceId: senderDeviceId,
+      deletedForMe: row.deletedForMe == 1,
+      editedAtMicros: row.editedAt,
+      expiresAtMicros: row.expiresAt,
+      deliveryState: row.deliveryState,
+      deliveredAtMicros: row.deliveredAt,
+      seenAtMicros: row.seenAt,
+      controlKind: row.controlKind,
       storedSortKey: row.sortKey,
     );
   }

@@ -23,6 +23,23 @@ abstract final class StoredMessageState {
   };
 }
 
+/// Monotonic peer delivery/read progress for an outgoing [StoredMessage].
+abstract final class StoredMessageDeliveryState {
+  static const int sent = 0;
+  static const int delivered = 1;
+  static const int seen = 2;
+}
+
+/// Discriminator for control rows stored in `vault_messages` for idempotency.
+abstract final class StoredMessageControlKind {
+  static const int none = 0;
+  static const int delete = 1;
+  static const int edit = 2;
+  static const int receipt = 3;
+  static const int ttlUpdate = 4;
+  static const int reaction = 5;
+}
+
 /// One message of the decrypted history. [toString] shows ids only.
 ///
 /// A message read back as [StoredMessageState.undecryptable] (its row did
@@ -42,6 +59,13 @@ class StoredMessage {
     this.check = StoredMessageCheck.ok,
     this.kind = StoredMessageKind.message,
     this.senderDeviceId,
+    this.deletedForMe = false,
+    this.editedAtMicros,
+    this.expiresAtMicros,
+    this.deliveryState = StoredMessageDeliveryState.sent,
+    this.deliveredAtMicros,
+    this.seenAtMicros,
+    this.controlKind = StoredMessageControlKind.none,
   }) : _storedSortKey = null;
 
   /// A message read back from the vault: [sortKey] is the stored one, so
@@ -58,6 +82,13 @@ class StoredMessage {
     required this.check,
     required this.kind,
     required this.senderDeviceId,
+    required this.deletedForMe,
+    required this.editedAtMicros,
+    required this.expiresAtMicros,
+    required this.deliveryState,
+    required this.deliveredAtMicros,
+    required this.seenAtMicros,
+    required this.controlKind,
     required String storedSortKey,
   }) : _storedSortKey = storedSortKey;
 
@@ -92,6 +123,27 @@ class StoredMessage {
 
   /// The sender's device id, when known.
   final Uint8List? senderDeviceId;
+
+  /// True when hidden locally via Delete for Me (content wiped, tombstone kept).
+  final bool deletedForMe;
+
+  /// Last edit timestamp in microseconds, or null.
+  final int? editedAtMicros;
+
+  /// Disappearing-message expiration timestamp in microseconds, or null.
+  final int? expiresAtMicros;
+
+  /// One of [StoredMessageDeliveryState] (0=sent, 1=delivered, 2=seen).
+  final int deliveryState;
+
+  /// Peer-delivered timestamp in microseconds, or null.
+  final int? deliveredAtMicros;
+
+  /// Peer-seen timestamp in microseconds, or null.
+  final int? seenAtMicros;
+
+  /// One of [StoredMessageControlKind] (0 = normal visible/system message).
+  final int controlKind;
 
   final String? _storedSortKey;
 

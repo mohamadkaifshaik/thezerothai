@@ -38,6 +38,30 @@ type encSend struct {
 	Ciphertext, Commitment []byte
 	Gen, Epoch             int64
 	Init                   *mlsInit
+	ControlMessage         bool
+	TTL                    time.Duration
+}
+
+// bucketTTL rounds an optional disappearing-message TTL hint into coarse privacy-preserving
+// buckets (5m, 1h, 24h, 7d, 30d) so server-side ciphertext expiration does not leak exact
+// custom timers while still purging undelivered ephemeral ciphertexts promptly.
+func bucketTTL(seconds int64) time.Duration {
+	if seconds <= 0 {
+		return 0
+	}
+	d := time.Duration(seconds) * time.Second
+	switch {
+	case d <= 5*time.Minute:
+		return 5 * time.Minute
+	case d <= time.Hour:
+		return time.Hour
+	case d <= 24*time.Hour:
+		return 24 * time.Hour
+	case d <= 7*24*time.Hour:
+		return 7 * 24 * time.Hour
+	default:
+		return CiphertextRetention
+	}
 }
 
 // mlsInit is the validated group creation that starts encryption. DeviceIDs is the request's format-checked list; the
@@ -129,7 +153,14 @@ func validateEncrypted(req *messagingv1.SendMessageRequest) (*encSend, error) {
 	if epoch < 1 || epoch > math.MaxInt64 || (in != nil && epoch != 1) {
 		return nil, apierr.Validation("mls_epoch", "mls_epoch is not valid for this request")
 	}
-	out := &encSend{Ciphertext: req.GetCiphertext(), Commitment: req.GetReportCommitment(), Gen: int64(gen), Epoch: int64(epoch)}
+	out := &encSend{
+		Ciphertext:     req.GetCiphertext(),
+		Commitment:     req.GetReportCommitment(),
+		Gen:            int64(gen),
+		Epoch:          int64(epoch),
+		ControlMessage: req.GetControlMessage(),
+		TTL:            bucketTTL(req.GetTtlSeconds()),
+	}
 	if in == nil {
 		return out, nil
 	}

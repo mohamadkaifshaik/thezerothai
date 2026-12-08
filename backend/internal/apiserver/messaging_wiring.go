@@ -12,11 +12,16 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 )
 
 // messageNotifier implements messaging.Events: a delivered message to an accepted, non-silent recipient becomes one
-// push-only `message` event (generic push) that names the conversation and nothing else.
-type messageNotifier struct{ slot *emitterSlot }
+// push-only `message` event (generic push) that names the conversation and nothing else, AND broadcasts an opaque
+// real-time hint to connected WebSockets via realtime.Hub.
+type messageNotifier struct {
+	slot *emitterSlot
+	hub  *realtime.Hub
+}
 
 var _ messaging.Events = messageNotifier{}
 
@@ -25,6 +30,13 @@ func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEve
 		Type: notifications.TypeMessage, ActorID: e.ActorUID, RecipientIDs: []string{e.RecipientUID},
 		ConversationID: e.ConversationID, At: e.At,
 	})
+	if n.hub != nil {
+		n.hub.Broadcast(ctx, []string{e.RecipientUID}, realtime.Event{
+			Type:           realtime.EventMessage,
+			ConversationID: e.ConversationID,
+			SentAtUnixMs:   e.At.UTC().UnixMilli(),
+		})
+	}
 }
 
 func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {
@@ -32,6 +44,13 @@ func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.Syn
 		Type: notifications.TypeMessageSync, ActorID: e.ActorUID, RecipientIDs: e.RecipientUIDs,
 		ConversationID: e.ConversationID, At: e.At,
 	})
+	if n.hub != nil {
+		n.hub.Broadcast(ctx, e.RecipientUIDs, realtime.Event{
+			Type:           realtime.EventSync,
+			ConversationID: e.ConversationID,
+			SentAtUnixMs:   e.At.UTC().UnixMilli(),
+		})
+	}
 }
 
 func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.MessageEvent) {
@@ -39,6 +58,13 @@ func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.Messa
 		Type: notifications.TypeMessageRead, ActorID: e.ActorUID, RecipientIDs: []string{e.RecipientUID},
 		ConversationID: e.ConversationID, At: e.At,
 	})
+	if n.hub != nil {
+		n.hub.Broadcast(ctx, []string{e.RecipientUID}, realtime.Event{
+			Type:           realtime.EventSync,
+			ConversationID: e.ConversationID,
+			SentAtUnixMs:   e.At.UTC().UnixMilli(),
+		})
+	}
 }
 
 // postShareCheck implements messaging.PostShareCheck over posts.Engagement (shares design D3): the GetPost rules

@@ -143,3 +143,18 @@ func withCiphertextSweep(inner http.Handler, step ciphertextSweepStep, projectID
 		event: ciphertextSweepEvent, cutoff: ciphertextHourlyCutoff, max: ciphertextHourlyMax, min: ciphertextSweepMin, skipLevel: slog.LevelWarn,
 	}, step.Refresh, step.log, projectID, now)
 }
+
+// ciphertextSweepHandler serves /internal/cron/ciphertext-sweep (POST only, 25 s deadline)
+// so ephemeral disappearing ciphertexts can be purged on a dedicated 5-minute Cloud Scheduler tick.
+func ciphertextSweepHandler(step ciphertextSweepStep) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		_ = step.Refresh(ctx)
+		w.WriteHeader(http.StatusNoContent)
+	})
+}

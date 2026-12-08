@@ -22,6 +22,8 @@ import 'daily_ledger.dart';
 import 'deferred_record.dart';
 import 'e2ee_types.dart';
 import 'message_content_codec.dart';
+import 'mls_control_processor.dart';
+import 'mls_envelope.dart';
 import 'pipeline_support.dart' show deviceGenerationOf;
 import 'receive_record.dart';
 import 'sync_budget.dart';

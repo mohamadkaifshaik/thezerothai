@@ -327,6 +327,12 @@ const (
 	// MessagingServiceListMessageTombstonesProcedure is the fully-qualified name of the
 	// MessagingService's ListMessageTombstones RPC.
 	MessagingServiceListMessageTombstonesProcedure = "/dzeroth.messaging.v1.MessagingService/ListMessageTombstones"
+	// MessagingServiceTombstoneOwnMessageProcedure is the fully-qualified name of the
+	// MessagingService's TombstoneOwnMessage RPC.
+	MessagingServiceTombstoneOwnMessageProcedure = "/dzeroth.messaging.v1.MessagingService/TombstoneOwnMessage"
+	// MessagingServiceCreateRealtimeTicketProcedure is the fully-qualified name of the
+	// MessagingService's CreateRealtimeTicket RPC.
+	MessagingServiceCreateRealtimeTicketProcedure = "/dzeroth.messaging.v1.MessagingService/CreateRealtimeTicket"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -703,6 +709,13 @@ type MessagingServiceClient interface {
 	// Cost: at most 1 conversation read (cache-first) + 2 queries of at most page_size documents each (max 200
 	// reads). Writes nothing.
 	ListMessageTombstones(context.Context, *connect.Request[v1.ListMessageTombstonesRequest]) (*connect.Response[v1.ListMessageTombstonesResponse], error)
+	// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+	// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+	// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+	TombstoneOwnMessage(context.Context, *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error)
+	// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+	// without passing Firebase ID tokens in query strings.
+	CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -808,6 +821,18 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		tombstoneOwnMessage: connect.NewClient[v1.TombstoneOwnMessageRequest, v1.TombstoneOwnMessageResponse](
+			httpClient,
+			baseURL+MessagingServiceTombstoneOwnMessageProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("TombstoneOwnMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		createRealtimeTicket: connect.NewClient[v1.CreateRealtimeTicketRequest, v1.CreateRealtimeTicketResponse](
+			httpClient,
+			baseURL+MessagingServiceCreateRealtimeTicketProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("CreateRealtimeTicket")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -827,6 +852,8 @@ type messagingServiceClient struct {
 	listWelcomes            *connect.Client[v1.ListWelcomesRequest, v1.ListWelcomesResponse]
 	ackWelcomes             *connect.Client[v1.AckWelcomesRequest, v1.AckWelcomesResponse]
 	listMessageTombstones   *connect.Client[v1.ListMessageTombstonesRequest, v1.ListMessageTombstonesResponse]
+	tombstoneOwnMessage     *connect.Client[v1.TombstoneOwnMessageRequest, v1.TombstoneOwnMessageResponse]
+	createRealtimeTicket    *connect.Client[v1.CreateRealtimeTicketRequest, v1.CreateRealtimeTicketResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -897,6 +924,16 @@ func (c *messagingServiceClient) AckWelcomes(ctx context.Context, req *connect.R
 // ListMessageTombstones calls dzeroth.messaging.v1.MessagingService.ListMessageTombstones.
 func (c *messagingServiceClient) ListMessageTombstones(ctx context.Context, req *connect.Request[v1.ListMessageTombstonesRequest]) (*connect.Response[v1.ListMessageTombstonesResponse], error) {
 	return c.listMessageTombstones.CallUnary(ctx, req)
+}
+
+// TombstoneOwnMessage calls dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage.
+func (c *messagingServiceClient) TombstoneOwnMessage(ctx context.Context, req *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error) {
+	return c.tombstoneOwnMessage.CallUnary(ctx, req)
+}
+
+// CreateRealtimeTicket calls dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket.
+func (c *messagingServiceClient) CreateRealtimeTicket(ctx context.Context, req *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error) {
+	return c.createRealtimeTicket.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1274,6 +1311,13 @@ type MessagingServiceHandler interface {
 	// Cost: at most 1 conversation read (cache-first) + 2 queries of at most page_size documents each (max 200
 	// reads). Writes nothing.
 	ListMessageTombstones(context.Context, *connect.Request[v1.ListMessageTombstonesRequest]) (*connect.Response[v1.ListMessageTombstonesResponse], error)
+	// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
+	// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
+	// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+	TombstoneOwnMessage(context.Context, *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error)
+	// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
+	// without passing Firebase ID tokens in query strings.
+	CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1375,6 +1419,18 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceTombstoneOwnMessageHandler := connect.NewUnaryHandler(
+		MessagingServiceTombstoneOwnMessageProcedure,
+		svc.TombstoneOwnMessage,
+		connect.WithSchema(messagingServiceMethods.ByName("TombstoneOwnMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceCreateRealtimeTicketHandler := connect.NewUnaryHandler(
+		MessagingServiceCreateRealtimeTicketProcedure,
+		svc.CreateRealtimeTicket,
+		connect.WithSchema(messagingServiceMethods.ByName("CreateRealtimeTicket")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -1405,6 +1461,10 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceAckWelcomesHandler.ServeHTTP(w, r)
 		case MessagingServiceListMessageTombstonesProcedure:
 			messagingServiceListMessageTombstonesHandler.ServeHTTP(w, r)
+		case MessagingServiceTombstoneOwnMessageProcedure:
+			messagingServiceTombstoneOwnMessageHandler.ServeHTTP(w, r)
+		case MessagingServiceCreateRealtimeTicketProcedure:
+			messagingServiceCreateRealtimeTicketHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1468,4 +1528,12 @@ func (UnimplementedMessagingServiceHandler) AckWelcomes(context.Context, *connec
 
 func (UnimplementedMessagingServiceHandler) ListMessageTombstones(context.Context, *connect.Request[v1.ListMessageTombstonesRequest]) (*connect.Response[v1.ListMessageTombstonesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListMessageTombstones is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) TombstoneOwnMessage(context.Context, *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket is not implemented"))
 }
