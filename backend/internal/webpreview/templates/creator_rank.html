@@ -1,0 +1,82 @@
+{{define "creator_rank_body"}}
+<article class="card">
+  <div class="pill-row">
+    <span class="pill pill-navy">🏆 Creator Rank</span>
+    <span class="pill pill-teal">{{windowLabel .Window}}</span>
+    {{if .PrimaryStrength}}<span class="pill">{{.PrimaryStrength}}</span>{{end}}
+  </div>
+
+  <div class="author-row" style="margin-top:16px;">
+    {{if .Creator.AvatarURL}}
+      <img class="avatar" src="{{.Creator.AvatarURL}}" alt="{{.Creator.DisplayOrHandle}}">
+    {{else}}
+      <span class="avatar">{{.Creator.Initials}}</span>
+    {{end}}
+    <div>
+      <div class="author-name" style="font-size:19px;">
+        <span>{{.Creator.DisplayOrHandle}}</span>
+        {{if .Creator.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Creator.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+      </div>
+      <div class="author-handle">@{{.Creator.Handle}}</div>
+    </div>
+  </div>
+
+  <div class="tabs" aria-label="Time window">
+    <a class="tab {{if eq .Window "week"}}tab-active{{end}}" href="/rankings/creator/{{.Creator.Handle}}/week">This Week</a>
+    <a class="tab {{if eq .Window "month"}}tab-active{{end}}" href="/rankings/creator/{{.Creator.Handle}}/month">This Month</a>
+  </div>
+
+  <div class="meta-grid">
+    {{if .DistrictRank}}
+      <a class="meta-box" href="/rankings/district/{{.DistrictRank.GeoCode}}/{{.Window}}/all">
+        <div class="meta-label">District · {{.DistrictRank.RegionLabel}}</div>
+        <div class="meta-val" style="font-size:20px; color:var(--teal-dark);">{{if gt .DistrictRank.Rank 0}}#{{.DistrictRank.Rank}}{{else}}Unranked{{end}}</div>
+      </a>
+    {{end}}
+    {{if .StateRank}}
+      <a class="meta-box" href="/rankings/state/{{.StateRank.GeoCode}}/{{.Window}}/all">
+        <div class="meta-label">State · {{.StateRank.RegionLabel}}</div>
+        <div class="meta-val" style="font-size:20px; color:var(--ink);">{{if gt .StateRank.Rank 0}}#{{.StateRank.Rank}}{{else}}Unranked{{end}}</div>
+      </a>
+    {{end}}
+    {{if .CountryRank}}
+      <a class="meta-box" href="/rankings/country/{{.CountryRank.GeoCode}}/{{.Window}}/all">
+        <div class="meta-label">Country · {{.CountryRank.RegionLabel}}</div>
+        <div class="meta-val" style="font-size:20px; color:var(--ink);">{{if gt .CountryRank.Rank 0}}#{{.CountryRank.Rank}}{{else}}Unranked{{end}}</div>
+      </a>
+    {{end}}
+  </div>
+
+  <div style="margin-top:16px;">
+    <div class="meta-label">Score Breakdown ({{compact .Breakdown.TotalPoints}} Total Points)</div>
+    <div class="pillar-grid">
+      <div class="pillar-box">
+        <div class="meta-label">Plans</div>
+        <div class="meta-val">{{compact .Breakdown.PlansPoints}} pts</div>
+      </div>
+      <div class="pillar-box">
+        <div class="meta-label">Videos</div>
+        <div class="meta-val">{{compact .Breakdown.VideosPoints}} pts</div>
+      </div>
+      <div class="pillar-box">
+        <div class="meta-label">Articles</div>
+        <div class="meta-val">{{compact .Breakdown.ArticlesPoints}} pts</div>
+      </div>
+      <div class="pillar-box">
+        <div class="meta-label">Posts</div>
+        <div class="meta-val">{{compact .Breakdown.PostsPoints}} pts</div>
+      </div>
+    </div>
+  </div>
+
+  {{if .ActivePlan}}
+    <a class="embed-card" href="/plans/{{.ActivePlan.BeaconID}}" style="margin-top:18px;">
+      <div class="pill-row">
+        <span class="pill pill-teal">Active Public Plan</span>
+      </div>
+      <div style="font-weight:700; font-size:16px; margin-top:8px;">{{.ActivePlan.Title}}</div>
+      <div style="font-size:13px; color:var(--ink-muted); margin-top:4px;">{{formatISTTime .ActivePlan.StartAt}}{{if .ActivePlan.Venue}} · {{.ActivePlan.Venue}}{{end}}</div>
+    </a>
+  {{end}}
+</article>
+{{end}}

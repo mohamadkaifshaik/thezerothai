@@ -19,6 +19,7 @@ class RankingsHeader extends StatelessWidget {
     required this.onScopeChanged,
     required this.onCategoryChanged,
     this.onFilter,
+    this.onShare,
   });
 
   final RankingScope scope;
@@ -28,6 +29,7 @@ class RankingsHeader extends StatelessWidget {
   final ValueChanged<RankingScope> onScopeChanged;
   final ValueChanged<RankingCategory> onCategoryChanged;
   final VoidCallback? onFilter;
+  final void Function(BuildContext anchorContext)? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +71,38 @@ class RankingsHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (onShare != null) ...[
+                    Builder(
+                      builder: (shareCtx) => Tooltip(
+                        message: 'Share rankings',
+                        child: Semantics(
+                          button: true,
+                          label: 'Share rankings',
+                          excludeSemantics: true,
+                          child: Material(
+                            color: cs.surfaceContainerLowest,
+                            shape: const CircleBorder(),
+                            elevation: 2,
+                            shadowColor: cs.shadow.withValues(alpha: 0.26),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => onShare!(shareCtx),
+                              child: SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: Icon(
+                                  Icons.ios_share_rounded,
+                                  color: cs.onSurface,
+                                  size: AppIconSize.md,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                  ],
                   if (onFilter != null)
                     Tooltip(
                       message: 'Ranking filters',

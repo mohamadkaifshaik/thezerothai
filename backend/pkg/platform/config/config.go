@@ -368,6 +368,13 @@ type Config struct {
 	// FeatureRankings is the flag (wire name `rankings`) gating Regional Influencer Rankings (RankingService).
 	// FEATURE_RANKINGS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureRankings flags.Spec
+	// FeatureWebPreview is the flag (wire name `web_preview`) gating server-rendered public web previews and
+	// Open Graph cards for shared plans, posts, videos, and rankings. FEATURE_WEB_PREVIEW[_ALLOWLIST|_PERCENT],
+	// default off in every environment.
+	FeatureWebPreview flags.Spec
+	// PublicWebOrigin is the canonical web origin (no trailing slash) used in Open Graph og:url / og:image tags
+	// on web preview pages (e.g. "https://dzeroth.com" in prod, "https://dzeroth-dev.web.app" in dev).
+	PublicWebOrigin string
 	// FeatureTrendingMedia is the flag (wire name `trending_media`) gating ExploreMedia, the global media feed of the
 	// Trending page, per caller, after FEATURE_SEARCH. FEATURE_TRENDING_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment; it never ramps ahead of FEATURE_SEARCH.
@@ -1338,6 +1345,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureWebPreview, err := flags.LoadSpec("WEB_PREVIEW", "web_preview", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	defaultWebOrigin := "http://127.0.0.1:" + getenv("PORT", "8080")
+	switch env {
+	case "prod":
+		defaultWebOrigin = "https://dzeroth.com"
+	case "dev":
+		defaultWebOrigin = "https://dzeroth-dev.web.app"
+	}
+	publicWebOrigin := strings.TrimRight(getenv("PUBLIC_WEB_ORIGIN", defaultWebOrigin), "/")
 	featureTrendingMedia, err := flags.LoadSpec("TRENDING_MEDIA", "trending_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1531,6 +1550,8 @@ func Load() (Config, error) {
 		FeatureSearch:                featureSearch,
 		FeatureTrends:                featureTrends,
 		FeatureRankings:              featureRankings,
+		FeatureWebPreview:            featureWebPreview,
+		PublicWebOrigin:              publicWebOrigin,
 		FeatureTrendingMedia:         featureTrendingMedia,
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,

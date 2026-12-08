@@ -8,5 +8,11 @@
 	     (T12 prerequisites). -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Universal Links: jump straight into the native iOS app for shared Plans, Posts, Videos, and Rankings. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:dzeroth.com</string>
+		<string>applinks:dzeroth-dev.web.app</string>
+	</array>
 </dict>
 </plist>

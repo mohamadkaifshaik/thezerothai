@@ -1,0 +1,63 @@
+{{define "rankings_body"}}
+<article class="card">
+  <div class="pill-row">
+    <span class="pill pill-navy">🏆 {{scopeLabel .Scope}} Top 10</span>
+    <span class="pill pill-teal">{{windowLabel .Window}}</span>
+  </div>
+
+  <h1 class="h1">{{.RegionLabel}} · {{categoryTitle .Category}}</h1>
+  <div style="font-size:13px; color:var(--ink-muted);">Regional creator leaderboard · Updated {{formatISTDateShort .UpdatedAt}}</div>
+
+  <div class="tabs" aria-label="Time window">
+    <a class="tab {{if eq .Window "week"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/week/{{.Category}}">This Week</a>
+    <a class="tab {{if eq .Window "month"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/month/{{.Category}}">This Month</a>
+  </div>
+
+  <div class="tabs" aria-label="Category">
+    <a class="tab {{if eq .Category "all"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/{{.Window}}/all">All</a>
+    <a class="tab {{if eq .Category "plans"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/{{.Window}}/plans">Plans</a>
+    <a class="tab {{if eq .Category "videos"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/{{.Window}}/videos">Videos</a>
+    <a class="tab {{if eq .Category "articles"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/{{.Window}}/articles">Articles</a>
+    <a class="tab {{if eq .Category "posts"}}tab-active{{end}}" href="/rankings/{{.Scope}}/{{.GeoCode}}/{{.Window}}/posts">Posts</a>
+  </div>
+
+  {{if eq (len .Entries) 0}}
+    <div style="padding:28px 12px; text-align:center; color:var(--ink-muted); font-size:14px;">
+      No ranked creators in {{.RegionLabel}} for this window yet. Open Dzeroth to opt in and claim #1!
+    </div>
+  {{else}}
+    <div class="rank-list">
+      {{range .Entries}}
+        <div class="rank-row">
+          <div class="rank-num {{if le .Rank 3}}rank-num-top{{end}}">
+            #{{.Rank}}
+            {{$d := .RankDelta}}
+            {{if gt $d 0}}<span class="rank-delta delta-up">▲{{$d}}</span>{{else if lt $d 0}}<span class="rank-delta delta-down">▼{{abs32 $d}}</span>{{end}}
+          </div>
+          <a href="/rankings/creator/{{.Creator.Handle}}/{{$.Window}}" style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+            {{if .Creator.AvatarURL}}
+              <img class="avatar avatar-sm" src="{{.Creator.AvatarURL}}" alt="{{.Creator.DisplayOrHandle}}">
+            {{else}}
+              <span class="avatar avatar-sm">{{.Creator.Initials}}</span>
+            {{end}}
+            <div style="min-width:0;">
+              <div class="author-name" style="font-size:14px;">
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{.Creator.DisplayOrHandle}}</span>
+                {{if .Creator.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Creator.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+              </div>
+              <div class="author-handle" style="font-size:12px;">@{{.Creator.Handle}}{{if .PrimaryStrength}} · {{.PrimaryStrength}}{{end}}</div>
+              {{if .ActivePlan}}
+                <div style="font-size:12px; color:var(--teal-dark); font-weight:600; margin-top:2px;">Hosting: {{.ActivePlan.Title}}</div>
+              {{end}}
+            </div>
+          </a>
+          <div class="rank-pts">
+            <strong>{{compact .TotalPoints}}</strong>
+            <span>pts</span>
+          </div>
+        </div>
+      {{end}}
+    </div>
+  {{end}}
+</article>
+{{end}}

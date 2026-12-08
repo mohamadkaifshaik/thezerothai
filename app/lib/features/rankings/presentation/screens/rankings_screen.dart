@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/post/post_share_menu.dart';
 import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/context_pane_slots.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
@@ -90,6 +94,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
               windowLabel: state.window == RankingWindow.week
                   ? 'This Week'
                   : 'This Month',
+              windowSlug: state.window.name,
             ),
           );
         },
@@ -122,6 +127,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
         windowLabel: state.window == RankingWindow.week
             ? 'This Week'
             : 'This Month',
+        windowSlug: state.window.name,
         inSheet: true,
       ),
     );
@@ -259,6 +265,10 @@ class _RankingsScreenState extends State<RankingsScreen> {
         final regionLabel = data?.regionLabel ?? state.scope.label;
         final selected = state.selectedEntry;
 
+        final shareLinks = ShareLinksScope.maybeOf(context);
+        final canShareBoard =
+            shareLinks != null && data != null && data.geoCode.isNotEmpty;
+
         final mainColumn = Column(
           children: [
             RankingsHeader(
@@ -269,6 +279,25 @@ class _RankingsScreenState extends State<RankingsScreen> {
               onScopeChanged: cubit.setScope,
               onCategoryChanged: cubit.setCategory,
               onFilter: () => _openOptInSheet(context, viewer),
+              onShare: canShareBoard
+                  ? (anchorCtx) {
+                      final url = shareLinks.rankingsBoardUrl(
+                        scope: state.scope.name,
+                        geoCode: data.geoCode,
+                        window: state.window.name,
+                        category: state.category.name,
+                      );
+                      unawaited(
+                        showPostShareMenu(
+                          anchorCtx,
+                          url: url,
+                          nativeShare: shareLinks.nativeShare,
+                          anchor: targetRectOf(anchorCtx),
+                          title: 'Share rankings',
+                        ),
+                      );
+                    }
+                  : null,
             ),            Expanded(
               child: RefreshIndicator(
                 onRefresh: () => cubit.load(forceRefresh: true),
@@ -327,6 +356,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                           windowLabel: state.window == RankingWindow.week
                               ? 'This Week'
                               : 'This Month',
+                          windowSlug: state.window.name,
                         ),
                       )
                     : const Center(

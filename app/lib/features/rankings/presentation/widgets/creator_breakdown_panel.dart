@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/post/post_share_menu.dart';
 import '../../../../shared/widgets/primitives/app_avatar.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../domain/ranking_models.dart';
@@ -16,12 +20,14 @@ class CreatorBreakdownPanel extends StatelessWidget {
     required this.entry,
     required this.regionLabel,
     required this.windowLabel,
+    this.windowSlug = 'week',
     this.inSheet = false,
   });
 
   final LeaderboardEntry entry;
   final String regionLabel;
   final String windowLabel;
+  final String windowSlug;
   final bool inSheet;
 
   static final NumberFormat _ptsFmt = NumberFormat('#,##0');
@@ -180,16 +186,46 @@ class CreatorBreakdownPanel extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.smd),
-          SizedBox(
-            width: double.infinity,
-            child: AppPillButton(
-              label: 'View Profile',
-              variant: AppButtonVariant.outline,
-              onPressed: () {
-                if (inSheet) Navigator.of(context).pop();
-                context.push(AppRouter.profilePath(entry.handle));
-              },
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: AppPillButton(
+                  label: 'View Profile',
+                  variant: AppButtonVariant.outline,
+                  onPressed: () {
+                    if (inSheet) Navigator.of(context).pop();
+                    context.push(AppRouter.profilePath(entry.handle));
+                  },
+                ),
+              ),
+              if (ShareLinksScope.maybeOf(context) != null &&
+                  entry.handle.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Builder(
+                  builder: (shareCtx) => AppPillButton(
+                    label: 'Share Rank',
+                    variant: AppButtonVariant.outline,
+                    onPressed: () {
+                      final links = ShareLinksScope.maybeOf(shareCtx);
+                      if (links == null) return;
+                      final url = links.creatorRankUrl(
+                        entry.handle,
+                        window: windowSlug,
+                      );
+                      unawaited(
+                        showPostShareMenu(
+                          shareCtx,
+                          url: url,
+                          nativeShare: links.nativeShare,
+                          anchor: targetRectOf(shareCtx),
+                          title: 'Share creator rank',
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

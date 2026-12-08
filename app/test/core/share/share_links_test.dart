@@ -56,6 +56,33 @@ void main() {
       expect(links.postUrl(_id), 'https://dzeroth.com/post/$_id');
     });
 
+    test('ShareLinks.planUrl, rankingsBoardUrl, and creatorRankUrl omit uid/publicId and pass deepLinkTarget', () {
+      const links = ShareLinks(origin: 'https://dzeroth.com');
+
+      final planUrl = links.planUrl(_id);
+      expect(planUrl, 'https://dzeroth.com/plans/$_id');
+      expect(AppRouter.deepLinkTarget(Uri(path: Uri.parse(planUrl).path)), '/plans/$_id');
+
+      final boardUrl = links.rankingsBoardUrl(
+        scope: 'district',
+        geoCode: 'in.hyd',
+        window: 'week',
+        category: 'all',
+      );
+      expect(boardUrl, 'https://dzeroth.com/rankings/district/in.hyd/week/all');
+      expect(
+        AppRouter.deepLinkTarget(Uri(path: Uri.parse(boardUrl).path)),
+        '/rankings/district/in.hyd/week/all',
+      );
+
+      final creatorUrl = links.creatorRankUrl('maya', window: 'month');
+      expect(creatorUrl, 'https://dzeroth.com/rankings/creator/maya/month');
+      expect(
+        AppRouter.deepLinkTarget(Uri(path: Uri.parse(creatorUrl).path)),
+        '/rankings/creator/maya/month',
+      );
+    });
+
     test('the link opens through the shared-link allowlist (W2-9)', () {
       for (final origin in [
         'https://dzeroth.com',

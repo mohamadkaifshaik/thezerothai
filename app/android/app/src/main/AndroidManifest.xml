@@ -38,6 +38,19 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Enable Flutter's built-in GoRouter deep linking for verified HTTPS App Links. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/plans/" />
+                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/post/" />
+                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/rankings/" />
+                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/plans/" />
+                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/post/" />
+                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/rankings/" />
+            </intent-filter>
         </activity>
         <!-- Channel the backend names in every push (fcm.go ChannelID); it is
              created in MainActivity. Also the default for messages without one. -->

@@ -164,6 +164,18 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       builder: (context, state) => const AuthGate(child: RankingsScreen()),
     ),
     GoRoute(
+      path: '${AppRouter.rankingsPath}/creator/:handle',
+      builder: (context, state) => const AuthGate(child: RankingsScreen()),
+    ),
+    GoRoute(
+      path: '${AppRouter.rankingsPath}/creator/:handle/:window',
+      builder: (context, state) => const AuthGate(child: RankingsScreen()),
+    ),
+    GoRoute(
+      path: '${AppRouter.rankingsPath}/:scope/:geo/:window/:category',
+      builder: (context, state) => const AuthGate(child: RankingsScreen()),
+    ),
+    GoRoute(
       path: AppRouter.listsPath,
       builder: (context, state) => const AuthGate(child: ListsScreen()),
     ),
