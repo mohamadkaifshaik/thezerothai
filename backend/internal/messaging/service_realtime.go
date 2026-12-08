@@ -2,7 +2,8 @@ package messaging
 
 import (
 	"context"
-	"crypto/hmac"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -21,8 +22,8 @@ const RealtimeTicketTTL = 60 * time.Second
 const realtimeTicketDomain = "dz-ws-ticket-v1|"
 
 // CreateRealtimeTicket implements Service.CreateRealtimeTicket: mints an opaque
-// HMAC-SHA256-signed ticket bound to uid + expiry + 8 random nonce bytes so
-// clients authenticate /ws/messaging without putting Firebase ID tokens in URLs.
+// AES-256-GCM encrypted ticket bound to uid + expiry so clients authenticate
+// /ws/messaging without putting Firebase ID tokens or raw UIDs in URLs or responses.
 func (s *service) CreateRealtimeTicket(ctx context.Context, uid string, _ *messagingv1.CreateRealtimeTicketRequest) (*messagingv1.CreateRealtimeTicketResponse, error) {
 	if err := s.guard(ctx, uid, notGloballyOff); err != nil {
 		return nil, err
@@ -41,42 +42,47 @@ func (s *service) CreateRealtimeTicket(ctx context.Context, uid string, _ *messa
 	}, nil
 }
 
-// MintRealtimeTicket builds a URL-safe base64 HMAC-SHA256 ticket:
-// payload = exp(8B big-endian) || nonce(8B) || uid(utf8)
-// token   = base64url(payload || mac(32B))
+// MintRealtimeTicket builds an opaque URL-safe base64 AES-256-GCM ticket:
+// plaintext = exp(8B big-endian) || uid(utf8)
+// token     = base64url(nonce(12B) || gcmSeal(plaintext, aad=domain))
 func MintRealtimeTicket(key []byte, uid string, expUnix int64) (string, error) {
 	if len(key) == 0 || uid == "" || expUnix < 0 {
 		return "", errors.New("messaging: invalid ticket inputs")
 	}
-	payload := make([]byte, 16+len(uid))
-	binary.BigEndian.PutUint64(payload[0:8], uint64(expUnix))
-	if _, err := rand.Read(payload[8:16]); err != nil {
+	gcm, err := ticketAEAD(key)
+	if err != nil {
+		return "", fmt.Errorf("messaging: ticket cipher: %w", err)
+	}
+	plaintext := make([]byte, 8+len(uid))
+	binary.BigEndian.PutUint64(plaintext[0:8], uint64(expUnix))
+	copy(plaintext[8:], uid)
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
 		return "", fmt.Errorf("messaging: ticket nonce: %w", err)
 	}
-	copy(payload[16:], uid)
-	mac := computeTicketMAC(key, payload)
-	raw := make([]byte, len(payload)+len(mac))
-	copy(raw, payload)
-	copy(raw[len(payload):], mac)
-	return base64.RawURLEncoding.EncodeToString(raw), nil
+	sealed := gcm.Seal(nonce, nonce, plaintext, []byte(realtimeTicketDomain))
+	return base64.RawURLEncoding.EncodeToString(sealed), nil
 }
 
-// VerifyRealtimeTicket verifies signature and expiration, returning the uid.
+// VerifyRealtimeTicket decrypts, authenticates, and checks expiration of a ticket, returning the uid.
 func VerifyRealtimeTicket(key []byte, token string, now time.Time) (string, error) {
 	if len(key) == 0 || token == "" {
 		return "", errors.New("invalid ticket")
 	}
+	gcm, err := ticketAEAD(key)
+	if err != nil {
+		return "", errors.New("invalid ticket")
+	}
 	raw, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil || len(raw) <= 16+sha256.Size {
+	if err != nil || len(raw) <= gcm.NonceSize()+gcm.Overhead()+8 {
 		return "", errors.New("malformed ticket")
 	}
-	payload := raw[:len(raw)-sha256.Size]
-	gotMAC := raw[len(raw)-sha256.Size:]
-	wantMAC := computeTicketMAC(key, payload)
-	if !hmac.Equal(gotMAC, wantMAC) {
+	ns := gcm.NonceSize()
+	plaintext, err := gcm.Open(nil, raw[:ns], raw[ns:], []byte(realtimeTicketDomain))
+	if err != nil || len(plaintext) <= 8 {
 		return "", errors.New("bad ticket signature")
 	}
-	rawExp := binary.BigEndian.Uint64(payload[0:8])
+	rawExp := binary.BigEndian.Uint64(plaintext[0:8])
 	if rawExp > math.MaxInt64 {
 		return "", errors.New("expired ticket")
 	}
@@ -84,16 +90,20 @@ func VerifyRealtimeTicket(key []byte, token string, now time.Time) (string, erro
 	if now.Unix() > expUnix {
 		return "", errors.New("expired ticket")
 	}
-	uid := string(payload[16:])
+	uid := string(plaintext[8:])
 	if uid == "" {
 		return "", errors.New("empty uid")
 	}
 	return uid, nil
 }
 
-func computeTicketMAC(key, payload []byte) []byte {
-	h := hmac.New(sha256.New, key)
+func ticketAEAD(key []byte) (cipher.AEAD, error) {
+	h := sha256.New()
 	h.Write([]byte(realtimeTicketDomain))
-	h.Write(payload)
-	return h.Sum(nil)
+	h.Write(key)
+	block, err := aes.NewCipher(h.Sum(nil))
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
 }

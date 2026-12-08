@@ -25,46 +25,38 @@ type messageNotifier struct {
 
 var _ messaging.Events = messageNotifier{}
 
-func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEvent) {
+func (n messageNotifier) emitAndBroadcast(
+	ctx context.Context,
+	notifType notifications.Type,
+	rtType realtime.EventType,
+	actorUID string,
+	recipients []string,
+	convID string,
+	at time.Time,
+) {
 	n.slot.emit(ctx, notifications.Event{
-		Type: notifications.TypeMessage, ActorID: e.ActorUID, RecipientIDs: []string{e.RecipientUID},
-		ConversationID: e.ConversationID, At: e.At,
+		Type: notifType, ActorID: actorUID, RecipientIDs: recipients,
+		ConversationID: convID, At: at,
 	})
 	if n.hub != nil {
-		n.hub.Broadcast(ctx, []string{e.RecipientUID}, realtime.Event{
-			Type:           realtime.EventMessage,
-			ConversationID: e.ConversationID,
-			SentAtUnixMs:   e.At.UTC().UnixMilli(),
+		n.hub.Broadcast(ctx, recipients, realtime.Event{
+			Type:           rtType,
+			ConversationID: convID,
+			SentAtUnixMs:   at.UTC().UnixMilli(),
 		})
 	}
+}
+
+func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEvent) {
+	n.emitAndBroadcast(ctx, notifications.TypeMessage, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
 }
 
 func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {
-	n.slot.emit(ctx, notifications.Event{
-		Type: notifications.TypeMessageSync, ActorID: e.ActorUID, RecipientIDs: e.RecipientUIDs,
-		ConversationID: e.ConversationID, At: e.At,
-	})
-	if n.hub != nil {
-		n.hub.Broadcast(ctx, e.RecipientUIDs, realtime.Event{
-			Type:           realtime.EventSync,
-			ConversationID: e.ConversationID,
-			SentAtUnixMs:   e.At.UTC().UnixMilli(),
-		})
-	}
+	n.emitAndBroadcast(ctx, notifications.TypeMessageSync, realtime.EventSync, e.ActorUID, e.RecipientUIDs, e.ConversationID, e.At)
 }
 
 func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.MessageEvent) {
-	n.slot.emit(ctx, notifications.Event{
-		Type: notifications.TypeMessageRead, ActorID: e.ActorUID, RecipientIDs: []string{e.RecipientUID},
-		ConversationID: e.ConversationID, At: e.At,
-	})
-	if n.hub != nil {
-		n.hub.Broadcast(ctx, []string{e.RecipientUID}, realtime.Event{
-			Type:           realtime.EventSync,
-			ConversationID: e.ConversationID,
-			SentAtUnixMs:   e.At.UTC().UnixMilli(),
-		})
-	}
+	n.emitAndBroadcast(ctx, notifications.TypeMessageRead, realtime.EventSync, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
 }
 
 // postShareCheck implements messaging.PostShareCheck over posts.Engagement (shares design D3): the GetPost rules
