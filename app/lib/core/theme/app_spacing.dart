@@ -245,7 +245,7 @@ abstract final class AppLayout {
   /// 1dp borders.
   static const double mainColumnMaxWidth = AppSize.contentMax;
 
-  /// Fixed width of the right-hand column shown from [AppBreakpoints.tablet].
+  /// Fixed width of the right-hand column shown from [AppBreakpoints.desktop].
   static const double sideColumnWidth = AppSize.sideColumn;
 
   /// Widest a conversation state notice grows (it centres above the composer).
@@ -294,12 +294,9 @@ abstract final class AppBreakpoints {
   /// section 1.
   static const double expanded = 840;
 
-  /// Desktop from: the extended rail and the 600 + 350 column cluster start
-  /// at this width.
+  /// Desktop from: the persistent left sidebar and wide multi-pane layouts
+  /// start at this width.
   static const double desktop = 1200;
-
-  /// Legacy alias for [desktop].
-  static const double tablet = desktop;
 }
 
 /// The Follow button, as on x.com (measured 2026-11): a 32dp pill (36dp

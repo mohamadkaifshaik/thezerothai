@@ -384,7 +384,7 @@ void main() {
     // dz.css `.acts` glyph (R1 restyle; was 16).
     expect(AppIconSize.action, 18);
     expect(AppBreakpoints.mobile, 600);
-    expect(AppBreakpoints.tablet, 1200);
+    expect(AppBreakpoints.desktop, 1200);
   });
 
   group('gradients only via AppGradients (ADR-0033 §6)', () {

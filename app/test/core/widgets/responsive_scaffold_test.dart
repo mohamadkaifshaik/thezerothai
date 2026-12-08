@@ -1367,7 +1367,7 @@ void main() {
     ThemeData themeOf(Brightness b) => buildAppTheme(brightness: b);
 
     for (final width in [834.0, 1440.0]) {
-      final desktop = width >= AppBreakpoints.tablet;
+      final desktop = width >= AppBreakpoints.desktop;
       final w = '${width.toInt()}dp';
 
       for (final brightness in Brightness.values) {

@@ -7,12 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
-import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell_geometry.dart';
+import '../../../../core/widgets/tablet_layout.dart';
 import '../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/app_sheet.dart';
@@ -142,13 +141,8 @@ Future<void> showConversationEncryption(
     report = null;
   }
   final router = GoRouter.maybeOf(context);
-  final width = MediaQuery.sizeOf(context).width;
-  final band = ShellBand.of(width);
-  final tablet =
-      tabletLayout ??
-      (band.isTablet &&
-          featureEnabledSnapshot(context, kFeatureUiShell) &&
-          featureEnabledSnapshot(context, kFeatureUiTablet));
+  final band = ShellBand.of(MediaQuery.sizeOf(context).width);
+  final tablet = tabletLayout ?? tabletLayoutAt(context, listen: false);
   Widget host() => ConversationEncryptionHost(
     messaging: port,
     conversationId: conversationId,
@@ -459,7 +453,7 @@ class ConversationEncryptionPanel extends StatelessWidget {
     final digits = code?.digits;
     final reason = code?.reason;
     final width = MediaQuery.sizeOf(context).width;
-    final desktop = width >= AppBreakpoints.tablet;
+    final desktop = width >= AppBreakpoints.desktop;
     final figure = desktop
         ? AppTextStyles.securityCodeFigureDesktop
         : width >= AppBreakpoints.mobile

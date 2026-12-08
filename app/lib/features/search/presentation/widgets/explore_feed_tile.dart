@@ -318,6 +318,8 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                 // ink's would add a second, stronger one on Android.
                 child: InkWell(
                   enableFeedback: false,
+                  mouseCursor: SystemMouseCursors.click,
+                  hoverColor: Theme.of(context).hoverColor,
                   onTap: () {
                     unawaited(Feedback.forTap(context));
                     widget.onOpen();

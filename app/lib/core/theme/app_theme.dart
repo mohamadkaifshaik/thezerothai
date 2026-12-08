@@ -300,6 +300,21 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       ),
       unselectedLabelTextStyle: textTheme.labelMedium,
     ),
+    scrollbarTheme: ScrollbarThemeData(
+      radius: const Radius.circular(AppRadius.pill),
+      thickness: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.dragged)
+            ? 8
+            : 5,
+      ),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.dragged)
+            ? appColors.text2.withValues(alpha: 0.45)
+            : appColors.text2.withValues(alpha: 0.22),
+      ),
+    ),
     drawerTheme: DrawerThemeData(
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,

@@ -12,7 +12,7 @@ const kExploreMediaSkeletonCount = 9;
 /// a tablet (600-1199), else about [AppExplorePeopleLayout.mediaTileTarget] dp
 /// per tile, 3 to 6 (3 on a phone and in a desktop pane).
 int _skeletonColumns(double windowWidth, double width) =>
-    windowWidth >= AppBreakpoints.mobile && windowWidth < AppBreakpoints.tablet
+    windowWidth >= AppBreakpoints.mobile && windowWidth < AppBreakpoints.desktop
     ? AppExplorePeopleLayout.mediaTabletColumns
     : math.max(
         AppExplorePeopleLayout.mediaMinColumns,

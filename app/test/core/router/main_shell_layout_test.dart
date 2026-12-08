@@ -1678,7 +1678,7 @@ void main() {
 
     for (final width in [834.0, 1440.0]) {
       final w = '${width.toInt()}dp';
-      final desktop = width >= AppBreakpoints.tablet;
+      final desktop = width >= AppBreakpoints.desktop;
 
       testWidgets('$w: the primary five, then the secondaries; no group '
           'divider on the NavigationRail (ui_tablet off); the rail is '

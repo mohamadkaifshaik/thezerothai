@@ -65,7 +65,7 @@ void main() {
   const crossings = <(double, double)>[
     (599, 600),
     (AppBreakpoints.expanded - 1, AppBreakpoints.expanded),
-    (AppBreakpoints.tablet - 1, AppBreakpoints.tablet),
+    (AppBreakpoints.desktop - 1, AppBreakpoints.desktop),
   ];
 
   for (final MapEntry(key: mode, value: flags) in modes.entries) {
@@ -172,7 +172,7 @@ void main() {
           final reason = '$mode at ${width.toInt()} dp';
           // The chrome really changed shape around the page.
           final tabletBand =
-              width >= AppBreakpoints.mobile && width < AppBreakpoints.tablet;
+              width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
           expect(
             find.byType(AppNavRail),
             tablet && tabletBand ? findsOneWidget : findsNothing,

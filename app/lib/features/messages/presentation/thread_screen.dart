@@ -14,12 +14,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll_constants.dart';
-import '../../../core/widgets/shell_geometry.dart';
+import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -975,12 +974,9 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );
-    // The tablet layout (600-1199dp, `ui_shell` + `ui_tablet`) has the chat
-    // info side sheet in place of the menu (tablet plan section 4.2).
-    final infoSheet =
-        ShellBand.of(MediaQuery.sizeOf(context).width).isTablet &&
-        isFeatureEnabled(context, kFeatureUiShell) &&
-        isFeatureEnabled(context, kFeatureUiTablet);
+    // The tablet layout (600-1199dp, `ui_shell`) has the chat info side sheet
+    // in place of the menu (tablet plan section 4.2).
+    final infoSheet = tabletLayoutAt(context);
     _lendSideColumn(
       cubit,
       graphEnabled: graphEnabled,

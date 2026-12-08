@@ -34,7 +34,7 @@ import '../../../support/tablet_modal_harness.dart' show openDialogRect;
 import '../../../support/theme_harness.dart';
 
 bool _tabletWidth(double w) =>
-    w >= AppBreakpoints.mobile && w < AppBreakpoints.tablet;
+    w >= AppBreakpoints.mobile && w < AppBreakpoints.desktop;
 
 /// The create or edit form (the route child).
 Finder _formPage() => find.byWidgetPredicate(

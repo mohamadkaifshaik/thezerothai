@@ -6,7 +6,6 @@ import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_top_bar.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_composer_entry.dart';
 import 'package:dzeroth/features/home/presentation/widgets/home_list_tab.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
@@ -284,7 +283,7 @@ void main() {
       );
       expect(inHome(find.text('Home')), findsNothing);
       expect(inHome(find.byType(AppPillButton)), findsNothing);
-      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(find.text("What's your plan?"), findsNothing);
     });
 
     testWidgets('tablet: a Home title, no entry row, the inline card', (
@@ -294,7 +293,7 @@ void main() {
       expect(inHome(find.text('Home')), findsOneWidget);
       expect(find.text('DZEROTH'), findsNothing);
       // No "What's your plan?" row (or its Post button): the shell posts.
-      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(find.text("What's your plan?"), findsNothing);
       expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(find.byType(WhoToFollowCard), findsOneWidget);
     });
@@ -304,7 +303,7 @@ void main() {
     ) async {
       await open(tester, _sizes['desktop']!);
       expect(inHome(find.text('Home')), findsOneWidget);
-      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(find.text("What's your plan?"), findsNothing);
       expect(inHome(find.widgetWithText(AppPillButton, 'Post')), findsNothing);
       expect(inHome(find.byType(WhoToFollowCard)), findsNothing);
       expect(find.text('You might like'), findsOneWidget);

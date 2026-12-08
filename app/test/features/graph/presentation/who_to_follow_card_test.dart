@@ -543,11 +543,11 @@ void main() {
         size: env.size,
         brightness: env.brightness,
         textScale: env.textScale,
-        width: env.size.width >= AppBreakpoints.tablet
+        width: env.size.width >= AppBreakpoints.desktop
             ? AppSize.sideColumn
             : env.size.width,
         // The shell gives the column card only a bottom margin (`MainShell`).
-        margin: env.size.width >= AppBreakpoints.tablet
+        margin: env.size.width >= AppBreakpoints.desktop
             ? const EdgeInsets.only(bottom: AppSpacing.md)
             : null,
       );
@@ -577,11 +577,11 @@ void main() {
         size: env.size,
         brightness: env.brightness,
         textScale: env.textScale,
-        width: env.size.width >= AppBreakpoints.tablet
+        width: env.size.width >= AppBreakpoints.desktop
             ? AppSize.sideColumn
             : env.size.width,
         // The shell gives the column card only a bottom margin (`MainShell`).
-        margin: env.size.width >= AppBreakpoints.tablet
+        margin: env.size.width >= AppBreakpoints.desktop
             ? const EdgeInsets.only(bottom: AppSpacing.md)
             : null,
       );

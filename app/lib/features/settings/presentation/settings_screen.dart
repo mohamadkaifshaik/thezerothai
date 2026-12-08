@@ -194,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
 }
 
 /// The grouped Settings rows. On phones and tablets a row pushes its page; in
-/// the master-detail layout ([AppBreakpoints.tablet] and up, where the shell
+/// the master-detail layout ([AppBreakpoints.desktop] and up, where the shell
 /// shows this list beside the page) it replaces the detail pane instead, and
 /// the row of the open page ([selectedPath]) is highlighted. (The tablet
 /// layout, `ui_tablet`, sorts the same rows into categories instead; see
@@ -215,7 +215,7 @@ class SettingsList extends StatelessWidget {
     required MessagingAccess messaging,
   }) {
     final masterDetail =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     void open(String path) =>
         masterDetail ? context.go(path) : context.push(path);
     bool selected(String path) => masterDetail && selectedPath == path;

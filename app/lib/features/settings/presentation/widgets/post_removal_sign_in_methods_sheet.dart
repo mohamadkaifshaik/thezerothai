@@ -71,7 +71,7 @@ Future<void> showPostRemovalSignInMethodsSheet(
   final router = GoRouter.maybeOf(context);
   if (router == null) return;
   final masterDetail =
-      MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+      MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
   if (masterDetail) {
     router.go(AppRouter.signInMethodsPath);
   } else {

@@ -265,7 +265,7 @@ class _CommunityModerationLogScreenState
     }
     // "About this log" is the desktop mock's side box; the desktop side
     // column is the shell's, so it leads the log instead.
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     // Inside the desktop shell the box is the side column's (the ModLog
     // mock), while the log lists entries; elsewhere it leads the log.
     final beside = shellSideColumnBeside(context);

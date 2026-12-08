@@ -496,7 +496,7 @@ class MainShell extends StatelessWidget {
     final masterDetail =
         newShell &&
         (onSettings || onSidePage) &&
-        width >= AppBreakpoints.tablet;
+        width >= AppBreakpoints.desktop;
     final settingsListDetail =
         tabletLayout && onSettings && ShellBand.of(width) == ShellBand.expanded;
     // Plans is list-detail in band B too (T5), on `/plans` and `/plans/:id`

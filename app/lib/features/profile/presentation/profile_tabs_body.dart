@@ -491,15 +491,12 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                     nested: true,
                     homeReferenceStyle: homeReferenceStyle,
                     fillViewport: page.fillViewport,
-                    // Phone: the Media tab is the design's 3-column grid.
+                    // Media tab: responsive square media grid (3 cols on phone,
+                    // 4 cols on tablet/desktop); falls back to post rows when
+                    // no image thumbnails exist yet.
                     entriesSliverBuilder: page.id == _mediaTabId
                         ? (context, entries, width) =>
-                              // No image to draw (no thumbnails yet): the
-                              // post rows stand in rather than a blank tab.
-                              width < AppBreakpoints.mobile &&
-                                  MediaQuery.sizeOf(context).width <
-                                      AppBreakpoints.mobile &&
-                                  profileMediaTiles(entries, max: 1).isNotEmpty
+                              profileMediaTiles(entries, max: 1).isNotEmpty
                               ? ProfileMediaGridSliver(
                                   entries: entries,
                                   onOpen: (tile) => context.push(

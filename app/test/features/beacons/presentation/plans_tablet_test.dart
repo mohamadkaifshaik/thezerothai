@@ -64,12 +64,12 @@ void main() {
           final tablet =
               mode.startsWith('ui_shell') &&
               width >= AppBreakpoints.mobile &&
-              width < AppBreakpoints.tablet;
+              width < AppBreakpoints.desktop;
           final bandB = tablet && width >= AppBreakpoints.expanded;
           final yours =
               tablet ||
               (flags.contains(kFeatureUiShell) &&
-                  width >= AppBreakpoints.tablet);
+                  width >= AppBreakpoints.desktop);
 
           expect(findPlansPane(), bandB ? findsOneWidget : findsNothing);
           expect(

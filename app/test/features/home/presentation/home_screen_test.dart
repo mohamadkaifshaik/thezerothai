@@ -8,7 +8,6 @@ import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_composer_entry.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/push_messaging.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -956,7 +955,7 @@ void main() {
     testWidgets('posts flag off: placeholder only, no tabs', (tester) async {
       await open(tester, features: const {});
 
-      expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
+      expect(find.text("What's your plan?"), findsNothing);
       expect(find.byType(AppTabBar), findsNothing);
       expect(find.text('Your timeline is coming soon.'), findsOneWidget);
     });
@@ -972,8 +971,7 @@ void main() {
         stubRefresh(snapshotOf([2, 1]));
         await open(tester);
 
-        expect(find.text(HomeComposerEntry.promptLabel), findsNothing);
-        expect(find.byType(HomeComposerEntry), findsNothing);
+        expect(find.text("What's your plan?"), findsNothing);
         expect(find.text('Following'), findsOneWidget);
         expect(find.text('post 2'), findsOneWidget);
         expect(tester.takeException(), isNull);

@@ -16,7 +16,6 @@ import 'package:dzeroth/features/engagement/domain/engagement_feature_flag.dart'
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/post_engagement_bar.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_composer_entry.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -235,7 +234,10 @@ class ComposerTabletRig {
               builder: (context, state) => Scaffold(
                 body: ListView(
                   children: [
-                    const HomeComposerEntry(),
+                    TextButton(
+                      onPressed: () => context.push(AppRouter.composePath),
+                      child: const Text('Write a post'),
+                    ),
                     const Text('home body'),
                     PostEngagementBar(view: parent),
                   ],

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../timeline/data/timeline_store.dart';
 import 'profile_media_strip.dart';
 
@@ -23,11 +24,18 @@ class ProfileMediaGridSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = profileMediaTiles(entries, max: 1 << 30);
+    final columns = ResponsiveGrid.mediaColumns(
+      MediaQuery.sizeOf(context).width,
+      mobile: AppProfilePhone.mediaColumns,
+      tabletMedium: 4,
+      tabletExpanded: 4,
+      desktop: 4,
+    );
     return SliverPadding(
       padding: const EdgeInsets.all(AppProfilePhone.mediaGap),
       sliver: SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: AppProfilePhone.mediaColumns,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
           mainAxisSpacing: AppProfilePhone.mediaGap,
           crossAxisSpacing: AppProfilePhone.mediaGap,
         ),

@@ -148,7 +148,7 @@ void main() {
       final tablet = modeFlags.contains(kFeatureUiShell);
       for (final width in widths) {
         final tabletBand =
-            width >= AppBreakpoints.mobile && width < AppBreakpoints.tablet;
+            width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
         testWidgets('$mode at ${width.toInt()} dp: no pane', (tester) async {
           final rig = ContextPaneRig();
           await rig.pump(
@@ -171,7 +171,7 @@ void main() {
           } else if (!(tablet && tabletBand)) {
             expect(find.byType(NavigationRail), findsOneWidget);
             expect(find.byType(AppNavRail), findsNothing);
-            if (width < AppBreakpoints.tablet) {
+            if (width < AppBreakpoints.desktop) {
               // No side column below 1200, and nothing fetched for one.
               expect(find.byType(AppSideColumn), findsNothing);
               expect(rig.trendCalls, 0);

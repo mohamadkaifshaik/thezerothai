@@ -21,7 +21,7 @@ class UnreadableUnsentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,

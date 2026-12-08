@@ -42,7 +42,7 @@ void main() {
         // Desktop with the new shell: the side column carries the Media grid
         // (the desktop Profile mock), lent by the page. Tablet has no pane.
         final sideMedia =
-            flags.contains(kFeatureUiShell) && w >= AppBreakpoints.tablet;
+            flags.contains(kFeatureUiShell) && w >= AppBreakpoints.desktop;
         testWidgets(
           '$mode at $w: tabs in the page, no pane, '
           '${sideMedia ? 'Media strip in the side column' : 'no Media strip'}',
@@ -67,7 +67,7 @@ void main() {
             expect(rig.count('profile:'), 1);
             expect(
               find.byType(AppSideColumn),
-              w >= AppBreakpoints.tablet ? findsOneWidget : findsNothing,
+              w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
             );
           },
         );
@@ -126,7 +126,7 @@ void main() {
         // Desktop's side column carries the Media grid; tablet has no pane.
         expect(
           find.byType(ProfileMediaStrip),
-          w >= AppBreakpoints.tablet ? findsOneWidget : findsNothing,
+          w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
           reason: '$w',
         );
       }
