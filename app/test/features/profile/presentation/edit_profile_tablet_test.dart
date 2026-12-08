@@ -24,7 +24,7 @@ const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 bool _tabletFlags(Set<String> flags) => flags.contains(kFeatureUiShell);
 
 bool _bandB(double w) =>
-    w >= AppBreakpoints.expanded && w < AppBreakpoints.tablet;
+    w >= AppBreakpoints.expanded && w < AppBreakpoints.desktop;
 
 /// The header's "How others see you" action.
 Finder _previewAction() => find.descendant(

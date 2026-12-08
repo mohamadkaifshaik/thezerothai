@@ -554,7 +554,6 @@ void main() {
     }
 
     for (final flags in [
-      {kFeatureUiShell},
       {kFeatureUiTablet},
       <String>{},
     ]) {
@@ -657,11 +656,11 @@ void main() {
       expect(snack.width, closeTo(AppSize.dialogMax, 0.5));
     });
 
-    // 1200 dp with both flags is the desktop layout (D1,
-    // `desktop_modals_test.dart`); with `ui_tablet` off it is unchanged.
+    // 1200 dp with ui_shell is the desktop layout (D1,
+    // `desktop_modals_test.dart`); with `ui_shell` off it is unchanged.
     for (final (width, flags) in [
       (599.0, kTabletFlags),
-      (1200.0, {kFeatureUiShell}),
+      (1200.0, <String>{}),
     ]) {
       testWidgets('${width.toInt()} dp with $flags: unchanged (window-wide, '
           '15 dp margins)', (tester) async {

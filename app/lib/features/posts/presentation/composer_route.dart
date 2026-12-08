@@ -60,7 +60,7 @@ ComposerPresentation composerPresentationFor({
   if (reply && width >= kLegacyReplyDialogFrom) {
     return ComposerPresentation.legacyDialog;
   }
-  if (!reply && hasPageBelow && width >= AppBreakpoints.tablet) {
+  if (!reply && hasPageBelow && width >= AppBreakpoints.desktop) {
     return ComposerPresentation.desktopDialog;
   }
   return ComposerPresentation.fullScreen;
@@ -239,7 +239,7 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
       case ComposerPresentation.fullScreen:
         return editor;
       case ComposerPresentation.legacyDialog
-          when MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet:
+          when MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop:
         return _DesktopComposerDialog(editor: editor);
       case ComposerPresentation.legacyDialog:
         return LayoutBuilder(

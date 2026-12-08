@@ -41,7 +41,7 @@ class MessagingUpdateRequired extends StatelessWidget {
     final kind = this.kind ?? messagingUpdateKindFor();
     final width = MediaQuery.sizeOf(context).width;
     final phone = width < AppBreakpoints.mobile;
-    final desktop = width >= AppBreakpoints.tablet;
+    final desktop = width >= AppBreakpoints.desktop;
     final body = messagingUpdateBody(kind);
     final label = messagingUpdateActionLabel(kind);
     final VoidCallback? action = switch (kind) {

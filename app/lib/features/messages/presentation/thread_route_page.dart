@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/router/main_shell.dart';
 import '../../../core/widgets/shell_geometry.dart';
+import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../auth/presentation/widgets/auth_gate.dart';
 import 'bloc/conversations_session.dart';
@@ -23,15 +22,11 @@ bool messagesSplitPageAt(BuildContext context, {bool listen = true}) {
   final width = MediaQuery.sizeOf(context).width;
   final band = ShellBand.of(width);
   if (band != ShellBand.expanded && band != ShellBand.desktop) return false;
+  if (!tabletFlagsOn(context, listen: listen)) return false;
   try {
-    final flags = listen
-        ? isFeatureEnabled(context, kFeatureUiShell) &&
-              isFeatureEnabled(context, kFeatureUiTablet)
-        : featureEnabledSnapshot(context, kFeatureUiShell) &&
-              featureEnabledSnapshot(context, kFeatureUiTablet);
-    return flags && context.read<ConversationsSession?>() != null;
+    return context.read<ConversationsSession?>() != null;
   } on ProviderNotFoundException {
-    // No flags in scope (a widget test without onboarding): no tablet.
+    // No session in scope (a widget test without messaging): no split.
     return false;
   }
 }

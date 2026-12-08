@@ -24,7 +24,7 @@ enum ShellBand {
   static ShellBand of(double width) {
     if (width < AppBreakpoints.mobile) return ShellBand.phone;
     if (width < AppBreakpoints.expanded) return ShellBand.medium;
-    if (width < AppBreakpoints.tablet) return ShellBand.expanded;
+    if (width < AppBreakpoints.desktop) return ShellBand.expanded;
     return ShellBand.desktop;
   }
 

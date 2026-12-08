@@ -141,4 +141,4 @@ class _ShellSideColumnViewState extends State<ShellSideColumnView> {
 /// pumped on its own, which keeps them inline.
 bool shellSideColumnBeside(BuildContext context) =>
     ContextPaneSlots.sideColumnOf(context) != null &&
-    MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;

@@ -301,7 +301,11 @@ class ProfileMediaThumb extends StatelessWidget {
               Positioned.fill(
                 child: Material(
                   type: MaterialType.transparency,
-                  child: InkWell(onTap: onOpen),
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    hoverColor: Theme.of(context).hoverColor,
+                    onTap: onOpen,
+                  ),
                 ),
               ),
             ],

@@ -126,17 +126,17 @@ void main() {
     test('sheet by default, menu from the chosen width with an anchor', () {
       expect(appSheetPresentationFor(1600), AppSheetPresentation.sheet);
       expect(
-        appSheetPresentationFor(1199, menuFromWidth: AppBreakpoints.tablet),
+        appSheetPresentationFor(1199, menuFromWidth: AppBreakpoints.desktop),
         AppSheetPresentation.sheet,
       );
       expect(
-        appSheetPresentationFor(1200, menuFromWidth: AppBreakpoints.tablet),
+        appSheetPresentationFor(1200, menuFromWidth: AppBreakpoints.desktop),
         AppSheetPresentation.menu,
       );
       expect(
         appSheetPresentationFor(
           1440,
-          menuFromWidth: AppBreakpoints.tablet,
+          menuFromWidth: AppBreakpoints.desktop,
           hasAnchor: false,
         ),
         AppSheetPresentation.sheet,
@@ -428,7 +428,7 @@ void main() {
       await _pump(
         tester,
         size: const Size(600, 800),
-        menuFromWidth: AppBreakpoints.tablet,
+        menuFromWidth: AppBreakpoints.desktop,
       );
       await _open(tester);
       expect(find.byType(AppSheetHandle), findsOneWidget);

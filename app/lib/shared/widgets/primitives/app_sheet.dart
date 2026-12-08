@@ -20,7 +20,7 @@ enum AppSheetPresentation {
 /// Which presentation to use for a window [width].
 ///
 /// A caller opts in to the menu by passing the [menuFromWidth] it wants (for
-/// example [AppBreakpoints.tablet]) and an anchor. The default
+/// example [AppBreakpoints.desktop]) and an anchor. The default
 /// ([double.infinity]) never switches, so existing call sites keep their
 /// sheet. Without an anchor the sheet is always used: a menu needs a place to
 /// hang from.

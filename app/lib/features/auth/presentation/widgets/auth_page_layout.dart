@@ -77,7 +77,7 @@ enum AuthLook {
 
   static AuthLook of(double width) => width < AppBreakpoints.mobile
       ? phone
-      : width < AppBreakpoints.tablet
+      : width < AppBreakpoints.desktop
       ? tablet
       : desktop;
 }

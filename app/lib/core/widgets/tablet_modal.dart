@@ -1,12 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show ProviderNotFoundException;
 
-import '../feature_flags/feature_flags.dart';
-import '../feature_flags/ui_shell_feature_flag.dart';
 import '../theme/app_theme.dart';
 import 'shell_geometry.dart';
+import 'tablet_layout.dart';
 
 /// Which panes the desktop shell (`ResponsiveScaffold` at >= 1200 dp) shows
 /// around its feed column, for [ShellGeometry.desktopColumnFor]: the
@@ -145,18 +143,9 @@ class TabletModalHost {
     final modal = context
         .getInheritedWidgetOfExactType<_TabletModalHostScope>();
     if (modal != null) return modal.host;
-    return _tabletFlagsOn(context)
+    return tabletFlagsOn(context, listen: false)
         ? const TabletModalHost(overShell: false)
         : null;
-  }
-
-  static bool _tabletFlagsOn(BuildContext context) {
-    try {
-      return featureEnabledSnapshot(context, kFeatureUiShell) &&
-          featureEnabledSnapshot(context, kFeatureUiTablet);
-    } on ProviderNotFoundException {
-      return false;
-    }
   }
 
   /// The content area in window coordinates, for the window of
@@ -365,9 +354,7 @@ class TabletRouteSnackBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final tablet =
-        ShellBand.of(width) != ShellBand.phone &&
-        isFeatureEnabled(context, kFeatureUiShell) &&
-        isFeatureEnabled(context, kFeatureUiTablet);
+        ShellBand.of(width) != ShellBand.phone && tabletFlagsOn(context);
     return Theme(
       data: tablet
           ? TabletSnackBarTheme.themeFor(

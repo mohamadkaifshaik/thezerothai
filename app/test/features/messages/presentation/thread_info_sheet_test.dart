@@ -196,11 +196,6 @@ void main() {
       (1440.0, _tablet, 'desktop'),
       (
         834.0,
-        const {'messaging', 'graph', 'reports', kFeatureUiShell},
-        'ui_shell only',
-      ),
-      (
-        834.0,
         const {'messaging', 'graph', 'reports', kFeatureUiTablet},
         'ui_tablet only',
       ),

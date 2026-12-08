@@ -78,7 +78,7 @@ void main() {
           // Desktop keeps its side column (R-1).
           expect(
             find.byType(AppSideColumn),
-            w >= AppBreakpoints.tablet ? findsOneWidget : findsNothing,
+            w >= AppBreakpoints.desktop ? findsOneWidget : findsNothing,
           );
         });
       }
@@ -479,7 +479,7 @@ void main() {
       for (final w in _widths) {
         // The desktop mock's side box is the shell's side column's; no other
         // width has it.
-        final desktop = w >= AppBreakpoints.tablet;
+        final desktop = w >= AppBreakpoints.desktop;
         testWidgets('$mode at $w: About this log '
             '${desktop ? 'in the side column' : 'not shown'}', (tester) async {
           final rig = CommunitiesTabletRig();
@@ -548,7 +548,7 @@ void main() {
       for (final w in _widths) {
         final wide = w >= AppBreakpoints.mobile;
         // The desktop shows the preview in the side column instead.
-        final desktop = w >= AppBreakpoints.tablet;
+        final desktop = w >= AppBreakpoints.desktop;
         testWidgets('$mode at $w: preview '
             '${desktop
                 ? 'in the side column'

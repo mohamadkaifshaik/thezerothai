@@ -47,7 +47,7 @@ class HappeningNearbyCard extends StatefulWidget {
 
 class _HappeningNearbyCardState extends State<HappeningNearbyCard> {
   bool _allowed(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet &&
+      MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop &&
       kHappeningNearbyFlags.every((f) => isFeatureEnabled(context, f));
 
   @override

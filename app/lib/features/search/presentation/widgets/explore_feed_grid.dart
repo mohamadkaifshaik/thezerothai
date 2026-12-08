@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/explore_retap_signal.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../bloc/explore_feed_cubit.dart';
 import '../bloc/explore_feed_state.dart';
@@ -189,6 +190,13 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
           for (final (i, entry) in entries.indexed)
             _tileKey(entry.tile.postId): i,
         };
+        final columns = ResponsiveGrid.mediaColumns(
+          MediaQuery.sizeOf(context).width,
+          mobile: kExploreGridColumns,
+          tabletMedium: AppExplorePeopleLayout.mediaTabletColumns,
+          tabletExpanded: AppExplorePeopleLayout.mediaTabletColumns,
+          desktop: 4,
+        );
         return SliverMainAxisGroup(
           slivers: [
             if (state.notice != null)
@@ -199,8 +207,8 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
                 ),
               ),
             SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: kExploreGridColumns,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
                 mainAxisSpacing: kExploreGridGap,
                 crossAxisSpacing: kExploreGridGap,
                 childAspectRatio: 3 / 4,

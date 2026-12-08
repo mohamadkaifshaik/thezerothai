@@ -68,7 +68,7 @@ bool followRequestsCardAllowed(BuildContext context) {
 /// Never outside a shell ([ContextPaneSlots] marks one): nothing would draw it.
 bool followRequestsCardBeside(BuildContext context) =>
     ContextPaneSlots.maybeOf(context) != null &&
-    MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet &&
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop &&
     followRequestsCardAllowed(context);
 
 /// The card while its requests load: the same title, count, skeleton rows

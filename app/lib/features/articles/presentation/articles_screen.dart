@@ -89,7 +89,7 @@ part 'articles_publish_dialog.dart';
 /// tablet plan section 4.1, Article row), from 1200dp everywhere else
 /// (today's rule; desktop unchanged, ruling R-1).
 bool articleLibraryShownAt(double width, {required bool tablet}) =>
-    width >= (tablet ? AppBreakpoints.expanded : AppBreakpoints.tablet);
+    width >= (tablet ? AppBreakpoints.expanded : AppBreakpoints.desktop);
 
 /// The library's width beside the page: the list pane of band B on the
 /// tablet layout (`clamp(0.4 * W, 320, 400)`: the editor has no rail, so its

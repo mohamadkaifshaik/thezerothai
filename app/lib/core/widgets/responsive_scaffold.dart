@@ -197,7 +197,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         if (width < AppBreakpoints.mobile) return _narrow(context);
-        final isDesktop = width >= AppBreakpoints.tablet;
+        final isDesktop = width >= AppBreakpoints.desktop;
         if (!isDesktop && widget.layout == ShellLayout.tablet) {
           return _tablet(context, constraints.biggest);
         }

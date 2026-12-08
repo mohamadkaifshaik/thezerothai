@@ -131,9 +131,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('$width dp without ui_tablet and no override: the bottom '
+    testWidgets('$width dp without ui_shell and no override: the bottom '
         'sheet', (tester) async {
-      await open(tester, width, flags: const {kFeatureE2eeDm, 'ui_shell'});
+      await open(tester, width, flags: const {kFeatureE2eeDm});
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

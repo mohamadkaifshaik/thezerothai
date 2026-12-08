@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_composer_entry.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/presentation/composer_route.dart';
 import 'package:material_ui/material_ui.dart';
@@ -851,7 +850,7 @@ void main() {
       ) async {
         final rig = ComposerTabletRig();
         await rig.pump(tester, width: width, height: 900);
-        await tester.tap(find.text(HomeComposerEntry.promptLabel));
+        await tester.tap(find.text('Write a post'));
         await tester.pumpAndSettle();
         expect(rig.uri.path, AppRouter.composePath);
         expect(

@@ -240,6 +240,16 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Free the preloaded next-clip decoder as soon as the viewer route is
+    // covered or begins popping back to the feed.
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) {
+      _dropWarm();
+    }
+  }
+
+  @override
   void dispose() {
     _disposed = true;
     _player?.removeListener(_tick);

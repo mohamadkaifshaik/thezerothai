@@ -248,7 +248,7 @@ bool _showsYourPlans(BuildContext context) =>
               kFeatureUiShell,
             ) ??
             false) &&
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet);
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop);
 
 /// The Plans list: the header (My plans, New plan), the audience chips and
 /// the rows, over [session]'s hoisted list. Two placements: the `/plans`

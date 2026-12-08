@@ -220,7 +220,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final size = tester.getSize(find.byType(DecoratedBox).first);
-      if (width >= AppBreakpoints.tablet) {
+      if (width >= AppBreakpoints.desktop) {
         expect(size.width, AppMessagesLayout.ownDeviceAlertMaxWidth);
       } else {
         expect(size.width, width - 2 * AppSpacing.md);
@@ -251,7 +251,7 @@ void main() {
         size: Size(width, 800),
       );
       final size = tester.getSize(find.byType(DecoratedBox).first);
-      if (width >= AppBreakpoints.tablet) {
+      if (width >= AppBreakpoints.desktop) {
         expect(size.width, AppMessagesLayout.ownDeviceAlertMaxWidth);
         expect(tester.getCenter(find.byType(DecoratedBox).first).dx, width / 2);
       } else {
