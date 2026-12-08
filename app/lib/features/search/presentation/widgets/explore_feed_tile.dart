@@ -101,6 +101,9 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
   bool get canPreload => _player == null && canAutoplay;
 
   @override
+  bool get hasAutoplayController => _player != null;
+
+  @override
   void preload() {
     if (canPreload) _load();
   }
@@ -110,25 +113,60 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     _active = on;
     final player = _player;
     if (!on) {
-      if (player != null && player.value.isPlaying) player.pause();
+      if (player != null &&
+          (player.value.isPlaying || player.value.isInitialized)) {
+        unawaited(player.pause());
+      }
       return;
     }
     if (player == null) {
       if (canAutoplay) _load();
+    } else if (player.value.hasError) {
+      _dropPlayer(player, markFailed: false);
+      if (canAutoplay) _load();
     } else if (player.value.isInitialized && !player.value.isPlaying) {
-      player.setVolume(0);
-      player.play();
+      unawaited(player.setVolume(0));
+      unawaited(player.play());
     }
   }
 
   @override
   void release() {
     _reloadPending = false;
+    _failed = false;
+    _active = false;
     final player = _player;
     if (player == null) return;
-    _active = false;
+    player.removeListener(_onPlayerChanged);
     setState(() => _player = null);
-    player.dispose();
+    unawaited(player.dispose());
+  }
+
+  void _onPlayerChanged() {
+    final player = _player;
+    if (!mounted || player == null) return;
+    if (!player.value.hasError) return;
+    _dropPlayer(player, markFailed: true, deferDispose: true);
+  }
+
+  void _dropPlayer(
+    VideoPlayerController player, {
+    required bool markFailed,
+    bool deferDispose = false,
+  }) {
+    player.removeListener(_onPlayerChanged);
+    if (_player == player) {
+      setState(() {
+        _player = null;
+        if (markFailed) _failed = true;
+      });
+      if (markFailed) autoplayChanged();
+    }
+    if (deferDispose) {
+      unawaited(Future.microtask(player.dispose));
+    } else {
+      unawaited(player.dispose());
+    }
   }
 
   /// Loads the clip muted and looped, and plays it if autoplay still wants
@@ -137,6 +175,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     final coordinator = autoplay;
     if (coordinator == null) return;
     final player = coordinator.controllerFor(_url);
+    player.addListener(_onPlayerChanged);
     setState(() => _player = player);
     try {
       await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
@@ -147,8 +186,13 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
       // button, so the feed's sound choice does not apply here.
       await player.setVolume(0);
       if (!mounted || player != _player) return;
-      if (_active) await player.play();
+      if (_active) {
+        await player.play();
+        if (!mounted || player != _player) return;
+        if (!_active) await player.pause();
+      }
     } catch (_) {
+      player.removeListener(_onPlayerChanged);
       if (!mounted || player != _player) return;
       setState(() {
         _failed = true;
@@ -180,6 +224,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     final player = _player;
     _player = null;
     _failed = false;
+    player?.removeListener(_onPlayerChanged);
     player?.dispose();
     // A tile that plays or loads ahead keeps its place with the new clip,
     // so it never holds a slot showing its still; one that may no longer
@@ -199,6 +244,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
 
   @override
   void dispose() {
+    _player?.removeListener(_onPlayerChanged);
     _player?.dispose();
     _player = null;
     super.dispose();

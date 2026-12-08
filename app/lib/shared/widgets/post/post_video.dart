@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -174,6 +176,9 @@ class _PostVideoState extends State<PostVideo>
       !widget.communityReferenceStyle;
 
   @override
+  bool get hasAutoplayController => _autoStarted && _player != null;
+
+  @override
   void preload() {
     if (!canPreload) return;
     _start(auto: true, ahead: true);
@@ -184,31 +189,69 @@ class _PostVideoState extends State<PostVideo>
     _autoActive = on;
     final player = _player;
     if (!on) {
-      if (player != null && player.value.isPlaying) player.pause();
+      if (player != null &&
+          (player.value.isPlaying || player.value.isInitialized)) {
+        unawaited(player.pause());
+      }
       return;
     }
     if (_loadedAhead) setState(() => _loadedAhead = false);
     if (player == null) {
       _start(auto: true);
+    } else if (player.value.hasError) {
+      _dropAutoPlayer(player, markFailed: false);
+      _start(auto: true);
     } else if (player.value.isInitialized && !player.value.isPlaying) {
       if (_autoStarted && !widget.communityReferenceStyle) {
-        player.setVolume(_autoMuted ? 0 : 1);
+        unawaited(player.setVolume(_autoMuted ? 0 : 1));
       }
-      player.play();
+      unawaited(player.play());
     }
   }
 
   @override
   void release() {
     _userPaused = false;
+    _autoFailed = false;
+    _autoActive = false;
     final player = _player;
-    if (!_autoStarted || player == null || player.value.isPlaying) return;
+    if (!_autoStarted || player == null) return;
+    player.removeListener(_onAutoPlayerChanged);
     setState(() {
       _player = null;
       _autoStarted = false;
       _loadedAhead = false;
     });
-    player.dispose();
+    unawaited(player.dispose());
+  }
+
+  void _onAutoPlayerChanged() {
+    final player = _player;
+    if (!mounted || !_autoStarted || player == null) return;
+    if (!player.value.hasError) return;
+    _dropAutoPlayer(player, markFailed: true, deferDispose: true);
+  }
+
+  void _dropAutoPlayer(
+    VideoPlayerController player, {
+    required bool markFailed,
+    bool deferDispose = false,
+  }) {
+    player.removeListener(_onAutoPlayerChanged);
+    if (_player == player) {
+      setState(() {
+        _player = null;
+        _autoStarted = false;
+        _loadedAhead = false;
+        if (markFailed) _autoFailed = true;
+      });
+      if (markFailed) autoplayChanged();
+    }
+    if (deferDispose) {
+      unawaited(Future.microtask(player.dispose));
+    } else {
+      unawaited(player.dispose());
+    }
   }
 
   bool get _autoMuted => autoplay?.muted.value ?? true;
@@ -266,6 +309,7 @@ class _PostVideoState extends State<PostVideo>
       _userPaused = false;
       _resumeOnReturn = false;
       if (published != null) oldWidget.onViewerPlayer?.call(published, false);
+      previous?.removeListener(_onAutoPlayerChanged);
       previous?.dispose();
       if ((_revealed || VideoLabel.warnings(widget.labels).isEmpty) &&
           (widget.startOnOpen || widget.previewController != null)) {
@@ -288,6 +332,7 @@ class _PostVideoState extends State<PostVideo>
         (auto && coordinator != null
             ? coordinator.controllerFor(widget.url)
             : VideoPlayerController.networkUrl(Uri.parse(widget.url)));
+    if (auto) player.addListener(_onAutoPlayerChanged);
     setState(() {
       _player = player;
       _failed = false;
@@ -325,8 +370,13 @@ class _PostVideoState extends State<PostVideo>
       if (!mounted || player != _player) return;
       if (!auto) _publish(player);
       if (auto) {
-        // Autoplay may have moved on while the clip loaded.
-        if (_autoActive) await player.play();
+        // Autoplay may have moved on while the clip loaded or while play()
+        // was in flight on the platform channel.
+        if (_autoActive) {
+          await player.play();
+          if (!mounted || player != _player) return;
+          if (!_autoActive) await player.pause();
+        }
       } else if (_routeVisible &&
           (!widget.communityReferenceStyle || _visibleInFeed())) {
         await player.play();
@@ -334,6 +384,7 @@ class _PostVideoState extends State<PostVideo>
         _resumeOnReturn = !widget.communityReferenceStyle;
       }
     } catch (_) {
+      player.removeListener(_onAutoPlayerChanged);
       if (!mounted || player != _player) return;
       setState(() {
         if (auto) {
@@ -368,6 +419,7 @@ class _PostVideoState extends State<PostVideo>
     _dock?.removeListener(_letGoIfDocked);
     final published = _published;
     if (published != null) widget.onViewerPlayer?.call(published, false);
+    _player?.removeListener(_onAutoPlayerChanged);
     _player?.dispose();
     super.dispose();
   }

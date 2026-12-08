@@ -30,6 +30,11 @@ const kGridAutoplayGroup = 1;
 /// How many grid clips play at once.
 const kGridAutoplayMaxPlaying = 2;
 
+/// Maximum active autoplay controllers kept in a single feed group (1 playing
+/// + at most 1 preloaded/paused) so off-screen or partially visible clips
+/// cannot exhaust Android hardware MediaCodec decoders.
+const kFeedAutoplayMaxControllers = 2;
+
 /// How far (dp) around a grid tile another tile counts as its neighbour:
 /// tiles side by side, one above the other or touching at a corner.
 const double kGridAutoplayNeighbourReach = 8;
@@ -101,6 +106,7 @@ class FeedAutoplay {
   final ValueNotifier<bool> muted = ValueNotifier(true);
 
   final _tiles = <AutoplayTile, List<ScrollableState>>{};
+  final _attachedPositions = <AutoplayTile, List<ScrollPosition>>{};
   final _gifs = <AutoplayTile>{};
 
   /// The videos playing, per group, in the order they started.
@@ -125,8 +131,44 @@ class FeedAutoplay {
     schedule();
   }
 
+  /// The app is backgrounded: pause and release all feed players so hardware
+  /// decoders are freed and resume cleanly when foregrounded.
+  bool get backgrounded => _backgrounded;
+  bool _backgrounded = false;
+  set backgrounded(bool value) {
+    if (value == _backgrounded) return;
+    _backgrounded = value;
+    if (value) {
+      // No frames are scheduled once the app is paused, so stop and release
+      // decoders immediately instead of waiting for a post-frame callback.
+      _releaseAllForBackground();
+    } else {
+      schedule();
+    }
+  }
+
+  void _releaseAllForBackground() {
+    _recheck?.cancel();
+    _recheck = null;
+    for (final playing in _playing.values) {
+      for (final tile in playing.toList()) {
+        tile.setAutoplay(false);
+      }
+      playing.clear();
+    }
+    _ahead.clear();
+    for (final tile in _gifs.toList()) {
+      tile.setAutoplay(false);
+    }
+    _gifs.clear();
+    for (final tile in _tiles.keys.toList()) {
+      tile.release();
+    }
+  }
+
   void register(AutoplayTile tile) {
     _tiles[tile] = const [];
+    _attachedPositions[tile] = const [];
     refresh(tile);
   }
 
@@ -135,14 +177,20 @@ class FeedAutoplay {
     if (!_tiles.containsKey(tile)) return;
     _detach(tile);
     final scrollables = <ScrollableState>[];
-    var scrollable = Scrollable.maybeOf(tile.context);
-    while (scrollable != null) {
-      scrollables.add(scrollable);
-      scrollable.position.addListener(schedule);
-      scrollable.position.isScrollingNotifier.addListener(schedule);
-      scrollable = Scrollable.maybeOf(scrollable.context);
+    final positions = <ScrollPosition>[];
+    if (tile.mounted) {
+      var scrollable = Scrollable.maybeOf(tile.context);
+      while (scrollable != null) {
+        scrollables.add(scrollable);
+        final position = scrollable.position;
+        positions.add(position);
+        position.addListener(schedule);
+        position.isScrollingNotifier.addListener(schedule);
+        scrollable = Scrollable.maybeOf(scrollable.context);
+      }
     }
     _tiles[tile] = scrollables;
+    _attachedPositions[tile] = positions;
     schedule();
   }
 
@@ -158,9 +206,46 @@ class FeedAutoplay {
   }
 
   void _detach(AutoplayTile tile) {
-    for (final scrollable in _tiles[tile] ?? const <ScrollableState>[]) {
-      scrollable.position.removeListener(schedule);
-      scrollable.position.isScrollingNotifier.removeListener(schedule);
+    for (final position
+        in _attachedPositions.remove(tile) ?? const <ScrollPosition>[]) {
+      position.removeListener(schedule);
+      position.isScrollingNotifier.removeListener(schedule);
+    }
+  }
+
+  /// Re-attaches scroll listeners if any ancestor [ScrollableState] replaced
+  /// its [ScrollPosition] (e.g. `HomeTabsView` swapping
+  /// `PrimaryScrollController` across `NestedScrollView` tabs).
+  void _syncPositions() {
+    for (final tile in _tiles.keys.toList()) {
+      if (!tile.mounted) continue;
+      final scrollables = _tiles[tile] ?? const <ScrollableState>[];
+      final attached = _attachedPositions[tile];
+      var changed = attached == null || attached.length != scrollables.length;
+      if (!changed) {
+        for (var i = 0; i < scrollables.length; i++) {
+          if (!scrollables[i].mounted ||
+              !identical(scrollables[i].position, attached[i])) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (!changed) continue;
+      _detach(tile);
+      final nextScrollables = <ScrollableState>[];
+      final nextPositions = <ScrollPosition>[];
+      var scrollable = Scrollable.maybeOf(tile.context);
+      while (scrollable != null) {
+        nextScrollables.add(scrollable);
+        final position = scrollable.position;
+        nextPositions.add(position);
+        position.addListener(schedule);
+        position.isScrollingNotifier.addListener(schedule);
+        scrollable = Scrollable.maybeOf(scrollable.context);
+      }
+      _tiles[tile] = nextScrollables;
+      _attachedPositions[tile] = nextPositions;
     }
   }
 
@@ -176,9 +261,10 @@ class FeedAutoplay {
   void _evaluate() {
     _queued = false;
     if (_disposed) return;
+    _syncPositions();
     final shown = <AutoplayTile, double>{};
     for (final MapEntry(key: tile, value: scrollables) in _tiles.entries) {
-      shown[tile] = tile.mounted && tile.onStage
+      shown[tile] = !_backgrounded && tile.mounted && tile.onStage
           ? _visibleFraction(tile.context, scrollables)
           : 0;
     }
@@ -186,27 +272,45 @@ class FeedAutoplay {
     // How far below the visible area each tile off screen sits, for those
     // within a screen of it.
     final below = <AutoplayTile, double>{};
-    for (final MapEntry(key: tile, value: scrollables) in _tiles.entries) {
-      if ((shown[tile] ?? 0) > 0 || !tile.mounted || !tile.onStage) continue;
-      final distance = _distanceBelow(tile.context, scrollables);
-      if (distance != null) below[tile] = distance;
+    if (!_backgrounded) {
+      for (final MapEntry(key: tile, value: scrollables) in _tiles.entries) {
+        if ((shown[tile] ?? 0) > 0 || !tile.mounted || !tile.onStage) continue;
+        final distance = _distanceBelow(tile.context, scrollables);
+        if (distance != null) below[tile] = distance;
+      }
     }
     final look = _Look(
       shown: shown,
       below: below,
       fast: fast,
-      suspended: _suspended,
+      suspended: _suspended || _backgrounded,
     );
 
     final groups = {
       for (final tile in _tiles.keys)
         if (tile.autoplayKind == AutoplayKind.video) tile.autoplayGroup,
     };
+    // Phase 1: Stop clips that left the play threshold and drop out-of-reach
+    // preloads before releasing their decoders.
     for (final group in groups) {
       if (group == kGridAutoplayGroup) {
-        _evaluateGrid(look);
+        _stopGrid(look);
       } else {
-        _evaluateFeed(group, look);
+        _stopFeed(group, look);
+      }
+      _dropAhead(group, look);
+    }
+
+    // Phase 2: Release off-screen / non-kept controllers BEFORE starting or
+    // preloading new clips, so peak hardware decoder usage stays bounded.
+    _releaseUnused(look);
+
+    // Phase 3: Start eligible clips and preload the next one.
+    for (final group in groups) {
+      if (group == kGridAutoplayGroup) {
+        _startGrid(look);
+      } else {
+        _startFeed(group, look);
       }
     }
 
@@ -222,16 +326,57 @@ class FeedAutoplay {
       tile.setAutoplay(on);
     }
 
+    // Final sweep: enforce the strict per-group controller cap after new
+    // playing/ahead assignments are finalized.
+    _releaseUnused(look);
+  }
+
+  /// Releases tiles that are off-screen or exceed the group's controller cap.
+  void _releaseUnused(_Look look) {
     final kept = {
       for (final playing in _playing.values) ...playing,
       ..._ahead.values,
     };
+    // Off-screen tiles always release (also clearing any transient failure
+    // state). Grid tiles that neither play nor preload release if they hold a
+    // controller.
     for (final tile in _tiles.keys.toList()) {
       if (kept.contains(tile)) continue;
-      // A grid clip that neither plays nor loads ahead lets its player go
-      // even while it shows: the grid keeps few decoders.
-      if ((shown[tile] ?? 0) == 0 || _inGroup(tile, kGridAutoplayGroup)) {
+      final offScreen = (look.shown[tile] ?? 0) == 0;
+      if (offScreen ||
+          (_inGroup(tile, kGridAutoplayGroup) && tile.hasAutoplayController)) {
         tile.release();
+      }
+    }
+    // Feed groups: cap total active controllers to kFeedAutoplayMaxControllers
+    // (e.g. 1 playing + 1 ahead/paused). Evict excess paused partially-visible
+    // tiles (least visible first) so hardware decoders never accumulate.
+    final feedGroups = {
+      for (final tile in _tiles.keys)
+        if (tile.autoplayKind == AutoplayKind.video &&
+            tile.autoplayGroup != kGridAutoplayGroup)
+          tile.autoplayGroup,
+    };
+    for (final group in feedGroups) {
+      final keptCount =
+          (_playing[group]?.length ?? 0) + (_ahead[group] != null ? 1 : 0);
+      final spareSlots = (kFeedAutoplayMaxControllers - keptCount).clamp(
+        0,
+        kFeedAutoplayMaxControllers,
+      );
+      final extras = [
+        for (final tile in _tiles.keys)
+          if (_inGroup(tile, group) &&
+              !kept.contains(tile) &&
+              tile.hasAutoplayController)
+            tile,
+      ];
+      if (extras.length <= spareSlots) continue;
+      extras.sort(
+        (a, b) => (look.shown[b] ?? 0).compareTo(look.shown[a] ?? 0),
+      );
+      for (var i = spareSlots; i < extras.length; i++) {
+        extras[i].release();
       }
     }
   }
@@ -244,16 +389,26 @@ class FeedAutoplay {
   static bool _inGroup(AutoplayTile tile, int group) =>
       tile.autoplayKind == AutoplayKind.video && tile.autoplayGroup == group;
 
-  /// A feed group: the clip most on screen plays, one at a time, until under
-  /// half of it shows; the next loads ahead.
-  void _evaluateFeed(int group, _Look look) {
+  /// Stops the feed group's current clip if under half of it shows.
+  void _stopFeed(int group, _Look look) {
     final playing = _playing.putIfAbsent(group, () => []);
     final current = playing.firstOrNull;
     if (current != null && look.playable(current) < kAutoplayVisibleFraction) {
       playing.remove(current);
       current.setAutoplay(false);
     }
-    if (playing.isEmpty && !look.fast) {
+  }
+
+  /// A feed group: the clip most on screen plays, one at a time, until under
+  /// half of it shows; the next loads ahead.
+  void _startFeed(int group, _Look look) {
+    final playing = _playing.putIfAbsent(group, () => []);
+    final current = playing.firstOrNull;
+    if (current != null) {
+      // Idempotent if already playing; recovers if playback was unexpectedly
+      // paused or its player was lost while still on screen.
+      current.setAutoplay(true);
+    } else if (!look.fast) {
       AutoplayTile? best;
       for (final tile in _tiles.keys) {
         if (!_inGroup(tile, group)) continue;
@@ -268,7 +423,6 @@ class FeedAutoplay {
     }
 
     // Load the next video before it arrives, moving or not.
-    _dropAhead(group, look);
     if (_ahead[group] != null) return;
     AutoplayTile? next;
     for (final tile in _tiles.keys) {
@@ -320,6 +474,34 @@ class FeedAutoplay {
     if (!playing.contains(ahead)) ahead.release();
   }
 
+  /// Stops grid clips that fell under half on screen or now touch an earlier
+  /// playing clip.
+  void _stopGrid(_Look look) {
+    const group = kGridAutoplayGroup;
+    final rects = <AutoplayTile, Rect?>{};
+    Rect? rectOf(AutoplayTile tile) => rects.containsKey(tile)
+        ? rects[tile]
+        : rects[tile] = tile.mounted ? _globalRect(tile.context) : null;
+    bool touch(AutoplayTile a, AutoplayTile b) {
+      final ra = rectOf(a);
+      final rb = rectOf(b);
+      if (ra == null || rb == null) return false;
+      return ra
+          .inflate(kGridAutoplayNeighbourReach)
+          .overlaps(rb.inflate(kGridAutoplayNeighbourReach));
+    }
+
+    final playing = _playing.putIfAbsent(group, () => []);
+    for (final tile in playing.toList()) {
+      final earlier = playing.sublist(0, playing.indexOf(tile));
+      if (look.playable(tile) < kAutoplayVisibleFraction ||
+          earlier.any((other) => touch(other, tile))) {
+        playing.remove(tile);
+        tile.setAutoplay(false);
+      }
+    }
+  }
+
   /// The Explore grid: up to [kGridAutoplayMaxPlaying] clips at least half
   /// on screen play at once, never two neighbours (side by side, one above
   /// the other or corner to corner). The first is the clip most on screen
@@ -329,7 +511,7 @@ class FeedAutoplay {
   /// autoplayKey], so the pick looks random but holds still. A clip keeps
   /// playing until under half of it shows; only then does its slot go to
   /// another. One more loads ahead, one not beside a playing clip if it can.
-  void _evaluateGrid(_Look look) {
+  void _startGrid(_Look look) {
     const group = kGridAutoplayGroup;
     final tiles = [
       for (final tile in _tiles.keys)
@@ -361,15 +543,8 @@ class FeedAutoplay {
     }
 
     final playing = _playing.putIfAbsent(group, () => []);
-    // Stop a clip under half on screen, and the later of two that now touch
-    // (the grid's layout changed).
-    for (final tile in playing.toList()) {
-      final earlier = playing.sublist(0, playing.indexOf(tile));
-      if (look.playable(tile) < kAutoplayVisibleFraction ||
-          earlier.any((other) => touch(other, tile))) {
-        playing.remove(tile);
-        tile.setAutoplay(false);
-      }
+    for (final tile in playing) {
+      tile.setAutoplay(true);
     }
     if (!look.fast && playing.length < kGridAutoplayMaxPlaying) {
       final waiting = [
@@ -411,7 +586,6 @@ class FeedAutoplay {
       }
     }
 
-    _dropAhead(group, look);
     if (_ahead[group] != null) return;
     bool free(AutoplayTile tile) =>
         !playing.contains(tile) && tile.canAutoplay && tile.canPreload;
@@ -462,8 +636,7 @@ class FeedAutoplay {
   bool _movingFast() {
     final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
     final positions = {
-      for (final scrollables in _tiles.values)
-        for (final scrollable in scrollables) scrollable.position,
+      for (final attached in _attachedPositions.values) ...attached,
     };
     _motion.removeWhere((position, _) => !positions.contains(position));
     var any = false;
@@ -625,6 +798,9 @@ abstract interface class AutoplayTile {
   /// Load the clip without playing it, so [setAutoplay] can start it at once.
   void preload();
 
+  /// Whether this tile currently holds an active autoplay video controller.
+  bool get hasAutoplayController;
+
   /// It is fully off screen, may no longer autoplay, or (a grid tile) neither
   /// plays nor loads ahead: drop what autoplay
   /// loaded.
@@ -671,6 +847,9 @@ mixin AutoplayTileState<T extends StatefulWidget> on State<T>
 
   @override
   bool get canPreload => false;
+
+  @override
+  bool get hasAutoplayController => false;
 
   @override
   void preload() {}
@@ -738,12 +917,33 @@ class FeedAutoplayScope extends StatefulWidget {
   State<FeedAutoplayScope> createState() => _FeedAutoplayScopeState();
 }
 
-class _FeedAutoplayScopeState extends State<FeedAutoplayScope> {
+class _FeedAutoplayScopeState extends State<FeedAutoplayScope>
+    with WidgetsBindingObserver {
   late final _autoplay = FeedAutoplay(
     createController: widget.createController,
   );
 
   VideoDock? _dock;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _autoplay.backgrounded = false;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        _autoplay.backgrounded = true;
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -759,6 +959,7 @@ class _FeedAutoplayScopeState extends State<FeedAutoplayScope> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _dock?.removeListener(_syncDock);
     _autoplay.dispose();
     super.dispose();
@@ -766,7 +967,22 @@ class _FeedAutoplayScopeState extends State<FeedAutoplayScope> {
 
   @override
   Widget build(BuildContext context) =>
-      _FeedAutoplayInherited(autoplay: _autoplay, child: widget.child);
+      NotificationListener<ScrollNotification>(
+        onNotification: (_) {
+          _autoplay.schedule();
+          return false;
+        },
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            _autoplay.schedule();
+            return false;
+          },
+          child: _FeedAutoplayInherited(
+            autoplay: _autoplay,
+            child: widget.child,
+          ),
+        ),
+      );
 }
 
 class _FeedAutoplayInherited extends InheritedWidget {

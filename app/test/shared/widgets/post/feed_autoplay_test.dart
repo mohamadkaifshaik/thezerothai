@@ -119,6 +119,9 @@ class _GridTileState extends State<_GridTile>
   bool get canPreload => _player == null;
 
   @override
+  bool get hasAutoplayController => _player != null;
+
+  @override
   void preload() {
     if (_player == null) _load();
   }
@@ -519,6 +522,134 @@ void main() {
       scroll.jumpTo(10);
       await tester.pumpAndSettle();
       expect(players.all, hasLength(1));
+    });
+
+    testWidgets('a failed clip retries after scrolling off screen and back', (
+      tester,
+    ) async {
+      players.fail = true;
+      await pumpFeed(tester, [_video('a')]);
+      expect(players.playing('a'), isFalse);
+      expect(players.made('a'), hasLength(1));
+
+      // Scroll completely off screen so release() clears transient failure.
+      players.fail = false;
+      scroll.jumpTo(500);
+      await tester.pumpAndSettle();
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(players.playing('a'), isTrue);
+      expect(players.made('a'), hasLength(2));
+    });
+
+    testWidgets('a runtime player error drops the broken controller and '
+        'recovers after scrolling away and back', (tester) async {
+      await pumpFeed(tester, [_video('a')]);
+      final first = players.of('a')!;
+      expect(first.value.isPlaying, isTrue);
+
+      first.value = const VideoPlayerValue.erroneous('MediaCodec error');
+      await tester.pumpAndSettle();
+      expect(first.disposed, isTrue);
+      expect(players.playing('a'), isFalse);
+
+      // Scrolling off screen and back recovers with a fresh controller.
+      scroll.jumpTo(500);
+      await tester.pumpAndSettle();
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(players.playing('a'), isTrue);
+      expect(players.made('a'), hasLength(2));
+    });
+
+    testWidgets('partially visible paused feed clips are evicted to keep '
+        'active decoders within the pool cap', (tester) async {
+      // Short gap (50 dp) so a (225 dp), b (at 275), c (at 550) are all on
+      // the 800 dp screen together.
+      await pumpFeed(tester, [_video('a'), _video('b'), _video('c')], gap: 50);
+      expect(players.playing('a'), isTrue);
+      // Scroll so a is <50% visible (still on screen!), b is 100% visible,
+      // and c is on screen below b.
+      scroll.jumpTo(150);
+      await tester.pumpAndSettle();
+      expect(players.playing('b'), isTrue);
+      final live = players.all.where((p) => !p.disposed).toList();
+      expect(live.length, lessThanOrEqualTo(kFeedAutoplayMaxControllers));
+      expect(players.of('a')!.disposed, isTrue);
+    });
+
+    testWidgets('backgrounding the app releases feed controllers and resuming '
+        'restarts playback', (tester) async {
+      await pumpFeed(tester, [_video('a'), _video('b')]);
+      final a = players.of('a')!;
+      final b = players.of('b')!;
+      expect(a.value.isPlaying, isTrue);
+      expect(b.disposed, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      expect(a.disposed, isTrue);
+      expect(b.disposed, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(players.playing('a'), isTrue);
+    });
+
+    testWidgets('scrolling still triggers autoplay after ScrollController is '
+        'replaced', (tester) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final usage = await settings(tester);
+      final controller1 = ScrollController();
+      final controller2 = ScrollController();
+      addTearDown(controller1.dispose);
+      addTearDown(controller2.dispose);
+      final current = ValueNotifier<ScrollController>(controller1);
+      addTearDown(current.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (_, app) =>
+              FeedAutoplayScope(createController: players.create, child: app!),
+          home: BlocProvider<DataUsageCubit>.value(
+            value: usage,
+            child: Scaffold(
+              body: ValueListenableBuilder<ScrollController>(
+                valueListenable: current,
+                builder: (_, ctrl, _) => ListView(
+                  controller: ctrl,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 400),
+                      child: PostMedia(postId: 'p0', media: [_video('a')]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 400),
+                      child: PostMedia(postId: 'p1', media: [_video('b')]),
+                    ),
+                    const SizedBox(height: 2000),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(players.playing('a'), isTrue);
+
+      // Swap the ScrollController (replacing ScrollPosition, as HomeTabsView
+      // does when switching tabs).
+      current.value = controller2;
+      await tester.pumpAndSettle();
+
+      controller2.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(players.playing('a'), isFalse);
+      expect(players.playing('b'), isTrue);
     });
 
     testWidgets('a sensitive clip waits until it is shown', (tester) async {
