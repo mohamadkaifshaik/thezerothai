@@ -10,6 +10,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/widgets/primitives/app_back_header.dart';
@@ -813,7 +814,10 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     );
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (notification) {
-        if (notification.metrics.extentAfter < 160) {
+        final m = notification.metrics;
+        if (m.axis == Axis.vertical &&
+            m.maxScrollExtent > 0 &&
+            m.pixels >= kPrefetchFraction * m.maxScrollExtent) {
           for (final cubit in pending) {
             if (cubit.state.status == UserListStatus.ready) cubit.loadMore();
           }

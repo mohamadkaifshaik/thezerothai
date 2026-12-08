@@ -15,6 +15,7 @@ import '../core/network/service_paused_cubit.dart';
 import '../shared/widgets/post/feed_autoplay.dart';
 import '../shared/widgets/post/video_dock.dart';
 import '../shared/widgets/post/video_dock_overlay.dart';
+import '../shared/widgets/primitives/mobile_data_warning_sheet.dart';
 import '../core/router/app_router.dart';
 import '../core/router/screen_names.dart';
 import '../core/session/account_session_reset.dart';
@@ -1420,6 +1421,13 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                                           _appRouter.router.push(route),
                                       onDismiss: () =>
                                           _foregroundMessageBanner.value = null,
+                                    ),
+                                    MobileDataWarningSheet(
+                                      network: _networkType,
+                                      onOpenDataUsage: () =>
+                                          _appRouter.router.push(
+                                            AppRouter.dataUsagePath,
+                                          ),
                                     ),
                                     // Last: in picture-in-picture it is the
                                     // whole (small) window.

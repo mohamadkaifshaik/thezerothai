@@ -11,6 +11,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/scroll_constants.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -76,7 +77,8 @@ class _CommunityModerationLogScreenState
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
-      if (p.maxScrollExtent > 0 && p.pixels >= p.maxScrollExtent * 0.7) {
+      if (p.maxScrollExtent > 0 &&
+          p.pixels >= p.maxScrollExtent * kPrefetchFraction) {
         _log.loadMore();
       }
     });

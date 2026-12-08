@@ -7,6 +7,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
@@ -222,36 +223,47 @@ class _ListsScreenState extends State<ListsScreen> {
             );
             return RefreshIndicator(
               onRefresh: _cubit.load,
-              child: CustomScrollView(
-                slivers: [
-                  if (pinned.isNotEmpty) ...[
-                    const SliverToBoxAdapter(
-                      child: ListsSectionHeader(title: 'Pinned'),
-                    ),
-                    SliverList.builder(
-                      itemCount: pinned.length,
-                      itemBuilder: (context, i) => row(pinned[i]),
-                    ),
+              child: ScrollPrefetchListener(
+                enabled: followsOn,
+                onPrefetch: () {
+                  final followed = _followedCubit();
+                  if (followed.state.hasMore &&
+                      !followed.state.loadingMore &&
+                      !followed.state.loadMoreFailed) {
+                    followed.loadMore();
+                  }
+                },
+                child: CustomScrollView(
+                  slivers: [
+                    if (pinned.isNotEmpty) ...[
+                      const SliverToBoxAdapter(
+                        child: ListsSectionHeader(title: 'Pinned'),
+                      ),
+                      SliverList.builder(
+                        itemCount: pinned.length,
+                        itemBuilder: (context, i) => row(pinned[i]),
+                      ),
+                    ],
+                    if (lists.isEmpty)
+                      followsOn
+                          ? const SliverToBoxAdapter(child: _EmptyLists())
+                          : const SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: _EmptyLists(),
+                            )
+                    else if (rest.isNotEmpty) ...[
+                      const SliverToBoxAdapter(
+                        child: ListsSectionHeader(title: 'Your Lists'),
+                      ),
+                      SliverList.builder(
+                        itemCount: rest.length,
+                        itemBuilder: (context, i) => row(rest[i]),
+                      ),
+                    ],
+                    if (followsOn) ..._followSlivers(context, style),
+                    const ShellBottomInsetSliver(),
                   ],
-                  if (lists.isEmpty)
-                    followsOn
-                        ? const SliverToBoxAdapter(child: _EmptyLists())
-                        : const SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _EmptyLists(),
-                          )
-                  else if (rest.isNotEmpty) ...[
-                    const SliverToBoxAdapter(
-                      child: ListsSectionHeader(title: 'Your Lists'),
-                    ),
-                    SliverList.builder(
-                      itemCount: rest.length,
-                      itemBuilder: (context, i) => row(rest[i]),
-                    ),
-                  ],
-                  if (followsOn) ..._followSlivers(context, style),
-                  const ShellBottomInsetSliver(),
-                ],
+                ),
               ),
             );
           },

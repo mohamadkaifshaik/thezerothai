@@ -6,6 +6,7 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../beacons/data/beacons_repository.dart';
@@ -124,29 +125,34 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
               ].any((value) => value.toLowerCase().contains(needle)),
         )
         .toList();
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: matches.length + 1,
-      itemBuilder: (context, index) {
-        if (index < matches.length) {
-          final view = matches[index];
-          return BeaconRow(
-            view: view,
-            compact: true,
-            onTap: () => context.push(AppRouter.planPath(view.beacon.beaconId)),
-          );
-        }
-        if (error != null) return AppErrorView(error: error, onRetry: retry);
-        if (hasMore) {
-          return TextButton(
-            onPressed: loadingMore ? null : more,
-            child: Text(loadingMore ? 'Loading' : 'Search more plans'),
-          );
-        }
-        return matches.isEmpty
-            ? const AppEmptyView(title: 'No matching plans')
-            : const SizedBox.shrink();
-      },
+    return ScrollPrefetchListener(
+      enabled: hasMore && !loadingMore && error == null,
+      onPrefetch: more,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: matches.length + 1,
+        itemBuilder: (context, index) {
+          if (index < matches.length) {
+            final view = matches[index];
+            return BeaconRow(
+              view: view,
+              compact: true,
+              onTap: () =>
+                  context.push(AppRouter.planPath(view.beacon.beaconId)),
+            );
+          }
+          if (error != null) return AppErrorView(error: error, onRetry: retry);
+          if (hasMore) {
+            return TextButton(
+              onPressed: loadingMore ? null : more,
+              child: Text(loadingMore ? 'Loading' : 'Search more plans'),
+            );
+          }
+          return matches.isEmpty
+              ? const AppEmptyView(title: 'No matching plans')
+              : const SizedBox.shrink();
+        },
+      ),
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../../shared/widgets/primitives/app_chip.dart';
 import '../../../../shared/widgets/primitives/app_empty_view.dart';
@@ -268,47 +269,53 @@ class _SearchListsBodyState extends State<SearchListsBody> {
         final tail = state.hasMore || state.loadMoreFailed ? 1 : 0;
         return RefreshIndicator(
           onRefresh: cubit.load,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverList.builder(
-                itemCount: state.lists.length + tail,
-                itemBuilder: (context, i) {
-                  if (i >= state.lists.length) {
-                    return _PagingTail(
-                      key: ValueKey('lists-tail-${state.nextPageToken}'),
-                      failed: state.loadMoreFailed,
-                      onMore: () => unawaited(cubit.loadMore()),
+          child: ScrollPrefetchListener(
+            enabled:
+                state.hasMore && !state.loadingMore && !state.loadMoreFailed,
+            onPrefetch: () => unawaited(cubit.loadMore()),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverList.builder(
+                  itemCount: state.lists.length + tail,
+                  itemBuilder: (context, i) {
+                    if (i >= state.lists.length) {
+                      return _PagingTail(
+                        key: ValueKey('lists-tail-${state.nextPageToken}'),
+                        failed: state.loadMoreFailed,
+                        onMore: () => unawaited(cubit.loadMore()),
+                      );
+                    }
+                    final list = state.lists[i];
+                    final follow =
+                        widget.followsEnabled && canFollowList(list, viewer)
+                        ? ListFollowButton(
+                            listName: list.name,
+                            following: list.followedByViewer,
+                            busy: state.busyIds.contains(list.listId),
+                            onToggle: () => _toggle(list.listId),
+                          )
+                        : null;
+                    return ListRow(
+                      key: ValueKey('search-list-${list.listId}'),
+                      list: list,
+                      style: style,
+                      followers: widget.followsEnabled,
+                      onTap: () =>
+                          context.push(AppRouter.listPath(list.listId)),
+                      trailing: follow == null || stacked
+                          ? null
+                          : Padding(
+                              padding: EdgeInsetsDirectional.only(end: gutter),
+                              child: follow,
+                            ),
+                      footer: stacked ? follow : null,
                     );
-                  }
-                  final list = state.lists[i];
-                  final follow =
-                      widget.followsEnabled && canFollowList(list, viewer)
-                      ? ListFollowButton(
-                          listName: list.name,
-                          following: list.followedByViewer,
-                          busy: state.busyIds.contains(list.listId),
-                          onToggle: () => _toggle(list.listId),
-                        )
-                      : null;
-                  return ListRow(
-                    key: ValueKey('search-list-${list.listId}'),
-                    list: list,
-                    style: style,
-                    followers: widget.followsEnabled,
-                    onTap: () => context.push(AppRouter.listPath(list.listId)),
-                    trailing: follow == null || stacked
-                        ? null
-                        : Padding(
-                            padding: EdgeInsetsDirectional.only(end: gutter),
-                            child: follow,
-                          ),
-                    footer: stacked ? follow : null,
-                  );
-                },
-              ),
-              const ShellBottomInsetSliver(),
-            ],
+                  },
+                ),
+                const ShellBottomInsetSliver(),
+              ],
+            ),
           ),
         );
     }
@@ -391,37 +398,44 @@ class _SearchCommunitiesBodyState extends State<SearchCommunitiesBody> {
             final tail = state.hasMore || state.loadMoreFailed ? 1 : 0;
             return RefreshIndicator(
               onRefresh: cubit.load,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverList.builder(
-                    itemCount: state.communities.length + tail,
-                    itemBuilder: (context, i) {
-                      if (i >= state.communities.length) {
-                        return _PagingTail(
+              child: ScrollPrefetchListener(
+                enabled:
+                    state.hasMore &&
+                    !state.loadingMore &&
+                    !state.loadMoreFailed,
+                onPrefetch: () => unawaited(cubit.loadMore()),
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverList.builder(
+                      itemCount: state.communities.length + tail,
+                      itemBuilder: (context, i) {
+                        if (i >= state.communities.length) {
+                          return _PagingTail(
+                            key: ValueKey(
+                              'communities-tail-${state.nextPageToken}',
+                            ),
+                            failed: state.loadMoreFailed,
+                            onMore: () => unawaited(cubit.loadMore()),
+                          );
+                        }
+                        final community = state.communities[i];
+                        return CommunityRow(
                           key: ValueKey(
-                            'communities-tail-${state.nextPageToken}',
+                            'search-community-${community.communityId}',
                           ),
-                          failed: state.loadMoreFailed,
-                          onMore: () => unawaited(cubit.loadMore()),
+                          community: community,
+                          card: true,
+                          wide: wide,
+                          onTap: () => context.push(
+                            AppRouter.communityPath(community.communityId),
+                          ),
                         );
-                      }
-                      final community = state.communities[i];
-                      return CommunityRow(
-                        key: ValueKey(
-                          'search-community-${community.communityId}',
-                        ),
-                        community: community,
-                        card: true,
-                        wide: wide,
-                        onTap: () => context.push(
-                          AppRouter.communityPath(community.communityId),
-                        ),
-                      );
-                    },
-                  ),
-                  const ShellBottomInsetSliver(),
-                ],
+                      },
+                    ),
+                    const ShellBottomInsetSliver(),
+                  ],
+                ),
               ),
             );
         }

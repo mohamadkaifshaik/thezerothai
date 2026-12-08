@@ -7,6 +7,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../shared/widgets/primitives/app_back_header.dart';
@@ -741,16 +742,21 @@ class _List extends StatelessWidget {
         };
         return RefreshIndicator(
           onRefresh: cubit.load,
-          child: CustomScrollView(
-            key: PageStorageKey(cubit),
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              if (header case final header?) SliverToBoxAdapter(child: header),
-              ...slivers,
-              if (header != null)
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-              const ShellBottomInsetSliver(),
-            ],
+          child: ScrollPrefetchListener(
+            enabled: state.hasMore && !state.loadingMore,
+            onPrefetch: cubit.loadMore,
+            child: CustomScrollView(
+              key: PageStorageKey(cubit),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                if (header case final header?)
+                  SliverToBoxAdapter(child: header),
+                ...slivers,
+                if (header != null)
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                const ShellBottomInsetSliver(),
+              ],
+            ),
           ),
         );
       },

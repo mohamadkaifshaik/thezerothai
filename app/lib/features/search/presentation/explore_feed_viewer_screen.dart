@@ -12,6 +12,8 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../shared/media/media_prefetch.dart';
+import '../../../shared/widgets/post/post_video.dart' show initializeVideoOnce;
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../media/data/viewer_photo_io.dart';
 import '../../media/domain/processed_image.dart' show kVideoContentType;
@@ -20,6 +22,7 @@ import '../../posts/presentation/post_photo_screen.dart';
 import '../../posts/presentation/post_video_viewer.dart';
 import '../../posts/presentation/widgets/photo_bottom_panel.dart'
     show PhotoBottomPanel, kPhotoPhoneHeaderPadding;
+import '../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../domain/explore_feed.dart';
 import '../domain/explore_media.dart';
 import 'bloc/explore_feed_cubit.dart';
@@ -28,6 +31,20 @@ import 'widgets/explore_feed_tile.dart' show exploreEntryIsSensitive;
 
 /// Settling on one of this many last pages asks the feed for more.
 const kExploreViewerLoadMoreAhead = 3;
+
+/// The next video entry's player, warmed muted and paused ahead of a vertical
+/// swipe so playback starts immediately without buffering.
+class _WarmExploreVideo {
+  _WarmExploreVideo(this.postId, this.mediaIndex, this.player);
+
+  final String postId;
+  final int mediaIndex;
+  final VideoPlayerController player;
+  bool failed = false;
+
+  bool matches(ExploreFeedEntry entry) =>
+      entry.tile.postId == postId && entry.tile.index == mediaIndex;
+}
 
 /// What the viewer's route needs: the Explore grid's own feed (shared, never
 /// closed here) and the entry that was tapped.
@@ -99,6 +116,8 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
   bool _loadMoreQueued = false;
   bool _canSave = false;
   bool _zoomed = false;
+  _WarmExploreVideo? _warmVideo;
+  bool _prefetchQueued = false;
 
   ExploreFeedCubit get _cubit => widget.args.cubit;
 
@@ -119,6 +138,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       }
       _hideSystemUi();
       _maybeLoadMore();
+      _schedulePrefetch();
     });
   }
 
@@ -144,6 +164,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (!current) _dropWarmVideo();
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final back =
@@ -161,6 +182,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
 
   @override
   void dispose() {
+    _dropWarmVideo();
     _pages.dispose();
     _chrome.dispose();
     // Every way out (Back, the system back, an emptied feed, the mini
@@ -220,6 +242,14 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
 
   void _onPage(int page) {
     if (page < 0 || page >= _entries.length) return;
+    final warm = _warmVideo;
+    final currentEntry = _entries[page];
+    final nextEntry = _entries.elementAtOrNull(page + 1);
+    if (warm != null &&
+        !warm.matches(currentEntry) &&
+        (nextEntry == null || !warm.matches(nextEntry))) {
+      _dropWarmVideo();
+    }
     if (_current != page || _zoomed) {
       setState(() {
         _current = page;
@@ -227,6 +257,98 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       });
     }
     _maybeLoadMore();
+    _schedulePrefetch();
+  }
+
+  /// Whether pre-warming the next video controller is allowed (enabled on both
+  /// Wi-Fi and mobile data, suppressed only under Data saver or before saved
+  /// choices are read).
+  bool get _mayWarmVideo {
+    final usage = context.read<DataUsageCubit?>();
+    return usage != null && usage.state.loaded && !usage.state.dataSaver;
+  }
+
+  void _schedulePrefetch() {
+    if (_prefetchQueued || !mounted) return;
+    _prefetchQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _prefetchQueued = false;
+      if (!mounted) return;
+      _prefetchNearby();
+    });
+  }
+
+  void _prefetchNearby() {
+    if (_entries.isEmpty || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    // Precache photos and video poster thumbnails for the next two pages (and
+    // the previous page) so swiping shows media instantly.
+    for (final offset in const [1, 2, -1]) {
+      final target = _current + offset;
+      if (target < 0 || target >= _entries.length) continue;
+      final entry = _entries[target];
+      if (exploreEntryIsSensitive(entry)) continue;
+      final isVideo = entry.tile.kind == ExploreMediaKind.video;
+      prefetchMediaRef(
+        context,
+        entry.tile.media,
+        includeFull: !isVideo,
+      );
+    }
+    // Pre-warm the next video entry (if within the next 2 pages) so swiping
+    // into it starts immediately without buffering.
+    if (!_mayWarmVideo) return;
+    ExploreFeedEntry? nextVideo;
+    for (final offset in const [1, 2]) {
+      final candidate = _entries.elementAtOrNull(_current + offset);
+      if (candidate == null) break;
+      if (candidate.tile.kind == ExploreMediaKind.video &&
+          !exploreEntryIsSensitive(candidate) &&
+          candidate.tile.media.url.isNotEmpty) {
+        nextVideo = candidate;
+        break;
+      }
+    }
+    if (nextVideo == null) {
+      // Keep any warm video for the current page until taken; otherwise drop.
+      final current = _entries.elementAtOrNull(_current);
+      if (_warmVideo != null &&
+          (current == null || !_warmVideo!.matches(current))) {
+        _dropWarmVideo();
+      }
+      return;
+    }
+    if (_warmVideo != null && _warmVideo!.matches(nextVideo)) return;
+    _dropWarmVideo();
+    final url = nextVideo.tile.media.url;
+    final player =
+        widget.createVideoController?.call(url) ??
+        VideoPlayerController.networkUrl(Uri.parse(url));
+    final warm = _warmVideo = _WarmExploreVideo(
+      nextVideo.tile.postId,
+      nextVideo.tile.index,
+      player,
+    );
+    unawaited(player.setVolume(0));
+    unawaited(
+      initializeVideoOnce(player).catchError((Object _) {
+        warm.failed = true;
+      }),
+    );
+  }
+
+  VideoPlayerController? _takeWarmVideo(ExploreFeedEntry entry) {
+    final warm = _warmVideo;
+    if (warm == null || !warm.matches(entry)) return null;
+    _warmVideo = null;
+    if (!warm.failed) return warm.player;
+    unawaited(warm.player.dispose());
+    return null;
+  }
+
+  void _dropWarmVideo() {
+    final warm = _warmVideo;
+    _warmVideo = null;
+    if (warm != null) unawaited(warm.player.dispose());
   }
 
   void _onZoomChanged(bool zoomed) {
@@ -254,6 +376,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       _current = index;
       if (move) _zoomed = false;
     });
+    _schedulePrefetch();
     if (!move || !_pages.hasClients) return;
     if (index < oldCount) {
       // Before the pages rebuild, so the post never leaves the screen.
@@ -318,6 +441,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
                     onClose: _close,
                     onZoomChanged: i == _current ? _onZoomChanged : null,
                     createVideoController: widget.createVideoController,
+                    takePreloadedVideo: () => _takeWarmVideo(entry),
                   );
                 },
               ),
@@ -427,6 +551,7 @@ class _ViewerPage extends StatefulWidget {
     required this.onClose,
     this.onZoomChanged,
     this.createVideoController,
+    this.takePreloadedVideo,
   });
 
   final ExploreFeedEntry entry;
@@ -436,6 +561,7 @@ class _ViewerPage extends StatefulWidget {
   final VoidCallback onClose;
   final ValueChanged<bool>? onZoomChanged;
   final VideoPlayerController Function(String url)? createVideoController;
+  final VideoPlayerController? Function()? takePreloadedVideo;
 
   @override
   State<_ViewerPage> createState() => _ViewerPageState();
@@ -522,6 +648,7 @@ class _ViewerPageState extends State<_ViewerPage> {
             onClose: widget.onClose,
             chrome: widget.chrome,
             createController: widget.createVideoController,
+            preloadedController: widget.takePreloadedVideo,
           ),
           sourcePill,
         ],

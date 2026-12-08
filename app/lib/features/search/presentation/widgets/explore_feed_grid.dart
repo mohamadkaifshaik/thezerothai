@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/explore_retap_signal.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../shared/media/media_prefetch.dart';
 import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../bloc/explore_feed_cubit.dart';
 import '../bloc/explore_feed_state.dart';
@@ -22,7 +23,10 @@ const kExploreGridColumns = 3;
 const double kExploreGridGap = 2;
 
 /// Building one of this many last tiles asks for the next page.
-const kExploreGridLoadMoreAhead = 6;
+const kExploreGridLoadMoreAhead = 12;
+
+/// How many tiles ahead of the currently built tile to prefetch thumbnails for.
+const _kExploreGridMediaPrefetchAhead = 12;
 
 /// The Explore tab's grid of the composed feed, as a sliver: edge to edge,
 /// three columns of 3:4 tiles, with the loading, empty, failed and paging
@@ -225,6 +229,7 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
                 if (i >= entries.length - kExploreGridLoadMoreAhead) {
                   _loadMoreSoon();
                 }
+                _prefetchAhead(context, entries, i);
                 final entry = entries[i];
                 return ExploreFeedTile(
                   key: ValueKey(_tileKey(entry.tile.postId)),
@@ -242,6 +247,24 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
         );
       },
     );
+  }
+
+  /// Prefetches thumbnails for upcoming Explore tiles so scrolling does not
+  /// stall waiting on image fetches.
+  void _prefetchAhead(
+    BuildContext context,
+    List<ExploreFeedEntry> entries,
+    int index,
+  ) {
+    final end = (index + _kExploreGridMediaPrefetchAhead).clamp(
+      0,
+      entries.length,
+    );
+    for (var j = index + 1; j < end; j++) {
+      final candidate = entries[j];
+      if (exploreEntryIsSensitive(candidate)) continue;
+      prefetchMediaRef(context, candidate.tile.media);
+    }
   }
 
   /// The grid tile's key value for post [postId].

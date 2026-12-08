@@ -11,6 +11,7 @@ import '../../../core/widgets/home_retap_signal.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../core/widgets/scroll_constants.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../shared/media/media_prefetch.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_main_column.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart'
@@ -566,6 +567,19 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
             return index < 0 ? null : index;
           },
           itemBuilder: (context, index) {
+            final allowFullImages =
+                context.read<DataUsageCubit?>()?.state.feedMayLoadFull ?? true;
+            final end = (index + 6).clamp(0, entries.length);
+            for (var j = index + 1; j < end; j++) {
+              final nextView = entries[j].postView;
+              if (nextView != null) {
+                prefetchPostMedia(
+                  context,
+                  nextView,
+                  includeFull: allowFullImages,
+                );
+              }
+            }
             final entry = entries[index];
             final key = ValueKey('row-${entry.itemKey}');
             if (entry.isGap) {

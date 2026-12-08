@@ -239,18 +239,12 @@ void main() {
     await open(tester);
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text('Load more'),
-      300,
-      scrollable: list,
-    );
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
       find.text('Person 24'),
       300,
       scrollable: list,
     );
     expect(find.text('Person 24'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
     expect(server.calls.where((c) => c == 'people:accepted'), hasLength(2));
   });
 

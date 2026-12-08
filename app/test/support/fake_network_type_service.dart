@@ -31,6 +31,9 @@ class FakeNetworkTypeService implements NetworkTypeService {
   bool get online => _online;
 
   @override
+  bool get isMobileDataActive => canDistinguish && _metered && _online;
+
+  @override
   Stream<bool> get onlineChanges => _onlineChanges.stream;
 
   void setOnline(bool value) {

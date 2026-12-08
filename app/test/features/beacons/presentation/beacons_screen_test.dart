@@ -223,30 +223,13 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('Load more'),
-      300,
-      scrollable: list,
-    );
-    // scrollUntilVisible returns once the row is built, which can still be
-    // below the viewport; bring it fully on screen so the tap cannot miss.
-    await tester.ensureVisible(find.text('Load more'));
-    await tester.pumpAndSettle();
-    expect(find.text('Plan 24', skipOffstage: false), findsNothing);
-    final hitWarning = WidgetController.hitTestWarningShouldBeFatal;
-    WidgetController.hitTestWarningShouldBeFatal = true;
-    addTearDown(
-      () => WidgetController.hitTestWarningShouldBeFatal = hitWarning,
-    );
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
-    expect(server.calls, ['list:', 'list:']);
-    await tester.scrollUntilVisible(
       find.text('Plan 24'),
       300,
       scrollable: list,
     );
     await tester.ensureVisible(find.text('Plan 24'));
     await tester.pumpAndSettle();
+    expect(server.calls, ['list:', 'list:']);
     expect(find.text('Plan 24'), findsOneWidget);
     expect(find.text('Load more', skipOffstage: false), findsNothing);
     expect(server.calls, ['list:', 'list:']);
