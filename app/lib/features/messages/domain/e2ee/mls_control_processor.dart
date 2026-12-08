@@ -310,7 +310,17 @@ abstract final class MlsControlProcessor {
       );
     }
     final parsed = pb.MessageContent.fromBuffer(rawBytes);
-    parsed.text = edit.newText;
+    final updated = pb.MessageContent(
+      text: edit.newText,
+      sharedPostId: parsed.sharedPostId,
+      reportKey: parsed.reportKey,
+      replyToMessageId: parsed.replyToMessageId,
+      schemaVersion: parsed.schemaVersion,
+      type: parsed.type,
+      ttlSeconds: parsed.ttlSeconds,
+      expiresAtUnixMs: parsed.expiresAtUnixMs,
+      media: parsed.hasMedia() ? parsed.media : null,
+    );
     await tx.putMessage(
       StoredMessage(
         conversationId: target.conversationId,
@@ -320,7 +330,7 @@ abstract final class MlsControlProcessor {
         state: StoredMessageState.visible,
         generation: target.generation,
         epoch: target.epoch,
-        content: Uint8List.fromList(parsed.writeToBuffer()),
+        content: Uint8List.fromList(updated.writeToBuffer()),
         check: target.check,
         kind: target.kind,
         senderDeviceId: target.senderDeviceId,

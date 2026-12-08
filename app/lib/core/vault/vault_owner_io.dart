@@ -18,8 +18,16 @@ VaultOwner createPlatformVaultOwner({Directory? lockDirectory}) =>
 class VaultFileLock {
   VaultFileLock(this.lockFile);
 
+  // POSIX fcntl locks are per-process, not per-file-descriptor: a second
+  // RandomAccessFile.lock() in the same OS process succeeds instead of
+  // blocking, and closing it drops the first descriptor's lock. Track held
+  // canonical paths in-process so concurrent owners in the same process
+  // serialize cleanly on Linux/macOS/Android/iOS as well as Windows.
+  static final Set<String> _inProcessHeld = <String>{};
+
   final File lockFile;
   RandomAccessFile? _handle;
+  String? _heldKey;
 
   bool get isHeld => _handle != null;
 
@@ -33,14 +41,25 @@ class VaultFileLock {
     if (_handle != null) return true;
     final deadline = DateTime.now().add(timeout);
     await lockFile.parent.create(recursive: true);
+    final key = lockFile.absolute.path;
     while (true) {
+      if (_inProcessHeld.contains(key)) {
+        if (!DateTime.now().isBefore(deadline)) {
+          return false;
+        }
+        await Future<void>.delayed(retryInterval);
+        continue;
+      }
+      _inProcessHeld.add(key);
       RandomAccessFile? raf;
       try {
         raf = await lockFile.open(mode: FileMode.writeOnlyAppend);
         await raf.lock(FileLock.exclusive);
         _handle = raf;
+        _heldKey = key;
         return true;
       } on FileSystemException {
+        _inProcessHeld.remove(key);
         await raf?.close();
         if (!DateTime.now().isBefore(deadline)) {
           return false;
@@ -53,16 +72,22 @@ class VaultFileLock {
   /// Releases the OS advisory lock and closes the file descriptor.
   Future<void> release() async {
     final raf = _handle;
+    final key = _heldKey;
     _handle = null;
-    if (raf == null) return;
-    try {
-      await raf.unlock();
-    } catch (_) {
-      // Best-effort unlock; closing the handle also releases the OS lock.
+    _heldKey = null;
+    if (raf != null) {
+      try {
+        await raf.unlock();
+      } catch (_) {
+        // Best-effort unlock; closing the handle also releases the OS lock.
+      }
+      try {
+        await raf.close();
+      } catch (_) {}
     }
-    try {
-      await raf.close();
-    } catch (_) {}
+    if (key != null) {
+      _inProcessHeld.remove(key);
+    }
   }
 }
 

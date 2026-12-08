@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  final now = DateTime.utc(2026, 12, 8, 12, 0, 0);
+  final now = DateTime.now().toUtc();
 
   Widget wrap(Widget child) => MaterialApp(
     theme: appLightTheme,

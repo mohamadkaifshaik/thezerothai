@@ -18,7 +18,7 @@ void main() {
     fakeAsync((async) {
       late VaultDatabase db;
       late SecureVault vault;
-      var currentTime = DateTime.utc(2026, 12, 8, 12, 0, 0);
+      var currentTime = DateTime.now().toUtc();
       final changed = <String>[];
 
       async.run((_) async {

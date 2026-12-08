@@ -43,7 +43,6 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
-	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/lists"
@@ -53,6 +52,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
@@ -1060,9 +1060,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// acknowledges and drops (never a 5xx, so a switched-off feature cannot fill the DLQ).
 	routes.internal("/internal/pubsub/notifications-fanout", notifFanout.Handler())
 	routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
-	routes.public("/ws/messaging", realtimeHub.WSHandler(func(token string, now time.Time) (string, error) {
+	routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {
 		return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
-	}))
+	})
 
 	// M1: a coarse, pre-auth per-IP token bucket wraps the whole mux â€” /health,
 	// /internal/* and every module's Connect handler â€” as plain net/http middleware, so an unauthenticated

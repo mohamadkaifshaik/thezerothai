@@ -29,17 +29,17 @@ func TestTombstoneOwnMessage(t *testing.T) {
 		}
 		r.repo.msgs = map[string][]MessageRow{
 			aliceBobConv: {{
-			ID: msgID,
-			MsgDoc: MsgDoc{
-				SenderID:   alice,
-				State:      msgVisible,
-				Ciphertext: []byte("opaque-ciphertext"),
-				Commitment: make([]byte, 32),
-				MlsGen:     1,
-				MlsEpoch:   1,
-				CreatedAt:  r.now.Add(-time.Minute),
-			},
-		}},
+				ID: msgID,
+				MsgDoc: MsgDoc{
+					SenderID:   alice,
+					State:      msgVisible,
+					Ciphertext: []byte("opaque-ciphertext"),
+					Commitment: make([]byte, 32),
+					MlsGen:     1,
+					MlsEpoch:   1,
+					CreatedAt:  r.now.Add(-time.Minute),
+				},
+			}},
 		}
 		return r
 	}

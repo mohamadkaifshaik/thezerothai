@@ -578,6 +578,14 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.CommitConversationRequest{IdempotencyKey: uidScanKey("dmcommit"), ConversationId: w.ConvA, MlsGeneration: 1, MlsEpoch: 1, Commit: []byte("uidscan commit")}
 			}},
+		messagingv1connect.MessagingServiceCreateRealtimeTicketProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.CreateRealtimeTicketRequest{}
+		}},
+		messagingv1connect.MessagingServiceTombstoneOwnMessageProcedure: {Phase: uidScanWrite, Want: "error",
+			Why: "no message with this id exists in the seeded conversation: NOT_FOUND; the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.TombstoneOwnMessageRequest{IdempotencyKey: uidScanKey("dmtombstone"), ConversationId: w.ConvA, MessageId: "0123456789abcdef0123456789abcdef"}
+			}},
 
 		// ---- moderation ----
 		moderationv1connect.ModerationServiceReportContentProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {

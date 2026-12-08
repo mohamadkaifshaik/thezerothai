@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
@@ -44,7 +45,7 @@ func (s *service) CreateRealtimeTicket(ctx context.Context, uid string, _ *messa
 // payload = exp(8B big-endian) || nonce(8B) || uid(utf8)
 // token   = base64url(payload || mac(32B))
 func MintRealtimeTicket(key []byte, uid string, expUnix int64) (string, error) {
-	if len(key) == 0 || uid == "" {
+	if len(key) == 0 || uid == "" || expUnix < 0 {
 		return "", errors.New("messaging: invalid ticket inputs")
 	}
 	payload := make([]byte, 16+len(uid))
@@ -75,7 +76,11 @@ func VerifyRealtimeTicket(key []byte, token string, now time.Time) (string, erro
 	if !hmac.Equal(gotMAC, wantMAC) {
 		return "", errors.New("bad ticket signature")
 	}
-	expUnix := int64(binary.BigEndian.Uint64(payload[0:8]))
+	rawExp := binary.BigEndian.Uint64(payload[0:8])
+	if rawExp > math.MaxInt64 {
+		return "", errors.New("expired ticket")
+	}
+	expUnix := int64(rawExp)
 	if now.Unix() > expUnix {
 		return "", errors.New("expired ticket")
 	}

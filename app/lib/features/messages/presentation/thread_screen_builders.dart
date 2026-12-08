@@ -249,6 +249,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
           onPointerDown: (_) => cubit.noteInput(),
           onPointerSignal: (_) => cubit.noteInput(),
           child: CustomScrollView(
+            shrinkWrap: state.encrypted,
             reverse: true,
             controller: _controller,
             slivers: [
