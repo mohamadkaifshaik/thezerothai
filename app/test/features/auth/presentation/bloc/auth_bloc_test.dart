@@ -128,7 +128,10 @@ void main() {
         const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
       ),
       expect: () => [
-        const AuthState(isSubmitting: true),
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.email,
+        ),
         const AuthState(isSubmitting: false),
       ],
       verify: (_) {
@@ -156,7 +159,10 @@ void main() {
         const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
       ),
       expect: () => [
-        const AuthState(isSubmitting: true),
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.email,
+        ),
         const AuthState(
           isSubmitting: false,
           failure: AuthFailure.invalidCredentials(),
@@ -176,7 +182,10 @@ void main() {
       build: () => AuthBloc(authRepository: authRepository),
       act: (bloc) => bloc.add(const AuthEmailVerificationCheckRequested()),
       expect: () => [
-        const AuthState(isSubmitting: true),
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.verification,
+        ),
         const AuthState(isSubmitting: false),
         const AuthState(status: AuthStatus.authenticated, user: verifiedUser),
       ],
@@ -198,7 +207,10 @@ void main() {
       build: () => AuthBloc(authRepository: authRepository),
       act: (bloc) => bloc.add(const AuthEmailVerificationCheckRequested()),
       expect: () => [
-        const AuthState(isSubmitting: true),
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.verification,
+        ),
         const AuthState(isSubmitting: false),
         const AuthState(status: AuthStatus.authenticated, user: verifiedUser),
       ],
@@ -215,6 +227,64 @@ void main() {
         verify(() => authRepository.signOut()).called(1);
       },
     );
+
+    test('sign-out immediately emits isSigningOut while in flight and clears '
+        'it once the auth stream emits null', () async {
+      final users = StreamController<AppUser?>();
+      final signOutGate = Completer<void>();
+      addTearDown(users.close);
+      when(() => authRepository.authStateChanges())
+          .thenAnswer((_) => users.stream);
+      when(() => authRepository.signOut()).thenAnswer((_) async {
+        await signOutGate.future;
+        users.add(null);
+      });
+
+      final bloc = AuthBloc(authRepository: authRepository)
+        ..add(const AuthSubscriptionRequested());
+      addTearDown(bloc.close);
+
+      users.add(verifiedUser);
+      await pumpEventQueue();
+      expect(bloc.state.isSigningOut, isFalse);
+
+      bloc.add(const AuthSignOutRequested(uid: 'uid-1'));
+      await pumpEventQueue();
+      expect(bloc.state.isSigningOut, isTrue);
+      expect(bloc.state.status, AuthStatus.authenticated);
+
+      signOutGate.complete();
+      await pumpEventQueue();
+      expect(bloc.state.isSigningOut, isFalse);
+      expect(bloc.state.status, AuthStatus.unauthenticated);
+    });
+
+    test('sign-in keeps isSubmitting true until AuthUserChanged arrives '
+        'when subscribed to authStateChanges', () async {
+      final users = StreamController<AppUser?>();
+      addTearDown(users.close);
+      when(() => authRepository.authStateChanges())
+          .thenAnswer((_) => users.stream);
+      when(() => authRepository.signInWithGoogle()).thenAnswer((_) async {});
+
+      final bloc = AuthBloc(authRepository: authRepository)
+        ..add(const AuthSubscriptionRequested());
+      addTearDown(bloc.close);
+
+      users.add(null);
+      await pumpEventQueue();
+
+      bloc.add(const AuthGoogleSignInRequested());
+      await pumpEventQueue();
+      expect(bloc.state.isSubmitting, isTrue);
+      expect(bloc.state.submittingAction, AuthSubmitAction.google);
+
+      users.add(verifiedUser);
+      await pumpEventQueue();
+      expect(bloc.state.isSubmitting, isFalse);
+      expect(bloc.state.submittingAction, isNull);
+      expect(bloc.state.status, AuthStatus.authenticated);
+    });
   });
 
   group('lastSessionEnd', () {

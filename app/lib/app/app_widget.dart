@@ -41,6 +41,7 @@ import '../features/account/data/account_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
+import '../features/auth/presentation/widgets/signing_out_overlay.dart';
 import '../features/engagement/data/bookmarks_repository.dart';
 import '../features/engagement/data/engagement_repository.dart';
 import '../features/engagement/domain/impression_tracker.dart';
@@ -1397,39 +1398,43 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                         child: AppTextSizeScope(
                           child: _PausedOverlay(
                             // Same tree at every width and flag state.
-                            child: VideoDockScope(
-                              dock: _videoDock,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  TabletRouteSnackBars(
-                                    // Feed videos and GIFs that play on screen.
-                                    child: FeedAutoplayScope(
-                                      child: child ?? const SizedBox.shrink(),
-                                    ),
-                                  ),
-                                  ForegroundMessageBanner(
-                                    alert: _foregroundMessageBanner,
-                                    onOpen: (convId) => _appRouter.router.push(
-                                      AppRouter.messagePath(convId),
-                                    ),
-                                    onOpenRoute: (route) =>
-                                        _appRouter.router.push(route),
-                                    onDismiss: () =>
-                                        _foregroundMessageBanner.value = null,
-                                  ),
-                                  // Last: in picture-in-picture it is the
-                                  // whole (small) window.
-                                  VideoDockOverlay(
-                                    onExpand: (video) => _appRouter.router.push(
-                                      AppRouter.postPhotoPath(
-                                        video.postId,
-                                        video.index + 1,
+                            child: SigningOutOverlay(
+                              child: VideoDockScope(
+                                dock: _videoDock,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    TabletRouteSnackBars(
+                                      // Feed videos and GIFs that play on screen.
+                                      child: FeedAutoplayScope(
+                                        child: child ?? const SizedBox.shrink(),
                                       ),
-                                      extra: const <String, List<int>>{},
                                     ),
-                                  ),
-                                ],
+                                    ForegroundMessageBanner(
+                                      alert: _foregroundMessageBanner,
+                                      onOpen: (convId) =>
+                                          _appRouter.router.push(
+                                            AppRouter.messagePath(convId),
+                                          ),
+                                      onOpenRoute: (route) =>
+                                          _appRouter.router.push(route),
+                                      onDismiss: () =>
+                                          _foregroundMessageBanner.value = null,
+                                    ),
+                                    // Last: in picture-in-picture it is the
+                                    // whole (small) window.
+                                    VideoDockOverlay(
+                                      onExpand: (video) =>
+                                          _appRouter.router.push(
+                                            AppRouter.postPhotoPath(
+                                              video.postId,
+                                              video.index + 1,
+                                            ),
+                                            extra: const <String, List<int>>{},
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

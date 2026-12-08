@@ -13,6 +13,8 @@ class SocialSignInButtons extends StatelessWidget {
     required this.isSubmitting,
     required this.onGoogleTap,
     required this.onAppleTap,
+    this.googleBusy = false,
+    this.appleBusy = false,
     this.stacked = false,
     this.highlightGoogle = false,
     this.welcomeStyle = false,
@@ -23,6 +25,8 @@ class SocialSignInButtons extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onGoogleTap;
   final VoidCallback onAppleTap;
+  final bool googleBusy;
+  final bool appleBusy;
 
   /// The welcome page's full-width "Continue with ..." pills, one under the
   /// other, instead of the forms' two-up row.
@@ -50,6 +54,7 @@ class SocialSignInButtons extends StatelessWidget {
       label: stacked ? 'Continue with Google' : 'Google',
       semanticsLabel: 'Continue with Google',
       onPressed: isSubmitting ? null : onGoogleTap,
+      busy: googleBusy,
       mark: phoneSignIn ? null : const CustomPaint(painter: _GoogleMark()),
       lightFill: highlightGoogle,
       welcomeStyle: welcomeStyle,
@@ -62,6 +67,7 @@ class SocialSignInButtons extends StatelessWidget {
             label: stacked ? 'Continue with Apple' : 'Apple',
             semanticsLabel: 'Continue with Apple',
             onPressed: isSubmitting || !appleAvailable ? null : onAppleTap,
+            busy: appleBusy,
             mark: phoneSignIn
                 ? null
                 : const Icon(Icons.apple, size: AppAuthLayout.socialMarkSize),
@@ -103,6 +109,7 @@ class _SocialPill extends StatelessWidget {
     required this.semanticsLabel,
     required this.onPressed,
     required this.mark,
+    this.busy = false,
     this.lightFill = false,
     required this.welcomeStyle,
     required this.phoneSignIn,
@@ -113,6 +120,7 @@ class _SocialPill extends StatelessWidget {
   final String semanticsLabel;
   final VoidCallback? onPressed;
   final Widget? mark;
+  final bool busy;
   final bool lightFill;
   final bool welcomeStyle;
   final bool phoneSignIn;
@@ -122,9 +130,23 @@ class _SocialPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final spinnerColor = lightFill
+        ? AppPalette.navy
+        : welcomeStyle
+        ? AppPalette.white
+        : colors.onSurfaceVariant;
+    final leading = busy
+        ? CircularProgressIndicator(
+            strokeWidth: 2,
+            color: spinnerColor,
+            value: reduceMotion ? 0.75 : null,
+          )
+        : mark;
     final button = Semantics(
       button: true,
       enabled: onPressed != null,
+      liveRegion: busy,
       label: semanticsLabel,
       onTap: onPressed,
       excludeSemantics: true,
@@ -169,14 +191,14 @@ class _SocialPill extends StatelessWidget {
                 )
               : theme.textTheme.labelLarge,
         ),
-        child: mark == null
+        child: leading == null
             ? Text(label, textAlign: TextAlign.center)
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox.square(
                     dimension: welcomeStyle ? 20 : AppAuthLayout.socialMarkSize,
-                    child: mark,
+                    child: leading,
                   ),
                   SizedBox(width: welcomeStyle ? 10 : AppSpacing.smd),
                   Flexible(child: Text(label, textAlign: TextAlign.center)),

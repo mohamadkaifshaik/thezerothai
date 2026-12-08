@@ -377,6 +377,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         status: status,
         user: user,
         isSubmitting: false,
+        submittingAction: null,
+        isSigningOut: false,
         lastSessionEnd: lastSessionEnd,
         signedOutByDeviceRemoval: byRemoval,
         signedOutAfterOwnRemoval: byOwnRemoval,
@@ -404,13 +406,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailSignUpRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.email,
+        failure: null,
+      ),
+    );
     await _run(
       emit,
       () => _authRepository.signUpWithEmail(
         email: event.email,
         password: event.password,
       ),
+      keepSubmittingOnSuccess: _userSubscription != null,
     );
   }
 
@@ -418,13 +427,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.email,
+        failure: null,
+      ),
+    );
     await _run(
       emit,
       () => _authRepository.signInWithEmail(
         email: event.email,
         password: event.password,
       ),
+      keepSubmittingOnSuccess: _userSubscription != null,
     );
   }
 
@@ -432,23 +448,49 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthGoogleSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
-    await _run(emit, _authRepository.signInWithGoogle);
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.google,
+        failure: null,
+      ),
+    );
+    await _run(
+      emit,
+      _authRepository.signInWithGoogle,
+      keepSubmittingOnSuccess: _userSubscription != null,
+    );
   }
 
   Future<void> _onAppleSignInRequested(
     AuthAppleSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
-    await _run(emit, _authRepository.signInWithApple);
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.apple,
+        failure: null,
+      ),
+    );
+    await _run(
+      emit,
+      _authRepository.signInWithApple,
+      keepSubmittingOnSuccess: _userSubscription != null,
+    );
   }
 
   Future<void> _onVerificationResendRequested(
     AuthEmailVerificationResendRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.verification,
+        failure: null,
+      ),
+    );
     await _run(emit, () => _authRepository.sendEmailVerification());
   }
 
@@ -456,7 +498,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailVerificationCheckRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(isSubmitting: true, failure: null));
+    emit(
+      state.copyWith(
+        isSubmitting: true,
+        submittingAction: AuthSubmitAction.verification,
+        failure: null,
+      ),
+    );
     await _run(emit, () => _authRepository.reloadUser());
     // Force-refresh the ID token so its `email_verified` claim is current:
     // Firebase only re-mints claims on refresh, and a cached token can be up
@@ -489,6 +537,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // is armed then (`uid == null`).
     final uid = state.user?.uid;
     if (uid != null && event.uid != null && event.uid != uid) return;
+    emit(state.copyWith(isSigningOut: true));
     // An intent is armed only for a signed-in user and an arming request; a
     // non-arming one ([AuthSignOutRequested.arm] false) signs out without
     // making the end explicit. An intent already armed is never cleared
@@ -512,10 +561,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     try {
       await _authRepository.signOut();
+      if (uid == null || _userSubscription == null) {
+        emit(state.copyWith(isSigningOut: false));
+      }
     } catch (_) {
       // Disarm only when the user is still signed in: a partial failure
       // (Firebase signed out, the Google sign-out failed) is still the
       // explicit end, and its null user must read so.
+      if (uid == null || _authRepository.currentUser?.uid == uid) {
+        emit(state.copyWith(isSigningOut: false));
+      }
       if (intent != null &&
           _intent == intent &&
           _authRepository.currentUser?.uid == intent.uid) {
@@ -539,17 +594,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// changes arrive separately via the `authStateChanges()` subscription.
   Future<void> _run(
     Emitter<AuthState> emit,
-    Future<void> Function() action,
-  ) async {
+    Future<void> Function() action, {
+    bool keepSubmittingOnSuccess = false,
+  }) async {
     try {
       await action();
-      emit(state.copyWith(isSubmitting: false));
+      if (!keepSubmittingOnSuccess) {
+        emit(state.copyWith(isSubmitting: false, submittingAction: null));
+      }
     } on AuthFailure catch (failure) {
-      emit(state.copyWith(isSubmitting: false, failure: failure));
+      emit(
+        state.copyWith(
+          isSubmitting: false,
+          submittingAction: null,
+          failure: failure,
+        ),
+      );
     } catch (error) {
       emit(
         state.copyWith(
           isSubmitting: false,
+          submittingAction: null,
           failure: AuthFailure.unknown(error.toString()),
         ),
       );
