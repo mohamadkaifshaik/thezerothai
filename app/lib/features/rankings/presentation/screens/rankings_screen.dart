@@ -57,7 +57,12 @@ class _RankingsScreenState extends State<RankingsScreen> {
     super.initState();
     final cubit = context.read<RankingsCubit>();
     if (cubit.state.status == RankingsStatus.initial) {
-      cubit.load();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (cubit.state.status == RankingsStatus.initial) {
+          cubit.load();
+        }
+      });
     }
   }
 
@@ -315,6 +320,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                 ),
                 child: selected != null
                     ? SingleChildScrollView(
+                        primary: false,
                         child: CreatorBreakdownPanel(
                           entry: selected,
                           regionLabel: regionLabel,

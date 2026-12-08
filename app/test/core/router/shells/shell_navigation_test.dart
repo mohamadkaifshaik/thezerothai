@@ -368,6 +368,17 @@ void main() {
       expect(find.byType(CreatorStudioScreen), findsOneWidget);
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.selectedIndex, rail.destinations.length - 1);
+
+      // More stays interactive while selected (selectedIcon keeps an anchor)
+      // and switches cleanly to Advertise and Calls.
+      await openMore(tester);
+      expect(menuLabels(), findsNWidgets(4));
+      await tester.tap(
+        find.descendant(of: menuLabels(), matching: find.text('Calls')),
+      );
+      await tester.pumpAndSettle();
+      expect(app.path, AppRouter.callsPath);
+      expect(find.byType(CallsScreen), findsOneWidget);
     });
 
     for (final entry in {

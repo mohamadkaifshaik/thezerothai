@@ -177,7 +177,11 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   }
 
   // Anchors of the rail destinations that open a menu (`onActivate`), by index.
+  // Both `icon` and `selectedIcon` carry an anchor so the menu still opens
+  // when that destination is selected (e.g. More while on Creator Studio,
+  // Advertise, or Calls).
   final _anchorKeys = <int, GlobalKey>{};
+  final _selectedAnchorKeys = <int, GlobalKey>{};
 
   void _selectOnRail(int index) {
     final activate = widget.destinations[index].onActivate;
@@ -185,7 +189,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       widget.onDestinationSelected(index);
       return;
     }
-    final anchor = _anchorKeys[index]?.currentContext;
+    final anchor =
+        _selectedAnchorKeys[index]?.currentContext ??
+        _anchorKeys[index]?.currentContext;
     if (anchor != null) activate(anchor);
   }
 
@@ -507,6 +513,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   NavigationRailDestination _railDestination(int index, AppNavDestination d) {
     final label = Text(d.label);
     final icon = d.iconWidget(d.icon);
+    final selectedIcon = d.iconWidget(d.selectedIcon);
     return NavigationRailDestination(
       icon: d.onActivate == null
           ? icon
@@ -514,7 +521,12 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               key: _anchorKeys.putIfAbsent(index, GlobalKey.new),
               child: icon,
             ),
-      selectedIcon: d.iconWidget(d.selectedIcon),
+      selectedIcon: d.onActivate == null
+          ? selectedIcon
+          : KeyedSubtree(
+              key: _selectedAnchorKeys.putIfAbsent(index, GlobalKey.new),
+              child: selectedIcon,
+            ),
       label: d.semanticsLabel == null
           ? label
           : Semantics(
@@ -583,11 +595,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _WidthProbe(
+              key: const ValueKey('desktop-rail'),
               onWidth: desktop ? _onRailWidth : null,
               child: group(_wideRail(isDesktop, style, compose, accountChip)),
             ),
             if (master != null)
               SizedBox(
+                key: const ValueKey('desktop-master-pane'),
                 width: AppSize.sideColumn,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -599,7 +613,10 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 ),
               ),
             // The feed column: at most 600dp, between two hairlines.
+            // Keyed so inserting or removing `master` before it never
+            // unmounts `widget.body` or reparents the shell navigator.
             Flexible(
+              key: const ValueKey('desktop-primary'),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: AppSize.contentMax),
                 child: DecoratedBox(
@@ -614,6 +631,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
             ),
             if (isDesktop && side != null)
               Padding(
+                key: const ValueKey('desktop-side-column'),
                 padding: const EdgeInsets.only(left: AppSpacing.lg),
                 child: SizedBox(
                   width: AppSize.sideColumn,
@@ -711,7 +729,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
 /// Reports its child's laid-out width to [onWidth] (when set) after each
 /// layout; it paints and hit-tests as its child alone.
 class _WidthProbe extends SingleChildRenderObjectWidget {
-  const _WidthProbe({required this.onWidth, required super.child});
+  const _WidthProbe({super.key, required this.onWidth, required super.child});
 
   final ValueChanged<double>? onWidth;
 

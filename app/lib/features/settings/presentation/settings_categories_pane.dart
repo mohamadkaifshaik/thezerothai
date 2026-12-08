@@ -346,6 +346,7 @@ class _CategoriesListState extends State<_CategoriesList> {
       ];
     }
     return ListView(
+      primary: false,
       padding: EdgeInsets.only(
         bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
