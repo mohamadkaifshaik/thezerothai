@@ -38,6 +38,20 @@ class ShareLinks {
   /// The shareable link of the profile @[handle]: [origin] plus the in-app
   /// profile route, nothing else (no id, query or token).
   String profileUrl(String handle) => '$origin${AppRouter.profilePath(handle)}';
+
+  /// The shareable link of a regional Top-10 rankings board (no uid or publicId).
+  String rankingsBoardUrl({
+    required String scope,
+    required String geoCode,
+    required String window,
+    required String category,
+  }) =>
+      '$origin${AppRouter.rankingsBoardPath(scope: scope, geoCode: geoCode, window: window, category: category)}';
+
+  /// The shareable link of an individual creator's rank card, addressed strictly
+  /// by public @[handle] (never Firebase uid or publicId).
+  String creatorRankUrl(String handle, {String window = 'week'}) =>
+      '$origin${AppRouter.creatorRankPath(handle, window: window)}';
 }
 
 /// Hands [ShareLinks] to the post action row. A tree without a scope offers

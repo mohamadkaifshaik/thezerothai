@@ -1,0 +1,364 @@
+package apiserver
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+	"github.com/dzeroth/dzeroth/backend/internal/webpreview"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+)
+
+type webPreviewPlanAdapter struct {
+	reader beacons.PublicReader
+}
+
+func (a webPreviewPlanAdapter) GetPublicPlan(ctx context.Context, beaconID string) (*webpreview.PlanPreview, error) {
+	if a.reader == nil {
+		return nil, webpreview.ErrNotFound
+	}
+	v, err := a.reader.GetPublicBeacon(ctx, beaconID)
+	if err != nil {
+		if errors.Is(err, beacons.ErrNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	return &webpreview.PlanPreview{
+		BeaconID:      v.BeaconID,
+		Title:         v.Title,
+		Details:       v.Details,
+		Activity:      string(v.Activity),
+		Venue:         v.Venue,
+		AreaLabel:     v.AreaLabel,
+		StartAt:       v.StartAt,
+		EndAt:         v.EndAt,
+		DurationMin:   v.DurationMin,
+		OpenSpots:     v.OpenSpots,
+		AcceptedCount: v.AcceptedCount,
+		Cost:          string(v.Cost),
+		ChatPref:      string(v.ChatPref),
+		Status:        string(v.Status),
+		Organiser: webpreview.AuthorInfo{
+			Handle:               v.OrganiserHandle,
+			DisplayName:          v.OrganiserDisplayName,
+			AvatarURL:            v.OrganiserAvatarURL,
+			Verified:             v.OrganiserVerified,
+			SubscriptionVerified: v.OrganiserSubscriptionVerified,
+		},
+	}, nil
+}
+
+type webPreviewPostAdapter struct {
+	posts          posts.Reader
+	directory      identity.Directory
+	protected      *identity.ProtectedSetLoader
+	plans          beacons.PublicReader
+	flags          *flags.Registry
+	viewsThreshold int64
+	now            func() time.Time
+}
+
+func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string) (*webpreview.PostPreview, error) {
+	if a.posts == nil || a.directory == nil {
+		return nil, webpreview.ErrNotFound
+	}
+	if a.flags != nil && a.flags.GloballyOff(posts.FlagName) {
+		return nil, webpreview.ErrNotFound
+	}
+	p, err := a.posts.Get(ctx, postID)
+	if err != nil {
+		if errors.Is(err, posts.ErrNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	if p == nil || !p.Visible() {
+		return nil, webpreview.ErrNotFound
+	}
+	// If someone shared a REPOST row id directly, follow once to the original post.
+	if p.Kind == posts.KindRepost && p.RepostOfID != "" {
+		orig, origErr := a.posts.Get(ctx, p.RepostOfID)
+		if origErr != nil || orig == nil || !orig.Visible() {
+			return nil, webpreview.ErrNotFound
+		}
+		p = orig
+	}
+
+	// Fail closed on protected authors and non-ACTIVE accounts.
+	var protectedSet identity.ProtectedSet
+	if a.protected != nil {
+		set, pErr := a.protected.Current(ctx)
+		if pErr != nil {
+			return nil, pErr
+		}
+		protectedSet = set
+		if protectedSet.Has(p.AuthorID) {
+			return nil, webpreview.ErrNotFound
+		}
+	}
+
+	profiles, err := a.directory.GetProfiles(ctx, []string{p.AuthorID})
+	if err != nil {
+		return nil, err
+	}
+	author, ok := profiles[p.AuthorID]
+	if !ok || author.Status != identity.AccountStatusActive || author.IsPrivate {
+		return nil, webpreview.ErrNotFound
+	}
+	avatarURL := author.AvatarThumbURL
+	if avatarURL == "" {
+		avatarURL = author.AvatarURL
+	}
+
+	media := make([]webpreview.MediaPreview, 0, len(p.Media))
+	for _, m := range p.Media {
+		media = append(media, webpreview.MediaPreview{
+			URL:         m.URL,
+			ThumbURL:    m.ThumbURL,
+			Width:       m.Width,
+			Height:      m.Height,
+			AltText:     m.AltText,
+			ContentType: m.ContentType,
+			Sensitive:   (m.VideoLabels & 0x7) != 0,
+			AIGenerated: (m.VideoLabels & 0x8) != 0,
+		})
+	}
+
+	var pollPreview *webpreview.PollPreview
+	if p.Poll != nil && (a.flags == nil || !a.flags.GloballyOff(posts.PollsFlagName)) {
+		now := time.Now()
+		if a.now != nil {
+			now = a.now()
+		}
+		closed := !now.Before(p.Poll.ClosesAt)
+		total := p.Poll.Total
+		choices := make([]webpreview.PollChoicePreview, 0, len(p.Poll.Options))
+		for i, label := range p.Poll.Options {
+			pct := 0
+			votes := int64(0)
+			if closed && total > 0 && i < len(p.Poll.Counts) {
+				votes = p.Poll.Counts[i]
+				pct = int((votes * 100) / total)
+			}
+			choices = append(choices, webpreview.PollChoicePreview{
+				Label:   label,
+				Votes:   votes,
+				Percent: pct,
+			})
+		}
+		pollPreview = &webpreview.PollPreview{
+			Choices:        choices,
+			TotalVotes:     total,
+			ClosesAt:       p.Poll.ClosesAt,
+			Closed:         closed,
+			ResultsVisible: closed,
+		}
+	}
+
+	var embedded *webpreview.EmbeddedPostPreview
+	if p.Kind == posts.KindQuote && p.Embedded != nil {
+		if p.Embedded.Unavailable || (protectedSet != nil && protectedSet.Has(p.EmbeddedAuthor())) {
+			embedded = &webpreview.EmbeddedPostPreview{Unavailable: true}
+		} else {
+			embedded = &webpreview.EmbeddedPostPreview{
+				PostID: p.Embedded.PostID,
+				Author: webpreview.AuthorInfo{
+					Handle:      p.Embedded.Author.Handle,
+					DisplayName: p.Embedded.Author.DisplayName,
+					AvatarURL:   p.Embedded.Author.AvatarURL,
+					Verified:    p.Embedded.Author.Verified,
+				},
+				Text:      p.Embedded.Text,
+				CreatedAt: p.Embedded.CreatedAt,
+			}
+		}
+	}
+
+	var embeddedPlan *webpreview.EmbeddedPlanPreview
+	if p.BeaconID != "" && a.plans != nil && (a.flags == nil || !a.flags.GloballyOff(posts.PostBeaconFlagName)) {
+		if b, bErr := a.plans.GetPublicBeacon(ctx, p.BeaconID); bErr == nil {
+			embeddedPlan = &webpreview.EmbeddedPlanPreview{
+				BeaconID: b.BeaconID,
+				Title:    b.Title,
+				Activity: string(b.Activity),
+				Venue:    b.Venue,
+				StartAt:  b.StartAt,
+				Status:   string(b.Status),
+			}
+		}
+	}
+
+	var viewCount *int64
+	if a.flags == nil || !a.flags.GloballyOff(posts.ViewsFlagName) {
+		if p.ViewCount >= a.viewsThreshold && a.viewsThreshold > 0 {
+			vc := p.ViewCount
+			viewCount = &vc
+		}
+	}
+
+	communityName := ""
+	if p.Community != nil && !p.CommunityHidden {
+		communityName = p.Community.Name
+	}
+
+	return &webpreview.PostPreview{
+		PostID: p.ID,
+		Author: webpreview.AuthorInfo{
+			Handle:               author.Handle,
+			DisplayName:          author.DisplayName,
+			AvatarURL:            avatarURL,
+			Verified:             author.Verified,
+			SubscriptionVerified: author.SubscriptionVerified,
+		},
+		Text:            p.Text,
+		Media:           media,
+		CreatedAt:       p.CreatedAt,
+		LikeCount:       p.LikeCount,
+		ReplyCount:      p.ReplyCount,
+		RepostCount:     p.RepostCount,
+		QuoteCount:      p.QuoteCount,
+		ViewCount:       viewCount,
+		CommunityName:   communityName,
+		PaidPartnership: p.PaidPartnership,
+		MadeWithAI:      p.MadeWithAI,
+		Poll:            pollPreview,
+		Embedded:        embedded,
+		EmbeddedPlan:    embeddedPlan,
+	}, nil
+}
+
+type webPreviewRankingsAdapter struct {
+	svc *rankings.Service
+}
+
+func (a webPreviewRankingsAdapter) GetPublicLeaderboard(ctx context.Context, scopeRaw, geoCode, windowRaw, categoryRaw string) (*webpreview.LeaderboardPreview, error) {
+	if a.svc == nil {
+		return nil, webpreview.ErrNotFound
+	}
+	scope, ok := rankings.ParseScope(scopeRaw)
+	if !ok {
+		return nil, webpreview.ErrNotFound
+	}
+	win, ok := rankings.ParseWindow(windowRaw)
+	if !ok {
+		return nil, webpreview.ErrNotFound
+	}
+	cat, ok := rankings.ParseCategory(categoryRaw)
+	if !ok {
+		return nil, webpreview.ErrNotFound
+	}
+	lb, err := a.svc.GetPublicLeaderboard(ctx, scope, geoCode, win, cat)
+	if err != nil {
+		if errors.Is(err, rankings.ErrPreviewNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	entries := make([]webpreview.LeaderboardEntryPreview, 0, len(lb.Entries))
+	for _, e := range lb.Entries {
+		var ap *webpreview.ActivePlanTeaser
+		if e.ActivePlan != nil {
+			ap = &webpreview.ActivePlanTeaser{
+				BeaconID: e.ActivePlan.BeaconID,
+				Title:    e.ActivePlan.Title,
+				Venue:    e.ActivePlan.Venue,
+				StartAt:  e.ActivePlan.StartAt,
+			}
+		}
+		entries = append(entries, webpreview.LeaderboardEntryPreview{
+			Rank:         e.Rank,
+			PreviousRank: e.PreviousRank,
+			Creator: webpreview.AuthorInfo{
+				Handle:               e.Handle,
+				DisplayName:          e.DisplayName,
+				AvatarURL:            e.AvatarURL,
+				Verified:             e.Verified,
+				SubscriptionVerified: e.SubscriptionVerified,
+			},
+			PrimaryStrength: e.PrimaryStrength,
+			TotalPoints:     e.TotalPoints,
+			Breakdown: webpreview.ScoreBreakdown{
+				PlansPoints:    e.Breakdown.PlansPoints,
+				VideosPoints:   e.Breakdown.VideosPoints,
+				ArticlesPoints: e.Breakdown.ArticlesPoints,
+				PostsPoints:    e.Breakdown.PostsPoints,
+				TotalPoints:    e.Breakdown.TotalPoints,
+			},
+			ActivePlan: ap,
+		})
+	}
+	return &webpreview.LeaderboardPreview{
+		Scope:       string(lb.Scope),
+		GeoCode:     lb.GeoCode,
+		RegionLabel: lb.RegionLabel,
+		Window:      string(lb.Window),
+		Category:    string(lb.Category),
+		Entries:     entries,
+		UpdatedAt:   lb.UpdatedAt,
+	}, nil
+}
+
+func (a webPreviewRankingsAdapter) GetPublicCreatorRank(ctx context.Context, handle, windowRaw string) (*webpreview.CreatorRankPreview, error) {
+	if a.svc == nil {
+		return nil, webpreview.ErrNotFound
+	}
+	win, ok := rankings.ParseWindow(windowRaw)
+	if !ok {
+		return nil, webpreview.ErrNotFound
+	}
+	cr, err := a.svc.GetPublicCreatorRank(ctx, handle, win)
+	if err != nil {
+		if errors.Is(err, rankings.ErrPreviewNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	toScope := func(s *rankings.PublicScopeRank) *webpreview.ScopeRankPreview {
+		if s == nil {
+			return nil
+		}
+		return &webpreview.ScopeRankPreview{
+			Scope:       string(s.Scope),
+			GeoCode:     s.GeoCode,
+			RegionLabel: s.RegionLabel,
+			Rank:        s.Rank,
+			TotalPoints: s.TotalPoints,
+		}
+	}
+	var ap *webpreview.ActivePlanTeaser
+	if cr.ActivePlan != nil {
+		ap = &webpreview.ActivePlanTeaser{
+			BeaconID: cr.ActivePlan.BeaconID,
+			Title:    cr.ActivePlan.Title,
+			Venue:    cr.ActivePlan.Venue,
+			StartAt:  cr.ActivePlan.StartAt,
+		}
+	}
+	return &webpreview.CreatorRankPreview{
+		Creator: webpreview.AuthorInfo{
+			Handle:               cr.Handle,
+			DisplayName:          cr.DisplayName,
+			AvatarURL:            cr.AvatarURL,
+			Verified:             cr.Verified,
+			SubscriptionVerified: cr.SubscriptionVerified,
+		},
+		Window:          string(cr.Window),
+		PrimaryStrength: cr.PrimaryStrength,
+		Breakdown: webpreview.ScoreBreakdown{
+			PlansPoints:    cr.Breakdown.PlansPoints,
+			VideosPoints:   cr.Breakdown.VideosPoints,
+			ArticlesPoints: cr.Breakdown.ArticlesPoints,
+			PostsPoints:    cr.Breakdown.PostsPoints,
+			TotalPoints:    cr.Breakdown.TotalPoints,
+		},
+		DistrictRank: toScope(cr.DistrictRank),
+		StateRank:    toScope(cr.StateRank),
+		CountryRank:  toScope(cr.CountryRank),
+		ActivePlan:   ap,
+	}, nil
+}

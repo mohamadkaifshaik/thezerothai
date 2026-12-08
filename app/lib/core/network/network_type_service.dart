@@ -32,6 +32,10 @@ abstract interface class NetworkTypeService {
   /// the connection then counts as unmetered, and the settings page says so.
   bool get canDistinguish;
 
+  /// Whether the platform has confirmed an active mobile-data (metered and
+  /// online) connection, as opposed to the initial cautious pre-check default.
+  bool get isMobileDataActive;
+
   /// Stops listening.
   void dispose();
 }
@@ -77,6 +81,7 @@ class ConnectivityNetworkTypeService implements NetworkTypeService {
 
   final bool _web;
   late bool _metered;
+  bool _checked = false;
   bool _online = true;
   StreamSubscription<List<ConnectivityResult>>? _sub;
   final _changes = StreamController<bool>.broadcast();
@@ -97,14 +102,20 @@ class ConnectivityNetworkTypeService implements NetworkTypeService {
   @override
   bool get canDistinguish => !_web;
 
+  @override
+  bool get isMobileDataActive => !_web && _checked && _metered && _online;
+
   void _apply(List<ConnectivityResult> results) {
+    final wasChecked = _checked;
+    _checked = true;
     final nowOnline = !isOfflineConnection(results);
     if (nowOnline != _online && !_onlineChanges.isClosed) {
       _online = nowOnline;
       _onlineChanges.add(nowOnline);
     }
     final next = isMeteredConnection(results, web: _web);
-    if (next == _metered || _changes.isClosed) return;
+    if (next == _metered && wasChecked) return;
+    if (_changes.isClosed) return;
     _metered = next;
     _changes.add(next);
   }

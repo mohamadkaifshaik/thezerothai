@@ -6,6 +6,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/app_back_header.dart';
 import '../../../shared/widgets/primitives/app_empty_view.dart';
@@ -250,41 +251,47 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
         final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
         return RefreshIndicator(
           onRefresh: _cubit.load,
-          child: CustomScrollView(
-            slivers: [
-              SliverList.builder(
-                itemCount: shown.length + tail,
-                itemBuilder: (context, i) {
-                  if (i >= shown.length) return _tail(context, state);
-                  final list = shown[i];
-                  final follow = canFollowList(list, viewer)
-                      ? ListFollowButton(
-                          listName: list.name,
-                          following: list.followedByViewer,
-                          busy: state.busyIds.contains(list.listId),
-                          onToggle: () => _toggle(list.listId),
-                        )
-                      : null;
-                  return ListRow(
-                    key: ValueKey(list.listId),
-                    list: list,
-                    style: style,
-                    followers: true,
-                    onTap: () => context.push(AppRouter.listPath(list.listId)),
-                    // Beside the row; under it when the text is large and the
-                    // button no longer fits.
-                    trailing: follow == null || stacked
-                        ? null
-                        : Padding(
-                            padding: EdgeInsetsDirectional.only(end: gutter),
-                            child: follow,
-                          ),
-                    footer: stacked ? follow : null,
-                  );
-                },
-              ),
-              const ShellBottomInsetSliver(),
-            ],
+          child: ScrollPrefetchListener(
+            enabled:
+                state.hasMore && !state.loadingMore && !state.loadMoreFailed,
+            onPrefetch: _cubit.loadMore,
+            child: CustomScrollView(
+              slivers: [
+                SliverList.builder(
+                  itemCount: shown.length + tail,
+                  itemBuilder: (context, i) {
+                    if (i >= shown.length) return _tail(context, state);
+                    final list = shown[i];
+                    final follow = canFollowList(list, viewer)
+                        ? ListFollowButton(
+                            listName: list.name,
+                            following: list.followedByViewer,
+                            busy: state.busyIds.contains(list.listId),
+                            onToggle: () => _toggle(list.listId),
+                          )
+                        : null;
+                    return ListRow(
+                      key: ValueKey(list.listId),
+                      list: list,
+                      style: style,
+                      followers: true,
+                      onTap: () =>
+                          context.push(AppRouter.listPath(list.listId)),
+                      // Beside the row; under it when the text is large and the
+                      // button no longer fits.
+                      trailing: follow == null || stacked
+                          ? null
+                          : Padding(
+                              padding: EdgeInsetsDirectional.only(end: gutter),
+                              child: follow,
+                            ),
+                      footer: stacked ? follow : null,
+                    );
+                  },
+                ),
+                const ShellBottomInsetSliver(),
+              ],
+            ),
           ),
         );
     }

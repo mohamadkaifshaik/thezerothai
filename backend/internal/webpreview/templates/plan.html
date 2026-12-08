@@ -1,0 +1,60 @@
+{{define "plan_body"}}
+<article class="card">
+  <div class="pill-row">
+    <span class="pill pill-navy">{{activityEmoji .Activity}} {{activityLabel .Activity}} Plan</span>
+    {{if eq .Status "open"}}
+      <span class="pill pill-teal">Open · {{.SpotsLeft}} of {{.OpenSpots}} spots left</span>
+    {{else if eq .Status "full"}}
+      <span class="pill pill-amber">Full · {{.AcceptedCount}}/{{.OpenSpots}}</span>
+    {{else if eq .Status "cancelled"}}
+      <span class="pill pill-danger">Cancelled</span>
+    {{else}}
+      <span class="pill">Ended</span>
+    {{end}}
+  </div>
+
+  <h1 class="h1">{{.Title}}</h1>
+
+  <div class="author-row" style="margin-top:14px;">
+    {{if .Organiser.AvatarURL}}
+      <img class="avatar" src="{{.Organiser.AvatarURL}}" alt="{{.Organiser.DisplayOrHandle}}">
+    {{else}}
+      <span class="avatar">{{.Organiser.Initials}}</span>
+    {{end}}
+    <div>
+      <div class="author-name">
+        <span>{{.Organiser.DisplayOrHandle}}</span>
+        {{if .Organiser.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Organiser.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+      </div>
+      <div class="author-handle">Hosted by @{{.Organiser.Handle}}</div>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-box">
+      <div class="meta-label">When</div>
+      <div class="meta-val">{{formatISTTime .StartAt}}</div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">{{.DurationMin}} minutes</div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Where</div>
+      <div class="meta-val">{{.Venue}}</div>
+      {{if .AreaLabel}}<div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">{{.AreaLabel}}</div>{{end}}
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Spots</div>
+      <div class="meta-val">{{.AcceptedCount}} / {{.OpenSpots}} joined</div>
+      {{if eq .Status "open"}}<div style="font-size:12px; color:var(--teal-dark); margin-top:2px;">{{.SpotsLeft}} spot{{if ne .SpotsLeft 1}}s{{end}} available</div>{{end}}
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Details</div>
+      <div class="meta-val">{{costLabel .Cost}}</div>
+      {{if chatPrefLabel .ChatPref}}<div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">{{chatPrefLabel .ChatPref}}</div>{{end}}
+    </div>
+  </div>
+
+  {{if .Details}}
+    <div class="body-text" style="margin-top:16px;">{{.Details}}</div>
+  {{end}}
+</article>
+{{end}}

@@ -234,6 +234,23 @@ class AppRouter {
   static String planEditPath(String beaconId) => '${planPath(beaconId)}/edit';
   // Regional Influencer Rankings (District / State / Country Top 10).
   static const rankingsPath = '/rankings';
+
+  /// Shareable regional leaderboard route (no uid or publicId).
+  static String rankingsBoardPath({
+    required String scope,
+    required String geoCode,
+    required String window,
+    required String category,
+  }) =>
+      '/rankings/${Uri.encodeComponent(scope)}'
+      '/${Uri.encodeComponent(geoCode)}'
+      '/${Uri.encodeComponent(window)}'
+      '/${Uri.encodeComponent(category)}';
+
+  /// Shareable individual creator rank route addressed strictly by public handle
+  /// (never Firebase uid or publicId).
+  static String creatorRankPath(String handle, {String window = 'week'}) =>
+      '/rankings/creator/${Uri.encodeComponent(handle)}/${Uri.encodeComponent(window)}';
   // The search results, behind the `search` flag; build links with
   // `searchResultsLocation` (domain/search_routes.dart).
   static const searchRoute = '/search';
@@ -351,9 +368,14 @@ class AppRouter {
 
   static final _deepLinkPatterns = [
     RegExp(r'^/articles/[A-Za-z0-9_-]{16,64}(?:/focus)?$'),
+    RegExp(r'^/plans/\d{19}$'),
     RegExp(r'^/post/\d{19}$'),
     RegExp(r'^/post/\d{19}/photo/[1-4]$'),
     RegExp(r'^/compose/reply/\d{19}$'),
+    RegExp(
+      r'^/rankings/(?:district|state|country)/[A-Za-z0-9._-]+/(?:week|month)/(?:all|plans|videos|articles|posts)$',
+    ),
+    RegExp(r'^/rankings/creator/[A-Za-z0-9_]{3,15}(?:/(?:week|month))?$'),
     // A uid is Firebase's alphanumeric id. No `%`: `%2F` and `%0D%0A` never
     // become part of a target (I-1).
     RegExp(r'^/u/[A-Za-z0-9-]{1,128}$'),
@@ -425,7 +447,14 @@ class AppRouter {
     final from = state.uri.path;
     final hop = _isHopPath(from);
     if (result != null) {
-      final target = deepLinkTarget(state.uri);
+      var target = deepLinkTarget(state.uri);
+      if (target == null && from == welcomePath) {
+        final nextParam = state.uri.queryParameters['next'];
+        if (nextParam != null && nextParam.isNotEmpty) {
+          final parsed = Uri.tryParse(nextParam);
+          if (parsed != null) target = deepLinkTarget(parsed);
+        }
+      }
       if (target != null && !_landed) {
         _pendingTarget = target;
       } else if (!hop) {

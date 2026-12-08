@@ -1,0 +1,172 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Meta.Title}}</title>
+  <meta name="description" content="{{.Meta.Description}}">
+  <meta name="theme-color" content="#0D1528">
+  {{if .Meta.NoIndex}}<meta name="robots" content="noindex, nofollow">{{end}}
+  <link rel="canonical" href="{{.Meta.CanonicalURL}}">
+  <link rel="icon" type="image/png" href="/favicon.png">
+
+  <!-- Open Graph (WhatsApp, Telegram, LinkedIn, Discord, iMessage) -->
+  <meta property="og:site_name" content="Dzeroth">
+  <meta property="og:type" content="{{.Meta.OGType}}">
+  <meta property="og:title" content="{{.Meta.Title}}">
+  <meta property="og:description" content="{{.Meta.Description}}">
+  <meta property="og:url" content="{{.Meta.CanonicalURL}}">
+  {{if .Meta.OGImageURL}}
+  <meta property="og:image" content="{{.Meta.OGImageURL}}">
+  <meta property="og:image:secure_url" content="{{.Meta.OGImageURL}}">
+  {{if .Meta.OGImageAlt}}<meta property="og:image:alt" content="{{.Meta.OGImageAlt}}">{{end}}
+  {{if gt .Meta.OGImageWidth 0}}<meta property="og:image:width" content="{{.Meta.OGImageWidth}}">{{end}}
+  {{if gt .Meta.OGImageHeight 0}}<meta property="og:image:height" content="{{.Meta.OGImageHeight}}">{{end}}
+  {{end}}
+  {{if .Meta.VideoURL}}
+  <meta property="og:video" content="{{.Meta.VideoURL}}">
+  <meta property="og:video:secure_url" content="{{.Meta.VideoURL}}">
+  <meta property="og:video:type" content="{{.Meta.VideoType}}">
+  {{if gt .Meta.VideoWidth 0}}<meta property="og:video:width" content="{{.Meta.VideoWidth}}">{{end}}
+  {{if gt .Meta.VideoHeight 0}}<meta property="og:video:height" content="{{.Meta.VideoHeight}}">{{end}}
+  {{end}}
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="{{.Meta.TwitterCard}}">
+  <meta name="twitter:title" content="{{.Meta.Title}}">
+  <meta name="twitter:description" content="{{.Meta.Description}}">
+  {{if .Meta.OGImageURL}}<meta name="twitter:image" content="{{.Meta.OGImageURL}}">{{end}}
+
+  <style>
+    :root {
+      --bg: #F6F4EF;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1EFE9;
+      --ink: #0D1528;
+      --ink-muted: #51607A;
+      --ink-subtle: #7B879E;
+      --teal: #19D3BE;
+      --teal-dark: #0D9488;
+      --teal-tint: #E6FAF7;
+      --amber: #B45309;
+      --amber-tint: #FEF3C7;
+      --danger: #B91C1C;
+      --danger-tint: #FEE2E2;
+      --hairline: rgba(13, 21, 40, 0.10);
+      --radius: 20px;
+      --radius-sm: 12px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5; }
+    a { color: inherit; text-decoration: none; }
+    .topbar { position: sticky; top: 0; z-index: 20; background: rgba(246, 244, 239, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--hairline); }
+    .topbar-inner { max-width: 680px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.06em; font-size: 15px; color: var(--ink); }
+    .brand svg { width: 32px; height: 32px; flex-shrink: 0; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 14px; border-radius: 999px; padding: 10px 18px; border: 1px solid transparent; cursor: pointer; transition: opacity .15s ease; }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary { background: var(--ink); color: #FFFFFF; }
+    .btn-teal { background: var(--teal); color: var(--ink); }
+    .btn-outline { background: transparent; border-color: var(--hairline); color: var(--ink); }
+    .btn-block { width: 100%; padding: 13px 20px; font-size: 15px; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 20px 16px 56px; }
+    .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 22px; box-shadow: 0 2px 12px rgba(13, 21, 40, 0.04); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; padding: 5px 11px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-muted); }
+    .pill-teal { background: var(--teal-tint); color: var(--teal-dark); }
+    .pill-navy { background: var(--ink); color: #FFFFFF; }
+    .pill-amber { background: var(--amber-tint); color: var(--amber); }
+    .pill-danger { background: var(--danger-tint); color: var(--danger); }
+    .author-row { display: flex; align-items: center; gap: 12px; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--ink); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+    .avatar-sm { width: 34px; height: 34px; font-size: 13px; }
+    .author-name { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 5px; }
+    .author-handle { font-size: 13px; color: var(--ink-muted); }
+    .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--teal); color: var(--ink); font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
+    .tick-blue { background: #2563EB; color: #FFFFFF; }
+    .h1 { font-size: 24px; line-height: 1.25; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.02em; }
+    .body-text { font-size: 16px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; margin: 14px 0; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
+    .meta-box { background: var(--surface-subtle); border-radius: var(--radius-sm); padding: 12px 14px; }
+    .meta-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-subtle); font-weight: 700; }
+    .meta-val { font-size: 14px; font-weight: 600; margin-top: 3px; color: var(--ink); }
+    .media-grid { display: grid; gap: 6px; margin: 14px 0; border-radius: 14px; overflow: hidden; }
+    .media-grid-1 { grid-template-columns: 1fr; }
+    .media-grid-2 { grid-template-columns: repeat(2, 1fr); }
+    .media-img { width: 100%; max-height: 480px; object-fit: cover; display: block; background: #0D1528; }
+    .video-wrap { margin: 14px 0; border-radius: 14px; overflow: hidden; background: #000; }
+    .video-wrap video { width: 100%; max-height: 560px; display: block; }
+    .cw-box { background: var(--ink); color: #FFFFFF; border-radius: 14px; padding: 18px; margin: 14px 0; }
+    .cw-box summary { cursor: pointer; font-weight: 700; color: var(--teal); list-style: none; }
+    .poll-box { margin: 14px 0; display: flex; flex-direction: column; gap: 8px; }
+    .poll-choice { position: relative; border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 14px; overflow: hidden; display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+    .poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--teal-tint); z-index: 0; }
+    .poll-choice span { position: relative; z-index: 1; }
+    .embed-card { border: 1px solid var(--hairline); border-radius: 14px; padding: 14px; margin: 14px 0; background: var(--surface-subtle); display: block; }
+    .stats-row { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--ink-muted); font-weight: 600; }
+    .cta-banner { margin-top: 18px; background: var(--ink); color: #FFFFFF; border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .cta-banner p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.78); }
+    .rank-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .rank-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface); }
+    .rank-row:hover { border-color: var(--teal-dark); }
+    .rank-num { width: 32px; text-align: center; font-weight: 800; font-size: 16px; color: var(--ink); flex-shrink: 0; }
+    .rank-num-top { color: var(--teal-dark); }
+    .rank-delta { font-size: 11px; font-weight: 700; display: block; }
+    .delta-up { color: #059669; }
+    .delta-down { color: #DC2626; }
+    .rank-pts { margin-left: auto; text-align: right; flex-shrink: 0; }
+    .rank-pts strong { display: block; font-size: 15px; color: var(--ink); }
+    .rank-pts span { font-size: 11px; color: var(--ink-subtle); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .tab { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-subtle); color: var(--ink-muted); }
+    .tab-active { background: var(--ink); color: #FFFFFF; }
+    .pillar-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+    .pillar-box { background: var(--surface-subtle); border-radius: 12px; padding: 12px; }
+    .footer { max-width: 680px; margin: 28px auto 0; padding: 0 16px; font-size: 12px; color: var(--ink-subtle); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .footer a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="Dzeroth home">
+        <svg viewBox="0 0 1000 1000" fill="none" aria-hidden="true">
+          <rect width="1000" height="1000" rx="220" fill="#0D1528" />
+          <path fill="#FFFFFF" fill-rule="evenodd" d="M 660 190 C 660 159.6 684.6 135 715 135 L 757 135 C 787.4 135 812 159.6 812 190 L 812 580 C 812 738 678 851 502 851 C 447 851 395 837 349 811 L 226 866 C 202 877 180 851 193 830 L 256 731 C 220 686 200 633 200 575 C 200 412 338 281 512 281 C 567 281 618 297 660 325 Z M 503 384 A 173 182 0 1 0 503 748 A 173 182 0 1 0 503 384 Z" />
+          <line x1="416" y1="646" x2="581" y2="485" stroke="#19D3BE" stroke-width="68" stroke-linecap="round" />
+        </svg>
+        <span>DZEROTH</span>
+      </a>
+      <a class="btn btn-primary" href="{{.Meta.OpenAppPath}}">Open in Dzeroth</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {{if eq .Kind "plan"}}{{template "plan_body" .Plan}}
+    {{else if eq .Kind "post"}}{{template "post_body" .Post}}
+    {{else if eq .Kind "rankings"}}{{template "rankings_body" .Leaderboard}}
+    {{else if eq .Kind "creator_rank"}}{{template "creator_rank_body" .CreatorRank}}
+    {{else}}{{template "not_found_body" .}}
+    {{end}}
+
+    {{if ne .Kind "not_found"}}
+    <section class="cta-banner">
+      <div>
+        <strong style="font-size:17px;">Continue on Dzeroth</strong>
+        <p>Join local plans, reply to posts, watch videos, and climb regional creator rankings.</p>
+      </div>
+      <a class="btn btn-teal btn-block" href="{{.Meta.OpenAppPath}}">Open in Dzeroth</a>
+    </section>
+    {{end}}
+  </main>
+
+  <footer class="footer">
+    <span>© Dzeroth · Zero Distance</span>
+    <div style="display:flex; gap:14px;">
+      <a href="/about.html">About</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+    </div>
+  </footer>
+</body>
+</html>{{end}}

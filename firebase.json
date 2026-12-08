@@ -10,10 +10,44 @@
     "public": "app/build/web",
     "cleanUrls": true,
     "trailingSlash": false,
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "!**/.well-known",
+      "!**/.well-known/**",
+      "**/node_modules/**"
+    ],
     "rewrites": [
       {
         "source": "/api/**",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "regex": "^/plans/[0-9]{19}$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "regex": "^/post/[0-9]{19}$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "regex": "^/rankings/(creator/[A-Za-z0-9_]{1,30}(/(week|month))?|(district|state|country)/[A-Za-z0-9._-]+/(week|month)/(all|plans|videos|articles|posts))$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/og/**",
         "run": {
           "serviceId": "api",
           "region": "asia-south1"
@@ -72,6 +106,20 @@
       {
         "source": "/canvaskit/**",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
+        "source": "/.well-known/apple-app-site-association",
+        "headers": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cache-Control", "value": "public, max-age=3600" }
+        ]
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Cache-Control", "value": "public, max-age=3600" }
+        ]
       },
       {
         "source": "**/*.@(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2)",

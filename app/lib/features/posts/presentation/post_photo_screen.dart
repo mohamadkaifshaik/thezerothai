@@ -15,6 +15,7 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/media/media_cache_key.dart';
+import '../../../shared/media/media_prefetch.dart';
 import '../../../shared/widgets/post/post_media.dart' show postPhotoHeroTag;
 import '../../../core/widgets/tablet_layout.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -489,6 +490,18 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     _currentIndex = widget.index;
     final last = math.max(0, widget.view.post.media.length - 1);
     _pages = PageController(initialPage: (_currentIndex - 1).clamp(0, last));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _prefetchAdjacent((_currentIndex - 1).clamp(0, last));
+    });
+  }
+
+  void _prefetchAdjacent(int page) {
+    final media = widget.view.post.media;
+    for (final offset in const [1, -1]) {
+      final target = page + offset;
+      if (target < 0 || target >= media.length) continue;
+      prefetchMediaRef(context, media[target], includeFull: true);
+    }
   }
 
   /// Paging is allowed only while the picture is not zoomed in past its
@@ -806,6 +819,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         }
       });
     }
+    _prefetchAdjacent(page);
   }
 
   /// Everything that sits over the picture and hides on a tap: the top

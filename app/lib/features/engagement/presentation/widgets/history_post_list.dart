@@ -10,13 +10,16 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/scroll_constants.dart';
+import '../../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../shared/media/media_prefetch.dart';
 import '../../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../../shared/widgets/post/post_card.dart';
 import '../../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../../shared/widgets/post/protected_post_box.dart';
 import '../../../moderation/domain/reports_feature_flag.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../../domain/engagement_entry.dart';
 import '../../domain/engagement_feature_flag.dart';
 import '../bloc/bookmarks_cubit.dart';
@@ -268,11 +271,16 @@ class _HistoryPostListState extends State<HistoryPostList> {
     final engagementEnabled = isFeatureEnabled(context, kFeatureEngagement);
     final reportsEnabled = isFeatureEnabled(context, kFeatureReports);
     final notice = widget.notice;
+    final cacheExtent = scrollCacheExtentFor(context);
+    final allowFullImages = context.select<DataUsageCubit?, bool>(
+      (cubit) => cubit?.state.feedMayLoadFull ?? true,
+    );
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
       child: CustomScrollView(
         controller: _controller,
         physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: cacheExtent,
         slivers: [
           // A failed refresh sits on top; a failed next page at the end of
           // the list, where the user is.
@@ -281,7 +289,12 @@ class _HistoryPostListState extends State<HistoryPostList> {
             SliverToBoxAdapter(child: _notice(notice)),
           if (widget.header case final header?)
             SliverToBoxAdapter(child: header),
-          ..._body(viewerUserId, engagementEnabled, reportsEnabled),
+          ..._body(
+            viewerUserId,
+            engagementEnabled,
+            reportsEnabled,
+            allowFullImages,
+          ),
           const ShellBottomInsetSliver(),
         ],
       ),
@@ -299,6 +312,7 @@ class _HistoryPostListState extends State<HistoryPostList> {
     String? viewerUserId,
     bool engagementEnabled,
     bool reportsEnabled,
+    bool allowFullImages,
   ) {
     if (widget.loading) {
       return [
@@ -341,6 +355,14 @@ class _HistoryPostListState extends State<HistoryPostList> {
           return index < 0 ? null : index;
         },
         itemBuilder: (context, index) {
+          final end = (index + 6).clamp(0, rows.length);
+          for (var j = index + 1; j < end; j++) {
+            prefetchPostMedia(
+              context,
+              rows[j],
+              includeFull: allowFullImages,
+            );
+          }
           final view = rows[index];
           // The server withheld this row: its post is by a protected author
           // the caller can no longer see. The box and its one undo

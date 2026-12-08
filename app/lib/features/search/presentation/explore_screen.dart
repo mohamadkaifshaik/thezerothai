@@ -9,6 +9,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_top_bar.dart';
 import '../../../core/widgets/explore_retap_signal.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/nested_refresh.dart';
 import '../../beacons/data/beacons_repository.dart';
@@ -277,18 +278,24 @@ class _ExploreScreenState extends State<ExploreScreen>
       showAccountAvatar: !collapseChrome,
       actions: headerActions,
     );
+    final cacheExtent = scrollCacheExtentFor(context);
     if (nearbyLink && nearby != null) {
       return Scaffold(
         body: _ClosesSuggestionsOnScroll(
           child: RefreshIndicator(
             onRefresh: nearby.load,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                topBar,
-                ExploreNearbySection(cubit: nearby),
-                const ShellBottomInsetSliver(),
-              ],
+            child: ScrollPrefetchListener(
+              enabled: nearby.state.hasMore && !nearby.state.loadingMore,
+              onPrefetch: () => unawaited(nearby.loadMore()),
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                scrollCacheExtent: cacheExtent,
+                slivers: [
+                  topBar,
+                  ExploreNearbySection(cubit: nearby),
+                  const ShellBottomInsetSliver(),
+                ],
+              ),
             ),
           ),
         ),
@@ -341,6 +348,7 @@ class _ExploreScreenState extends State<ExploreScreen>
             onRefresh: refreshForYou,
             child: CustomScrollView(
               key: const PageStorageKey('explore-for-you'),
+              scrollCacheExtent: cacheExtent,
               slivers: [
                 if (nearby != null)
                   ExploreNearbySection(cubit: nearby, preview: true),
@@ -355,32 +363,39 @@ class _ExploreScreenState extends State<ExploreScreen>
           return NestedRefreshTarget(
             active: pageTab == tab,
             onRefresh: () => feed?.refresh() ?? Future<void>.value(),
-            child: CustomScrollView(
-              key: const PageStorageKey('explore-feed'),
-              slivers: [
-                if (feed != null)
-                  ExploreFeedBody(
-                    cubit: feed,
-                    autoplaySeed: _autoplaySeed,
-                    // The viewer shares this feed: back finds the grid as it
-                    // was, and the viewer never closes it.
-                    onOpenEntry: (i) => unawaited(
-                      context.push(
-                        AppRouter.exploreViewerPath,
-                        extra: ExploreFeedViewerArgs(
-                          cubit: feed,
-                          initialIndex: i,
+            child: ScrollPrefetchListener(
+              enabled: feed != null,
+              onPrefetch: () {
+                if (feed != null) unawaited(feed.loadMore());
+              },
+              child: CustomScrollView(
+                key: const PageStorageKey('explore-feed'),
+                scrollCacheExtent: cacheExtent,
+                slivers: [
+                  if (feed != null)
+                    ExploreFeedBody(
+                      cubit: feed,
+                      autoplaySeed: _autoplaySeed,
+                      // The viewer shares this feed: back finds the grid as it
+                      // was, and the viewer never closes it.
+                      onOpenEntry: (i) => unawaited(
+                        context.push(
+                          AppRouter.exploreViewerPath,
+                          extra: ExploreFeedViewerArgs(
+                            cubit: feed,
+                            initialIndex: i,
+                          ),
                         ),
                       ),
-                    ),
-                    active: pageTab == tab,
-                    retapSignal: context.read<ExploreRetapSignal?>(),
-                    outerController: _headerScroll,
-                  )
-                else
-                  const SliverToBoxAdapter(child: SizedBox.shrink()),
-                const ShellBottomInsetSliver(),
-              ],
+                      active: pageTab == tab,
+                      retapSignal: context.read<ExploreRetapSignal?>(),
+                      outerController: _headerScroll,
+                    )
+                  else
+                    const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  const ShellBottomInsetSliver(),
+                ],
+              ),
             ),
           );
       }

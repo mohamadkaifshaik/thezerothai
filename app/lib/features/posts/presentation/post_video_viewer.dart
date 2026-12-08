@@ -118,6 +118,7 @@ class PostVideoViewer extends StatefulWidget {
     required this.onClose,
     this.chrome,
     this.createController,
+    this.preloadedController,
   });
   final pb.PostView view;
   final int index;
@@ -132,6 +133,11 @@ class PostVideoViewer extends StatefulWidget {
   /// Makes each clip's player instead of the network one (tests).
   @visibleForTesting
   final VideoPlayerController Function(String url)? createController;
+
+  /// Optional pre-warmed controller for the initial clip (handed over by an
+  /// enclosing vertical pager such as `ExploreFeedViewerScreen`). Returning
+  /// null falls back to creating a fresh controller.
+  final VideoPlayerController? Function()? preloadedController;
 
   @override
   State<PostVideoViewer> createState() => _PostVideoViewerState();
@@ -337,7 +343,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _shown.value = null;
     _scrub.value = null;
     setState(() => _current = i);
-    if (i >= _feed.state.length - 2) _feed.loadMore();
+    if (i >= _feed.state.length - 3) _feed.loadMore();
   }
 
   void _move(int delta) {
@@ -475,15 +481,21 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       return () => dock.take(postId, index) ?? fresh();
     }
     if (_warm?.clip == clip) return () => _takeWarm(clip) ?? fresh();
+    final preloaded = widget.preloadedController;
+    if (preloaded != null &&
+        postId == widget.view.post.postId &&
+        index == widget.index) {
+      return () => preloaded() ?? fresh();
+    }
     return create == null ? null : () => create(url);
   }
 
-  /// Settings > Data usage allow loading a clip before it is watched: as for
-  /// feed autoplay, not under Data saver, "Never", or "Wi-Fi only" on mobile
-  /// data, nor before the saved choices are read.
+  /// Settings > Data usage allow loading a clip before it is watched: enabled
+  /// on both Wi-Fi and mobile data, suppressed only under Data saver or before
+  /// the saved choices are read.
   bool get _mayWarm {
     final usage = context.read<DataUsageCubit?>();
-    return usage != null && usage.state.loaded && usage.state.mayAutoplay;
+    return usage != null && usage.state.loaded && !usage.state.dataSaver;
   }
 
   /// The page after the current one has its post: warm its clip after this

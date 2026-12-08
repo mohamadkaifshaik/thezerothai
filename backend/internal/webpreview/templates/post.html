@@ -1,0 +1,115 @@
+{{define "post_body"}}
+<article class="card">
+  {{if .CommunityName}}
+    <div class="pill-row" style="margin-bottom:12px;">
+      <span class="pill pill-teal">{{.CommunityName}}</span>
+    </div>
+  {{end}}
+
+  <div class="author-row">
+    {{if .Author.AvatarURL}}
+      <img class="avatar" src="{{.Author.AvatarURL}}" alt="{{.Author.DisplayOrHandle}}">
+    {{else}}
+      <span class="avatar">{{.Author.Initials}}</span>
+    {{end}}
+    <div>
+      <div class="author-name">
+        <span>{{.Author.DisplayOrHandle}}</span>
+        {{if .Author.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Author.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+      </div>
+      <div class="author-handle">@{{.Author.Handle}} · {{formatISTDateShort .CreatedAt}}</div>
+    </div>
+  </div>
+
+  {{if or .PaidPartnership .MadeWithAI}}
+    <div class="pill-row" style="margin-top:12px;">
+      {{if .PaidPartnership}}<span class="pill">Paid partnership</span>{{end}}
+      {{if .MadeWithAI}}<span class="pill">Made with AI</span>{{end}}
+    </div>
+  {{end}}
+
+  {{if .Text}}
+    <div class="body-text">{{.Text}}</div>
+  {{end}}
+
+  {{if .PrimaryVideo}}
+    {{$v := .PrimaryVideo}}
+    {{if $v.Sensitive}}
+      <details class="cw-box">
+        <summary>Sensitive video · Tap to reveal player</summary>
+        <div class="video-wrap" style="margin-top:12px;">
+          <video controls playsinline preload="metadata" {{if $v.ThumbURL}}poster="{{$v.ThumbURL}}"{{end}}>
+            <source src="{{$v.URL}}" type="video/mp4">
+          </video>
+        </div>
+      </details>
+    {{else}}
+      <div class="video-wrap">
+        <video controls playsinline preload="metadata" {{if $v.ThumbURL}}poster="{{$v.ThumbURL}}"{{end}}>
+          <source src="{{$v.URL}}" type="video/mp4">
+        </video>
+      </div>
+    {{end}}
+  {{else if gt (len .Media) 0}}
+    <div class="media-grid {{if eq (len .Media) 1}}media-grid-1{{else}}media-grid-2{{end}}">
+      {{range .Media}}
+        <img class="media-img" src="{{.URL}}" alt="{{if .AltText}}{{.AltText}}{{else}}Post media{{end}}" loading="lazy">
+      {{end}}
+    </div>
+  {{end}}
+
+  {{if .Poll}}
+    <div class="poll-box">
+      {{range .Poll.Choices}}
+        <div class="poll-choice">
+          {{if $.Poll.ResultsVisible}}<div class="poll-bar" style="width:{{.Percent}}%;"></div>{{end}}
+          <span>{{.Label}}</span>
+          {{if $.Poll.ResultsVisible}}<span>{{.Percent}}%</span>{{end}}
+        </div>
+      {{end}}
+      <div style="font-size:12px; color:var(--ink-subtle);">
+        {{compact .Poll.TotalVotes}} vote{{if ne .Poll.TotalVotes 1}}s{{end}} · {{if .Poll.Closed}}Poll closed{{else}}Open poll · Vote in Dzeroth{{end}}
+      </div>
+    </div>
+  {{end}}
+
+  {{if .EmbeddedPlan}}
+    <a class="embed-card" href="/plans/{{.EmbeddedPlan.BeaconID}}">
+      <div class="pill-row">
+        <span class="pill pill-navy">{{activityEmoji .EmbeddedPlan.Activity}} {{activityLabel .EmbeddedPlan.Activity}} Plan</span>
+        <span class="pill pill-teal">{{statusLabel .EmbeddedPlan.Status}}</span>
+      </div>
+      <div style="font-weight:700; font-size:16px; margin-top:8px;">{{.EmbeddedPlan.Title}}</div>
+      <div style="font-size:13px; color:var(--ink-muted); margin-top:4px;">{{formatISTTime .EmbeddedPlan.StartAt}}{{if .EmbeddedPlan.Venue}} · {{.EmbeddedPlan.Venue}}{{end}}</div>
+    </a>
+  {{end}}
+
+  {{if .Embedded}}
+    {{if .Embedded.Unavailable}}
+      <div class="embed-card" style="color:var(--ink-subtle); font-size:14px;">Quoted post is unavailable.</div>
+    {{else}}
+      <a class="embed-card" href="/post/{{.Embedded.PostID}}">
+        <div class="author-row">
+          {{if .Embedded.Author.AvatarURL}}
+            <img class="avatar avatar-sm" src="{{.Embedded.Author.AvatarURL}}" alt="{{.Embedded.Author.DisplayOrHandle}}">
+          {{else}}
+            <span class="avatar avatar-sm">{{.Embedded.Author.Initials}}</span>
+          {{end}}
+          <div>
+            <div class="author-name" style="font-size:14px;">{{.Embedded.Author.DisplayOrHandle}}</div>
+            <div class="author-handle" style="font-size:12px;">@{{.Embedded.Author.Handle}}</div>
+          </div>
+        </div>
+        {{if .Embedded.Text}}<div style="font-size:14px; margin-top:8px; white-space:pre-wrap;">{{.Embedded.Text}}</div>{{end}}
+      </a>
+    {{end}}
+  {{end}}
+
+  <div class="stats-row">
+    <span>{{compact .LikeCount}} Likes</span>
+    <span>{{compact .ReplyCount}} Replies</span>
+    <span>{{compact .RepostCount}} Reposts</span>
+    {{if .ViewCount}}<span>{{compact (deref .ViewCount)}} Views</span>{{end}}
+  </div>
+</article>
+{{end}}

@@ -1,0 +1,25 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "REPLACE_WITH_APPLE_TEAM_ID.com.dzeroth.dzeroth"
+        ],
+        "components": [
+          {
+            "/": "/plans/*",
+            "comment": "Shared public Plans (Beacons)"
+          },
+          {
+            "/": "/post/*",
+            "comment": "Shared Posts and Videos"
+          },
+          {
+            "/": "/rankings/*",
+            "comment": "Shared Regional Rankings and Creator Rank Cards"
+          }
+        ]
+      }
+    ]
+  }
+}

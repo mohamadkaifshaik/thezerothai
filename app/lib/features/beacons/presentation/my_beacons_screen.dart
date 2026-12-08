@@ -6,6 +6,7 @@ import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell_fab.dart';
 import '../../../core/widgets/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
@@ -273,45 +274,49 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
             ),
           );
         }
-        return ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: phone
-              ? EdgeInsets.only(
-                  top: 6,
-                  bottom: MediaQuery.paddingOf(context).bottom + 18,
-                )
-              : null,
-          itemCount: state.views.length + (state.hasMore ? 1 : 0),
-          itemBuilder: (context, i) {
-            if (i == state.views.length) {
-              return Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: state.loadingMore
-                    ? const Center(
-                        child: SizedBox(
-                          width: AppIconSize.lg,
-                          height: AppIconSize.lg,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+        return ScrollPrefetchListener(
+          enabled: state.hasMore && !state.loadingMore,
+          onPrefetch: _cubit.loadMore,
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: phone
+                ? EdgeInsets.only(
+                    top: 6,
+                    bottom: MediaQuery.paddingOf(context).bottom + 18,
+                  )
+                : null,
+            itemCount: state.views.length + (state.hasMore ? 1 : 0),
+            itemBuilder: (context, i) {
+              if (i == state.views.length) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: state.loadingMore
+                      ? const Center(
+                          child: SizedBox(
+                            width: AppIconSize.lg,
+                            height: AppIconSize.lg,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : TextButton(
+                          onPressed: _cubit.loadMore,
+                          child: const Text('Load more'),
                         ),
-                      )
-                    : TextButton(
-                        onPressed: _cubit.loadMore,
-                        child: const Text('Load more'),
-                      ),
+                );
+              }
+              final view = state.views[i];
+              final id = view.beacon.beaconId;
+              return BeaconRow(
+                key: ValueKey(id),
+                view: view,
+                compact: true,
+                onTap: () => _open(id),
+                past: state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST,
+                requestCountRevision: _requestCountRevision,
+                onRequests: () => _open(id, requests: true),
               );
-            }
-            final view = state.views[i];
-            final id = view.beacon.beaconId;
-            return BeaconRow(
-              key: ValueKey(id),
-              view: view,
-              compact: true,
-              onTap: () => _open(id),
-              past: state.window == pb.MyBeaconsWindow.MY_BEACONS_WINDOW_PAST,
-              requestCountRevision: _requestCountRevision,
-              onRequests: () => _open(id, requests: true),
-            );
-          },
+            },
+          ),
         );
     }
   }

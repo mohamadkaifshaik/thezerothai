@@ -55,6 +55,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/realtime"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
+	"github.com/dzeroth/dzeroth/backend/internal/webpreview"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -1063,6 +1064,34 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {
 		return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
 	})
+
+	// Public SSR web previews and dynamic Open Graph PNG cards for shared Plans, Posts/Videos, and Rankings.
+	// Protected by PreAuthIPMiddleware and fail-closed on FEATURE_WEB_PREVIEW, private accounts, community plans,
+	// and non-opted-in creators. Never emits UID or PublicID.
+	var publicBeacons beacons.PublicReader
+	if pr, ok := beaconsSvc.(beacons.PublicReader); ok {
+		publicBeacons = pr
+	}
+	webPreviewHandler := webpreview.NewHandler(webpreview.Deps{
+		Origin: cfg.PublicWebOrigin,
+		Plans:  webPreviewPlanAdapter{reader: publicBeacons},
+		Posts: webPreviewPostAdapter{
+			posts:          postsSvc,
+			directory:      identitySvc.(identity.Directory),
+			protected:      protectedAuthors,
+			plans:          publicBeacons,
+			flags:          featureFlags,
+			viewsThreshold: cfg.PostViewsPublicThreshold,
+		},
+		Rankings: webPreviewRankingsAdapter{svc: rankingsSvc},
+		Flags:    featureFlags,
+		Log:      log,
+		CacheTTL: 5 * time.Minute,
+	})
+	routes.public("/plans/", http.HandlerFunc(webPreviewHandler.ServePlan))
+	routes.public("/post/", http.HandlerFunc(webPreviewHandler.ServePost))
+	routes.public("/rankings/", http.HandlerFunc(webPreviewHandler.ServeRankings))
+	routes.public("/og/", http.HandlerFunc(webPreviewHandler.ServeOGImage))
 
 	// M1: a coarse, pre-auth per-IP token bucket wraps the whole mux â€” /health,
 	// /internal/* and every module's Connect handler â€” as plain net/http middleware, so an unauthenticated

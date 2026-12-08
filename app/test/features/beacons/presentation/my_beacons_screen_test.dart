@@ -147,19 +147,12 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('Load more'),
-      300,
-      scrollable: list,
-    );
-    await tester.ensureVisible(find.text('Load more'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Load more'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
       find.text('Plan 24'),
       300,
       scrollable: list,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Plan 24'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
   });
 }

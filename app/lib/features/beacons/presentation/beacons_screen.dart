@@ -15,6 +15,7 @@ import '../../../core/widgets/app_shell_scope.dart';
 import '../../../core/widgets/app_state_view.dart';
 import '../../../core/widgets/app_tap_area.dart';
 import '../../../core/widgets/app_top_bar.dart';
+import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../core/widgets/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell_fab.dart';
 import '../../../core/widgets/shell_geometry.dart';
@@ -392,7 +393,13 @@ class PlansList extends StatelessWidget {
                       if (yourPlans) unawaited(session.yourPlans.refresh());
                       return cubit.load();
                     },
-                    child: CustomScrollView(
+                    child: ScrollPrefetchListener(
+                      enabled:
+                          state.hasMore &&
+                          !state.loadingMore &&
+                          state.error == null,
+                      onPrefetch: cubit.loadMore,
+                      child: CustomScrollView(
                       key: PageStorageKey<String>(
                         'plans-list-${state.selected.id}-${state.activity.value}',
                       ),
@@ -500,6 +507,7 @@ class PlansList extends StatelessWidget {
                           const SliverToBoxAdapter(child: SizedBox(height: 32)),
                         const ShellBottomInsetSliver(),
                       ],
+                    ),
                     ),
                   );
                   return scroll;

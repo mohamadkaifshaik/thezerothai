@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../shared/media/media_prefetch.dart';
 import '../../../timeline/data/timeline_store.dart';
 import 'profile_media_strip.dart';
 
@@ -40,12 +41,18 @@ class ProfileMediaGridSliver extends StatelessWidget {
           crossAxisSpacing: AppProfilePhone.mediaGap,
         ),
         itemCount: tiles.length,
-        itemBuilder: (context, i) => ProfileMediaThumb(
-          key: ValueKey('profile-media-${tiles[i].postId}-${tiles[i].index}'),
-          media: tiles[i].media,
-          radius: 0,
-          onOpen: () => onOpen(tiles[i]),
-        ),
+        itemBuilder: (context, i) {
+          final end = (i + 12).clamp(0, tiles.length);
+          for (var j = i + 1; j < end; j++) {
+            prefetchMediaRef(context, tiles[j].media);
+          }
+          return ProfileMediaThumb(
+            key: ValueKey('profile-media-${tiles[i].postId}-${tiles[i].index}'),
+            media: tiles[i].media,
+            radius: 0,
+            onOpen: () => onOpen(tiles[i]),
+          );
+        },
       ),
     );
   }

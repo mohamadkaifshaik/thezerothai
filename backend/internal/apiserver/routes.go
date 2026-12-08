@@ -30,8 +30,12 @@ import (
 
 // publicRoutes is the complete list of routes served without authentication, each with the reason it is safe.
 var publicRoutes = map[string]string{
-	"/health":  "Cloud Run startup/liveness probe; returns a fixed body and touches no data",
-	"/healthz": "alias of /health for tooling that expects it (*.run.app reserves paths ending in z, so only in-container callers use it)",
+	"/health":    "Cloud Run startup/liveness probe; returns a fixed body and touches no data",
+	"/healthz":   "alias of /health for tooling that expects it (*.run.app reserves paths ending in z, so only in-container callers use it)",
+	"/og/":       "server-rendered 1200x630 PNG Open Graph cards for public plans, posts, and opted-in rankings; fail-closed, LRU-cached, never emits UID or PublicID",
+	"/plans/":    "read-only SSR web preview and OG tags for public plans (community-scoped, hidden, and inactive organiser plans return 404; never emits UID or PublicID)",
+	"/post/":     "read-only SSR web preview and OG tags for public posts and videos (protected, hidden, and inactive authors return 404; never emits UID or PublicID)",
+	"/rankings/": "read-only SSR web preview and OG tags for opted-in regional Top-10 leaderboards and handle-addressed creator ranks (DPDP fail-closed; never emits UID or PublicID)",
 }
 
 // routeClass is how a registered route is protected.
