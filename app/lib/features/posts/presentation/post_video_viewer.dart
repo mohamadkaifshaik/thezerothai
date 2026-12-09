@@ -490,7 +490,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         index == widget.index) {
       return () => preloaded() ?? fresh();
     }
-    return null;
+    return create == null ? null : () => create(url);
   }
 
   /// Settings > Data usage allow loading a clip before it is watched: enabled
