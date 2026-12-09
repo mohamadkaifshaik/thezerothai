@@ -1,9 +1,9 @@
-// lifecycle_bookmarks.go joins bookmarks to the account-lifecycle registry: the `bookmarks` Eraser
+// bookmarks.go joins bookmarks to the account-lifecycle registry: the `bookmarks` Eraser
 // step (users/{uid}/bookmarks is a subcollection, which deleting users/{uid} does not remove) and the `bookmarks`
 // export section (post id and bookmark time per row, never the post's content). Both are registered whether or not
 // FEATURE_BOOKMARKS is on, because documents outlive the flag. The step is appended after `scheduled`: its name is
 // persisted in deletionJob.step, so it never joins engagement's checkpoint.
-package apiserver //nolint:dupl // mirrors lifecycle_poll_votes.go: the same step and section adapters over a different collection
+package lifecycle //nolint:dupl // mirrors poll_votes.go: the same step and section adapters over a different collection
 
 import (
 	"context"
@@ -22,15 +22,15 @@ func (s bookmarkSection) WriteSection(ctx context.Context, uid string, w io.Writ
 	return s.ExportUser(ctx, uid, w)
 }
 
-// bookmarkEraserStep is the bookmarks step (step "bookmarks"): BeforeIdentity, after scheduled.
-func bookmarkEraserStep(e *engagement.BookmarkEraser) identity.StepEraser {
+// BookmarkEraserStep is the bookmarks step (step "bookmarks"): BeforeIdentity, after scheduled.
+func BookmarkEraserStep(e *engagement.BookmarkEraser) identity.StepEraser {
 	return eraserStep[engagement.BookmarkCheckpoint]{name: "bookmarks", purge: e.PurgeUser}
 }
 
-// registerBookmarkLifecycle registers the bookmarks step and export section on l. Call it after
-// registerScheduledLifecycle (Lifecycle always runs the identity step last).
-func registerBookmarkLifecycle(l *identity.Lifecycle, repo *engagement.FirestoreRepo) error {
-	err := l.RegisterEraser(identity.BeforeIdentity, bookmarkEraserStep(engagement.NewBookmarkEraser(repo)))
+// RegisterBookmarkLifecycle registers the bookmarks step and export section on l. Call it after
+// RegisterScheduledLifecycle (Lifecycle always runs the identity step last).
+func RegisterBookmarkLifecycle(l *identity.Lifecycle, repo *engagement.FirestoreRepo) error {
+	err := l.RegisterEraser(identity.BeforeIdentity, BookmarkEraserStep(engagement.NewBookmarkEraser(repo)))
 	if err == nil {
 		err = l.RegisterExportSection(bookmarkSection{engagement.NewBookmarkExporter(repo)})
 	}

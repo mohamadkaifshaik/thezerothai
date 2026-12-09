@@ -1,4 +1,4 @@
-package apiserver
+package moderation
 
 import (
 	"context"
@@ -42,7 +42,7 @@ func TestLateBeaconLookup_MapsErrorsAndEvidence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			l := &lateBeaconLookup{r: tt.in}
+			l := &LateBeaconLookup{R: tt.in}
 			got, err := l.ReportableBeacon(context.Background(), "caller", "1234567890123456789")
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
@@ -54,7 +54,7 @@ func TestLateBeaconLookup_MapsErrorsAndEvidence(t *testing.T) {
 	}
 	t.Run("unbound", func(t *testing.T) {
 		t.Parallel()
-		if _, err := (&lateBeaconLookup{}).ReportableBeacon(context.Background(), "caller", "1234567890123456789"); err == nil || errors.Is(err, moderation.ErrBeaconNotFound) {
+		if _, err := (&LateBeaconLookup{}).ReportableBeacon(context.Background(), "caller", "1234567890123456789"); err == nil || errors.Is(err, moderation.ErrBeaconNotFound) {
 			t.Fatalf("unbound lookup = %v, want an infrastructure error", err)
 		}
 	})

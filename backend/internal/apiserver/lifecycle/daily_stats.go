@@ -1,10 +1,10 @@
-// lifecycle_daily_stats.go joins F2 creator insights to the account-lifecycle registry: the `daily_stats` Eraser step
+// daily_stats.go joins F2 creator insights to the account-lifecycle registry: the `daily_stats` Eraser step
 // (users/{uid}/dailyStats is a subcollection, which deleting users/{uid} does not remove, and its 400-day TTL is far too
 // late to count as erasure) and the `daily_stats` export section (the creator's own numbers, oldest first). Registered
 // whether or not FEATURE_CREATOR_INSIGHTS is on, because documents outlive the flag. The step is appended last (after
 // impressions): its name is persisted in deletionJob.step, and running after posts and graph means no counter write can
 // reach the account any more (identity/daily_stats.go).
-package apiserver
+package lifecycle
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
 
-// dailyStatsEraserStep is the daily_stats step (step "daily_stats"): BeforeIdentity, last.
-func dailyStatsEraserStep(e *identity.DailyStatsEraser) identity.StepEraser {
+// DailyStatsEraserStep is the daily_stats step (step "daily_stats"): BeforeIdentity, last.
+func DailyStatsEraserStep(e *identity.DailyStatsEraser) identity.StepEraser {
 	return eraserStep[identity.DailyStatsCheckpoint]{name: "daily_stats", purge: e.PurgeUser}
 }
 
@@ -39,10 +39,10 @@ type dailyStatsLifecycle interface {
 	dailyStatsExporter
 }
 
-// registerDailyStatsLifecycle registers the daily_stats step and export section on l. Call it after
-// registerImpressionLifecycle.
-func registerDailyStatsLifecycle(l *identity.Lifecycle, repo dailyStatsLifecycle) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, dailyStatsEraserStep(identity.NewDailyStatsEraser(repo))); err != nil {
+// RegisterDailyStatsLifecycle registers the daily_stats step and export section on l. Call it after
+// RegisterImpressionLifecycle.
+func RegisterDailyStatsLifecycle(l *identity.Lifecycle, repo dailyStatsLifecycle) error {
+	if err := l.RegisterEraser(identity.BeforeIdentity, DailyStatsEraserStep(identity.NewDailyStatsEraser(repo))); err != nil {
 		return err
 	}
 	return l.RegisterExportSection(dailyStatsSection{repo})

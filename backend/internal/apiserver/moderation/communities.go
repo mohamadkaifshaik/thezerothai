@@ -1,7 +1,7 @@
-// moderation_communities.go adapts the communities service to moderation.CommunityLookup: the composition
+// communities.go adapts the communities service to moderation.CommunityLookup: the composition
 // root is the one place that knows both modules. moderation defines the interface and its own types and never imports communities;
 // communities never imports moderation.
-package apiserver
+package moderation
 
 import (
 	"context"
@@ -11,21 +11,21 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 )
 
-// lateCommunityLookup is moderation.CommunityLookup bound to the communities service after it is built: moderation is constructed
+// LateCommunityLookup is moderation.CommunityLookup bound to the communities service after it is built: moderation is constructed
 // first, the communities service later, and moderation needs the lookup only per request. Set once at startup, before ListenAndServe,
-// and never again (the lateMessageLookup pattern).
-type lateCommunityLookup struct{ r communities.CommunityReporter }
+// and never again (the LateMessageLookup pattern).
+type LateCommunityLookup struct{ R communities.CommunityReporter }
 
-var _ moderation.CommunityLookup = (*lateCommunityLookup)(nil)
+var _ moderation.CommunityLookup = (*LateCommunityLookup)(nil)
 
 // ReportableCommunity maps communities' answer to moderation's: ErrNotFound (missing or SUSPENDED) and ErrOwnCommunity become
 // moderation's sentinels (moderation builds the one wire NOT_FOUND from them), the evidence is copied field by field, anything else
 // passes through.
-func (l *lateCommunityLookup) ReportableCommunity(ctx context.Context, callerUID, communityID string) (moderation.ReportedCommunity, error) {
-	if l.r == nil {
+func (l *LateCommunityLookup) ReportableCommunity(ctx context.Context, callerUID, communityID string) (moderation.ReportedCommunity, error) {
+	if l.R == nil {
 		return moderation.ReportedCommunity{}, errors.New("community reports are not wired")
 	}
-	c, err := l.r.ReportableCommunity(ctx, callerUID, communityID)
+	c, err := l.R.ReportableCommunity(ctx, callerUID, communityID)
 	switch {
 	case errors.Is(err, communities.ErrNotFound):
 		return moderation.ReportedCommunity{}, moderation.ErrCommunityNotFound

@@ -1,4 +1,4 @@
-package apiserver
+package lifecycle
 
 import (
 	"cloud.google.com/go/firestore"
@@ -6,7 +6,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
 
-func registerArticleLifecycle(l *identity.Lifecycle, client *firestore.Client) error {
+func RegisterArticleLifecycle(l *identity.Lifecycle, client *firestore.Client) error {
 	a := articles.NewLifecycle(client)
 	if err := l.RegisterEraser(identity.BeforeIdentity, a); err != nil {
 		return err
