@@ -512,6 +512,11 @@ type Config struct {
 	VisionScreenThumb bool
 	// VideoCaptions enables Google Cloud Speech-to-Text for user-selected audio.
 	VideoCaptions bool
+	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
+	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
+	// design is redone (no cross-instance delivery, 30 s Cloud Run request timeout, unchecked typing frames; production
+	// readiness review 2026-12-09). Per-deployment kill switch, not a FEATURE_ flag.
+	RealtimeWS bool
 	// ProfileMediaRetire is PROFILE_MEDIA_RETIRE (default off): which replaced or removed profile
 	// images the profile_media_retired step deletes after the grace. Per-project retention, not a FEATURE_ flag.
 	ProfileMediaRetire ProfileMediaRetire
@@ -1109,6 +1114,14 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: invalid VISION_SCREEN_THUMB %q (want true|false)", v)
 	}
 	authIdentityAudit := false
+	realtimeWS := false
+	switch v := strings.ToLower(getenv("REALTIME_WS", "false")); v {
+	case "true", "1":
+		realtimeWS = true
+	case "false", "0":
+	default:
+		return Config{}, fmt.Errorf("config: invalid REALTIME_WS %q (want true|false)", v)
+	}
 	videoCaptions, err := strconv.ParseBool(getenv("VIDEO_CAPTIONS", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid VIDEO_CAPTIONS (want true|false)")
@@ -1584,6 +1597,7 @@ func Load() (Config, error) {
 		MediaPublicBaseURL:           strings.TrimRight(getenv("MEDIA_PUBLIC_BASE_URL", "https://storage.googleapis.com/"+mediaBucket), "/"),
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
+		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,
 		AuthIdentityAudit:            authIdentityAudit,
