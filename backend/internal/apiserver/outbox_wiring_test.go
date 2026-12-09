@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	apilifecycle "github.com/dzeroth/dzeroth/backend/internal/apiserver/lifecycle"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
@@ -217,7 +218,7 @@ func TestNewOutbox_RegistersPostDelete(t *testing.T) {
 }
 
 func TestOutboxEraserStep(t *testing.T) {
-	if got := outboxEraserStep(outbox.New(nil, outbox.Config{})).Name(); got != "outbox" {
+	if got := apilifecycle.OutboxEraserStep(outbox.New(nil, outbox.Config{})).Name(); got != "outbox" {
 		t.Fatalf("step name = %q", got)
 	}
 }

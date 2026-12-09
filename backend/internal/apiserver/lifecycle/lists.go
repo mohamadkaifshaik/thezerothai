@@ -3,7 +3,7 @@
 // section (the user's own lists, members named by public id and handle, never by uid). Both are registered whether or not FEATURE_LISTS is on, because
 // documents outlive the flag. The step is appended after `messaging`: its name is persisted in deletionJob.step, so it never
 // joins another module's checkpoint.
-package apiserver
+package lifecycle
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/lists"
 )
 
-// listsEraserStep is the lists step (step "lists"): BeforeIdentity, after messaging.
-func listsEraserStep(e *lists.Eraser) identity.StepEraser {
+// ListsEraserStep is the lists step (step "lists"): BeforeIdentity, after messaging.
+func ListsEraserStep(e *lists.Eraser) identity.StepEraser {
 	return eraserStep[lists.Checkpoint]{name: "lists", purge: e.PurgeUser}
 }
 
@@ -27,11 +27,11 @@ func (s listsSection) WriteSection(ctx context.Context, uid string, w io.Writer)
 	return s.ExportUser(ctx, uid, w)
 }
 
-// registerListsLifecycle registers the lists step and export section on l. Call it after registerMessagingLifecycle
+// RegisterListsLifecycle registers the lists step and export section on l. Call it after RegisterMessagingLifecycle
 // (Lifecycle always runs the identity step last). people names the members of the user's own lists (identity's repo: every
 // account status). handles and social feed the `lists_member_of` part: owner handles and the user's own follows.
-func registerListsLifecycle(l *identity.Lifecycle, repo *lists.FirestoreRepo, people lists.PeopleSource, handles lists.HandleSource, social lists.SocialSource) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, listsEraserStep(lists.NewEraser(repo))); err != nil {
+func RegisterListsLifecycle(l *identity.Lifecycle, repo *lists.FirestoreRepo, people lists.PeopleSource, handles lists.HandleSource, social lists.SocialSource) error {
+	if err := l.RegisterEraser(identity.BeforeIdentity, ListsEraserStep(lists.NewEraser(repo))); err != nil {
 		return err
 	}
 	return l.RegisterExportSection(listsSection{lists.NewExporter(repo, people).WithMembership(repo, handles, social).WithFollows(repo)})

@@ -38,6 +38,7 @@ import (
 	graphv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
 	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	apilifecycle "github.com/dzeroth/dzeroth/backend/internal/apiserver/lifecycle"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
@@ -276,7 +277,7 @@ func (e *lifecycleEnv) newCrashChain(t *testing.T, plan *crashPlan) *crashChain 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []identity.StepEraser{postsEraserStep(postsRepo), graphEraserStep(graphRepo), engagementEraserStep(engRepo), scheduledEraserStep(posts.NewScheduledEraser(postsRepo)), bookmarkEraserStep(engagement.NewBookmarkEraser(engRepo)), messagingEraserStep(messaging.NewFirestoreRepo(e.fs, nil), nil), listsEraserStep(lists.NewEraser(lists.NewFirestoreRepo(e.fs, nil, nil))), communitiesEraserStep(communities.NewEraser(communities.NewFirestoreRepo(e.fs, nil), idSvc.(identity.Directory), communities.WithChunk(1)))} {
+	for _, s := range []identity.StepEraser{apilifecycle.PostsEraserStep(postsRepo), apilifecycle.GraphEraserStep(graphRepo), apilifecycle.EngagementEraserStep(engRepo), apilifecycle.ScheduledEraserStep(posts.NewScheduledEraser(postsRepo)), apilifecycle.BookmarkEraserStep(engagement.NewBookmarkEraser(engRepo)), apilifecycle.MessagingEraserStep(messaging.NewFirestoreRepo(e.fs, nil), nil), apilifecycle.ListsEraserStep(lists.NewEraser(lists.NewFirestoreRepo(e.fs, nil, nil))), apilifecycle.CommunitiesEraserStep(communities.NewEraser(communities.NewFirestoreRepo(e.fs, nil), idSvc.(identity.Directory), communities.WithChunk(1)))} {
 		if err := l.RegisterEraser(identity.BeforeIdentity, crashStep{s, plan}); err != nil {
 			t.Fatal(err)
 		}

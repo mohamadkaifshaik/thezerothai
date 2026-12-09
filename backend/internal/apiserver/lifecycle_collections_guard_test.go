@@ -8,6 +8,7 @@ package apiserver
 // No emulator is needed, so this runs in `make ci`.
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -21,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	apilifecycle "github.com/dzeroth/dzeroth/backend/internal/apiserver/lifecycle"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
@@ -426,64 +428,64 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := registerLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
+	if err := apilifecycle.RegisterLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerEngagementLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := apilifecycle.RegisterEngagementLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerArticleLifecycle(l, nil); err != nil {
+	if err := apilifecycle.RegisterArticleLifecycle(l, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerModerationLifecycle(l, moderation.NewFirestoreRepo(nil, nil), nil); err != nil {
+	if err := apilifecycle.RegisterModerationLifecycle(l, moderation.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerScheduledLifecycle(l, posts.NewFirestoreRepo(nil)); err != nil {
+	if err := apilifecycle.RegisterScheduledLifecycle(l, posts.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := apilifecycle.RegisterBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerFollowRequestsLifecycle(l, graph.NewFirestoreRepo(nil)); err != nil {
+	if err := apilifecycle.RegisterFollowRequestsLifecycle(l, graph.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
+	if err := apilifecycle.RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerListsLifecycle(l, lists.NewFirestoreRepo(nil, nil, nil), nil, nil, nil); err != nil {
+	if err := apilifecycle.RegisterListsLifecycle(l, lists.NewFirestoreRepo(nil, nil, nil), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err != nil {
+	if err := apilifecycle.RegisterPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerCommunitiesLifecycle(l, communities.NewFirestoreRepo(nil, nil), nil); err != nil {
+	if err := apilifecycle.RegisterCommunitiesLifecycle(l, communities.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
+	if err := apilifecycle.RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
+	if err := apilifecycle.RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
+	if err := apilifecycle.RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := apilifecycle.RegisterImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerDailyStatsLifecycle(l, identity.NewDailyStatsRepo(nil, nil)); err != nil {
+	if err := apilifecycle.RegisterDailyStatsLifecycle(l, identity.NewDailyStatsRepo(nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerLocationLifecycle(l, location.NewFirestoreRepo(nil, nil), nil); err != nil {
+	if err := apilifecycle.RegisterLocationLifecycle(l, location.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
+	if err := apilifecycle.RegisterKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
+	if err := apilifecycle.RegisterExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
+	if err := apilifecycle.RegisterRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
 	return l.StepNames(), l.ExportSectionNames()
@@ -707,4 +709,24 @@ func TestLifecycleCollections_AllowlistIsCited(t *testing.T) {
 	if got, want := len(residueAllowlist), 7; got != want {
 		t.Errorf("residue allowlist has %d entries, want %d: a new entry needs an ADR amendment and a privacy-policy update (Q10)", got, want)
 	}
+}
+
+// stubRepo, stubPub and stubAuth are inert collaborators for identity.NewLifecycle, which only needs them to be non-nil.
+type (
+	stubRepo struct{ identity.LifecycleRepo }
+	stubPub  struct{ identity.JobPublisher }
+	stubAuth struct{ identity.AuthClient }
+)
+
+// nopHandles and nopSocial satisfy the messaging lifecycle's lookups; the guard registers the step but never runs it.
+type nopHandles struct{}
+
+func (nopHandles) GetProfiles(context.Context, []string) (map[string]identity.Profile, error) {
+	return nil, nil
+}
+
+type nopSocial struct{}
+
+func (nopSocial) Snapshot(context.Context, string) (graph.Snapshot, error) {
+	return graph.Snapshot{}, nil
 }

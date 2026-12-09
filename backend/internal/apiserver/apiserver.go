@@ -21,6 +21,7 @@ import (
 	"connectrpc.com/connect"
 	firebase "firebase.google.com/go/v4"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
+	apilifecycle "github.com/dzeroth/dzeroth/backend/internal/apiserver/lifecycle"
 	apimoderation "github.com/dzeroth/dzeroth/backend/internal/apiserver/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/articles"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
@@ -554,36 +555,36 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// moderation: ReportContent behind FEATURE_REPORTS. It reuses posts.GetForViewer and
 	// identity.GetProfile for target visibility and writes only reports/* and the reports quota.
 	moderationRepo := moderation.NewFirestoreRepo(fsClient, quota.New(fsClient))
-	if err := registerContentLifecycle(lifecycle, fsClient, postsRepo, graphRepo, mediaMod.purger, notifRepo, engagementRepo, moderationRepo, identityRepo); err != nil {
+	if err := apilifecycle.RegisterContentLifecycle(lifecycle, fsClient, postsRepo, graphRepo, mediaMod.purger, notifRepo, engagementRepo, moderationRepo, identityRepo); err != nil {
 		return nil, nil, err
 	}
 	// messaging: the erase step and export section are registered whether or not FEATURE_MESSAGING is on; the
 	// step runs after follow_requests, before identity. The repo is also the send path's storage (wired with the routes).
-	if err := registerMessagingLifecycle(lifecycle, messagingRepo, identitySvc.(identity.Directory), graphSvc, log); err != nil {
+	if err := apilifecycle.RegisterMessagingLifecycle(lifecycle, messagingRepo, identitySvc.(identity.Directory), graphSvc, log); err != nil {
 		return nil, nil, fmt.Errorf("messaging lifecycle registry: %w", err)
 	}
 	// lists: the erase step and export section are registered whether or not FEATURE_LISTS is on; the step runs
 	// after messaging, before identity. The repo is also the write path's storage (wired with the routes).
-	if err := registerListsLifecycle(lifecycle, listsRepo, identityRepo, identitySvc.(identity.Directory), graphSvc); err != nil {
+	if err := apilifecycle.RegisterListsLifecycle(lifecycle, listsRepo, identityRepo, identitySvc.(identity.Directory), graphSvc); err != nil {
 		return nil, nil, fmt.Errorf("lists lifecycle registry: %w", err)
 	}
 	// poll_votes: the erase step and export section are registered whether or not FEATURE_POLLS is on; the step runs after
 	// messaging and lists, before identity (appended, never inserted: step names are persisted).
-	if err := registerPollVoteLifecycle(lifecycle, engagementRepo, cfg.Composer.PollVoteTTLAfterClose); err != nil {
+	if err := apilifecycle.RegisterPollVoteLifecycle(lifecycle, engagementRepo, cfg.Composer.PollVoteTTLAfterClose); err != nil {
 		return nil, nil, fmt.Errorf("poll_votes lifecycle registry: %w", err)
 	}
 	// communities: the erase step and export section are registered whether or not FEATURE_COMMUNITIES is on; the
 	// step runs after poll_votes, before identity (appended, never inserted: step names are persisted).
-	if err := registerCommunitiesLifecycle(lifecycle, communitiesRepo, identitySvc.(identity.Directory)); err != nil {
+	if err := apilifecycle.RegisterCommunitiesLifecycle(lifecycle, communitiesRepo, identitySvc.(identity.Directory)); err != nil {
 		return nil, nil, fmt.Errorf("communities lifecycle registry: %w", err)
 	}
 	// beacons: the erase step and export section are registered whether or not FEATURE_BEACONS is on; the step runs
 	// after communities, before identity (appended, never inserted: step names are persisted).
-	if err := registerBeaconsLifecycle(lifecycle, beaconsRepo); err != nil {
+	if err := apilifecycle.RegisterBeaconsLifecycle(lifecycle, beaconsRepo); err != nil {
 		return nil, nil, fmt.Errorf("beacons lifecycle registry: %w", err)
 	}
 	// outbox: the user's pending work items (outbox/{kind}:{key}, uid ==); appended after beacons, before identity.
-	if err := registerOutboxLifecycle(lifecycle, ob); err != nil {
+	if err := apilifecycle.RegisterOutboxLifecycle(lifecycle, ob); err != nil {
 		return nil, nil, fmt.Errorf("outbox lifecycle registry: %w", err)
 	}
 	// A MESSAGE report reaches the message only through messaging; bound once the messaging service exists.
@@ -710,15 +711,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// /internal/* always gets protectInternal, and only the patterns in publicRoutes are served without auth.
 	routes := newRouteTable(interceptors, protectInternal)
 	billingBindings := billing.NewFirestoreBindings(fsClient)
-	if e := registerBillingLifecycle(lifecycle, billingBindings); e != nil {
+	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings); e != nil {
 		return nil, nil, e
 	}
 	// impressions: users/{uid}/impressions (F1 post views); appended last, after billing_bindings.
-	if e := registerImpressionLifecycle(lifecycle, engagementRepo); e != nil {
+	if e := apilifecycle.RegisterImpressionLifecycle(lifecycle, engagementRepo); e != nil {
 		return nil, nil, fmt.Errorf("impressions lifecycle registry: %w", e)
 	}
 	// daily_stats: users/{uid}/dailyStats (F2 creator insights); appended last, after impressions.
-	if e := registerDailyStatsLifecycle(lifecycle, dailyStats); e != nil {
+	if e := apilifecycle.RegisterDailyStatsLifecycle(lifecycle, dailyStats); e != nil {
 		return nil, nil, fmt.Errorf("daily stats lifecycle registry: %w", e)
 	}
 	billingMod, err := wireBilling(cfg, log, routes, billingBindings)
@@ -899,23 +900,23 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// users/{uid}/locationConsents; the step runs after daily_stats). All four LocationService routes are mounted so the
 	// interceptor chain covers them; the handler runs the FEATURE_LOCATION class per RPC (SetArea on for the caller,
 	// ListAreas not globally off, GetLocationSettings and ClearArea in every mode).
-	if err := registerLocationLifecycle(lifecycle, locationMod.repo, locationMod.catalog); err != nil {
+	if err := apilifecycle.RegisterLocationLifecycle(lifecycle, locationMod.repo, locationMod.catalog); err != nil {
 		return nil, nil, fmt.Errorf("location lifecycle registry: %w", err)
 	}
 	// Key directory: one repository, shared by the lifecycle and the service. Its lifecycle step and export section are
 	// appended last, after location (users/{uid}/keyDevices and its keyPackages pools; step names are persisted in running
 	// deletion jobs, so steps are only ever appended).
 	keysRepo := keys.NewFirestoreRepo(fsClient)
-	if err := registerKeysLifecycle(lifecycle, keysRepo); err != nil {
+	if err := apilifecycle.RegisterKeysLifecycle(lifecycle, keysRepo); err != nil {
 		return nil, nil, fmt.Errorf("keys lifecycle registry: %w", err)
 	}
 	// Explore "Not interested" records (users/{uid}/exploreHidden): the erase step and export section are registered whether
 	// or not FEATURE_EXPLORE_FEED is on, appended after keys (step names are persisted in running deletion jobs).
-	if err := registerExploreHiddenLifecycle(lifecycle, search.NewHiddenLifecycleStore(fsClient)); err != nil {
+	if err := apilifecycle.RegisterExploreHiddenLifecycle(lifecycle, search.NewHiddenLifecycleStore(fsClient)); err != nil {
 		return nil, nil, fmt.Errorf("explore_hidden lifecycle registry: %w", err)
 	}
 	rankingsRepo := rankings.NewFirestoreRepo(fsClient)
-	if err := registerRankingsLifecycle(lifecycle, rankingsRepo); err != nil {
+	if err := apilifecycle.RegisterRankingsLifecycle(lifecycle, rankingsRepo); err != nil {
 		return nil, nil, fmt.Errorf("rankings lifecycle registry: %w", err)
 	}
 	rankingsSvc := rankings.NewService(rankings.Deps{

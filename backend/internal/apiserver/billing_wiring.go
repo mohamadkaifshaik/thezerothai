@@ -11,17 +11,9 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1/billingv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
-	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
-
-func registerBillingLifecycle(l *identity.Lifecycle, bindings *billing.FirestoreBindings) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, bindings); err != nil {
-		return err
-	}
-	return l.RegisterExportSection(bindings)
-}
 
 // Share the existing five-minute cron, preserving its response and 30 s limit.
 // No production Scheduler/IAM change is required to recover accepted work.

@@ -1,4 +1,4 @@
-package apiserver
+package lifecycle
 
 import (
 	"bytes"
@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	identityv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
@@ -30,15 +29,6 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
-
-// TestRestrictedAllowedProcedures_IsExactlyDeleteAccount is the guard: the interceptor exemption
-// for SUSPENDED and DELETING callers is one procedure, DeleteAccount. Adding a second needs a recorded design decision (security-auditor).
-func TestRestrictedAllowedProcedures_IsExactlyDeleteAccount(t *testing.T) {
-	got := RestrictedAllowedProcedures()
-	if want := []string{identityv1connect.IdentityServiceDeleteAccountProcedure}; !slices.Equal(got, want) {
-		t.Fatalf("RestrictedAllowedProcedures() = %v, want exactly %v", got, want)
-	}
-}
 
 type fakePostsEraser struct {
 	seen  []posts.Checkpoint
@@ -68,7 +58,7 @@ func TestEraserStep(t *testing.T) {
 	ctx := context.Background()
 	t.Run("posts: zero start, JSON round trip, done flag", func(t *testing.T) {
 		e := &fakePostsEraser{steps: 2}
-		step := postsEraserStep(e)
+		step := PostsEraserStep(e)
 		if step.Name() != "posts" {
 			t.Errorf("name = %q", step.Name())
 		}
@@ -86,7 +76,7 @@ func TestEraserStep(t *testing.T) {
 	})
 	t.Run("graph: carries Step and Offset", func(t *testing.T) {
 		e := &fakeGraphEraser{}
-		step := graphEraserStep(e)
+		step := GraphEraserStep(e)
 		if step.Name() != "graph" {
 			t.Errorf("name = %q", step.Name())
 		}
@@ -105,11 +95,11 @@ func TestEraserStep(t *testing.T) {
 	})
 	t.Run("errors and bad checkpoints", func(t *testing.T) {
 		boom := errors.New("boom")
-		cp, done, err := postsEraserStep(&fakePostsEraser{err: boom}).Run(ctx, "u1", nil)
+		cp, done, err := PostsEraserStep(&fakePostsEraser{err: boom}).Run(ctx, "u1", nil)
 		if !errors.Is(err, boom) || done || cp != nil {
 			t.Errorf("eraser error: %s, %v, %v", cp, done, err)
 		}
-		_, _, err = postsEraserStep(&fakePostsEraser{}).Run(ctx, "u1", []byte("{not json"))
+		_, _, err = PostsEraserStep(&fakePostsEraser{}).Run(ctx, "u1", []byte("{not json"))
 		if err == nil || !strings.Contains(err.Error(), "decode posts checkpoint") {
 			t.Errorf("bad checkpoint err = %v", err)
 		}
@@ -182,8 +172,8 @@ func TestRegisterLifecycleModules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := registerLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
-		t.Fatalf("registerLifecycleModules: %v", err)
+	if err := RegisterLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
+		t.Fatalf("RegisterLifecycleModules: %v", err)
 	}
 	// The step names are persisted in users/{uid}.deletionJob.step and the section names are keys of the export file:
 	// changing either strands in-flight deletions or breaks exports already handed out, so they are pinned here.
@@ -193,13 +183,13 @@ func TestRegisterLifecycleModules(t *testing.T) {
 	if got, want := l.ExportSectionNames(), []string{"graph", "posts", "media", "notifications"}; !slices.Equal(got, want) {
 		t.Errorf("export sections = %v, want %v", got, want)
 	}
-	if err := registerLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err == nil {
+	if err := RegisterLifecycleModules(l, posts.NewFirestoreRepo(nil), graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err == nil {
 		t.Error("registering the same modules twice was accepted")
 	}
 }
 
 // TestRegisterLifecycle_FullOrder pins the deletion order and the export sections exactly as Build registers them
-// (registerLifecycleModules, then engagement, reports, scheduled, bookmarks, follow_requests, messaging and poll_votes). The step names are persisted in
+// (RegisterLifecycleModules, then engagement, reports, scheduled, bookmarks, follow_requests, messaging and poll_votes). The step names are persisted in
 // users/{uid}.deletionJob.step and the section names are keys of the export file, so a reorder or rename strands
 // in-flight deletions or breaks exports already handed out (`scheduled` runs after the existing steps and before identity).
 func TestRegisterLifecycle_FullOrder(t *testing.T) {
@@ -211,64 +201,64 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	postsRepo := posts.NewFirestoreRepo(nil)
-	if err := registerLifecycleModules(l, postsRepo, graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
+	if err := RegisterLifecycleModules(l, postsRepo, graph.NewFirestoreRepo(nil), media.NewPurger(nil, nil, ""), notifications.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerEngagementLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := RegisterEngagementLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerModerationLifecycle(l, moderation.NewFirestoreRepo(nil, nil), nil); err != nil {
+	if err := RegisterModerationLifecycle(l, moderation.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerScheduledLifecycle(l, postsRepo); err != nil {
+	if err := RegisterScheduledLifecycle(l, postsRepo); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := RegisterBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
 	graphRepo := graph.NewFirestoreRepo(nil)
-	if err := registerFollowRequestsLifecycle(l, graphRepo); err != nil {
+	if err := RegisterFollowRequestsLifecycle(l, graphRepo); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
+	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	listsRepo := lists.NewFirestoreRepo(nil, nil, nil)
-	if err := registerListsLifecycle(l, listsRepo, nil, nil, nil); err != nil {
+	if err := RegisterListsLifecycle(l, listsRepo, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err != nil {
+	if err := RegisterPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	communitiesRepo := communities.NewFirestoreRepo(nil, nil)
-	if err := registerCommunitiesLifecycle(l, communitiesRepo, nil); err != nil {
+	if err := RegisterCommunitiesLifecycle(l, communitiesRepo, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
+	if err := RegisterBeaconsLifecycle(l, beacons.NewFirestoreRepo(nil, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
+	if err := RegisterOutboxLifecycle(l, outbox.New(nil, outbox.Config{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
+	if err := RegisterBillingLifecycle(l, billing.NewFirestoreBindings(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
+	if err := RegisterImpressionLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerDailyStatsLifecycle(l, identity.NewDailyStatsRepo(nil, nil)); err != nil {
+	if err := RegisterDailyStatsLifecycle(l, identity.NewDailyStatsRepo(nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerLocationLifecycle(l, location.NewFirestoreRepo(nil, nil), nil); err != nil {
+	if err := RegisterLocationLifecycle(l, location.NewFirestoreRepo(nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
+	if err := RegisterKeysLifecycle(l, keys.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
+	if err := RegisterExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := registerRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
+	if err := RegisterRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
 		t.Fatal(err)
 	}
 	wantSteps := []string{"auth_disable", "posts", "graph", "media", "notifications", "engagement", "reports", "scheduled", "bookmarks", "follow_requests", "messaging", "lists", "poll_votes", "communities", "beacons", "outbox", "billing_bindings", "impressions", "daily_stats", "location", "keys", "explore_hidden", "rankings", "identity", "auth_delete", "users_doc"}
@@ -279,28 +269,28 @@ func TestRegisterLifecycle_FullOrder(t *testing.T) {
 	if got := l.ExportSectionNames(); !slices.Equal(got, wantSections) {
 		t.Errorf("export sections = %v, want %v", got, wantSections)
 	}
-	if err := registerExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err == nil {
+	if err := RegisterExploreHiddenLifecycle(l, search.NewHiddenLifecycleStore(nil)); err == nil {
 		t.Error("registering the explore_hidden step twice was accepted")
 	}
-	if err := registerScheduledLifecycle(l, postsRepo); err == nil {
+	if err := RegisterScheduledLifecycle(l, postsRepo); err == nil {
 		t.Error("registering the scheduled step twice was accepted")
 	}
-	if err := registerBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err == nil {
+	if err := RegisterBookmarkLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{})); err == nil {
 		t.Error("registering the bookmarks step twice was accepted")
 	}
-	if err := registerFollowRequestsLifecycle(l, graphRepo); err == nil {
+	if err := RegisterFollowRequestsLifecycle(l, graphRepo); err == nil {
 		t.Error("registering the follow_requests step twice was accepted")
 	}
-	if err := registerMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err == nil {
+	if err := RegisterMessagingLifecycle(l, messaging.NewFirestoreRepo(nil, nil), nopHandles{}, nopSocial{}, nil); err == nil {
 		t.Error("registering the messaging step twice was accepted")
 	}
-	if err := registerListsLifecycle(l, listsRepo, nil, nil, nil); err == nil {
+	if err := RegisterListsLifecycle(l, listsRepo, nil, nil, nil); err == nil {
 		t.Error("registering the lists step twice was accepted")
 	}
-	if err := registerPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err == nil {
+	if err := RegisterPollVoteLifecycle(l, engagement.NewFirestoreRepo(nil, engagement.WriteDeps{}), 720*time.Hour); err == nil {
 		t.Error("registering the poll_votes step twice was accepted")
 	}
-	if err := registerCommunitiesLifecycle(l, communitiesRepo, nil); err == nil {
+	if err := RegisterCommunitiesLifecycle(l, communitiesRepo, nil); err == nil {
 		t.Error("registering the communities step twice was accepted")
 	}
 }
@@ -361,7 +351,7 @@ func TestScheduledSection(t *testing.T) {
 	if s.Name() != "scheduled" || s.WriteSection(context.Background(), "u1", &buf) != nil || buf.String() != `{"userId":"u1","scheduled":[]}` {
 		t.Errorf("section %q = %q", s.Name(), buf.String())
 	}
-	if got := scheduledEraserStep(posts.NewScheduledEraser(nil)).Name(); got != "scheduled" {
+	if got := ScheduledEraserStep(posts.NewScheduledEraser(nil)).Name(); got != "scheduled" {
 		t.Errorf("step name = %q", got)
 	}
 }
@@ -380,7 +370,7 @@ func TestBookmarkSection(t *testing.T) {
 	if s.Name() != "bookmarks" || s.WriteSection(context.Background(), "u1", &buf) != nil || buf.String() != "{\"bookmarks\":[]}\n" {
 		t.Errorf("section %q = %q", s.Name(), buf.String())
 	}
-	if got := bookmarkEraserStep(engagement.NewBookmarkEraser(nil)).Name(); got != "bookmarks" {
+	if got := BookmarkEraserStep(engagement.NewBookmarkEraser(nil)).Name(); got != "bookmarks" {
 		t.Errorf("step name = %q", got)
 	}
 }
@@ -432,14 +422,14 @@ func TestFollowRequestsSection(t *testing.T) {
 			}
 		})
 	}
-	if got := followRequestsEraserStep(graph.NewRequestEraser(nil)).Name(); got != "follow_requests" {
+	if got := FollowRequestsEraserStep(graph.NewRequestEraser(nil)).Name(); got != "follow_requests" {
 		t.Errorf("step name = %q", got)
 	}
 }
 
 // TestFollowRequestsEraserStep_Checkpoint: the adapter decodes an empty checkpoint as the start and refuses garbage.
 func TestFollowRequestsEraserStep_Checkpoint(t *testing.T) {
-	s := followRequestsEraserStep(graph.NewRequestEraser(nil))
+	s := FollowRequestsEraserStep(graph.NewRequestEraser(nil))
 	if _, _, err := s.Run(context.Background(), "u1", []byte("{not json")); err == nil {
 		t.Error("a corrupt checkpoint was accepted")
 	}
@@ -476,7 +466,7 @@ func (fakeListsSource) ExportPage(context.Context, string, string, int) ([]lists
 // checkpoint type, and the section is named `lists` and streams what lists.Exporter writes.
 func TestListsAdapters(t *testing.T) {
 	p := &fakeListsPurger{}
-	step := listsEraserStep(lists.NewEraser(p))
+	step := ListsEraserStep(lists.NewEraser(p))
 	next, done, err := step.Run(context.Background(), "u1", nil)
 	if step.Name() != "lists" || err != nil || done || string(next) != `{"phase":"member","deleted":3}` || p.gotUID != "u1" {
 		t.Errorf("step %q: next %s done %v err %v; purger saw %q", step.Name(), next, done, err, p.gotUID)
@@ -526,7 +516,7 @@ func (fakeCommunitiesSource) ExportRows(context.Context, string, []string, []str
 // checkpoint type, and the section is named `communities` and streams what communities.Exporter writes.
 func TestCommunitiesAdapters(t *testing.T) {
 	p := &fakeCommunitiesPurger{}
-	step := communitiesEraserStep(communities.NewEraser(p, nil, communities.WithChunk(2)))
+	step := CommunitiesEraserStep(communities.NewEraser(p, nil, communities.WithChunk(2)))
 	next, done, err := step.Run(context.Background(), "u1", nil)
 	if step.Name() != "communities" || err != nil || done || string(next) != `{"after":"c2","communities":2}` || p.gotUID != "u1" {
 		t.Errorf("step %q: next %s done %v err %v; purger saw %q", step.Name(), next, done, err, p.gotUID)

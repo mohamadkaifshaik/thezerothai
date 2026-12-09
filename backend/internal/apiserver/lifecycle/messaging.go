@@ -5,7 +5,7 @@
 // welcomes are opaque MLS records and are not exported). Both are registered whether or not FEATURE_MESSAGING is on,
 // because documents outlive the flag. The step is appended after `follow_requests`: its name is persisted in
 // deletionJob.step, so it never joins another module's checkpoint.
-package apiserver
+package lifecycle
 
 import (
 	"context"
@@ -34,16 +34,16 @@ func (s messagesSection) WriteSection(ctx context.Context, uid string, w io.Writ
 	return s.x.ExportUser(ctx, uid, w)
 }
 
-// messagingEraserStep is the messaging step (step "messaging"): BeforeIdentity, after follow_requests.
-func messagingEraserStep(repo *messaging.FirestoreRepo, log *slog.Logger) identity.StepEraser {
+// MessagingEraserStep is the messaging step (step "messaging"): BeforeIdentity, after follow_requests.
+func MessagingEraserStep(repo *messaging.FirestoreRepo, log *slog.Logger) identity.StepEraser {
 	return messagingStep{messaging.NewEraser(repo, log)}
 }
 
-// registerMessagingLifecycle registers the messaging step and the messages export section on l. Call it after
-// registerFollowRequestsLifecycle (Lifecycle always runs the identity step last). handles resolves the peers' current
+// RegisterMessagingLifecycle registers the messaging step and the messages export section on l. Call it after
+// RegisterFollowRequestsLifecycle (Lifecycle always runs the identity step last). handles resolves the peers' current
 // handles for the export (identity.Directory); social is the caller-side graph (graph.Service) that tells it which peers blocked the caller.
-func registerMessagingLifecycle(l *identity.Lifecycle, repo *messaging.FirestoreRepo, handles messaging.HandleSource, social messaging.Social, log *slog.Logger) error {
-	if err := l.RegisterEraser(identity.BeforeIdentity, messagingEraserStep(repo, log)); err != nil {
+func RegisterMessagingLifecycle(l *identity.Lifecycle, repo *messaging.FirestoreRepo, handles messaging.HandleSource, social messaging.Social, log *slog.Logger) error {
+	if err := l.RegisterEraser(identity.BeforeIdentity, MessagingEraserStep(repo, log)); err != nil {
 		return err
 	}
 	return l.RegisterExportSection(messagesSection{messaging.NewExporter(repo, handles, social)})

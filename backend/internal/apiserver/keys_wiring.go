@@ -54,7 +54,7 @@ type keysModule struct {
 	server *keys.Server
 }
 
-// newKeysModule wires keys on the given repository (the same instance registerKeysLifecycle received, never a second
+// newKeysModule wires keys on the given repository (the same instance lifecycle.RegisterKeysLifecycle received, never a second
 // one), the flag registry (handler gates and the target's flag), the messaging permission and the per-(caller, target)
 // claim cap (KEYS_CLAIMS_PER_TARGET_PER_DAY, drawn on by the service; required, so a missed wire-up fails Build).
 //
