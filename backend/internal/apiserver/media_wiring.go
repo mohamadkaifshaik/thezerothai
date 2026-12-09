@@ -111,7 +111,8 @@ func wireMedia(cfg config.Config, log *slog.Logger, fs *firestore.Client, featur
 		MediaMaxScreenAttempts: cfg.Composer.MediaMaxScreenAttempts,
 		MediaMaxScreenRetries:  &cfg.Composer.MediaMaxScreenRetries,
 		VisionUnitsPerDay:      int64(cfg.Composer.MediaVisionUnitsPerDay), VisionUnitsPerDayNewAccount: int64(cfg.Composer.MediaVisionUnitsPerDayNewAccount),
-		Log: log,
+		SharedCaps: sharedCapsCounter(cfg, fs),
+		Log:        log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("media service: %w", err)

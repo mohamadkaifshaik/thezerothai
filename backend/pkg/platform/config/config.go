@@ -1109,6 +1109,9 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: invalid VISION_SCREEN_THUMB %q (want true|false)", v)
 	}
 	authIdentityAudit := false
+	if rl.SharedDailyCaps, err = strconv.ParseBool(getenv("RATE_LIMIT_SHARED_DAILY_CAPS", "false")); err != nil {
+		return Config{}, fmt.Errorf("config: invalid RATE_LIMIT_SHARED_DAILY_CAPS (want true|false)")
+	}
 	videoCaptions, err := strconv.ParseBool(getenv("VIDEO_CAPTIONS", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid VIDEO_CAPTIONS (want true|false)")

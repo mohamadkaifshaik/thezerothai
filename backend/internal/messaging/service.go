@@ -77,6 +77,9 @@ type Deps struct {
 	// SessionCuts is identity's cached session cut: CommitConversation's two service caps are keyed by it as well, so a
 	// session after a cut starts fresh (caps_after_cut.go). Nil = no cut (unit rigs).
 	SessionCuts SessionCutReader
+	// SharedCaps, when set (RATE_LIMIT_SHARED_DAILY_CAPS), also counts the new-account tier of the SendMessage cap across
+	// every instance. Nil keeps it in memory.
+	SharedCaps ratelimit.SharedCounter
 	// AllowAnonymous is config.AuthEmulator only: the verified-email gate of Send and Accept lets emulator callers through.
 	AllowAnonymous bool
 	// CursorKey seals the list tokens (CURSOR_HMAC_KEY, like every other module); required for ListConversations.
@@ -99,7 +102,7 @@ type service struct {
 	// convs caches conversations/{id} for the participant check of a send by conversation_id (convCacheTTL).
 	convs *cache.LRU[string, ConvDoc]
 	// newSends is the new-account tier of the SendMessage daily call cap (Limits.NewAccountSendsPerDay), in memory per
-	// instance like every ratelimit.DailyCap.
+	// instance, and shared across instances when Deps.SharedCaps is set.
 	newSends *ratelimit.DailyCap
 	// resets is the CommitConversation reset cap (Limits.ResetsPerDay), in memory per instance; nil = none.
 	resets *ratelimit.DailyCap
@@ -122,7 +125,7 @@ func New(fc FlagChecker, d Deps) Service {
 	}
 	s := &service{flags: fc, d: d, convs: cache.New[string, ConvDoc](entries, convCacheTTL)}
 	if d.Limits.NewAccountSendsPerDay > 0 {
-		s.newSends = ratelimit.NewDailyCap(d.Limits.NewAccountSendsPerDay).WithClock(d.Now)
+		s.newSends = ratelimit.NewDailyCap(d.Limits.NewAccountSendsPerDay).WithClock(d.Now).WithShared(d.SharedCaps, limitMessagesDaily+"_new_account")
 	}
 	if d.Limits.ResetsPerDay > 0 {
 		s.resets = ratelimit.NewDailyCap(d.Limits.ResetsPerDay).WithClock(d.Now)

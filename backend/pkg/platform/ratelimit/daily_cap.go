@@ -23,6 +23,10 @@ type DailyCap struct {
 	limit int64
 	items *cache.LRU[string, *dailyCounter]
 	now   func() time.Time
+
+	// shared, when set (WithShared), also counts the context-taking methods across every instance; sharedName keys it.
+	shared     SharedCounter
+	sharedName string
 }
 
 type dailyCounter struct {

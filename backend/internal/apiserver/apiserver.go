@@ -446,6 +446,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// messages_commits_daily is keyed by the caller's session cut as well (lane D PR 5), peeked from identity's profile
 	// cache (never a read on a miss).
 	rlCfg := withCommitCapCutKey(RateLimitConfig(cfg), identityCutPeek(identityCache.GetProfile))
+	// RATE_LIMIT_SHARED_DAILY_CAPS: the abuse-sensitive daily caps also count on Firestore, across instances (shared_caps.go).
+	sharedCaps := sharedCapsCounter(cfg, fsClient)
+	shareInterceptorCaps(rlCfg, sharedCaps)
 	// F-03: ListBookmarks and ListLikedPosts drop rows whose author is not ACTIVE through identity's Directory (the page
 	// fails closed without it), so a wiring regression refuses to start instead.
 	engagementDir := identitySvc.(identity.Directory)
@@ -776,7 +779,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	messagingSvc := messaging.New(featureFlags, messaging.Deps{
 		Repo: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
 		TxSocial: graphRepo, TxProfiles: identityRepo, AllowAnonymous: cfg.AuthEmulator, // Recipient graph and users doc in the send transaction
-		Badge: identity.NewMessageBadgeCache(identityCache),
+		Badge: identity.NewMessageBadgeCache(identityCache), SharedCaps: sharedCaps,
 		Limits: messaging.Limits{
 			RequestMaxUnanswered: int64(cfg.Messaging.RequestMaxUnanswered),
 			DMNewPerDay:          int64(cfg.Quota.DMNewConversationsPerDay), NewAccountDMNewPerDay: int64(cfg.Quota.NewAccountDMNewConversationsPerDay),
@@ -846,7 +849,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	lateCommunities.R = communityReporter
 	postsSvc.(interface{ SetCommunityGate(posts.CommunityGate) }).SetCommunityGate(communities.NewPostGate(
-		communitiesSvc.(communities.Reader), communitiesRepo, ratelimit.NewDailyCap(cfg.RateLimit.CommunityPostsPerCommunityPerDay)))
+		communitiesSvc.(communities.Reader), communitiesRepo, ratelimit.NewDailyCap(cfg.RateLimit.CommunityPostsPerCommunityPerDay).WithShared(sharedCaps, communities.LimitPostsPerCommunityDaily)))
 	// GetCommunityTimeline and the COMMUNITY kind of SetHomeTabs read communities through the same Reader; set before
 	// ListenAndServe because communities is built after the timeline.
 	timelineServer.SetCommunities(communitiesSvc.(communities.Reader), cfg.Communities.FeedCacheEntries)
@@ -940,7 +943,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	}
 	// ClaimKeyPackages is also capped per (caller, target) by the service itself (KEYS_CLAIMS_PER_TARGET_PER_DAY, limit_name
 	// keys_claims_per_target_daily): the interceptor cannot see the target.
-	keysClaimCap := ratelimit.NewDailyCap(cfg.RateLimit.KeysClaimsPerTargetPerDay)
+	keysClaimCap := ratelimit.NewDailyCap(cfg.RateLimit.KeysClaimsPerTargetPerDay).WithShared(sharedCaps, keys.LimitClaimsPerTargetDaily)
 	lookupCap := keysLookupCap(cfg.RateLimit.KeysDeviceLookupsPerDay, cfg.RateLimit.KeysNewAccountDeviceLookupsPerDay, isNewActor)
 	// A REMOTE removal with device_sign_out on for the remover writes the session cut through identity (keys.SessionCutter,
 	// the same identity.SessionCuts the cut interceptor reads), then revokes the account's refresh tokens (security audit H1,

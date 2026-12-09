@@ -96,6 +96,9 @@ type Deps struct {
 	// units a day this instance allows (A5.5). 0 means 60 and 12.
 	VisionUnitsPerDay           int64
 	VisionUnitsPerDayNewAccount int64
+	// SharedCaps, when set (RATE_LIMIT_SHARED_DAILY_CAPS), also counts the Vision-units cap across every instance, so it
+	// holds per uid per day rather than per instance lifetime. Nil keeps it in memory.
+	SharedCaps ratelimit.SharedCounter
 	// GifScreenSlots is GIF_SCREEN_SLOTS: GIFs read and sampled at once on this instance (0 = 2). VideoScreenSlots is
 	// VIDEO_SCREEN_SLOTS: videos checked at once (0 = 1; the memory budget in gifscreen.go holds one video). A GIF never waits
 	// behind a video and the reverse.
@@ -160,7 +163,8 @@ func New(d Deps) (Service, error) {
 	}
 	return &service{
 		Deps: d, gifSlot: make(chan struct{}, d.GifScreenSlots), videoSlot: make(chan struct{}, d.VideoScreenSlots),
-		unitsCap: ratelimit.NewDailyCap(d.VisionUnitsPerDay).WithClock(d.Now), unitsCapNew: ratelimit.NewDailyCap(d.VisionUnitsPerDayNewAccount).WithClock(d.Now),
+		unitsCap:    ratelimit.NewDailyCap(d.VisionUnitsPerDay).WithClock(d.Now).WithShared(d.SharedCaps, limitVisionUnitsDaily),
+		unitsCapNew: ratelimit.NewDailyCap(d.VisionUnitsPerDayNewAccount).WithClock(d.Now).WithShared(d.SharedCaps, limitVisionUnitsDaily+"_new_account"),
 	}, nil
 }
 
