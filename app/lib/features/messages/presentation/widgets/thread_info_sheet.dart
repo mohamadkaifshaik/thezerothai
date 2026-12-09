@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_menu_item_row.dart';
-import '../../../../shared/widgets/primitives/app_side_sheet.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../e2ee/encryption_copy.dart';
 

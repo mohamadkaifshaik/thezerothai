@@ -16,14 +16,14 @@ import 'vault_scan.dart' show stripSource;
 /// Run from app/ (like the other guards).
 
 const _dir = 'lib/features/messages/domain/e2ee/';
-const _pipeline = '${_dir}e2ee_pipeline.dart';
+const _pipeline = '${_dir}pipeline/e2ee_pipeline.dart';
 
 /// The files that may use the two members.
 const allowed = {
   _pipeline,
-  '${_dir}encrypted_messaging_impl.dart',
-  '${_dir}encrypted_messaging_reads.dart',
-  '${_dir}encrypted_messaging_threads.dart',
+  '${_dir}pipeline/encrypted_messaging_impl.dart',
+  '${_dir}pipeline/encrypted_messaging_reads.dart',
+  '${_dir}pipeline/encrypted_messaging_threads.dart',
 };
 
 /// Every use of `.parts` or `reportPortError` in [source] (comments and

@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../media/domain/video_edit.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/context_pane.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import '../../../../shared/media/media_cache_key.dart';
-import '../../../../shared/widgets/post/gif_badge.dart';
+import '../../../../shared/widgets/post/media/gif_badge.dart';
 import '../../../media/domain/media_feature_flag.dart' show kMaxPostImages;
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../timeline/data/timeline_store.dart';

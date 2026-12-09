@@ -5,7 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/sheet_option_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';

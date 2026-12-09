@@ -16,13 +16,13 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/media/media_cache_key.dart';
 import '../../../shared/media/media_prefetch.dart';
-import '../../../shared/widgets/post/post_media.dart' show postPhotoHeroTag;
-import '../../../core/widgets/tablet_layout.dart';
+import '../../../shared/widgets/post/media/post_media.dart' show postPhotoHeroTag;
+import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../engagement/domain/engagement_feature_flag.dart';
-import '../../../shared/widgets/primitives/app_side_sheet.dart';
-import '../../media/data/viewer_photo_io.dart';
+import '../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
+import '../../media/data/image/viewer_photo_io.dart';
 import '../../media/domain/media_feature_flag.dart';
 import '../../media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;

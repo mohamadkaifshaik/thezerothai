@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../domain/ranking_models.dart';
 
 /// Compact card row for Ranks #4 – #10 with rank number, avatar, display name,

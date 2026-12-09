@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../primitives/app_dialog.dart';
+import '../primitives/overlays/app_dialog.dart';
 
 /// Asks "Cancel your follow request?" before a REQUESTED follow is withdrawn
 /// (Unfollow of a REQUESTED target withdraws it; there is no undo, the person can ask again).

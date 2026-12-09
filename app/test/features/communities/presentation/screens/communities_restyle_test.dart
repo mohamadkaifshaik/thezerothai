@@ -4,7 +4,7 @@ import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/app_error_view.dart'
+import 'package:dzeroth/core/widgets/states/app_error_view.dart'
     show rateLimitedMessage;
 import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
@@ -16,8 +16,8 @@ import 'package:dzeroth/features/communities/presentation/widgets/community_prev
 import 'package:dzeroth/features/communities/presentation/widgets/community_search_field.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';

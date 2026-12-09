@@ -5,15 +5,15 @@ import 'package:fixnum/fixnum.dart' show Int64;
 
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/messages/domain/conversation_id.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/commit_runner.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/device_directory.dart'
+import 'package:dzeroth/features/messages/domain/e2ee/sender/commit_runner.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/device_directory.dart'
     show kDeviceListReuse;
-import 'package:dzeroth/features/messages/domain/e2ee/conversation_crypto.dart'
+import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_crypto.dart'
     show kResetWaitWithoutWelcome;
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart'
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart'
     show E2eeActionException, E2eeRefusal;
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/presentation/report_conversation.dart'
     show encryptedReportTargetId;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pbenum.dart';

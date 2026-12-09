@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/router/shell_entries.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The Plus upsell, shown where a Free user hits a Plus limit and Plus can be
 /// bought (`subscriptionCanUpsell`).

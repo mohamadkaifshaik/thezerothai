@@ -3,7 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 
 /// A [VaultCipher] for VM tests. NOT secure, but it keeps the contract that
 /// matters to the vault: the output is `nonce(12) || body || tag(16)`, the

@@ -5,7 +5,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 
 const _buttonShadow = BoxShadow(

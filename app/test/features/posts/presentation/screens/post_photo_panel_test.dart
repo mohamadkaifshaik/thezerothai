@@ -23,8 +23,8 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPermission;
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';

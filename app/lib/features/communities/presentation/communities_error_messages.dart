@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../domain/communities_feature_flag.dart';
 
 /// Friendly, typed text for a failed Communities action (to

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';

@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_form_header.dart';
-import '../../../../shared/widgets/primitives/character_counter.dart';
+import '../../../../shared/widgets/primitives/inputs/app_form_header.dart';
+import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/media_feature_flag.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// Opens the image description (alt text) editor: a full-screen route below
 /// [AppBreakpoints.mobile] wide, a centred dialog above (the same split as

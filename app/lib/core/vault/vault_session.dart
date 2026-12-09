@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import '../session/session_end.dart';
 import 'keyed_mutex.dart';
 import 'secure_vault.dart';
-import 'vault_cipher.dart';
+import 'cipher/vault_cipher.dart';
 import 'vault_markers.dart';
-import 'vault_owner.dart';
+import 'owner/vault_owner.dart';
 import 'vault_status.dart';
 
 /// Opens the vault cipher of a user (`openVaultCipher`); with [create] false

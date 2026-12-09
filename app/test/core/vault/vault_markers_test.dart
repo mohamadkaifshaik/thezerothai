@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart'
     show WasmStorageImplementation;
 import 'package:dzeroth/core/storage/app_database.dart';
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 import 'package:dzeroth/core/vault/vault_markers.dart';
 import 'package:flutter_test/flutter_test.dart';
 

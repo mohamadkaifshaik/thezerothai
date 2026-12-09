@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_access_builder.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';

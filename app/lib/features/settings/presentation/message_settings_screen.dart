@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/primitives/headline_message.dart';
-import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/display/headline_message.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';

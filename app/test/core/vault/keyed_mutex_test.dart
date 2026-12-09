@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/vault/keyed_mutex.dart';
-import 'package:dzeroth/core/vault/vault_owner.dart';
-import 'package:dzeroth/core/vault/vault_owner_io.dart';
+import 'package:dzeroth/core/vault/owner/vault_owner.dart';
+import 'package:dzeroth/core/vault/owner/vault_owner_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

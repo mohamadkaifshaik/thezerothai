@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:dzeroth/features/messages/domain/e2ee/conversation_crypto.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_receiver.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/sync_budget.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/sync_coordinator.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_crypto.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/receiver/message_receiver.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_coordinator.dart';
 
 // A recording [SyncWork] for the coordinator's tests (Plan 5a Task 13):
 // every call is recorded as `name`, `name:id` or `name:id:priority`, in

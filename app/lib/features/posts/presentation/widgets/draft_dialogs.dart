@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/tablet_modal.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The answer to "Save post?".
 enum SavePostChoice { save, discard }

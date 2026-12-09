@@ -9,10 +9,10 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/bloc/user_list_cubit.dart';
 import '../../graph/presentation/bloc/user_list_state.dart';
@@ -25,7 +25,7 @@ import 'lists_error_messages.dart';
 import 'widgets/list_suggested_members_card.dart';
 import 'widgets/lists_page_chrome.dart';
 import 'widgets/list_unavailable_view.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// `/lists/:id/members`: the people on a List, newest first, each

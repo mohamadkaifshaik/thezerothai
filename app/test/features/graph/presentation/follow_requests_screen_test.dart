@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/shared/widgets/post/post_card.dart' show postCardGutter;
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart' show postCardGutter;
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -13,7 +13,7 @@ import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/user/protected_badge.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';

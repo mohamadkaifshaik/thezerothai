@@ -7,7 +7,7 @@ import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart'
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 

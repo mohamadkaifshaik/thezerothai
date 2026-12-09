@@ -8,7 +8,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_search.dart';
 import '../e2ee/encrypted_search_results.dart';
 import 'message_search_state.dart';

@@ -17,7 +17,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
-import 'package:dzeroth/shared/widgets/post/post_list_skeleton.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_list_skeleton.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

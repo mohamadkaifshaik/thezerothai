@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
-import 'package:dzeroth/features/media/data/viewer_photo_io.dart';
+import 'package:dzeroth/features/media/data/image/viewer_photo_io.dart';
 
 /// A [ViewerPhotoIo] with no plugins or network: it says what it is told
 /// about saving and sharing, hands out a tiny JPEG (or throws [loadError])

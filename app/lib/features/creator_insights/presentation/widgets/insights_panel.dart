@@ -5,11 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import '../../../../shared/format/view_count.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import '../bloc/creator_insights_cubit.dart';

@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
-import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/responsive_scaffold.dart';
+import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
+import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/features/account/domain/account_feature_flag.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';

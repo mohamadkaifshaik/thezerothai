@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -8,7 +8,7 @@ import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import 'package:dzeroth/shared/widgets/primitives/app_empty_view.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
 import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:material_ui/material_ui.dart';

@@ -8,14 +8,14 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_drawer.dart'
+import '../../../../core/widgets/shell/app_drawer.dart'
     show followRequestBadgeSpoken, followRequestBadgeText;
-import '../../../../core/widgets/context_pane.dart' show ContextPaneCard;
-import '../../../../core/widgets/context_pane_slots.dart';
+import '../../../../core/widgets/shell/context_pane.dart' show ContextPaneCard;
+import '../../../../core/widgets/shell/context_pane_slots.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/app_badge.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/follow_requests_entry.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';

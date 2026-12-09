@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/app_drawer.dart';
+import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
 import 'package:dzeroth/features/calls/presentation/calls_screen.dart';

@@ -4,7 +4,7 @@ import 'package:dzeroth/features/communities/presentation/widgets/community_sear
 import 'package:dzeroth/features/communities/presentation/widgets/community_side_boxes.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/moderation_log_about.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

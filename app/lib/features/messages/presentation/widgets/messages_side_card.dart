@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../domain/messaging_feature_gate.dart';
 import '../messages_list_detail.dart' show kNewMessageLabel;
 import 'messaging_access_builder.dart';

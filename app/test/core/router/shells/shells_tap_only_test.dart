@@ -164,13 +164,13 @@ void main() {
           if (_code(f).contains('openShellEntry')) _name(f),
       };
       expect(users, {
-        'core/widgets/app_drawer.dart',
-        'core/widgets/app_more_menu.dart',
+        'core/widgets/shell/app_drawer.dart',
+        'core/widgets/shell/app_more_menu.dart',
         'core/router/shell_entries.dart',
       });
       // The drawer calls it inside a row's tap callback.
       expect(
-        _code(File('lib/core/widgets/app_drawer.dart')),
+        _code(File('lib/core/widgets/shell/app_drawer.dart')),
         contains('() => openShellEntry(context, entry)'),
       );
     });

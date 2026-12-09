@@ -12,9 +12,9 @@ import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dar
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
-import 'package:dzeroth/shared/widgets/post/picture_in_picture.dart';
-import 'package:dzeroth/shared/widgets/post/video_dock.dart';
+import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
+import 'package:dzeroth/shared/widgets/post/media/picture_in_picture.dart';
+import 'package:dzeroth/shared/widgets/post/media/video_dock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

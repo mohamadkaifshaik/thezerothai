@@ -5,7 +5,7 @@ import 'package:dzeroth/features/settings/domain/data_usage.dart';
 import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/features/settings/presentation/data_usage_messages.dart';
-import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

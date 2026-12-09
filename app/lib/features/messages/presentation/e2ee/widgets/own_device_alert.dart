@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../encryption_copy.dart';
 
 /// "A new device was added to your account": a full-width card inside the

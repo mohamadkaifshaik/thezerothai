@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell_fab.dart';
-import '../../../../shared/widgets/primitives/app_navy_hero.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/pin_to_home.dart';
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../core/widgets/shell/shell_fab.dart';
+import '../../../../shared/widgets/primitives/display/app_navy_hero.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/user/follow_pill.dart';
 import '../../../../shared/widgets/user/user_facepile.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pbenum.dart'

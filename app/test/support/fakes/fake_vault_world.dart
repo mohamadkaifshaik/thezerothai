@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 import 'package:dzeroth/core/vault/vault_markers.dart';
-import 'package:dzeroth/core/vault/vault_owner.dart';
+import 'package:dzeroth/core/vault/owner/vault_owner.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 

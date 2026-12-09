@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_top_bar.dart';
-import '../../../../shared/widgets/primitives/settings_phone_style.dart';
+import '../../../../core/widgets/shell/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../../media/domain/image_size_plan.dart';
 import '../../data/device_storage_usage.dart';
 import '../../domain/data_usage.dart';

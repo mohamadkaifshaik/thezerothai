@@ -1,6 +1,6 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

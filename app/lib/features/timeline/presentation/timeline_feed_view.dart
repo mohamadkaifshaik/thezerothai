@@ -7,20 +7,20 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/home_retap_signal.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/scroll_constants.dart';
+import '../../../core/widgets/shell/home_retap_signal.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../shared/media/media_prefetch.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart'
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart'
     show PaneWideSliver;
-import '../../../shared/widgets/primitives/app_notice_banner.dart';
-import '../../../shared/widgets/post/pending_posts_section.dart';
-import '../../../shared/widgets/post/post_list_skeleton.dart';
-import '../../../shared/widgets/post/post_moderation_control.dart';
-import '../../../shared/widgets/post/post_pin_control.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/post/pending/pending_posts_section.dart';
+import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/post/menus/post_moderation_control.dart';
+import '../../../shared/widgets/post/menus/post_pin_control.dart';
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
@@ -31,10 +31,10 @@ import 'bloc/timeline_state.dart';
 import 'timeline_error_messages.dart';
 import 'widgets/feed_post_row.dart';
 import 'widgets/new_posts_pill.dart';
-import '../../../shared/widgets/post/timeline_gap_row.dart';
-import '../../../shared/widgets/primitives/nested_refresh.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell_geometry.dart';
+import '../../../shared/widgets/post/card/timeline_gap_row.dart';
+import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
 
 /// How often the foreground tick fires: it re-renders relative times
 /// ("5m", no RPC) and asks the cubit for a throttled refresh, which sends at

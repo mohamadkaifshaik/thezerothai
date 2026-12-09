@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 
 /// The "Programs" group of Creator Studio: two static rows with the "Coming
 /// soon" pill. Nothing to sign up for, so no button and no promise.

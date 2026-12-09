@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart'
     show ReauthRequiredException;
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:flutter/foundation.dart';
 
 /// Scripted, in memory; records every call. It asserts what the real pipeline

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../domain/e2ee/encrypted_messaging.dart';
+import '../../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../encryption_copy.dart';
 
 /// A notice's words: a title and a body (either may be empty, never both).

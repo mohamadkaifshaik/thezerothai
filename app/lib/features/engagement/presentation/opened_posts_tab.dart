@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../posts/data/posts_repository.dart';
 import '../data/post_history_repository.dart';
 import 'bloc/post_history_cubit.dart';

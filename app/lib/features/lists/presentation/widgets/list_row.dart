@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../domain/lists_feature_flag.dart';
 
 /// "1 member" / "N members" (plain digits, no compact form: a list holds at

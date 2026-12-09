@@ -5,14 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_form_header.dart';
-import '../../../shared/widgets/primitives/app_labeled_field.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../lists/domain/list_text_rules.dart' show normalizeListText;
@@ -26,11 +26,11 @@ import 'beacons_error_messages.dart';
 import 'bloc/edit_beacon_cubit.dart';
 import 'create_beacon_screen.dart'
     show platformPickPlanDate, platformPickPlanTime;
-import 'widgets/area_label.dart';
-import 'widgets/discard_plan_dialog.dart';
-import 'widgets/plan_form_fields.dart';
-import 'widgets/plan_preview.dart';
-import 'widgets/plan_tips.dart';
+import 'widgets/shared/area_label.dart';
+import 'widgets/form/discard_plan_dialog.dart';
+import 'widgets/form/plan_form_fields.dart';
+import 'widgets/detail/plan_preview.dart';
+import 'widgets/detail/plan_tips.dart';
 
 /// Why the form is not offered (a deep link by someone who is not the
 /// organiser, or to a plan that can no longer change); null when it is.

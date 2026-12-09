@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/auth_repository.dart';
 import '../bloc/password_reset_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_accent_headline.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/display/app_accent_headline.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 Future<void> showPasswordResetDialog(BuildContext context, String email) {
   final repository = context.read<AuthRepository>();

@@ -11,8 +11,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';

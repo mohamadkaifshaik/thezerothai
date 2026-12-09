@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../../../shared/widgets/primitives/sheet_option_row.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../domain/reply_audience.dart';
 
 /// The leading icon of an audience: globe, person with a check, "@".

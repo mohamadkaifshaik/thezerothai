@@ -5,7 +5,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/settings_phone_style.dart';
+import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../bloc/data_export_cubit.dart';
 
 class DataExportPhone extends StatelessWidget {

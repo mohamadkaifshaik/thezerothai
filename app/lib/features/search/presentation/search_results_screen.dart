@@ -12,13 +12,13 @@ import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/telemetry/analytics_event.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/post/post_list_skeleton.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_notice_banner.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../engagement/presentation/widgets/history_post_list.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -31,7 +31,7 @@ import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../graph/presentation/widgets/user_list_row.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import 'widgets/plan_search_results.dart';
+import 'widgets/search/plan_search_results.dart';
 import '../data/search_repository.dart';
 import '../domain/search_feature_flags.dart';
 import '../domain/search_query.dart';
@@ -39,14 +39,14 @@ import '../domain/search_results_tab.dart';
 import '../domain/search_routes.dart';
 import 'bloc/search_results_cubit.dart';
 import 'bloc/search_results_state.dart';
-import 'widgets/app_search_field.dart';
-import 'widgets/search_directory_tabs.dart';
-import 'widgets/search_results_phone.dart';
-import 'widgets/search_status_views.dart';
+import 'widgets/search/app_search_field.dart';
+import 'widgets/search/search_directory_tabs.dart';
+import 'widgets/search/search_results_phone.dart';
+import 'widgets/search/search_status_views.dart';
 
-export 'widgets/search_status_views.dart'
+export 'widgets/search/search_status_views.dart'
     show kSearchUnavailableTitle, kSearchUnavailableBody;
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
 /// Copy of the results screen (our own wording).
 const kSearchPostsHintTitle = 'Search posts by #hashtag';

@@ -3,8 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../shared/widgets/primitives/settings_group.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../location/domain/location_copy.dart';
 import '../../location/presentation/bloc/location_settings_cubit.dart';
 import '../../location/presentation/widgets/location_settings_scope.dart';

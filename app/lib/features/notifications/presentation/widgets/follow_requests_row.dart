@@ -4,14 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_drawer.dart'
+import '../../../../core/widgets/shell/app_drawer.dart'
     show
         followRequestBadgeSpoken,
         followRequestBadgeText,
         followRequestsEntryVisible;
-import '../../../../shared/widgets/primitives/app_badge.dart';
-import '../../../../shared/widgets/primitives/app_list_row.dart';
-import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart';
+import '../../../../shared/widgets/primitives/layout/app_list_row.dart';
+import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'follow_requests_card.dart';
 

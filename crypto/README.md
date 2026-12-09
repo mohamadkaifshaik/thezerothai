@@ -445,7 +445,7 @@ secret-named values (in the vault and keys code, `app/lib/core/crypto/` without 
 generated code (a web `int` is a double); the schema version (3) and the ten tables; no app code assigns the vault's
 `debug*` test hooks; and the four flag-off inertness tests by name (the fourth is the pipeline's). The rules for
 the message pipeline are listed under "Message pipeline" below. The accepted
-web storages (and the refusal of `inMemory` and `unsafeIndexedDb`) are pinned by `app/test/core/vault/vault_open_test.dart`.
+web storages (and the refusal of `inMemory` and `unsafeIndexedDb`) are pinned by `app/test/core/vault/open/vault_open_test.dart`.
 
 **Durability on the web.** No vault transaction is durable at the instant `transaction()` returns (on IndexedDB,
 drift's worker persists the file asynchronously after the commit). The browser test

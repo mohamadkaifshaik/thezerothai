@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/telemetry/telemetry_consent_copy.dart';
 import '../../../../core/telemetry/telemetry_consent_cubit.dart';
 import '../../../../core/telemetry/telemetry_consent_store.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 
 /// A "Send crash reports" or "Share usage statistics" switch of Settings >
 /// Privacy & safety. The caller decides visibility with

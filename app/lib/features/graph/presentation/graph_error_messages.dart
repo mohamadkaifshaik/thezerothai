@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 
 /// Friendly, typed messages for graph actions (Follow/Unfollow/Block/
 /// Unblock/Mute/Unmute) shown in a snackbar — never the raw server message

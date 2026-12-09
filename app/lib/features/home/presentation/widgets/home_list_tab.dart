@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/home_retap_signal.dart';
+import '../../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/widgets/community_unavailable_view.dart';
 import '../../../lists/domain/home_tab_entry.dart';

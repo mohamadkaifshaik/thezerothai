@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../../../shared/widgets/primitives/sheet_option_row.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 
 /// What the photo viewer's hold sheet was asked to do.
 enum PhotoSheetAction { post, save, share }

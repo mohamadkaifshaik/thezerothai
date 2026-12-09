@@ -1,6 +1,6 @@
 import 'package:dzeroth/features/profile/presentation/widgets/block_confirmation_dialog.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_dialog.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';

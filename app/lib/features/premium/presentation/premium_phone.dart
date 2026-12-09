@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/privacy_policy_link.dart';
+import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../domain/premium_plans.dart';
 import '../domain/subscription_models.dart';
 import 'bloc/subscription_cubit.dart';

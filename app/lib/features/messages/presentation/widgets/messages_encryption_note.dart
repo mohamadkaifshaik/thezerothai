@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/e2ee/encryption_access.dart';
+import '../../domain/e2ee/device/encryption_access.dart';
 import '../e2ee/encryption_access_builder.dart';
 import '../e2ee/encryption_copy.dart';
 import 'not_encrypted_note.dart';

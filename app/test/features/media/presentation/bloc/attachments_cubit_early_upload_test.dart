@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
-import 'package:dzeroth/features/media/data/video_source.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
+import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';

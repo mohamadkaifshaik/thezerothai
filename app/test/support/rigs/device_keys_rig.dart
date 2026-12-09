@@ -8,7 +8,7 @@ import 'package:dzeroth/core/crypto/crypto_types.dart';
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/session/session_end.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart' show openVaultOnDatabase;
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/data/keys_repository.dart';

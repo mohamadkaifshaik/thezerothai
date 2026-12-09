@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../creator_insights/domain/creator_insights_feature_flag.dart';
 import '../../../creator_insights/presentation/widgets/insights_panel.dart';
 

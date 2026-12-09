@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/app_exception.dart';
-import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/states/app_error_view.dart';
 
 /// Edit profile / Change handle opened without a signed-in profile (the
 /// router's redirects normally prevent it): a friendly message rather than a

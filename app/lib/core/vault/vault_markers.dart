@@ -5,8 +5,8 @@ import 'package:drift_flutter/drift_flutter.dart'
     show WasmStorageImplementation;
 
 import '../storage/app_database.dart';
-import 'vault_cipher.dart' show isVaultKeyAlias, requireVaultKeyAlias;
-import 'vault_open.dart' show kVaultAcceptedWebStorages;
+import 'cipher/vault_cipher.dart' show isVaultKeyAlias, requireVaultKeyAlias;
+import 'open/vault_open.dart' show kVaultAcceptedWebStorages;
 
 /// A vault this device has (or had) for one user, named by its key alias
 /// (`vaultKeyAlias(uid)`), never by the uid.

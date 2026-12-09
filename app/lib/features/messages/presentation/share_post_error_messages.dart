@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../domain/e2ee/encrypted_messaging.dart';
+import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/messaging_feature_flag.dart';
 import 'e2ee/encryption_error_messages.dart';
 import 'messaging_error_messages.dart';

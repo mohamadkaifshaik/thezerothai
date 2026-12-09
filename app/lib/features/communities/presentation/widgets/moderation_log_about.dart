@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/context_pane.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../bloc/community_moderation_log_cubit.dart';
 
 /// The title of [ModerationLogAbout].

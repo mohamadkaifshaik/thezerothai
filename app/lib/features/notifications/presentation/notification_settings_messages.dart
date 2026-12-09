@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 
 /// The page title (`/settings/notifications`) and the Notifications gear.
 const kNotificationSettingsTitle = 'Notification settings';

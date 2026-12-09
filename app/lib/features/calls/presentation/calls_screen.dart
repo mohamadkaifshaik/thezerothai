@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/primitives/app_coming_soon_view.dart';
+import '../../../shared/widgets/primitives/feedback/app_coming_soon_view.dart';
 
 /// Calls launch preview, including the artboard's notification toggle.
 class CallsScreen extends StatefulWidget {

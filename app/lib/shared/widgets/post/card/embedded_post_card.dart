@@ -1,0 +1,217 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'article_preview_card.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../features/posts/domain/post_text_parser.dart';
+import '../../../../features/profile/presentation/bloc/user_summary_cubit.dart';
+import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../format/relative_time.dart';
+import '../../primitives/display/app_avatar.dart';
+import '../../user/verified_badge.dart';
+import '../menus/poll_card.dart';
+import 'post_card_link_preview.dart';
+import '../media/post_media.dart';
+import '../gates/protected_post_box.dart';
+import '../gates/unavailable_post_box.dart';
+
+/// Why a quote's embed is not shown as the quoted post.
+enum EmbedPlaceholder {
+  /// Deleted, hidden or otherwise gone (`EmbeddedPost.unavailable`).
+  unavailable,
+
+  /// The viewer blocks the quoted author (local relationship cache).
+  blocked,
+
+  /// The viewer mutes the quoted author.
+  muted,
+
+  /// The quoted author protects their posts and the viewer is not an approved
+  /// follower (`EMBED_VIEWER_STATE_PROTECTED`): only the author
+  /// is shown.
+  protected,
+}
+
+/// The quoted post inside a QUOTE: a bordered, compact copy
+/// of the frozen [pb.EmbeddedPost] snapshot - author, relative time, text
+/// (at most [maxTextLines]) and its thumbnails. One level only: it never
+/// shows an embed of its own. Tapping it calls [onTap] (opens the quoted
+/// post).
+///
+/// With [placeholder] set it shows the "unavailable / blocked / muted" box
+/// instead of any content from the snapshot, so nothing of a hidden author
+/// leaks through a copy.
+class EmbeddedPostCard extends StatelessWidget {
+  const EmbeddedPostCard({
+    super.key,
+    required this.embedded,
+    this.placeholder,
+    this.onTap,
+    this.now,
+    this.maxTextLines = 4,
+    this.showLinkPreviews = false,
+  });
+
+  final pb.EmbeddedPost embedded;
+  final EmbedPlaceholder? placeholder;
+  final VoidCallback? onTap;
+  final DateTime? now;
+  final int maxTextLines;
+  final bool showLinkPreviews;
+
+  static String placeholderMessage(EmbedPlaceholder placeholder) {
+    return switch (placeholder) {
+      EmbedPlaceholder.unavailable => 'This post is unavailable',
+      EmbedPlaceholder.blocked => 'You blocked this account',
+      EmbedPlaceholder.muted => 'You muted this account',
+      EmbedPlaceholder.protected =>
+        'This post is from an account that protects its posts.',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final author = applyUserSummaryOverlay(
+      embedded.author,
+      watchUserSummary(context, embedded.author.userId),
+    );
+    final hidden = placeholder;
+    if (hidden == EmbedPlaceholder.protected) {
+      return ProtectedPostBox(author: author);
+    }
+    if (hidden != null) {
+      return UnavailablePostBox(message: placeholderMessage(hidden));
+    }
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final name = author.displayName.isEmpty
+        ? '@${author.handle}'
+        : author.displayName;
+    final verified = verifiedKindOf(
+      brand: author.verified,
+      subscriber: author.subscriptionVerified,
+    );
+    final reference = now ?? DateTime.now();
+    final created = embedded.hasCreatedAt()
+        ? embedded.createdAt.toDateTime()
+        : null;
+    final time = created == null ? '' : formatRelativeTime(created, reference);
+    final spoken = created == null
+        ? ''
+        : formatRelativeTimeSpoken(created, reference);
+
+    // A quoted post is a bordered box with the 20 dp `cardSmall` radius, like
+    // the media and plan cards beside it.
+    // The feed post's header type: name as the post's, handle and time in
+    // the post's muted body type.
+    final meta = AppTextStyles.dzBody(theme).copyWith(color: muted);
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppAvatar(url: author.avatarUrl, radius: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                if (verified != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  VerifiedBadge(kind: verified),
+                ],
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    '@${author.handle}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: meta,
+                  ),
+                ),
+                if (time.isNotEmpty) Text(' · $time', maxLines: 1, style: meta),
+              ],
+            ),
+            if (embedded.text.isNotEmpty &&
+                !(embedded.hasArticle() &&
+                    embedded.text == embedded.article.title)) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                embedded.text,
+                maxLines: maxTextLines,
+                overflow: TextOverflow.ellipsis,
+                // The feed post's own body type, so a quote reads the same.
+                style: AppTextStyles.dzBody(theme),
+              ),
+            ],
+            if (showLinkPreviews)
+              for (final uri in postLinks(embedded.text)) ...[
+                const SizedBox(height: AppSpacing.sm),
+                PostLinkPreview(key: ValueKey(uri), uri: uri, compact: true),
+              ],
+            if (embedded.media.isNotEmpty && !embedded.hasArticle()) ...[
+              const SizedBox(height: AppSpacing.sm),
+              PostMedia(
+                postId: embedded.postId,
+                media: embedded.media,
+                showPageIndicator: PostMedia.hasNoText(embedded.text),
+                // A phone holds a single photo or video to 400 dp, as the
+                // post's own media: a tall clip no longer fills the screen.
+                maxHeight:
+                    MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+                    ? AppSize.postMediaPhoneMaxHeight
+                    : null,
+              ),
+            ],
+            if (embedded.hasArticle()) ...[
+              const SizedBox(height: 8),
+              ArticlePreviewCard(article: embedded.article),
+            ],
+            // The frozen poll definition, compact and read-only; the
+            // whole card opens the original for live results.
+            if (embedded.hasPoll()) ...[
+              const SizedBox(height: AppSpacing.xs),
+              PollEmbedSummary(poll: embedded.poll, now: reference),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: [
+        'Quoted post by $name',
+        // The tick's own node is excluded with the rest: it is said here.
+        ?verified?.label,
+        '@${author.handle}',
+        if (spoken.isNotEmpty) spoken,
+        if (embedded.text.isNotEmpty) embedded.text,
+        if (embedded.media.isNotEmpty) 'with ${embedded.media.length} photos',
+        if (embedded.hasPoll())
+          PollEmbedSummary.summary(embedded.poll, reference),
+      ].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: onTap == null
+          ? card
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+              child: card,
+            ),
+    );
+  }
+}

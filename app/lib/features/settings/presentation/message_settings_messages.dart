@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 
 /// The page (`/settings/messages`), its Settings row and the Messages gear.
 const kMessageSettingsTitle = 'Message settings';

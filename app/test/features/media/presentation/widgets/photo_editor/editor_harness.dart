@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_session.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/editor_shell.dart';

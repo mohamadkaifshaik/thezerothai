@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/router/app_router.dart';
-import '../../../../shared/widgets/primitives/app_round_action.dart';
-import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../notification_settings_messages.dart';
 import '../notification_settings_screen.dart';
 

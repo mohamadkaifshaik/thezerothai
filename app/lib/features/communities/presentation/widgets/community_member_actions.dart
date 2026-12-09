@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_menu_item_row.dart';
+import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../domain/community_role.dart';
 
 /// One moderator action on a member row.

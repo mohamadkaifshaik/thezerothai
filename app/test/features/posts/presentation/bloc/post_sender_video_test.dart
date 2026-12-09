@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
@@ -13,7 +13,7 @@ import 'package:dzeroth/features/posts/presentation/bloc/post_sender.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPolicy;
-import 'package:dzeroth/shared/widgets/post/pending_post_status_row.dart';
+import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
