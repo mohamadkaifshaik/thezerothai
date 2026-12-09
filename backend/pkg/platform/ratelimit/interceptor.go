@@ -127,7 +127,7 @@ func Interceptor(cfg Config) connect.UnaryInterceptorFunc {
 
 			if cfg.DailyCaps != nil && hasUID {
 				if named, ok := cfg.DailyCaps[procedure]; ok && named.Cap != nil {
-					if !named.Cap.Allow(named.key(ctx, uid)) {
+					if !named.Cap.AllowCtx(ctx, named.key(ctx, uid)) {
 						return nil, rejectDaily(ctx, named.Name, named.Cap)
 					}
 				}

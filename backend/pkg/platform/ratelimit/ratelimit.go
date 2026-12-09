@@ -1,6 +1,7 @@
 // Package ratelimit implements the in-memory, per-instance token buckets. Limits are
 // approximate (effective ceiling is roughly limit x Cloud Run max-instances) — that's an accepted
-// trade-off for $0 (no Redis).
+// trade-off for $0 (no Redis). The abuse-sensitive daily caps can also count on a Firestore counter
+// every instance shares (DailyCap.WithShared, shared.go, RATE_LIMIT_SHARED_DAILY_CAPS).
 package ratelimit
 
 import (

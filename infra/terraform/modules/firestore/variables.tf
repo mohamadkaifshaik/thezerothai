@@ -113,6 +113,14 @@ variable "ttl_fields" {
       collection = "followChurn"
       field      = "expireAt"
     }
+    # A shared daily rate-limit counter (sharedDailyCaps/{limit}_{yyyy-mm-dd IST}_{sha256(key)[:32]}, ratelimit.FirestoreCounter,
+    # RATE_LIMIT_SHARED_DAILY_CAPS); expireAt = the write + 48 hours. The code never reads expireAt: the day is in the doc
+    # id, so a lagging TTL only keeps a counter that no longer matters. Edited only, not applied: apply it before
+    # RATE_LIMIT_SHARED_DAILY_CAPS turns on in a project.
+    shared_daily_caps_expire_at = {
+      collection = "sharedDailyCaps"
+      field      = "expireAt"
+    }
     # A removed device mark (users/{uid}/keyDeviceRemovals/{deviceId}, E2EE key directory, security audit H1);
     # expireAt = removedAt + 90 days (keys.RemovalMarkTTL, owner-approved 2026-11-23). Collection-group key. The code
     # never reads expireAt: a mark refuses its device id until the TTL deletes it, so a lagging TTL only keeps it longer.

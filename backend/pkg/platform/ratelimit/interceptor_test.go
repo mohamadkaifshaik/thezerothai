@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -252,4 +253,46 @@ func TestResolveClientIP_MultipleXFFHeaders(t *testing.T) {
 	if hops := ratelimit.XFFHopCount(h); hops != 2 {
 		t.Fatalf("XFFHopCount = %d, want 2", hops)
 	}
+}
+
+// sharedCount is a ratelimit.SharedCounter in memory, standing in for Firestore between two "instances".
+type sharedCount struct {
+	mu sync.Mutex
+	n  map[string]int64
+}
+
+func (s *sharedCount) Reserve(_ context.Context, id string, n, limit int64, _ time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n > limit-s.n[id] {
+		return false, nil
+	}
+	s.n[id] += n
+	return true, nil
+}
+
+func (s *sharedCount) Release(_ context.Context, id string, n int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.n[id] = max(s.n[id]-n, 0)
+	return nil
+}
+
+// TestInterceptor_SharedDailyCap: two instances, each with its own in-memory cap of 2, share one counter; the uid gets
+// 2 calls in all, not 4, and the refusal is the daily cap's RATE_LIMITED.
+func TestInterceptor_SharedDailyCap(t *testing.T) {
+	shared := &sharedCount{n: map[string]int64{}}
+	instance := func() *httptest.Server {
+		c := ratelimit.NewDailyCap(2).WithShared(shared, "x_daily")
+		return newServer(t, "uid-1", ratelimit.Config{DailyCaps: map[string]ratelimit.NamedDailyCap{procedure: {Name: "x_daily", Cap: c}}})
+	}
+	a, b := instance(), instance()
+	if err := call(t, a, ""); err != nil {
+		t.Fatalf("call 1 on a: %v", err)
+	}
+	if err := call(t, b, ""); err != nil {
+		t.Fatalf("call 2 on b: %v", err)
+	}
+	assertResourceExhausted(t, call(t, a, ""))
+	assertResourceExhausted(t, call(t, b, ""))
 }
