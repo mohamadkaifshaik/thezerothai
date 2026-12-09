@@ -140,6 +140,34 @@ void main() {
     expect(members.hasMore, isTrue);
   });
 
+  test('adding or removing a member tells the list timeline, once each, '
+      'and only when it worked', () async {
+    final changed = <String>[];
+    repo = ListsRepository(
+      apiClient: ApiClient.withTransport(transport),
+      gate: ServiceFeatureGate(
+        isEnabled: () => enabled,
+        onUnexpectedError: (_, _) => reported++,
+      ),
+      epoch: SessionEpoch(),
+      onMembersChanged: changed.add,
+    );
+    answer = (procedure) => procedure.endsWith('AddListMember')
+        ? pb.AddListMemberResponse(list: info('1'))
+        : pb.RemoveListMemberResponse(list: info('1'));
+
+    await repo.addMember(idempotencyKey: _key, listId: '1', userId: 'u');
+    await repo.removeMember(idempotencyKey: _key, listId: '2', userId: 'u');
+    expect(changed, ['1', '2']);
+
+    answer = (_) => connect.ConnectException(connect.Code.unavailable, 'x');
+    await expectLater(
+      repo.addMember(idempotencyKey: _key, listId: '3', userId: 'u'),
+      throwsA(anything),
+    );
+    expect(changed, ['1', '2']);
+  });
+
   test('flag off: no RPC, FEATURE_DISABLED', () async {
     enabled = false;
 

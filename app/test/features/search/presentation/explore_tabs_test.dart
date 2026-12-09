@@ -244,6 +244,33 @@ void main() {
     });
   });
 
+  testWidgets('the grid keeps its scroll when the tab is switched with the '
+      'header showing', (tester) async {
+    feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
+    await open(tester);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(ExploreFeedTile).first,
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    final offset = positions(tester).inner.pixels;
+    expect(offset, greaterThan(300));
+    // A short pull down floats the header back without moving the grid.
+    await tester.drag(find.byType(TabBarView), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(positions(tester).inner.pixels, offset);
+
+    Finder tab(String label) =>
+        find.descendant(of: find.byType(AppTabBar), matching: find.text(label));
+    await tester.tap(tab('For you'));
+    await tester.pumpAndSettle();
+    await tester.tap(tab('Explore'));
+    await tester.pumpAndSettle();
+
+    expect(positions(tester).inner.pixels, offset);
+  });
+
   group('tapping Explore again with the grid scrolled', () {
     setUp(() {
       feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));

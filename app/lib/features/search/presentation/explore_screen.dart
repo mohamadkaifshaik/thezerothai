@@ -12,6 +12,7 @@ import '../../../core/widgets/explore_retap_signal.dart';
 import '../../../core/widgets/scroll_prefetch_listener.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/nested_refresh.dart';
+import '../../../shared/widgets/primitives/nested_tab_page.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../beacons/presentation/bloc/nearby_plans_cubit.dart';
@@ -411,7 +412,15 @@ class _ExploreScreenState extends State<ExploreScreen>
             headerSliverBuilder: (context, _) => header,
             body: TabBarView(
               controller: tabController,
-              children: [for (final t in tabs) buildPageFor(t)],
+              children: [
+                for (final (i, t) in tabs.indexed)
+                  NestedTabPage(
+                    key: ValueKey(t),
+                    tabs: tabController,
+                    index: i,
+                    child: buildPageFor(t),
+                  ),
+              ],
             ),
           ),
         ),

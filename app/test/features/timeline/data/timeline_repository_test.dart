@@ -32,6 +32,9 @@ void main() {
   late PostsFeatureGate gate;
   var postsOn = true;
 
+  // When set, the next transport call waits for it (a request kept in flight).
+  Completer<void>? hold;
+
   // Requests seen, and the queue of scripted answers per procedure.
   late List<Object> requests;
   late Map<String, List<Object>> script;
@@ -60,8 +63,12 @@ void main() {
     store = TimelineStore(db);
     requests = [];
     script = {_home: [], _user: []};
+    hold = null;
     transport = FakeTransport((procedure, input) async {
       requests.add(input);
+      final wait = hold;
+      hold = null;
+      if (wait != null) await wait.future;
       final queue = script[procedure]!;
       if (queue.isEmpty) throw StateError('unscripted call to $procedure');
       final next = queue.removeAt(0);
@@ -261,6 +268,54 @@ void main() {
         listsGate: listsGate,
         onListSeen: seen.add,
       );
+    });
+
+    test('a list feed forgotten after its members changed starts again from '
+        'page one, at once', () async {
+      giveList([], since: 'empty-list');
+      await repo.refresh(feed);
+      // A member was added: the feed's old "newer than" marker is useless.
+      await repo.forgetFeed(feed);
+      giveList([9, 8], since: 'l2');
+
+      final snapshot = await repo.refresh(feed);
+
+      final sent = requests.whereType<tl.GetListTimelineRequest>().toList();
+      expect(sent.last.sinceToken, isEmpty);
+      expect(ids(snapshot), idsOf([9, 8]));
+    });
+
+    test('a list feed saved empty with a since_token (before this fix) '
+        'starts again from page one', () async {
+      giveList([], since: 'stuck');
+      await repo.refresh(feed);
+      expect(ids(await repo.cached(feed)), isEmpty);
+      giveList([9, 8], since: 'l2');
+
+      final snapshot = await repo.refresh(feed);
+
+      final sent = requests.whereType<tl.GetListTimelineRequest>().toList();
+      expect(sent.last.sinceToken, isEmpty);
+      expect(ids(snapshot), idsOf([9, 8]));
+    });
+
+    test('a refresh already running when the feed is forgotten does not write '
+        'its old marker back', () async {
+      giveList([9], since: 'old-marker');
+      final gate = hold = Completer<void>();
+      final running = repo.refresh(feed);
+      await pumpEventQueue();
+
+      final forgotten = repo.forgetFeed(feed);
+      gate.complete();
+      await running;
+      await forgotten;
+
+      expect(ids(await repo.cached(feed)), isEmpty);
+      giveList([9, 8], since: 'new-marker');
+      await repo.refresh(feed);
+      final sent = requests.whereType<tl.GetListTimelineRequest>().toList();
+      expect(sent.last.sinceToken, isEmpty);
     });
 
     test('a list feed is cached apart from Home', () async {

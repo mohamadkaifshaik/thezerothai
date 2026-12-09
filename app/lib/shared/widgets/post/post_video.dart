@@ -7,6 +7,8 @@ import 'package:video_player/video_player.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../features/media/domain/video_edit.dart';
 import '../../../features/media/data/photo_gallery.dart';
+import '../../media/media_cache_key.dart';
+import '../../media/media_link.dart';
 import 'feed_autoplay.dart';
 import 'video_dock.dart';
 
@@ -42,7 +44,15 @@ class PostVideo extends StatefulWidget {
     this.communityReferenceStyle = false,
     this.onViewerPlayer,
     this.muted = false,
+    this.freshLink,
+    this.createController,
   });
+
+  /// Makes the player the tile starts itself, in place of a network one.
+  final VideoPlayerController Function(String url)? createController;
+
+  /// Gets a new link when [url] has run out or will not load.
+  final FreshLink? freshLink;
   final VideoPlayerController Function()? previewController;
   final VoidCallback? onOpen;
   final bool loop;
@@ -88,6 +98,13 @@ class _PostVideoState extends State<PostVideo>
   bool _routeVisible = true;
   bool _resumeOnReturn = false;
   bool _muted = true;
+  late ClipLink _link = ClipLink(widget.url, widget.freshLink);
+
+  /// A new link is on its way.
+  bool _linking = false;
+
+  /// Bumped by whatever makes a pending link fetch stale.
+  int _linkSerial = 0;
   ScrollPosition? _feedScroll;
   bool _visibilityCheckQueued = false;
 
@@ -130,6 +147,7 @@ class _PostVideoState extends State<PostVideo>
   void _letGoIfDocked() {
     final player = _player;
     if (player == null || !(_dock?.holds(player) ?? false)) return;
+    player.removeListener(_onPlayerValue);
     _player = null;
     _published = null;
     _resumeOnReturn = false;
@@ -172,11 +190,13 @@ class _PostVideoState extends State<PostVideo>
   @override
   bool get canPreload =>
       _player == null &&
+      !_linking &&
       widget.onOpen != null &&
       !widget.communityReferenceStyle;
 
   @override
-  bool get hasAutoplayController => _autoStarted && _player != null;
+  bool get hasAutoplayController =>
+      _autoStarted && (_player != null || _linking);
 
   @override
   void preload() {
@@ -196,6 +216,8 @@ class _PostVideoState extends State<PostVideo>
       return;
     }
     if (_loadedAhead) setState(() => _loadedAhead = false);
+    // The start waiting for its link reads what is wanted when it lands.
+    if (_linking) return;
     if (player == null) {
       _start(auto: true);
     } else if (player.value.hasError) {
@@ -214,22 +236,67 @@ class _PostVideoState extends State<PostVideo>
     _userPaused = false;
     _autoFailed = false;
     _autoActive = false;
+    _link.allowRetry();
+    if (!_autoStarted) return;
+    _linkSerial++;
+    _linking = false;
     final player = _player;
-    if (!_autoStarted || player == null) return;
-    player.removeListener(_onAutoPlayerChanged);
+    player?.removeListener(_onPlayerValue);
     setState(() {
       _player = null;
       _autoStarted = false;
       _loadedAhead = false;
     });
-    unawaited(player.dispose());
+    if (player != null) unawaited(player.dispose());
   }
 
-  void _onAutoPlayerChanged() {
+  void _onPlayerValue() {
     final player = _player;
-    if (!mounted || !_autoStarted || player == null) return;
-    if (!player.value.hasError) return;
-    _dropAutoPlayer(player, markFailed: true, deferDispose: true);
+    if (!mounted || player == null || !player.value.hasError) return;
+    unawaited(_playerFailed(player));
+  }
+
+  /// [player] will not play. Its link may have run out while the post was
+  /// cached, so a new one is asked for and the clip carries on from where it
+  /// was. Without one, an autoplayed clip stays its still and a tapped one
+  /// offers a retry.
+  Future<void> _playerFailed(VideoPlayerController player) async {
+    if (!mounted || player != _player || _linking) return;
+    if (_link.mayRenew) {
+      final serial = ++_linkSerial;
+      final at = player.value.position;
+      _linking = true;
+      final renewed = await _link.renew();
+      if (!mounted || serial != _linkSerial) return;
+      _linking = false;
+      if (player != _player) return;
+      if (renewed) {
+        final auto = _autoStarted;
+        final ahead = _loadedAhead;
+        _discard(player);
+        await _start(auto: auto, ahead: ahead, from: at, renewed: true);
+        return;
+      }
+    }
+    if (_autoStarted) {
+      _dropAutoPlayer(player, markFailed: true, deferDispose: true);
+    } else if (!player.value.isInitialized) {
+      _discard(player);
+      setState(() => _failed = true);
+    }
+    // A tapped clip that stopped part way keeps its "Try again".
+  }
+
+  /// Takes [player] out of the tile and disposes of it.
+  void _discard(VideoPlayerController player) {
+    player.removeListener(_onPlayerValue);
+    if (_published == player) {
+      _published = null;
+      widget.onViewerPlayer?.call(player, false);
+    }
+    setState(() => _player = null);
+    // Not while the player is still telling its listeners about the failure.
+    unawaited(Future.microtask(player.dispose));
   }
 
   void _dropAutoPlayer(
@@ -237,7 +304,7 @@ class _PostVideoState extends State<PostVideo>
     required bool markFailed,
     bool deferDispose = false,
   }) {
-    player.removeListener(_onAutoPlayerChanged);
+    player.removeListener(_onPlayerValue);
     if (_player == player) {
       setState(() {
         _player = null;
@@ -298,6 +365,17 @@ class _PostVideoState extends State<PostVideo>
   void didUpdateWidget(PostVideo oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.url != oldWidget.url) {
+      if (_clipOf(widget.url) == _clipOf(oldWidget.url)) {
+        // Signed again: what plays keeps playing, the next load takes the new
+        // link, and a clip that had failed gets another go.
+        if (!_linking) _link = ClipLink(widget.url, widget.freshLink);
+        if (_failed || _autoFailed) {
+          _failed = false;
+          _autoFailed = false;
+          autoplayChanged();
+        }
+        return;
+      }
       final previous = _player;
       final published = _published;
       _player = null;
@@ -308,8 +386,11 @@ class _PostVideoState extends State<PostVideo>
       _loadedAhead = false;
       _userPaused = false;
       _resumeOnReturn = false;
+      _linkSerial++;
+      _linking = false;
+      _link = ClipLink(widget.url, widget.freshLink);
       if (published != null) oldWidget.onViewerPlayer?.call(published, false);
-      previous?.removeListener(_onAutoPlayerChanged);
+      previous?.removeListener(_onPlayerValue);
       previous?.dispose();
       if ((_revealed || VideoLabel.warnings(widget.labels).isEmpty) &&
           (widget.startOnOpen || widget.previewController != null)) {
@@ -322,22 +403,51 @@ class _PostVideoState extends State<PostVideo>
     }
   }
 
-  /// [ahead]: autoplay is loading the clip before it plays it.
-  Future<void> _start({bool auto = false, bool ahead = false}) async {
+  static String _clipOf(String url) => stableMediaCacheKey(url) ?? url;
+
+  /// [ahead]: autoplay is loading the clip before it plays it. [renewed]:
+  /// the link was just fetched; [from]: where the clip had got to.
+  Future<void> _start({
+    bool auto = false,
+    bool ahead = false,
+    bool renewed = false,
+    Duration from = Duration.zero,
+  }) async {
     final previous = _player;
     if (previous != null && !previous.value.hasError) return;
+    // The start under way is waiting for its link.
+    if (_linking) return;
+    if (!auto && !renewed) _link.allowRetry();
+    final serial = ++_linkSerial;
+    _linking = false;
+    var loadAhead = ahead;
+    // A player handed over (warmed or docked) brings its own link.
+    if (!renewed && widget.previewController == null && _link.expired) {
+      setState(() {
+        _linking = true;
+        _failed = false;
+        _autoStarted = auto;
+        _loadedAhead = ahead;
+      });
+      await _link.renew();
+      if (!mounted || serial != _linkSerial) return;
+      _linking = false;
+      loadAhead = _loadedAhead;
+    }
     final coordinator = autoplay;
+    final url = _link.current;
     final player =
-        widget.previewController?.call() ??
+        (url == widget.url ? widget.previewController?.call() : null) ??
         (auto && coordinator != null
-            ? coordinator.controllerFor(widget.url)
-            : VideoPlayerController.networkUrl(Uri.parse(widget.url)));
-    if (auto) player.addListener(_onAutoPlayerChanged);
+            ? coordinator.controllerFor(url)
+            : widget.createController?.call(url) ??
+                  VideoPlayerController.networkUrl(Uri.parse(url)));
+    player.addListener(_onPlayerValue);
     setState(() {
       _player = player;
       _failed = false;
       _autoStarted = auto;
-      _loadedAhead = ahead;
+      _loadedAhead = loadAhead;
       if (!auto) _userPaused = false;
     });
     if (widget.communityReferenceStyle && _feedScroll == null) {
@@ -353,6 +463,8 @@ class _PostVideoState extends State<PostVideo>
       if (!player.value.isInitialized) {
         await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
       }
+      if (!mounted || player != _player) return;
+      if (from > Duration.zero) await player.seekTo(from);
       if (!mounted || player != _player) return;
       // Network initialization may outlast the browser's tap activation.
       // Start inline playback muted and let the sound button unmute it.
@@ -384,20 +496,7 @@ class _PostVideoState extends State<PostVideo>
         _resumeOnReturn = !widget.communityReferenceStyle;
       }
     } catch (_) {
-      player.removeListener(_onAutoPlayerChanged);
-      if (!mounted || player != _player) return;
-      setState(() {
-        if (auto) {
-          _autoFailed = true;
-          _autoStarted = false;
-          _loadedAhead = false;
-        } else {
-          _failed = true;
-        }
-        _player = null;
-      });
-      if (auto) autoplayChanged();
-      await player.dispose();
+      await _playerFailed(player);
     }
   }
 
@@ -419,7 +518,7 @@ class _PostVideoState extends State<PostVideo>
     _dock?.removeListener(_letGoIfDocked);
     final published = _published;
     if (published != null) widget.onViewerPlayer?.call(published, false);
-    _player?.removeListener(_onAutoPlayerChanged);
+    _player?.removeListener(_onPlayerValue);
     _player?.dispose();
     super.dispose();
   }
@@ -475,7 +574,7 @@ class _PostVideoState extends State<PostVideo>
       muted: _muted,
       onMute: _toggleMute,
       playing: playing,
-      loading: player != null && !ready && !failed,
+      loading: _linking || (player != null && !ready && !failed),
       failed: failed,
       onPlay: failed || player == null
           ? _start
@@ -580,7 +679,8 @@ class _PostVideoState extends State<PostVideo>
     setState(() => _downloading = true);
     var message = 'Saved to gallery.';
     try {
-      await downloadVideoToGallery(widget.url);
+      if (_link.expired) await _link.renew();
+      await downloadVideoToGallery(_link.current);
     } catch (_) {
       message = 'Could not save the video to your gallery.';
     }
@@ -618,6 +718,8 @@ class _PostVideoState extends State<PostVideo>
               fit: StackFit.expand,
               children: [
                 widget.poster,
+                if (_linking && !_autoStarted)
+                  const Center(child: CircularProgressIndicator()),
                 // No play glyph over a feed video (as in Telegram): the still
                 // is the tile, "Play video" is its label. Only a clip that
                 // failed to start shows its retry mark.

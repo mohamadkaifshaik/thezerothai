@@ -223,6 +223,11 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
                       rowBuilder: (context, item) => UserListRow(
                         key: ValueKey(item.user.userId),
                         item: item,
+                        onProfileTap: item.user.userId.isEmpty
+                            ? null
+                            : () => context.push(
+                                AppRouter.profileByIdPath(item.user.userId),
+                              ),
                         // dz: a 44 dp avatar, 12 dp above and below, a 13 sp
                         // handle and a 20 dp gutter on a phone (16 wide).
                         avatarRadius: 22,

@@ -67,15 +67,21 @@ class ListsRepository {
     required ServiceFeatureGate gate,
     required SessionEpoch epoch,
     void Function(pb.ListInfo list)? onListSeen,
+    void Function(String listId)? onMembersChanged,
   }) : _apiClient = apiClient,
        _gate = gate,
        _epoch = epoch,
        _seenEpoch = epoch.value,
-       _onListSeen = onListSeen;
+       _onListSeen = onListSeen,
+       _onMembersChanged = onMembersChanged;
 
   final ApiClient _apiClient;
   final ServiceFeatureGate _gate;
   final void Function(pb.ListInfo list)? _onListSeen;
+
+  /// A member was added or removed: the list's feed (its cached posts and
+  /// tokens) no longer matches who is on it.
+  final void Function(String listId)? _onMembersChanged;
   final SessionEpoch _epoch;
   int _seenEpoch;
   final Map<String, pb.ListInfo> _headers = {};
@@ -83,8 +89,9 @@ class ListsRepository {
       StreamController<pb.ListInfo>.broadcast(sync: true);
   final StreamController<pb.ListInfo> _created =
       StreamController<pb.ListInfo>.broadcast(sync: true);
-  final StreamController<String> _deleted =
-      StreamController<String>.broadcast(sync: true);
+  final StreamController<String> _deleted = StreamController<String>.broadcast(
+    sync: true,
+  );
 
   /// Whether list RPCs may be sent at all right now.
   bool get enabled => _gate.enabled;
@@ -238,6 +245,7 @@ class ListsRepository {
         ),
       ),
     );
+    _onMembersChanged?.call(listId);
     return _seen(r.list, epoch);
   }
 
@@ -256,6 +264,7 @@ class ListsRepository {
         ),
       ),
     );
+    _onMembersChanged?.call(listId);
     return _seen(r.list, epoch);
   }
 

@@ -19,6 +19,7 @@ import '../../../shared/widgets/primitives/app_empty_view.dart';
 import '../../../shared/widgets/primitives/app_pill_button.dart';
 import '../../../shared/widgets/primitives/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/nested_tab_page.dart';
 import '../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../shared/widgets/post/timeline_gap_row.dart';
 import '../../beacons/data/beacons_repository.dart';
@@ -457,7 +458,15 @@ class _NotificationsViewState extends State<_NotificationsView>
     );
     final pager = TabBarView(
       controller: tabController,
-      children: [for (final t in tabs) tabBodyFor(t)],
+      children: [
+        for (final (i, t) in tabs.indexed)
+          NestedTabPage(
+            key: ValueKey(t),
+            tabs: tabController,
+            index: i,
+            child: tabBodyFor(t),
+          ),
+      ],
     );
     return MultiBlocListener(
       listeners: [

@@ -132,15 +132,26 @@ class ArticlesScreen extends StatefulWidget {
 class _ArticlesScreenState extends State<ArticlesScreen>
     with SingleTickerProviderStateMixin {
   ArticlesRepository get _repository => context.read<ArticlesRepository>();
-  late final TabController _libraryTabs = TabController(
-    length: 2,
-    vsync: this,
-  )..addListener(_onLibraryTabChanged);
+  late final TabController _libraryTabs = TabController(length: 2, vsync: this)
+    ..addListener(_onLibraryTabChanged);
   ArticleRecord? _record;
   final _title = TextEditingController();
   final _blocks = <_EditableBlock>[];
-  ArticlePage? _page;
+
+  /// The library list of each tab (keyed by "published"), kept so a switch
+  /// shows it at once while it is read again.
+  final _pages = <bool, ArticlePage>{};
+  ArticlePage? get _page => _pages[_publishedTab];
+  set _page(ArticlePage? page) {
+    if (page == null) {
+      _pages.remove(_publishedTab);
+    } else {
+      _pages[_publishedTab] = page;
+    }
+  }
+
   bool _publishedTab = false;
+  bool _tabLoading = false;
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
@@ -240,10 +251,39 @@ class _ArticlesScreenState extends State<ArticlesScreen>
 
   void _onLibraryTabChanged() {
     if (_libraryTabs.indexIsChanging) return;
-    final published = _libraryTabs.index == 1;
+    _showTab(_libraryTabs.index == 1);
+  }
+
+  void _showTab(bool published) {
     if (_publishedTab == published) return;
-    setState(() => _publishedTab = published);
-    unawaited(widget.articleId == null ? _load() : _loadSide());
+    setState(() {
+      _publishedTab = published;
+      _error = null;
+    });
+    unawaited(_refreshTab(published));
+  }
+
+  /// Reads one tab's list without taking down what is on screen.
+  Future<void> _refreshTab(bool published) async {
+    final generation = ++_sideGeneration;
+    setState(() {
+      _sideLoading = false;
+      _tabLoading = true;
+    });
+    try {
+      final page = await _repository.list(published: published);
+      if (mounted && generation == _sideGeneration) {
+        setState(() => _pages[published] = page);
+      }
+    } catch (error) {
+      if (mounted && generation == _sideGeneration) {
+        setState(() => _error = _message(error));
+      }
+    } finally {
+      if (mounted && generation == _sideGeneration) {
+        setState(() => _tabLoading = false);
+      }
+    }
   }
 
   @override

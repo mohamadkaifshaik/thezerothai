@@ -46,6 +46,24 @@ App Check, telemetry collection, and FCM are disabled in this mode. Fully stop
 and relaunch Flutter after changing startup configuration; hot reload is not
 sufficient.
 
+## App Check on a dev phone build
+
+A dev release build is installed by hand, so Play Integrity cannot vouch for
+it. Without a debug token the build leaves App Check off (the API runs it in
+monitor mode). To attest a dev build:
+
+1. Make a token: any new UUID (`[guid]::NewGuid()` in PowerShell).
+2. Firebase console, dev project, **App Check** > **Apps** > the Android app >
+   **Manage debug tokens**, and add it.
+3. Build with `--dart-define=APP_CHECK_DEBUG_TOKEN=<token>`.
+
+Keep the token out of git and shared build outputs: anyone who has it can pass
+as the app on dev. A prod release never uses it
+(`resolveAppCheckAttestation` in `lib/app/app_config.dart`).
+
+A dev build for a Play or TestFlight testing track can be attested by the store
+instead: build it with `--dart-define=APP_CHECK_STORE_INSTALL=true`.
+
 ## Composer media editor
 
 Dzeroth covers the core photo and video editing workflow. The table tracks

@@ -6,6 +6,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_state.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -16,12 +17,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../support/explore_feed_fixtures.dart';
+import '../../../../support/failing_image_cache.dart';
 import '../../../../support/fake_network_type_service.dart';
 import '../../../../support/fake_video_controller.dart';
 import '../../../../support/theme_harness.dart';
+
+class _MockPosts extends Mock implements PostsRepository {}
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -103,6 +108,7 @@ void main() {
     VoidCallback? onOpen,
     VoidCallback? onLongPress,
     DataUsageCubit? autoplay,
+    PostsRepository? posts,
   }) async {
     whenListen(
       onboarding,
@@ -128,14 +134,14 @@ void main() {
         child: BlocProvider<DataUsageCubit>.value(value: autoplay, child: tile),
       );
     }
-    await pumpThemed(
-      tester,
-      BlocProvider<OnboardingBloc>.value(
-        value: onboarding,
-        child: Center(child: tile),
-      ),
-      textScale: textScale,
+    Widget app = BlocProvider<OnboardingBloc>.value(
+      value: onboarding,
+      child: Center(child: tile),
     );
+    if (posts != null) {
+      app = RepositoryProvider<PostsRepository>.value(value: posts, child: app);
+    }
+    await pumpThemed(tester, app, textScale: textScale);
   }
 
   final countText = find.text('1.4M');
@@ -171,6 +177,37 @@ void main() {
       expect(countText, findsNothing);
     });
   });
+
+  testWidgets(
+    'a photo whose cached link has run out is loaded from a new one',
+    (tester) async {
+      useFailingImageCache();
+      String signed(String date) =>
+          'https://storage.googleapis.com/media/m/1.jpg'
+          '?X-Goog-Date=$date&X-Goog-Expires=1800';
+      final entry = exploreEntryOf(
+        exploreMediaPost(1)
+          ..post.media[0].thumbUrl = signed('20200101T000000Z'),
+      );
+      final fresh = exploreMediaPost(1)
+        ..post.media[0].thumbUrl = signed('20990101T000000Z');
+      final posts = _MockPosts();
+      when(() => posts.getPost(any())).thenAnswer((_) async => fresh);
+
+      await pumpTile(tester, entry, posts: posts);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+
+      expect(
+        tester
+            .widget<CachedNetworkImage>(find.byType(CachedNetworkImage))
+            .imageUrl,
+        fresh.post.media[0].thumbUrl,
+      );
+      verify(() => posts.getPost(any())).called(1);
+    },
+  );
 
   group('views shown', () {
     Rect tileRect(WidgetTester tester) => tester.getRect(find.byKey(tileKey));
@@ -422,6 +459,33 @@ void main() {
 
     const clipA = '1000000000000000001';
     const clipB = '1000000000000000002';
+
+    testWidgets('a cached link that has run out plays from a new one', (
+      tester,
+    ) async {
+      ExploreFeedEntry at(String date) {
+        final post = exploreMediaPost(1, contentType: 'video/mp4');
+        post.post.media[0].url =
+            'https://storage.googleapis.com/media/m/$clipA.mp4'
+            '?X-Goog-Date=$date&X-Goog-Expires=1800';
+        return exploreEntryOf(post);
+      }
+
+      final posts = _MockPosts();
+      final fresh = at('20990101T000000Z');
+      when(() => posts.getPost(any())).thenAnswer((_) async => fresh.post);
+
+      await pumpTile(
+        tester,
+        at('20200101T000000Z'),
+        autoplay: await settings(),
+        posts: posts,
+      );
+      await tester.pumpAndSettle();
+
+      expect(players.single.dataSource, fresh.tile.media.url);
+      expect(players.single.value.isPlaying, isTrue);
+    });
 
     group('a refresh that hands the tile a new URL', () {
       testWidgets('re-signed, the same clip keeps playing in its player', (

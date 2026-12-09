@@ -171,6 +171,58 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a clip whose link no longer works plays from a new one', (
+    tester,
+  ) async {
+    const dead = 'https://media.example/dead.mp4';
+    const fresh = 'https://media.example/fresh.mp4';
+    pb.PostView post(String url) {
+      final view = postView(1, authorId: 'u1');
+      view.post.media.add(common.MediaRef(url: url, contentType: 'video/mp4'));
+      return view;
+    }
+
+    when(() => posts.getPost(any())).thenAnswer((_) async => post(fresh));
+    await open(
+      tester,
+      post(dead),
+      createController: (url) => players[url] = FakeVideoController(
+        Uri.parse(url),
+        fails: url == dead,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(players[dead]!.disposed, isTrue);
+    expect(players[fresh]!.value.isPlaying, isTrue);
+  });
+
+  testWidgets('an expired link is replaced before the viewer makes a player', (
+    tester,
+  ) async {
+    String signed(String date) =>
+        'https://storage.googleapis.com/demo-media/m/clip.mp4'
+        '?X-Goog-Date=$date&X-Goog-Expires=1800';
+    pb.PostView post(List<String> urls) {
+      final view = postView(1, authorId: 'u1');
+      for (final url in urls) {
+        view.post.media.add(
+          common.MediaRef(url: url, contentType: 'video/mp4'),
+        );
+      }
+      return view;
+    }
+
+    final expired = signed('20200101T000000Z');
+    final fresh = signed('20990101T000000Z');
+    when(() => posts.getPost(any())).thenAnswer((_) async => post([fresh]));
+    await open(tester, post([expired]), usage: await settings());
+    await tester.pumpAndSettle();
+
+    expect(players.keys, [fresh]);
+    expect(players[fresh]!.value.isPlaying, isTrue);
+  });
+
   group('the next clip', () {
     testWidgets('loads muted and paused while this one plays, and plays at '
         'once after the swipe', (tester) async {

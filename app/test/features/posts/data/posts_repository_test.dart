@@ -480,6 +480,31 @@ void main() {
     expect(cachedIds(await store.read(FeedKey.user('u1'))), [postId(3)]);
   });
 
+  test('getPost saves the new media links into every cached copy, so a '
+      'restart does not start from dead ones', () async {
+    common.MediaRef ref(String url) =>
+        common.MediaRef(url: url, thumbUrl: '$url.jpg');
+    final original = postView(5)..post.media.add(ref('old'));
+    final repost = postView(6)
+      ..post.embedded = pb.EmbeddedPost(postId: postId(5), media: [ref('old')]);
+    await store.applyColdOpen(
+      const FeedKey.home(),
+      posts: [repost, original],
+      sinceToken: 's',
+      nextPageToken: '',
+      session: store.session,
+    );
+    answer = (_) =>
+        pb.GetPostResponse(post: postView(5)..post.media.add(ref('new')));
+
+    await repo.getPost(postId(5));
+
+    final cached = (await store.read(const FeedKey.home())).posts.toList();
+    expect(cached[0].post.embedded.media.single.url, 'new');
+    expect(cached[1].post.media.single.url, 'new');
+    expect(cached[1].post.media.single.thumbUrl, 'new.jpg');
+  });
+
   test('getPost NOT_FOUND prunes the post from every cached feed', () async {
     await seed(const FeedKey.home(), [5, 4]);
     await seed(FeedKey.user('u1'), [5]);

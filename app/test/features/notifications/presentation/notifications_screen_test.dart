@@ -1234,7 +1234,8 @@ void main() {
         textScale: 1.3,
       );
       final bar = tester.getRect(find.byType(AppTabBar));
-      final innerWidth = bar.width - 16; // zNotifications rowPadding: 8 each side
+      final innerWidth =
+          bar.width - 16; // zNotifications rowPadding: 8 each side
       expect(
         tester.getCenter(find.text('Mentions')).dx,
         closeTo(bar.left + 8 + innerWidth * 5 / 6, 1),
@@ -1262,4 +1263,41 @@ void main() {
       verify(() => graphRepo.relationshipsFor(any())).called(1);
     });
   });
+
+  // The header floats back on a short pull down, which is how the tab bar is
+  // reached from the middle of the list.
+  for (final width in [400.0, 1000.0]) {
+    testWidgets('a tab keeps its scroll when it is switched with the header '
+        'showing (${width.toInt()} dp)', (tester) async {
+      stubList(
+        snapshotOfNotifs([
+          for (var i = 0; i < 60; i++)
+            notif('n$i', minutesAgo: i, actorId: 'u$i'),
+        ], seenAt: kNotifBase),
+      );
+      await open(tester, size: Size(width, 800));
+      final list = find
+          .descendant(
+            of: find.byKey(const PageStorageKey('notifications-all')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      double pixels() => tester.state<ScrollableState>(list).position.pixels;
+
+      await tester.drag(list, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final offset = pixels();
+      expect(offset, greaterThan(300));
+      await tester.drag(list, const Offset(0, 60));
+      await tester.pumpAndSettle();
+      expect(pixels(), offset);
+
+      await tester.tap(find.text('Mentions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+
+      expect(pixels(), offset);
+    });
+  }
 }

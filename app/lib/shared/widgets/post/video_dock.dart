@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../media/media_link.dart';
 import 'picture_in_picture.dart';
 
 /// A clip playing in the mini-player, with where it came from so Expand
@@ -16,9 +17,15 @@ class DockedVideo {
     required this.postId,
     required this.index,
     required this.url,
+    this.freshLink,
+    this.createController,
   });
 
   final VideoPlayerController player;
+
+  /// Gets a new link when [url] runs out in the window.
+  final FreshLink? freshLink;
+  final VideoPlayerController Function(String url)? createController;
   final String postId;
 
   /// The clip's place in the post's media.
@@ -65,7 +72,9 @@ class VideoDock extends ChangeNotifier {
       _release(previous, dispose: true);
     }
     _docked = video;
-    video.player.addListener(_syncPip);
+    _link = ClipLink(video.url, video.freshLink);
+    _at = video.player.value.position;
+    video.player.addListener(_onPlayer);
     // The window loops its clip; the viewer moves on instead.
     unawaited(video.player.setLooping(true));
     _changed();
@@ -113,8 +122,67 @@ class VideoDock extends ChangeNotifier {
     _changed();
   }
 
+  ClipLink? _link;
+
+  /// Where the docked clip last was: a failed player forgets it.
+  Duration _at = Duration.zero;
+  bool _reviving = false;
+
+  void _onPlayer() {
+    final value = _docked?.player.value;
+    if (value != null && value.hasError) {
+      unawaited(_revive());
+    } else if (value != null) {
+      _at = value.position;
+    }
+    _syncPip();
+  }
+
+  /// The docked clip's link ran out: it plays on from a new one.
+  Future<void> _revive() async {
+    final video = _docked;
+    final link = _link;
+    if (video == null || link == null || _reviving || !link.mayRenew) return;
+    _reviving = true;
+    try {
+      if (!await link.renew() || _docked != video || _disposed) return;
+      final create =
+          video.createController ??
+          (url) => VideoPlayerController.networkUrl(Uri.parse(url));
+      final player = create(link.current);
+      try {
+        await player.initialize();
+        await player.setLooping(true);
+        await player.setVolume(video.player.value.volume);
+        await player.seekTo(_at);
+        await player.play();
+        // Closed or taken back while the new clip was starting.
+        if (_docked != video || _disposed) {
+          await player.dispose();
+          return;
+        }
+      } on Object {
+        await player.dispose();
+        return;
+      }
+      _release(video, dispose: true);
+      _docked = DockedVideo(
+        player: player,
+        postId: video.postId,
+        index: video.index,
+        url: link.current,
+        freshLink: video.freshLink,
+        createController: video.createController,
+      );
+      player.addListener(_onPlayer);
+      _changed();
+    } finally {
+      _reviving = false;
+    }
+  }
+
   void _release(DockedVideo video, {required bool dispose}) {
-    video.player.removeListener(_syncPip);
+    video.player.removeListener(_onPlayer);
     if (dispose) unawaited(video.player.dispose());
   }
 

@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/list_members_screen.dart';
@@ -13,6 +14,7 @@ import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/geometry.dart';
@@ -24,6 +26,8 @@ class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
 class _MockLists extends Mock implements ListsRepository {}
 
 class _MockGraph extends Mock implements GraphRepository {}
+
+class _MockRouter extends Mock implements GoRouter {}
 
 graph.UserListItem _member(int i) => graph.UserListItem(
   user: common.AuthorSnapshot(
@@ -69,7 +73,12 @@ void main() {
     );
   }
 
-  Future<void> open(WidgetTester tester, {MatrixEnv? env, String? viewer}) {
+  Future<void> open(
+    WidgetTester tester, {
+    MatrixEnv? env,
+    String? viewer,
+    GoRouter? router,
+  }) {
     whenListen(
       onboarding,
       const Stream<OnboardingState>.empty(),
@@ -88,7 +97,12 @@ void main() {
         ],
         child: BlocProvider<OnboardingBloc>.value(
           value: onboarding,
-          child: const ListMembersScreen(listId: '77'),
+          child: router == null
+              ? const ListMembersScreen(listId: '77')
+              : InheritedGoRouter(
+                  goRouter: router,
+                  child: const ListMembersScreen(listId: '77'),
+                ),
         ),
       ),
       brightness: env?.brightness ?? Brightness.light,
@@ -137,6 +151,19 @@ void main() {
         maxEmptyPages: 5,
       ),
     ).called(1);
+  });
+
+  testWidgets('tapping a member opens their profile', (tester) async {
+    stubMembers([_member(1), _member(2)]);
+    final router = _MockRouter();
+    when(() => router.push<Object?>(any())).thenAnswer((_) async => null);
+    await open(tester, router: router);
+
+    await tester.tap(find.text('Member 2'));
+    await tester.pump();
+
+    verify(() => router.push<Object?>(AppRouter.profileByIdPath('m2')))
+        .called(1);
   });
 
   testWidgets('empty list: the sentence', (tester) async {

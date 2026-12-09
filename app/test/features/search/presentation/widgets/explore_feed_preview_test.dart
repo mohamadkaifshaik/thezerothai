@@ -11,6 +11,7 @@ import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
@@ -85,6 +86,8 @@ final _playGlyph = find.byWidgetPredicate(
 );
 
 const _allFlags = {'engagement'};
+
+class _MockPosts extends Mock implements PostsRepository {}
 
 void main() {
   late _MockEngagementRepository repo;
@@ -183,6 +186,7 @@ void main() {
     bool disableAnimations = false,
     bool shareLinks = true,
     DataUsageCubit? usage,
+    PostsRepository? postsRepository,
   }) async {
     feed.pages[null] = ExploreFeedPage(
       items: [
@@ -241,6 +245,12 @@ void main() {
     // The app's autoplay (as in main) is there only when [usage] is given.
     if (usage != null) {
       app = FeedAutoplayScope(createController: create, child: app);
+    }
+    if (postsRepository != null) {
+      app = RepositoryProvider<PostsRepository>.value(
+        value: postsRepository,
+        child: app,
+      );
     }
     await tester.pumpWidget(
       ShareLinksScope(
@@ -616,6 +626,59 @@ void main() {
       expect(mine.single.value.volume, 0);
       expect(inPreview(find.byType(VideoPlayer)), findsOneWidget);
       expect(_playGlyph, findsNothing);
+    });
+
+    testWidgets('a clip whose cached link has run out plays from a new one', (
+      tester,
+    ) async {
+      pb.PostView at(String date) {
+        final post = exploreMediaPost(1, contentType: 'video/mp4');
+        post.post.media[0].url =
+            'https://storage.googleapis.com/media/m/1.mp4'
+            '?X-Goog-Date=$date&X-Goog-Expires=1800';
+        return post;
+      }
+
+      final posts = _MockPosts();
+      final fresh = at('20990101T000000Z');
+      when(() => posts.getPost(any())).thenAnswer((_) async => fresh);
+      await pumpGrid(
+        tester,
+        [at('20200101T000000Z')],
+        usage: await settings(),
+        postsRepository: posts,
+      );
+
+      final mine = await openVideo(tester);
+
+      expect(mine.single.dataSource, fresh.post.media[0].url);
+      expect(mine.single.value.isPlaying, isTrue);
+    });
+
+    testWidgets('a link that runs out while the preview plays is replaced', (
+      tester,
+    ) async {
+      pb.PostView at(String url) =>
+          exploreMediaPost(1, contentType: 'video/mp4')
+            ..post.media[0].url = url;
+      final posts = _MockPosts();
+      when(() => posts.getPost(any()))
+          .thenAnswer((_) async => at('https://m.test/new.mp4'));
+      await pumpGrid(
+        tester,
+        [at('https://m.test/old.mp4')],
+        usage: await settings(),
+        postsRepository: posts,
+      );
+      final first = (await openVideo(tester)).single;
+      final made = players.length;
+
+      first.value = VideoPlayerValue.erroneous('HTTP 400');
+      await tester.pumpAndSettle();
+
+      expect(players.sublist(made).single.dataSource, 'https://m.test/new.mp4');
+      expect(playing().single.dataSource, 'https://m.test/new.mp4');
+      expect(first.disposed, isTrue);
     });
 
     testWidgets('the still is the poster until the first frame', (

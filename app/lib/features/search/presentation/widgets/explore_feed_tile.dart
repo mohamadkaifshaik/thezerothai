@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/media/expiring_image.dart';
 import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/media/media_link.dart';
 import '../../../../shared/widgets/post/autoplay_video_layer.dart';
 import '../../../../shared/widgets/post/feed_autoplay.dart';
 import '../../../../shared/widgets/post/gif_badge.dart';
@@ -70,6 +72,19 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
   /// The clip could not load: the tile stays its still.
   bool _failed = false;
 
+  late ClipLink _link = _linkFor(widget.entry);
+
+  /// A new link is on its way.
+  bool _linking = false;
+
+  /// Bumped by whatever makes a pending link fetch stale.
+  int _linkSerial = 0;
+
+  ClipLink _linkFor(ExploreFeedEntry entry) => ClipLink(
+    entry.tile.media.url,
+    postMediaLink(context, entry.tile.postId, entry.tile.index),
+  );
+
   bool get _video => widget.entry.tile.kind == ExploreMediaKind.video;
 
   String get _url => widget.entry.tile.media.url;
@@ -98,10 +113,10 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
       !_failed;
 
   @override
-  bool get canPreload => _player == null && canAutoplay;
+  bool get canPreload => _player == null && !_linking && canAutoplay;
 
   @override
-  bool get hasAutoplayController => _player != null;
+  bool get hasAutoplayController => _player != null || _linking;
 
   @override
   void preload() {
@@ -119,6 +134,8 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
       }
       return;
     }
+    // The load waiting for its link reads what is wanted when it lands.
+    if (_linking) return;
     if (player == null) {
       if (canAutoplay) _load();
     } else if (player.value.hasError) {
@@ -135,6 +152,9 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     _reloadPending = false;
     _failed = false;
     _active = false;
+    _linkSerial++;
+    _linking = false;
+    _link.allowRetry();
     final player = _player;
     if (player == null) return;
     player.removeListener(_onPlayerChanged);
@@ -146,6 +166,26 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     final player = _player;
     if (!mounted || player == null) return;
     if (!player.value.hasError) return;
+    unawaited(_playerFailed(player));
+  }
+
+  /// The cached link may have run out: a new one is asked for before the tile
+  /// settles for its still.
+  Future<void> _playerFailed(VideoPlayerController player) async {
+    if (!mounted || player != _player || _linking) return;
+    if (_link.mayRenew) {
+      final serial = ++_linkSerial;
+      _linking = true;
+      final renewed = await _link.renew();
+      if (!mounted || serial != _linkSerial) return;
+      _linking = false;
+      if (player != _player) return;
+      if (renewed) {
+        _dropPlayer(player, markFailed: false, deferDispose: true);
+        await _load(renewed: true);
+        return;
+      }
+    }
     _dropPlayer(player, markFailed: true, deferDispose: true);
   }
 
@@ -170,11 +210,18 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
   }
 
   /// Loads the clip muted and looped, and plays it if autoplay still wants
-  /// it by then.
-  Future<void> _load() async {
+  /// it by then. [renewed]: the link was just fetched.
+  Future<void> _load({bool renewed = false}) async {
     final coordinator = autoplay;
-    if (coordinator == null) return;
-    final player = coordinator.controllerFor(_url);
+    if (coordinator == null || _linking) return;
+    if (!renewed && _link.expired) {
+      final serial = ++_linkSerial;
+      _linking = true;
+      await _link.renew();
+      if (!mounted || serial != _linkSerial) return;
+      _linking = false;
+    }
+    final player = coordinator.controllerFor(_link.current);
     player.addListener(_onPlayerChanged);
     setState(() => _player = player);
     try {
@@ -192,14 +239,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
         if (!_active) await player.pause();
       }
     } catch (_) {
-      player.removeListener(_onPlayerChanged);
-      if (!mounted || player != _player) return;
-      setState(() {
-        _failed = true;
-        _player = null;
-      });
-      autoplayChanged();
-      await player.dispose();
+      await _playerFailed(player);
     }
   }
 
@@ -218,9 +258,14 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
     if (_clipOf(before.url) == _clipOf(now.url) &&
         before.videoLabels == now.videoLabels &&
         oldWidget.entry.tile.kind == widget.entry.tile.kind) {
-      // Only the signature changed: the player keeps the clip it has.
+      // Only the signature changed: the player keeps the clip it has, and the
+      // next load takes the newer link.
+      if (before.url != now.url) _link = _linkFor(widget.entry);
       return;
     }
+    _linkSerial++;
+    _linking = false;
+    _link = _linkFor(widget.entry);
     final player = _player;
     _player = null;
     _failed = false;
@@ -269,21 +314,31 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                   (constraints.maxWidth *
                           MediaQuery.devicePixelRatioOf(context))
                       .ceil();
-              return CachedNetworkImage(
-                imageUrl: media.thumbUrl,
-                cacheKey: stableMediaCacheKey(media.thumbUrl),
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                memCacheWidth: px > 0 ? px : null,
-                placeholder: (_, _) =>
-                    ColoredBox(color: colors.surfaceContainerHigh),
-                errorWidget: (_, _, _) => ColoredBox(
-                  color: colors.surfaceContainerHigh,
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: colors.onSurfaceVariant,
-                  ),
+              return ExpiringImage(
+                url: media.thumbUrl,
+                freshLink: postThumbLink(
+                  context,
+                  entry.tile.postId,
+                  entry.tile.index,
+                ),
+                builder: (url, renew) => CachedNetworkImage(
+                  imageUrl: url,
+                  cacheKey: stableMediaCacheKey(url),
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  memCacheWidth: px > 0 ? px : null,
+                  placeholder: (_, _) =>
+                      ColoredBox(color: colors.surfaceContainerHigh),
+                  errorWidget: (_, _, _) => renew()
+                      ? ColoredBox(color: colors.surfaceContainerHigh)
+                      : ColoredBox(
+                          color: colors.surfaceContainerHigh,
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
                 ),
               );
             },
