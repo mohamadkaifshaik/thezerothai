@@ -16,8 +16,8 @@ import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_transport.dart';
-import '../../support/posts_fixtures.dart';
+import '../../support/fakes/fake_transport.dart';
+import '../../support/fixtures/posts_fixtures.dart';
 
 /// A path shaped like an Android app directory, with a long digit run: it
 /// must never reach a report.

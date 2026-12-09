@@ -18,7 +18,6 @@ import (
 	"cloud.google.com/go/firestore"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
-	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
@@ -177,16 +176,4 @@ func cronStepHandler(run func(context.Context) error, op string, deadline time.D
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
-}
-
-// outboxEraserStep is the outbox step (step "outbox"): the user's pending work items (uid ==). Appended BeforeIdentity
-// after beacons; dropping them is safe because the same deletion removes what they would have cleaned up.
-func outboxEraserStep(ob *outbox.Outbox) identity.StepEraser {
-	return eraserStep[outbox.Checkpoint]{name: "outbox", purge: ob.PurgeUser}
-}
-
-// registerOutboxLifecycle registers the outbox step. There is no export section: an item is an operational pointer
-// (kind, the post id, the uid, attempts), not user content. Call it after registerBeaconsLifecycle.
-func registerOutboxLifecycle(l *identity.Lifecycle, ob *outbox.Outbox) error {
-	return l.RegisterEraser(identity.BeforeIdentity, outboxEraserStep(ob))
 }

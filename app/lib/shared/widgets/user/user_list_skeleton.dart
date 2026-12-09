@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../primitives/app_skeleton.dart';
+import '../primitives/feedback/app_skeleton.dart';
 
 /// Placeholder rows shaped like user rows (avatar, name, handle), shown while
 /// a people list's first page loads. Built on [AppSkeletonScope]: a slow pulse

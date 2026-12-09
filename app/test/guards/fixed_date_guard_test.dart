@@ -41,7 +41,7 @@ const Map<String, String> _allowlist = {
   'features/engagement/domain/impression_tracker_test.dart':
       'the tracker gets now: () => clock; every comparison is between fixed '
       'values',
-  'features/media/data/media_uploader_test.dart':
+  'features/media/data/upload/media_uploader_test.dart':
       'MediaUploader gets clock: () => now; upload expiry is compared only '
       'with that clock',
   'features/beacons/domain/plan_quick_start_test.dart':
@@ -53,19 +53,19 @@ const Map<String, String> _allowlist = {
   'features/posts/domain/posts_feature_gate_test.dart':
       'the gate gets an injected now; the fixed date is only advanced by '
       'Duration adds and compared with itself',
-  'features/posts/presentation/bloc/composer_cubit_test.dart':
+  'features/posts/presentation/composer/composer_cubit_test.dart':
       'the cubit gets clock: () => fixed; nothing else in the test reads the '
       'real clock',
-  'features/posts/presentation/bloc/composer_quote_cubit_test.dart':
+  'features/posts/presentation/composer/composer_quote_cubit_test.dart':
       'the cubit gets clock: () => fixed; nothing else in the test reads the '
       'real clock',
   'features/profile/presentation/bloc/profile_edit_cubits_test.dart':
       'the cubit gets clock: () => now; every comparison is between fixed '
       'values',
-  'features/profile/presentation/profile_header_data_test.dart':
+  'features/profile/presentation/widgets/profile_header_data_test.dart':
       'the created time is only formatted into "Joined March 2026"; nothing '
       'compares it with the real clock',
-  'features/profile/presentation/profile_sticky_tabs_test.dart':
+  'features/profile/presentation/screens/profile_sticky_tabs_test.dart':
       'the created time is only formatted into "Joined March 2026"; nothing '
       'compares it with the real clock',
   'guards/fixed_date_guard_test.dart':
@@ -79,21 +79,21 @@ const Map<String, String> _allowlist = {
   'shared/format/relative_time_test.dart':
       'now is a parameter of every formatter call; the real clock is not '
       'read',
-  'shared/widgets/post/pending_posts_section_test.dart':
+  'shared/widgets/post/pending/pending_posts_section_test.dart':
       'createdAt and the row\'s now are both fixed and passed in; the real '
       'clock is not read',
-  'shared/widgets/post/post_card_views_test.dart':
+  'shared/widgets/post/card/post_card_views_test.dart':
       'every PostCard gets now: _now; the real clock is not read',
-  'shared/widgets/post/post_card_engagement_test.dart':
+  'shared/widgets/post/card/post_card_engagement_test.dart':
       'every PostCard (and, through it, every embedded card) gets '
       'now: _now',
-  'shared/widgets/post/post_card_focal_test.dart':
+  'shared/widgets/post/card/post_card_focal_test.dart':
       'every PostCard gets now: _created + 22h; the full time line is '
       'formatted from the fixed date alone',
-  'shared/widgets/post/post_card_repost_actions_test.dart':
+  'shared/widgets/post/card/post_card_repost_actions_test.dart':
       'every PostCard (and, through it, every embedded card) gets '
       'now: _now',
-  'shared/widgets/post/post_card_test.dart':
+  'shared/widgets/post/card/post_card_test.dart':
       'every PostCard (and, through it, every embedded card) gets '
       'now: _now',
   'core/vault/vault_records_test.dart': 'istDay is pure; never meets the clock',

@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart' show E2eeFlag;
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/messaging_flow_rig.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 // Plan 5b Task 14b items 1 and 2: the Discard action of an own row that is
 // not delivered, and the rows of the port's unreadable unsent messages.

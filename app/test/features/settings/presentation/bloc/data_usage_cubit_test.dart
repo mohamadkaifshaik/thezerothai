@@ -3,7 +3,7 @@ import 'package:dzeroth/features/settings/domain/data_usage.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_network_type_service.dart';
+import '../../../../support/fakes/fake_network_type_service.dart';
 
 class _Store implements DataUsageStore {
   _Store([Map<String, String>? values]) : values = values ?? {};

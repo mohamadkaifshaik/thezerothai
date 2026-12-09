@@ -1,5 +1,5 @@
-import '../../domain/e2ee/encrypted_messaging.dart';
-import '../../domain/e2ee/encryption_access.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/e2ee/device/encryption_access.dart';
 import 'encryption_status.dart';
 import 'widgets/conversation_state_notice.dart';
 

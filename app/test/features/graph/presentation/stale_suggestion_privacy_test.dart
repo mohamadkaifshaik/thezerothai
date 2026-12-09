@@ -16,8 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

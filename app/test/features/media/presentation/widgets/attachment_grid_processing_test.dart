@@ -1,12 +1,12 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// D02: while photos are prepared (off the UI thread on the web) each tile
 /// shows a spinner and says "preparing"; removing one stops its job.

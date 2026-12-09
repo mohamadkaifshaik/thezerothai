@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../../../shared/media/media_cache_key.dart';
-import '../../../shared/widgets/post/post_list_skeleton.dart';
+import '../../../shared/widgets/post/card/post_list_skeleton.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;
@@ -24,10 +24,10 @@ import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/share/share_links.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/scroll_constants.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../core/widgets/tablet_layout.dart';
+import '../../../core/widgets/scroll/scroll_constants.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
@@ -37,16 +37,16 @@ import '../../engagement/presentation/widgets/post_engagement_bar.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/domain/graph_feature_flag.dart';
 import '../../graph/presentation/bloc/relationship_cubit.dart';
-import '../../media/data/image_picker_service.dart';
-import '../../media/data/media_repository.dart';
-import '../../media/data/media_uploader.dart';
+import '../../media/data/image/image_picker_service.dart';
+import '../../media/data/upload/media_repository.dart';
+import '../../media/data/upload/media_uploader.dart';
 import '../../media/domain/image_processor.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/posts_feature_flag.dart';
-import '../../posts/presentation/bloc/reply_sender.dart';
-import '../../posts/presentation/bloc/thread_cubit.dart';
-import '../../posts/presentation/thread_screen.dart'
+import '../../posts/presentation/composer/reply_sender.dart';
+import '../../posts/presentation/thread/thread_cubit.dart';
+import '../../posts/presentation/thread/thread_screen.dart'
     show PostRepliesSliver, threadShowsPost;
 import '../../posts/domain/reply_audience.dart';
 import '../../posts/presentation/post_subscription_policy.dart';
@@ -56,19 +56,19 @@ import '../../posts/presentation/post_error_messages.dart'
 import '../domain/article.dart';
 import '../domain/articles_repository.dart';
 import 'article_text_controller.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_notice_banner.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../shared/widgets/primitives/app_surface.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
-import '../../../shared/widgets/post/post_action_bar.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
-import '../../../shared/widgets/primitives/character_counter.dart';
+import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
 import 'widgets/article_image_block.dart';
 

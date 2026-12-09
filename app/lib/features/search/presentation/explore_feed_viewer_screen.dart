@@ -14,21 +14,21 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/media/media_link.dart';
 import '../../../shared/media/media_prefetch.dart';
-import '../../../shared/widgets/post/post_video.dart' show initializeVideoOnce;
+import '../../../shared/widgets/post/media/post_video.dart' show initializeVideoOnce;
 import '../../engagement/domain/engagement_feature_flag.dart';
-import '../../media/data/viewer_photo_io.dart';
+import '../../media/data/image/viewer_photo_io.dart';
 import '../../media/domain/processed_image.dart' show kVideoContentType;
 import '../../media/domain/video_edit.dart';
-import '../../posts/presentation/post_photo_screen.dart';
-import '../../posts/presentation/post_video_viewer.dart';
-import '../../posts/presentation/widgets/photo_bottom_panel.dart'
+import '../../posts/presentation/media_viewer/post_photo_screen.dart';
+import '../../posts/presentation/media_viewer/post_video_viewer.dart';
+import '../../posts/presentation/media_viewer/photo_bottom_panel.dart'
     show PhotoBottomPanel, kPhotoPhoneHeaderPadding;
 import '../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../domain/explore_feed.dart';
 import '../domain/explore_media.dart';
 import 'bloc/explore_feed_cubit.dart';
 import 'bloc/explore_feed_state.dart';
-import 'widgets/explore_feed_tile.dart' show exploreEntryIsSensitive;
+import 'widgets/explore/explore_feed_tile.dart' show exploreEntryIsSensitive;
 
 /// Settling on one of this many last pages asks the feed for more.
 const kExploreViewerLoadMoreAhead = 3;

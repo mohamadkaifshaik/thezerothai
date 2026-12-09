@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
 
 /// "A device removal is waiting": the removals the server asked a fresh

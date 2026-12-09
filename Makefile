@@ -51,7 +51,7 @@ help:
 	@echo "Targets: proto ci emulators test-int dev cost loadtest fmt vet test"
 	@echo "  ci = fmt vet test buf-check lint flutter-analyze flutter-test (CI runs them as parallel jobs)"
 	@echo "  make flutter-test SHARD=0/3 | make test-int-shard SHARD=0/3 + make test-int-cover   # CI shards (scripts/ci/shard.sh)"
-	@echo "  make loadtest SCENARIO=identity_getme   # runs loadtest/<scenario>.js with k6 (see loadtest/README.md)"
+	@echo "  make loadtest SCENARIO=identity_getme   # runs loadtest/scenarios/<scenario>.js with k6 (see loadtest/README.md)"
 	@echo "  make cost PROJECT_ID=dzeroth-dev        # also queries live Cloud Logging usage"
 	@echo "  make e2ee-smoke                         # encrypted-messaging smoke test: emulators + real API + Dart scenario (~5 min)"
 	@echo "  make crypto-test                        # MLS core (crypto/): fmt, clippy, host tests"
@@ -205,7 +205,7 @@ e2ee-smoke:
 ## this process's environment (emulators:exec sets them on itself before spawning the script), and setting
 ## them again inline here for `go run` would hit the same Windows cmd.exe problem, so they're dropped.
 ## PORT is exported at 8081 here (matching config.Config's own local-dev default, config.go) so it never
-## collides with the Firestore emulator's fixed port 8080 (firebase.json). loadtest/identity_getme.js and
+## collides with the Firestore emulator's fixed port 8080 (firebase.json). loadtest/scenarios/identity_getme.js and
 ## its README default to this same port; scripts/dev.sh reads it from the environment (see below).
 ## N8: the actual backend+flutter startup logic lives in scripts/dev.sh, not inlined here. It used to be a
 ## single-quoted bash script string (`trap ... ; (cmd) & ; cmd`) passed straight to `emulators:exec`, but
@@ -240,9 +240,9 @@ cost:
 
 ## loadtest: k6 against the emulators by default. make loadtest SCENARIO=identity_getme (loadtest/README.md)
 loadtest:
-	@if [ -z "$${SCENARIO:-}" ]; then echo "usage: make loadtest SCENARIO=<name>  (runs loadtest/<name>.js)"; exit 1; fi
-	@if [ ! -f "loadtest/$(SCENARIO).js" ]; then echo "loadtest/$(SCENARIO).js not found"; exit 1; fi
-	k6 run "loadtest/$(SCENARIO).js"
+	@if [ -z "$${SCENARIO:-}" ]; then echo "usage: make loadtest SCENARIO=<name>  (runs loadtest/scenarios/<name>.js)"; exit 1; fi
+	@if [ ! -f "loadtest/scenarios/$(SCENARIO).js" ]; then echo "loadtest/scenarios/$(SCENARIO).js not found"; exit 1; fi
+	k6 run "loadtest/scenarios/$(SCENARIO).js"
 
 .PHONY: crypto-test crypto-web
 

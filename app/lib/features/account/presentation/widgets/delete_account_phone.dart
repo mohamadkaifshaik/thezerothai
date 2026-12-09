@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/settings_phone_style.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 
 class DeleteAccountPhone extends StatelessWidget {
   const DeleteAccountPhone({

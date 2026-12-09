@@ -2,13 +2,13 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The grouped avatar stack remains on wider layouts.
 void main() {

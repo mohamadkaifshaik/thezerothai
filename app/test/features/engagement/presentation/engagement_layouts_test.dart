@@ -12,16 +12,16 @@ import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.d
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/bookmarks_fixtures.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_transport.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/fixtures/bookmarks_fixtures.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 const _screenshots = bool.fromEnvironment('EXPLORE_PEOPLE_SCREENSHOTS');
 

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/app_section_header.dart';
+import '../../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../bloc/community_detail_state.dart';
 

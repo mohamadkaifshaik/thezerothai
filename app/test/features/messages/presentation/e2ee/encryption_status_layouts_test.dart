@@ -1,15 +1,15 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_banner.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 const _widths = <double>[390, 700, 1000, 1300];
 

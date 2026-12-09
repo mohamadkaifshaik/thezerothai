@@ -13,7 +13,7 @@ import 'package:dzeroth/core/network/auth_token_provider.dart';
 import 'package:dzeroth/core/network/http_client_factory.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -22,11 +22,11 @@ import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
 import 'package:dzeroth/features/messages/data/following_people_source.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_pipeline.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging_impl.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -39,9 +39,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
-import '../support/fake_crypto_engine.dart';
-import '../support/fake_vault_cipher.dart';
-import '../support/fake_vault_world.dart';
+import '../support/fakes/fake_crypto_engine.dart';
+import '../support/fakes/fake_vault_cipher.dart';
+import '../support/fakes/fake_vault_world.dart';
 
 // The world of the encrypted-messaging smoke test (Plan 5a Task 16): users
 // made over the Auth emulator's REST API, profiles and follows over the

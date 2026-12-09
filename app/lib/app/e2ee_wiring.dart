@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart'
 
 import '../core/feature_flags/public_ids_feature_flag.dart';
 import '../core/vault/vault_status.dart';
-import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
-import '../features/messages/domain/e2ee/e2ee_types.dart'
+import '../features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
+import '../features/messages/domain/e2ee/pipeline/e2ee_types.dart'
     show E2eePipelineError;
-import '../features/messages/domain/e2ee/encrypted_messaging.dart';
-import '../features/messages/domain/e2ee/encrypted_messaging_impl.dart';
+import '../features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'session_wiring.dart' show flagsKnown;

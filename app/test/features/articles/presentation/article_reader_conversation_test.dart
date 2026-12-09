@@ -30,8 +30,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/fake_transport.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 class _Articles extends Fake implements ArticlesRepository {
   _Articles(this.record);

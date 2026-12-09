@@ -8,21 +8,21 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
-import 'package:dzeroth/features/media/data/media_repository.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
+import '../../../support/helpers/app_fonts.dart';
 
 // The article editor from the dzeroth-mobile, tablet and desktop mocks: one
 // set of actions at every width. The phone's header carries the word count

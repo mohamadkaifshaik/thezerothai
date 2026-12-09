@@ -6,7 +6,7 @@ import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,8 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 

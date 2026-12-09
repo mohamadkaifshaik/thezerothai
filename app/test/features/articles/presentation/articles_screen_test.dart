@@ -14,7 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:dzeroth/shared/widgets/post/post_list_skeleton.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_list_skeleton.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
@@ -38,7 +38,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_audience.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/post_error_messages.dart';
@@ -48,12 +48,12 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/beacons_rig.dart' show FakeOnboardingBloc;
-import '../../../support/fake_articles_server.dart';
-import '../../../support/fake_transport.dart';
-import '../../../support/geometry.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/beacons_rig.dart' show FakeOnboardingBloc;
+import '../../../support/fakes/fake_articles_server.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 

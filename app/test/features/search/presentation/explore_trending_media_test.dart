@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../support/context_pane_rig.dart';
-import '../../../support/failing_image_cache.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
 
 pb.PostView _photo(String id, int seconds) => pb.PostView(
   post: pb.Post(

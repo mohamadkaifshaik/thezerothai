@@ -4,9 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/privacy_policy_link.dart';
-import '../../../shared/widgets/primitives/app_brand_mark.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../shared/widgets/primitives/display/app_brand_mark.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';

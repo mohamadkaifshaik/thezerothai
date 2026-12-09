@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/widgets/shell_fab.dart';
-import '../../../../shared/widgets/post/post_list_skeleton.dart';
-import '../../../../shared/widgets/primitives/nested_refresh.dart';
-import '../../../../shared/widgets/primitives/nested_tab_page.dart';
+import '../../../../core/widgets/shell/shell_fab.dart';
+import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../../shared/widgets/primitives/layout/nested_refresh.dart';
+import '../../../../shared/widgets/primitives/layout/nested_tab_page.dart';
 import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 import 'home_list_tab.dart';

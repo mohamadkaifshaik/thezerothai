@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/storage/app_database.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';

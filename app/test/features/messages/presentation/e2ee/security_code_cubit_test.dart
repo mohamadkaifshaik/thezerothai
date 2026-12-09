@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/conversation_encryption_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
 
 const _id = 'c1';
 final _digits = '1234567890' * 6;

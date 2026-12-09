@@ -8,7 +8,7 @@ import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 /// The server never sends a COMMUNITY tab's title: the client labels it.
 void main() {

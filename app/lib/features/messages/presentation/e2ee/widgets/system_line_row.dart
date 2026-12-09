@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../domain/e2ee/encrypted_messaging.dart';
+import '../../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../widgets/message_bubble.dart' show kBubbleMaxWidthFraction;
 import '../encryption_copy.dart';
 

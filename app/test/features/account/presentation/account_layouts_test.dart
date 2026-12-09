@@ -23,7 +23,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -32,9 +32,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/geometry.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/geometry.dart';
 
 class _MockAccounts extends Mock implements AccountRepository {}
 

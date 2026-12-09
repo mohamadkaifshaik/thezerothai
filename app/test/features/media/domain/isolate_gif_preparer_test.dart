@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// The REAL `IsolateGifPreparer` (the `compute` path the fakes skip),
 /// alone and under `AttachmentsCubit`. Plain `test()` so the isolate really

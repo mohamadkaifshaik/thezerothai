@@ -42,9 +42,9 @@ const Map<String, String> _exempt = {
   'features/messages/presentation/thread_screen_builders.dart':
       'a conversation is a root route outside the ShellRoute (after it on '
       'purpose, see AppRouter.messagesPath); no bottom bar',
-  'features/posts/presentation/drafts_screen.dart':
+  'features/posts/presentation/drafts/drafts_screen.dart':
       '/drafts is a root-level full-screen route like /compose; no bottom bar',
-  'features/posts/presentation/scheduled_posts_screen.dart':
+  'features/posts/presentation/scheduled/scheduled_posts_screen.dart':
       '/scheduled is a root-level full-screen route like /compose; no bottom '
       'bar',
 };
@@ -282,7 +282,7 @@ void main() {
       isEmpty,
       reason:
           'end the slivers with `const ShellBottomInsetSliver()` (see '
-          'lib/core/widgets/shell_bottom_inset_sliver.dart), or, for a screen '
+          'lib/core/widgets/shell/shell_bottom_inset_sliver.dart), or, for a screen '
           'outside the ShellRoute, list it in _exempt with the reason',
     );
   });

@@ -1,5 +1,5 @@
 // Dzeroth image worker: decodes, crops, resizes and JPEG-encodes picked photos off the UI thread
-// (lib/features/media/data/worker_raster_codec_web.dart). It makes no size decisions: Dart sends the exact
+// (lib/features/media/data/image/worker_raster_codec_web.dart). It makes no size decisions: Dart sends the exact
 // crop rectangle and output size for every step (image_size_plan.dart), and checks every JPEG's SOF.
 // One worker per image; Dart terminates it when the image is done, times out or is cancelled.
 // Re-encoding through a canvas drops all metadata (EXIF/GPS/ICC); the canvas is filled white first,

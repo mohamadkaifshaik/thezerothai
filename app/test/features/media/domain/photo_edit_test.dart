@@ -10,7 +10,7 @@ import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../support/raster_fakes.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 /// Left half red, right half blue.
 Uint8List _redBlue(int w, int h) {

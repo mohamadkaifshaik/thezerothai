@@ -13,7 +13,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
@@ -26,11 +26,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/planned_feature_files.dart';
-import '../../../support/shells_harness.dart';
-import '../../../support/timeline_fixtures.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/planned_feature_files.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/fixtures/timeline_fixtures.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -164,13 +164,13 @@ void main() {
           if (_code(f).contains('openShellEntry')) _name(f),
       };
       expect(users, {
-        'core/widgets/app_drawer.dart',
-        'core/widgets/app_more_menu.dart',
+        'core/widgets/shell/app_drawer.dart',
+        'core/widgets/shell/app_more_menu.dart',
         'core/router/shell_entries.dart',
       });
       // The drawer calls it inside a row's tap callback.
       expect(
-        _code(File('lib/core/widgets/app_drawer.dart')),
+        _code(File('lib/core/widgets/shell/app_drawer.dart')),
         contains('() => openShellEntry(context, entry)'),
       );
     });

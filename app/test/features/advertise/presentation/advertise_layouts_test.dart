@@ -4,15 +4,15 @@ import 'dart:ui' as ui;
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_rings.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_rings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/shells_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/shells_harness.dart';
 
 const _screenshots = bool.fromEnvironment('ADVERTISE_SCREENSHOTS');
 

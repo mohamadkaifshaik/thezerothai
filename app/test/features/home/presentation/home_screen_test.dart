@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/home_retap_signal.dart';
+import 'package:dzeroth/core/widgets/shell/home_retap_signal.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
@@ -16,30 +16,30 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_surface.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/geometry.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/timeline_fixtures.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/fixtures/timeline_fixtures.dart';
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

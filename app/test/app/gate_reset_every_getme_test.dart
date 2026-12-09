@@ -13,7 +13,7 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/posts_fixtures.dart';
+import '../support/fixtures/posts_fixtures.dart';
 
 // Plan 6 PR 6-2 follow-up: a remembered FEATURE_DISABLED is forgotten on
 // EVERY successful GetMe, also one whose answer equals the last one. With a

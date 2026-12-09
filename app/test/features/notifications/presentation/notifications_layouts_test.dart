@@ -9,19 +9,19 @@ import 'package:dzeroth/features/notifications/presentation/bloc/push_opt_in_cub
 import 'package:dzeroth/features/notifications/presentation/notifications_screen.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/suggestions_fixtures.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
 
 // Notifications from the dzeroth-mobile, tablet and desktop mocks: one list,
 // the same rows and tabs. Only the desktop has the side column with the

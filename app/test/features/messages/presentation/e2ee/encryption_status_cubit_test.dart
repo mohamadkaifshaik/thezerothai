@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
 
 /// A device whose retry waits for the test.
 class _SlowDevice extends FakeEncryptionDevice {

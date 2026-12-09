@@ -13,7 +13,7 @@ import 'vault_scan.dart' show stripSource;
 ///
 /// Run from app/ (like the other guards).
 
-const _pipeline = 'lib/features/messages/domain/e2ee/e2ee_pipeline.dart';
+const _pipeline = 'lib/features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
 
 /// Every `budgetScale:` named argument in [source] (comments and strings
 /// stripped).

@@ -6,8 +6,8 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../bloc/protect_posts_cubit.dart';
 import '../protect_posts_messages.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The "Protect your posts" switch of Settings > Privacy & safety.
 ///

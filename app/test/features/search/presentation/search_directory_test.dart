@@ -6,16 +6,16 @@ import 'package:dzeroth/features/lists/presentation/widgets/list_follow_button.d
 import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_directory_tabs.dart';
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_directory_tabs.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_directory_rig.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_directory_rig.dart';
 
 Finder _tabLabel(String label) =>
     find.descendant(of: find.byType(AppTabBar), matching: find.text(label));

@@ -2,7 +2,7 @@ import 'package:dzeroth/features/engagement/domain/poll_display.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/poll_fixtures.dart';
+import '../../../support/fixtures/poll_fixtures.dart';
 
 PollDisplay _display(
   pb.Poll poll, {

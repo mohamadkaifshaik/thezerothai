@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/telemetry/analytics_event.dart' show FollowSource;
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';

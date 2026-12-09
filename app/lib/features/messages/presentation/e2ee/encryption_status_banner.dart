@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_notice_banner.dart';
+import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import 'encryption_copy.dart';
 import 'encryption_status.dart';
 import 'encryption_status_card.dart';

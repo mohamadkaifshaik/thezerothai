@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor.dart';
@@ -11,7 +11,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// Reordering the composer's photos (long-press drag and the Move left /
 /// Move right actions) and opening the editor from a tile.

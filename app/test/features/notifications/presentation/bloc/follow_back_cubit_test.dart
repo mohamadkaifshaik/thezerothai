@@ -10,7 +10,7 @@ import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/notifications_fixtures.dart';
+import '../../../../support/fixtures/notifications_fixtures.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 

@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../../support/tablet_modal_harness.dart';
+import '../../../../support/rigs/tablet_modal_harness.dart';
 
 /// On the tablet and desktop layouts the editor is a dialog (the app's sheet
 /// mapping), not a bottom sheet.

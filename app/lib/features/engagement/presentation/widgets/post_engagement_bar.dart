@@ -15,9 +15,9 @@ import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     as pbenum
     show Visibility;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
-import '../../../../shared/widgets/post/post_action_bar.dart';
-import '../../../../shared/widgets/post/post_share_menu.dart';
-import '../../../../shared/widgets/post/post_views_stat.dart';
+import '../../../../shared/widgets/post/card/post_action_bar.dart';
+import '../../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../../shared/widgets/post/card/post_views_stat.dart';
 import '../../../messages/domain/share_post_target.dart';
 import '../../../messages/presentation/share_post_picker.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';

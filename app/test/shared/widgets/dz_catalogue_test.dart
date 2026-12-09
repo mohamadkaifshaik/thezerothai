@@ -2,26 +2,26 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/app_nav_destination.dart';
-import 'package:dzeroth/core/widgets/app_shell_scope.dart';
-import 'package:dzeroth/core/widgets/app_tap_area.dart';
-import 'package:dzeroth/core/widgets/app_top_bar.dart';
+import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_destination.dart';
+import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
+import 'package:dzeroth/core/widgets/states/app_tap_area.dart';
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_gradient_fab.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_list_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_list_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/contrast.dart';
-import '../../support/dz_finders.dart';
-import '../../support/theme_harness.dart';
+import '../../support/helpers/contrast.dart';
+import '../../support/helpers/dz_finders.dart';
+import '../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

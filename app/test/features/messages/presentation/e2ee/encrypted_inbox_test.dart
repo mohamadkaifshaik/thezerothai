@@ -6,8 +6,8 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/conversations_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/conversations_session.dart';
@@ -32,12 +32,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_inbox_rig.dart';
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/fake_people_source.dart';
-import '../../../../support/fake_send_repository.dart';
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/rigs/encrypted_inbox_rig.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_people_source.dart';
+import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 const _canary = 'canary preview words';
 

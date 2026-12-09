@@ -4,8 +4,8 @@ import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 void main() {
   group('matrix', () {

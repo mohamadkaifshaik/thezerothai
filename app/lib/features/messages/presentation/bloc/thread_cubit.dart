@@ -11,7 +11,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
 import '../../domain/conversation_id.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/thread_poller.dart';
 import '../widgets/request_banner.dart' show isSentRequest;
 

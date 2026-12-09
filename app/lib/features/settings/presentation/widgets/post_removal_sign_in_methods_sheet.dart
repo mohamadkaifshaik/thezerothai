@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 
 /// Copy for the post-removal sign-in methods prompt (pre-removal design §3(c)).
 const kPostRemovalSignInMethodsTitle = 'Check your sign-in methods';

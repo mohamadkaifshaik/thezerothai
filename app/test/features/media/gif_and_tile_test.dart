@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/media/data/media_repository.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/attachment_grid.dart';
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
@@ -12,8 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/media_fixtures.dart';
-import '../../support/theme_harness.dart';
+import '../../support/fixtures/media_fixtures.dart';
+import '../../support/rigs/theme_harness.dart';
 
 /// What happens to a GIF upload after the busy-slot retries run out
 /// (the existing path re-signs and PUTs again), and the rejected tile of a

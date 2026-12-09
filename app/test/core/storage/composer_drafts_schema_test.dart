@@ -5,7 +5,7 @@ import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/legacy_profile_cache.dart';
+import '../../support/fixtures/legacy_profile_cache.dart';
 
 // Relative to the real clock, whole seconds (the column stores seconds).
 final kBase = DateTime.fromMillisecondsSinceEpoch(

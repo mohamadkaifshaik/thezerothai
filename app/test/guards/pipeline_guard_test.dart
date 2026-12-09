@@ -159,18 +159,21 @@ List<String> _uuidViolations(String path, String source) => [
 
 /// The only files in lib/ that may pass `removeDeviceIds:`, each with why.
 const Map<String, String> _removalDoors = {
-  'lib/features/messages/domain/e2ee/membership_rules.dart': 'a door (plan)',
-  'lib/features/messages/domain/e2ee/commit_runner.dart': 'a door (plan)',
-  'lib/features/messages/domain/e2ee/membership_upkeep.dart': 'a door (plan)',
-  'lib/features/messages/domain/e2ee/removal_queue_runner.dart':
+  'lib/features/messages/domain/e2ee/membership/membership_rules.dart':
+      'a door (plan)',
+  'lib/features/messages/domain/e2ee/sender/commit_runner.dart':
+      'a door (plan)',
+  'lib/features/messages/domain/e2ee/membership/membership_upkeep.dart':
+      'a door (plan)',
+  'lib/features/messages/domain/e2ee/membership/removal_queue_runner.dart':
       'a door (plan)',
   // #1082: `reconcile` moved into this part of membership_upkeep.dart (the
   // same library); its removals are the upkeep's.
-  'lib/features/messages/domain/e2ee/membership_upkeep_reconcile.dart':
+  'lib/features/messages/domain/e2ee/membership/membership_upkeep_reconcile.dart':
       'part of membership_upkeep.dart',
   // #1095 (fix round 3, ruling 3): one conversation's attempt moved into
   // this part of removal_queue_runner.dart (the same library).
-  'lib/features/messages/domain/e2ee/removal_queue_runner_attempt.dart':
+  'lib/features/messages/domain/e2ee/membership/removal_queue_runner_attempt.dart':
       'part of removal_queue_runner.dart',
   // The engine forwards the commit runner's parameter to the core.
   'lib/core/crypto/guarded_crypto_engine.dart': 'engine forwarder',
@@ -179,9 +182,9 @@ const Map<String, String> _removalDoors = {
 
 /// The part files among the doors and the library each belongs to.
 const Map<String, String> _doorParts = {
-  'lib/features/messages/domain/e2ee/membership_upkeep_reconcile.dart':
+  'lib/features/messages/domain/e2ee/membership/membership_upkeep_reconcile.dart':
       'membership_upkeep.dart',
-  'lib/features/messages/domain/e2ee/removal_queue_runner_attempt.dart':
+  'lib/features/messages/domain/e2ee/membership/removal_queue_runner_attempt.dart':
       'removal_queue_runner.dart',
 };
 
@@ -189,7 +192,7 @@ const Map<String, String> _doorParts = {
 /// pipeline that declares a `removeDeviceIds` parameter. A new one fails
 /// until it is reviewed and pinned here.
 const Map<String, List<String>> _removalMethods = {
-  'lib/features/messages/domain/e2ee/commit_runner.dart': [
+  'lib/features/messages/domain/e2ee/sender/commit_runner.dart': [
     'change',
     'changeLocked',
   ],
@@ -199,10 +202,10 @@ const Map<String, List<String>> _removalMethods = {
 /// removal methods can only be called from pipeline code (the user's own
 /// removal goes through the port's `removeDevice`).
 const List<String> _doorLibraries = [
-  'membership_rules.dart',
-  'commit_runner.dart',
-  'membership_upkeep.dart',
-  'removal_queue_runner.dart',
+  'membership/membership_rules.dart',
+  'sender/commit_runner.dart',
+  'membership/membership_upkeep.dart',
+  'membership/removal_queue_runner.dart',
 ];
 
 final RegExp _removeDeviceIdsArg = RegExp(r'(?<![\w$])removeDeviceIds\s*:');
@@ -235,7 +238,7 @@ const Set<String> _removalRoots = {'change', 'changeLocked'};
 const Map<String, List<String>> _removalReachers = {
   // The membership upkeep (plan; #1082 moved reconcile into a part): an
   // acceptance and the reconcile pass commit the decided removals.
-  'lib/features/messages/domain/e2ee/membership_upkeep.dart': [
+  'lib/features/messages/domain/e2ee/membership/membership_upkeep.dart': [
     'acceptForReply',
     'acceptForReplyLocked',
     'noteAcceptedSeen',
@@ -244,7 +247,7 @@ const Map<String, List<String>> _removalReachers = {
   ],
   // The removal queue runner (plan; #1095 part): the user's own removal and
   // the pass its triggers start.
-  'lib/features/messages/domain/e2ee/removal_queue_runner.dart': [
+  'lib/features/messages/domain/e2ee/membership/removal_queue_runner.dart': [
     'noteConversation',
     'onAccepted',
     'onAppResumed',
@@ -273,12 +276,12 @@ const Map<String, List<String>> _interpolatedErrorExempt = {
   // #1103 (Task 13): the coordinator's report names its step; `name` is a
   // string literal at every `_step(` / `_value(` call (pinned below), never
   // an id or content.
-  'lib/features/messages/domain/e2ee/sync_coordinator.dart': [
+  'lib/features/messages/domain/e2ee/sync/sync_coordinator.dart': [
     r"E2eePipelineError('sync.$name')",
   ],
   // #1057 (foundations codec): the texts interpolate compile-time constants
   // (32, 4096); the ArgumentError's value is a length, never the bytes.
-  'lib/features/messages/domain/e2ee/message_content_codec.dart': [
+  'lib/features/messages/domain/e2ee/sender/message_content_codec.dart': [
     r"'must be $kReportKeyBytes bytes'",
     r"'exceeds $kMaxMessageContentBytes bytes'",
   ],
@@ -287,7 +290,7 @@ const Map<String, List<String>> _interpolatedErrorExempt = {
 /// Error constructor arguments that are not fixed text but are allowed, by
 /// file (exact source fragments; each with why).
 const Map<String, List<String>> _errorArgumentExempt = {
-  'lib/features/messages/domain/e2ee/group_starter_reset.dart': [
+  'lib/features/messages/domain/e2ee/group_starter/group_starter_reset.dart': [
     // #1083 (reset): the refusal carries the typed AppException the
     // repository threw (its kind decides the copy); no id, key or content.
     'throw E2eeActionException(E2eeRefusal.unavailable, cause: e)',
@@ -297,7 +300,7 @@ const Map<String, List<String>> _errorArgumentExempt = {
   ],
   // #1074 (receive walks): `pending()` notes the catch-up pair in memory and
   // returns `const _WalkPending()`, a field-less control-flow signal.
-  'lib/features/messages/domain/e2ee/message_receiver_sink.dart': [
+  'lib/features/messages/domain/e2ee/receiver/message_receiver_sink.dart': [
     'throw pending()',
   ],
 };
@@ -305,7 +308,7 @@ const Map<String, List<String>> _errorArgumentExempt = {
 /// Constants an error constructor may pass, by file (each with why).
 const Map<String, Set<String>> _errorArgumentConstants = {
   // #1083: the limit's fixed name (a const String) for the typed refusal.
-  'lib/features/messages/domain/e2ee/group_starter_reset.dart': {
+  'lib/features/messages/domain/e2ee/group_starter/group_starter_reset.dart': {
     'kLimitCommitsPerConversationDaily',
   },
 };
@@ -318,25 +321,42 @@ const String _stepForwarder = '_value<void>(name, step, null)';
 /// reporters that forward a `step` their callers name (each caller's step is
 /// a literal, checked below), and the coordinator's `'sync.$name'`.
 const Map<String, List<String>> _pinnedForwards = {
-  'lib/features/messages/domain/e2ee/commit_runner.dart': ['step', 'step'],
-  'lib/features/messages/domain/e2ee/conversation_crypto.dart': ['step'],
-  'lib/features/messages/domain/e2ee/e2ee_pipeline.dart': ['step'],
-  'lib/features/messages/domain/e2ee/encrypted_sender.dart': ['step', 'step'],
-  'lib/features/messages/domain/e2ee/group_starter.dart': ['step', 'step'],
-  'lib/features/messages/domain/e2ee/membership_upkeep.dart': ['step'],
-  'lib/features/messages/domain/e2ee/message_receiver.dart': ['step'],
-  'lib/features/messages/domain/e2ee/removal_queue_runner.dart': [
+  'lib/features/messages/domain/e2ee/sender/commit_runner.dart': [
     'step',
     'step',
   ],
-  'lib/features/messages/domain/e2ee/sync_coordinator.dart': [r"'sync.$name'"],
+  'lib/features/messages/domain/e2ee/conversation/conversation_crypto.dart': [
+    'step',
+  ],
+  'lib/features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart': ['step'],
+  'lib/features/messages/domain/e2ee/sender/encrypted_sender.dart': [
+    'step',
+    'step',
+  ],
+  'lib/features/messages/domain/e2ee/group_starter/group_starter.dart': [
+    'step',
+    'step',
+  ],
+  'lib/features/messages/domain/e2ee/membership/membership_upkeep.dart': [
+    'step',
+  ],
+  'lib/features/messages/domain/e2ee/receiver/message_receiver.dart': ['step'],
+  'lib/features/messages/domain/e2ee/membership/removal_queue_runner.dart': [
+    'step',
+    'step',
+  ],
+  'lib/features/messages/domain/e2ee/sync/sync_coordinator.dart': [
+    r"'sync.$name'",
+  ],
 };
 
 /// The only local alias of the injected error callback: the pipeline's parts
 /// hand the pipeline's callback to each part (#1103). It is only ever passed
 /// on as `onUnexpectedError: report`, never called.
 const Map<String, List<String>> _pinnedReportAliases = {
-  'lib/features/messages/domain/e2ee/e2ee_pipeline_parts.dart': ['report'],
+  'lib/features/messages/domain/e2ee/pipeline/e2ee_pipeline_parts.dart': [
+    'report',
+  ],
 };
 
 const Set<String> _callbackNames = {'onUnexpectedError', '_onUnexpectedError'};
@@ -394,7 +414,9 @@ const Map<String, List<String>> _pinnedReportForwards = {
   // Task 13b: `reportPortError(step, stack)` is the port's one door into the
   // pipeline's reporter; every caller (`_pipeline.reportPortError(`) passes a
   // step literal, which `_reportErrorCall` checks.
-  'lib/features/messages/domain/e2ee/e2ee_pipeline.dart': ['_report*(step)'],
+  'lib/features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart': [
+    '_report*(step)',
+  ],
 };
 
 /// Report calls in [source] that pass anything but, position by position,
@@ -960,14 +982,14 @@ class Other { void notAMember() {} }
       expect(
         _doorImportViolations(
           'lib/features/settings/presentation/x.dart',
-          "import '../../messages/domain/e2ee/removal_queue_runner.dart';",
+          "import '../../messages/domain/e2ee/membership/removal_queue_runner.dart';",
         ),
         isNotEmpty,
       );
       expect(
         _doorImportViolations(
           'lib/features/messages/domain/e2ee/x.dart',
-          "import 'removal_queue_runner.dart';",
+          "import 'membership/removal_queue_runner.dart';",
         ),
         isEmpty,
       );
@@ -975,14 +997,14 @@ class Other { void notAMember() {} }
       expect(
         _doorExportViolations(
           'lib/features/messages/domain/e2ee/e2ee.dart',
-          "export 'commit_runner.dart' show CommitRunner;",
+          "export 'sender/commit_runner.dart' show CommitRunner;",
         ),
         isNotEmpty,
       );
       expect(
         _doorExportViolations(
           'lib/features/messages/domain/e2ee/x.dart',
-          "import 'commit_runner.dart';\nexport 'e2ee_types.dart';",
+          "import 'sender/commit_runner.dart';\nexport 'pipeline/e2ee_types.dart';",
         ),
         isEmpty,
       );
@@ -1168,7 +1190,7 @@ class Other { void notAMember() {} }
       }
       final names = <String>[];
       for (final e in _pipelineFiles().entries) {
-        if (!e.key.startsWith('${_pipelineDir}sync_coordinator')) continue;
+        if (!e.key.startsWith('${_pipelineDir}sync/sync_coordinator')) continue;
         for (final f in ['_step', '_value']) {
           names.addAll(
             firstArguments(e.value, f, exemptSnippets: [_stepForwarder]),

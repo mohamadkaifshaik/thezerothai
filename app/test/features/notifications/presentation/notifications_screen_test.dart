@@ -24,11 +24,11 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_notice_banner.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_skeleton.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_surface.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_skeleton.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/shared/widgets/user/follow_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -37,9 +37,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/notifications_fixtures.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}

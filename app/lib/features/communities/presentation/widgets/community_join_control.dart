@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// What [CommunityJoinControl] shows. The caller maps the server's
 /// `viewer_role` (plus its own in-flight and refused-join state) to one of

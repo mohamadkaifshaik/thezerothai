@@ -2,31 +2,31 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/domain/explore_media.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_tile.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/explore_feed_fixtures.dart';
-import '../../../support/failing_image_cache.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
 
 // Explore at three widths, light and dark: the For you tab (Trending's top
 // rows, People to follow), the Explore tab's feed grid, and the standalone

@@ -8,26 +8,26 @@ import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_directory_tabs.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_directory_tabs.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_directory_rig.dart'
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_directory_rig.dart'
     show MockListsRepository, searchCommunity, searchList;
-import '../../../support/search_field_rig.dart' show searchPerson, searchTrend;
+import '../../../support/rigs/search_field_rig.dart' show searchPerson, searchTrend;
 
 class _MockGraph extends Mock implements GraphRepository {}
 

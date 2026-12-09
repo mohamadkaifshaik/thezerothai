@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../domain/beacons_feature_flag.dart';
 
 /// F28b: a plan's audience only widens (community to public), never

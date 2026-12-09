@@ -7,18 +7,18 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/scroll_prefetch_listener.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_menu_item_row.dart';
-import '../../../shared/widgets/primitives/app_notice_banner.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../shared/widgets/primitives/app_section_header.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/layout/app_section_header.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../graph/data/graph_repository.dart';
 import '../data/beacons_repository.dart';
@@ -26,7 +26,7 @@ import 'beacons_error_messages.dart';
 import 'bloc/beacon_people_cubit.dart';
 import 'bloc/beacon_people_state.dart';
 import 'bloc/plans_session.dart';
-import 'widgets/participant_row.dart';
+import 'widgets/detail/participant_row.dart';
 
 /// `/plans/:id/people` (R38): who is going, and for the organiser the
 /// requests with their notes and the controls (Accept; Decline, Decline and

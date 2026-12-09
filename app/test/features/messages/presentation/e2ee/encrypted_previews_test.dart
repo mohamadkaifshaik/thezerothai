@@ -1,10 +1,10 @@
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/conversation_row.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 /// A row whose last message the server marked encrypted (its snippet is the
 /// server's, which an encrypted row must never show).

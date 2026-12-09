@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 
 /// Up to this text scale the communities pages' tab bars may share the
 /// width equally (the designs); above it each tab keeps its label's width

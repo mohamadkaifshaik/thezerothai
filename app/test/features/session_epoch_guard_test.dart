@@ -16,8 +16,8 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/fake_transport.dart';
-import '../support/posts_fixtures.dart';
+import '../support/fakes/fake_transport.dart';
+import '../support/fixtures/posts_fixtures.dart';
 
 /// The in-flight RPC of a user who signs out must never write into the next
 /// user's cache (the privacy rule). Each test starts an RPC held at a gate,

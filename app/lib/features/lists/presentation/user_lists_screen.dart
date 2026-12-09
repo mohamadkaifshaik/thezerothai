@@ -4,18 +4,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/post/protected_posts_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../data/lists_repository.dart';
 import 'bloc/lists_cubit.dart';
 import 'bloc/lists_state.dart';
 import 'widgets/list_row.dart';
 import 'widgets/lists_page_chrome.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
 /// `/u/:userId/lists`: another person's public Lists. 1 `ListUserLists`
 /// per open. A row opens the list (`/lists/:id`). The `lists` flag gates

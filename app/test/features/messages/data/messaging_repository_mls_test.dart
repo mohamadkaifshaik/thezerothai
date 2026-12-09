@@ -21,9 +21,9 @@ import 'package:fake_async/fake_async.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/messaging_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _svc = '/dzeroth.messaging.v1.MessagingService';
 const _conv = '0123456789abcdef0123456789abcdef';

@@ -33,13 +33,13 @@ void main() {
     // Each of these either renews the link (ClipLink) or hands a player that
     // failed to one that does.
     const handled = {
-      'lib/shared/widgets/post/post_video.dart',
-      'lib/shared/widgets/post/video_dock.dart',
-      'lib/shared/widgets/post/feed_autoplay.dart',
-      'lib/features/posts/presentation/post_video_viewer.dart',
+      'lib/shared/widgets/post/media/post_video.dart',
+      'lib/shared/widgets/post/media/video_dock.dart',
+      'lib/shared/widgets/post/media/feed_autoplay.dart',
+      'lib/features/posts/presentation/media_viewer/post_video_viewer.dart',
       'lib/features/search/presentation/explore_feed_viewer_screen.dart',
       // The composer's own picked file, never a signed link.
-      'lib/features/media/data/video_source.dart',
+      'lib/features/media/data/video/video_source.dart',
     };
     final network = RegExp(r'VideoPlayerController\.network(Url)?\(');
     final others = [

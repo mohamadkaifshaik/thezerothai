@@ -7,8 +7,8 @@ import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/articles_screen.dart';
 import 'package:dzeroth/features/articles/presentation/widgets/article_image_block.dart';
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
-import 'package:dzeroth/features/media/data/media_repository.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -20,7 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/failing_image_cache.dart';
+import '../../../support/fakes/failing_image_cache.dart';
 
 // Article image blocks: the reader (matched, unmatched, flag off), the editor
 // (Insert gated on article_images) and the flag-off round trip that must not

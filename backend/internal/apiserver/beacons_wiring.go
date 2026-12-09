@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
+	apimoderation "github.com/dzeroth/dzeroth/backend/internal/apiserver/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 )
@@ -67,7 +68,7 @@ func (n beaconNotifier) chunked(ctx context.Context, t notifications.Type, beaco
 }
 
 // registerBeacons binds the moderation and messaging readers before serving Beacon RPCs.
-func registerBeacons(routes *routeTable, reports *lateBeaconLookup, suggestions *latePlanMates, deps beacons.Deps) (beacons.Service, error) {
+func registerBeacons(routes *routeTable, reports *apimoderation.LateBeaconLookup, suggestions *latePlanMates, deps beacons.Deps) (beacons.Service, error) {
 	svc := beacons.New(deps)
 	reporter, ok := svc.(beacons.BeaconReporter)
 	if !ok {
@@ -77,7 +78,7 @@ func registerBeacons(routes *routeTable, reports *lateBeaconLookup, suggestions 
 	if !ok {
 		return nil, errors.New("beacons service does not implement RecentCoParticipants")
 	}
-	reports.r = reporter
+	reports.R = reporter
 	suggestions.src = mates
 	server := beacons.NewServer(deps.Flags, svc)
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {

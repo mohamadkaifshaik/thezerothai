@@ -2,13 +2,13 @@ import 'package:dzeroth/features/communities/presentation/widgets/community_row.
 import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_directory_tabs.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_directory_tabs.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_directory_rig.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_directory_rig.dart';
 
 // The Lists and Communities tabs and the "People you follow" filter at the
 // three widths of the mocks (phone, tablet, desktop): one set of rows and

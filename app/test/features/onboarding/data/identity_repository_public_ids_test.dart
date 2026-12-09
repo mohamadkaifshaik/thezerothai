@@ -12,7 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 const _firebaseUid = 'q7Zk3mV9aXb2LcD8eF1gH4iJ5kL6';
 const _publicId = 'u0abcdefghijklmnopqrstuvw2';

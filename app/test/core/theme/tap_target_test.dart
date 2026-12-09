@@ -2,7 +2,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/theme_harness.dart';
+import '../../support/rigs/theme_harness.dart';
 
 /// The Material controls the component themes style (PR 1.5). Enabled only:
 /// `textContrastGuideline` does not exempt disabled labels.

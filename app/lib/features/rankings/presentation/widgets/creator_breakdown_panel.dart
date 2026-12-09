@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/post/post_share_menu.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/ranking_models.dart';
 
 /// Creator Score Breakdown panel: shown inside a modal bottom sheet / tablet

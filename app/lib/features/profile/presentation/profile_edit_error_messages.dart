@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/format/coarse_wait.dart';
 import '../../media/presentation/media_error_messages.dart';
 import '../../onboarding/domain/handle_rules.dart';

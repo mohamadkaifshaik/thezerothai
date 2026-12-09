@@ -4,6 +4,10 @@ Pure validators for tag-gated, fail-closed promotion of the Cloud Run `api` serv
 `deploy-dev.yml` is unchanged. Each script reads JSON that a thin wrapper (PR 2) will fetch with gcloud, so the
 logic is testable with no credentials.
 
+**Layout.** Entrypoints and shared code stay at this level (`promote-dev.sh`, `prod-canary.sh`, `resolve-rollback.sh`, `validate-revision.sh`,
+`wait-firestore-indexes.sh`, `lib.sh`, `flag-ceiling.json`). `checks/` holds the `check-*.sh` gates, `smoke/` the `*-smoke.sh` scripts,
+`billing/` the billing-config scripts, `test/` the fixture tests. Script names below are given without their folder.
+
 | Script | Input | Fails when |
 |---|---|---|
 | `validate-revision.sh <revision.json> <ceiling> <env>` | `gcloud run revisions describe --format=json` | unknown `FEATURE_*` name, `FEATURE_*` from `valueFrom`, duplicate var, bad mode/percent, effective mode above the ceiling, allowlist or percent above the ceiling, minScale differs, maxScale is not an integer in 1..ceiling (0 means unlimited), a flag stage breaks an E2EE coupling (section 2b: `DM_SHARE_CHECK` covers `E2EE_DM` and `E2EE_REQUIRED`; `E2EE_REQUIRED`, `DEVICE_SIGN_OUT` and `MESSAGING` cover `E2EE_CLAIM`; `E2EE_REQUIRED` covers `MESSAGING`, which in dev is only a `WARN` and does not fail) |

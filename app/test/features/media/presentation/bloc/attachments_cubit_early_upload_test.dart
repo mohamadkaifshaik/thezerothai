@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
-import 'package:dzeroth/features/media/data/video_source.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
+import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/video_edit.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 import 'attachments_cubit_video_test.dart' show FakeVideoPipeline;
 
 /// A video starts uploading as soon as its editor closes (as on X), so Post

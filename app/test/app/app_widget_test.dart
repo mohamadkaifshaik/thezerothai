@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../support/fake_network_type_service.dart';
+import '../support/fakes/fake_network_type_service.dart';
 
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
@@ -18,7 +18,7 @@ import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/service_paused_view.dart';
+import 'package:dzeroth/core/widgets/states/service_paused_view.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -69,16 +69,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/beacons_fixtures.dart';
-import '../support/fake_beacons_server.dart';
-import '../support/fake_push_messaging.dart';
-import '../support/fake_transport.dart';
-import '../support/poll_fixtures.dart';
-import '../support/media_fixtures.dart' show MockMediaRepository;
-import '../support/notifications_fixtures.dart';
-import '../support/fake_explore_feed_repository.dart';
-import '../support/fake_search_repository.dart';
-import '../support/suggestions_fixtures.dart';
+import '../support/fixtures/beacons_fixtures.dart';
+import '../support/fakes/fake_beacons_server.dart';
+import '../support/fakes/fake_push_messaging.dart';
+import '../support/fakes/fake_transport.dart';
+import '../support/fixtures/poll_fixtures.dart';
+import '../support/fixtures/media_fixtures.dart' show MockMediaRepository;
+import '../support/fixtures/notifications_fixtures.dart';
+import '../support/fakes/fake_explore_feed_repository.dart';
+import '../support/fakes/fake_search_repository.dart';
+import '../support/fixtures/suggestions_fixtures.dart';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 

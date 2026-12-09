@@ -1,4 +1,4 @@
-import 'package:dzeroth/core/widgets/scroll_prefetch_listener.dart';
+import 'package:dzeroth/core/widgets/scroll/scroll_prefetch_listener.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart'
     show kVideoContentType;
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
@@ -8,7 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/fake_network_type_service.dart';
+import '../../support/fakes/fake_network_type_service.dart';
 
 class _MemoryDataUsageStore implements DataUsageStore {
   _MemoryDataUsageStore([Map<String, String>? initial])

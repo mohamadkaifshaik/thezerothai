@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:dzeroth/core/vault/vault_cipher.dart';
-import 'package:dzeroth/core/vault/vault_cipher_web.dart';
-import 'package:dzeroth/core/vault/web_interop.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher_web.dart';
+import 'package:dzeroth/core/vault/owner/web_interop.dart';
 
 // Raw IndexedDB access for the test, beside the code under test: the vault's
 // own record, and throwaway databases for the idbOpen / idbRun cases.

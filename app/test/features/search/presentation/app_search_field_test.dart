@@ -1,12 +1,12 @@
 import 'package:dzeroth/features/search/data/search_repository.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 void main() {
   late FakeSearchRepository repo;

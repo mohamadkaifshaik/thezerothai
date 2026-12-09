@@ -17,7 +17,7 @@ on:
   push:
     branches: [main]
     # A push is skipped only when EVERY changed file matches; one code file in the push still deploys. workflow_dispatch is unaffected.
-    # Keep in sync with PATTERNS in scripts/promotion/check-stale-commit.sh (test/run.sh compares them).
+    # Keep in sync with PATTERNS in scripts/promotion/checks/check-stale-commit.sh (test/run.sh compares them).
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -136,7 +136,7 @@ jobs:
       # in firebase/field-overrides.ack (CODEOWNERS-protected). A direct push to main reaches this workflow without PR checks, so
       # CI alone is not enough.
       - name: Fail closed on unacknowledged fieldOverrides changes
-        run: bash scripts/promotion/check-field-overrides.sh firebase/firestore.indexes.json firebase/field-overrides.ack
+        run: bash scripts/promotion/checks/check-field-overrides.sh firebase/firestore.indexes.json firebase/field-overrides.ack
 
       - uses: ./.github/actions/setup-firebase
         if: steps.mode.outputs.dry_run == 'false'
@@ -235,7 +235,7 @@ jobs:
           if [ "$head" != "$SHA" ]; then
             gh api "repos/${REPO_SLUG}/compare/${SHA}...${head}" > "${RUNNER_TEMP}/compare.json"
           fi
-          bash scripts/promotion/check-stale-commit.sh "$SHA" "$head" "${RUNNER_TEMP}/compare.json"
+          bash scripts/promotion/checks/check-stale-commit.sh "$SHA" "$head" "${RUNNER_TEMP}/compare.json"
 
       # Composite indexes go out BEFORE promotion so a candidate that needs a new one never serves FAILED_PRECONDITION. They are
       # additive: `firebase deploy` in non-interactive mode without --force never deletes indexes missing from the file (firebase-tools

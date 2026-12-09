@@ -7,7 +7,7 @@ import '../core/storage/app_database.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
 import '../features/keys/domain/device_keys_service.dart';
-import '../features/messages/domain/e2ee/encryption_device.dart';
+import '../features/messages/domain/e2ee/device/encryption_device.dart';
 
 /// The cache-database device setting that remembers since when the vault has
 /// been `unavailable` (second re-read R4). One key in the existing key-value

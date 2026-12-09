@@ -14,7 +14,7 @@ import 'dart:convert';
 
 import 'package:dzeroth/core/crypto/crypto_engine.dart';
 import 'package:dzeroth/core/crypto/crypto_engine_factory.dart';
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

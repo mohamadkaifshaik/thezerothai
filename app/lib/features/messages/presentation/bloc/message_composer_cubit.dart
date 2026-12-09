@@ -10,7 +10,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../posts/domain/post_text_rules.dart';
 import '../../data/message_outbox.dart';
 import '../../data/messaging_repository.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 
 export '../../data/message_outbox.dart' show OutgoingMessage, OutgoingStatus;
 

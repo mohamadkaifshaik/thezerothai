@@ -4,8 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/primitives/app_coming_soon_view.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../shared/widgets/primitives/feedback/app_coming_soon_view.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The address the "Email us" button writes to; `null` hides the whole
 /// contact affordance (plan W8, decision F4).

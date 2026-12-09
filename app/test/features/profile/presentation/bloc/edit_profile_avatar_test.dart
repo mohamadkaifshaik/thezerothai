@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.dart';
@@ -8,7 +8,7 @@ import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 

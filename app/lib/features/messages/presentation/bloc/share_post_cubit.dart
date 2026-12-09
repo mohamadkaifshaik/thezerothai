@@ -9,7 +9,7 @@ import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show ConversationEncryption;
 import '../../data/messaging_repository.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/messaging_feature_flag.dart';
 import '../e2ee/encryption_error_messages.dart';
 import '../share_post_error_messages.dart';

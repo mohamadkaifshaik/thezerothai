@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_alert_confirm.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 
 /// Confirms a block before it happens (irreversible follow-edge
 /// removal, and the target won't be able to follow back or see the profile

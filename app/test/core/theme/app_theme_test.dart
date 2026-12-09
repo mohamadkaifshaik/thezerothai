@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 
-import '../../support/contrast.dart';
+import '../../support/helpers/contrast.dart';
 
 const _themeLibraryFiles = {
   'lib/core/theme/app_theme.dart',

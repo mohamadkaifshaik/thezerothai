@@ -10,7 +10,7 @@ import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/onboarding/presentation/create_profile_screen.dart';
 import '../../../features/onboarding/presentation/profile_photo_step_screen.dart';
 import '../../../features/onboarding/presentation/session_error_screen.dart';
-import '../../widgets/splash_screen.dart';
+import '../../widgets/states/splash_screen.dart';
 import '../app_router.dart';
 
 /// Splash, welcome, sign-in, sign-up, onboarding, session-error and the

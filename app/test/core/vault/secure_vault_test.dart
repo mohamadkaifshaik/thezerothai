@@ -7,15 +7,15 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/core/crypto/mls_derivations.dart';
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_cipher.dart';
-import 'package:dzeroth/core/vault/vault_database.dart';
-import 'package:dzeroth/core/vault/vault_open.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
+import 'package:dzeroth/core/vault/open/vault_open.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart'
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart'
     show MessageCheckDetail;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_vault_cipher.dart';
+import '../../support/fakes/fake_vault_cipher.dart';
 
 const _uid = 'user-1';
 

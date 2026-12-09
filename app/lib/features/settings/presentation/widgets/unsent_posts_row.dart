@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../posts/data/drafts_repository.dart';
 import '../../../posts/data/unsent_posts_store.dart';
-import '../../../posts/presentation/bloc/post_sender.dart';
-import '../../../posts/presentation/bloc/unsent_posts_cubit.dart';
-import '../../../posts/presentation/widgets/draft_dialogs.dart';
+import '../../../posts/presentation/composer/post_sender.dart';
+import '../../../posts/presentation/drafts/unsent_posts_cubit.dart';
+import '../../../posts/presentation/drafts/draft_dialogs.dart';
 
 /// The title of the Settings row that deletes the account's unsent posts.
 const kUnsentPostsRowTitle = 'Delete unsent posts on this device';

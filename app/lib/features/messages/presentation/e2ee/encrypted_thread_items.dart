@@ -1,5 +1,5 @@
-import '../../domain/e2ee/encrypted_messaging.dart';
-import '../../domain/e2ee/message_content_codec.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../thread_items.dart';
 import '../widgets/message_bubble.dart'
     show kMessageDeletedText, kMessageRemovedText;

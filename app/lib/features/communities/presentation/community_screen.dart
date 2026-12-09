@@ -1,5 +1,5 @@
 import 'widgets/community_side_boxes.dart';
-import '../../../core/widgets/shell_side_column.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,13 +9,13 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/post/post_moderation_control.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_menu_item_row.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_navy_hero.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/post/menus/post_moderation_control.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/display/app_navy_hero.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../lists/presentation/widgets/lists_page_chrome.dart'
     show ListsHeaderTitle;
 import '../../lists/data/home_tabs_repository.dart';
@@ -51,9 +51,9 @@ import 'widgets/community_about.dart';
 import 'widgets/community_header.dart';
 import 'widgets/community_join_control.dart' show CommunityJoinState;
 import 'widgets/community_unavailable_view.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../core/widgets/shell_fab.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../core/widgets/shell/shell_fab.dart';
 import '../../../core/session/user_ids.dart';
 
 /// `/communities/:id`: the navy hero (the List page's design), then Posts

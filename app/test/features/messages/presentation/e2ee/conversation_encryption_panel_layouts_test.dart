@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/conversation_encryption_panel.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_dialog.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_sheet.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_sheet.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/scheduled_flags.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fakes/scheduled_flags.dart';
 
 const _digits =
     '11111222223333344444555556666677777888889999900000'

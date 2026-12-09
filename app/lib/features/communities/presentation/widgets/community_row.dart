@@ -3,9 +3,9 @@ import 'package:flutter/rendering.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_card.dart';
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../lists/presentation/widgets/list_row.dart'
     show listMemberCountLabel;
 import '../../domain/community_role.dart';

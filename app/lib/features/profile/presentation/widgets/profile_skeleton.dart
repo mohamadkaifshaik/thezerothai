@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/post/post_list_skeleton.dart';
-import '../../../../shared/widgets/primitives/app_skeleton.dart';
+import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 
 /// Key the tests read.
 const kProfileSkeletonKey = ValueKey('profile-skeleton');

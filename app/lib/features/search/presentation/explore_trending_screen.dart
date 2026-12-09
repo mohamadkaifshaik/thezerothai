@@ -3,15 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import 'bloc/trends_cubit.dart';
 import 'bloc/trends_state.dart';
-import 'widgets/explore_trends_section.dart';
-import 'widgets/trends_loader.dart';
-import 'widgets/trends_status_views.dart';
+import 'widgets/explore/explore_trends_section.dart';
+import 'widgets/trends/trends_loader.dart';
+import 'widgets/trends/trends_status_views.dart';
 
 /// `/explore/trending`: Explore's "See all" for Trending, the whole list (up
 /// to [kExploreTrendsMaxRows]) in the same ranked rows. Reads the shared

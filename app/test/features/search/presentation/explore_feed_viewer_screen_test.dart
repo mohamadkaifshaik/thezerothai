@@ -13,16 +13,16 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
-import 'package:dzeroth/features/posts/presentation/post_video_viewer.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/photo_bottom_panel.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/photo_thumb_strip.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/post_photo_screen.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/post_video_viewer.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/photo_bottom_panel.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/photo_thumb_strip.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_feed_viewer_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_grid.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_tile.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -35,9 +35,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/explore_feed_fixtures.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 class _MockEngagementRepository extends Mock implements EngagementRepository {}
 

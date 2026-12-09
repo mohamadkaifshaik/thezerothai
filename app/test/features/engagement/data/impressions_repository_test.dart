@@ -7,8 +7,8 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as pb;
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 void main() {
   late FakeTransport transport;

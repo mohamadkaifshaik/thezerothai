@@ -4,7 +4,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/thread_poller.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -13,9 +13,9 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/messaging_fixtures.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 class _MockRepo extends Mock implements MessagingRepository {}
 

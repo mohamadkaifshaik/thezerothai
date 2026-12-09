@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../shared/widgets/primitives/app_sheet.dart';
+import '../../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_chrome.dart';
 

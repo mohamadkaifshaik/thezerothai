@@ -7,7 +7,7 @@ import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/message_composer_cubit.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
@@ -21,8 +21,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_transport.dart';
-import '../support/messaging_fixtures.dart';
+import '../support/fakes/fake_transport.dart';
+import '../support/fixtures/messaging_fixtures.dart';
 
 // Plan 6 Task 1.B fix round, security review H1: a session that is already
 // open holds the flag set of its last GetMe. A plaintext send the server

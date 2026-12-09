@@ -8,7 +8,7 @@ import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cu
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/notifications_fixtures.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}

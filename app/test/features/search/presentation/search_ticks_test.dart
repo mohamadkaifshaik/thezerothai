@@ -11,8 +11,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
@@ -22,13 +22,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_search_repository.dart';
-import '../../../support/free_upsell_repository.dart';
-import '../../../support/geometry.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_field_rig.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/fakes/free_upsell_repository.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 

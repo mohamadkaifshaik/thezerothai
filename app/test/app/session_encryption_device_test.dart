@@ -6,12 +6,12 @@ import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_vault_world.dart';
+import '../support/fakes/fake_vault_world.dart';
 
 class _MockSession extends Mock implements VaultSession {}
 

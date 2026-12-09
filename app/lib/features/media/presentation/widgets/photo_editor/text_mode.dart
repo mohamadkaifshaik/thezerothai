@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
-import '../../../../../shared/widgets/primitives/emoji_panel.dart';
+import '../../../../../shared/widgets/primitives/inputs/emoji_panel.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import 'editor_canvas.dart';

@@ -2,15 +2,15 @@ import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell_geometry.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/shells_harness.dart';
-import '../../../support/tablet_modal_harness.dart' show openDialogRect;
-import '../../../support/geometry.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
+import '../../../support/helpers/geometry.dart';
 
 /// Premium on the tablet layout (tablet plan section 4.1 "Premium", 5.4;
 /// T8e): the guarded dialog page is `min(600, C - 48)` wide and centred on

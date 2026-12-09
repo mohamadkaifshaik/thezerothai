@@ -1,15 +1,15 @@
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_gradient_fab.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_list_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_list_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 void main() {
   group('AppListRow', () {

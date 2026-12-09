@@ -5,8 +5,8 @@ import 'package:dzeroth/features/creator_insights/data/creator_insights_reposito
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/creator_insights_fixtures.dart';
-import '../../../support/fake_transport.dart';
+import '../../../support/fixtures/creator_insights_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 void main() {
   test('sends the window; with the flag off sends nothing', () async {

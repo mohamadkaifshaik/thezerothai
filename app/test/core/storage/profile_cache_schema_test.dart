@@ -3,7 +3,7 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/legacy_profile_cache.dart';
+import '../../support/fixtures/legacy_profile_cache.dart';
 
 void main() {
   // Relative to the real clock, whole seconds (the column stores seconds).

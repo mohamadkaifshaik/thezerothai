@@ -1,4 +1,4 @@
-import '../../../core/widgets/shell_side_column.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,11 +10,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/scroll_constants.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/widgets/scroll/scroll_constants.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../data/communities_repository.dart';
 import 'bloc/community_moderation_cubit.dart';
 import 'bloc/community_moderation_log_cubit.dart';

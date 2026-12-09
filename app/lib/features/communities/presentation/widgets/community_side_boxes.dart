@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/context_pane.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../../../graph/presentation/widgets/user_list_row.dart';
 import '../bloc/community_detail_cubit.dart';
 import '../bloc/community_detail_state.dart';

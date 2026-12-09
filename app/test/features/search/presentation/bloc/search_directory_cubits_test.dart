@@ -8,9 +8,9 @@ import 'package:dzeroth/features/search/presentation/bloc/search_results_cubit.d
 import 'package:dzeroth/features/search/presentation/bloc/search_results_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_search_repository.dart';
-import '../../../../support/posts_fixtures.dart';
-import '../../../../support/search_directory_rig.dart';
+import '../../../../support/fakes/fake_search_repository.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/rigs/search_directory_rig.dart';
 
 void main() {
   group('SearchResultsCubit from_following', () {

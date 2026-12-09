@@ -47,7 +47,7 @@ while IFS= read -r p || [ -n "$p" ]; do
 	# The e2ee smoke group is a second, independent classification: a path can be in it and in one of the kinds below.
 	case "$p" in
 	backend/internal/messaging/* | backend/internal/keys/* | backend/internal/moderation/* | backend/internal/graph/* | backend/internal/identity/* | backend/internal/apiserver/* | backend/pkg/* | backend/cmd/* | backend/gen/* | backend/go.mod | backend/go.sum) e2ee=1 ;;
-	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
+	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fakes/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
 	esac
 	case "$p" in
 	docs/* | .claude/* | scratchpad/* | README.md | releases/*.md) ;;

@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/failing_image_cache.dart';
+import '../../../../support/fakes/failing_image_cache.dart';
 
 TimelineEntry _post(
   String id, {

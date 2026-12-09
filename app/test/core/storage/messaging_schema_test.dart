@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 
-import '../../support/messaging_fixtures.dart';
-import '../../support/legacy_profile_cache.dart';
+import '../../support/fixtures/messaging_fixtures.dart';
+import '../../support/fixtures/legacy_profile_cache.dart';
 
 void main() {
   test('migrates a v6 database to v7, keeping data and adding the messaging '

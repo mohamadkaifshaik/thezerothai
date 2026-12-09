@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../core/widgets/shell_geometry.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
 import '../domain/settings_categories.dart';
 
 // "Up" for the Settings pages on the tablet layout (`ui_shell` +

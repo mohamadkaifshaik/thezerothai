@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../primitives/app_avatar.dart';
-import '../primitives/app_facepile.dart';
+import '../primitives/display/app_avatar.dart';
+import '../primitives/display/app_facepile.dart';
 
 /// An [AppFacepile] of user rows (a List's or a Community's recent members).
 /// Decorative, like the pile: the count beside it speaks.

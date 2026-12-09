@@ -1,4 +1,4 @@
-import '../data/video_conversion.dart';
+import '../data/video/video_conversion.dart';
 import '../domain/processing_cancellation.dart';
 import '../domain/video_edit.dart';
 

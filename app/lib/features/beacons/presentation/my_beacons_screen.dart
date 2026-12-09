@@ -6,22 +6,22 @@ import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/scroll_prefetch_listener.dart';
-import '../../../core/widgets/shell_fab.dart';
-import '../../../core/widgets/shell_geometry.dart';
+import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../core/widgets/shell/shell_fab.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_chip.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../data/beacons_repository.dart';
 import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
 import 'bloc/my_beacons_cubit.dart';
 import 'bloc/my_beacons_state.dart';
-import 'widgets/beacon_row.dart';
-import 'widgets/plan_skeletons.dart';
+import 'widgets/cards/beacon_row.dart';
+import 'widgets/shared/plan_skeletons.dart';
 
 /// `/plans/mine` (R39): the caller's plans, Upcoming or Past, by role (R12:
 /// the designs' role pills and compact rows with the viewer's part in the

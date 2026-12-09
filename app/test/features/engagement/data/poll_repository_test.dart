@@ -8,9 +8,9 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/poll_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/poll_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _vote = '/dzeroth.engagement.v1.EngagementService/VotePoll';
 

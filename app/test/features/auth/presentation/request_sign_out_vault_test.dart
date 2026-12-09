@@ -7,21 +7,21 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/request_sign_out.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_dialog.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/fake_encryption_device.dart';
-import '../../../support/tablet_modal_harness.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/fakes/fake_encryption_device.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

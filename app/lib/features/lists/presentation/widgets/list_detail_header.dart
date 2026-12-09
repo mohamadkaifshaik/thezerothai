@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../../shared/widgets/post/post_card.dart' show PostLinkPreview;
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_navy_hero.dart';
-import '../../../../shared/widgets/primitives/pin_to_home.dart';
+import '../../../../shared/widgets/post/card/post_card.dart' show PostLinkPreview;
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_navy_hero.dart';
+import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
 import '../../../../shared/widgets/user/user_facepile.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/lists_feature_flag.dart';

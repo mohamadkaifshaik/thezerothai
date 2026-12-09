@@ -1,5 +1,5 @@
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_search.dart';
 
 // Decrypted search hits (R14, security read M7). Plain classes: no freezed, no

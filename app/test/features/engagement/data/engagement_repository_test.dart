@@ -12,8 +12,8 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _service = '/dzeroth.engagement.v1.EngagementService/';
 

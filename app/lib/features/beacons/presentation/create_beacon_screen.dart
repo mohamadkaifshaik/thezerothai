@@ -9,14 +9,14 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_form_header.dart';
-import '../../../shared/widgets/primitives/app_labeled_field.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_pickers.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
+import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/inputs/app_pickers.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../lists/domain/list_text_rules.dart' show normalizeListText;
 import '../../location/data/location_repository.dart';
@@ -31,16 +31,16 @@ import '../domain/plan_quick_start.dart';
 import '../domain/plan_title_suggestions.dart';
 import 'bloc/beacons_state.dart' show BeaconsAudience;
 import 'bloc/create_beacon_cubit.dart';
-import 'widgets/area_label.dart';
-import 'widgets/discard_plan_dialog.dart';
-import 'widgets/new_plan_phone.dart';
-import 'widgets/plan_form_fields.dart';
-import 'widgets/plan_more_options.dart';
-import 'widgets/plan_preview.dart';
-import 'widgets/plan_tips.dart';
+import 'widgets/shared/area_label.dart';
+import 'widgets/form/discard_plan_dialog.dart';
+import 'widgets/form/new_plan_phone.dart';
+import 'widgets/form/plan_form_fields.dart';
+import 'widgets/form/plan_more_options.dart';
+import 'widgets/detail/plan_preview.dart';
+import 'widgets/detail/plan_tips.dart';
 import '../../../shared/format/scheduled_time.dart';
 
-export 'widgets/plan_form_fields.dart' show BeaconPickDate, BeaconPickTime;
+export 'widgets/form/plan_form_fields.dart' show BeaconPickDate, BeaconPickTime;
 
 /// The date picker the plan forms open by default (the [BeaconPickDate]
 /// seam): the Material one, on the content area on the tablet layout.

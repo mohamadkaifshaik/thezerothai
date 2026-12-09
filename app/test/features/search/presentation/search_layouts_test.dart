@@ -7,14 +7,14 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_explore_feed_repository.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
 
 // Explore from the dzeroth-mobile, tablet and desktop mocks: on the For you
 // tab ranked trend rows with a chevron and People to follow, Settings next to

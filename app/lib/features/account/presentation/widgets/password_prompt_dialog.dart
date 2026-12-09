@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// Asks a password-account user for their password so the app can
 /// re-authenticate before a sensitive account call. Returns null when the

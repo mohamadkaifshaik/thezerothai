@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:dzeroth/core/vault/vault_owner_web.dart'
+import 'package:dzeroth/core/vault/owner/vault_owner_web.dart'
     show debugLocksProvider;
-import 'package:dzeroth/core/vault/web_interop.dart' show settle;
+import 'package:dzeroth/core/vault/owner/web_interop.dart' show settle;
 
 @JS('navigator.locks')
 external _RawLocks get _locks;

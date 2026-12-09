@@ -8,14 +8,14 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/request_sign_out.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/tablet_modal_harness.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

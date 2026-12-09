@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/tablet_modal.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../data/image_picker_service.dart';
+import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../data/image/image_picker_service.dart';
 import '../../domain/photo_edit.dart';
 import 'photo_editor/alt_text_mode.dart';
 import 'photo_editor/editor_session.dart';

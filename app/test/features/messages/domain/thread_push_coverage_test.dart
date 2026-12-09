@@ -3,8 +3,8 @@ import 'package:dzeroth/features/messages/domain/thread_push_coverage.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
-import '../../../support/thread_test_support.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
+import '../../../support/fixtures/thread_test_support.dart';
 
 void main() {
   bool covers({

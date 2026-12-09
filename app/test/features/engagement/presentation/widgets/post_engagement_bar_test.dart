@@ -17,7 +17,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -27,8 +27,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/dz_finders.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 class MockEngagementRepository extends Mock implements EngagementRepository {}
 

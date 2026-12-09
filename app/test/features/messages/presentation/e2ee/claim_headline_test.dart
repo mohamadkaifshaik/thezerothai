@@ -1,7 +1,7 @@
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/claim_headline.dart';
@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_inbox_rig.dart';
-import '../../../../support/fake_encryption_device.dart';
+import '../../../../support/rigs/encrypted_inbox_rig.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
 
 /// The claim widget and its visibility rules outside the inbox.
 void main() {

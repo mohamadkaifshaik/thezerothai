@@ -1,5 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/widgets/explore_retap_signal.dart';
+import 'package:dzeroth/core/widgets/shell/explore_retap_signal.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/bloc/suggestions_cubit.dart';
@@ -12,25 +12,25 @@ import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_grid.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_nearby_section.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_people_section.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_grid.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_tile.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_nearby_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_people_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/explore_feed_fixtures.dart';
-import '../../../support/fake_beacons_server.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../support/fakes/fake_beacons_server.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 

@@ -1,11 +1,11 @@
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
-import '../../../../support/raster_fakes.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/fakes/raster_fakes.dart';
 
 /// Fix round 1: photos are prepared one at a time, so a worker that never
 /// answers must not freeze its tile, nor every photo after it.

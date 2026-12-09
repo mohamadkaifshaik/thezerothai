@@ -9,11 +9,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/suggestions_fixtures.dart' show suggestedUser;
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 

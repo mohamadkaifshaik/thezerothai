@@ -45,9 +45,9 @@ import 'vault_scan.dart';
 /// Run from app/ (like the other guards).
 
 const String _port =
-    'lib/features/messages/domain/e2ee/encrypted_messaging.dart';
+    'lib/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 const String _device =
-    'lib/features/messages/domain/e2ee/encryption_device.dart';
+    'lib/features/messages/domain/e2ee/device/encryption_device.dart';
 const String _presentationE2ee = 'lib/features/messages/presentation/e2ee/';
 const String _messagesPresentation = 'lib/features/messages/presentation/';
 const String _statusFile =
@@ -2161,11 +2161,11 @@ void main() {
     // renamed, update the name here, do not delete the test. A skipped test
     // still matches (see the known gaps above).
     const pinned = {
-      'test/features/messages/domain/e2ee/encryption_access_test.dart':
+      'test/features/messages/domain/e2ee/device/encryption_access_test.dart':
           'flag off or unknown with no vault is hidden',
       'test/features/messages/presentation/e2ee/encrypted_inbox_test.dart':
           'no port: encrypted rows show the placeholder and nothing is called',
-      'test/features/settings/presentation/encryption_settings_screen_test.dart':
+      'test/features/settings/presentation/screens/encryption_settings_screen_test.dart':
           'access hidden: no Settings row and the route shows the unavailable '
           'headline, no port call',
     };

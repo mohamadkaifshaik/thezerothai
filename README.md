@@ -19,7 +19,7 @@ contracts and the Terraform that runs it on Google Cloud.
 | `firebase/` | Firestore and Storage rules, index definitions. |
 | `infra/terraform/` | Google Cloud infrastructure for the `dev` and `prod` environments. |
 | `scripts/` | Dev helpers, CI helpers and the fail-closed promotion validators (`scripts/promotion/`). |
-| `loadtest/` | k6 load scenarios (emulators only). |
+| `loadtest/` | k6 load scenarios (`scenarios/`), log analyzers (`analyzers/`) and shared helpers (`lib/`); emulators only. |
 | `releases/` | Per-release readiness records. |
 | `testdata/` | Fixtures shared by the Go and Dart tests. |
 
@@ -283,7 +283,7 @@ cd app && flutter run -d chrome --web-port=7357 \
 | `make emulators` | Start the Firebase emulators. |
 | `make test-int` | Go integration tests against the emulators (build tag `integration`). |
 | `make dev` | Emulators, API and Flutter web together. |
-| `make loadtest SCENARIO=<name>` | Run `loadtest/<name>.js` with k6. |
+| `make loadtest SCENARIO=<name>` | Run `loadtest/scenarios/<name>.js` with k6. |
 
 ## Feature flags
 

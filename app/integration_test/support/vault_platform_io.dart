@@ -1,4 +1,4 @@
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 
 Never _webOnly() => throw UnsupportedError('web vault helpers are web-only');
 

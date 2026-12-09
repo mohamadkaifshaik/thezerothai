@@ -2,9 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
-import '../../domain/e2ee/encryption_access.dart';
-import '../../domain/e2ee/encryption_device.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/e2ee/device/encryption_access.dart';
+import '../../domain/e2ee/device/encryption_device.dart';
 import 'encryption_access_builder.dart';
 
 /// The two ports one screen uses (Plan 5b Task 14, fix round A).

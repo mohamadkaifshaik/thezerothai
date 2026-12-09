@@ -13,9 +13,9 @@ import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_transport.dart';
-import '../../../../support/posts_fixtures.dart';
-import '../../../../support/timeline_fixtures.dart';
+import '../../../../support/fakes/fake_transport.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/fixtures/timeline_fixtures.dart';
 
 /// The home feed on the start-up fallback with no sqlite at all
 /// (`AppDatabase.keepingNothing`, e.g. the web without `sqlite3.wasm`): the
