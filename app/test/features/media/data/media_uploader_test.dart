@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 void main() {
   setUpAll(registerMediaFallbacks);

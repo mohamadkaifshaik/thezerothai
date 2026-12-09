@@ -5,8 +5,8 @@ import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.da
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
-import '../../../../support/profile_edit_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/fixtures/profile_edit_fixtures.dart';
 
 /// Request shaping of Edit profile's `profile_extras` fields: changed fields only, `""` clears, and nothing extra ever reaches a
 /// request while the flag is off.

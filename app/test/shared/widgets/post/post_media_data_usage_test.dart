@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_network_type_service.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fakes/fake_network_type_service.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// Settings > Data usage in the feed: which URL a photo loads under each
 /// combination of Data saver, High-quality images and the connection.

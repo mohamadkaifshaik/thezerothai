@@ -5,7 +5,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/message_receiver.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sync_budget.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 12, brief amendment 6: while this device is removed
 // elsewhere, no sync, decrypt, send, init, reset or commit call goes out.

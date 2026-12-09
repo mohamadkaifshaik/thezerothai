@@ -9,8 +9,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../support/fake_network_type_service.dart';
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fakes/fake_network_type_service.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 /// A video in a feed post (Home For you / Following, lists, Communities,
 /// threads: everything that draws a post's media through [PostMedia]) shows

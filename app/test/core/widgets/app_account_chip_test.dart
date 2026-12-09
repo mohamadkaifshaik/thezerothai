@@ -12,8 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/geometry.dart';
-import '../../support/verified_ticks.dart';
+import '../../support/helpers/geometry.dart';
+import '../../support/helpers/verified_ticks.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

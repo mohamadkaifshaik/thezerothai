@@ -6,7 +6,7 @@ import 'package:dzeroth/features/location/presentation/bloc/location_settings_cu
 import 'package:dzeroth/features/location/presentation/location_error_messages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_location_repository.dart';
+import '../../../../support/fakes/fake_location_repository.dart';
 
 const _grant = ConsentGrantData(copyVersion: 1, adultConfirmed: true);
 

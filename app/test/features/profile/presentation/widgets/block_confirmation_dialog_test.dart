@@ -7,7 +7,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 /// The destructive confirm shared by Delete, Block and Remove from community
 /// (`AppConfirmDialog`): Cancel takes initial focus so Enter never confirms,

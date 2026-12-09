@@ -11,8 +11,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/daily_ledger.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_vault_cipher.dart';
-import '../../../../support/fake_vault_world.dart';
+import '../../../../support/fakes/fake_vault_cipher.dart';
+import '../../../../support/fakes/fake_vault_world.dart';
 
 const String _uid = 'user-a';
 const String _conv = 'conv-secret-id-12345';

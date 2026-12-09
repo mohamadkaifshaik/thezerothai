@@ -5,7 +5,7 @@ import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart'
 import 'package:dzeroth/features/posts/domain/composer_attachment_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// Content a keyboard inserts (Gboard's GIF tab), and a lone gallery GIF.
 void main() {

@@ -10,9 +10,9 @@ import 'package:dzeroth/shared/widgets/post/protected_post_box.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 const _message = 'This post is from an account that protects its posts.';
 

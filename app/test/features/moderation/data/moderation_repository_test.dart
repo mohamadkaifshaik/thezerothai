@@ -7,7 +7,7 @@ import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 void main() {
   late List<pb.ReportContentRequest> requests;

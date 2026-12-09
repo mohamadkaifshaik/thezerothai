@@ -8,8 +8,8 @@ import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/session_tokens.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/helpers/session_tokens.dart';
 
 /// A CreatePost a screen started for account A, carrying A's text, can never
 /// reach the network under account B (the real ApiClient interceptor chain).

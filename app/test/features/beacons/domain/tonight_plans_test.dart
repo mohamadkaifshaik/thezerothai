@@ -2,7 +2,7 @@ import 'package:dzeroth/features/beacons/domain/tonight_plans.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/beacons_fixtures.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 
 /// Local wall-clock [hour]:[minute] of today plus [days].
 DateTime at(int hour, {int minute = 0, int days = 0}) {

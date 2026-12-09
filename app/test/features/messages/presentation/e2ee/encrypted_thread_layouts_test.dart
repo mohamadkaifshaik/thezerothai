@@ -9,10 +9,10 @@ import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/messaging_flow_rig.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 /// The encrypted thread at the three widths (the note row is centred at every
 /// one, no side column on the tablet), at text scale 2.0 and once in RTL: no

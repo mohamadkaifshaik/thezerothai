@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/contrast.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/helpers/contrast.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 const _longError =
     'That handle is already taken, and handles cannot be changed back once '

@@ -7,7 +7,7 @@ import 'package:dzeroth/shared/widgets/post/post_moderation_control.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 /// "Remove from Community" in a post's overflow menu. The card reads no
 /// provider: the community screen hands it a [PostModerationControl] only when

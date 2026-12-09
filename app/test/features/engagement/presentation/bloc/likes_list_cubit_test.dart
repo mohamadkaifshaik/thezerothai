@@ -16,9 +16,9 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_transport.dart';
-import '../../../../support/likes_fixtures.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/fakes/fake_transport.dart';
+import '../../../../support/fixtures/likes_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 void main() {
   late FakeLikesServer server;

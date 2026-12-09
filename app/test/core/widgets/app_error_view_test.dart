@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/contrast.dart';
-import '../../support/theme_harness.dart';
+import '../../support/helpers/contrast.dart';
+import '../../support/rigs/theme_harness.dart';
 
 void main() {
   Widget wrap(AppException error, {VoidCallback? onRetry}) {

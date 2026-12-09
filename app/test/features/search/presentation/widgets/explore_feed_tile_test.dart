@@ -20,11 +20,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../../support/explore_feed_fixtures.dart';
-import '../../../../support/failing_image_cache.dart';
-import '../../../../support/fake_network_type_service.dart';
-import '../../../../support/fake_video_controller.dart';
-import '../../../../support/theme_harness.dart';
+import '../../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../../support/fakes/failing_image_cache.dart';
+import '../../../../support/fakes/fake_network_type_service.dart';
+import '../../../../support/fakes/fake_video_controller.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
 

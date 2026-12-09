@@ -20,8 +20,8 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPolicy;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _create = '/dzeroth.posts.v1.PostService/CreatePost';
 const _get = '/dzeroth.posts.v1.PostService/GetPost';

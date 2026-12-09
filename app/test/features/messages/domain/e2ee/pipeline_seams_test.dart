@@ -13,7 +13,7 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 13 (step 13-i): the small seams the pipeline wiring needs in
 // the parts of Tasks 5-12. Each test names its gate item of task-13-gates.md.

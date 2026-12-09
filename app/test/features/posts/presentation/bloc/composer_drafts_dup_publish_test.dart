@@ -13,8 +13,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_posts_server.dart';
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fakes/fake_posts_server.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// The drafts duplicate-publication matrix.
 ///

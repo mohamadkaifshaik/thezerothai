@@ -4,7 +4,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_status_pill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
   test('only Ended is the danger tone; Full stays info', () {

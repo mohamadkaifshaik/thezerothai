@@ -33,13 +33,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/geometry.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/timeline_fixtures.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/fixtures/timeline_fixtures.dart';
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

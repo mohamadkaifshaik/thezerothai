@@ -11,8 +11,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _service = '/dzeroth.engagement.v1.EngagementService/';
 const _add = '${_service}AddBookmark';

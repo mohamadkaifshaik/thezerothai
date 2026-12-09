@@ -40,11 +40,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/fake_transport.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/timeline_fixtures.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/fixtures/timeline_fixtures.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

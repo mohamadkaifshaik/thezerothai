@@ -6,8 +6,8 @@ import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.da
 import 'package:dzeroth/features/profile/presentation/profile_edit_error_messages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
-import '../../../../support/profile_edit_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/fixtures/profile_edit_fixtures.dart';
 
 /// What the server can answer to the extras and what Edit profile does
 /// with each answer.

@@ -9,7 +9,7 @@ import 'package:dzeroth/core/vault/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_vault_cipher.dart';
+import '../../support/fakes/fake_vault_cipher.dart';
 
 // The schema version 1 -> 2 migration, on a file made by the version 1 code:
 // `fixtures/vault_schema_v1.sql` is the version 1 DDL, captured by running the

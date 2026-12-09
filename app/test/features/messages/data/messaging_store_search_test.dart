@@ -4,7 +4,7 @@ import 'package:dzeroth/features/messages/data/messaging_store.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 void main() {
   late AppDatabase db;

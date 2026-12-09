@@ -8,7 +8,7 @@ import 'package:dzeroth/features/messages/presentation/e2ee/conversation_encrypt
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
 
 const _id = 'c1';
 final _digits = '1234567890' * 6;

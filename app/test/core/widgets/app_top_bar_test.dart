@@ -14,9 +14,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/contrast.dart';
-import '../../support/geometry.dart';
-import '../../support/theme_harness.dart';
+import '../../support/helpers/contrast.dart';
+import '../../support/helpers/geometry.dart';
+import '../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

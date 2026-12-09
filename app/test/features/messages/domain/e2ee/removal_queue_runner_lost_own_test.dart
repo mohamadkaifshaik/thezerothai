@@ -3,8 +3,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/daily_ledger.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/removal_queue_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/removal_queue_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/removal_queue_harness.dart';
 
 // The removal queue's lost-own-device tests (Task 11 security audit SA M2,
 // fix round 2 ruling 11; fix round 4 rulings 3 and 6): a pass queues an own

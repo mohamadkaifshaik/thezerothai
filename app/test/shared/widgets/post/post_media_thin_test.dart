@@ -8,7 +8,7 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// X shows a row of 38 x 2048 strips uncropped, one row, nothing scrolling.
 

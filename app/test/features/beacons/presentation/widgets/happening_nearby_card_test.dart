@@ -26,11 +26,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/beacons_fixtures.dart';
-import '../../../../support/fake_beacons_server.dart';
-import '../../../../support/fake_location_repository.dart';
-import '../../../../support/fake_search_repository.dart';
-import '../../../../support/search_field_rig.dart';
+import '../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../support/fakes/fake_beacons_server.dart';
+import '../../../../support/fakes/fake_location_repository.dart';
+import '../../../../support/fakes/fake_search_repository.dart';
+import '../../../../support/rigs/search_field_rig.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

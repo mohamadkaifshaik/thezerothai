@@ -10,7 +10,7 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/notifications_fixtures.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
 
 void main() {
   for (final width in const [360.0, 599.0, 600.0, 1024.0, 1440.0]) {

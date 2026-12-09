@@ -4,7 +4,7 @@ import 'package:dzeroth/core/network/connect_error_mapper.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/posts_fixtures.dart';
+import '../../support/fixtures/posts_fixtures.dart';
 
 /// The beacons backend answers a write the beacon's state refuses with
 /// FAILED_PRECONDITION, `ErrorReason` UNSPECIFIED and `metadata["reason"]`

@@ -4,7 +4,7 @@ import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/posts_fixtures.dart';
+import '../../support/fixtures/posts_fixtures.dart';
 
 void main() {
   test('migrates a v2 database to v3, keeping data and adding the timeline '

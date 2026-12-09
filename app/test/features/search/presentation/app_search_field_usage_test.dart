@@ -3,9 +3,9 @@ import 'package:dzeroth/features/search/presentation/widgets/app_search_field.da
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_search_repository.dart';
-import '../../../support/recording_usage_analytics.dart';
-import '../../../support/search_field_rig.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/fakes/recording_usage_analytics.dart';
+import '../../../support/rigs/search_field_rig.dart';
 
 /// A submitted search reports its kind only, never the text.
 void main() {

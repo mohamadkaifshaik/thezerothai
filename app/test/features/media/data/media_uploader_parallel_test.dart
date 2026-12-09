@@ -9,7 +9,7 @@ import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// Quick uploads: the pictures of one post go up at the same time (each
 /// full file before its thumbnail), and a large file reports its progress

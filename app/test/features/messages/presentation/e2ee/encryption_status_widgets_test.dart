@@ -7,8 +7,8 @@ import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/theme_harness.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 EncryptionStatus st(
   EncryptionStatusKind kind, {

@@ -7,7 +7,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart'
     show AuthorSnapshot;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
 
 final _at = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 

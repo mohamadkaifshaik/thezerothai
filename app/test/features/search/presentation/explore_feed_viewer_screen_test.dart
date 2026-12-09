@@ -35,9 +35,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/explore_feed_fixtures.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 class _MockEngagementRepository extends Mock implements EngagementRepository {}
 

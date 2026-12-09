@@ -7,7 +7,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 void main() {
   late AppDatabase db;

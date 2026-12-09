@@ -9,9 +9,9 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/fake_transport.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/fakes/fake_transport.dart';
 
 // The repository -> pipeline link as bootstrap wires it
 // (`repo.onServerConversationRow = pipeline.noteServerRow`), end to end: a REAL

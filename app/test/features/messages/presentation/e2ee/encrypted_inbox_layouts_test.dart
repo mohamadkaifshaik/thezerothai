@@ -12,11 +12,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_inbox_rig.dart';
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/messaging_flow_rig.dart';
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/rigs/encrypted_inbox_rig.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 /// The inbox with the status banner and encrypted rows at the three looks
 /// (phone, tablet, desktop), at text scale 2.0 and once right-to-left. A

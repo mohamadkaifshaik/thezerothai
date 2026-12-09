@@ -18,7 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/tablet_modal_harness.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
 
 /// Every bottom sheet of tablet plan section 4.2: a menu (repost, audience,
 /// reply audience) or a dialog (report, add to lists, join note, appearance,

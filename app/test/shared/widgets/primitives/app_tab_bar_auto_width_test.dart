@@ -2,7 +2,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 // The one alignment rule of the tab bars under the main headers (Home,
 // Explore, Notifications): spread evenly with 4 or fewer tabs, scrollable and

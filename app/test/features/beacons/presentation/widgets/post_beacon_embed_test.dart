@@ -20,12 +20,12 @@ import 'package:go_router/go_router.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
-import '../../../../support/beacons_fixtures.dart';
-import '../../../../support/beacons_rig.dart';
-import '../../../../support/contrast.dart';
-import '../../../../support/fake_beacons_server.dart';
-import '../../../../support/geometry.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../support/rigs/beacons_rig.dart';
+import '../../../../support/helpers/contrast.dart';
+import '../../../../support/fakes/fake_beacons_server.dart';
+import '../../../../support/helpers/geometry.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 /// F5 plan embeds in posts (`post_beacon_embed`): the plan card inside a post
 /// in every list and on the opened post (all of them draw [PostCard]), per

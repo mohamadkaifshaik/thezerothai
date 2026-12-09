@@ -10,8 +10,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/device_keys_rig.dart';
-import '../../support/fake_key_server.dart';
+import '../../support/rigs/device_keys_rig.dart';
+import '../../support/fakes/fake_key_server.dart';
 
 // Plan 5a Task 12 (R17, R12) with lane D PR 2: the removal reasons, a
 // device removed elsewhere (the server's DEVICE_REMOVED answer: brief

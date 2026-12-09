@@ -12,8 +12,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart' show serverError;
-import '../../../support/suggestions_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart' show serverError;
+import '../../../support/fixtures/suggestions_fixtures.dart';
 
 List<String> _ids(List<graph.UserListItem> items) => [
   for (final item in items) item.user.userId,

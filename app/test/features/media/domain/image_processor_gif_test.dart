@@ -4,7 +4,7 @@ import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// The on-device GIF checks and thumbnail.
 void main() {

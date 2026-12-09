@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// Security L-4: the byte-level GIF stripper, against the same
 /// fixture the Go pre-scan runs (`testdata/gif_strip.json`). No re-encode:

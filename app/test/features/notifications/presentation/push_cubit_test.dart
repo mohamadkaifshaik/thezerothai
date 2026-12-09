@@ -8,7 +8,7 @@ import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}

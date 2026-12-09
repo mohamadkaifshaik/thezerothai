@@ -6,8 +6,8 @@ import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_location_repository.dart';
-import '../../../support/settings_tablet_rig.dart';
+import '../../../support/fakes/fake_location_repository.dart';
+import '../../../support/rigs/settings_tablet_rig.dart';
 
 /// The same page, rows and actions on phone, tablet (band A and B) and
 /// desktop, in light and dark.

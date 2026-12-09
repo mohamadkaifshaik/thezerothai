@@ -12,8 +12,8 @@ import 'package:dzeroth/gen/dzeroth/search/v1/search.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/search/v1/search.pbenum.dart' as pbe;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/messaging_fixtures.dart' show withDetail;
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/messaging_fixtures.dart' show withDetail;
 
 pb.ExploreFeedItem _wire(String id, pbe.ExploreFeedSource source) =>
     pb.ExploreFeedItem(

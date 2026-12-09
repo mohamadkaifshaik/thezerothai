@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 final _now = DateTime.now().toUtc();
 const _offering = SubscriptionOffering(

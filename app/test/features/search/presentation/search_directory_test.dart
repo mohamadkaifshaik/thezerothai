@@ -14,8 +14,8 @@ import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_directory_rig.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_directory_rig.dart';
 
 Finder _tabLabel(String label) =>
     find.descendant(of: find.byType(AppTabBar), matching: find.text(label));

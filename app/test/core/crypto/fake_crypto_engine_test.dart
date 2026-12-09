@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:dzeroth/core/crypto/crypto_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_crypto_engine.dart';
+import '../../support/fakes/fake_crypto_engine.dart';
 
 Uint8List _bytes(int fill, int length) =>
     Uint8List.fromList(List.filled(length, fill));

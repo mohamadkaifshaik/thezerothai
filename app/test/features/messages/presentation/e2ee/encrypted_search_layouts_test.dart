@@ -3,8 +3,8 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_search_pa
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/encrypted_search_rig.dart';
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/rigs/encrypted_search_rig.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 // The panel's three looks stay as they are with encrypted hits drawn beside
 // the cache's: one group per conversation, at every width and text size.

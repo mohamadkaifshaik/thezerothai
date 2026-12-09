@@ -16,11 +16,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/geometry.dart';
-import '../../../support/poll_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/poll_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The post card restyle (R1): the `.post` geometry of the approved designs
 /// (42 dp avatar, a 12 dp gap, 20 dp gutters on phones and 16 dp from 600 up),

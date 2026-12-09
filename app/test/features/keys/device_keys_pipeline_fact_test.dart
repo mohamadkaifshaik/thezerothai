@@ -3,7 +3,7 @@ import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/device_keys_rig.dart';
+import '../../support/rigs/device_keys_rig.dart';
 
 // Plan 5a Task 12, fix wave 3 (security audit M3): the pipeline's
 // removed-elsewhere fact fails CLOSED. It is three-state: unknown until the

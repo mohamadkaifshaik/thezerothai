@@ -20,7 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/failing_image_cache.dart';
+import '../../../support/fakes/failing_image_cache.dart';
 
 // Article image blocks: the reader (matched, unmatched, flag off), the editor
 // (Insert gated on article_images) and the flag-off round trip that must not

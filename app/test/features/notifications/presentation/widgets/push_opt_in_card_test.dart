@@ -17,8 +17,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_push_messaging.dart';
-import '../../../../support/fake_push_opt_in_store.dart';
+import '../../../../support/fakes/fake_push_messaging.dart';
+import '../../../../support/fakes/fake_push_opt_in_store.dart';
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}

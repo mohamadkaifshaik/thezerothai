@@ -4,10 +4,10 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/beacons_fixtures.dart';
-import '../../../../support/geometry.dart';
-import '../../../../support/theme_harness.dart';
-import '../../../../support/verified_ticks.dart';
+import '../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../support/helpers/geometry.dart';
+import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/verified_ticks.dart';
 
 const _long =
     'A very long organiser name that would fill the whole row and much more';

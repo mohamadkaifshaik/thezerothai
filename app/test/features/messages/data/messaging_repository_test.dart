@@ -18,8 +18,8 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 const _svc = '/dzeroth.messaging.v1.MessagingService';
 const _listConvs = '$_svc/ListConversations';

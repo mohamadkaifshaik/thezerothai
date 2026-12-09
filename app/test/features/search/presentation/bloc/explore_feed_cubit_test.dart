@@ -11,7 +11,7 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../../support/fake_explore_feed_repository.dart';
+import '../../../../support/fakes/fake_explore_feed_repository.dart';
 
 pb.PostView _photo(String id, [int seconds = 1]) => pb.PostView(
   post: pb.Post(

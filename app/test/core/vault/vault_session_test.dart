@@ -9,7 +9,7 @@ import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_vault_world.dart';
+import '../../support/fakes/fake_vault_world.dart';
 
 const _a = 'user-a';
 const _b = 'user-b';

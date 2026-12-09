@@ -10,8 +10,8 @@ import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/device_keys_rig.dart';
-import '../../support/fake_key_server.dart';
+import '../../support/rigs/device_keys_rig.dart';
+import '../../support/fakes/fake_key_server.dart';
 
 // The pending upload record and the daily batch cap of DeviceKeysService
 // (split from device_keys_service_test.dart for size).

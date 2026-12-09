@@ -22,7 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
+import '../../../support/helpers/app_fonts.dart';
 
 // The article editor from the dzeroth-mobile, tablet and desktop mocks: one
 // set of actions at every width. The phone's header carries the word count

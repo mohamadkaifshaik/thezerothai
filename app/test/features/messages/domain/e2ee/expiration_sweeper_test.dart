@@ -9,7 +9,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/mls_envelope.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_vault_cipher.dart';
+import '../../../../support/fakes/fake_vault_cipher.dart';
 
 void main() {
   final reportKey = List<int>.filled(32, 0x22);

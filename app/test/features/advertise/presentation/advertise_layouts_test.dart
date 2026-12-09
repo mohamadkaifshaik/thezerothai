@@ -11,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/shells_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/shells_harness.dart';
 
 const _screenshots = bool.fromEnvironment('ADVERTISE_SCREENSHOTS');
 

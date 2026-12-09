@@ -7,8 +7,8 @@ import 'package:dzeroth/features/location/presentation/location_rationale_screen
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_location_repository.dart';
-import '../../../support/settings_tablet_rig.dart';
+import '../../../support/fakes/fake_location_repository.dart';
+import '../../../support/rigs/settings_tablet_rig.dart';
 
 const _phone = 390.0;
 

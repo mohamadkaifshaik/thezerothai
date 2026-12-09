@@ -25,11 +25,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/messaging_fixtures.dart';
-import '../../../../support/messaging_flow_rig.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 const _mls = ConversationEncryption.CONVERSATION_ENCRYPTION_MLS;
 const _none = ConversationEncryption.CONVERSATION_ENCRYPTION_NONE;

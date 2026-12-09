@@ -16,7 +16,7 @@ import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_vault_world.dart';
+import '../support/fakes/fake_vault_world.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

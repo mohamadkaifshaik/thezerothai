@@ -8,7 +8,7 @@ import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dar
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_posts_server.dart';
+import '../../../../support/fakes/fake_posts_server.dart';
 
 /// What the composer does with the send key stored on the draft row,
 /// beyond the duplicate matrix (`composer_drafts_dup_publish_test.dart`): the

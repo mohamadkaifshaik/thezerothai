@@ -4,8 +4,8 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/beacons_fixtures.dart';
-import '../../../../support/theme_harness.dart';
+import '../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 /// The tick after a participant's name (R12 rows: the plan's people, the
 /// organiser's requests and the phone roster): person for

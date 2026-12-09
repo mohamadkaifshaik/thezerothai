@@ -15,10 +15,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/thread_test_support.dart';
-import '../../../../support/messaging_flow_rig.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
 
 final _sam = common.AuthorSnapshot(
   userId: 'u-sam',

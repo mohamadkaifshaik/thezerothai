@@ -8,8 +8,8 @@ import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 void main() {
   group('AppListRow', () {

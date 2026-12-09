@@ -12,10 +12,10 @@ import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/dz_finders.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 pb.PostView _view({bool media = false, String text = 'hello there'}) =>
     pb.PostView(

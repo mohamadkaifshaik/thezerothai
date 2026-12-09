@@ -12,7 +12,7 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/session_tokens.dart';
+import '../../support/helpers/session_tokens.dart';
 
 const _a = 'uid-a';
 const _b = 'uid-b';

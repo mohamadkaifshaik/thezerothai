@@ -30,7 +30,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/notifications/data/push_opt_in_store.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 
-import '../../../support/fake_drafts_repository.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
 
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -45,7 +45,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../core/telemetry/fake_telemetry.dart';
-import '../../../support/fake_push_opt_in_store.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
 
 class _MockAccounts extends Mock implements AccountRepository {}
 

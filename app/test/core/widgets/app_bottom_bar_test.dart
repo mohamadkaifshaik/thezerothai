@@ -3,14 +3,14 @@ import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/app_nav_destination.dart';
 import 'package:dzeroth/shared/widgets/primitives/app_badge.dart';
 
-import '../../support/ui_tooltip_finder.dart';
+import '../../support/helpers/ui_tooltip_finder.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/contrast.dart';
-import '../../support/geometry.dart';
-import '../../support/theme_harness.dart';
+import '../../support/helpers/contrast.dart';
+import '../../support/helpers/geometry.dart';
+import '../../support/rigs/theme_harness.dart';
 
 const _home = AppNavDestination(
   icon: Icons.home_outlined,

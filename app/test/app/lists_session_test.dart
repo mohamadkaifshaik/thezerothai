@@ -24,8 +24,8 @@ import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_transport.dart';
-import '../support/posts_fixtures.dart';
+import '../support/fakes/fake_transport.dart';
+import '../support/fixtures/posts_fixtures.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

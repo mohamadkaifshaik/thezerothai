@@ -11,8 +11,8 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/contrast.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/contrast.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 const _triggerKey = Key('trigger');
 const _longBody =
