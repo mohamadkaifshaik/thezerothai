@@ -44,15 +44,16 @@ func TestW335b_RequestEraser_PageBoundaries(t *testing.T) {
 		out, in, ghosts int
 		calls           int
 	}{
-		// 500 outgoing: one full page (500 deletes), the empty re-query moves on, the empty incoming query ends.
-		{"exactly 500 outgoing", 500, 0, 0, 3},
+		// 500 outgoing: one full page (500 deletes), the empty re-query moves on, the empty incoming query moves on to the two
+		// (empty) follow-churn phases, which end the step.
+		{"exactly 500 outgoing", 500, 0, 0, 5},
 		// 250 incoming, all live: the batch is 250 deletes + 250 updates = exactly Firestore's 500; a full page needs the
-		// extra empty query: calls = outgoing-empty, incoming-full, incoming-empty.
-		{"exactly 250 incoming", 0, 250, 0, 3},
+		// extra empty query: calls = outgoing-empty, incoming-full, incoming-empty, churn-outgoing, churn-incoming.
+		{"exactly 250 incoming", 0, 250, 0, 5},
 		// 250 incoming of which one requester has no graph doc: the first batch fails on the missing update, the fallback
 		// reads the 250 requester graphs and commits again with the ghost's update left out.
-		{"250 incoming with one ghost inside the page", 0, 249, 1, 3},
-		{"250 incoming, every requester gone", 0, 0, 250, 3},
+		{"250 incoming with one ghost inside the page", 0, 249, 1, 5},
+		{"250 incoming, every requester gone", 0, 0, 250, 5},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

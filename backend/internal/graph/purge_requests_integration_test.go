@@ -85,12 +85,12 @@ func TestRequestEraser_Integration(t *testing.T) {
 		out, in, ghosts int
 		wantCalls       int
 	}{
-		// Minimum: 1 empty query per side, nothing to write.
-		{"nothing", 0, 0, 0, 2},
-		{"one each way", 1, 1, 0, 2},
+		// Minimum: 1 empty query per side of the requests and 1 per side of the follow-churn counters, nothing to write.
+		{"nothing", 0, 0, 0, 4},
+		{"one each way", 1, 1, 0, 4},
 		// 501 outgoing = pages of 500 + 1, then 3 incoming (2 live, 1 ghost): the ghost fails the first batch and the
-		// requester-graph fallback finishes it; the short incoming page ends the step.
-		{"501 outgoing, 2 incoming and a ghost", 501, 2, 1, 3},
+		// requester-graph fallback finishes it; the short incoming page moves on to the two churn phases, which end the step.
+		{"501 outgoing, 2 incoming and a ghost", 501, 2, 1, 5},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,10 +138,10 @@ func TestRequestEraser_Integration(t *testing.T) {
 				t.Errorf("unrelated request count = %d, want 1", n)
 			}
 
-			// A replay (redelivery after completion) finds nothing to do: the minimum of one empty query per side, and the
-			// unrelated request is still untouched.
-			if replay := runRequestPurge(t, e, "uid-u"); replay != 2 {
-				t.Errorf("replay calls = %d, want 2", replay)
+			// A replay (redelivery after completion) finds nothing to do: the minimum of one empty query per side (requests
+			// and churn counters), and the unrelated request is still untouched.
+			if replay := runRequestPurge(t, e, "uid-u"); replay != 4 {
+				t.Errorf("replay calls = %d, want 4", replay)
 			}
 			if n := countRequests(t, w.client, "followerId", "uid-other"); n != 1 {
 				t.Errorf("unrelated request count after the replay = %d, want 1", n)

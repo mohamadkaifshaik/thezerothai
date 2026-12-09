@@ -49,6 +49,15 @@ void main() {
       expect(msg, isNot(contains('limit for this action')));
     });
 
+    test('too much follow and unfollow of one account has its own words', () {
+      final msg = relationshipErrorMessage(
+        const LimitReachedException('x', quota: 'follow_churn'),
+      );
+      expect(msg, contains('followed and unfollowed'));
+      expect(msg, contains('tomorrow'));
+      expect(msg, isNot(contains('limit for this action')));
+    });
+
     test('other limits keep the generic words', () {
       expect(
         relationshipErrorMessage(

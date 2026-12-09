@@ -15,6 +15,10 @@
 // re-queries. Deletes carry no Exists precondition (deleting a missing doc succeeds), so the only failed-batch cause
 // is a missing counterpart graph doc.
 //
+// The same step also deletes the account's follow-churn counters (followChurn, follow_churn.go), two more phases after
+// the requests: the docs where the account is the follower, then those where it is the followee. They are
+// self-resuming like the request phases and need no counterpart write.
+//
 // Per account deletion it queries each side once. Outgoing requests are deleted; incoming ones are deleted and the
 // requester's counterpart is updated, with an extra read only on the fallback after a missing counterpart.
 package graph
@@ -37,6 +41,9 @@ const followRequestsCollection = "followRequests"
 const (
 	requestPhaseOutgoing = 1 // followRequests where followerId == uid
 	requestPhaseIncoming = 2 // followRequests where followeeId == uid
+	// The follow-churn counters (follow_churn.go), after the requests.
+	requestPhaseChurnOutgoing = 3 // followChurn where followerId == uid
+	requestPhaseChurnIncoming = 4 // followChurn where followeeId == uid
 )
 
 // Page sizes keep every batch within Firestore's 500 operations: 1 op per outgoing doc, 2 per incoming doc.
@@ -90,16 +97,33 @@ func (e *RequestEraser) PurgeUser(ctx context.Context, uid string, cp RequestChe
 			return RequestCheckpoint{}, false, err
 		}
 		if len(docs) == 0 {
-			return RequestCheckpoint{}, true, nil
+			return RequestCheckpoint{Phase: requestPhaseChurnOutgoing}, false, nil
 		}
 		if err := e.r.deleteRequests(ctx, uid, docs, false); err != nil {
 			return RequestCheckpoint{}, false, err
 		}
 		slog.Info("graph_purge_follow_requests", "uid_hash", logger.HashUID(uid), "phase", "incoming", "requests", len(docs))
 		if len(docs) < requestIncomingPage {
-			return RequestCheckpoint{}, true, nil
+			return RequestCheckpoint{Phase: requestPhaseChurnOutgoing}, false, nil
 		}
 		return RequestCheckpoint{Phase: requestPhaseIncoming}, false, nil
+	case requestPhaseChurnOutgoing, requestPhaseChurnIncoming:
+		outgoing := cp.Phase == requestPhaseChurnOutgoing
+		n, err := e.r.purgeChurnPage(ctx, uid, outgoing)
+		if err != nil {
+			return RequestCheckpoint{}, false, err
+		}
+		if n > 0 {
+			slog.Info("graph_purge_follow_requests", "uid_hash", logger.HashUID(uid), "phase", churnPhaseName(outgoing), "churn", n)
+		}
+		switch {
+		case n >= followChurnPurgePage: // a full page: more may remain, run the same phase again
+			return RequestCheckpoint{Phase: cp.Phase}, false, nil
+		case outgoing:
+			return RequestCheckpoint{Phase: requestPhaseChurnIncoming}, false, nil
+		default:
+			return RequestCheckpoint{}, true, nil
+		}
 	default:
 		return RequestCheckpoint{}, false, fmt.Errorf("graph: purge follow requests %s: unknown checkpoint phase %d", logger.HashUID(uid), cp.Phase)
 	}

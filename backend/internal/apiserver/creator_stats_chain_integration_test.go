@@ -140,7 +140,9 @@ func TestCreatorStatsChain_WritersExportErase(t *testing.T) {
 	}
 
 	// Undo paths subtract on the day of the undo: unlike, undo repost, quote delete, reply delete (-4, engagements 1),
-	// unfollow (lost 1). Then c follows (gained 2) and a blocks c, which removes c's follow (lost 2).
+	// unfollow. b's follow was today, so the unfollow takes back its gain (gained 0, lost 0: a same-day follow and unfollow
+	// net to nothing, follow_churn.go). Then c follows (gained 1) and a blocks c, which removes c's same-day follow (gained 0).
+	// A follow from an earlier day would be a real loss; graph's follow_churn_integration_test covers that.
 	_, err = eng.UnlikePost(ctx, authed(b.token, &engagementv1.UnlikePostRequest{IdempotencyKey: contractKey("cs-unlike"), PostId: pid}))
 	must("b unlikes", err)
 	_, err = eng.UndoRepost(ctx, authed(b.token, &engagementv1.UndoRepostRequest{IdempotencyKey: contractKey("cs-unrepost"), PostId: pid}))
@@ -160,7 +162,7 @@ func TestCreatorStatsChain_WritersExportErase(t *testing.T) {
 			t.Fatalf("an actor got stats: %+v", got)
 		}
 	}
-	want := statsSum{impressions: 1, engagements: 1, gained: 2, lost: 2}
+	want := statsSum{impressions: 1, engagements: 1, gained: 0, lost: 0}
 	got := readStatsSum(t, e.fs, a.uid)
 	got.docs = 0
 	if got != want {

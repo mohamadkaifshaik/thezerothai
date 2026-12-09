@@ -50,7 +50,7 @@ type Repo interface {
 	// Follow runs the whole Follow transaction (the target's users doc is read inside it, so the
 	// repo decides edge versus request; the returned FollowState says which).
 	Follow(ctx context.Context, callerUID, targetUID string, now time.Time) (Relationship, MutationOutcome, error)
-	// Unfollow is a blind batch: changed=false, nil error means "wasn't following" (nothing is written).
+	// Unfollow reads the edge, then runs one batch (follow_churn.go): changed=false, nil error means "wasn't following" (nothing is written).
 	Unfollow(ctx context.Context, callerUID, targetUID string, now time.Time) (changed bool, err error)
 	// WithdrawRequest is Unfollow's second blind batch, run only when Unfollow found no edge: it deletes the
 	// caller's pending follow request to targetUID and the `requested` entry. changed=false means nothing to withdraw (nothing is written).
