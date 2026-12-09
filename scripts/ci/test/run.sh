@@ -311,7 +311,9 @@ printf '%s\n' \
 	"$T --- PASS: TestAlpha (0.50s)" \
 	"$(printf '%s ok  \tgithub.com/x/backend/internal/p2\t1.000s' "$T")" >"$rt/v2.log"
 printf '%s\n' "$(printf '%s ok  \tgithub.com/x/backend/internal/p3\t3.000s' "$T")" >"$rt/plain.log"
-refresh_names() { SHARD_TIMINGS_DIR=$rt/out bash "$ci/refresh-timings.sh" go-names "$@" >/dev/null && cat "$rt/out/go-names.tsv"; }
+# REFRESH_OUT_DIR is where the file goes; SHARD_TIMINGS_DIR (what shard.sh reads, "none" for an untimed split) must not move it,
+# so it points at a directory that does not exist here.
+refresh_names() { SHARD_TIMINGS_DIR=$rt/never-created REFRESH_OUT_DIR=$rt/out bash "$ci/refresh-timings.sh" go-names "$@" >/dev/null && cat "$rt/out/go-names.tsv"; }
 expect_out refresh-verbose-names "$(printf '2000\tTestAlpha\n40\tTestBeta\n2000\tTestDelta\n10\tTestGamma')" refresh_names "$rt/v1.log" "$rt/v2.log"
 expect refresh-verbose-mixed 2 refresh_names "$rt/v1.log" "$rt/plain.log"
 grep -q "mix" "$tmp/err" || { echo "FAIL refresh-verbose-mixed: stderr lacks 'mix'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }

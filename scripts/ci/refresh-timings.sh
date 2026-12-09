@@ -24,11 +24,11 @@
 #     its own `--- PASS: <name> (<s>s)` line (FAIL and SKIP lines too; subtests, which are indented, are not counted),
 #     summed over the packages that print it, and the rule above is not used. All logs must be one kind or the other.
 #   go-packages: the package's `ok` seconds plus 1.5 s for compiling and linking its race test binary.
-# Needs bash, awk, grep, sed. BACKEND_DIR (default backend) names the Go module for go-names. SHARD_TIMINGS_DIR (default
-# scripts/ci/timings) is where the file is written, as shard.sh reads it from.
+# Needs bash, awk, grep, sed. BACKEND_DIR (default backend) names the Go module for go-names. REFRESH_OUT_DIR (default
+# scripts/ci/timings) is where the file is written; SHARD_TIMINGS_DIR is only read, by the shard.sh calls of plain go-names.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-out=${SHARD_TIMINGS_DIR:-$root/scripts/ci/timings}
+out=${REFRESH_OUT_DIR:-$root/scripts/ci/timings}
 usage="usage: refresh-timings.sh flutter|go-names|go-packages <job log>..."
 mode=${1:-}
 [ "$#" -ge 2 ] || { echo "$usage" >&2; exit 2; }
