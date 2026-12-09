@@ -22,8 +22,9 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
-// chunkConcurrency bounds in-flight chunk queries (decision 2).
-const chunkConcurrency = 4
+// chunkConcurrency bounds one request's in-flight chunk queries (decision 2). The instance-wide budget is
+// Deps.MaxChunkReads; 16 keeps a 5,000-following cold open near 11 round trips instead of 42.
+const chunkConcurrency = 16
 
 // userFirstPageMax is the largest page the Posts-tab author-recent entry serves.
 const userFirstPageMax = posts.MaxRecent
@@ -33,6 +34,7 @@ const (
 	fieldOp        = "timeline_op"
 	fieldMode      = "timeline_mode"
 	fieldChunks    = "timeline_chunks"
+	fieldRefills   = "timeline_refills"
 	fieldFromCache = "authors_from_cache"
 	fieldCacheHit  = "timeline_cache_hit"
 	fieldReturned  = "items_returned"
@@ -115,6 +117,7 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
 	logger.SetRequestField(ctx, fieldClamped, it.clamped)
 	logger.SetRequestField(ctx, fieldChunks, res.chunks)
+	logger.SetRequestField(ctx, fieldRefills, res.refills)
 	logger.SetRequestField(ctx, fieldFromCache, res.fromHit)
 	logger.SetRequestField(ctx, fieldReturned, len(items))
 	logger.SetRequestField(ctx, fieldFiltered, page.Filtered+len(page.Items)-len(items))
@@ -127,10 +130,12 @@ type homeSourcesResult struct {
 	entries []time.Time
 	fromHit int
 	chunks  int
+	refills int
 }
 
 // homeSources reads what the window needs: covered authors from author-recent, the rest in chunks of
-// 30 with at most chunkConcurrency queries in flight.
+// 30 with at most chunkConcurrency queries in flight, then up to maxRefillRounds refills of the chunks that would
+// otherwise cut the page short (markRefills).
 func (s *Server) homeSources(ctx context.Context, authors []string, tok request, limit int, start time.Time) (homeSourcesResult, error) {
 	var out homeSourcesResult
 	after, before := tok.after(), tok.Upper
@@ -161,35 +166,121 @@ func (s *Server) homeSources(ctx context.Context, authors []string, tok request,
 	k := (2*limit + len(chunks) - 1) / len(chunks)
 	k = min(max(k, 1), posts.MaxLimit)
 
-	results := make([][]*posts.Post, len(chunks))
+	w := tok.window()
+	cs := make([]chunkState, len(chunks))
+	for i, c := range chunks {
+		cs[i] = chunkState{authors: c, need: true, k: k}
+	}
+	if err := s.readChunks(ctx, cs, w); err != nil {
+		return out, err
+	}
+	// Refill: a chunk whose last item is newer than the page's cut may hide posts that belong on the page. At a
+	// large following count k is 1 or 2, so without this the exact-prefix bound cuts the page to a post or two.
+	for round := 0; round < maxRefillRounds; round++ {
+		n := markRefills(cs, out.sources, limit)
+		if n == 0 {
+			break
+		}
+		rk := min(max((2*limit+n-1)/n, minRefillK), posts.MaxLimit)
+		for i := range cs {
+			cs[i].k = rk
+		}
+		out.refills += n
+		if err := s.readChunks(ctx, cs, w); err != nil {
+			return out, err
+		}
+	}
+	for i := range cs {
+		out.sources = append(out.sources, Source{Posts: cs[i].posts, Filled: cs[i].filled})
+		if tok.mode() == modeCold && !cs[i].filled {
+			s.storeChunk(cs[i].authors, cs[i].posts, start)
+		}
+	}
+	return out, nil
+}
+
+// maxRefillRounds bounds the refill reads of one request (each round is one parallel query round trip).
+const maxRefillRounds = 3
+
+// minRefillK is the smallest Limit of a refill query: a refilled chunk is one of the few that hold the newest posts.
+const minRefillK = 5
+
+// chunkState is one chunk's results so far: the newest-first prefix of its authors' posts inside the window.
+type chunkState struct {
+	authors []string
+	posts   []*posts.Post
+	// filled is true when the last query returned its full Limit, so more posts may exist below the last one.
+	filled bool
+	// need marks the chunk for the next read; k is that read's Limit.
+	need bool
+	k    int
+}
+
+// readChunks runs one query per chunk with need set, at most chunkConcurrency in flight and inside the instance's
+// chunk-read budget. A chunk read before resumes strictly below its last post, so its posts stay one exact prefix.
+func (s *Server) readChunks(ctx context.Context, cs []chunkState, w posts.Window) error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(chunkConcurrency)
-	w := tok.window()
-	for i, c := range chunks {
+	for i := range cs {
+		c := &cs[i]
+		if !c.need {
+			continue
+		}
+		c.need = false
+		cw := w
+		if len(c.posts) > 0 {
+			last := PositionOf(c.posts[len(c.posts)-1])
+			cw.Before = &last
+		}
 		g.Go(mw.RecoverGo(ctx, slog.Default(), chunkWorkerOp, func() error {
 			if err := s.chunkReads.Acquire(gctx, 1); err != nil {
 				return err
 			}
 			defer s.chunkReads.Release(1)
-			ps, err := s.deps.Posts.ByAuthors(gctx, c, w, k)
+			ps, err := s.deps.Posts.ByAuthors(gctx, c.authors, cw, c.k)
 			if err != nil {
-				return logger.RedactErr(fmt.Errorf("timeline: chunk query: %w", err), c...)
+				return logger.RedactErr(fmt.Errorf("timeline: chunk query: %w", err), c.authors...)
 			}
-			results[i] = ps
+			c.filled = len(ps) >= c.k
+			c.posts = append(c.posts[:len(c.posts):len(c.posts)], ps...)
 			return nil
 		}))
 	}
-	if err := g.Wait(); err != nil {
-		return out, err
-	}
-	for i, ps := range results {
-		filled := len(ps) >= k
-		out.sources = append(out.sources, Source{Posts: ps, Filled: filled})
-		if tok.mode() == modeCold && !filled {
-			s.storeChunk(chunks[i], ps, start)
+	return g.Wait()
+}
+
+// markRefills sets need on every filled chunk whose last post is newer than the cut: the limit-th newest post known
+// so far (chunks and the author-recent pseudo source together), or every filled chunk when fewer than limit are known.
+// Only such a chunk can hold an unseen post above the cut, so at most limit chunks are refilled. It returns how many.
+func markRefills(cs []chunkState, extra []Source, limit int) int {
+	var all []posts.Position
+	for _, src := range extra {
+		for _, p := range src.Posts {
+			all = append(all, PositionOf(p))
 		}
 	}
-	return out, nil
+	for i := range cs {
+		for _, p := range cs[i].posts {
+			all = append(all, PositionOf(p))
+		}
+	}
+	var cut *posts.Position
+	if len(all) >= limit {
+		sort.Slice(all, func(i, j int) bool { return Compare(all[i], all[j]) < 0 })
+		cut = &all[limit-1]
+	}
+	n := 0
+	for i := range cs {
+		c := &cs[i]
+		if !c.filled || len(c.posts) == 0 {
+			continue
+		}
+		if cut == nil || Compare(PositionOf(c.posts[len(c.posts)-1]), *cut) < 0 {
+			c.need = true
+			n++
+		}
+	}
+	return n
 }
 
 // storeChunk gives every author of a cold-open chunk that did not fill k an author-recent entry: the chunk
