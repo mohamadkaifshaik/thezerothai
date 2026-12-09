@@ -1,6 +1,6 @@
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../messaging_error_messages.dart';
 import '../messaging_update_copy.dart';
 import '../widgets/outgoing_bubble.dart';

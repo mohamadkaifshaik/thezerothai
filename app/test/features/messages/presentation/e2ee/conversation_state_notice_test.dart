@@ -1,4 +1,4 @@
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/conversation_state_notice.dart';
 import 'package:flutter_test/flutter_test.dart';

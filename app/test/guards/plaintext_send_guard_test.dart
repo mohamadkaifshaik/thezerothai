@@ -32,7 +32,7 @@ const _composer =
     'lib/features/messages/presentation/bloc/message_composer_cubit.dart';
 const _share = 'lib/features/messages/presentation/bloc/share_post_cubit.dart';
 const _bootstrap = 'lib/app/bootstrap.dart';
-const _impl = 'lib/features/messages/domain/e2ee/encrypted_messaging_impl.dart';
+const _impl = 'lib/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 
 /// Every `sendMessage` name in code, by file. Pinned: change it only with a
 /// reviewed reason, and keep each new plaintext call behind the check.

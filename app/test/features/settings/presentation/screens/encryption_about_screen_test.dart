@@ -3,7 +3,7 @@ import 'package:dzeroth/core/feature_flags/device_sign_out_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/claim_headline.dart';

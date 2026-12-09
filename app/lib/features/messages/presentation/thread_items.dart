@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../shared/format/scheduled_time.dart';
-import '../domain/e2ee/encrypted_messaging.dart';
+import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 
 /// One row of the conversation list, in list order: index 0 is the NEWEST row
 /// (the list is reversed, so index 0 draws at the bottom).

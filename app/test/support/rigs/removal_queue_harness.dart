@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/conversation_crypto.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/removal_queue_runner.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/sync_budget.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_crypto.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/membership/removal_queue_runner.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';

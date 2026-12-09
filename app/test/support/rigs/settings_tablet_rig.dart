@@ -21,8 +21,8 @@ import 'package:dzeroth/features/location/presentation/location_rationale_screen
 import 'package:dzeroth/features/location/presentation/location_settings_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_settings_screen.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/settings/presentation/encryption_settings_screen.dart';

@@ -10,8 +10,8 @@ import 'package:dzeroth/core/vault/vault_status.dart'
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/user_list_row.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/share_post_target.dart';
 import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart'
     show kRecipientFieldKey, kRecipientHandleRowKey;

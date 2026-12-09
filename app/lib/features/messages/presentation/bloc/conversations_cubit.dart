@@ -8,7 +8,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 
 /// Automatic refreshes on app resume happen at most this often (60 s).
 /// Opening the screen and a pull-to-refresh always refresh.

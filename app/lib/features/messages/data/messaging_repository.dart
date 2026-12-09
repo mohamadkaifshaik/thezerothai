@@ -13,7 +13,7 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../posts/domain/posts_feature_flag.dart' show kFeaturePosts;
 import '../domain/conversation_id.dart';
-import '../domain/e2ee/e2ee_types.dart' show E2eePipelineError;
+import '../domain/e2ee/pipeline/e2ee_types.dart' show E2eePipelineError;
 import '../domain/messaging_feature_flag.dart';
 import '../domain/messaging_feature_gate.dart';
 import '../domain/thread_poller.dart';

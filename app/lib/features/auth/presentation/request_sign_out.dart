@@ -6,7 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart';
 import '../../../core/widgets/tablet_modal.dart';
 import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../messages/domain/e2ee/encryption_device.dart';
+import '../../messages/domain/e2ee/device/encryption_device.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../posts/data/drafts_repository.dart';
 import '../../posts/presentation/widgets/draft_dialogs.dart';

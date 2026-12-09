@@ -1,4 +1,4 @@
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status_banner.dart';

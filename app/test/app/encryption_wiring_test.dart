@@ -27,11 +27,11 @@ import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/thread_poller.dart'
     show PollResult;
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_access.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_access.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/conversations_session.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_access_builder.dart';

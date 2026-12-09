@@ -3,8 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/vault/vault_status.dart';
-import '../../domain/e2ee/encryption_access.dart';
-import '../../domain/e2ee/encryption_device.dart';
+import '../../domain/e2ee/device/encryption_access.dart';
+import '../../domain/e2ee/device/encryption_device.dart';
 import '../../domain/messaging_feature_flag.dart';
 
 /// Rebuilds on the flag set (OnboardingBloc) and on EncryptionDevice.vaultStatus. No EncryptionDevice in the

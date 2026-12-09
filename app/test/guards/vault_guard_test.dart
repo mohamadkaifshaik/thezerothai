@@ -156,7 +156,7 @@ const Map<String, Map<String, String>> _allowedToStrings = {
   },
   // The message pipeline (plan 5a Task 15): every toString under
   // lib/features/messages/domain/e2ee/ is pinned here.
-  'lib/features/messages/domain/e2ee/e2ee_types.dart': {
+  'lib/features/messages/domain/e2ee/pipeline/e2ee_types.dart': {
     // Enum names, booleans and counts only (resetAllowedAt as a boolean).
     'ConversationCryptoState':
         r"=> 'ConversationCryptoState(phase: ${phase.name}, ' "
@@ -174,12 +174,12 @@ const Map<String, Map<String, String>> _allowedToStrings = {
   },
   // Not in the plan's list; added by #1074 (receive walks): the outcome's
   // kind name only, never its time or anything received.
-  'lib/features/messages/domain/e2ee/message_receiver_types.dart': {
+  'lib/features/messages/domain/e2ee/receiver/message_receiver_types.dart': {
     'ReceiveOutcome': "=> 'ReceiveOutcome(\${kind.name})';",
   },
   // Not in the plan's list; added by #1060 (the pipeline's seam): a fixed
   // name, the exception carries nothing.
-  'lib/features/messages/domain/e2ee/sync_budget.dart': {
+  'lib/features/messages/domain/e2ee/sync/sync_budget.dart': {
     'BudgetPaused': "=> 'BudgetPaused';",
   },
 };
@@ -300,7 +300,7 @@ const Set<String> _noToStringTypes = {
 /// (read from the file, so a new one is covered) and every subclass of
 /// `ThreadEntry` anywhere define no toString.
 const String _portFile =
-    'lib/features/messages/domain/e2ee/encrypted_messaging.dart';
+    'lib/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 
 /// The port types the plan names; checked to still be declared there.
 const Set<String> _namedPortTypes = {
@@ -916,7 +916,7 @@ void main() {
         'lib/features/keys/domain/device_keys_service.dart',
         'lib/core/crypto/guarded_crypto_engine.dart',
         'lib/core/crypto/mls_pair.dart',
-        'lib/features/messages/domain/e2ee/message_content_codec.dart',
+        'lib/features/messages/domain/e2ee/sender/message_content_codec.dart',
         'lib/features/messages/presentation/e2ee/encryption_status_card.dart',
         'lib/features/messages/domain/message_search.dart',
         'lib/features/messages/presentation/bloc/message_search_cubit.dart',
@@ -1088,7 +1088,7 @@ void main() {
       'self-test: a toString planted in a new pipeline file, or a '
       'changed E2eePipelineError / ConversationCryptoState body, is seen',
       () {
-        const types = 'lib/features/messages/domain/e2ee/e2ee_types.dart';
+        const types = 'lib/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
         // A new file in the directory (13b's port implementation, say) lands
         // in the scan, because the scan is by directory, and changes what it
         // finds; one outside the scanned layers does not.
@@ -1312,7 +1312,7 @@ void main() {
           'flag off and no vault on this device: nothing is sent and '
           'FeatureDisabled is thrown',
       // Plan 5a Task 13 (gate item 30): the pipeline's inertness test.
-      'test/features/messages/domain/e2ee/e2ee_pipeline_test.dart':
+      'test/features/messages/domain/e2ee/pipeline/e2ee_pipeline_test.dart':
           'no vault on this device, flag off or unknown: no MLS call',
     };
 

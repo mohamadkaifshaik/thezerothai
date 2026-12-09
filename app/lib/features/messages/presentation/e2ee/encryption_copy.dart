@@ -2,7 +2,7 @@
 // section; fixed strings come from the addendum, the spec or the contract and are never reworded. Nothing here
 // claims more than the design allows.
 
-import '../../domain/e2ee/encrypted_messaging.dart' show UnsentDiscard;
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Notes and help

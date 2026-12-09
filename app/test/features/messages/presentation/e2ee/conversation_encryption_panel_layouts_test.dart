@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encrypted_messaging.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/conversation_encryption_panel.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';

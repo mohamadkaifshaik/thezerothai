@@ -13,7 +13,7 @@ import '../../../../shared/widgets/primitives/app_dialog.dart';
 import '../../../../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../../../auth/presentation/request_sign_out.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/messaging_feature_flag.dart' show kFeatureMessaging;
 import '../messaging_update_copy.dart';
 import 'encryption_copy.dart';

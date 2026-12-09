@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../auth/data/auth_repository.dart' show SignInProbe;
-import '../../../messages/domain/e2ee/encrypted_messaging.dart';
+import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 
 enum EncryptionDevicesStatus { loading, ready, failed }
 

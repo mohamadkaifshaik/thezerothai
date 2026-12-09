@@ -11,7 +11,7 @@ import 'package:dzeroth/core/vault/vault_cipher.dart';
 import 'package:dzeroth/core/vault/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_open.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart'
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart'
     show MessageCheckDetail;
 import 'package:flutter_test/flutter_test.dart';
 

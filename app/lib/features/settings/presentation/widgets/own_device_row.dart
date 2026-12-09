@@ -7,7 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/app_status_pill.dart';
 import '../../../../shared/widgets/primitives/settings_group.dart';
-import '../../../messages/domain/e2ee/encrypted_messaging.dart';
+import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
 
 /// One of the user's own devices (R4, K5, R17). Shows dates and differences only: never an id, a key or a code.

@@ -13,7 +13,7 @@ import '../../../posts/domain/post_text_rules.dart' show PostDraftProblem;
 import '../../../posts/presentation/composer_screen.dart'
     show kComposerInputCap;
 import '../../../posts/presentation/widgets/draft_problem_hint.dart';
-import '../../domain/e2ee/encrypted_messaging.dart' show SendProblem;
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show SendProblem;
 import '../../domain/messaging_feature_gate.dart';
 import '../e2ee/encryption_error_messages.dart';
 import '../bloc/message_composer_cubit.dart';

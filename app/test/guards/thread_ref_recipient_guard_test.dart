@@ -9,7 +9,7 @@ import 'vault_scan.dart' show stripSource;
 ///
 /// Run from app/ (like the other guards).
 
-const _portFile = 'lib/features/messages/domain/e2ee/encrypted_messaging.dart';
+const _portFile = 'lib/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 
 /// `ThreadRef.recipient(` (a string constructor for a person), anywhere.
 List<String> findStringRecipientCalls(String source) => [

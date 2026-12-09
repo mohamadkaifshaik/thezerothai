@@ -79,7 +79,7 @@ import '../features/moderation/data/moderation_repository.dart';
 import '../features/moderation/domain/reports_feature_flag.dart';
 import '../features/messages/data/messaging_repository.dart';
 import '../features/messages/data/messaging_store.dart';
-import '../features/messages/domain/e2ee/e2ee_pipeline.dart';
+import '../features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
 import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';

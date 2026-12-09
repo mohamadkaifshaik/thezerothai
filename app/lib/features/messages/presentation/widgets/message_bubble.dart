@@ -14,7 +14,7 @@ import '../../../../shared/widgets/post/embedded_post_card.dart';
 import '../../../../shared/widgets/primitives/browser_context_menu_guard.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../e2ee/encrypted_thread_items.dart';
 import '../e2ee/encryption_copy.dart';
 import '../e2ee/encryption_error_messages.dart';

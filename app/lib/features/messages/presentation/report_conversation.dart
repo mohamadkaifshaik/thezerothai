@@ -8,8 +8,8 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../moderation/presentation/report_sheet.dart';
-import '../domain/e2ee/encrypted_messaging.dart';
-import '../domain/e2ee/message_content_codec.dart'
+import '../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../domain/e2ee/sender/message_content_codec.dart'
     show MessageCheck, MessageCheckDetail;
 import 'bloc/thread_cubit.dart' show isConversationId;
 import 'e2ee/encryption_copy.dart';

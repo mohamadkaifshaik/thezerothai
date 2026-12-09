@@ -1,6 +1,6 @@
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:flutter/foundation.dart';
 
 /// A [ValueNotifier] that counts the listeners currently registered.

@@ -6,8 +6,8 @@ import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart'
     show ConversationsSnapshot;
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_pipeline.dart';
-import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter/foundation.dart';

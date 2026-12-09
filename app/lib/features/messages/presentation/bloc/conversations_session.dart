@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart' show PageStorageBucket;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../data/messaging_repository.dart';
-import '../../domain/e2ee/encrypted_messaging.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/messaging_feature_gate.dart';
 import 'conversations_cubit.dart';
 
