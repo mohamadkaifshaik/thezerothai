@@ -117,8 +117,10 @@ func TestSharedDailyCap_ErrorFallsBackToLocal(t *testing.T) {
 	shared.err = errors.New("firestore down")
 	c := NewDailyCap(2).WithShared(shared, "x")
 	ctx := context.Background()
-	if !c.AllowCtx(ctx, "k") || !c.AllowCtx(ctx, "k") {
-		t.Fatal("calls within the local cap refused while the shared counter is down")
+	for i := range 2 {
+		if !c.AllowCtx(ctx, "k") {
+			t.Fatalf("call %d within the local cap refused while the shared counter is down", i+1)
+		}
 	}
 	if c.AllowCtx(ctx, "k") {
 		t.Fatal("the local cap no longer holds while the shared counter is down")
