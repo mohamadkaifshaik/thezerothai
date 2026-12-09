@@ -2,6 +2,7 @@
 # Usage: refresh-timings.sh flutter <job log>...       -> scripts/ci/timings/flutter.tsv     (ms per test file)
 #        refresh-timings.sh go-names <job log>...      -> scripts/ci/timings/go-names.tsv   (ms per top-level Go test name)
 #        refresh-timings.sh go-packages <job log>...   -> scripts/ci/timings/go-packages.tsv (ms per package with unit tests)
+#        refresh-timings.sh go-costs <-v job log>...   -> scripts/ci/timings/go-test-costs.tsv (ms per package and top-level Go test name)
 # Regenerates the timing files scripts/ci/shard.sh packs shards by (greedy, longest first). Each file is "<ms>\t<item>".
 # shard.sh treats an item missing from a file as unmeasured and estimates it, so a stale file is slower, never wrong;
 # refresh it now and then (after a big test is added or a suite doubles), from the logs of ONE recent green ci.yml run:
@@ -24,12 +25,19 @@
 #     its own `--- PASS: <name> (<s>s)` line (FAIL and SKIP lines too; subtests, which are indented, are not counted),
 #     summed over the packages that print it, and the rule above is not used. All logs must be one kind or the other.
 #   go-packages: the package's `ok` seconds plus 1.5 s for compiling and linking its race test binary.
+#   go-costs: what pack-names.sh packs test-int by (shard.sh go-names|go-run uses it when it matches the checkout). Packages run in
+#     parallel inside a shard and a package's tests one after another (a package's per-test seconds add up to its `ok` seconds
+#     within a few percent), so a shard takes as long as its biggest package: the cost is kept per package and per name, from the
+#     `--- PASS|FAIL|SKIP: Name (s)` lines of `go test -v` output, each charged to the package of the `ok` line that follows. Needs a
+#     verbose, green run of the test-int shards (CI runs them without -v):
+#       gh workflow run ci.yml --ref <branch> -f verbose_test_int=true      then download the "make test-int (shard i of n)" logs as above
+#       bash scripts/ci/refresh-timings.sh go-costs int-shard-*.log
 # Needs bash, awk, grep, sed. BACKEND_DIR (default backend) names the Go module for go-names. REFRESH_OUT_DIR (default
 # scripts/ci/timings) is where the file is written; SHARD_TIMINGS_DIR is only read, by the shard.sh calls of plain go-names.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${REFRESH_OUT_DIR:-$root/scripts/ci/timings}
-usage="usage: refresh-timings.sh flutter|go-names|go-packages <job log>..."
+usage="usage: refresh-timings.sh flutter|go-names|go-packages|go-costs <job log>..."
 mode=${1:-}
 [ "$#" -ge 2 ] || { echo "$usage" >&2; exit 2; }
 shift
@@ -50,6 +58,14 @@ clean() {
 
 # go-names logs are either all `go test -v` output (top-level "--- PASS: Name (1.23s)" lines) or all plain; mode go-names-verbose
 # is the first kind. (grep -c reads every line: a `grep -q` would SIGPIPE the sed under pipefail.)
+if [ "$mode" = go-costs ]; then
+	for f in "$@"; do
+		if [ "$(clean "$f" | grep -cE "$vdetect" || true)" -eq 0 ]; then
+			echo "refresh-timings.sh: $f has no go test -v output (top-level '=== RUN' or '--- PASS:' lines): run test-int with -v" >&2
+			exit 2
+		fi
+	done
+fi
 if [ "$mode" = go-names ]; then
 	verbose=0
 	for f in "$@"; do
@@ -123,10 +139,29 @@ go-names-verbose)
 		}
 		END { for (x in ms) printf "%d\t%s\n", (ms[x] < 10 ? 10 : int(ms[x] + 0.5)), x }' |
 		LC_ALL=C sort -t "$tab" -k2,2 >"$out/go-names.tsv" ;;
+go-costs)
+	# <ms>\t<package>\t<name>: each top-level --- line is charged to the package of the "ok <pkg>" line that closes its block
+	# (package relative to backend/); a block closed by "FAIL <pkg>" is dropped; a name's times add up within a package; 10 ms floor.
+	clean "$@" | VLINE=$vline awk '
+		/^@@LOG-END/ { k = 0; next }
+		$0 ~ ENVIRON["VLINE"] {
+			split($0, t, " "); sec = t[5]; gsub(/[()s]/, "", sec)
+			k++; nm[k] = t[4]; sc[k] = sec * 1000
+			next
+		}
+		/Z ok[ \t]/ {
+			split($0, b, "\t"); pkg = b[2]; sub(/.*\/backend\//, "", pkg)
+			for (j = 1; j <= k; j++) ms[pkg SUBSEP nm[j]] += sc[j]
+			k = 0; next
+		}
+		/Z FAIL[ \t]/ { k = 0 }
+		END { for (key in ms) { split(key, kk, SUBSEP); printf "%d\t%s\t%s\n", (ms[key] < 10 ? 10 : int(ms[key] + 0.5)), kk[1], kk[2] } }' |
+		LC_ALL=C sort -t "$tab" -k2,2 -k3,3 >"$out/go-test-costs.tsv" ;;
 go-packages)
 	ok_lines "$@" | awk -F '\t' '!/^@@LOG-END/ { printf "%d\t./%s\n", $2 + 1500, $1 }' |
 		LC_ALL=C sort -t "$tab" -k2,2 >"$out/go-packages.tsv" ;;
 *) echo "$usage" >&2; exit 2 ;;
 esac
 kind=${mode%-verbose}
+if [ "$mode" = go-costs ]; then kind=go-test-costs; fi
 echo "wrote $(wc -l <"$out/$kind.tsv" | tr -d ' ') rows to $out/$kind.tsv"

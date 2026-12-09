@@ -323,6 +323,24 @@ printf '%s\n' "$T --- FAIL: TestFlaky (3.10s)" "$(printf '%s FAIL\tgithub.com/x/
 expect refresh-plain-fail-not-verbose 2 refresh_names "$rt/failonly.log"
 grep -q "has no '==> go test, test-int shard" "$tmp/err" || { echo "FAIL refresh-plain-fail-not-verbose: stderr lacks the plain-path message"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
 
+# --- refresh-timings.sh go-costs: per (package, test name) times from `go test -v` logs, for pack-names.sh ---
+# Block of a package = its top-level --- lines up to the "ok <pkg>" line that closes it; a failed package ("FAIL <pkg>") is dropped.
+printf '%s\n' \
+	"$T === RUN   TestA" \
+	"$T --- PASS: TestA (1.50s)" \
+	"$T     --- PASS: TestA/sub (0.20s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p1\t4.100s' "$T")" \
+	"$T --- PASS: TestA (0.50s)" \
+	"$T --- PASS: TestB (0.04s)" \
+	"$T --- SKIP: TestD (0.00s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p2\t1.000s' "$T")" \
+	"$T --- FAIL: TestC (2.00s)" \
+	"$(printf '%s FAIL\tgithub.com/x/backend/internal/p3\t2.100s' "$T")" >"$rt/costs.log"
+refresh_costs() { SHARD_TIMINGS_DIR=$rt/never-created REFRESH_OUT_DIR=$rt/out bash "$ci/refresh-timings.sh" go-costs "$@" >/dev/null && cat "$rt/out/go-test-costs.tsv"; }
+expect_out refresh-costs-rows "$(printf '1500\tinternal/p1\tTestA\n500\tinternal/p2\tTestA\n40\tinternal/p2\tTestB\n10\tinternal/p2\tTestD')" refresh_costs "$rt/costs.log"
+expect refresh-costs-plain-log 2 refresh_costs "$rt/plain.log"
+grep -q "no go test -v output" "$tmp/err" || { echo "FAIL refresh-costs-plain-log: stderr lacks 'no go test -v output'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+
 # --- pack-names.sh: shards balanced per package (packages of a shard run in parallel, their tests one after another) ---
 pn=$tmp/pack
 mkdir -p "$pn"
