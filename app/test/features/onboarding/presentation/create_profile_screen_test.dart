@@ -208,7 +208,7 @@ void main() {
 
       await tester.pumpWidget(wrap());
 
-      expect(find.text('Verify your email'), findsOneWidget);
+      expect(find.text("I've verified"), findsOneWidget);
       expect(find.text('please verify your email'), findsOneWidget);
       // The create-profile form is gone, not just covered.
       expect(find.text('Create your profile'), findsNothing);
@@ -227,7 +227,7 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.text('Go back'));
     await tester.pump();
 
     verify(

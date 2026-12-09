@@ -120,7 +120,6 @@ Widget _phonePlansTopBar(BuildContext context, {List<Widget>? actions}) {
       context,
       title: 'Plans',
       style: back == null ? AppTopBarStyle.screen : AppTopBarStyle.classic,
-      accountMonogram: 'D0',
       onBack: back,
       actions: actions,
     ),

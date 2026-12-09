@@ -72,8 +72,23 @@ class TimelineCubit extends Cubit<TimelineState> {
       } else {
         restoreAuthor(change.userId);
       }
+      // Home is built from who you follow: after a follow or unfollow, ask
+      // again (once, for a burst of follows from a suggestions list) instead
+      // of keeping the pre-follow page, which for a new account is "Your
+      // timeline is empty" while the person you just followed has posts.
+      if (change.followDelta != 0 && _feed == const FeedKey.home()) {
+        _followRefresh?.cancel();
+        _followRefresh = Timer(kFollowRefreshDelay, () {
+          if (!isClosed) unawaited(_refresh(userInitiated: false));
+        });
+      }
     });
   }
+
+  /// How long a follow waits before Home asks again, so a run of follows
+  /// costs one refresh.
+  static const kFollowRefreshDelay = Duration(milliseconds: 800);
+  Timer? _followRefresh;
 
   final FeedKey _feed;
   final TimelineRepository _timeline;
@@ -572,6 +587,7 @@ class TimelineCubit extends Cubit<TimelineState> {
     await _removedSub.cancel();
     await _engagementSub?.cancel();
     await _relationshipSub?.cancel();
+    _followRefresh?.cancel();
     return super.close();
   }
 }

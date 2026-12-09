@@ -83,7 +83,9 @@ void main() {
         matching: find.byType(AppAvatar),
       );
       expect(tester.getSize(account), const Size.square(40));
-      expect(find.text('D0'), findsOneWidget);
+      // The account button is the person's own avatar (no photo here, no
+      // profile: no initials), never the brand's "D0" mark.
+      expect(find.text('D0'), findsNothing);
       expect(
         tester.getSize(find.byType(AppRoundAction)),
         const Size.square(44),

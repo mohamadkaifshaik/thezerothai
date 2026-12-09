@@ -18,7 +18,11 @@ class AvatarEditor extends StatelessWidget {
     this.busy = false,
     this.preparing = false,
     this.phoneArtboard = false,
+    this.name = '',
   });
+
+  /// The display name, for the initials shown while there is no photo.
+  final String name;
 
   /// The current (saved) avatar URL; empty shows the layout's fallback.
   final String url;
@@ -44,26 +48,14 @@ class AvatarEditor extends StatelessWidget {
     final canvas = Theme.of(context).brightness == Brightness.light
         ? AppThread.canvas
         : Theme.of(context).scaffoldBackgroundColor;
-    final avatar = phoneArtboard && url.isEmpty && previewBytes == null
-        ? const CircleAvatar(
-            radius: 40,
-            backgroundColor: AppPalette.navyDeep,
-            child: Text(
-              'D0',
-              style: TextStyle(
-                fontFamily: AppFonts.body,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                fontStyle: FontStyle.italic,
-                color: AppPalette.white,
-              ),
-            ),
-          )
-        : AppAvatar(
-            url: url,
-            radius: phoneArtboard ? 40 : radius,
-            bytes: previewBytes,
-          );
+    // No photo: the person's initials on their tint, as everywhere else
+    // (the phone artboard's "D0" placeholder was the brand mark, not theirs).
+    final avatar = AppAvatar(
+      url: url,
+      radius: phoneArtboard ? 40 : radius,
+      bytes: previewBytes,
+      name: name,
+    );
     final photo = Opacity(opacity: busy ? 0.5 : 1, child: avatar);
     final editable = onChange != null;
     final size = radius * 2;

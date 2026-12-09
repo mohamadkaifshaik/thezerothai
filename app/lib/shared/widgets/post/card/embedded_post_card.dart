@@ -117,7 +117,13 @@ class EmbeddedPostCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                AppAvatar(url: author.avatarUrl, radius: AppSpacing.sm),
+                AppAvatar(
+                  url: author.avatarUrl,
+                  radius: AppSpacing.sm,
+                  name: author.displayName.isEmpty
+                      ? author.handle
+                      : author.displayName,
+                ),
                 const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Text(

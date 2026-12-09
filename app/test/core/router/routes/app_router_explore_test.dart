@@ -115,6 +115,6 @@ void main() {
     expect(path, '/explore/media');
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
-    expect(find.text('Page Not Found'), findsOneWidget);
+    expect(find.text("This page doesn't exist"), findsOneWidget);
   });
 }

@@ -442,7 +442,6 @@ class _ConversationsViewState extends State<ConversationsList>
                                   context,
                                   title: 'Messages',
                                   style: AppTopBarStyle.screen,
-                                  accountMonogram: 'D0',
                                   actions: const [
                                     MessageSettingsAction(round: true),
                                   ],
@@ -456,7 +455,6 @@ class _ConversationsViewState extends State<ConversationsList>
                                       context,
                                       title: 'Messages',
                                       style: AppTopBarStyle.screen,
-                                      accountMonogram: 'D0',
                                       actions: const [
                                         MessageSettingsAction(round: true),
                                       ],

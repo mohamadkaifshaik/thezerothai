@@ -795,7 +795,12 @@ class _Panel extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: ExcludeSemantics(
-            child: AppAvatar(url: e.person!.user.avatarUrl),
+            child: AppAvatar(
+              url: e.person!.user.avatarUrl,
+              name: e.person!.user.displayName.isEmpty
+                  ? e.person!.user.handle
+                  : e.person!.user.displayName,
+            ),
           ),
         ),
         Column(

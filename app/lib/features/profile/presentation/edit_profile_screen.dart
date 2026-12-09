@@ -224,6 +224,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
           preparing: state.isPreparingAvatar,
           onChange: cubit.canChangeAvatar ? cubit.pickAvatar : null,
           phoneArtboard: !wide,
+          name: state.displayName,
         );
         final fields = _fields(cubit, state, wide: wide);
         return PopScope(

@@ -7,7 +7,8 @@ import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/notifications/v1/notifications.pb.dart' as pb;
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/post/card/post_card.dart' show postCardGutterOf;
+import '../../../../shared/widgets/post/card/post_card.dart'
+    show postCardGutterOf;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_badge.dart';
 import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
@@ -243,6 +244,9 @@ class NotificationRow extends StatelessWidget {
                                 : AppAvatar(
                                     url: actor.avatarUrl,
                                     radius: _kActorAvatar / 2,
+                                    name: actor.displayName.isEmpty
+                                        ? actor.handle
+                                        : actor.displayName,
                                   ),
                           ),
                         if (!phone) const SizedBox(height: AppSpacing.sm),

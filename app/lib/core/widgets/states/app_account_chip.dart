@@ -51,6 +51,7 @@ class AppAccountChip extends StatelessWidget {
     final avatar = AppAvatar(
       url: profile.avatarThumbUrl,
       radius: AppSize.avatarMd / 2,
+      name: profile.displayName.isEmpty ? profile.handle : profile.displayName,
     );
     // Rule at build time; the backoff is read again when the menu opens.
     final entryAllowed = followRequestsEntryVisible(context);

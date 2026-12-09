@@ -217,13 +217,13 @@ void main() {
     await tester.tap(find.widgetWithText(AppPillButton, 'Post'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Verify your email'), findsOneWidget);
+    expect(find.text("I've verified"), findsOneWidget);
     expect(
       find.text('Please verify your email address to post.'),
       findsOneWidget,
     );
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.text('Go back'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close'), findsOneWidget);
   });

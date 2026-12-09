@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -174,6 +177,9 @@ class _ListsScreenState extends State<ListsScreen> {
   }
 
   Widget _body(BuildContext context, ListsState state, bool followsOn) {
+    final onCreate = state.status == ListsStatus.ready && !state.atCap
+        ? () => unawaited(_openEditor())
+        : null;
     switch (state.status) {
       case ListsStatus.loading:
         return const UserListSkeleton(semanticsLabel: 'Loading Lists');
@@ -245,12 +251,9 @@ class _ListsScreenState extends State<ListsScreen> {
                       ),
                     ],
                     if (lists.isEmpty)
-                      followsOn
-                          ? const SliverToBoxAdapter(child: _EmptyLists())
-                          : const SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: _EmptyLists(),
-                            )
+                      // A box, not SliverFillRemaining: the empty view sizes
+                      // itself with a LayoutBuilder (no intrinsic height).
+                      SliverToBoxAdapter(child: _EmptyLists(onCreate: onCreate))
                     else if (rest.isNotEmpty) ...[
                       const SliverToBoxAdapter(
                         child: ListsSectionHeader(title: 'Your Lists'),
@@ -340,26 +343,32 @@ class _ListsScreenState extends State<ListsScreen> {
   ];
 }
 
+/// No Lists of your own: the app's empty state (icon, title, the one
+/// sentence) with the way to make one, instead of a lone grey sentence.
 class _EmptyLists extends StatelessWidget {
-  const _EmptyLists();
+  const _EmptyLists({this.onCreate});
+
+  /// Opens the List editor; null while loading or at the cap.
+  final VoidCallback? onCreate;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Center(
-        child: Text(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.lg),
+    child: AppEmptyView(
+      icon: Icons.list_alt_outlined,
+      title: 'No Lists yet',
+      subtitle:
           "You haven't created any Lists yet. Make one to follow a group of "
           'people in its own timeline.',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
+      action: onCreate == null
+          ? null
+          : AppPillButton(
+              label: 'New List',
+              compact: true,
+              onPressed: onCreate,
+            ),
+    ),
+  );
 }
 
 /// The "Discover lists" row (the Lists page's entry to `/lists/discover`):
