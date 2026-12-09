@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -158,10 +159,14 @@ func TestHome_ColdOpenChunking(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := r.posts.queryCount("ByAuthors"); got != tc.wantChunks {
-				t.Fatalf("chunk queries = %d, want %d", got, tc.wantChunks)
+			if got, _ := r.info.Get(fieldChunks); got != int64(tc.wantChunks) {
+				t.Fatalf("chunks = %v, want %d", got, tc.wantChunks)
 			}
-			if len(resp.Posts) == 0 || resp.SinceToken == "" {
+			refills, _ := r.info.Get(fieldRefills)
+			if got := r.posts.queryCount("ByAuthors"); int64(got) != int64(tc.wantChunks)+refills.(int64) {
+				t.Fatalf("chunk queries = %d, want %d chunks + %v refills", got, tc.wantChunks, refills)
+			}
+			if len(resp.Posts) != 20 || resp.SinceToken == "" {
 				t.Fatalf("cold open returned %d posts, since=%q", len(resp.Posts), resp.SinceToken)
 			}
 			if resp.NextPageToken == "" {
@@ -534,15 +539,20 @@ func TestHome_WorstCaseAtTheFollowingCapAndBoundedConcurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2 + C + 2p = 269 with the interceptor read, so 268 here.
-	if got := r.posts.queryCount("ByAuthors"); got != 167 {
-		t.Fatalf("chunks = %d, want C=167", got)
+	// C = 167 chunk queries, then at most maxRefillRounds rounds of at most p refills each.
+	if got, _ := r.info.Get(fieldChunks); got != int64(167) {
+		t.Fatalf("chunks = %v, want C=167", got)
+	}
+	refills, _ := r.info.Get(fieldRefills)
+	if got := r.posts.queryCount("ByAuthors"); int64(got) != 167+refills.(int64) || got > 167+maxRefillRounds*50 {
+		t.Fatalf("queries = %d, want 167 + %v refills (at most %d)", got, refills, maxRefillRounds*50)
 	}
 	if r.posts.maxInFlight > chunkConcurrency || r.posts.maxInFlight < 2 {
 		t.Fatalf("max in flight = %d, want 2..%d", r.posts.maxInFlight, chunkConcurrency)
 	}
-	if len(resp.Posts) == 0 {
-		t.Fatal("no posts")
+	// A full page, not the one or two posts the exact-prefix bound leaves when k is 1.
+	if len(resp.Posts) != 50 {
+		t.Fatalf("got %d posts, want a full page of 50", len(resp.Posts))
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Fatalf("worst case took %v", time.Since(start))
@@ -1011,5 +1021,48 @@ func TestTimeline_ErrorsNeverCarryRawUids(t *testing.T) {
 				t.Fatalf("raw uid in error: %q / %q", err.Error(), msg)
 			}
 		})
+	}
+}
+
+// At a large following count k is 1, so the refill is what fills a page. The walk must still be the exact feed:
+// every root post once, newest first, with full pages until the last.
+func TestHome_RefillWalksTheExactFeedAtLargeFollowing(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	want := seedHeavyFeed(r, "me", 600, 7)
+	var all []*posts.Post
+	for _, ps := range r.posts.byAuthor {
+		all = append(all, ps...)
+	}
+	sort.Slice(all, func(i, j int) bool { return Compare(PositionOf(all[i]), PositionOf(all[j])) < 0 })
+	if len(all) != want {
+		t.Fatalf("seeded %d, indexed %d", want, len(all))
+	}
+	var got []string
+	tok, pages := "", 0
+	for {
+		var resp *timelinev1.GetHomeTimelineResponse
+		if pages == 0 {
+			resp = r.mustHome("", "", 20)
+		} else {
+			resp = r.mustHome("", tok, 20)
+		}
+		pages++
+		if resp.NextPageToken != "" && len(resp.Posts) != 20 {
+			t.Fatalf("page %d has %d posts before the end", pages, len(resp.Posts))
+		}
+		got = append(got, homeIDs(resp)...)
+		tok = resp.NextPageToken
+		if tok == "" || pages > want {
+			break
+		}
+	}
+	if len(got) != len(all) {
+		t.Fatalf("walked %d posts, want %d", len(got), len(all))
+	}
+	for i, p := range all {
+		if got[i] != p.ID {
+			t.Fatalf("post %d = %s, want %s", i, got[i], p.ID)
+		}
 	}
 }

@@ -95,6 +95,7 @@ func uidScanCfg(mode flags.Mode, allow, creators []string) func(*config.Config) 
 		base(c)
 		uidScanAllFlagsOn(c)
 		c.NotificationsDelivery = "inline"
+		c.RealtimeWS = true // CreateRealtimeTicket's response is scanned too
 	}
 }
 

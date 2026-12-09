@@ -400,10 +400,10 @@ func TestHome_Integration_WorstCaseAtTheFollowingCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	took := time.Since(start)
-	// k = 1 per chunk, and every chunk holding a post filled it, so the exact prefix is short: at least the newest
-	// post, with a next_page_token to continue (decision 3).
-	if len(resp.Posts) == 0 || resp.NextPageToken == "" {
-		t.Fatalf("posts = %d next=%q, want a short non-empty page with a next token", len(resp.Posts), resp.NextPageToken)
+	// k = 1 per chunk, so every chunk holding a post filled it; the refill reads those chunks again until they are
+	// exhausted, so the page holds all 8 posts and no next_page_token (before the refill it held only the newest).
+	if len(resp.Posts) != 8 || resp.NextPageToken != "" {
+		t.Fatalf("posts = %d next=%q, want all 8 posts and no next token", len(resp.Posts), resp.NextPageToken)
 	}
 	if took > 2*time.Second {
 		t.Fatalf("worst case took %v on the emulator, want < 2 s", took)

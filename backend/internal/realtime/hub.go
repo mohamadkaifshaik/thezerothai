@@ -17,6 +17,9 @@ import (
 // EventType enumerates opaque real-time signals routed over /ws/messaging.
 type EventType string
 
+// MaxFrameBytes caps an inbound frame (x/net's default is 32 MB). Client frames are only ping and typing JSON.
+const MaxFrameBytes = 4 << 10
+
 const (
 	EventMessage  EventType = "message"
 	EventSync     EventType = "sync"
@@ -225,6 +228,7 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 		wsServer := websocket.Server{
 			Handshake: func(_ *websocket.Config, _ *http.Request) error { return nil },
 			Handler: func(conn *websocket.Conn) {
+				conn.MaxPayloadBytes = MaxFrameBytes
 				client := h.Register(uid)
 				defer h.Unregister(client)
 
