@@ -106,6 +106,13 @@ variable "ttl_fields" {
       collection = "dailyStats"
       field      = "expireAt"
     }
+    # A pair's follow / unfollow churn counter for one IST day (followChurn/{follower}_{followee}_{yyyymmdd}, graph's
+    # follow_churn cap); expireAt = the write + 48 hours. Collection-group key. The code never reads expireAt: the day is in
+    # the doc id, so a lagging TTL only keeps a counter that no longer matters. Edited only, not applied.
+    follow_churn_expire_at = {
+      collection = "followChurn"
+      field      = "expireAt"
+    }
     # A removed device mark (users/{uid}/keyDeviceRemovals/{deviceId}, E2EE key directory, security audit H1);
     # expireAt = removedAt + 90 days (keys.RemovalMarkTTL, owner-approved 2026-11-23). Collection-group key. The code
     # never reads expireAt: a mark refuses its device id until the TTL deletes it, so a lagging TTL only keeps it longer.

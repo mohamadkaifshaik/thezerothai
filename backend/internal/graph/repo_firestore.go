@@ -131,13 +131,18 @@ type FirestoreRepo struct {
 	// Test seams for Unfollow's retry loop; nil means production behaviour (real commit, jittered timer).
 	commitBatch func(ctx context.Context, b *store.FirestoreBatch) error
 	backoff     func(ctx context.Context, ceiling time.Duration) error // see store.RetryConfig
+	// readEdge reads the follows doc Unfollow is about to delete (its createdAt decides how the creator stats count
+	// the exit, followerExit). Production: readEdgeDoc.
+	readEdge func(ctx context.Context, ref *firestore.DocumentRef) (followDoc, bool, error)
 }
 
 // NewFirestoreRepo builds a FirestoreRepo. Unchanged signature from the Phase 0 bootstrap so every existing
 // call site (identity's GraphInitializer wiring, and every InitGraph-only test) keeps compiling. Call
 // SetCounters once identity.Counters is available (required before any Follow/Unfollow/Block/Mute call).
 func NewFirestoreRepo(client *firestore.Client) *FirestoreRepo {
-	return &FirestoreRepo{client: client}
+	r := &FirestoreRepo{client: client}
+	r.readEdge = r.readEdgeDoc
+	return r
 }
 
 // SetCounters wires identity.Counters (users/{uid} followers/following count increments). The counter
@@ -356,9 +361,12 @@ type followHooks struct {
 // target missing or not ACTIVE / blocked-by (incl. the D2 overflow fallback) -> caller-blocks-target -> already
 // following (replay, before any request logic: I-X) -> protected target: request replay -> requested cap ->
 // request; public target: following-cap -> edge. A public target that is still in the caller's `requested`
-// (the privacy_public job has not run yet) takes the edge path and also deletes the request.
+// (the privacy_public job has not run yet) takes the edge path and also deletes the request. Before either creation
+// (not before a replay) the pair's follow-churn counter is checked: a pair over the day's cap is LimitReachedError
+// "follow_churn" (follow_churn.go).
 //
-// It reads the target users doc and the caller graph, plus the target graph only for an overflowed caller.
+// It reads the target users doc and the caller graph, plus the target graph only for an overflowed caller, and the pair's
+// followChurn doc for the day (one read, absent until the pair has unfollowed).
 // It writes either the edge (follows doc, caller graph, 2 counters) or a request (followRequests Create,
 // caller graph `requested` ArrayUnion), and nothing on any replay. It deletes a leftover request only on the
 // AQ4 path. The outcome tells the caller which of the three it was (Relationship.FollowState: FOLLOWING vs REQUESTED).
@@ -417,12 +425,18 @@ func (r *FirestoreRepo) Follow(ctx context.Context, callerUID, targetUID string,
 			return nil
 		}
 
-		b := store.NewFirestoreTxBatch(tx)
 		requestRef, err := r.requestRef(callerUID, targetUID)
 		if err != nil {
 			return err
 		}
 		inRequested := callerDoc.hasRequested(targetUID)
+		if !target.IsPrivate || !inRequested { // a replay of a pending request writes nothing and is never refused
+			// Read before the first write of the transaction. A pair that exited too often today cannot follow again.
+			if err := r.checkFollowChurn(tx, callerUID, targetUID, now); err != nil {
+				return err
+			}
+		}
+		b := store.NewFirestoreTxBatch(tx)
 
 		if target.IsPrivate {
 			if inRequested {
@@ -488,22 +502,38 @@ func (r *FirestoreRepo) Follow(ctx context.Context, callerUID, targetUID string,
 	return rel, outcome, nil
 }
 
-// Unfollow is a blind batch: delete the follows doc with an Exists precondition, so a
-// replay (already unfollowed, or never followed) fails the whole batch atomically and writes nothing — the
-// precondition also makes this safe to race against Block, which deletes the same edge with the same
+// Unfollow reads the edge (its createdAt picks the creator-stats change, followerExit; an absent edge is the no-op), then
+// runs one batch: delete the follows doc with an Exists precondition, so a replay (already unfollowed, or never
+// followed) fails the whole batch atomically and writes nothing — the precondition also makes this safe to race against Block, which deletes the same edge with the same
 // precondition (invariant #1: "follows/{a}_{b} exists <=> b in graph/{a}.following").
 //
 // Invariant: for an ACTIVE caller, the edge exists <=> the target is in the caller's following
 // <=> both users docs exist. So a failed precondition means there is nothing to undo, and Unfollow returns
 // (false, nil) without revealing why (never followed, already unfollowed, or target gone).
 func (r *FirestoreRepo) Unfollow(ctx context.Context, callerUID, targetUID string, now time.Time) (bool, error) {
-	// D1: unlike RunTransaction, a bare batch commit is not retried by the SDK when it loses a lock race with a
-	// Follow/Block transaction on the same docs (Aborted). Retry a bounded number of times with a short
-	// backoff; a failed attempt writes nothing.
 	edgeRef, err := r.followRef(callerUID, targetUID)
 	if err != nil {
 		return false, err
 	}
+	// The edge is read first, outside the batch: its createdAt decides whether the exit takes back today's gain or is a
+	// loss (followerExit), and an absent edge is the no-op without a write attempt. The batch still deletes it with an
+	// Exists precondition, so a racing Unfollow stays a no-op. Only an abuser racing their own follow and unfollow of one
+	// pair can read an older edge than the one deleted, which is the gross count this replaced.
+	edge, found, err := r.readEdge(ctx, edgeRef)
+	if err != nil {
+		return false, fmt.Errorf("graph: unfollow: read edge: %w", err)
+	}
+	if !found {
+		return false, nil
+	}
+	churnRef, err := r.churnRef(callerUID, targetUID, identity.StatsDay(now))
+	if err != nil {
+		return false, err
+	}
+	gained, lost := followerExit(edge.CreatedAt, now)
+	// D1: unlike RunTransaction, a bare batch commit is not retried by the SDK when it loses a lock race with a
+	// Follow/Block transaction on the same docs (Aborted). Retry a bounded number of times with a short
+	// backoff; a failed attempt writes nothing.
 	res, err := store.CommitWithRetry(ctx,
 		func() *store.FirestoreBatch { return store.NewFirestoreBatch(r.client) },
 		store.RetryConfig{MaxAttempts: unfollowMaxAttempts, Backoff: unfollowRetryBackoff, Commit: r.commitBatch, Sleep: r.backoff},
@@ -515,7 +545,8 @@ func (r *FirestoreRepo) Unfollow(ctx context.Context, callerUID, targetUID strin
 			})
 			r.counters.AddFollowingCount(b, callerUID, -1)
 			r.counters.AddFollowersCount(b, targetUID, -1)
-			r.stageFollowers(b, targetUID, callerUID, now, 0, 1)
+			r.stageFollowers(b, targetUID, callerUID, now, gained, lost)
+			b.Set(churnRef, followChurnData(callerUID, targetUID, identity.StatsDay(now), now), firestore.MergeAll)
 		})
 	noteTxnAttempts(ctx, res.Attempts)
 	switch {
@@ -542,6 +573,10 @@ func (r *FirestoreRepo) WithdrawRequest(ctx context.Context, callerUID, targetUI
 	if err != nil {
 		return false, err
 	}
+	churnRef, err := r.churnRef(callerUID, targetUID, identity.StatsDay(now))
+	if err != nil {
+		return false, err
+	}
 	res, err := store.CommitWithRetry(ctx,
 		func() *store.FirestoreBatch { return store.NewFirestoreBatch(r.client) },
 		store.RetryConfig{MaxAttempts: unfollowMaxAttempts, Backoff: unfollowRetryBackoff, Commit: r.commitBatch, Sleep: r.backoff},
@@ -551,6 +586,8 @@ func (r *FirestoreRepo) WithdrawRequest(ctx context.Context, callerUID, targetUI
 				{Path: "requested", Value: firestore.ArrayRemove(targetUID)},
 				{Path: "updatedAt", Value: now},
 			})
+			// A withdrawn request counts toward the pair's churn cap like an unfollow (request, withdraw, repeat).
+			b.Set(churnRef, followChurnData(callerUID, targetUID, identity.StatsDay(now), now), firestore.MergeAll)
 		})
 	noteTxnAttempts(ctx, res.Attempts)
 	switch {

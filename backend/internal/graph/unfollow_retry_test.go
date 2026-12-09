@@ -94,6 +94,9 @@ func TestUnfollow_RetryLoop(t *testing.T) {
 			client := &firestore.Client{}
 			repo := NewFirestoreRepo(client)
 			repo.SetCounters(usersCounters{client})
+			repo.readEdge = func(context.Context, *firestore.DocumentRef) (followDoc, bool, error) {
+				return followDoc{CreatedAt: time.Unix(0, 0)}, true, nil // the edge exists; this test is about the commit retries
+			}
 
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -150,6 +153,9 @@ func TestUnfollow_ExhaustedMapsToUnavailable(t *testing.T) {
 	client := &firestore.Client{}
 	repo := NewFirestoreRepo(client)
 	repo.SetCounters(usersCounters{client})
+	repo.readEdge = func(context.Context, *firestore.DocumentRef) (followDoc, bool, error) {
+		return followDoc{CreatedAt: time.Unix(0, 0)}, true, nil
+	}
 	repo.commitBatch = func(context.Context, *store.FirestoreBatch) error { return errAborted }
 	repo.backoff = func(context.Context, time.Duration) error { return nil }
 

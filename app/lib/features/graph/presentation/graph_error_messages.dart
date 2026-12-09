@@ -14,6 +14,10 @@ String relationshipErrorMessage(AppException error) {
     LimitReachedException(quota: 'follow_requests') =>
       "You've sent too many follow requests that are still pending. Cancel "
           'some, or wait for them to be answered.',
+    // One account followed and unfollowed the same account too many times today (metadata["limit"]).
+    LimitReachedException(quota: 'follow_churn') =>
+      "You've followed and unfollowed this account too many times today. "
+          'Try again tomorrow.',
     LimitReachedException() => "You've reached the limit for this action.",
     ProtectedAccountException() =>
       'Only approved followers can see this account.',

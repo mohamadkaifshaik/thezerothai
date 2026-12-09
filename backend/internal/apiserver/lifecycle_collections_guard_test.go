@@ -109,6 +109,7 @@ var lifecycleCollections = []collectionRow{
 	// a pending request. The `follow_requests` step (graph.RequestEraser, BeforeIdentity after bookmarks) deletes the docs
 	// on both sides and removes the deleted uid from each requester's graph.requested; the section lists sent and received.
 	{Name: "followRequests", Disposition: erasedByStep, Step: "follow_requests", Section: "follow_requests", Owner: "graph", Cite: "ADR-0025 D11"},
+	{Name: "followChurn", Disposition: erasedByStep, Step: "follow_requests", ExportNote: "operational anti-churn counter (one pair, one IST day; 48 h TTL), not user content", Owner: "graph", Cite: "ADR-0025 D11 (the follow_requests step also purges these); Creator Studio follower-stats fix 2026-12-09"},
 	// One `engagement` step erases the user's likes and reposts (each with its post's counter) and
 	// userLikes/{uid}; the posts step also removes the copies of the user's content inside other users' docs.
 	{Name: "likes", Disposition: erasedByStep, Step: "engagement", Section: "engagement", Owner: "engagement", Cite: "ADR-0018 D7, ADR-0011 Q1"},

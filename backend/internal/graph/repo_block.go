@@ -21,12 +21,13 @@ type BlockResult struct {
 }
 
 // Block runs the whole Block transaction. It always reads the caller graph and the target graph
-// (the target graph doubles as the "unknown user" existence check). A real block writes the caller graph, the
-// target graph, plus up to 2 combined-per-doc counter updates, and deletes up to 2 follows docs (mutual
-// follow). A pending
+// (the target graph doubles as the "unknown user" existence check), plus the follows doc of each edge it removes (at most
+// 2 reads; an edge's age decides how the creator stats count the exit, followerExit). A real block writes the caller graph,
+// the target graph, plus up to 2 combined-per-doc counter updates, and deletes up to 2 follows docs (mutual
+// follow). The caller's own exit also counts toward the pair's follow-churn cap (one more write). A pending
 // follow request in either direction (target in the caller's `requested`, caller in the target's) is deleted too, with
 // a plain Delete (no Exists: drift cannot fail a Block) and its array entry removed in the graph writes already made: no
-// extra reads or writes, at most 2 extra deletes (so at most 4 deletes with a mutual follow).
+// extra reads or writes beyond those, at most 2 extra deletes (so at most 4 deletes with a mutual follow).
 func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, now time.Time) (BlockResult, error) {
 	var result BlockResult
 	err := r.runTx(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
@@ -62,6 +63,28 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 
 		callerRequested := callerDoc.hasRequested(targetUID) // caller -> target request
 		targetRequested := targetDoc.hasRequested(callerUID) // target -> caller request
+
+		// The removed edges' ages decide how each side's creator stats count the lost follower (followerExit). Read
+		// here, before the first write of the transaction. An absent edge (drift) reads as of unknown age: a loss.
+		var callerEdge, targetEdge followDoc
+		if callerWasFollowing {
+			ref, err := r.followRef(callerUID, targetUID)
+			if err != nil {
+				return err
+			}
+			if callerEdge, _, err = readEdgeTx(tx, ref); err != nil {
+				return err
+			}
+		}
+		if targetWasFollowing {
+			ref, err := r.followRef(targetUID, callerUID)
+			if err != nil {
+				return err
+			}
+			if targetEdge, _, err = readEdgeTx(tx, ref); err != nil {
+				return err
+			}
+		}
 
 		callerUpdates := []firestore.Update{
 			{Path: "blocked", Value: firestore.ArrayUnion(targetUID)},
@@ -139,9 +162,18 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 			r.counters.AddCounts(b, targetUID, targetFollowingDelta, targetFollowersDelta)
 		}
 		// A block removes the follows both ways: each side that lost a follower records it (creator stats, F2), next to
-		// its own AddCounts Update.
-		r.stageFollowers(b, callerUID, targetUID, now, 0, -callerFollowersDelta)
-		r.stageFollowers(b, targetUID, callerUID, now, 0, -targetFollowersDelta)
+		// its own AddCounts Update: a same-day follow takes its gain back, an older one is a loss (followerExit).
+		if targetWasFollowing { // the caller lost the follower, the target
+			gained, lost := followerExit(targetEdge.CreatedAt, now)
+			r.stageFollowers(b, callerUID, targetUID, now, gained, lost)
+		}
+		if callerWasFollowing { // the target lost the follower, the caller; the caller's exit counts toward the churn cap
+			gained, lost := followerExit(callerEdge.CreatedAt, now)
+			r.stageFollowers(b, targetUID, callerUID, now, gained, lost)
+			if err := r.stageFollowChurn(b, callerUID, targetUID, now); err != nil {
+				return err
+			}
+		}
 		if b.Err() != nil {
 			return b.Err()
 		}

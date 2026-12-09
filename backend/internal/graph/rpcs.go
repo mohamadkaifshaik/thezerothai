@@ -98,9 +98,10 @@ func (s *service) mapFollowErr(callerUID, targetUID string, err error) error {
 // Unfollow: two blind batches, idempotent. The edge batch runs first; on its failed
 // precondition the withdraw batch deletes a pending follow request (WithdrawRequest). Both failing is NONE with 0
 // writes (not following, nothing requested, or a replayed/racing Unfollow). Undo is never gated: withdrawing needs no
-// FEATURE_PRIVATE_ACCOUNTS, only the module flag every graph RPC checks. Both batches are blind (no reads); an edge removal
-// updates the graph docs and counters and deletes the follows doc, a withdraw updates the caller's `requested` and
-// deletes the request, and a no-op writes nothing.
+// FEATURE_PRIVATE_ACCOUNTS, only the module flag every graph RPC checks. The edge batch is preceded by one read of the edge
+// (its age picks how the creator stats count the exit); the withdraw batch is blind. An edge removal updates the graph
+// docs and counters, deletes the follows doc and counts one exit of the pair toward the follow_churn cap; a withdraw
+// updates the caller's `requested`, deletes the request and counts the same exit; a no-op writes nothing.
 func (s *service) Unfollow(ctx context.Context, callerUID, idempotencyKey, targetUID string) (_ Relationship, err error) {
 	defer begin(ctx, "unfollow")(&err)
 	if err := s.checkFlag(callerUID); err != nil {
