@@ -240,12 +240,16 @@ items_of() { # <mode> <spec>: one item per line (go-run regexes are unpacked int
 }
 for timings in none real; do
 if [ "$timings" = real ]; then export SHARD_TIMINGS_DIR=$ci/timings; else export SHARD_TIMINGS_DIR=$tmp/no-timings; fi
-for mode in flutter-files go-run go-packages; do
+for mode in flutter-files go-run go-names go-packages; do
 	full=$mode
 	[ "$mode" = go-run ] && full=go-names
 	shard "$full" 0/1 >"$tmp/all" || { echo "FAIL repo-$mode: shard.sh $full 0/1 failed"; failed=$((failed + 1)); continue; }
 	[ -s "$tmp/all" ] || { echo "FAIL repo-$mode: no items in this checkout"; failed=$((failed + 1)); continue; }
 	for n in 2 3 4 6 7; do
+		# go-test-costs.tsv packs by time per package, not by number of names: at 2 shards one shard holds most of the (cheap)
+		# names and its -run regex is over go-run's 100000-byte guard, which shard.sh reports ("raise this suite's shard count").
+		# CI runs 6; go-names (the names themselves, no regex) covers every shard count here.
+		if [ "$mode" = go-run ] && [ "$n" = 2 ] && [ "$timings" = real ]; then continue; fi
 		: >"$tmp/union"
 		for ((i = 0; i < n; i++)); do items_of "$mode" "$i/$n" >>"$tmp/union"; done
 		if [ "$(LC_ALL=C sort "$tmp/union")" = "$(LC_ALL=C sort "$tmp/all")" ]; then
