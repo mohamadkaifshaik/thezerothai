@@ -19,18 +19,23 @@
 #     tests show up as heavy only through the shard they happened to share with their neighbours; a name two packages
 #     share gets both shares. The names of a shard come from `shard.sh go-names <i>/<n>` as it is now: run this on the
 #     logs of a run made at this checkout's test set and with the timings (or SHARD_TIMINGS_DIR=<none>) that run used.
-#     Run test-int with -v and extend this script if that is not accurate enough.
+#     That even split hides a package's heavy tests (internal/apiserver runs in every shard and made the shards uneven), so
+#     when the logs are `go test -v` output (run test-int once with -v for a refresh; CI does not), a name's time is
+#     its own `--- PASS: <name> (<s>s)` line (FAIL and SKIP lines too; subtests, which are indented, are not counted),
+#     summed over the packages that print it, and the rule above is not used. All logs must be one kind or the other.
 #   go-packages: the package's `ok` seconds plus 1.5 s for compiling and linking its race test binary.
-# Needs bash, awk, grep, sed. BACKEND_DIR (default backend) names the Go module for go-names.
+# Needs bash, awk, grep, sed. BACKEND_DIR (default backend) names the Go module for go-names. SHARD_TIMINGS_DIR (default
+# scripts/ci/timings) is where the file is written, as shard.sh reads it from.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-out=$root/scripts/ci/timings
+out=${SHARD_TIMINGS_DIR:-$root/scripts/ci/timings}
 usage="usage: refresh-timings.sh flutter|go-names|go-packages <job log>..."
 mode=${1:-}
 [ "$#" -ge 2 ] || { echo "$usage" >&2; exit 2; }
 shift
 for f in "$@"; do [ -f "$f" ] || { echo "refresh-timings.sh: no log at $f" >&2; exit 2; }; done
 tab=$(printf '\t')
+vline='^[0-9-]+T[0-9:.]+Z --- (PASS|FAIL|SKIP): [^ ]+ \('
 
 # clean <log>...: ANSI colour and CRs out, the logs one after the other with a marker line after each.
 clean() {
@@ -40,6 +45,20 @@ clean() {
 		echo "@@LOG-END"
 	done
 }
+
+# go-names logs are either all `go test -v` output (top-level "--- PASS: Name (1.23s)" lines) or all plain; mode go-names-verbose
+# is the first kind. (grep -c reads every line: a `grep -q` would SIGPIPE the sed under pipefail.)
+if [ "$mode" = go-names ]; then
+	verbose=0
+	for f in "$@"; do
+		if [ "$(clean "$f" | grep -cE "$vline" || true)" -gt 0 ]; then verbose=$((verbose + 1)); fi
+	done
+	if [ "$verbose" -gt 0 ] && [ "$verbose" -lt "$#" ]; then
+		echo "refresh-timings.sh: go-names logs mix -v output and plain output: give one kind" >&2
+		exit 2
+	fi
+	if [ "$verbose" -gt 0 ]; then mode=go-names-verbose; fi
+fi
 
 # ok_lines <log>...: "<package relative to backend>\t<ms>" for every passing package, "@@LOG-END" after each log.
 ok_lines() {
@@ -91,9 +110,21 @@ go-names)
 	awk -F '\t' '{ w[$2] += $1 } END { for (x in w) printf "%d\t%s\n", (w[x] < 10 ? 10 : w[x]), x }' "$out/.weights.tmp" |
 		LC_ALL=C sort -t "$tab" -k2,2 >"$out/go-names.tsv"
 	rm -f "$out"/.pkgnames.tmp "$out"/.weights.tmp "$out"/.shardnames.tmp "$out"/.ok.tmp ;;
+go-names-verbose)
+	# One row per top-level name: its --- line seconds, summed over every package that prints the name (shard.sh -run runs
+	# the name in each of them), at least 10 ms. Subtest lines are indented, so the pattern (which needs "Z ---") skips them.
+	clean "$@" | VLINE=$vline awk '
+		/^@@LOG-END/ { next }
+		$0 ~ ENVIRON["VLINE"] {
+			sec = $5; gsub(/[()s]/, "", sec)
+			ms[$4] += sec * 1000
+		}
+		END { for (x in ms) printf "%d\t%s\n", (ms[x] < 10 ? 10 : int(ms[x] + 0.5)), x }' |
+		LC_ALL=C sort -t "$tab" -k2,2 >"$out/go-names.tsv" ;;
 go-packages)
 	ok_lines "$@" | awk -F '\t' '!/^@@LOG-END/ { printf "%d\t./%s\n", $2 + 1500, $1 }' |
 		LC_ALL=C sort -t "$tab" -k2,2 >"$out/go-packages.tsv" ;;
 *) echo "$usage" >&2; exit 2 ;;
 esac
-echo "wrote $(wc -l <"$out/$mode.tsv" | tr -d ' ') rows to scripts/ci/timings/$mode.tsv"
+kind=${mode%-verbose}
+echo "wrote $(wc -l <"$out/$kind.tsv" | tr -d ' ') rows to $out/$kind.tsv"

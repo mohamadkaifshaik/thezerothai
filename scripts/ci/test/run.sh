@@ -293,5 +293,28 @@ expect_err merge-none "no shard profiles" bash "$ci/cover.sh" merge "$cov/m.out"
 expect_err gate-no-profile "no profile at" bash "$ci/cover.sh" gate "$cov/absent.out" 70 internal/
 expect usage-cover 1 bash "$ci/cover.sh" frobnicate
 
+# --- refresh-timings.sh go-names from `go test -v` logs: per-test times, not a package's seconds split over its names ---
+rt=$tmp/refresh
+mkdir -p "$rt/out"
+T=2026-12-09T08:00:00.0000000Z
+# Package one: TestAlpha 1.50 s (a subtest, indented, is not counted), TestBeta 0.04 s, TestGamma skipped, TestDelta failed 2.00 s.
+printf '%s\n' \
+	"$T === RUN   TestAlpha" \
+	"$T     --- PASS: TestAlpha/sub (0.20s)" \
+	"$T --- PASS: TestAlpha (1.50s)" \
+	"$T --- PASS: TestBeta (0.04s)" \
+	"$T --- SKIP: TestGamma (0.00s)" \
+	"$T --- FAIL: TestDelta (2.00s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p1\t4.100s' "$T")" >"$rt/v1.log"
+# Package two (another shard's log): TestAlpha again, 0.50 s: a name two packages share weighs both.
+printf '%s\n' \
+	"$T --- PASS: TestAlpha (0.50s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p2\t1.000s' "$T")" >"$rt/v2.log"
+printf '%s\n' "$(printf '%s ok  \tgithub.com/x/backend/internal/p3\t3.000s' "$T")" >"$rt/plain.log"
+refresh_names() { SHARD_TIMINGS_DIR=$rt/out bash "$ci/refresh-timings.sh" go-names "$@" >/dev/null && cat "$rt/out/go-names.tsv"; }
+expect_out refresh-verbose-names "$(printf '2000\tTestAlpha\n40\tTestBeta\n2000\tTestDelta\n10\tTestGamma')" refresh_names "$rt/v1.log" "$rt/v2.log"
+expect refresh-verbose-mixed 2 refresh_names "$rt/v1.log" "$rt/plain.log"
+grep -q "mix" "$tmp/err" || { echo "FAIL refresh-verbose-mixed: stderr lacks 'mix'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]
