@@ -203,6 +203,36 @@ printf '5000	./p1
 expect_out go-packages-timed-0of2 ./p1 "${timed[@]}" bash "$ci/shard.sh" go-packages 0/2
 expect_out go-packages-timed-1of2 "$(lines ./p3 ./p4)" "${timed[@]}" bash "$ci/shard.sh" go-packages 1/2
 
+# --- per-package packing: <SHARD_TIMINGS_DIR>/go-test-costs.tsv, "<ms>	<package>	<name>" (pack-names.sh) ---
+# Fixture tests: p1 has ExampleA FuzzParse TestA TestB, p2 has TestA TestC_sub (TestA is in both packages). All 1000 ms: p1 totals
+# 4000, p2 2000. With 2 shards each shard must get 2000 ms of p1 and 1000 ms of p2. By hand: TestA and TestC_sub (the largest
+# share of their package, 1e6) first: TestA -> shard 0, TestC_sub -> shard 1 (p2 is already 1000 on shard 0); ExampleA -> shard 1
+# (p1 1000 vs 0), FuzzParse -> shard 0 (tie, lowest index), TestB -> shard 1 (p1 2000 vs 1000).
+cm=$tmp/costs
+mkdir -p "$cm/ok" "$cm/stale" "$cm/unmeasured" "$cm/crlf" "$cm/nomatch"
+printf '1000\tp1\tExampleA\n1000\tp1\tFuzzParse\n1000\tp1\tTestA\n1000\tp1\tTestB\n1000\tp2\tTestA\n1000\tp2\tTestC_sub\n' >"$cm/ok/go-test-costs.tsv"
+costed() { env SHARD_TIMINGS_DIR="$1" APP_DIR="$fx/app" BACKEND_DIR="$fx/backend" bash "$ci/shard.sh" "${@:2}"; }
+expect_out costs-0of2 '^(FuzzParse|TestA)$' costed "$cm/ok" go-run 0/2
+expect_out costs-1of2 '^(ExampleA|TestB|TestC_sub)$' costed "$cm/ok" go-run 1/2
+# A deleted test, and a row for a package that does not exist, are ignored: same shards.
+{ cat "$cm/ok/go-test-costs.tsv"; printf '99999\tp1\tTestGone\n50000\tp9\tTestA\n'; } >"$cm/stale/go-test-costs.tsv"
+expect_out costs-stale-rows-ignored '^(FuzzParse|TestA)$' costed "$cm/stale" go-run 0/2
+# A new test with no row (TestB here) weighs the mean of its package (1000): same shards.
+grep -v 'TestB' "$cm/ok/go-test-costs.tsv" >"$cm/unmeasured/go-test-costs.tsv"
+expect_out costs-unmeasured-package-mean '^(ExampleA|TestB|TestC_sub)$' costed "$cm/unmeasured" go-run 1/2
+# CRLF line endings in the file (a Windows checkout without an eol attribute for .tsv): same shards.
+sed 's/$/\r/' "$cm/ok/go-test-costs.tsv" >"$cm/crlf/go-test-costs.tsv"
+expect_out costs-crlf '^(FuzzParse|TestA)$' costed "$cm/crlf" go-run 0/2
+# A cost file that matches nothing in this checkout is no timing at all: the untimed round robin (as go-0of2 / go-1of2 above).
+printf '5\tzz\tNope\n' >"$cm/nomatch/go-test-costs.tsv"
+expect_out costs-no-match-falls-back '^(ExampleA|TestA|TestC_sub)$' costed "$cm/nomatch" go-run 0/2
+# go-names prints the same names as go-run packs, and every shard count is a partition of the fixture's names.
+for n in 1 2 3; do
+	: >"$cm/union"
+	for ((i = 0; i < n; i++)); do costed "$cm/ok" go-names "$i/$n" >>"$cm/union"; done
+	if [ "$(LC_ALL=C sort "$cm/union")" = "$(lines ExampleA FuzzParse TestA TestB TestC_sub)" ]; then pass=$((pass + 1)); else echo "FAIL costs-partition-$n: the shards are not a partition"; failed=$((failed + 1)); fi
+done
+
 # --- this checkout: for several shard counts the shards are disjoint and together are exactly the whole suite ---
 # go-names is the whole list (one regex for every name is over go-run's size limit); go-run must hold the same names.
 items_of() { # <mode> <spec>: one item per line (go-run regexes are unpacked into names)
@@ -210,12 +240,16 @@ items_of() { # <mode> <spec>: one item per line (go-run regexes are unpacked int
 }
 for timings in none real; do
 if [ "$timings" = real ]; then export SHARD_TIMINGS_DIR=$ci/timings; else export SHARD_TIMINGS_DIR=$tmp/no-timings; fi
-for mode in flutter-files go-run go-packages; do
+for mode in flutter-files go-run go-names go-packages; do
 	full=$mode
 	[ "$mode" = go-run ] && full=go-names
 	shard "$full" 0/1 >"$tmp/all" || { echo "FAIL repo-$mode: shard.sh $full 0/1 failed"; failed=$((failed + 1)); continue; }
 	[ -s "$tmp/all" ] || { echo "FAIL repo-$mode: no items in this checkout"; failed=$((failed + 1)); continue; }
 	for n in 2 3 4 6 7; do
+		# go-test-costs.tsv packs by time per package, not by number of names: at 2 shards one shard holds most of the (cheap)
+		# names and its -run regex is over go-run's 100000-byte guard, which shard.sh reports ("raise this suite's shard count").
+		# CI runs 6; go-names (the names themselves, no regex) covers every shard count here.
+		if [ "$mode" = go-run ] && [ "$n" = 2 ] && [ "$timings" = real ]; then continue; fi
 		: >"$tmp/union"
 		for ((i = 0; i < n; i++)); do items_of "$mode" "$i/$n" >>"$tmp/union"; done
 		if [ "$(LC_ALL=C sort "$tmp/union")" = "$(LC_ALL=C sort "$tmp/all")" ]; then
@@ -228,6 +262,19 @@ for mode in flutter-files go-run go-packages; do
 	done
 done
 done
+
+# --- test-int-shard.sh: TEST_INT_VERBOSE adds -v (a one-off run for refresh-timings.sh go-costs; CI runs without it) ---
+fakebin=$tmp/fakebin
+mkdir -p "$fakebin"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"$GO_ARGS_FILE"\n' >"$fakebin/go"
+chmod +x "$fakebin/go"
+go_args() { # <extra env assignment or ''>: the arguments test-int-shard.sh 0/6 gives `go`
+	rm -f "$tmp/go-args"
+	env GO_ARGS_FILE="$tmp/go-args" PATH="$fakebin:$PATH" $1 bash "$ci/test-int-shard.sh" 0/6 >/dev/null 2>"$tmp/err" && cat "$tmp/go-args"
+}
+if [ "$(go_args "" | sed -n '1,2p' | paste -sd' ' -)" = "test -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-no-verbose: want 'test -tags=integration' first"; failed=$((failed + 1)); fi
+if [ "$(go_args "TEST_INT_VERBOSE=1" | sed -n '1,3p' | paste -sd' ' -)" = "test -v -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-verbose: want 'test -v -tags=integration' first"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); fi
+if [ "$(go_args "TEST_INT_VERBOSE=" | sed -n '1,2p' | paste -sd' ' -)" = "test -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-verbose-empty: an empty TEST_INT_VERBOSE must not add -v"; failed=$((failed + 1)); fi
 
 # --- changed-groups.sh: which ci.yml job groups a change needs (fail open) ---
 ALL='go_checks=true go_unit=true int=true flutter=true promotion=true crypto=true crypto_web=true android=true e2ee_smoke=true'
@@ -292,6 +339,108 @@ expect_err merge-unexpanded-glob "no profile at" bash "$ci/cover.sh" merge "$cov
 expect_err merge-none "no shard profiles" bash "$ci/cover.sh" merge "$cov/m.out"
 expect_err gate-no-profile "no profile at" bash "$ci/cover.sh" gate "$cov/absent.out" 70 internal/
 expect usage-cover 1 bash "$ci/cover.sh" frobnicate
+
+# --- refresh-timings.sh go-names from `go test -v` logs: per-test times, not a package's seconds split over its names ---
+rt=$tmp/refresh
+mkdir -p "$rt/out"
+T=2026-12-09T08:00:00.0000000Z
+# Package one: TestAlpha 1.50 s (a subtest, indented, is not counted), TestBeta 0.04 s, TestGamma skipped, TestDelta failed 2.00 s.
+printf '%s\n' \
+	"$T === RUN   TestAlpha" \
+	"$T     --- PASS: TestAlpha/sub (0.20s)" \
+	"$T --- PASS: TestAlpha (1.50s)" \
+	"$T --- PASS: TestBeta (0.04s)" \
+	"$T --- SKIP: TestGamma (0.00s)" \
+	"$T --- FAIL: TestDelta (2.00s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p1\t4.100s' "$T")" >"$rt/v1.log"
+# Package two (another shard's log): TestAlpha again, 0.50 s: a name two packages share weighs both.
+printf '%s\n' \
+	"$T --- PASS: TestAlpha (0.50s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p2\t1.000s' "$T")" >"$rt/v2.log"
+printf '%s\n' "$(printf '%s ok  \tgithub.com/x/backend/internal/p3\t3.000s' "$T")" >"$rt/plain.log"
+# REFRESH_OUT_DIR is where the file goes; SHARD_TIMINGS_DIR (what shard.sh reads, "none" for an untimed split) must not move it,
+# so it points at a directory that does not exist here.
+refresh_names() { SHARD_TIMINGS_DIR=$rt/never-created REFRESH_OUT_DIR=$rt/out bash "$ci/refresh-timings.sh" go-names "$@" >/dev/null && cat "$rt/out/go-names.tsv"; }
+expect_out refresh-verbose-names "$(printf '2000\tTestAlpha\n40\tTestBeta\n2000\tTestDelta\n10\tTestGamma')" refresh_names "$rt/v1.log" "$rt/v2.log"
+expect refresh-verbose-mixed 2 refresh_names "$rt/v1.log" "$rt/plain.log"
+grep -q "mix" "$tmp/err" || { echo "FAIL refresh-verbose-mixed: stderr lacks 'mix'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+# A plain (no -v) log of a failing run still has a top-level "--- FAIL:" line: that alone is not -v output, so the plain path
+# runs (and, with no "==> go test, test-int shard" line in this fixture, rejects the log) instead of writing a one-row file.
+printf '%s\n' "$T --- FAIL: TestFlaky (3.10s)" "$(printf '%s FAIL\tgithub.com/x/backend/internal/p4\t3.200s' "$T")" >"$rt/failonly.log"
+expect refresh-plain-fail-not-verbose 2 refresh_names "$rt/failonly.log"
+grep -q "has no '==> go test, test-int shard" "$tmp/err" || { echo "FAIL refresh-plain-fail-not-verbose: stderr lacks the plain-path message"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+
+# --- refresh-timings.sh go-costs: per (package, test name) times from `go test -v` logs, for pack-names.sh ---
+# Block of a package = its top-level --- lines up to the "ok <pkg>" line that closes it; a failed package ("FAIL <pkg>") is dropped.
+printf '%s\n' \
+	"$T === RUN   TestA" \
+	"$T --- PASS: TestA (1.50s)" \
+	"$T     --- PASS: TestA/sub (0.20s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p1\t4.100s' "$T")" \
+	"$T --- PASS: TestA (0.50s)" \
+	"$T --- PASS: TestB (0.04s)" \
+	"$T --- SKIP: TestD (0.00s)" \
+	"$(printf '%s ok  \tgithub.com/x/backend/internal/p2\t1.000s' "$T")" \
+	"$T --- FAIL: TestC (2.00s)" \
+	"$(printf '%s FAIL\tgithub.com/x/backend/internal/p3\t2.100s' "$T")" >"$rt/costs.log"
+refresh_costs() { SHARD_TIMINGS_DIR=$rt/never-created REFRESH_OUT_DIR=$rt/out bash "$ci/refresh-timings.sh" go-costs "$@" >/dev/null && cat "$rt/out/go-test-costs.tsv"; }
+expect_out refresh-costs-rows "$(printf '1500\tinternal/p1\tTestA\n500\tinternal/p2\tTestA\n40\tinternal/p2\tTestB\n10\tinternal/p2\tTestD')" refresh_costs "$rt/costs.log"
+expect refresh-costs-plain-log 2 refresh_costs "$rt/plain.log"
+grep -q "no go test -v output" "$tmp/err" || { echo "FAIL refresh-costs-plain-log: stderr lacks 'no go test -v output'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+
+# --- pack-names.sh: shards balanced per package (packages of a shard run in parallel, their tests one after another) ---
+pn=$tmp/pack
+mkdir -p "$pn"
+pack() { bash "$ci/pack-names.sh" "$@"; }
+# Two packages of ten tests each, 10 s a test. A packer that balances only the sum can put all of P in one shard and all of Q in
+# the other (both sum to 100 s); the wall time of a shard is its biggest package, so each shard must hold 5 of each.
+: >"$pn/rows"
+for i in 0 1 2 3 4 5 6 7 8 9; do printf 'internal/p\tTestP%s\t10000\ninternal/q\tTestQ%s\t10000\n' "$i" "$i" >>"$pn/rows"; done
+for i in 0 1; do pack "$i/2" <"$pn/rows" >"$pn/s$i" 2>"$pn/err"; done
+for i in 0 1; do
+	if [ "$(grep -c '^TestP' "$pn/s$i")" = 5 ] && [ "$(grep -c '^TestQ' "$pn/s$i")" = 5 ]; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL pack-per-package-balance (shard $i): want 5 TestP and 5 TestQ"
+		sed 's/^/    /' "$pn/s$i" "$pn/err"
+		failed=$((failed + 1))
+	fi
+done
+if [ "$(cat "$pn/s0" "$pn/s1" | LC_ALL=C sort)" = "$(cut -f2 "$pn/rows" | LC_ALL=C sort)" ]; then pass=$((pass + 1)); else echo "FAIL pack-partition: the 2 shards are not a partition"; failed=$((failed + 1)); fi
+if [ "$(pack 0/2 <"$pn/rows")" = "$(cat "$pn/s0")" ] && [ -s "$pn/s0" ]; then pass=$((pass + 1)); else echo "FAIL pack-deterministic: a second run differs (or shard 0 is empty)"; failed=$((failed + 1)); fi
+# CRLF rows give the same shards.
+sed 's/$/\r/' "$pn/rows" >"$pn/rows-crlf"
+if [ "$(pack 0/2 <"$pn/rows-crlf")" = "$(cat "$pn/s0")" ]; then pass=$((pass + 1)); else echo "FAIL pack-crlf: CRLF rows changed the shard"; failed=$((failed + 1)); fi
+# A name in two packages runs in both, in one shard.
+{ cat "$pn/rows"; printf 'internal/p\tTestShared\t7000\ninternal/q\tTestShared\t3000\n'; } >"$pn/rows-shared"
+n=0
+for i in 0 1 2; do if pack "$i/3" <"$pn/rows-shared" | grep -qx TestShared; then n=$((n + 1)); fi; done
+if [ "$n" = 1 ]; then pass=$((pass + 1)); else echo "FAIL pack-shared-name: TestShared is in $n of 3 shards, want 1"; failed=$((failed + 1)); fi
+# Tiny and zero totals: no division by zero, still a partition of every name.
+printf 'internal/z\tTestZ0\t0\ninternal/z\tTestZ1\t0\ninternal/t\tTestT0\t10\ninternal/t\tTestT1\t10\ninternal/t\tTestT2\t10\n' >"$pn/rows-tiny"
+{ pack 0/2 <"$pn/rows-tiny"; pack 1/2 <"$pn/rows-tiny"; } >"$pn/tiny-all" 2>"$pn/err"
+if [ "$(LC_ALL=C sort "$pn/tiny-all")" = "$(cut -f2 "$pn/rows-tiny" | LC_ALL=C sort)" ]; then pass=$((pass + 1)); else echo "FAIL pack-tiny-totals: not a partition"; sed 's/^/    /' "$pn/err"; failed=$((failed + 1)); fi
+# The first name of every package sees fill 0 on every shard (a tie): ties go to the shard with the least total load, not to shard 0,
+# or the heaviest test of every package lands together and the lowest shards carry far more than the rest.
+printf 'internal/a\tTestA\t1000\ninternal/b\tTestB\t1000\ninternal/c\tTestC\t1000\n' >"$pn/rows-three"
+for i in 0 1 2; do
+	if [ "$(pack "$i/3" <"$pn/rows-three" | wc -l | tr -d ' ')" = 1 ]; then pass=$((pass + 1)); else echo "FAIL pack-tie-three-packages (shard $i): want exactly one name per shard"; failed=$((failed + 1)); fi
+done
+# Six one-test packages over 3 shards: two names each (before: all in shard 0, shards 1 and 2 empty).
+: >"$pn/rows-six"
+for k in 1 2 3 4 5 6; do printf 'internal/p%s\tTest%s\t500\n' "$k" "$k" >>"$pn/rows-six"; done
+for i in 0 1 2; do
+	if [ "$(pack "$i/3" <"$pn/rows-six" 2>/dev/null | wc -l | tr -d ' ')" = 2 ]; then pass=$((pass + 1)); else echo "FAIL pack-tie-six-packages (shard $i): want 2 names"; failed=$((failed + 1)); fi
+done
+# Three packages of six tests (600..100 ms): every package is balanced on its own AND the shards carry about the same in total.
+: >"$pn/rows-mixed"
+for k in a b c; do for c in 600 500 400 300 200 100; do printf 'internal/%s\tTest%s%s\t%s\n' "$k" "$k" "$c" "$c" >>"$pn/rows-mixed"; done; done
+for i in 0 1 2; do pack "$i/3" <"$pn/rows-mixed" >"$pn/m$i"; done
+spread=$(for i in 0 1 2; do awk -F '\t' -v f="$pn/m$i" 'BEGIN { while ((getline l < f) > 0) w[l] = 1 } ($2 in w) { s += $3 } END { print s }' "$pn/rows-mixed"; done | sort -n | awk 'NR == 1 { lo = $1 } { hi = $1 } END { printf "%d", hi * 100 / lo }')
+if [ "$spread" -le 120 ]; then pass=$((pass + 1)); else echo "FAIL pack-total-load-spread: heaviest shard is $spread% of the lightest (want <= 120)"; failed=$((failed + 1)); fi
+expect pack-spec-bare 2 pack 1 </dev/null
+expect pack-spec-index-too-big 2 pack 3/3 </dev/null
+expect pack-spec-nan 2 pack a/b </dev/null
 
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]
