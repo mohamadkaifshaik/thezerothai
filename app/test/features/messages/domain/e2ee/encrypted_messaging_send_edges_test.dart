@@ -10,9 +10,9 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/fake_vault_world.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/fakes/fake_vault_world.dart';
 
 // Plan 5a Task 13b, fix round of the 13b-i review (task-13b-review.md,
 // controller rulings 1-5): the send branches the review found untested.

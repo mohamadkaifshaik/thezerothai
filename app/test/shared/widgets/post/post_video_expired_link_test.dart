@@ -14,8 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../support/fake_network_type_service.dart';
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fakes/fake_network_type_service.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 /// A cached feed row keeps the signed link it was fetched with. A clip whose
 /// link has run out fetches its post again for a new one instead of staying a

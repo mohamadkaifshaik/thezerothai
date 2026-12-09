@@ -9,8 +9,8 @@ import 'package:flutter/foundation.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// X-style media on a list card: media keeps the card's full body width (no
 /// indent to a text column), and a several-images row scrolls to the screen's

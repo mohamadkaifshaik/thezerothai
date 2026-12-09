@@ -7,7 +7,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The skeleton reserves the card's footprint (avatar, padding, media
 /// slots) and the empty state has an action slot.

@@ -6,7 +6,7 @@ import 'package:dzeroth/core/telemetry/telemetry_consent_store.dart';
 import 'package:dzeroth/core/telemetry/telemetry_inputs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/telemetry_e2e_rig.dart';
+import '../../support/rigs/telemetry_e2e_rig.dart';
 
 /// The decision matrix and the forget/reset, end to end over
 /// the real controller, hooks, consent and database stores, and the real

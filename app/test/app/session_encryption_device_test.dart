@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_vault_world.dart';
+import '../support/fakes/fake_vault_world.dart';
 
 class _MockSession extends Mock implements VaultSession {}
 

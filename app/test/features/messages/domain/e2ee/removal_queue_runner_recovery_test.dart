@@ -9,8 +9,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/removal_record.dart';
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/removal_queue_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/removal_queue_harness.dart';
 
 // The removal queue's fix-round tests (Task 11 review): the hooks under a
 // held lock, the intent record, the own-list refresh, the durable

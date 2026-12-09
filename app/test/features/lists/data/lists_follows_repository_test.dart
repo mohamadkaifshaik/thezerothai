@@ -10,7 +10,7 @@ import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 const _key = 'key-0123456789-abcdef';
 

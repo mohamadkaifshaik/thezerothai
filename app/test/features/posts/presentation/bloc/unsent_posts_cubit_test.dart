@@ -6,7 +6,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/features/posts/presentation/bloc/unsent_posts_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_drafts_repository.dart';
+import '../../../../support/fakes/fake_drafts_repository.dart';
 
 class _BrokenDrafts extends FakeDraftsRepository {
   @override

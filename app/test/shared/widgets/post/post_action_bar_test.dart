@@ -11,9 +11,9 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/dz_finders.dart';
-import '../../../support/media_pager.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/helpers/media_pager.dart';
 
 Widget _host(Widget child, {double width = 360}) => MaterialApp(
   theme: appDarkTheme,

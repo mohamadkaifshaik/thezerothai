@@ -11,8 +11,8 @@ import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart'
     as locenum;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 /// `ListNearbyBeacons` through the repository.
 void main() {

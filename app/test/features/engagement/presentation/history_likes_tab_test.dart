@@ -50,14 +50,14 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../support/bookmarks_fixtures.dart';
-import '../../../support/app_fonts.dart';
-import '../../../support/dz_finders.dart';
-import '../../../support/fake_transport.dart';
-import '../../../support/geometry.dart';
-import '../../../support/likes_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/bookmarks_fixtures.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/likes_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

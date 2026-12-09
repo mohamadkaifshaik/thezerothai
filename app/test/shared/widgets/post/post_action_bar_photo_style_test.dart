@@ -7,8 +7,8 @@ import 'package:dzeroth/shared/widgets/post/post_views_stat.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The photo viewer's action row (ZPhotoViewer): order, even spacing and the
 /// pink / green / teal states, with the feed's row unchanged.

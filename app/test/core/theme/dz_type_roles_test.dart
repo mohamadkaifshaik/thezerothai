@@ -2,7 +2,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/app_fonts.dart';
+import '../../support/helpers/app_fonts.dart';
 
 void main() {
   setUpAll(loadAppFonts);

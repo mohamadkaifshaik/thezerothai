@@ -15,8 +15,8 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 13, fix round 1: the pipeline's remembered hints. I2: a
 // remembered delete is applied as soon as the vault is ready, whatever the

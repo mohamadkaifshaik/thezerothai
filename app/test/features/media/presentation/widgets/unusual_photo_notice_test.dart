@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 const _narrowText =
     'This photo is very narrow, so it will be cropped in the feed. People '

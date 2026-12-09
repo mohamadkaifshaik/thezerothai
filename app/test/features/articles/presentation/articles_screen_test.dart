@@ -48,12 +48,12 @@ import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/beacons_rig.dart' show FakeOnboardingBloc;
-import '../../../support/fake_articles_server.dart';
-import '../../../support/fake_transport.dart';
-import '../../../support/geometry.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/beacons_rig.dart' show FakeOnboardingBloc;
+import '../../../support/fakes/fake_articles_server.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 

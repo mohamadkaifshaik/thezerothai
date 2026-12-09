@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 import 'attachments_cubit_video_test.dart' show FakeVideoPipeline;
 
 /// A video starts uploading as soon as its editor closes (as on X), so Post

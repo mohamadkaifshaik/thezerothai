@@ -17,9 +17,9 @@ import 'package:dzeroth/shared/widgets/post/pending_post_status_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_network_type_service.dart';
-import '../../../../support/media_fixtures.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/fakes/fake_network_type_service.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
 

@@ -6,8 +6,8 @@ import 'package:dzeroth/features/posts/presentation/bloc/composer_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/media_fixtures.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _Posts extends Mock implements PostsRepository {}
 

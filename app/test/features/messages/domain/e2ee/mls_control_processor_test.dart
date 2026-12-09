@@ -8,7 +8,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_vault_cipher.dart';
+import '../../../../support/fakes/fake_vault_cipher.dart';
 
 void main() {
   final reportKey = List<int>.filled(32, 0x11);

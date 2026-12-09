@@ -6,7 +6,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/sync_coordinator.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/sync_work_fake.dart';
+import '../../../../support/fakes/sync_work_fake.dart';
 
 // Plan 5a Task 13, fix round 1: the coordinator across a restart (the flag
 // turning on calls onVaultReady again with no stop()), across a wake (stop()

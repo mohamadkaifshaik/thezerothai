@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/tablet_modal_harness.dart';
-import '../../../support/theme_harness.dart' show kBoundaryWidths;
+import '../../../support/rigs/tablet_modal_harness.dart';
+import '../../../support/rigs/theme_harness.dart' show kBoundaryWidths;
 
 /// The date and time pickers on the tablet layout (T8d; T2 deferred them):
 /// the same Material dialogs, on the root navigator and centred on the

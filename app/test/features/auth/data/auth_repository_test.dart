@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/session_tokens.dart';
+import '../../../support/helpers/session_tokens.dart';
 
 class _MockFirebaseAuth extends Mock implements fb.FirebaseAuth {}
 

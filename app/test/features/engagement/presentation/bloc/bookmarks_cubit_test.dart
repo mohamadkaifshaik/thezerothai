@@ -12,8 +12,8 @@ import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_transport.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/fakes/fake_transport.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 pb.PostView _view({bool? bookmarked}) => pb.PostView(
   post: pb.Post(

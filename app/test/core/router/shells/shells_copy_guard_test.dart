@@ -8,8 +8,8 @@ import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/shells_copy_guard.dart';
-import '../../../support/shells_harness.dart';
+import '../../../support/helpers/shells_copy_guard.dart';
+import '../../../support/rigs/shells_harness.dart';
 
 /// The copy guard over all four pages, the drawer rows and the More
 /// menu. The Premium pop-up is the only place a rupee amount may

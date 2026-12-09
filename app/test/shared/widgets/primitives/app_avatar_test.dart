@@ -5,9 +5,9 @@ import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/contrast.dart';
-import '../../../support/failing_image_cache.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/contrast.dart';
+import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 void main() {
   testWidgets('empty url shows the person icon', (tester) async {

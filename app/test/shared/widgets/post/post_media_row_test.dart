@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// A post's several-images row: tiles of one height at their own aspects,
 /// swipeable, each tile tappable and labelled.

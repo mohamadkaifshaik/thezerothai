@@ -12,8 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

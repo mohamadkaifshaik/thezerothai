@@ -7,7 +7,7 @@ import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/dz_finders.dart';
+import '../../../support/helpers/dz_finders.dart';
 
 /// X's photo viewer action row (phone): reply, repost and like as equal
 /// grey pills with counts, then bookmark and share as grey circles. The bar

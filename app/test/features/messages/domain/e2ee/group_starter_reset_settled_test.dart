@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_reset_harness.dart';
+import '../../../../support/rigs/e2ee_reset_harness.dart';
 
 // Plan 5a Task 13, gate item 20 (Task 11 follow-up SA L6): the starter
 // tells the pipeline when it settled this device's own reset, so a removal

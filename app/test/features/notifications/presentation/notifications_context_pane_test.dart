@@ -20,13 +20,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/geometry.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockNotificationsRepository extends Mock
     implements NotificationsRepository {}

@@ -6,7 +6,7 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 void main() {
   late MessagingFeatureGate gate;

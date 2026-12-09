@@ -16,10 +16,10 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/fake_send_repository.dart';
-import '../../../../support/fake_vault_world.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/fakes/fake_vault_world.dart';
 
 // Plan 5a Task 13b, step 13b-i: EncryptedMessagingImpl's send path, its
 // unsent rows, and the thin maps (reset, device keys, hasLocal), over the

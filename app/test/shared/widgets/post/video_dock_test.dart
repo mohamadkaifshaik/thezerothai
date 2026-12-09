@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 const _url = 'https://media.example/clip.mp4';
 const _channel = MethodChannel('dzeroth/pip-test');

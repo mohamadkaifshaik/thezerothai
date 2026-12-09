@@ -14,7 +14,7 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_transport.dart';
+import '../../support/fakes/fake_transport.dart';
 
 const _getMe = '/dzeroth.identity.v1.IdentityService/GetMe';
 const _uid = 'q7Zk3mV9aXb2LcD8eF1gH4iJ5kL6';

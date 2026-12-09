@@ -8,7 +8,7 @@ import 'package:dzeroth/core/vault/vault_cipher_stub.dart' as stub;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_crypto_engine.dart';
+import '../../support/fakes/fake_crypto_engine.dart';
 
 const _channel = MethodChannel('dzeroth/vault_key');
 

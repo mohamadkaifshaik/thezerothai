@@ -10,9 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/media_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/media_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _create = '/dzeroth.media.v1.MediaService/CreateUpload';
 const _finalize = '/dzeroth.media.v1.MediaService/FinalizeUpload';

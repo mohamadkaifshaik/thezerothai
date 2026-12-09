@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_inbox_rig.dart';
-import '../../../../support/fake_encryption_device.dart';
+import '../../../../support/rigs/encrypted_inbox_rig.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
 
 /// The claim widget and its visibility rules outside the inbox.
 void main() {

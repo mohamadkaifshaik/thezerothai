@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 const _url = 'https://dzeroth.com/post/1234567890123456789';
 

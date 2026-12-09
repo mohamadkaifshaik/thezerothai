@@ -17,8 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/creator_insights_fixtures.dart';
-import '../../../../support/app_fonts.dart';
+import '../../../../support/fixtures/creator_insights_fixtures.dart';
+import '../../../../support/helpers/app_fonts.dart';
 
 const _screenshots = bool.fromEnvironment('STUDIO_SCREENSHOTS');
 

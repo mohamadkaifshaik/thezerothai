@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// Regression (T8c review, assigned to R1): the image painted over its
 /// InkWell, whose ink (ripple, hover and the keyboard focus highlight) is

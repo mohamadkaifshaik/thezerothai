@@ -6,7 +6,7 @@ import 'package:dzeroth/features/search/presentation/bloc/trends_state.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_search_repository.dart';
+import '../../../../support/fakes/fake_search_repository.dart';
 
 void main() {
   late FakeSearchRepository repo;

@@ -15,8 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 

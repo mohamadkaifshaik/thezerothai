@@ -4,7 +4,7 @@ import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 void main() {
   Future<void> disableAll(PostsFeatureGate gate) async {

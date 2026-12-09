@@ -3,7 +3,7 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 List<ConversationHits> _search(
   String query,

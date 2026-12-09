@@ -23,10 +23,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_search_rig.dart';
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_transport.dart';
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/rigs/encrypted_search_rig.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_transport.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 const _todayIdle =
     'Finds messages from conversations you have opened on this device.';

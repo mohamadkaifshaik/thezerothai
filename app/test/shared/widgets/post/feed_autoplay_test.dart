@@ -12,8 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../support/fake_network_type_service.dart';
-import '../../../support/fake_video_controller.dart';
+import '../../../support/fakes/fake_network_type_service.dart';
+import '../../../support/fakes/fake_video_controller.dart';
 
 /// Feed autoplay as on X: the clip most on screen plays muted and looped, one
 /// at a time; GIFs on screen animate; settings, reduced motion, hidden tabs

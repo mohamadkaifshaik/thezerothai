@@ -19,9 +19,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/fake_encryption_device.dart';
-import '../../../support/tablet_modal_harness.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/fakes/fake_encryption_device.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

@@ -8,7 +8,7 @@ import 'package:logging/logging.dart';
 /// ethernet). The Data usage settings ask it; nothing else does.
 ///
 /// An interface so tests never touch the connectivity plugin
-/// (`FakeNetworkTypeService` in `test/support`).
+/// (`FakeNetworkTypeService` in `test/support/fakes`).
 abstract interface class NetworkTypeService {
   /// The last known type. Before the first check on a phone it is metered
   /// (the cautious guess, so a "Wi-Fi only" choice never spends mobile data

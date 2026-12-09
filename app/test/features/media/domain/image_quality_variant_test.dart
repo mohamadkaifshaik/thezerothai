@@ -12,7 +12,7 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../support/raster_fakes.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 /// The standard (lighter) post photo size that Settings > Data usage picks
 /// when high-quality uploads are not allowed on the connection.

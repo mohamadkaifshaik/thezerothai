@@ -10,7 +10,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/theme_harness.dart';
+import '../../support/rigs/theme_harness.dart';
 
 /// The existing primitives and Material defaults under the navy and pearl
 /// schemes (PR 1.3): every cell of the redesign matrix builds without an

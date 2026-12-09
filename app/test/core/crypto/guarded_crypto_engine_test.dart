@@ -7,7 +7,7 @@ import 'package:dzeroth/core/crypto/guarded_crypto_engine.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_crypto_engine.dart';
+import '../../support/fakes/fake_crypto_engine.dart';
 
 /// An inner engine whose `wireEpoch` waits on a completer the test controls.
 class _Scripted extends FakeCryptoEngine {

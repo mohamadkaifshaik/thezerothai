@@ -2,7 +2,7 @@ import 'package:dzeroth/core/telemetry/analytics_event.dart';
 import 'package:dzeroth/core/telemetry/usage_reporter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/recording_usage_analytics.dart';
+import '../../support/fakes/recording_usage_analytics.dart';
 
 void main() {
   test('post_created carries four fixed parameters: enum names and bools', () {

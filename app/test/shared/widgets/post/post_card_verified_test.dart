@@ -13,8 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
 

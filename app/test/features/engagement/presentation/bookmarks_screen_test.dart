@@ -34,10 +34,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/bookmarks_fixtures.dart';
-import '../../../support/dz_finders.dart';
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fixtures/bookmarks_fixtures.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

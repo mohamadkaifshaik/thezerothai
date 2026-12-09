@@ -13,8 +13,8 @@ import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/notifications_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
 
 const _list = '/dzeroth.notifications.v1.NotificationService/ListNotifications';
 const _seen =

@@ -20,13 +20,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/explore_feed_fixtures.dart';
-import '../../../support/failing_image_cache.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fixtures/explore_feed_fixtures.dart';
+import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
 
 // Explore at three widths, light and dark: the For you tab (Trending's top
 // rows, People to follow), the Explore tab's feed grid, and the standalone

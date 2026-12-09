@@ -17,10 +17,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/messaging_flow_rig.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 const _id = 'c1';
 // Twelve distinct groups of five digits.

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../support/fake_network_type_service.dart';
+import '../support/fakes/fake_network_type_service.dart';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
@@ -44,12 +44,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_push_messaging.dart';
-import '../support/media_fixtures.dart' show MockMediaRepository;
-import '../support/messaging_fixtures.dart';
-import '../support/notifications_fixtures.dart';
-import '../support/suggestions_fixtures.dart';
-import '../support/thread_test_support.dart';
+import '../support/fakes/fake_push_messaging.dart';
+import '../support/fixtures/media_fixtures.dart' show MockMediaRepository;
+import '../support/fixtures/messaging_fixtures.dart';
+import '../support/fixtures/notifications_fixtures.dart';
+import '../support/fixtures/suggestions_fixtures.dart';
+import '../support/fixtures/thread_test_support.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

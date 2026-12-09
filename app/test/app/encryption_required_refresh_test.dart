@@ -21,8 +21,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_transport.dart';
-import '../support/messaging_fixtures.dart';
+import '../support/fakes/fake_transport.dart';
+import '../support/fixtures/messaging_fixtures.dart';
 
 // Plan 6 Task 1.B fix round, security review H1: a session that is already
 // open holds the flag set of its last GetMe. A plaintext send the server

@@ -4,8 +4,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/commit_runner.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/removal_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/removal_queue_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/removal_queue_harness.dart';
 
 // The removal queue's intent tests (Task 11 review M1; whole-branch review
 // CR Minor 1 and 2; fix round 4, ruling 2; fix round 5, ruling 4): a

@@ -10,8 +10,8 @@ import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/shells_harness.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The flag-off and visibility matrix at 360 / 600 / 1200 dp on the real
 /// router. Complements the per-ticket tests (`shell_navigation_test`,

@@ -39,9 +39,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
-import '../support/fake_crypto_engine.dart';
-import '../support/fake_vault_cipher.dart';
-import '../support/fake_vault_world.dart';
+import '../support/fakes/fake_crypto_engine.dart';
+import '../support/fakes/fake_vault_cipher.dart';
+import '../support/fakes/fake_vault_world.dart';
 
 // The world of the encrypted-messaging smoke test (Plan 5a Task 16): users
 // made over the Auth emulator's REST API, profiles and follows over the

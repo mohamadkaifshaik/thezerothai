@@ -6,8 +6,8 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/messaging_flow_rig.dart';
-import '../support/thread_test_support.dart';
+import '../support/rigs/messaging_flow_rig.dart';
+import '../support/fixtures/thread_test_support.dart';
 
 class _MockTimeline extends Mock implements TimelineRepository {}
 

@@ -6,7 +6,7 @@ import 'package:dzeroth/core/network/request_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/session_tokens.dart';
+import '../../support/helpers/session_tokens.dart';
 
 class MockAuthTokenProvider extends Mock implements AuthTokenProvider {}
 

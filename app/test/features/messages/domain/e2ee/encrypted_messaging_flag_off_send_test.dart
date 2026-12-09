@@ -10,9 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/fake_send_repository.dart';
-import '../../../../support/fake_vault_world.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/fakes/fake_vault_world.dart';
 
 // Plan 5b Task 14 last round, item 1: with the flag KNOWN OFF and no vault
 // known here, the send port does not refuse for "cannot tell yet" states (the

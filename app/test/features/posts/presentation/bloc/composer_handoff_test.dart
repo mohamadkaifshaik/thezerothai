@@ -7,7 +7,7 @@ import 'package:dzeroth/features/posts/presentation/bloc/post_sender.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_posts_server.dart';
+import '../../../../support/fakes/fake_posts_server.dart';
 
 const _uid = 'u1';
 

@@ -8,8 +8,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/search/v1/search.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/messaging_fixtures.dart' show withDetail;
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/messaging_fixtures.dart' show withDetail;
 
 void main() {
   late Object Function(String procedure, Object input) answer;

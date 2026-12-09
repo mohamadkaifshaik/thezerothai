@@ -3,7 +3,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 const _tabs = [
   AppTab(label: 'For you'),

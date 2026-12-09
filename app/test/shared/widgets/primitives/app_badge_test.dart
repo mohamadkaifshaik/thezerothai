@@ -3,7 +3,7 @@ import 'package:dzeroth/shared/widgets/primitives/app_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();

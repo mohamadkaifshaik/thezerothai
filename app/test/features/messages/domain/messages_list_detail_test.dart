@@ -3,7 +3,7 @@ import 'package:dzeroth/features/messages/domain/messages_list_detail.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 /// The location rules of Messages list–detail (tablet plan sections 3 and
 /// 5.3).

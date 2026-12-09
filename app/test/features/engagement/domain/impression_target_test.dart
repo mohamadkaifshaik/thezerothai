@@ -5,7 +5,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 void main() {
   group('impressionTargetId', () {

@@ -26,10 +26,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/dz_finders.dart';
-import '../../../../support/fake_send_repository.dart';
-import '../../../../support/messaging_fixtures.dart';
-import '../../../../support/posts_fixtures.dart';
+import '../../../../support/helpers/dz_finders.dart';
+import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
 
 class _MockEngagement extends Mock implements EngagementRepository {}
 

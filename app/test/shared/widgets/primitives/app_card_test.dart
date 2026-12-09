@@ -3,8 +3,8 @@ import 'package:dzeroth/shared/widgets/primitives/app_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/contrast.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/contrast.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 BoxDecoration _cardDecoration(WidgetTester tester) {
   final box = tester.widget<Container>(

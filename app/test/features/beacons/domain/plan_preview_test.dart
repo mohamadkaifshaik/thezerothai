@@ -3,7 +3,7 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/beacons_fixtures.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 
 /// The plan a create or edit form would make, for its preview (tablet plan
 /// T8d, section 4.1 PlanCreate / PlanEdit).

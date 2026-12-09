@@ -18,8 +18,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as pb;
 
-import '../../../support/shells_harness.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

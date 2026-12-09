@@ -4,7 +4,7 @@ import 'package:dzeroth/shared/widgets/primitives/sheet_option_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 /// The "Who can reply?" sheet in both themes at 360 / 600 /
 /// 1200 dp and text scale 1.0 / 1.3.

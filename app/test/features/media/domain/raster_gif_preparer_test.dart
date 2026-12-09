@@ -7,8 +7,8 @@ import 'package:dzeroth/features/media/domain/raster_gif_preparer.dart';
 import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_fixtures.dart';
-import '../../../support/raster_fakes.dart';
+import '../../../support/fixtures/media_fixtures.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 /// The web GIF path: the codec (a worker in the browser) makes the still, the
 /// upload stays the stripped GIF. Fakes only; no pixels, no isolate.

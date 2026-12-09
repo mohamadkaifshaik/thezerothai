@@ -22,10 +22,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/geometry.dart';
-import '../../support/suggestions_fixtures.dart' show suggestedUser;
-import '../../support/theme_harness.dart';
-import '../../support/verified_ticks.dart';
+import '../../support/helpers/geometry.dart';
+import '../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
+import '../../support/rigs/theme_harness.dart';
+import '../../support/helpers/verified_ticks.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}

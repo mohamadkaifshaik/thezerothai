@@ -5,7 +5,7 @@ import 'package:dzeroth/features/location/domain/area_search.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_location_repository.dart';
+import '../../../support/fakes/fake_location_repository.dart';
 
 void main() {
   group('shared fixture testdata/location/area_rules.json', () {

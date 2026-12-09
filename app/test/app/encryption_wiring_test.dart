@@ -55,15 +55,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../support/fake_encrypted_messaging.dart';
-import '../support/fake_encryption_device.dart';
-import '../support/fake_network_type_service.dart';
-import '../support/fake_vault_world.dart';
-import '../support/fake_push_messaging.dart';
-import '../support/media_fixtures.dart' show MockMediaRepository;
-import '../support/messaging_fixtures.dart';
-import '../support/suggestions_fixtures.dart';
-import '../support/thread_test_support.dart';
+import '../support/fakes/fake_encrypted_messaging.dart';
+import '../support/fakes/fake_encryption_device.dart';
+import '../support/fakes/fake_network_type_service.dart';
+import '../support/fakes/fake_vault_world.dart';
+import '../support/fakes/fake_push_messaging.dart';
+import '../support/fixtures/media_fixtures.dart' show MockMediaRepository;
+import '../support/fixtures/messaging_fixtures.dart';
+import '../support/fixtures/suggestions_fixtures.dart';
+import '../support/fixtures/thread_test_support.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

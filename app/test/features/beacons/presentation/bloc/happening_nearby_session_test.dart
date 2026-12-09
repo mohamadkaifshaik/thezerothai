@@ -4,9 +4,9 @@ import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/beacons_fixtures.dart';
-import '../../../../support/fake_beacons_server.dart';
-import '../../../../support/fake_location_repository.dart';
+import '../../../../support/fixtures/beacons_fixtures.dart';
+import '../../../../support/fakes/fake_beacons_server.dart';
+import '../../../../support/fakes/fake_location_repository.dart';
 
 void main() {
   late FakeBeaconsServer beacons;
