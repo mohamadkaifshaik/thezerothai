@@ -23,6 +23,211 @@ contracts and the Terraform that runs it on Google Cloud.
 | `releases/` | Per-release readiness records. |
 | `testdata/` | Fixtures shared by the Go and Dart tests. |
 
+## What the product does (use cases)
+
+Dzeroth is a social network where text is the main medium. Each capability below is one backend module (a Go package
+under `backend/internal/`), one proto package (`proto/dzeroth/<pkg>/v1`) and, on the client, one folder under
+`app/lib/features/`. Start from the capability you are changing; the three names line up.
+
+| Capability | What a user does | Backend module | Client feature |
+|---|---|---|---|
+| Identity and accounts | Sign in (Google, Apple, email), pick a @handle, edit a profile, export or delete the account | `identity` | `auth`, `onboarding`, `profile`, `account`, `settings` |
+| Posts | Write posts, threads, replies, polls, scheduled posts; attach up to 20 photos or one video | `posts`, `media` | `posts`, `media` |
+| Social graph | Follow, request to follow a private account, block, mute | `graph` | `graph` |
+| Timeline | Read the home feed, a profile's feed, a list's feed | `timeline` (no storage of its own: feeds are built on read) | `timeline`, `home` |
+| Engagement | Like, repost, bookmark, vote, share | `engagement` | `engagement` |
+| Direct messages | 1:1 conversations, plaintext or end-to-end encrypted (MLS), realtime delivery | `messaging`, `keys`, `realtime` | `messages`, `keys` |
+| Communities and lists | Join interest communities; curate lists and pin them as Home tabs | `communities`, `lists` | `communities`, `lists` |
+| Articles | Long-form articles read separately from timeline previews | `articles` | `articles` |
+| Plans (beacons) | Time-boxed invitations with request-to-join, tied to a chosen area | `beacons`, `location` | `beacons`, `location` |
+| Search and discovery | People, posts, hashtags, trends, an explore feed, regional rankings | `search`, `rankings` | `search`, `rankings` |
+| Notifications | In-app list and push | `notifications` | `notifications` |
+| Safety | Report content; operators take down content or suspend accounts with `opsctl` | `moderation` | `moderation` |
+| Premium | Subscription status, authoritative on the server | `billing` | `premium` |
+
+Encrypted direct messages are the one area with their own Rust code. `crypto/README.md` explains where it sits in the
+system and how a message travels; read it before touching `messaging`, `keys`, `app/lib/core/crypto`,
+`app/lib/core/vault` or `app/lib/features/messages/domain/e2ee`.
+
+## How the system fits together
+
+```
+ Flutter app (web, Android; iOS deferred)               Google Cloud
+ ----------------------------------------               ------------------------------------------------
+ screens -> cubits/blocs -> repositories                Firebase Hosting (web app, /api/** rewrite) -+
+        |                        |                                                                    |
+   drift cache (local)      ApiClient (Connect-RPC over HTTPS, protobuf) --------------------------> Cloud Run "api"
+   vault (encrypted DMs)    interceptors: App Check + Firebase ID token                              (one Go binary)
+                                                                                                          |
+ Firebase Auth (identity provider) <- ID token verified by the API              Firestore  <-- the only datastore; the API
+ Realtime: WebSocket /ws/messaging (ticket from an RPC)                         reaches it with the Admin SDK, clients never
+                                                                                Cloud Storage (media), Pub/Sub (push + jobs),
+ Operators: backend/cmd/opsctl (never deployed)                                 Cloud Scheduler (cron), Secret Manager
+```
+
+- **One API process.** `backend/cmd/api` builds one HTTP server. Every public call is a Connect-RPC (HTTP + protobuf)
+  procedure generated from `proto/`. Two other kinds of route exist: `/internal/*` (Pub/Sub push and cron, protected by
+  an OIDC verifier) and a short allowlist of public routes (`publicRoutes` in `backend/internal/apiserver/routes.go`).
+- **Firestore is private to the server.** `firebase/firestore.rules` denies every client read and write; all access goes
+  through the Go API.
+- **The contract is the proto.** `proto/dzeroth/<pkg>/v1/*.proto` header comments are the authoritative spec for
+  behaviour, limits, errors and feature flags of each service. Read the header of the service you change before the code.
+- **Client and server are versioned separately.** The client sends its capability level in the `x-dz-client` header, the
+  server can set a minimum, and the client shows a feature only if `GetMe` lists it in `enabled_features`.
+
+### The path of one request (backend)
+
+1. Hosting forwards `/api/**` to Cloud Run. `backend/cmd/api/main.go` loads config, checks App Check settings and calls
+   `apiserver.Build` (`backend/internal/apiserver/apiserver.go`), the only composition root. The end-to-end smoke tests in
+   `backend/e2e` boot the same handler.
+2. Outer layers: CORS, a per-IP flood limit (`/health` exempt), a request size cap, then the route table
+   (`routes.go`). Only `routeTable` creates a mux; a guard test forbids any other.
+3. Interceptor chain (`apiserver/chain.go`, pinned by `chain_test.go`), outermost first: logging, panic recovery, client
+   info, App Check, Firebase ID token, verified identity, session cut, sign-in method, rate limit, degraded mode,
+   account status, error mapping, public-id translation. Order matters: the session cut runs before the rate limiter.
+4. The generated handler calls the module's `Server` (`internal/<module>/server.go`). It is thin: read the caller's uid
+   from the context (never from the request body), check the feature flag, set a deadline, convert proto to domain types,
+   call `Service`.
+5. `Service` (`service*.go`) applies, in order: feature flag, validation, idempotency, policy and cross-module reads
+   through other modules' `api.go`, then its `Repo`.
+6. `Repo` (`repo_firestore*.go`) talks to Firestore in transactions or `store.Batch`. Errors are `*apierr.Error` and are
+   mapped once, in `mw.ErrorMapping`; unknown errors become a generic INTERNAL and never leak.
+
+### Backend modules (`backend/internal/`)
+
+| Module | Owns | Depends on |
+|---|---|---|
+| `identity` | `users/{uid}`, handles, public ids, privacy, session cut, account lifecycle and deletion | none (a leaf the others call) |
+| `graph` | follows, follow requests, blocks, mutes | identity |
+| `posts` | posts, scheduled posts, polls | graph, identity |
+| `timeline` | nothing stored; feeds computed on read | communities, graph, identity, lists, posts |
+| `engagement` | likes, reposts, bookmarks, poll votes, shares | graph, identity, posts |
+| `media` | media records, signed upload and delivery URLs, screening | none |
+| `notifications` | notifications, devices, push tokens | graph, identity |
+| `search` | trends, people, posts and explore search | communities, graph, identity, lists, posts, timeline |
+| `moderation` | reports | identity, posts |
+| `messaging` | conversations, messages, MLS commits and welcomes | graph, identity, keys, posts |
+| `keys` | E2EE device directory and key packages | none |
+| `communities`, `lists`, `articles`, `beacons`, `location`, `rankings`, `billing` | their own collections | see each `api.go` |
+| `realtime` | in-memory WebSocket hub, nothing persisted | none |
+| `webpreview` | public server-rendered previews and OG cards | none |
+| `apiserver` | wiring only | everything |
+
+Each module owns its collections. Other modules use it only through its `api.go` interfaces (the consumer declares the
+interface to avoid import cycles). A few modules read `users` directly (billing, rankings seed, search explore); treat
+that as a documented exception to check, not as a pattern to copy. Shared infrastructure is in `backend/pkg/platform/`:
+
+| Package | Role |
+|---|---|
+| `apierr` | the one error type (`code`, `reason`, `message`, `metadata`) |
+| `authn` | ID token and App Check verification, `UIDFromContext`, account status and session-cut interceptors |
+| `config` | environment-variable config and feature specs |
+| `flags` | `FEATURE_*` registry: off, allowlist, percent, on |
+| `idempotency` | `idempotency/{hash}` records, key format check |
+| `cursor` | sealed (AES-GCM), bound, expiring page tokens |
+| `limits`, `ratelimit` | page-size clamp; token buckets, daily caps, per-IP guard |
+| `store`, `fsclient` | Firestore client, `Batch` unit of work, transaction helpers |
+| `publicid`, `userref` | uid to public-id translation, driven by the `user_ref` proto option |
+| `outbox`, `pubsubpush`, `pubsubpublish` | durable post-commit work, Pub/Sub push verification and publish |
+| `logger`, `mw`, `degraded`, `cache`, `objstore`, `ticks`, `quota`, `snowflake` | logging with hashed ids, interceptors, read-only mode, caches, signed URLs, verification marks, counters, ids |
+
+### Conventions that must not break
+
+- **The caller is the token, not the body.** Never read a user id from a request field to decide who is calling.
+- **Thin handlers, plain domain types.** No Firestore code in `server.go`; no proto types in `api.go` or `service*.go`.
+- **Errors:** return `*apierr.Error`; never build a `connect.Error` in a service. Flag-off is `flags.DisabledError()`.
+- **Feature flags** are checked inside each service or server (not in a shared interceptor), before any Firestore read. A
+  new flag needs a spec and load line in `backend/pkg/platform/config/config.go`, registration in
+  `backend/internal/apiserver/flags_wiring.go`, and an entry in `scripts/promotion/flag-ceiling.json` (owner-reviewed).
+- **Idempotency:** every mutating RPC takes `idempotency_key` (16 to 64 of `[A-Za-z0-9_-]`) and validates its format.
+- **Pagination:** every list clamps with `limits.ClampPageSize` and uses sealed `cursor` tokens, never offsets.
+- **Rate limits** live in `backend/internal/apiserver/ratelimit_config.go`; an RPC not listed gets the per-user default bucket.
+- **Reads are marked** `option idempotency_level = NO_SIDE_EFFECTS` in the proto, because read-only (degraded) mode blocks every RPC without it.
+- **User ids in protos** need the `user_ref` option; `backend/pkg/platform/userref` has a guard test. Modules keep Firebase uids
+  internally and never translate ids themselves; the edge swaps them for public ids (`u` + 26 characters) when
+  `FEATURE_PUBLIC_IDS` is on.
+- **Logs carry no uids, handles, text or tokens.** Use `logger.HashUID` and enums, counts and booleans.
+- **A new Firestore collection needs an owner for erasure and export:** `apiserver/lifecycle_collections_guard_test.go`
+  fails otherwise. Queries that need a composite index go into `firebase/firestore.indexes.json` (the emulator does not
+  enforce indexes).
+- **Generated code is never edited** (`backend/gen`, `app/lib/gen`, `*.g.dart`, `*.freezed.dart`, the Rust bridge output).
+
+### Add an RPC, end to end
+
+1. Edit `proto/dzeroth/<pkg>/v1/<pkg>.proto`: reads get `NO_SIDE_EFFECTS`, mutations an `idempotency_key`, lists
+   `page_size` and `page_token`, every user id a `user_ref`, removed fields reserve both number and name.
+2. `make proto` (lint, breaking check against `origin/main`, regenerate Go and Dart). Commit the generated diff.
+3. Add the method to the module's `api.go`, the `Repo` interface, `repo_firestore*.go` (with a limit on every query and
+   an index if needed) and the in-memory fake used by unit tests.
+4. Implement it in `service*.go` (flag, validation, idempotency, logic) and expose it in `server.go`. A `Server` embeds the
+   generated `Unimplemented...Handler`, so a method you forget to add compiles and answers "unimplemented".
+5. Add a rate limit in `ratelimit_config.go` unless the default bucket fits; add a flag only if the feature must ship dark.
+6. If you added a collection, register its eraser or export step. Write unit tests (fakes) and an integration test
+   (`*_integration_test.go`, build tag `integration`, emulator).
+7. Client side: see "Add a screen or feature" in `app/README.md`.
+
+## How a change ships
+
+1. Branch (`feat|fix|chore|docs|test/<slug>`), conventional-commit title, one concern per PR, squash-merge.
+2. A pull request runs `.github/workflows/ci.yml`. A `changes` job (`scripts/ci/changed-groups.sh`) decides which job
+   groups run from the changed paths, and any shared or unknown path turns every group on. Required checks are
+   "make ci", "make test-int", "promotion scripts" and, for `infra/terraform/**`, the Terraform lint and plan. The two
+   summary jobs fail on any unexpected skip or failure, so a skipped group is not silently green.
+3. The slow suites are sharded: Flutter tests (6 shards), Go unit tests (3) and Go integration tests (6). Shards are packed
+   by `scripts/ci/shard.sh` from the timing files in `scripts/ci/timings/`; refresh them with
+   `scripts/ci/refresh-timings.sh` (modes `flutter`, `go-names`, `go-packages`, `go-costs`), whose header explains how to get
+   the logs. Integration shard time is dominated by `internal/apiserver`.
+4. Merge to `main` runs `deploy-dev.yml`: build, validate the Cloud Run revision with the promotion scripts, smoke test,
+   promote and soak, with automatic rollback. It is a dry run unless the repository variable `DEV_PROMOTE` is `true`.
+5. Production: merge `releases/vX.Y.Z-readiness.md` containing exactly `VERDICT: GO`, push tag `vX.Y.Z` (`release-prod.yml`
+   stages a zero-traffic candidate and builds the mobile artifacts), then a human runs `promote-prod.yml` at stage 10 and,
+   after a soak, stage 100 (the only stage that deploys prod Hosting). The rollback target is only the `last-good` tag.
+6. Infrastructure is Terraform in `infra/terraform/envs/{dev,prod}` over shared `modules/`. CI only plans; a human applies.
+
+| Workflow | Trigger | Purpose |
+|---|---|---|
+| `ci.yml` | pull request, manual (`verbose_test_int`) | all checks; never deploys |
+| `deploy-dev.yml` | push to `main`, manual | dev build, validate, promote or dry run, then rules and Hosting |
+| `release-prod.yml` | tag `v*` | zero-traffic prod candidate, Android and iOS artifacts |
+| `promote-prod.yml` | manual only | human-approved traffic shift (stage 10, then 100) |
+| `terraform.yml` | PRs touching `infra/terraform/**` | fmt, tflint, checkov, validate, read-only plan; never applies |
+| `rust-policy.yml` | weekly, manual | advisory policy and `cargo deny` for `crypto/` and `app/rust` |
+
+`scripts/` holds: `ci/` (change detection, sharding, coverage gates), `promotion/` (fail-closed validators for flags,
+traffic, rollback and Firestore indexes, plus the dev and prod orchestration), `crypto/` (builds the MLS wasm and checks
+the Rust advisory policy), `csp/` (checks the Content-Security-Policy hashes in `firebase.json`) and dev helpers
+(`dev.sh`, `e2ee-smoke.sh`, `with-private-tmp.sh`).
+
+## Rules for AI agents and new contributors
+
+There is no `CLAUDE.md` or `AGENTS.md` in the repository; the rules are these, `.github/CODEOWNERS`, the pull request
+template and the comments at the top of the workflows and promotion scripts.
+
+- **Ask the owner first** for: pushing to `main`, merging, `terraform apply`, dependency bumps (OpenMLS especially),
+  `deny.toml` or `osv-scanner.toml` ignores, raising a flag ceiling or rollback floor, and any change to
+  `firebase/firestore.indexes.json`, `firebase/field-overrides.ack`, `.github/workflows/` or `scripts/promotion/flag-ceiling.json`
+  (all are in CODEOWNERS).
+- **Never put secrets in the repo.** Configuration is environment variables; secret values come from Secret Manager.
+- **Do not hand-edit generated files**, and revert unrelated generated diffs a tool produced.
+- **Do not weaken a guard test to make a change pass.** `app/test/guards/` and the Go guard tests exist because a past
+  change broke the rule they pin. Fix the change, or ask.
+- **`docs/` is gitignored** and holds local notes only; never commit it or link to it from a tracked file. Likewise `.superpowers/`.
+- **Run the Go and Flutter suites one at a time** on a normal laptop; they are heavy. `make ci` is the bar for "done".
+- **A new public RPC ships behind a `FEATURE_<NAME>` flag.** Prod rollout of a flag is, in order: a reviewed PR to the
+  flag ceiling, the prod Terraform values and an owner-run `terraform apply`, the Firestore indexes, then the release and
+  promote workflows. The pull request template asks you to say which steps need the owner and in what order.
+- **Shared paths turn every CI group on:** `scripts/`, `testdata/` and most root files.
+
+## Local gotchas (Windows)
+
+- Use Git Bash. The `Makefile` sets `SHELL := bash`; scripts are LF.
+- Emulators must be started through `scripts/with-private-tmp.sh` (the make targets do), or two suites on one machine
+  corrupt the Storage emulator's shared temp files. The integration shard `-run` regex can exceed Windows' command-line
+  limit, so run the whole `make test-int` locally.
+- `go test -race` needs cgo; the `Makefile` turns it on only when `CGO_ENABLED=1`.
+- Working-tree Dart files are CRLF while git stores LF. Do not let a tool rewrite them; `git ls-files --eol` should show `i/lf w/crlf`.
+- `shellcheck` is not installed locally, so CI is its only gate.
+
 ## Environments
 
 - **local**: Firebase Emulator Suite with project `demo-dzeroth-local` (Firestore 8080, Auth 9099, Pub/Sub 8085,
