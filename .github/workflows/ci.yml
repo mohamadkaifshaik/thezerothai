@@ -16,10 +16,11 @@ name: CI
 # Gate and summary jobs report the results under the check names these jobs had before the split: the main ruleset
 # requires "make ci (...)", "make test-int (Firebase emulators)" and "promotion scripts (...)" by name.
 # The MLS core (crypto/, Rust) has its own group: `crypto` (fmt, clippy, tests, cargo-deny, wasm build and browser test)
-# is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) is required for affected changes.
+# is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) and `crypto-web-vault` (the vault and
+# device-key tests, one job per dart2js / dart2wasm mode) are required for affected changes.
 # `android-build` (group `android`: the Android debug build on Linux, which compiles the Rust binding with cargo-ndk) is counted.
 # `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is counted by `make test-int (Firebase emulators)`.
-# About 24 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
+# About 28 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
 
 on:
   pull_request:
@@ -394,27 +395,71 @@ jobs:
           flutter drive --driver=test_driver/integration_test.dart --target=integration_test/post_video_test.dart \
             -d web-server --browser-name=chrome --driver-port=4458 --headless
 
-      # The vault on the web (IndexedDB copies, the WebCrypto cipher, the schema upgrade, the open rule, device keys):
-      # the VM tests cannot reach these paths, and a break here was once found only by a local run (the v2 vault,
-      # 2026-11-20). Each file runs as dart2js and as dart2wasm; every run is attempted and any failure fails the step.
-      - name: flutter drive (vault and device keys in Chrome, JS and wasm)
+  # The vault on the web (IndexedDB copies, the WebCrypto cipher, the schema upgrade, the open rule, device keys):
+  # the VM tests cannot reach these paths, and a break here was once found only by a local run (the v2 vault,
+  # 2026-11-20). Each file runs as dart2js and as dart2wasm; the two modes are separate jobs (they took 228 s in one step of
+  # crypto-web-integration). Every file is attempted and any failure fails the job. Counted by `make ci`, like crypto-web-integration.
+  crypto-web-vault:
+    name: crypto web vault (${{ matrix.mode }})
+    needs: [changes]
+    if: needs.changes.outputs.crypto_web != 'false'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # report both modes, not just the first failure
+      matrix:
+        mode: [js, wasm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          version: ${{ env.RUST_VERSION }}
+          targets: wasm32-unknown-unknown
+          wasm-bindgen: "true"
+
+      # The same key as crypto-web-integration: the wasm build output is the same, so a cache saved by either job warms both.
+      - name: Cache cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            crypto/target
+          key: crypto-web-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('crypto/Cargo.lock') }}
+          restore-keys: |
+            crypto-web-${{ runner.os }}-${{ env.RUST_VERSION }}-
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: make crypto-web
+        run: make crypto-web
+
+      - name: flutter drive (vault and device keys in Chrome, ${{ matrix.mode }})
+        env:
+          MODE: ${{ matrix.mode }}
         run: |
           driver="${CHROMEWEBDRIVER:-}/chromedriver"
           [ -x "$driver" ] || { echo "::error::no chromedriver at $driver (the runner image changed?)"; exit 1; }
           "$driver" --port=4457 &
           trap 'kill $!' EXIT
           cd app
+          extra=()
+          [ "$MODE" = wasm ] && extra=(--wasm)
           failed=0
           for t in vault_database_test vault_cipher_test vault_owner_test vault_session_test device_keys_test; do
-            for mode in js wasm; do
-              extra=()
-              [ "$mode" = wasm ] && extra=(--wasm)
-              echo "::group::$t ($mode)"
-              flutter drive --driver=test_driver/integration_test.dart "--target=integration_test/$t.dart" \
-                -d web-server --browser-name=chrome --driver-port=4457 --headless "${extra[@]}" ||
-                { failed=1; echo "::error::$t ($mode) failed"; }
-              echo "::endgroup::"
-            done
+            echo "::group::$t ($MODE)"
+            flutter drive --driver=test_driver/integration_test.dart "--target=integration_test/$t.dart" \
+              -d web-server --browser-name=chrome --driver-port=4457 --headless "${extra[@]}" ||
+              { failed=1; echo "::error::$t ($MODE) failed"; }
+            echo "::endgroup::"
           done
           exit "$failed"
 
@@ -523,7 +568,7 @@ jobs:
   # read as passed). go-unit runs always() itself, so it is always expected to succeed. Re-running failed jobs re-runs this one too.
   make-ci:
     name: make ci (lint, vet, unit tests, buf breaking, flutter analyze/test)
-    needs: [changes, go-checks, go-unit-shard, go-unit, flutter-analyze, flutter-test, crypto, crypto-web-integration, android-build]
+    needs: [changes, go-checks, go-unit-shard, go-unit, flutter-analyze, flutter-test, crypto, crypto-web-integration, crypto-web-vault, android-build]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -533,7 +578,7 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           jq -e '. as $n | $n.changes.result == "success" and $n["go-unit"].result == "success" and
-            ($n.changes.outputs as $o | [["go-checks", "go_checks"], ["go-unit-shard", "go_unit"], ["flutter-analyze", "flutter"], ["flutter-test", "flutter"], ["crypto", "crypto"], ["crypto-web-integration", "crypto_web"], ["android-build", "android"]] |
+            ($n.changes.outputs as $o | [["go-checks", "go_checks"], ["go-unit-shard", "go_unit"], ["flutter-analyze", "flutter"], ["flutter-test", "flutter"], ["crypto", "crypto"], ["crypto-web-integration", "crypto_web"], ["crypto-web-vault", "crypto_web"], ["android-build", "android"]] |
               all(.[]; . as [$job, $flag] | $n[$job].result == (if $o[$flag] == "false" then "skipped" else "success" end)))' <<<"$NEEDS" >/dev/null || {
             echo "::error::make ci failed: a job above did not succeed (see the results listed in this step)"
             exit 1
