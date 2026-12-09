@@ -51,11 +51,24 @@ func TestFirestoreCounter_Integration(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if got := admitted.Load(); got != limit {
-		t.Fatalf("%d instances admitted %d calls, want %d", instances, got, limit)
+	// Never more than the limit. Fewer is allowed: two calls that cross the limit at the same moment can both be
+	// refused (see FirestoreCounter), so a parallel burst can end a unit or two short.
+	got := admitted.Load()
+	if got < 1 || got > limit {
+		t.Fatalf("%d instances admitted %d calls, want 1..%d", instances, got, limit)
+	}
+	// One caller at a time has no boundary race: it fills the counter to exactly the limit, then is refused.
+	c := NewDailyCap(limit).WithShared(counter, "it_daily")
+	for c.AllowCtx(ctx, "uid-1") {
+		got++
+		if got > limit {
+			t.Fatalf("admitted %d calls in all, want %d", got, limit)
+		}
+	}
+	if got != limit {
+		t.Fatalf("admitted %d calls in all, want %d", got, limit)
 	}
 
-	c := NewDailyCap(limit).WithShared(counter, "it_daily")
 	id := c.sharedID("uid-1", c.now())
 	snap, err := client.Collection(SharedCapsCollection).Doc(id).Get(ctx)
 	if err != nil {
