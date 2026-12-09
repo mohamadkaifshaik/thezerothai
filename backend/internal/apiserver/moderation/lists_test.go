@@ -1,4 +1,4 @@
-package apiserver
+package moderation
 
 import (
 	"context"
@@ -41,7 +41,7 @@ func TestListReportLookup_MapsErrorsAndEvidence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := listReportLookup{r: tt.in}.ReportableList(context.Background(), "caller", "id")
+			got, err := ListReportLookup{R: tt.in}.ReportableList(context.Background(), "caller", "id")
 			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
@@ -50,7 +50,7 @@ func TestListReportLookup_MapsErrorsAndEvidence(t *testing.T) {
 			}
 		})
 	}
-	if _, err := (listReportLookup{}).ReportableList(context.Background(), "c", "i"); err == nil {
+	if _, err := (ListReportLookup{}).ReportableList(context.Background(), "c", "i"); err == nil {
 		t.Error("an unwired lookup must be an error")
 	}
 }

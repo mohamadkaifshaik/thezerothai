@@ -21,6 +21,7 @@ import (
 	"connectrpc.com/connect"
 	firebase "firebase.google.com/go/v4"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
+	apimoderation "github.com/dzeroth/dzeroth/backend/internal/apiserver/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/articles"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
@@ -586,18 +587,18 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return nil, nil, fmt.Errorf("outbox lifecycle registry: %w", err)
 	}
 	// A MESSAGE report reaches the message only through messaging; bound once the messaging service exists.
-	lateMessages := &lateMessageLookup{}
+	lateMessages := &apimoderation.LateMessageLookup{}
 	// A COMMUNITY report reaches the community only through communities.CommunityReporter; bound once the communities service exists.
-	lateCommunities := &lateCommunityLookup{}
+	lateCommunities := &apimoderation.LateCommunityLookup{}
 	// A BEACON report reaches the beacon only through beacons.BeaconReporter; bound once the beacons service exists.
-	lateBeacons := &lateBeaconLookup{}
+	lateBeacons := &apimoderation.LateBeaconLookup{}
 	// Plan: a LIST report reaches the list only through lists.ListReporter (the lists service, built above).
 	listReporter, ok := listsSvc.(lists.ListReporter)
 	if !ok {
 		return nil, nil, errors.New("lists service does not implement ListReporter")
 	}
 	moderationSvc := moderation.New(moderation.Deps{
-		Repo: moderationRepo, Posts: postsSvc, Accounts: identitySvc, Directory: lateDirectory.d, Messages: lateMessages, Lists: listReportLookup{r: listReporter}, Communities: lateCommunities, Beacons: lateBeacons, Articles: articleReportLookup{r: articles.NewEvidenceReader(fsClient)},
+		Repo: moderationRepo, Posts: postsSvc, Accounts: identitySvc, Directory: lateDirectory.d, Messages: lateMessages, Lists: apimoderation.ListReportLookup{R: listReporter}, Communities: lateCommunities, Beacons: lateBeacons, Articles: apimoderation.ArticleReportLookup{R: articles.NewEvidenceReader(fsClient)},
 		ReportsPerDay:           int64(cfg.Quota.ReportsPerDay),
 		NewAccountReportsPerDay: int64(cfg.Quota.NewAccountReportsPerDay),
 		NewAccountWindow:        cfg.Quota.NewAccountWindow,
@@ -802,7 +803,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if !ok {
 		return nil, nil, errors.New("messaging service does not implement MessageReporter")
 	}
-	lateMessages.r = reporter
+	lateMessages.R = reporter
 	messagingServer := messaging.NewServer(messagingSvc, messaging.WithClientFloor(floors))
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return messagingv1connect.NewMessagingServiceHandler(messagingServer, o...)
@@ -842,7 +843,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if !ok {
 		return nil, nil, errors.New("communities service does not implement CommunityReporter")
 	}
-	lateCommunities.r = communityReporter
+	lateCommunities.R = communityReporter
 	postsSvc.(interface{ SetCommunityGate(posts.CommunityGate) }).SetCommunityGate(communities.NewPostGate(
 		communitiesSvc.(communities.Reader), communitiesRepo, ratelimit.NewDailyCap(cfg.RateLimit.CommunityPostsPerCommunityPerDay)))
 	// GetCommunityTimeline and the COMMUNITY kind of SetHomeTabs read communities through the same Reader; set before

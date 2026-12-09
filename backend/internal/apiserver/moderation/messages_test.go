@@ -1,4 +1,4 @@
-package apiserver
+package moderation
 
 import (
 	"context"
@@ -51,26 +51,26 @@ func TestLateMessageLookup(t *testing.T) {
 	plainWithBytes := messaging.ReportedMessage{SenderUID: "u", Text: "t", CreatedAt: at, Commitment: sum[:]}
 	tests := []struct {
 		name    string
-		l       *lateMessageLookup
+		l       *LateMessageLookup
 		payload []byte
 		want    moderation.ReportedMessage
 		wantErr error
 	}{
-		{"evidence copied", &lateMessageLookup{r: fakeReporter{m: messaging.ReportedMessage{SenderUID: "u", SenderHandle: "h", Text: "t", CreatedAt: at}}}, nil,
+		{"evidence copied", &LateMessageLookup{R: fakeReporter{m: messaging.ReportedMessage{SenderUID: "u", SenderHandle: "h", Text: "t", CreatedAt: at}}}, nil,
 			moderation.ReportedMessage{SenderUID: "u", SenderHandle: "h", Text: "t", CreatedAt: at}, nil},
-		{"encrypted, payload matches", &lateMessageLookup{r: fakeReporter{m: enc}}, payload,
+		{"encrypted, payload matches", &LateMessageLookup{R: fakeReporter{m: enc}}, payload,
 			moderation.ReportedMessage{SenderUID: "u", SenderHandle: "h", CreatedAt: at, Encrypted: true, Verified: true}, nil},
-		{"encrypted, one byte changed", &lateMessageLookup{r: fakeReporter{m: enc}}, []byte("\x0a\x02hj"),
+		{"encrypted, one byte changed", &LateMessageLookup{R: fakeReporter{m: enc}}, []byte("\x0a\x02hj"),
 			moderation.ReportedMessage{SenderUID: "u", SenderHandle: "h", CreatedAt: at, Encrypted: true}, nil},
-		{"encrypted, no payload", &lateMessageLookup{r: fakeReporter{m: enc}}, nil,
+		{"encrypted, no payload", &LateMessageLookup{R: fakeReporter{m: enc}}, nil,
 			moderation.ReportedMessage{SenderUID: "u", SenderHandle: "h", CreatedAt: at, Encrypted: true}, nil},
-		{"encrypted, commitment swept", &lateMessageLookup{r: fakeReporter{m: swept}}, payload,
+		{"encrypted, commitment swept", &LateMessageLookup{R: fakeReporter{m: swept}}, payload,
 			moderation.ReportedMessage{SenderUID: "u", SenderHandle: "h", CreatedAt: at, Encrypted: true}, nil},
-		{"plaintext never verifies", &lateMessageLookup{r: fakeReporter{m: plainWithBytes}}, payload,
+		{"plaintext never verifies", &LateMessageLookup{R: fakeReporter{m: plainWithBytes}}, payload,
 			moderation.ReportedMessage{SenderUID: "u", Text: "t", CreatedAt: at}, nil},
-		{"not found", &lateMessageLookup{r: fakeReporter{err: messaging.ErrNotFound}}, payload, moderation.ReportedMessage{}, moderation.ErrMessageNotFound},
-		{"own message", &lateMessageLookup{r: fakeReporter{err: messaging.ErrOwnMessage}}, payload, moderation.ReportedMessage{}, moderation.ErrOwnMessage},
-		{"other error", &lateMessageLookup{r: fakeReporter{err: boom}}, payload, moderation.ReportedMessage{}, boom},
+		{"not found", &LateMessageLookup{R: fakeReporter{err: messaging.ErrNotFound}}, payload, moderation.ReportedMessage{}, moderation.ErrMessageNotFound},
+		{"own message", &LateMessageLookup{R: fakeReporter{err: messaging.ErrOwnMessage}}, payload, moderation.ReportedMessage{}, moderation.ErrOwnMessage},
+		{"other error", &LateMessageLookup{R: fakeReporter{err: boom}}, payload, moderation.ReportedMessage{}, boom},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestLateMessageLookup(t *testing.T) {
 			}
 		})
 	}
-	if _, err := (&lateMessageLookup{}).ReportableMessage(context.Background(), "caller", "c", "m", nil); err == nil {
+	if _, err := (&LateMessageLookup{}).ReportableMessage(context.Background(), "caller", "c", "m", nil); err == nil {
 		t.Error("an unbound lookup answered without an error")
 	}
 }

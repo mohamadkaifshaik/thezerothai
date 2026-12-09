@@ -1,7 +1,7 @@
 // moderation_messages.go adapts messaging to moderation.MessageLookup: the composition root is
 // the one place that knows both modules. moderation defines the interface and its own types and never imports messaging;
 // messaging never imports moderation.
-package apiserver
+package moderation
 
 import (
 	"context"
@@ -11,23 +11,23 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 )
 
-// lateMessageLookup is moderation.MessageLookup bound to the messaging service after it is built: moderation is constructed
+// LateMessageLookup is moderation.MessageLookup bound to the messaging service after it is built: moderation is constructed
 // first (it is registered with the account lifecycle and wired with the report routes), the messaging service later, and
 // moderation needs the lookup only per request. Set once at startup, before ListenAndServe, and never again (the
 // lateAccountDirectory pattern).
-type lateMessageLookup struct{ r messaging.MessageReporter }
+type LateMessageLookup struct{ R messaging.MessageReporter }
 
-var _ moderation.MessageLookup = (*lateMessageLookup)(nil)
+var _ moderation.MessageLookup = (*LateMessageLookup)(nil)
 
 // ReportableMessage maps messaging's answer to moderation's: ErrNotFound and ErrOwnMessage become moderation's sentinels
 // (moderation builds the one wire NOT_FOUND from them), the evidence is copied field by field, anything else passes through.
 // The commitment stops here: messaging.VerifyReportPayload compares it with the reporter's payload and only the verdict
 // (Verified) crosses into moderation, so the commitment bytes are never in a moderation value, document or log.
-func (l *lateMessageLookup) ReportableMessage(ctx context.Context, callerUID, convID, msgID string, payload []byte) (moderation.ReportedMessage, error) {
-	if l.r == nil {
+func (l *LateMessageLookup) ReportableMessage(ctx context.Context, callerUID, convID, msgID string, payload []byte) (moderation.ReportedMessage, error) {
+	if l.R == nil {
 		return moderation.ReportedMessage{}, errors.New("message reports are not wired")
 	}
-	m, err := l.r.ReportableMessage(ctx, callerUID, convID, msgID)
+	m, err := l.R.ReportableMessage(ctx, callerUID, convID, msgID)
 	switch {
 	case errors.Is(err, messaging.ErrNotFound):
 		return moderation.ReportedMessage{}, moderation.ErrMessageNotFound
