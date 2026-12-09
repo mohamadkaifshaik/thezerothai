@@ -81,6 +81,9 @@ type Deps struct {
 	AllowAnonymous bool
 	// CursorKey seals the list tokens (CURSOR_HMAC_KEY, like every other module); required for ListConversations.
 	CursorKey []byte
+	// RealtimeEnabled is config.RealtimeWS: CreateRealtimeTicket answers FEATURE_DISABLED (feature=realtime_ws) while false,
+	// since /ws/messaging is then not served.
+	RealtimeEnabled bool
 	// TokenTTL is the lifetime of a persisted since or page token (RefreshTokenTTL, 30 days, when zero).
 	TokenTTL time.Duration
 	// Now is the clock (tests); nil is time.Now.
