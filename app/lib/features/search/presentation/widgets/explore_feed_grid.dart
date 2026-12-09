@@ -4,10 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/explore_retap_signal.dart';
-import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/shell/explore_retap_signal.dart';
+import '../../../../core/widgets/layout/responsive_layout.dart';
 import '../../../../shared/media/media_prefetch.dart';
-import '../../../../shared/widgets/primitives/app_notice_banner.dart';
+import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../bloc/explore_feed_cubit.dart';
 import '../bloc/explore_feed_state.dart';
 import '../bloc/trending_paged_cubit.dart';

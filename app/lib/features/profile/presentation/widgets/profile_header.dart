@@ -18,10 +18,10 @@ import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../../../shared/format/joined_date.dart';
 import '../../../../shared/format/profile_website.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
-import '../../../../shared/widgets/post/post_card.dart'
+import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview, launchPostLink;
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/graph_list_extra.dart';
@@ -35,9 +35,9 @@ import '../../../posts/domain/post_text_parser.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../core/share/share_links.dart';
-import '../../../../shared/widgets/post/post_share_menu.dart';
-import '../../../../shared/widgets/primitives/app_chip.dart';
-import '../../../../shared/widgets/primitives/app_rings.dart';
+import '../../../../shared/widgets/post/menus/post_share_menu.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'block_confirmation_dialog.dart';
 import 'profile_cover_band.dart';
 

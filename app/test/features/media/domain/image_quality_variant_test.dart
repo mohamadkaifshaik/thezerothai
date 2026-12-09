@@ -8,7 +8,7 @@ import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:dzeroth/features/media/domain/quality_aware_image_processor.dart';
 import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
-import 'package:dzeroth/shared/widgets/post/post_media.dart';
+import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 

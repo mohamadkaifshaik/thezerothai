@@ -8,7 +8,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;

@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/native_share.dart';
-import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/responsive_scaffold.dart';
-import 'package:dzeroth/shared/widgets/post/post_share_menu.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_sheet.dart';
+import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
+import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
+import 'package:dzeroth/shared/widgets/post/menus/post_share_menu.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

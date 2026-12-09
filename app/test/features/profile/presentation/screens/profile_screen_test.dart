@@ -1,7 +1,7 @@
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_skeleton.dart';
-import 'package:dzeroth/core/widgets/app_error_view.dart';
+import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';

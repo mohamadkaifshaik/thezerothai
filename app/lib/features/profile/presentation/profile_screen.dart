@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../../shared/widgets/post/post_list_skeleton.dart';
+import '../../../shared/widgets/post/card/post_list_skeleton.dart';
 import 'widgets/profile_skeleton.dart';
 
 import 'dart:math' as math;
@@ -15,11 +15,11 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/profile_url_sync.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/context_pane_slots.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../core/router/compose_gate.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -27,7 +27,7 @@ import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import '../../../shared/widgets/post/post_pin_control.dart';
+import '../../../shared/widgets/post/menus/post_pin_control.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../lists/domain/lists_feature_flag.dart';
 import '../../messages/domain/messaging_feature_flag.dart';
@@ -58,9 +58,9 @@ import 'widgets/pinned_post_section.dart';
 import 'widgets/profile_header.dart';
 import 'widgets/profile_media_grid.dart';
 import 'widgets/profile_media_strip.dart';
-import '../../../shared/widgets/post/protected_posts_view.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../core/widgets/shell_geometry.dart';
+import '../../../shared/widgets/post/gates/protected_posts_view.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/session/user_ids.dart';
 
 

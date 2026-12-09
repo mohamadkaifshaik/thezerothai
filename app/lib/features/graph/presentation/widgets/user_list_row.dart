@@ -8,7 +8,7 @@ import '../../../../core/session/user_ids.dart';
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';

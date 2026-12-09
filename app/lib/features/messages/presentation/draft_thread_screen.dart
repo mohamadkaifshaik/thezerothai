@@ -1,4 +1,4 @@
-import '../../../core/widgets/shell_side_column.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
@@ -12,12 +12,12 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../core/vault/vault_status.dart';
-import '../../../shared/widgets/post/post_card.dart' show launchPostLink;
+import '../../../shared/widgets/post/card/post_card.dart' show launchPostLink;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/messaging_repository.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';

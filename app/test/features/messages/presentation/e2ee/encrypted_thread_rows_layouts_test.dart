@@ -3,7 +3,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encrypted_thread_items.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/own_device_alert.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/system_line_row.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/unreadable_unsent_row.dart';

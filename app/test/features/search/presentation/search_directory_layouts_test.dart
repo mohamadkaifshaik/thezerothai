@@ -3,7 +3,7 @@ import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/widgets/search_directory_tabs.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

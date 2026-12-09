@@ -15,7 +15,7 @@ import 'package:dzeroth/features/posts/presentation/bloc/post_sender.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ReplyPolicy;
-import 'package:dzeroth/shared/widgets/post/pending_post_status_row.dart';
+import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';

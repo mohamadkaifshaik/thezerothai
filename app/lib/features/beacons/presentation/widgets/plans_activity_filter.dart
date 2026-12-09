@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_tap_area.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../domain/beacon_labels.dart';
 
 /// The key of the Plans list's activity chip row.

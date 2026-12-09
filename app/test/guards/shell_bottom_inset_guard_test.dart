@@ -282,7 +282,7 @@ void main() {
       isEmpty,
       reason:
           'end the slivers with `const ShellBottomInsetSliver()` (see '
-          'lib/core/widgets/shell_bottom_inset_sliver.dart), or, for a screen '
+          'lib/core/widgets/shell/shell_bottom_inset_sliver.dart), or, for a screen '
           'outside the ShellRoute, list it in _exempt with the reason',
     );
   });

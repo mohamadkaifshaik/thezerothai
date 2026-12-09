@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/tablet_modal.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../../../shared/widgets/primitives/sheet_option_row.dart';
+import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 
 /// What the user picked in the repost sheet.
 enum RepostChoice { repost, undoRepost, quote }

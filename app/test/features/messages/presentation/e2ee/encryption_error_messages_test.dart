@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/widgets/app_error_view.dart';
+import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_error_messages.dart';

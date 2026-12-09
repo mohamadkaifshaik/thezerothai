@@ -1,4 +1,4 @@
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/participant_row.dart';

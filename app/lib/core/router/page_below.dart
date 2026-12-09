@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/messages/domain/messages_list_detail.dart';
 import '../../features/messages/presentation/thread_route_page.dart';
-import '../widgets/shell_geometry.dart';
-import '../widgets/tablet_layout.dart';
-import '../widgets/tablet_modal.dart';
+import '../widgets/shell/shell_geometry.dart';
+import '../widgets/layout/tablet_layout.dart';
+import '../widgets/layout/tablet_modal.dart';
 import 'app_router.dart';
 
 /// Whether the page right under the root page with [pageKey] draws the

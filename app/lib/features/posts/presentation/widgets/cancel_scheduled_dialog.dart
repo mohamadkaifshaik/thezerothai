@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// "Cancel this scheduled post?", laid out like X's confirmation: a
 /// centred card with a bold title, one muted sentence, a full-width RED filled

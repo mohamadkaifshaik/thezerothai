@@ -3,10 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../data/location_repository.dart';
 import '../domain/area_search.dart';
 import '../domain/location_copy.dart';

@@ -1,9 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/responsive_scaffold.dart';
-import 'package:dzeroth/core/widgets/shell_geometry.dart';
-import 'package:dzeroth/core/widgets/tablet_modal.dart';
+import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
+import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';

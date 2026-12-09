@@ -8,8 +8,8 @@ import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_preview.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_tips.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

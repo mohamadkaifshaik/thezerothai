@@ -6,11 +6,11 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/scroll_prefetch_listener.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../communities/data/communities_repository.dart';
@@ -27,7 +27,7 @@ import 'widgets/list_editor_sheet.dart';
 import 'widgets/list_row.dart';
 import 'widgets/lists_page_chrome.dart';
 import 'widgets/lists_phone.dart';
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
 /// The phone Lists directory combines Home tab management and list browsing.
 /// Wide layouts show pinned Lists and link to the separate Manage pinned page.

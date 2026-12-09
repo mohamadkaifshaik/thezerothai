@@ -2,8 +2,8 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/posts/presentation/thread_screen.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

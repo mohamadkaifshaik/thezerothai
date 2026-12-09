@@ -7,7 +7,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
 import 'package:flutter_test/flutter_test.dart';

@@ -12,7 +12,7 @@ import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_dialog.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

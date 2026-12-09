@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../bloc/composer_cubit.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// What the user chose in [SendConflictDialog].
 enum SendConflictChoice {

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/privacy_policy_link.dart'
+import '../../../../core/widgets/states/privacy_policy_link.dart'
     show launchCommunityRules;
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../../../shared/widgets/primitives/character_counter.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../domain/composer_draft.dart' show DraftPoll;
 import '../../domain/poll_rules.dart';
 

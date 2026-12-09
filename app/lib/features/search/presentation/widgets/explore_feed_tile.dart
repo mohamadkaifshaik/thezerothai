@@ -8,12 +8,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/media/expiring_image.dart';
 import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/media/media_link.dart';
-import '../../../../shared/widgets/post/autoplay_video_layer.dart';
-import '../../../../shared/widgets/post/feed_autoplay.dart';
-import '../../../../shared/widgets/post/gif_badge.dart';
-import '../../../../shared/widgets/post/post_video.dart'
+import '../../../../shared/widgets/post/media/autoplay_video_layer.dart';
+import '../../../../shared/widgets/post/media/feed_autoplay.dart';
+import '../../../../shared/widgets/post/media/gif_badge.dart';
+import '../../../../shared/widgets/post/media/post_video.dart'
     show initializeVideoOnce;
-import '../../../../shared/widgets/post/post_views_stat.dart';
+import '../../../../shared/widgets/post/card/post_views_stat.dart';
 import '../../../media/domain/processed_image.dart' show kGifContentType;
 import '../../../media/domain/video_edit.dart';
 import '../../domain/explore_media.dart';

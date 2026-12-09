@@ -13,7 +13,7 @@ import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.d
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_bloc/flutter_bloc.dart' show RepositoryProvider;
 import 'package:material_ui/material_ui.dart';

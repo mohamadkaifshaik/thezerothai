@@ -1,8 +1,8 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
-import 'package:dzeroth/shared/widgets/post/double_tap_like_overlay.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
-import 'package:dzeroth/shared/widgets/post/post_media.dart';
+import 'package:dzeroth/shared/widgets/post/media/double_tap_like_overlay.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
+import 'package:dzeroth/shared/widgets/post/media/post_media.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

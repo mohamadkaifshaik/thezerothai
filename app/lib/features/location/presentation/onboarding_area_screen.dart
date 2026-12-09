@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../data/location_repository.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';

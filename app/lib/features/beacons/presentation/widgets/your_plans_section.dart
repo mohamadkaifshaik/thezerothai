@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_section_header.dart';
+import '../../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../beacons_error_messages.dart';
 import '../bloc/beacons_state.dart' show BeaconsLoad;

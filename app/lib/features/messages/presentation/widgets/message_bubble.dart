@@ -10,15 +10,15 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/post/embedded_post_card.dart';
-import '../../../../shared/widgets/primitives/browser_context_menu_guard.dart';
+import '../../../../shared/widgets/post/card/embedded_post_card.dart';
+import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guard.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../e2ee/encrypted_thread_items.dart';
 import '../e2ee/encryption_copy.dart';
 import '../e2ee/encryption_error_messages.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'conversation_row.dart';
 
 /// The words of a tombstone bubble, shared with the inbox row.

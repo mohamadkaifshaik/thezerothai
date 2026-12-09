@@ -2,14 +2,14 @@ import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/shell_geometry.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart';
 import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_main_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

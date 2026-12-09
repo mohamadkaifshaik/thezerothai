@@ -8,11 +8,11 @@ import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_error_view.dart';
-import '../../../../core/widgets/scroll_prefetch_listener.dart';
-import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
-import '../../../../shared/widgets/primitives/app_chip.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../../core/widgets/states/app_error_view.dart';
+import '../../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../communities/data/communities_repository.dart'
     show CommunitiesRepository, communityChangesOf;

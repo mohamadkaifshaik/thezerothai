@@ -1,5 +1,5 @@
 import '../../../core/network/app_exception.dart';
-import '../../../core/widgets/app_error_view.dart';
+import '../../../core/widgets/states/app_error_view.dart';
 import '../../posts/domain/composer_attachment_rules.dart' show kFeatureGif;
 
 /// `RATE_LIMITED` `metadata["limit"]` of the per-account daily Vision-units

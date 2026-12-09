@@ -57,7 +57,7 @@ const List<String> _vaultPrivate = [
 /// tear-offs. The link-preview exception closes a network socket.
 /// Exact fragments; any other reference there still fails.
 const Map<String, List<String>> _destructiveWiring = {
-  'lib/shared/widgets/post/link_preview_client_io.dart': [
+  'lib/shared/widgets/post/link_preview/link_preview_client_io.dart': [
     'connection?.destroy();',
   ],
   'lib/app/bootstrap.dart': [

@@ -17,7 +17,7 @@ import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
 import 'package:dzeroth/features/posts/presentation/post_video_viewer.dart';
 import 'package:dzeroth/features/posts/presentation/widgets/photo_bottom_panel.dart';
 import 'package:dzeroth/features/posts/presentation/widgets/photo_thumb_strip.dart';
-import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_feed_viewer_screen.dart';

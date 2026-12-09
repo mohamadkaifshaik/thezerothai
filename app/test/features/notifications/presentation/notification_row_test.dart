@@ -1,8 +1,8 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
-import 'package:dzeroth/shared/widgets/post/post_card.dart' show postCardGutter;
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart' show postCardGutter;
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';

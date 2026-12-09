@@ -7,10 +7,10 @@ import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart'
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_side_column.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

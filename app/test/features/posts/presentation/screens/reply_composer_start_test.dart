@@ -12,8 +12,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/reply_start.dart';
 import 'package:dzeroth/features/posts/presentation/reply_composer_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/emoji_panel.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/inputs/emoji_panel.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart'
     show EmojiPicker;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;

@@ -23,11 +23,11 @@ import '../../../core/telemetry/telemetry_consent_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/text_size_cubit.dart';
 import '../../../core/theme/theme_mode_cubit.dart';
-import '../../../core/widgets/privacy_policy_link.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../core/widgets/telemetry_consent_card.dart';
-import '../../../shared/widgets/primitives/settings_group.dart';
-import '../../../shared/widgets/primitives/settings_phone_style.dart';
+import '../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/widgets/states/telemetry_consent_card.dart';
+import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../account/presentation/account_feature_flags.dart';
 import '../../messages/domain/messaging_feature_flag.dart'
     show kFeatureMessaging;

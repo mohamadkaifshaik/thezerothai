@@ -1,10 +1,10 @@
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/app_nav_rail.dart';
-import 'package:dzeroth/core/widgets/responsive_scaffold.dart';
-import 'package:dzeroth/core/widgets/shell_geometry.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_dialog.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

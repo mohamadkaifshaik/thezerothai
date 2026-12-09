@@ -29,7 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 
 import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fakes/fake_transport.dart';

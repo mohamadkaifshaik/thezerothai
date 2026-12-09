@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../account/presentation/widgets/password_prompt_dialog.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../auth/domain/auth_failure.dart';

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/router/main_shell.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../core/widgets/tablet_layout.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../auth/presentation/widgets/auth_gate.dart';
 import 'bloc/conversations_session.dart';

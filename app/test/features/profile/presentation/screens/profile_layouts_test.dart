@@ -13,10 +13,10 @@ import 'package:dzeroth/features/profile/presentation/widgets/avatar_editor.dart
 import 'package:dzeroth/features/profile/presentation/widgets/edit_profile_preview.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_cover_band.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_media_strip.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/sheet_option_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/overlays/sheet_option_row.dart';
 import 'package:dzeroth/shared/widgets/user/follow_pill.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';

@@ -10,9 +10,9 @@ import 'package:dzeroth/features/posts/presentation/scheduled_posts_screen.dart'
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:dzeroth/shared/format/scheduled_time.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_notice_banner.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

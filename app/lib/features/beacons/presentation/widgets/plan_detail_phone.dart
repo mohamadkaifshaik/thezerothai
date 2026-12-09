@@ -2,11 +2,11 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_tap_area.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_notice_banner.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../domain/beacon_labels.dart';
 import '../../domain/beacon_text_rules.dart';

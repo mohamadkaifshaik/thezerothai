@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/layout/responsive_layout.dart';
 import '../../../../shared/media/media_prefetch.dart';
 import '../../../timeline/data/timeline_store.dart';
 import 'profile_media_strip.dart';

@@ -1,4 +1,4 @@
-import 'package:dzeroth/core/widgets/scroll_prefetch_listener.dart';
+import 'package:dzeroth/core/widgets/scroll/scroll_prefetch_listener.dart';
 import 'package:dzeroth/features/media/domain/processed_image.dart'
     show kVideoContentType;
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';

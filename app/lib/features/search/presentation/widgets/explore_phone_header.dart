@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
-import '../../../../core/widgets/app_shell_scope.dart';
-import '../../../../core/widgets/app_top_bar.dart';
-import '../../../../shared/widgets/primitives/app_tab_bar.dart';
+import '../../../../core/widgets/shell/app_shell_scope.dart';
+import '../../../../core/widgets/shell/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'app_search_field.dart';
 
 class ExplorePhoneHeader extends StatelessWidget {

@@ -18,7 +18,7 @@ import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/service_paused_view.dart';
+import 'package:dzeroth/core/widgets/states/service_paused_view.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';

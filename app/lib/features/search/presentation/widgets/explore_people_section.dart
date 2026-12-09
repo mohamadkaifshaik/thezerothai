@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../graph/presentation/bloc/suggestions_cubit.dart';
 import '../../../graph/presentation/bloc/suggestions_state.dart';

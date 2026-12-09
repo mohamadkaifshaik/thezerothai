@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// "This community is unavailable": the one calm state for a community
 /// the server answers NOT_FOUND for. The server uses the same answer for a

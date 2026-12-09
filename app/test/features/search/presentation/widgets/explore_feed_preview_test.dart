@@ -19,7 +19,7 @@ import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.d
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
+import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';

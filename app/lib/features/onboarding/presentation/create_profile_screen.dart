@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;

@@ -5,8 +5,8 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
 

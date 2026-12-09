@@ -11,7 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as beacons;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/primitives/app_card.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/beacon_labels.dart';
 import '../../domain/beacons_feature_flag.dart';

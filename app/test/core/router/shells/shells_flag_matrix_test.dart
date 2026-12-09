@@ -1,6 +1,6 @@
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/app_drawer.dart';
+import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';

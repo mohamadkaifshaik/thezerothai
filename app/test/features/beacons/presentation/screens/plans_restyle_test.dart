@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/app_top_bar.dart';
+import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/plan_detail_phone.dart';
@@ -17,10 +17,10 @@ import 'package:dzeroth/features/notifications/domain/notifications_feature_flag
 import 'package:dzeroth/features/search/domain/search_feature_flags.dart';
 import 'package:dzeroth/shared/widgets/user/user_list_skeleton.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_gradient_fab.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_round_action.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_gradient_fab.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

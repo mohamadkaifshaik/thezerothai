@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/widgets/explore_retap_signal.dart';
+import 'package:dzeroth/core/widgets/shell/explore_retap_signal.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';
@@ -10,7 +10,7 @@ import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.d
 import 'package:dzeroth/features/search/presentation/widgets/explore_media_grid_skeleton.dart';
 import 'package:dzeroth/features/search/presentation/widgets/trending_section_views.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
-import 'package:dzeroth/shared/widgets/post/feed_autoplay.dart';
+import 'package:dzeroth/shared/widgets/post/media/feed_autoplay.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

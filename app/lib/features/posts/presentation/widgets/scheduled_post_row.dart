@@ -6,8 +6,8 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
     show ScheduledPostStatus;
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/primitives/app_card.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../post_error_messages.dart';
 import 'unsent_post_layout.dart';
 

@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../../core/router/page_below.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/shell_geometry.dart';
-import '../../../core/widgets/tablet_layout.dart';
-import '../../../core/widgets/tablet_modal.dart';
+import '../../../core/widgets/shell/shell_geometry.dart';
+import '../../../core/widgets/layout/tablet_layout.dart';
+import '../../../core/widgets/layout/tablet_modal.dart';
 
 /// How a composer route (`/compose`, `/compose/reply/:id`) draws its editor
 /// now (tablet plan section 4.1, Composer and ReplyComposer rows; 5.4).

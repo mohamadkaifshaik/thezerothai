@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../posts/data/posts_repository.dart';
 import '../bloc/scheduled_waiting_cubit.dart';
 

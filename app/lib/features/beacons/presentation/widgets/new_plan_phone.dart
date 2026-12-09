@@ -2,10 +2,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../domain/beacon_labels.dart';
 import '../../domain/beacon_text_rules.dart';
 import '../../domain/beacons_feature_flag.dart';

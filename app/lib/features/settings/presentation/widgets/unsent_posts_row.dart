@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
-import '../../../../shared/widgets/primitives/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../posts/data/drafts_repository.dart';
 import '../../../posts/data/unsent_posts_store.dart';

@@ -1,20 +1,20 @@
-import '../../../shared/widgets/primitives/app_surface.dart';
-import '../../../core/widgets/shell_side_column.dart';
+import '../../../shared/widgets/primitives/layout/app_surface.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
-import '../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../shared/widgets/primitives/app_card.dart';
-import '../../../shared/widgets/primitives/app_form_header.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
-import '../../../shared/widgets/primitives/app_text_field.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../data/communities_repository.dart';
 import '../domain/communities_feature_flag.dart';
 import '../domain/community_text_rules.dart';

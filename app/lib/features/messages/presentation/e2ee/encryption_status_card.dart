@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell_geometry.dart';
-import '../../../../shared/widgets/primitives/app_card.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../core/widgets/shell/shell_geometry.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'encryption_copy.dart';
 import 'encryption_status.dart';
 

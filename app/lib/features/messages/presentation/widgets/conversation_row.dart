@@ -5,8 +5,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_badge.dart' show AppUnreadDot;
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/display/app_badge.dart' show AppUnreadDot;
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'

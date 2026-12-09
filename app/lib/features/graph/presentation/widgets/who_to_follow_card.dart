@@ -8,7 +8,7 @@ import '../../../../core/router/app_router.dart';
 
 import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../bloc/suggestions_cubit.dart';
 import '../bloc/suggestions_state.dart';

@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/context_pane.dart';
+import '../../../../core/widgets/shell/context_pane.dart';
 import '../../domain/beacons_feature_flag.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../bloc/beacons_cubit.dart';

@@ -1,12 +1,12 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_empty_view.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_notice_banner.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_section_header.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_status_pill.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_surface.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tab_bar.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_tile_icon.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
+import 'package:dzeroth/shared/widgets/primitives/feedback/app_notice_banner.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_section_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_surface.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -6,7 +6,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_tap_area.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../data/beacons_repository.dart';
 import 'beacon_status_pill.dart';

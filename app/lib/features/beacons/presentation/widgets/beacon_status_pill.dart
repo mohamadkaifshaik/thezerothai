@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../domain/beacon_labels.dart';
 
 /// The plan's status as the server sent it: nothing for OPEN (the default),

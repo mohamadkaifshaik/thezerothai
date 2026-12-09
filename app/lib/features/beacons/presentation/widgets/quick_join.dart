@@ -5,9 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_tap_area.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/beacons_feature_flag.dart';
 import '../bloc/beacon_detail_cubit.dart';

@@ -8,14 +8,14 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart'
     show kSignedOutAfterOwnRemovalNotice;
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/core/widgets/privacy_policy_link.dart';
+import 'package:dzeroth/core/widgets/states/privacy_policy_link.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
 import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// Asks before a plan form is closed with edits in it. True to discard.
 /// Dismissing the dialog counts as "Keep editing".

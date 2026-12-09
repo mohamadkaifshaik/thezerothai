@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
-import '../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../auth/presentation/bloc/auth_event.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;

@@ -14,7 +14,7 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/media/media_link.dart';
 import '../../../shared/media/media_prefetch.dart';
-import '../../../shared/widgets/post/post_video.dart' show initializeVideoOnce;
+import '../../../shared/widgets/post/media/post_video.dart' show initializeVideoOnce;
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../media/data/viewer_photo_io.dart';
 import '../../media/domain/processed_image.dart' show kVideoContentType;

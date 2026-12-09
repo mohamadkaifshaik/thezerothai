@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:dzeroth/shared/widgets/primitives/app_chip.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/core/icons/dz_icon.dart';
 import 'package:dzeroth/core/icons/dz_icons.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/core/widgets/app_shell_scope.dart';
+import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';

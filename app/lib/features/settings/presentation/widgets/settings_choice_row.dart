@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_chip.dart';
-import '../../../../shared/widgets/primitives/app_tile_icon.dart';
-import '../../../../shared/widgets/primitives/settings_group.dart';
-import '../../../../shared/widgets/primitives/settings_phone_style.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 
 /// One option of a [SettingsChoiceRow].
 class SettingsChoice<T> {

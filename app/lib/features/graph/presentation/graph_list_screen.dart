@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_tab_bar.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../data/graph_repository.dart';

@@ -5,10 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/shell_geometry.dart';
+import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
-import '../../../../shared/widgets/primitives/app_avatar.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';

@@ -9,7 +9,7 @@ import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts;
-import '../../../../shared/widgets/post/post_share_menu.dart';
+import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
 import '../../../messages/domain/messaging_feature_flag.dart';
 import '../../../messages/domain/share_post_target.dart';

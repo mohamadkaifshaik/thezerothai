@@ -9,7 +9,7 @@ import 'package:dzeroth/features/settings/presentation/encryption_settings_scree
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart'
     show SettingsDesktopDetail;
 import 'package:dzeroth/features/settings/presentation/widgets/own_device_row.dart';
-import 'package:dzeroth/shared/widgets/primitives/settings_group.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

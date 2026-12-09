@@ -5,7 +5,7 @@ import 'package:dzeroth/features/beacons/presentation/widgets/plan_form_fields.d
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as loc;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart'
     as locenum;
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';

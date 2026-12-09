@@ -7,9 +7,9 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
-import '../../../../core/widgets/privacy_policy_link.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../../shared/widgets/primitives/app_rings.dart';
+import '../../../../core/widgets/states/privacy_policy_link.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'email_password_form.dart';
 
 /// The words of one auth mode. Phone, tablet and desktop show the same

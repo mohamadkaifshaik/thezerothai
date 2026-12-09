@@ -3,9 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
-import '../../../../shared/widgets/primitives/app_card.dart';
-import '../../../../shared/widgets/primitives/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/app_tile_icon.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
+import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../domain/beacon_labels.dart';
 import '../beacon_icons.dart';
 import 'area_label.dart';

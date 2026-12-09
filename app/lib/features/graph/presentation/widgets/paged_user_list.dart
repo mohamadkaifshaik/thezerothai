@@ -6,10 +6,10 @@ import '../../../../core/router/app_router.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../../shared/widgets/post/protected_posts_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../bloc/user_list_cubit.dart';
 import '../bloc/user_list_state.dart';

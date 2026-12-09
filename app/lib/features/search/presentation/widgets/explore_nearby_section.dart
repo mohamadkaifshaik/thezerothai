@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_tap_area.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../shared/format/scheduled_time.dart';
-import '../../../../shared/widgets/primitives/app_card.dart';
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/layout/app_card.dart';
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../beacons/presentation/beacons_error_messages.dart';
 import '../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../beacons/presentation/widgets/beacon_row.dart';

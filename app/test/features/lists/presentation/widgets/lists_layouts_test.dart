@@ -7,7 +7,7 @@ import 'package:dzeroth/features/lists/presentation/widgets/list_row.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as community_pb;
 import 'package:fixnum/fixnum.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_back_header.dart';
+import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 

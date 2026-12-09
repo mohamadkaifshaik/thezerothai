@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/app_exception.dart';
-import '../../../../core/widgets/app_error_view.dart' show rateLimitedMessage;
-import '../../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../core/widgets/states/app_error_view.dart' show rateLimitedMessage;
+import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 const kSearchUnavailableTitle = "Search isn't available right now";
 const kSearchUnavailableBody = 'Please check back later.';

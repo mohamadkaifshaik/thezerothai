@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pbc;
-import '../../../../shared/widgets/primitives/app_sheet.dart';
-import '../../../../shared/widgets/primitives/sheet_option_row.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../../communities/presentation/widgets/community_row.dart';
 import '../../domain/compose_audience.dart';
 

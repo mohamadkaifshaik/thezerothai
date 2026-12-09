@@ -1,5 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/shared/widgets/primitives/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart' show AppBreakpoints;
@@ -25,8 +25,8 @@ import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
-import 'package:dzeroth/shared/widgets/post/post_card.dart';
-import 'package:dzeroth/shared/widgets/post/post_moderation_control.dart';
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
+import 'package:dzeroth/shared/widgets/post/menus/post_moderation_control.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';

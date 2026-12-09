@@ -1,22 +1,22 @@
-import '../../../core/widgets/shell_side_column.dart';
+import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/shell_bottom_inset_sliver.dart';
+import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_error_view.dart';
-import '../../../core/widgets/scroll_constants.dart';
+import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
-import '../../../shared/widgets/primitives/app_back_header.dart';
-import '../../../shared/widgets/primitives/app_empty_view.dart';
-import '../../../shared/widgets/primitives/app_main_column.dart';
-import '../../../shared/widgets/primitives/app_status_pill.dart';
+import '../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../shared/widgets/primitives/layout/app_main_column.dart';
+import '../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../shared/format/view_count.dart';
 import '../../graph/data/graph_repository.dart';
@@ -39,7 +39,7 @@ import 'widgets/community_row.dart';
 import 'widgets/community_search_field.dart';
 import 'widgets/community_tabs.dart';
 import 'widgets/community_unavailable_view.dart';
-import '../../../shared/widgets/primitives/app_dialog.dart';
+import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/session/user_ids.dart';
 
 /// The members search found no one (F36: the search reads only the top 20

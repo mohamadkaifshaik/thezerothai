@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 
 /// "More options" on the create form: a toggle row that reports its expanded
 /// state, a one-line [summary] of the current choices while it is closed, and

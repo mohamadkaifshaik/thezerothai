@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_surface.dart';
+import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 
 /// The title of the plan form tips.
 const kPlanTipsTitle = 'Tips for a good plan';

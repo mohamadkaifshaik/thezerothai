@@ -9,9 +9,9 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/tablet_modal.dart';
-import '../../../../shared/widgets/primitives/app_dialog.dart';
-import '../../../../shared/widgets/primitives/app_sheet.dart';
+import '../../../../core/widgets/layout/tablet_modal.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/image_picker_service.dart';
 import '../../data/image_processor_factory.dart';
 import '../../data/photo_gallery.dart';

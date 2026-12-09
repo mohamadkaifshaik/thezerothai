@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/icons/dz_icons.dart';
-import '../../../../shared/widgets/primitives/app_round_action.dart';
+import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../../core/router/app_router.dart';
-import '../../../../core/widgets/app_top_bar.dart';
+import '../../../../core/widgets/shell/app_top_bar.dart';
 import '../../domain/message_privacy.dart';
 import '../message_settings_messages.dart';
 

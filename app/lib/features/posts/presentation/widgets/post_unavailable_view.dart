@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// The final NOT_FOUND state: nothing to retry, and the same words for
 /// missing, deleted and hidden. Shared by the post and thread

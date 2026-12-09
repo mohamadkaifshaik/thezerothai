@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart'
     show CommunityStatus;
-import '../../../../shared/widgets/primitives/app_alert_confirm.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/community_role.dart';
 import '../../../communities/presentation/bloc/community_detail_cubit.dart';
