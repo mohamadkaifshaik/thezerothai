@@ -14,7 +14,7 @@ import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../beacons/data/beacons_repository.dart';
-import '../../../beacons/presentation/widgets/beacon_row.dart';
+import '../../../beacons/presentation/widgets/cards/beacon_row.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../../graph/presentation/bloc/relationship_state.dart';

@@ -1,5 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.dart';

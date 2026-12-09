@@ -39,7 +39,7 @@ void main() {
       'lib/features/posts/presentation/post_video_viewer.dart',
       'lib/features/search/presentation/explore_feed_viewer_screen.dart',
       // The composer's own picked file, never a signed link.
-      'lib/features/media/data/video_source.dart',
+      'lib/features/media/data/video/video_source.dart',
     };
     final network = RegExp(r'VideoPlayerController\.network(Url)?\(');
     final others = [

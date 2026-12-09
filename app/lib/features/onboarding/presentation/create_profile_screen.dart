@@ -9,7 +9,7 @@ import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../auth/presentation/widgets/verify_email_view.dart';
-import '../../media/data/image_picker_service.dart';
+import '../../media/data/image/image_picker_service.dart';
 import '../domain/handle_rules.dart'
     show HandleCheckStatus, kHandleFormatMessage, kHandleTakenMessage;
 import 'bloc/onboarding_bloc.dart';

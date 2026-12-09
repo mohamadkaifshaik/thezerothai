@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:dzeroth/core/vault/vault_database.dart';
-import 'package:dzeroth/core/vault/vault_open_io.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
+import 'package:dzeroth/core/vault/open/vault_open_io.dart';
 
 /// Not on the web: nothing listed.
 Future<List<String>> existingWebStorageApis(String name) async => const [];

@@ -20,8 +20,8 @@ import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
 import 'bloc/my_beacons_cubit.dart';
 import 'bloc/my_beacons_state.dart';
-import 'widgets/beacon_row.dart';
-import 'widgets/plan_skeletons.dart';
+import 'widgets/cards/beacon_row.dart';
+import 'widgets/shared/plan_skeletons.dart';
 
 /// `/plans/mine` (R39): the caller's plans, Upcoming or Past, by role (R12:
 /// the designs' role pills and compact rows with the viewer's part in the

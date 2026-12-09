@@ -8,10 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
-import '../../../data/text_layer_paint.dart';
+import '../../../data/image/text_layer_paint.dart';
 import 'collage_geometry.dart';
 
-export '../../../data/text_layer_paint.dart';
+export '../../../data/image/text_layer_paint.dart';
 
 const _white = AppPhotoEditor.white;
 const _black = AppPhotoEditor.black;

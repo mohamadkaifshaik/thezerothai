@@ -6,7 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/media/domain/video_edit.dart';
-import '../../../../features/media/data/photo_gallery.dart';
+import '../../../../features/media/data/image/photo_gallery.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import 'feed_autoplay.dart';

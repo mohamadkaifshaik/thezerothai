@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/widgets/photo_editor/collage_geometry.dart';

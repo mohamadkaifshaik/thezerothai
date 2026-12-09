@@ -26,15 +26,15 @@ import '../domain/explore_feed.dart';
 import '../domain/explore_tab.dart';
 import 'bloc/explore_feed_cubit.dart';
 import 'explore_feed_viewer_screen.dart';
-import 'widgets/explore_feed_grid.dart';
-import 'widgets/explore_people_section.dart';
-import 'widgets/explore_nearby_section.dart';
-import 'widgets/explore_phone_header.dart';
+import 'widgets/explore/explore_feed_grid.dart';
+import 'widgets/explore/explore_people_section.dart';
+import 'widgets/explore/explore_nearby_section.dart';
+import 'widgets/explore/explore_phone_header.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../domain/search_feature_flags.dart';
 import 'bloc/trends_cubit.dart';
-import 'widgets/explore_trends_section.dart';
-import 'widgets/app_search_field.dart';
+import 'widgets/explore/explore_trends_section.dart';
+import 'widgets/search/app_search_field.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 
 /// The height reserved for the search field in Explore's header at text scale

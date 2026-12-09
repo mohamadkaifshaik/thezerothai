@@ -1,7 +1,7 @@
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/join_note_sheet.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/detail/join_note_sheet.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/repost_sheet.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/presentation/widgets/add_to_lists_sheet.dart';

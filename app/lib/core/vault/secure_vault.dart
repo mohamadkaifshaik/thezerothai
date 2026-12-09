@@ -6,16 +6,16 @@ import 'package:dzeroth/core/crypto/mls_derivations.dart'
     show expectedMessageId;
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 
-import 'vault_cipher.dart';
-import 'vault_database.dart';
+import 'cipher/vault_cipher.dart';
+import 'db/vault_database.dart';
 import 'vault_records.dart';
 import 'vault_status.dart';
 
 export 'vault_records.dart';
 
-part 'drift_secure_vault.dart';
-part 'drift_vault_tx.dart';
-part 'vault_migration.dart';
+part 'db/drift_secure_vault.dart';
+part 'db/drift_vault_tx.dart';
+part 'db/vault_migration.dart';
 part 'vault_models.dart';
 
 /// The encrypted, durable store of one user's end-to-end encryption state

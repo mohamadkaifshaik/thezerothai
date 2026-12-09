@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/receiver/mls_control_processor.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;

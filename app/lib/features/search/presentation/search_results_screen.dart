@@ -31,7 +31,7 @@ import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/bloc/relationship_cubit.dart';
 import '../../graph/presentation/widgets/user_list_row.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import 'widgets/plan_search_results.dart';
+import 'widgets/search/plan_search_results.dart';
 import '../data/search_repository.dart';
 import '../domain/search_feature_flags.dart';
 import '../domain/search_query.dart';
@@ -39,12 +39,12 @@ import '../domain/search_results_tab.dart';
 import '../domain/search_routes.dart';
 import 'bloc/search_results_cubit.dart';
 import 'bloc/search_results_state.dart';
-import 'widgets/app_search_field.dart';
-import 'widgets/search_directory_tabs.dart';
-import 'widgets/search_results_phone.dart';
-import 'widgets/search_status_views.dart';
+import 'widgets/search/app_search_field.dart';
+import 'widgets/search/search_directory_tabs.dart';
+import 'widgets/search/search_results_phone.dart';
+import 'widgets/search/search_status_views.dart';
 
-export 'widgets/search_status_views.dart'
+export 'widgets/search/search_status_views.dart'
     show kSearchUnavailableTitle, kSearchUnavailableBody;
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 

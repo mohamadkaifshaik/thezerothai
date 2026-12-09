@@ -8,7 +8,7 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;

@@ -291,7 +291,7 @@ for shared in proto/dzeroth/a/v1/a.proto testdata/x.json scripts/ci/shard.sh Mak
 done
 expect_out groups-crypto-only "go_checks=false go_unit=false int=false flutter=false promotion=false crypto=true crypto_web=true android=true e2ee_smoke=false" groups_of crypto/dzmls/src/lib.rs crypto/Cargo.lock docs/x.md
 expect_out groups-app-rust "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=true e2ee_smoke=false" groups_of app/rust/src/lib.rs
-expect_out groups-app-video "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=false" groups_of app/lib/features/media/data/video_conversion_native.dart
+expect_out groups-app-video "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=false" groups_of app/lib/features/media/data/video/video_conversion_native.dart
 expect_out groups-video-fixture "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=true e2ee_smoke=false" groups_of app/integration_test/post_video_test.dart
 expect_out groups-app-storage "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/core/storage/database.dart
 expect_out groups-app-crypto-dart "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=true crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/core/crypto/web_crypto_engine.dart

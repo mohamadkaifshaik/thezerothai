@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';

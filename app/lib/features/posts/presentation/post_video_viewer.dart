@@ -23,7 +23,7 @@ import '../../../shared/widgets/post/media/video_dock.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
 import '../../engagement/domain/engagement_feature_flag.dart';
-import '../../media/data/photo_gallery.dart';
+import '../../media/data/image/photo_gallery.dart';
 import '../../media/domain/processed_image.dart';
 import '../../media/domain/video_edit.dart';
 import '../../moderation/domain/reports_feature_flag.dart';

@@ -24,7 +24,7 @@ import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
 import 'package:dzeroth/features/search/data/recent_searches_store.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';

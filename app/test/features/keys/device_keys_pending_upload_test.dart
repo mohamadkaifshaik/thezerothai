@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_records.dart' show istDay;
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';

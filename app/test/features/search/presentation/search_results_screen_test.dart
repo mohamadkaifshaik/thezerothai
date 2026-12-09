@@ -11,7 +11,7 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/search_results_tab.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/search_results_phone.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/search_results_phone.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';

@@ -42,12 +42,12 @@ import 'bloc/beacon_detail_cubit.dart';
 import 'bloc/beacon_detail_state.dart';
 import 'bloc/plans_session.dart';
 import 'plans_list_detail.dart';
-import 'widgets/join_note_sheet.dart';
-import 'widgets/plan_detail_phone.dart';
-import 'widgets/plan_share.dart';
-import 'widgets/plan_skeletons.dart';
-import 'widgets/plan_summary.dart';
-import 'widgets/quick_join.dart';
+import 'widgets/detail/join_note_sheet.dart';
+import 'widgets/detail/plan_detail_phone.dart';
+import 'widgets/detail/plan_share.dart';
+import 'widgets/shared/plan_skeletons.dart';
+import 'widgets/detail/plan_summary.dart';
+import 'widgets/detail/quick_join.dart';
 
 /// The NOT_FOUND text of the plan report sheet.
 const kReportBeaconNotFound = "This plan isn't available to report any more.";

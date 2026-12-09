@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
 import '../../../../../shared/widgets/primitives/overlays/app_dialog.dart';
-import '../../../data/image_picker_service.dart';
+import '../../../data/image/image_picker_service.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import '../../../domain/processed_image.dart';

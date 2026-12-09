@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/media/data/media_uploader.dart';
+import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/media/domain/edit_layer.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/image_size_plan.dart';

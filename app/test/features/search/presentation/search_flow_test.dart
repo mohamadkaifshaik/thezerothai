@@ -1,6 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
@@ -25,7 +25,7 @@ import 'package:dzeroth/features/search/data/recent_searches_store.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/presentation/bloc/trends_cubit.dart';
 import 'package:dzeroth/features/search/presentation/search_results_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

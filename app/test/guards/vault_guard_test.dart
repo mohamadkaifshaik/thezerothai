@@ -32,24 +32,24 @@ const Set<String> _defaultAllowedImports = {
 const Map<String, Set<String>> _extraImports = {
   // Builds the production VaultSession from the vault layer's facades.
   'lib/app/bootstrap.dart': {
-    'vault_cipher.dart', // openVaultCipher, deleteVaultKeyForAlias
+    'cipher/vault_cipher.dart', // openVaultCipher, deleteVaultKeyForAlias
     'vault_markers.dart', // DriftVaultMarkers, vaultMarkersPersistent
-    'vault_open.dart', // openVault, wipeVaultFileForAlias
-    'vault_owner.dart', // createVaultOwner
+    'open/vault_open.dart', // openVault, wipeVaultFileForAlias
+    'owner/vault_owner.dart', // createVaultOwner
   },
 };
 
 /// The nine implementation files that must stay inside lib/core/vault/.
 const List<String> _vaultPrivate = [
-  'vault_database.dart',
-  'vault_cipher_android.dart',
-  'vault_cipher_web.dart',
-  'vault_cipher_stub.dart',
-  'vault_open_io.dart',
-  'vault_open_web.dart',
-  'web_interop.dart',
-  'vault_owner_web.dart',
-  'vault_owner_io.dart',
+  'db/vault_database.dart',
+  'cipher/vault_cipher_android.dart',
+  'cipher/vault_cipher_web.dart',
+  'cipher/vault_cipher_stub.dart',
+  'open/vault_open_io.dart',
+  'open/vault_open_web.dart',
+  'owner/web_interop.dart',
+  'owner/vault_owner_web.dart',
+  'owner/vault_owner_io.dart',
 ];
 
 /// The only code outside lib/core/vault/ that may mention a destructive
@@ -102,12 +102,12 @@ const Set<String> _vaultDebugHooks = {
 /// initializer, by file and count (`debugBeforeWebVaultKeyDelete` is
 /// declared without one).
 const Map<String, Map<String, int>> _vaultDebugHookDeclarations = {
-  'lib/core/vault/vault_cipher_web.dart': {
+  'lib/core/vault/cipher/vault_cipher_web.dart': {
     'debugFailWebVaultKeyCheck': 1,
     'debugCorruptWebVaultReadBack': 1,
     'debugWebCryptoKeyConstructorName': 1,
   },
-  'lib/core/vault/vault_owner_web.dart': {'debugLocksProvider': 1},
+  'lib/core/vault/owner/vault_owner_web.dart': {'debugLocksProvider': 1},
 };
 
 /// Every `toString` the vault and keys code may define, and its exact body.
@@ -125,7 +125,7 @@ const Map<String, Map<String, String>> _allowedToStrings = {
     'KnownVault': "=> 'KnownVault(\$storage)';",
     'OwedWipe': "=> 'OwedWipe(fileStarted: \$fileStarted, fileDone: \$fileDone, ' 'anyCopy: \$anyCopy)';",
   },
-  'lib/core/vault/vault_cipher.dart': {
+  'lib/core/vault/cipher/vault_cipher.dart': {
     'VaultKeyException': "=> 'VaultKeyException(\${failure.name})';",
     'VaultRowException': "=> 'VaultRowException';",
   },
@@ -133,7 +133,7 @@ const Map<String, Map<String, String>> _allowedToStrings = {
     'VaultOpenException': "=> 'VaultOpenException(\${status.name})';",
     'VaultCorruptException': "=> 'VaultCorruptException(\$table)';",
   },
-  'lib/core/vault/web_interop.dart': {
+  'lib/core/vault/owner/web_interop.dart': {
     'WebOperationError': "=> 'WebOperationError(\$name)';",
   },
   'lib/core/vault/vault_session.dart': {
@@ -463,20 +463,20 @@ void main() {
       expect(
         importViolations(
           'lib/core/x.dart',
-          "import 'a.dart'\n    if (dart.library.io) '../core/vault/vault_open_io.dart';",
+          "import 'a.dart'\n    if (dart.library.io) '../core/vault/open/vault_open_io.dart';",
           defaultAllowed: _defaultAllowedImports,
           extraAllowed: _extraImports,
         ),
-        ['vault_open_io.dart'],
+        ['open/vault_open_io.dart'],
       );
       expect(
         importViolations(
           'lib/core/x.dart',
-          "export 'vault/vault_database.dart';",
+          "export 'vault/db/vault_database.dart';",
           defaultAllowed: _defaultAllowedImports,
           extraAllowed: _extraImports,
         ),
-        ['vault_database.dart'],
+        ['db/vault_database.dart'],
       );
       // The records file is public: importable from anywhere, in both forms.
       for (final src in [
@@ -498,7 +498,7 @@ void main() {
       expect(
         importViolations(
           'lib/features/x/y.dart',
-          "// import 'package:dzeroth/core/vault/vault_database.dart';\n"
+          "// import 'package:dzeroth/core/vault/db/vault_database.dart';\n"
               "import 'package:dzeroth/core/vault/vault_session.dart';",
           defaultAllowed: _defaultAllowedImports,
           extraAllowed: _extraImports,
@@ -509,11 +509,11 @@ void main() {
       expect(
         importViolations(
           'lib/app/other.dart',
-          "import '../core/vault/vault_open.dart';",
+          "import '../core/vault/open/vault_open.dart';",
           defaultAllowed: _defaultAllowedImports,
           extraAllowed: _extraImports,
         ),
-        ['vault_open.dart'],
+        ['open/vault_open.dart'],
       );
     });
   });
@@ -960,7 +960,7 @@ void main() {
       for (final p in [
         'lib/gen/dzeroth/messaging/v1/messaging.pb.dart',
         'lib/core/crypto/frb_generated/api.dart',
-        'lib/core/vault/vault_database.g.dart',
+        'lib/core/vault/db/vault_database.g.dart',
         'lib/features/x/y.freezed.dart',
       ]) {
         expect(_isGenerated(p), isTrue, reason: p);
@@ -1022,7 +1022,8 @@ void main() {
   });
 
   group('vault schema is pinned', () {
-    final src = File('lib/core/vault/vault_database.dart').readAsStringSync();
+    final src = File('lib/core/vault/db/vault_database.dart')
+        .readAsStringSync();
 
     test('kVaultSchemaVersion is 3 and vaultTables has the ten tables', () {
       expect(vaultSchemaVersion(src), 3);
@@ -1088,7 +1089,8 @@ void main() {
       'self-test: a toString planted in a new pipeline file, or a '
       'changed E2eePipelineError / ConversationCryptoState body, is seen',
       () {
-        const types = 'lib/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
+        const types =
+            'lib/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
         // A new file in the directory (13b's port implementation, say) lands
         // in the scan, because the scan is by directory, and changes what it
         // finds; one outside the scanned layers does not.

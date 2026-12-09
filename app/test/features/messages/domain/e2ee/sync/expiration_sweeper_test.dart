@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_locks.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sync/expiration_sweeper.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';

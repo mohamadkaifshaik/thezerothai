@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/features/search/presentation/widgets/explore_trends_section.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/domain/explore_media.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/search/presentation/explore_trending_screen.dart';
-import 'package:dzeroth/features/search/presentation/widgets/explore_feed_tile.dart';
+import 'package:dzeroth/features/search/presentation/widgets/explore/explore_feed_tile.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';

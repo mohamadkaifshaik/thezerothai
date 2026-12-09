@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dzeroth/features/media/data/gif_source.dart';
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
-import 'package:dzeroth/features/media/data/media_repository.dart';
+import 'package:dzeroth/features/media/data/image/gif_source.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/upload/media_repository.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/image_size_plan.dart';
 import 'package:dzeroth/features/media/domain/photo_edit.dart';

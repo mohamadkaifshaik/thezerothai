@@ -6,7 +6,7 @@ import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_error_messages.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/edit_beacon_cubit.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/plan_form_fields.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_form_fields.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/format/scheduled_time.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;

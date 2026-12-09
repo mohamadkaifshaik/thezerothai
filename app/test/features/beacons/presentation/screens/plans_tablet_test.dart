@@ -12,8 +12,8 @@ import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart'
 import 'package:dzeroth/features/beacons/presentation/beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/beacons_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/plans_list_detail.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/beacon_row.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/your_plans_section.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/beacon_row.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/cards/your_plans_section.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';

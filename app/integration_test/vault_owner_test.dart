@@ -8,7 +8,7 @@
 //     --browser-name=chrome --driver-port=<port> --headless [--wasm]
 // The group is skipped off the web. Assertions are in the test bodies:
 // flutter drive does not report a failure in setUp or tearDown.
-import 'package:dzeroth/core/vault/vault_owner.dart';
+import 'package:dzeroth/core/vault/owner/vault_owner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

@@ -4,7 +4,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/media/data/image_picker_service.dart';
+import 'package:dzeroth/features/media/data/image/image_picker_service.dart';
 import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
     show HandleCheckStatus;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';

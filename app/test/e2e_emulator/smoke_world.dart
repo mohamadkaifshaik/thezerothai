@@ -13,7 +13,7 @@ import 'package:dzeroth/core/network/auth_token_provider.dart';
 import 'package:dzeroth/core/network/http_client_factory.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_database.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';

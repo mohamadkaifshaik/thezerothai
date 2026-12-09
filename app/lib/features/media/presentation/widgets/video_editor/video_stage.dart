@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../data/text_layer_paint.dart';
-import '../../../data/video_artwork.dart';
+import '../../../data/image/text_layer_paint.dart';
+import '../../../data/video/video_artwork.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/video_edit.dart';
 import '../photo_editor/editor_canvas.dart';

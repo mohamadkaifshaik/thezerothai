@@ -26,7 +26,7 @@ import 'beacons_error_messages.dart';
 import 'bloc/beacon_people_cubit.dart';
 import 'bloc/beacon_people_state.dart';
 import 'bloc/plans_session.dart';
-import 'widgets/participant_row.dart';
+import 'widgets/detail/participant_row.dart';
 
 /// `/plans/:id/people` (R38): who is going, and for the organiser the
 /// requests with their notes and the controls (Accept; Decline, Decline and

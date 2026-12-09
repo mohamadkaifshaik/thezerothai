@@ -1,7 +1,7 @@
 import 'package:dzeroth/features/beacons/presentation/create_beacon_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/edit_beacon_screen.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/area_label.dart';
-import 'package:dzeroth/features/beacons/presentation/widgets/plan_form_fields.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/shared/area_label.dart';
+import 'package:dzeroth/features/beacons/presentation/widgets/form/plan_form_fields.dart';
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pb.dart' as loc;
 import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart'
     as locenum;

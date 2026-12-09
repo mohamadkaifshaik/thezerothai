@@ -36,11 +36,11 @@ import 'bloc/beacons_cubit.dart';
 import 'bloc/beacons_state.dart';
 import 'bloc/plans_session.dart';
 import 'plans_list_detail.dart';
-import 'widgets/beacon_row.dart';
-import 'widgets/plan_skeletons.dart';
-import 'widgets/plans_activity_filter.dart';
-import 'widgets/quick_join.dart' show PlansPhoneButton;
-import 'widgets/your_plans_section.dart';
+import 'widgets/cards/beacon_row.dart';
+import 'widgets/shared/plan_skeletons.dart';
+import 'widgets/shared/plans_activity_filter.dart';
+import 'widgets/detail/quick_join.dart' show PlansPhoneButton;
+import 'widgets/cards/your_plans_section.dart';
 
 /// `/plans`: the selected audience's upcoming plans (R30). The audience chips
 /// show Public and any joined communities on phones.

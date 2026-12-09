@@ -22,7 +22,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
-import '../../../../features/beacons/presentation/widgets/post_beacon_embed.dart';
+import '../../../../features/beacons/presentation/widgets/cards/post_beacon_embed.dart';
 import '../../../../features/communities/domain/communities_feature_flag.dart';
 import '../../../../features/communities/presentation/communities_error_messages.dart';
 import '../../../../features/profile/presentation/bloc/profile_cubit.dart';

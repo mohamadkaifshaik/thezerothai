@@ -31,16 +31,16 @@ import '../domain/plan_quick_start.dart';
 import '../domain/plan_title_suggestions.dart';
 import 'bloc/beacons_state.dart' show BeaconsAudience;
 import 'bloc/create_beacon_cubit.dart';
-import 'widgets/area_label.dart';
-import 'widgets/discard_plan_dialog.dart';
-import 'widgets/new_plan_phone.dart';
-import 'widgets/plan_form_fields.dart';
-import 'widgets/plan_more_options.dart';
-import 'widgets/plan_preview.dart';
-import 'widgets/plan_tips.dart';
+import 'widgets/shared/area_label.dart';
+import 'widgets/form/discard_plan_dialog.dart';
+import 'widgets/form/new_plan_phone.dart';
+import 'widgets/form/plan_form_fields.dart';
+import 'widgets/form/plan_more_options.dart';
+import 'widgets/detail/plan_preview.dart';
+import 'widgets/detail/plan_tips.dart';
 import '../../../shared/format/scheduled_time.dart';
 
-export 'widgets/plan_form_fields.dart' show BeaconPickDate, BeaconPickTime;
+export 'widgets/form/plan_form_fields.dart' show BeaconPickDate, BeaconPickTime;
 
 /// The date picker the plan forms open by default (the [BeaconPickDate]
 /// seam): the Material one, on the content area on the tablet layout.

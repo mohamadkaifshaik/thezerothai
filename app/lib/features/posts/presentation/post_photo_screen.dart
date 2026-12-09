@@ -22,7 +22,7 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
-import '../../media/data/viewer_photo_io.dart';
+import '../../media/data/image/viewer_photo_io.dart';
 import '../../media/domain/media_feature_flag.dart';
 import '../../media/domain/processed_image.dart'
     show kGifContentType, kVideoContentType;

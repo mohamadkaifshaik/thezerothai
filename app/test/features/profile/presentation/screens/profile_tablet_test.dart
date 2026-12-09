@@ -7,7 +7,7 @@ import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
 import 'package:dzeroth/features/graph/presentation/widgets/who_to_follow_card.dart';
 import 'package:dzeroth/features/profile/presentation/profile_screen.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/profile_media_strip.dart';
-import 'package:dzeroth/features/search/presentation/widgets/app_search_field.dart';
+import 'package:dzeroth/features/search/presentation/widgets/search/app_search_field.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_side_column.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:dzeroth/features/media/data/platform_video_transcoder.dart';
-import 'package:dzeroth/features/media/data/video_source.dart';
+import 'package:dzeroth/features/media/data/video/platform_video_transcoder.dart';
+import 'package:dzeroth/features/media/data/video/video_source.dart';
 import 'package:dzeroth/features/media/domain/image_processor.dart';
 import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;

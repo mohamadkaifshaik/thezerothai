@@ -7,7 +7,7 @@ import 'package:dzeroth/core/crypto/mls_derivations.dart';
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
-import 'package:dzeroth/core/vault/vault_cipher.dart';
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_crypto.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_locks.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';

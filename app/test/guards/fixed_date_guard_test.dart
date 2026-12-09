@@ -41,7 +41,7 @@ const Map<String, String> _allowlist = {
   'features/engagement/domain/impression_tracker_test.dart':
       'the tracker gets now: () => clock; every comparison is between fixed '
       'values',
-  'features/media/data/media_uploader_test.dart':
+  'features/media/data/upload/media_uploader_test.dart':
       'MediaUploader gets clock: () => now; upload expiry is compared only '
       'with that clock',
   'features/beacons/domain/plan_quick_start_test.dart':
