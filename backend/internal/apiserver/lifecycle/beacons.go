@@ -1,4 +1,4 @@
-// lifecycle_beacons.go joins beacons to the account-lifecycle registry: the `beacons` Eraser step (the user's organised
+// beacons.go joins beacons to the account-lifecycle registry: the `beacons` Eraser step (the user's organised
 // beacons with their participant docs, then the participant docs and membership rows of the user; none of it is removed
 // by deleting users/{uid}) and the `beacons` export section (organised beacons and memberships). Both are registered
 // whether or not FEATURE_BEACONS is on, because documents outlive the flag. The step is appended after `communities`:

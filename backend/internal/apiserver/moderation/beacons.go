@@ -1,4 +1,4 @@
-// moderation_beacons.go adapts the beacons service to moderation.BeaconLookup: the composition root is the one place
+// beacons.go adapts the beacons service to moderation.BeaconLookup: the composition root is the one place
 // that knows both modules. moderation defines the interface and its own types and never imports beacons; beacons never
 // imports moderation.
 package moderation

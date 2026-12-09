@@ -1,7 +1,7 @@
-// lifecycle_scheduled.go joins scheduled posts to the account-lifecycle registry: the `scheduled`
+// scheduled.go joins scheduled posts to the account-lifecycle registry: the `scheduled`
 // Eraser step (users/{uid}/scheduled is a subcollection, which deleting users/{uid} does not remove) and the
 // `scheduled` export section (every document, with the draft wherever one is still held). Kept apart from
-// RegisterLifecycleModules, like lifecycle_moderation.go, because the step runs after the existing ones.
+// RegisterLifecycleModules, like moderation.go, because the step runs after the existing ones.
 package lifecycle
 
 import (

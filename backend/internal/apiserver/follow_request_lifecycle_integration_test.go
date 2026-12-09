@@ -13,7 +13,7 @@ package apiserver
 //     the residue sweep finds nothing;
 //   - the deletion of the second protected account closes the set entry too, and the whole followRequests collection holds
 //     no pair of the cohort (I-R: no request without its `requested` entry, nothing left over).
-// The wiring lists (steps, sections) and the coverage guard are lifecycle_wiring_test.go and
+// The wiring lists (steps, sections) and the coverage guard are lifecycle/wiring_test.go and
 // lifecycle_collections_guard_test.go.
 
 import (

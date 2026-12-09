@@ -1,4 +1,4 @@
-// lifecycle_daily_stats.go joins F2 creator insights to the account-lifecycle registry: the `daily_stats` Eraser step
+// daily_stats.go joins F2 creator insights to the account-lifecycle registry: the `daily_stats` Eraser step
 // (users/{uid}/dailyStats is a subcollection, which deleting users/{uid} does not remove, and its 400-day TTL is far too
 // late to count as erasure) and the `daily_stats` export section (the creator's own numbers, oldest first). Registered
 // whether or not FEATURE_CREATOR_INSIGHTS is on, because documents outlive the flag. The step is appended last (after

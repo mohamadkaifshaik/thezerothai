@@ -1,4 +1,4 @@
-// lifecycle_moderation.go joins the moderation module to the account-lifecycle registry: the reports
+// moderation.go joins the moderation module to the account-lifecycle registry: the reports
 // Eraser step (anonymise the reports the account filed) and the `reports` export section (the reports the account
 // filed, never reports about it; a reported account is named by public id and handle, never by uid). Kept apart from
 // RegisterLifecycleModules so slices that add their own lines there do not collide with this one.

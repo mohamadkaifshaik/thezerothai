@@ -1,4 +1,4 @@
-// lifecycle_wiring.go adapts graph and posts to identity's consumer-side StepEraser / ExportSection interfaces
+// wiring.go adapts graph and posts to identity's consumer-side StepEraser / ExportSection interfaces
 // (the BlockChecker pattern): identity cannot import graph (import cycle) or posts, so the checkpoint
 // encoding lives here. A step's checkpoint is the JSON of its module's own Checkpoint struct.
 package lifecycle

@@ -1,4 +1,4 @@
-// lifecycle_impressions.go joins F1 post views to the account-lifecycle registry: the `impressions` Eraser step
+// impressions.go joins F1 post views to the account-lifecycle registry: the `impressions` Eraser step
 // (users/{uid}/impressions is a subcollection, which deleting users/{uid} does not remove, and its 48 h TTL is too late to
 // count as erasure). There is no export section (purge_impressions.go). Registered whether or not FEATURE_POST_VIEWS is
 // on, because documents outlive the flag. The step is appended last (after billing_bindings): its name is persisted in

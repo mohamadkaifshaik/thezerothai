@@ -1,4 +1,4 @@
-// lifecycle_location.go joins location to the account-lifecycle registry: the `location` Eraser step (users/{uid}/
+// location.go joins location to the account-lifecycle registry: the `location` Eraser step (users/{uid}/
 // locationArea and users/{uid}/locationConsents are subcollections, which deleting users/{uid} does not remove) and the
 // `location` export section (the chosen area and the full consent log). Both are registered whether or not
 // FEATURE_LOCATION is on, because documents outlive the flag. The step is appended last (after daily_stats): its name is

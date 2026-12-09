@@ -1,4 +1,4 @@
-// lifecycle_messaging.go joins direct messages to the account-lifecycle registry: the `messaging` Eraser
+// messaging.go joins direct messages to the account-lifecycle registry: the `messaging` Eraser
 // step (conversations, their messages and commit records, and users/{uid}/dmInbox, dmRequests and dmWelcomes, none of
 // which deleting users/{uid} removes) and the `messages` export section (own messages in full, received ones as time and
 // "received", an encrypted message as direction, time, state and encrypted only, no peer uid, F5; commit records and
