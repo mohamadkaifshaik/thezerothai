@@ -4,9 +4,140 @@ Rust workspace for Dzeroth's end-to-end encryption core.
 
 - `dzmls/`: the MLS (RFC 9420) engine. It wraps the official `openmls` crate behind pure functions over opaque,
   versioned state blobs (`DZS1`). It has one cipher suite, `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`. Nothing
-  else in the repo depends on it yet.
+  else in the repo calls it directly: the app reaches it only through the web binding and the Android binding below,
+  and the server never runs it (see "Where this fits in Dzeroth").
 - `dzmls_web/`: the wasm-bindgen binding (one exported function per `dzmls` function), run by `app/web/mls_worker.js`.
 - `../app/rust/` (`dzmls_flutter`): the flutter_rust_bridge binding for Android, its own Cargo workspace. See "Android".
+
+## Where this fits in Dzeroth (architecture and use case)
+
+Read this section first if you are an AI agent (or a new engineer) who has to change anything that touches
+encryption. The rest of this file is the reference for each part; this section says what the parts are for and how a
+direct message actually moves through them.
+
+### The use case
+
+Dzeroth (see the root `README.md`) is a text-first social app: a Go backend, a Flutter client (web, Android, iOS
+deferred), protobuf contracts and Google Cloud. This crypto workspace exists for **one feature: end-to-end encrypted
+direct messages (DMs)**, behind the server flag `e2ee_dm` (default off). With it, a 1:1 conversation becomes one MLS
+(RFC 9420) group whose members are the *encryption devices* of both people. The server stores and routes ciphertext
+but can never read a message. Everything else in the app (posts, timeline, communities, lists, search) is not
+encrypted by this code.
+
+The threat model is "the server is the adversary": a device trusts only what it pinned in its own vault, and the
+server is trusted for availability and ordering, not for content or membership. Several limits that follow from that
+are listed under "Message pipeline" (stated limits R7, R17, L4, M6, M11 and others). Read them before you "fix" one.
+
+### The parts and who owns what
+
+```
+ Flutter app (app/)                                    Go backend (backend/)                 Rust (crypto/, app/rust/)
+ ------------------                                    --------------------                  -------------------------
+ screens -> EncryptedMessaging (port)                  internal/keys      key directory      dzmls: MLS engine, pure
+   features/messages/domain/e2ee/  (the pipeline)        RegisterKeyDevice, UploadKeyPackages,   functions over opaque
+        |   engine calls       |  RPCs (Connect)          ClaimKeyPackages, GetKeyDevices ...    state blobs (DZS1)
+        v                      v                       internal/messaging  conversations
+   core/crypto: CryptoEngine ------------------------>    SendMessage (mls_init, ciphertext),   dzmls_web  -> wasm, run in
+     web:     mls_worker.js + dzmls_web (wasm)            CommitConversation, ListWelcomes,      app/web/mls_worker.js
+     Android: flutter_rust_bridge -> dzmls_flutter        ListConversationCommits,             dzmls_flutter (app/rust)
+     iOS:     not built (UnsupportedError)                ListEpochMessages ...                  -> Android via FFI
+   core/vault: encrypted local DB (the vault)          internal/moderation  report evidence
+   features/keys: DeviceKeysService (device + packages)  checked against report_commitment
+```
+
+| Part | Where | Role | What it must never do |
+|---|---|---|---|
+| MLS engine | `crypto/dzmls` | Stateless pure functions: take blobs, return new blobs. One cipher suite. | Keep memory between calls; run on the server. |
+| Bindings | `crypto/dzmls_web`, `app/rust` | One function per engine function, no logic. | Add logic, or share a workspace or lockfile with `crypto/` (they are separate). |
+| `CryptoEngine` | `app/lib/core/crypto/` | The only Dart interface to the engine; `GuardedCryptoEngine` adds a deadline per call and replaces a dead web worker once per resume. | Be bypassed; log state, keys, plaintext or wire bytes. |
+| Vault | `app/lib/core/vault/` | Encrypted durable local store: device identity, group states, decrypted history, outbox. Not a cache. | Open in memory; be wiped by anything but `VaultSession`. |
+| Key service | `app/lib/features/keys/`, `backend/internal/keys` | Publishes this device and its key packages; lets a permitted sender look up and claim a peer's. | Parse a key package (the server stores opaque bytes). |
+| Message pipeline | `app/lib/features/messages/domain/e2ee/` | Starts groups, joins from welcomes, applies commits, encrypts and decrypts, sends, keeps membership current. Screens reach it only through `EncryptedMessaging`. | Hold two conversation locks at once; reverse the lock order. |
+| Messaging service | `backend/internal/messaging` | Stores ciphertext, commits and welcomes; enforces ordering by `(generation, epoch)`, participation and device ownership. | Parse MLS bytes or message content. |
+| Moderation | `backend/internal/moderation` | Accepts a report of an encrypted message with the content the *reporter* discloses, and checks it against the sender's `report_commitment`. | Read message content any other way. |
+
+Contracts live in `proto/dzeroth/keys/v1/keys.proto` and `proto/dzeroth/messaging/v1/messaging.proto`; their header
+comments are the authoritative behaviour spec (errors, limits, flags, retention). Generated code is never edited.
+
+### Life of an encrypted DM
+
+1. **A device exists.** Once the flag is on and the vault is open, `DeviceKeysService.ensureReady()` creates a device
+   (`create_device`: a device id plus an Ed25519 signature key), calls `RegisterKeyDevice`, and uploads batches of
+   one-time key packages plus one last-resort package (`generate_key_packages`, `UploadKeyPackages`). At most 5 devices
+   per user; a device not seen for 30 days is inactive, so the app re-registers about daily.
+2. **Alice starts a conversation with Bob.** She looks up Bob's devices (`GetKeyDevices`) and claims one key package per
+   device (`ClaimKeyPackages`). The server answers `CANNOT_MESSAGE` for a block, an unknown or inactive user or a
+   messaging refusal, with one identical error. Her client checks that each claimed package's credential and
+   signature key match the directory entry and skips a device that does not match.
+3. **The group is created.** `create_group` (epoch 0) then `commit_change` adds Bob's devices (and her own other
+   devices) and yields a commit plus a Welcome per new device. The first encrypted `SendMessage` carries `mls_init`
+   (that commit, the welcomes and the device ids they address) together with the first ciphertext, so the conversation
+   starts at generation 1, epoch 1. It goes from plaintext to MLS once and never back (`ENCRYPTION_REQUIRED` on any
+   later plaintext send). Until the server accepts it the group is provisional on Alice's device.
+4. **The server decides the order.** A commit is stored only when built on the conversation's current
+   `(generation, epoch)`; the first accepted one wins and moves it to `epoch + 1`, anything else is `STALE_EPOCH`. The
+   client then confirms or discards its pending commit (`confirm_commit` / `discard_commit`), calls
+   `ListConversationCommits`, applies what it missed and tries again.
+5. **Bob joins.** His device fetches `ListWelcomes` (on sync and resume), takes the newest welcome for the conversation and calls
+   `join_from_welcome`, then `AckWelcomes`. The group state goes into his vault, never anywhere else.
+6. **Messages.** The sender stores the plain row in the vault outbox, encrypts with `encrypt` once every gate holds
+   (group ready, no own commit pending, synced since start, epoch current, ...), and sends ciphertext, a 32-byte
+   `report_commitment` and an idempotency key. The receiver reads `ListMessages` / `ListEpochMessages`, calls
+   `process`, checks the commitment against the decrypted `MessageContent`, and stores the plaintext in its vault.
+   Before applying the commit that ends an epoch it must have every message of that epoch (MLS deletes that epoch's keys).
+7. **Membership changes.** Adding a device, removing a device (the user's own `RemoveKeyDevice`, which a removal
+   queue then commits per conversation) and `self_update` are commits like step 3. A reset starts a new generation
+   when a device cannot catch up; every device then shows "Encryption was reset".
+8. **Reports.** To report an encrypted message the reporter sends the decrypted `MessageContent` with the report; the
+   server compares its SHA-256 (with a domain prefix) with the sender's commitment, in constant time. This is the only
+   place the server ever sees content, and only what the reporter chooses to disclose. The 32-byte report key is
+   never stored.
+9. **Retention.** The server blanks ciphertext and commitments 30 days after send (`ciphertext_removed`), and may
+   delete commits and welcomes after 30 days. A device that misses them shows "Couldn't decrypt this message" for those
+   messages or resets. The vault is the only durable copy of decrypted history and cannot be rebuilt from the server.
+
+### What the server knows and does not know
+
+It knows who talks to whom, when, how often, message sizes, the `(generation, epoch)` of every message and commit,
+which devices a welcome addresses, and the report commitment. It does not know message content, key material or
+group secrets. Push notifications are generic ("New message"); previews of an encrypted message have an empty
+snippet. See the proto header for the full list.
+
+### Rules an agent must keep (each is enforced or is a review item)
+
+- **Serialize engine calls** per device state and per group state (see below, "Callers must serialize calls").
+- **Lock order:** the conversation lock first, then `VaultSession.runWrite`; engine results never leave the
+  `runWrite` body they were computed in.
+- **Secrets never leave the vault and the engine:** no log, report, URL, route, cache row or `toString` may carry
+  plaintext, ids, keys or wire bytes. `app/test/guards/vault_guard_test.dart` and `pipeline_guard_test.dart` scan the
+  source for this; do not weaken a guard to make a change pass.
+- **Only `VaultSession` wipes** a vault or deletes a key. A key loss is acted on only after two launches at least an hour apart.
+- **Never regenerate `testdata/mls/vectors-v1.json`**; state on users' devices must keep loading after any OpenMLS bump.
+- **Dependency and flag changes are ask-first:** OpenMLS bumps, `deny.toml` ignores and the `e2ee_dm` /
+  `e2ee_required` flags are the owner's decisions. Turning `e2ee_dm` off does not stop an already-encrypted
+  conversation; the rollback lever is the server's global-off.
+- **Two lockfiles:** `crypto/Cargo.lock` and `app/rust/Cargo.lock` are separate and both are checked by `cargo deny`;
+  a dependency fix (a yanked crate, an advisory) must be applied to both.
+
+### Where to look for what
+
+| You want to change or understand | Start at |
+|---|---|
+| An MLS operation or error code | `crypto/dzmls/src/`, then the three bindings in lockstep (`dzmls_web`, `app/rust/src/api.rs`, `app/lib/core/crypto/crypto_engine.dart`) |
+| Web or Android engine loading, deadlines | `app/lib/core/crypto/` (`web_crypto_engine.dart`, `native_crypto_engine.dart`, `guarded_crypto_engine.dart`), `app/web/mls_worker.js` |
+| Local encrypted storage, schema, wipe rules | `app/lib/core/vault/`, "Local storage (the vault)" below |
+| Device registration, key package upkeep | `app/lib/features/keys/domain/`, `backend/internal/keys`, `keys.proto` |
+| Starting, joining, sending, receiving | `app/lib/features/messages/domain/e2ee/` (`group_starter_*`, `conversation_welcomes.dart`, `encrypted_sender*.dart`, `message_receiver*.dart`) |
+| Device removal, membership upkeep | `removal_queue_runner*.dart`, `membership_upkeep*.dart`, `membership_rules.dart` |
+| Server ordering, welcomes, retention | `backend/internal/messaging` (`mls.go`, `service_mls.go`, `repo_mls.go`), `messaging.proto` |
+| Encrypted-message reports | `moderation.proto`, `backend/internal/moderation`, `mls.go` (`ReportCommitmentPrefix`) |
+| App start-up, resume, sign-out wiring | `app/lib/app/bootstrap.dart`, `e2ee_wiring.dart`, `session_wiring.dart` |
+
+### Not done yet
+
+iOS has no binding (`createCryptoEngine()` throws `UnsupportedError`). Encryption covers 1:1 direct messages only.
+Nothing yet calls `self_update` periodically. The core does not prune key packages. Firefox and Safari are not run.
+See the "Not yet proven" and stated-limit lists below.
 
 Operations (`dzmls`; the binding and the worker op use the camelCase name):
 
