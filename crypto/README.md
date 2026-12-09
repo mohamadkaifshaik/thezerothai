@@ -120,9 +120,9 @@ sixth), for example:
 cd app && flutter drive --driver=test_driver/integration_test.dart --target=integration_test/vault_database_test.dart -d web-server --browser-name=chrome --driver-port=4455 --headless
 ```
 
-and again with `--wasm`. CI runs those five files as JS and wasm in the job "crypto web integration" (and when the
-vault code changes). That job is advisory: it does not block merging, so read its result by name on the PR. Firefox and
-Safari are not run.
+and again with `--wasm`. CI runs those five files as JS and wasm in the job "crypto web vault", next to "crypto web
+integration" (the engine, drift and video tests); both run when the crypto, vault or storage code changes, and both are
+counted by `make ci`, so a red one blocks merging. Firefox and Safari are not run.
 
 `flutter test integration_test -d chrome` is not supported on Flutter 3.50 ("Web devices are not supported for
 integration tests yet"), hence `flutter drive`. The driver (run from `app/`) serves `../testdata/mls/vectors-v1.json`, the

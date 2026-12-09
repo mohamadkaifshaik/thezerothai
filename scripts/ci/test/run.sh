@@ -317,6 +317,11 @@ refresh_names() { SHARD_TIMINGS_DIR=$rt/never-created REFRESH_OUT_DIR=$rt/out ba
 expect_out refresh-verbose-names "$(printf '2000\tTestAlpha\n40\tTestBeta\n2000\tTestDelta\n10\tTestGamma')" refresh_names "$rt/v1.log" "$rt/v2.log"
 expect refresh-verbose-mixed 2 refresh_names "$rt/v1.log" "$rt/plain.log"
 grep -q "mix" "$tmp/err" || { echo "FAIL refresh-verbose-mixed: stderr lacks 'mix'"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
+# A plain (no -v) log of a failing run still has a top-level "--- FAIL:" line: that alone is not -v output, so the plain path
+# runs (and, with no "==> go test, test-int shard" line in this fixture, rejects the log) instead of writing a one-row file.
+printf '%s\n' "$T --- FAIL: TestFlaky (3.10s)" "$(printf '%s FAIL\tgithub.com/x/backend/internal/p4\t3.200s' "$T")" >"$rt/failonly.log"
+expect refresh-plain-fail-not-verbose 2 refresh_names "$rt/failonly.log"
+grep -q "has no '==> go test, test-int shard" "$tmp/err" || { echo "FAIL refresh-plain-fail-not-verbose: stderr lacks the plain-path message"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
 
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]

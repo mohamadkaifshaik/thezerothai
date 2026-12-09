@@ -17,10 +17,10 @@ name: CI
 # requires "make ci (...)", "make test-int (Firebase emulators)" and "promotion scripts (...)" by name.
 # The MLS core (crypto/, Rust) has its own group: `crypto` (fmt, clippy, tests, cargo-deny, wasm build and browser test)
 # is counted by `make ci` below; `crypto-web-integration` (Flutter web test over the worker) and `crypto-web-vault` (the vault and
-# device-key tests, one job per dart2js / dart2wasm mode) are required for affected changes.
+# device-key tests, dart2js and dart2wasm) are required for affected changes.
 # `android-build` (group `android`: the Android debug build on Linux, which compiles the Rust binding with cargo-ndk) is counted.
 # `e2ee-smoke` (group `e2ee_smoke`: make e2ee-smoke, the encrypted-messaging smoke on the emulators) is counted by `make test-int (Firebase emulators)`.
-# About 28 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
+# About 27 jobs per run, up to 20 at once: on a plan with a 20-job concurrency limit, parallel PRs queue.
 
 on:
   pull_request:
@@ -397,17 +397,14 @@ jobs:
 
   # The vault on the web (IndexedDB copies, the WebCrypto cipher, the schema upgrade, the open rule, device keys):
   # the VM tests cannot reach these paths, and a break here was once found only by a local run (the v2 vault,
-  # 2026-11-20). Each file runs as dart2js and as dart2wasm; the two modes are separate jobs (they took 228 s in one step of
-  # crypto-web-integration). Every file is attempted and any failure fails the job. Counted by `make ci`, like crypto-web-integration.
+  # 2026-11-20). Each file runs as dart2js and as dart2wasm. These runs are a job of their own (they took 228 s of the 401 s of
+  # crypto-web-integration), one job and not a job per mode: a run with every group on already has more jobs than the 20 that can
+  # run at once. Every run is attempted and any failure fails the job. Counted by `make ci`, like crypto-web-integration.
   crypto-web-vault:
-    name: crypto web vault (${{ matrix.mode }})
+    name: crypto web vault (vault and device keys in Chrome, JS and wasm)
     needs: [changes]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false # report both modes, not just the first failure
-      matrix:
-        mode: [js, wasm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -442,24 +439,24 @@ jobs:
       - name: make crypto-web
         run: make crypto-web
 
-      - name: flutter drive (vault and device keys in Chrome, ${{ matrix.mode }})
-        env:
-          MODE: ${{ matrix.mode }}
+      - name: flutter drive (vault and device keys in Chrome, JS and wasm)
         run: |
           driver="${CHROMEWEBDRIVER:-}/chromedriver"
           [ -x "$driver" ] || { echo "::error::no chromedriver at $driver (the runner image changed?)"; exit 1; }
           "$driver" --port=4457 &
           trap 'kill $!' EXIT
           cd app
-          extra=()
-          [ "$MODE" = wasm ] && extra=(--wasm)
           failed=0
           for t in vault_database_test vault_cipher_test vault_owner_test vault_session_test device_keys_test; do
-            echo "::group::$t ($MODE)"
-            flutter drive --driver=test_driver/integration_test.dart "--target=integration_test/$t.dart" \
-              -d web-server --browser-name=chrome --driver-port=4457 --headless "${extra[@]}" ||
-              { failed=1; echo "::error::$t ($MODE) failed"; }
-            echo "::endgroup::"
+            for mode in js wasm; do
+              extra=()
+              [ "$mode" = wasm ] && extra=(--wasm)
+              echo "::group::$t ($mode)"
+              flutter drive --driver=test_driver/integration_test.dart "--target=integration_test/$t.dart" \
+                -d web-server --browser-name=chrome --driver-port=4457 --headless "${extra[@]}" ||
+                { failed=1; echo "::error::$t ($mode) failed"; }
+              echo "::endgroup::"
+            done
           done
           exit "$failed"
 

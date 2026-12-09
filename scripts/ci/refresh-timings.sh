@@ -36,6 +36,8 @@ shift
 for f in "$@"; do [ -f "$f" ] || { echo "refresh-timings.sh: no log at $f" >&2; exit 2; }; done
 tab=$(printf '\t')
 vline='^[0-9-]+T[0-9:.]+Z --- (PASS|FAIL|SKIP): [^ ]+ \('
+# A log is `go test -v` output only if it has top-level "=== RUN" or "--- PASS:" lines: a plain run prints "--- FAIL:" for a failing test too.
+vdetect='^[0-9-]+T[0-9:.]+Z (=== RUN |--- PASS: )'
 
 # clean <log>...: ANSI colour and CRs out, the logs one after the other with a marker line after each.
 clean() {
@@ -51,7 +53,7 @@ clean() {
 if [ "$mode" = go-names ]; then
 	verbose=0
 	for f in "$@"; do
-		if [ "$(clean "$f" | grep -cE "$vline" || true)" -gt 0 ]; then verbose=$((verbose + 1)); fi
+		if [ "$(clean "$f" | grep -cE "$vdetect" || true)" -gt 0 ]; then verbose=$((verbose + 1)); fi
 	done
 	if [ "$verbose" -gt 0 ] && [ "$verbose" -lt "$#" ]; then
 		echo "refresh-timings.sh: go-names logs mix -v output and plain output: give one kind" >&2
