@@ -180,12 +180,15 @@ func (f *fakePosts) queryCount(prefix string) int {
 
 // fakeGraph serves a per-uid Snapshot and records every call.
 type fakeGraph struct {
+	mu    sync.Mutex
 	snaps map[string]graph.Snapshot
 	calls []string
 	errs  map[string]error // per-uid Snapshot failure
 }
 
 func (g *fakeGraph) Snapshot(ctx context.Context, uid string) (graph.Snapshot, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.calls = append(g.calls, uid)
 	if err := g.errs[uid]; err != nil {
 		return graph.Snapshot{}, err
