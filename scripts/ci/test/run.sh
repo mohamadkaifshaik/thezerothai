@@ -420,6 +420,24 @@ if [ "$n" = 1 ]; then pass=$((pass + 1)); else echo "FAIL pack-shared-name: Test
 printf 'internal/z\tTestZ0\t0\ninternal/z\tTestZ1\t0\ninternal/t\tTestT0\t10\ninternal/t\tTestT1\t10\ninternal/t\tTestT2\t10\n' >"$pn/rows-tiny"
 { pack 0/2 <"$pn/rows-tiny"; pack 1/2 <"$pn/rows-tiny"; } >"$pn/tiny-all" 2>"$pn/err"
 if [ "$(LC_ALL=C sort "$pn/tiny-all")" = "$(cut -f2 "$pn/rows-tiny" | LC_ALL=C sort)" ]; then pass=$((pass + 1)); else echo "FAIL pack-tiny-totals: not a partition"; sed 's/^/    /' "$pn/err"; failed=$((failed + 1)); fi
+# The first name of every package sees fill 0 on every shard (a tie): ties go to the shard with the least total load, not to shard 0,
+# or the heaviest test of every package lands together and the lowest shards carry far more than the rest.
+printf 'internal/a\tTestA\t1000\ninternal/b\tTestB\t1000\ninternal/c\tTestC\t1000\n' >"$pn/rows-three"
+for i in 0 1 2; do
+	if [ "$(pack "$i/3" <"$pn/rows-three" | wc -l | tr -d ' ')" = 1 ]; then pass=$((pass + 1)); else echo "FAIL pack-tie-three-packages (shard $i): want exactly one name per shard"; failed=$((failed + 1)); fi
+done
+# Six one-test packages over 3 shards: two names each (before: all in shard 0, shards 1 and 2 empty).
+: >"$pn/rows-six"
+for k in 1 2 3 4 5 6; do printf 'internal/p%s\tTest%s\t500\n' "$k" "$k" >>"$pn/rows-six"; done
+for i in 0 1 2; do
+	if [ "$(pack "$i/3" <"$pn/rows-six" 2>/dev/null | wc -l | tr -d ' ')" = 2 ]; then pass=$((pass + 1)); else echo "FAIL pack-tie-six-packages (shard $i): want 2 names"; failed=$((failed + 1)); fi
+done
+# Three packages of six tests (600..100 ms): every package is balanced on its own AND the shards carry about the same in total.
+: >"$pn/rows-mixed"
+for k in a b c; do for c in 600 500 400 300 200 100; do printf 'internal/%s\tTest%s%s\t%s\n' "$k" "$k" "$c" "$c" >>"$pn/rows-mixed"; done; done
+for i in 0 1 2; do pack "$i/3" <"$pn/rows-mixed" >"$pn/m$i"; done
+spread=$(for i in 0 1 2; do awk -F '\t' -v f="$pn/m$i" 'BEGIN { while ((getline l < f) > 0) w[l] = 1 } ($2 in w) { s += $3 } END { print s }' "$pn/rows-mixed"; done | sort -n | awk 'NR == 1 { lo = $1 } { hi = $1 } END { printf "%d", hi * 100 / lo }')
+if [ "$spread" -le 120 ]; then pass=$((pass + 1)); else echo "FAIL pack-total-load-spread: heaviest shard is $spread% of the lightest (want <= 120)"; failed=$((failed + 1)); fi
 expect pack-spec-bare 2 pack 1 </dev/null
 expect pack-spec-index-too-big 2 pack 3/3 </dev/null
 expect pack-spec-nan 2 pack a/b </dev/null

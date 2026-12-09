@@ -3,7 +3,7 @@
 #        refresh-timings.sh go-names <job log>...      -> scripts/ci/timings/go-names.tsv   (ms per top-level Go test name)
 #        refresh-timings.sh go-packages <job log>...   -> scripts/ci/timings/go-packages.tsv (ms per package with unit tests)
 #        refresh-timings.sh go-costs <-v job log>...   -> scripts/ci/timings/go-test-costs.tsv (ms per package and top-level Go test name)
-# Regenerates the timing files scripts/ci/shard.sh packs shards by (greedy, longest first). Each file is "<ms>\t<item>".
+# Regenerates the timing files scripts/ci/shard.sh packs shards by (greedy, longest first). Each file is "<ms>\t<item>" (go-test-costs.tsv: "<ms>\t<package>\t<name>").
 # shard.sh treats an item missing from a file as unmeasured and estimates it, so a stale file is slower, never wrong;
 # refresh it now and then (after a big test is added or a suite doubles), from the logs of ONE recent green ci.yml run:
 #   gh run list --workflow ci.yml --status success --limit 5
@@ -27,7 +27,8 @@
 #   go-packages: the package's `ok` seconds plus 1.5 s for compiling and linking its race test binary.
 #   go-costs: what pack-names.sh packs test-int by (shard.sh go-names|go-run uses it when it matches the checkout). Packages run in
 #     parallel inside a shard and a package's tests one after another (a package's per-test seconds add up to its `ok` seconds
-#     within a few percent), so a shard takes as long as its biggest package: the cost is kept per package and per name, from the
+#     within a few percent), so, as a model, a shard takes about as long as its biggest package (a test's time also depends on
+#     what else runs in its shard, so one run's costs transfer only roughly to another assignment): the cost is kept per package and per name, from the
 #     `--- PASS|FAIL|SKIP: Name (s)` lines of `go test -v` output, each charged to the package of the `ok` line that follows. Needs a
 #     verbose, green run of the test-int shards (CI runs them without -v):
 #       gh workflow run ci.yml --ref <branch> -f verbose_test_int=true      then download the "make test-int (shard i of n)" logs as above

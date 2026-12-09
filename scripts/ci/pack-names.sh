@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Usage: pack-names.sh <index>/<total>      rows on stdin: <package> TAB <name> TAB <ms>
 # Prints the test names of shard <index> (0-based), byte-sorted and unique, one per line.
-# For `go test -run <names> ./...` shards (shard.sh go-names / go-run, `make test-int-shard`). Inside a shard the packages run in
-# parallel but a package's tests run one after another, so the wall time of a shard is that of its biggest package, not the
-# sum over packages. This packer therefore balances every package on its own: names are taken in order of how much of their
+# For `go test -run <names> ./...` shards (shard.sh go-names / go-run, `make test-int-shard`). The model: inside a shard the packages
+# run in parallel but a package's tests one after another, so a shard takes about as long as its biggest package, not as the sum
+# over packages. This packer therefore balances every package on its own: names are taken in order of how much of their
 # package's per-shard share they use (the largest `ms / (package total / shards)` over the packages a name appears in, ties by
 # name), and each goes to the shard where the largest package fill `(shard load of the package + ms) / (package total / shards)`
-# over THE NAME'S OWN packages is smallest (ties to the lowest index). A name in two packages runs in both, so it carries a cost
-# in each and lands in one shard.
-# Same shards on every machine and awk: integer-valued arithmetic, rows and sums in a fixed order. A malformed row (not exactly
+# over THE NAME'S OWN packages is smallest. Ties (the first name of every package sees fill 0 everywhere) go to the shard with
+# the least total load, then to the lowest index, so the heaviest tests of the packages do not all land on shard 0. A name in
+# two packages runs in both, so it carries a cost in each and lands in one shard.
+# Limits of the model (CI run 48281822740): a test's measured time also depends on what else runs in its shard (one shared
+# emulator, 4 vCPUs), so costs measured under one assignment transfer only roughly to another: the shards are balanced on the
+# cost file's numbers, not necessarily in a run.
+# Same shards on every machine and awk: the same double-precision operations in a fixed order (rows sorted, no array iteration
+# order used for a decision), no dependence on awk specifics. A malformed row (not exactly
 # three tab-separated fields, empty package or name, ms not a non-negative integer) is an error: a skipped row would be a test
 # that no shard runs. CRs at the end of a row are ignored. Empty input prints nothing (the caller decides that is an error).
 set -euo pipefail
@@ -59,6 +64,7 @@ printf '%s\n' "$ordered" | LC_ALL=C sort -t "$tab" -k1,1nr -k2,2 | TOTALS=$total
 	BEGIN {
 		m = split(ENVIRON["TOTALS"], lines, "\n")
 		for (k = 1; k <= m; k++) { split(lines[k], a, "\t"); tot[a[1]] = (a[2] < 1 ? 1 : a[2]) }
+		for (s = 0; s < n; s++) tl[s] = 0
 	}
 	{
 		np = split($3, items, ";")
@@ -70,8 +76,8 @@ printf '%s\n' "$ordered" | LC_ALL=C sort -t "$tab" -k1,1nr -k2,2 | TOTALS=$total
 				fill = (load[s, kv[1]] + kv[2]) * n * 1000000 / tot[kv[1]]
 				if (fill > f) f = fill
 			}
-			if (bestfill < 0 || f < bestfill) { bestfill = f; bests = s }
+			if (bestfill < 0 || f < bestfill || (f == bestfill && tl[s] < tl[bests])) { bestfill = f; bests = s }
 		}
-		for (k = 1; k <= np; k++) { split(items[k], kv, "="); load[bests, kv[1]] += kv[2] }
+		for (k = 1; k <= np; k++) { split(items[k], kv, "="); load[bests, kv[1]] += kv[2]; tl[bests] += kv[2] }
 		if (bests == want) print $2
 	}' | LC_ALL=C sort -u

@@ -24,8 +24,9 @@
 #   nothing changes. scripts/ci/refresh-timings.sh regenerates the files from CI logs.
 # Per-package costs (go-names / go-run, i.e. test-int): when <SHARD_TIMINGS_DIR>/go-test-costs.tsv ("<ms>\t<package>\t<name>",
 #   refresh-timings.sh go-costs) has a row for a test of this checkout, scripts/ci/pack-names.sh packs by it instead: the packages of
-#   a shard run in parallel and a package's tests one after another, so every package is balanced on its own (a shard takes as long
-#   as its biggest package; the sum over packages, as go-names.tsv weighs, hides an uneven biggest package). A test with no row
+#   a shard run in parallel and a package's tests one after another, so every package is balanced on its own (the model: a shard
+#   takes about as long as its biggest package; the sum over packages, as go-names.tsv weighs, hides an uneven biggest package.
+#   A test's time also depends on what else runs in its shard, so the balance holds on the file's numbers, not necessarily in a run). A test with no row
 #   costs the mean of its package's measured tests; a row for a test that is gone is ignored. No such file, or no matching row:
 #   the packing described above.
 # go-packages: every directory under BACKEND_DIR holding a unit test file (a *_test.go without the exact line
