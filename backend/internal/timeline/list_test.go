@@ -462,6 +462,53 @@ func TestList_UnwiredListsIsUnimplementedBehindTheFlag(t *testing.T) {
 	}
 }
 
+// A since_token only knows the members the list had when it was issued: a member added (or removed) later has older
+// posts it never saw, so the token must stop working and the client reads the feed again from the first page. Any
+// client, any device, own or followed list.
+func TestList_SinceTokenDiesWhenTheMembersChange(t *testing.T) {
+	t.Parallel()
+	r, fl := listRig(t, "a")
+	r.posts.add("a", r.ms(-time.Second))
+	cold := r.mustList("", "", 20)
+	if _, err := r.list("me", testListID, cold.GetSinceToken(), "", 20); err != nil {
+		t.Fatalf("same members: %v", err)
+	}
+
+	fl.members = []string{"a", "b"}
+	r.dir.profiles["b"] = identity.Profile{UserID: "b", Status: identity.AccountStatusActive}
+	r.posts.add("b", r.ms(-time.Hour)) // older than the old token, never seen by it
+	_, err := r.list("me", testListID, cold.GetSinceToken(), "", 20)
+	wantField(t, err, "since_token")
+
+	again := r.mustList("", "", 20)
+	if len(listIDs(again)) != 2 {
+		t.Fatalf("a cold read after the change should hold both members' posts, got %v", listIDs(again))
+	}
+	if _, err := r.list("me", testListID, again.GetSinceToken(), "", 20); err != nil {
+		t.Fatalf("the new token should work: %v", err)
+	}
+
+	fl.members = []string{"b"}
+	_, err = r.list("me", testListID, again.GetSinceToken(), "", 20)
+	wantField(t, err, "since_token")
+}
+
+// The order members come back in does not matter, and a token from before the fingerprint existed is retired once.
+func TestList_SinceTokenIgnoresMemberOrderAndRetiresOldTokens(t *testing.T) {
+	t.Parallel()
+	r, fl := listRig(t, "a", "b")
+	r.posts.add("a", r.ms(-time.Second))
+	cold := r.mustList("", "", 20)
+	fl.members = []string{"b", "a"}
+	if _, err := r.list("me", testListID, cold.GetSinceToken(), "", 20); err != nil {
+		t.Fatalf("same members, other order: %v", err)
+	}
+
+	old := r.srv.codec.encodeSince(listFeed("me", testListID), posts.Position{CreatedAt: time.UnixMilli(r.ms(-time.Minute)), ID: "1000000000000000099"})
+	_, err := r.list("me", testListID, old, "", 20)
+	wantField(t, err, "since_token")
+}
+
 func TestList_RequestLogFields(t *testing.T) {
 	t.Parallel()
 	r, _ := listRig(t, "a", "b")

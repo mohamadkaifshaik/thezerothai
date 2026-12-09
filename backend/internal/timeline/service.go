@@ -269,12 +269,21 @@ type issued struct {
 // since_token; a refresh that could not reach its old since returns gap_page_token (Lower = the old since);
 // scroll and gap pages return next_page_token (a gap page keeps its Lower) and no since_token.
 func (s *Server) tokens(f feed, md mode, tok request, page Page, entries []time.Time, start time.Time) (it issued) {
+	return s.tokensRev(f, md, tok, page, entries, start, -1)
+}
+
+// tokensRev is tokens for a feed whose since_token carries a revision (rev >= 0; negative = none).
+func (s *Server) tokensRev(f feed, md mode, tok request, page Page, entries []time.Time, start time.Time, rev int64) (it issued) {
 	switch md {
 	case modeCold, modeRefresh:
 		w := Watermark(start, entries, s.settle)
 		np, clamped := NextSince(tok.Since, page.Newest, w)
 		it.clamped = clamped
-		it.since = s.codec.encodeSince(f, np)
+		if rev >= 0 {
+			it.since = s.codec.encodeSinceRev(f, np, rev)
+		} else {
+			it.since = s.codec.encodeSince(f, np)
+		}
 		if page.HasMore {
 			if md == modeRefresh {
 				it.gap = s.codec.encodePage(f, page.Last, tok.Since)

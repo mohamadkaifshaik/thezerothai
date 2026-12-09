@@ -77,6 +77,9 @@ type request struct {
 	Since *posts.Position
 	// SinceIssued is when that since_token was issued (sealed in the token; zero unless Since is set).
 	SinceIssued time.Time
+	// SinceRev is the revision sealed into a list since_token (see parseRev); 0 for a token of the position-only
+	// format, which has none.
+	SinceRev int64
 	// Upper and Lower are the page window of a page_token: resume strictly below Upper; stop strictly above
 	// Lower (a gap). Both nil without a page token.
 	Upper, Lower *posts.Position
@@ -160,6 +163,25 @@ func (c codec) parse(f feed, sinceToken, pageToken string) (request, error) {
 
 func (c codec) encodeSince(f feed, p posts.Position) string {
 	return cursor.EncodeAt(c.key, f.since, cursor.Cursor{CreatedAt: p.CreatedAt, DocID: p.ID}, c.now())
+}
+
+// parseRev is parse for a feed whose since_token also carries a revision (a list's member fingerprint). The revision
+// is compared by the caller after its own read, so the binding stays free of data that must be read to compute it. A
+// token of the position-only format still opens, with SinceRev 0. Page tokens are read exactly as parse does.
+func (c codec) parseRev(f feed, sinceToken, pageToken string) (request, error) {
+	if sinceToken == "" || pageToken != "" {
+		return c.parse(f, sinceToken, pageToken)
+	}
+	cur, rev, err := cursor.DecodeRevAtTTL(c.key, f.since, sinceToken, c.now(), c.ttl)
+	if err != nil || cursor.IsFirstPage(cur) {
+		return request{}, apierr.Validation(fieldSince, "since_token is invalid or expired")
+	}
+	return request{Since: &posts.Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}, SinceRev: rev}, nil
+}
+
+// encodeSinceRev is encodeSince with a revision sealed in.
+func (c codec) encodeSinceRev(f feed, p posts.Position, rev int64) string {
+	return cursor.EncodeRevAt(c.key, f.since, cursor.Cursor{CreatedAt: p.CreatedAt, DocID: p.ID}, rev, c.now())
 }
 
 // encodePage seals the resume point (strictly below upper) with an optional gap lower bound.
