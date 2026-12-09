@@ -19,9 +19,9 @@ import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../media/data/image/viewer_photo_io.dart';
 import '../../media/domain/processed_image.dart' show kVideoContentType;
 import '../../media/domain/video_edit.dart';
-import '../../posts/presentation/post_photo_screen.dart';
-import '../../posts/presentation/post_video_viewer.dart';
-import '../../posts/presentation/widgets/photo_bottom_panel.dart'
+import '../../posts/presentation/media_viewer/post_photo_screen.dart';
+import '../../posts/presentation/media_viewer/post_video_viewer.dart';
+import '../../posts/presentation/media_viewer/photo_bottom_panel.dart'
     show PhotoBottomPanel, kPhotoPhoneHeaderPadding;
 import '../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../domain/explore_feed.dart';

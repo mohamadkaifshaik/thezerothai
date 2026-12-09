@@ -12,7 +12,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart'
+import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart'
     show kSignOutDraftsBody;
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/unsent_posts_row.dart';

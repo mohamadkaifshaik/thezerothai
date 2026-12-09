@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../features/posts/presentation/bloc/pending_posts_cubit.dart';
+import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
 
 /// What a row says when the photos of a waiting or failed post could not be
 /// saved on this device.

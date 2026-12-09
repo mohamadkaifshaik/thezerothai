@@ -5,14 +5,14 @@ import '../../theme/app_theme.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/posts/domain/compose_photo_seed.dart';
 import '../../../features/posts/domain/reply_start.dart';
-import '../../../features/posts/presentation/bloc/post_sender.dart'
+import '../../../features/posts/presentation/composer/post_sender.dart'
     show PostEditSeed;
-import '../../../features/posts/presentation/composer_route.dart';
-import '../../../features/posts/presentation/composer_screen.dart';
-import '../../../features/posts/presentation/drafts_screen.dart';
-import '../../../features/posts/presentation/post_photo_screen.dart';
-import '../../../features/posts/presentation/reply_composer_screen.dart';
-import '../../../features/posts/presentation/scheduled_posts_screen.dart';
+import '../../../features/posts/presentation/composer/composer_route.dart';
+import '../../../features/posts/presentation/composer/composer_screen.dart';
+import '../../../features/posts/presentation/drafts/drafts_screen.dart';
+import '../../../features/posts/presentation/media_viewer/post_photo_screen.dart';
+import '../../../features/posts/presentation/composer/reply_composer_screen.dart';
+import '../../../features/posts/presentation/scheduled/scheduled_posts_screen.dart';
 import '../../../features/search/presentation/explore_feed_viewer_screen.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';

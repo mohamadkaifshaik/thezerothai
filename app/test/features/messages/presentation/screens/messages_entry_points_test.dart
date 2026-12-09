@@ -16,8 +16,8 @@ import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.d
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
-import 'package:dzeroth/features/posts/presentation/composer_screen.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/composer/composer_screen.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.connect.spec.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';

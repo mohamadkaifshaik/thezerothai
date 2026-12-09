@@ -36,7 +36,7 @@ void main() {
       'lib/shared/widgets/post/media/post_video.dart',
       'lib/shared/widgets/post/media/video_dock.dart',
       'lib/shared/widgets/post/media/feed_autoplay.dart',
-      'lib/features/posts/presentation/post_video_viewer.dart',
+      'lib/features/posts/presentation/media_viewer/post_video_viewer.dart',
       'lib/features/search/presentation/explore_feed_viewer_screen.dart',
       // The composer's own picked file, never a signed link.
       'lib/features/media/data/video/video_source.dart',

@@ -2,7 +2,7 @@ import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
 import 'package:dzeroth/features/posts/data/live_thread_poller.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/thread_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/thread/thread_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:fake_async/fake_async.dart';
 import 'package:fixnum/fixnum.dart';

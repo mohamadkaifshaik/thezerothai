@@ -9,7 +9,7 @@ import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../messages/domain/e2ee/device/encryption_device.dart';
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../posts/data/drafts_repository.dart';
-import '../../posts/presentation/widgets/draft_dialogs.dart';
+import '../../posts/presentation/drafts/draft_dialogs.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
 

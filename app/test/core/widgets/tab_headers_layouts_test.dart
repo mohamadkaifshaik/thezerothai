@@ -13,7 +13,7 @@ import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart
 import 'package:dzeroth/features/notifications/presentation/bloc/push_opt_in_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/notifications_screen.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';

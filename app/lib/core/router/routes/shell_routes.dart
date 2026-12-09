@@ -40,7 +40,7 @@ import '../../../features/search/presentation/explore_screen.dart';
 import '../../../features/search/presentation/explore_trending_screen.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../../features/posts/presentation/post_detail_screen.dart';
+import '../../../features/posts/presentation/thread/post_detail_screen.dart';
 import '../shell_entries.dart';
 import '../../../features/advertise/presentation/advertise_screen.dart';
 import '../../../features/calls/presentation/calls_screen.dart';
