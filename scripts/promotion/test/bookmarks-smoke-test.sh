@@ -25,7 +25,7 @@ TOKEN='FAKE-ID-TOKEN-xyz'
 PASSWORD='FAKE-PW-xyz'
 EMAIL='fake.person@example.invalid'
 APIKEY='FAKE-API-KEY-123'
-B=$p/bookmarks-smoke.sh
+B=$p/smoke/bookmarks-smoke.sh
 
 # The wire shape of the answers (verified against connect-go v1.21.1: a detail's message is rendered as protojson under `debug`).
 # FD is what the bookmarks gate answers; the others are the near misses the smoke must refuse.

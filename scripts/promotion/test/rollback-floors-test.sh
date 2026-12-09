@@ -16,7 +16,7 @@ trap 'rm -rf "$tmp"' EXIT
 pass=0
 failed=0
 R="$p/resolve-rollback.sh"
-G="$p/check-flag-registry.sh"
+G="$p/checks/check-flag-registry.sh"
 svc=$fx/service-ok.json
 
 # expect <name> <want-exit> <command...>   (stdout+stderr are checked for allowlist uid leaks)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-script=$here/../billing-config.sh
+script=$here/../billing/billing-config.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export BILLING_CONFIG_ENABLED=false
@@ -41,7 +41,7 @@ REVENUECAT_PRODUCTS_JSON='{"monthly":{"Store":"test_store","Entitlement":"dzerot
 REVENUECAT_PRODUCTS_JSON='{"premium:monthly":{"Store":"play_store","Entitlement":"unknown"}}' reject
 REVENUECAT_PRODUCTS_JSON='{"premium|monthly":{"Store":"play_store","Entitlement":"dzeroth_pro"}}' reject
 REVENUECAT_PRODUCTS_JSON='{"premium:monthly":{"Store":"play_store","Entitlement":"dzeroth_pro","extra":"|BILLING_PURCHASES_ENABLED=true"}}' reject
-mobile=$here/../mobile-billing-defines.sh
+mobile=$here/../billing/mobile-billing-defines.sh
 export REVENUECAT_PRODUCTS_JSON='{"plus:monthly":{"Store":"play_store","Entitlement":"plus_access"},"ios_plus":{"Store":"app_store","Entitlement":"plus_access"}}'
 REVENUECAT_PUBLIC_API_KEY=goog_fixture bash "$mobile" android | jq -e '
   .BILLING_STATUS_ENABLED == "true" and .REVENUECAT_PUBLIC_API_KEY == "goog_fixture"

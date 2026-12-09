@@ -65,7 +65,7 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 svc_json() { gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json | tr -d '\r' >"$1"; }
 rev_json() { gcloud run revisions describe "$2" --project="$PROJECT" --region="$REGION" --format=json | tr -d '\r' >"$1"; }
 traffic() { gcloud run services update-traffic "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet "$@" >/dev/null; }
-check() { bash "$here/check-traffic.sh" "$@" >"$work/check.out" 2>&1 || { cat "$work/check.out" >&2; return 1; }; }
+check() { bash "$here/checks/check-traffic.sh" "$@" >"$work/check.out" 2>&1 || { cat "$work/check.out" >&2; return 1; }; }
 tag_revision() { jqr --arg t "$2" '[.status.traffic[] | select(.tag == $t)] | first | .revisionName // empty' "$1"; }
 tag_url() { jqr --arg t "$2" '[.status.traffic[] | select(.tag == $t)] | first | .url // empty' "$1"; }
 serving_of() { jqr '[.status.traffic[] | select((.percent // 0) == 100)] | first | .revisionName // empty' "$1"; }
@@ -167,7 +167,7 @@ fi
 
 step "2/8 deploy a 0% candidate"
 billing_args=()
-if ! bash "$here/billing-config.sh" > "$work/billing-args"; then
+if ! bash "$here/billing/billing-config.sh" > "$work/billing-args"; then
   die "candidate billing configuration invalid"
 fi
 mapfile -d '' -t billing_args < "$work/billing-args"
@@ -210,10 +210,10 @@ if [ -n "${SMOKE_EMAIL:-}" ] && [ -n "${SMOKE_PASSWORD:-}" ]; then
   # The dev browser key is restricted by HTTP referrer; this is one of its allowed origins.
   SMOKE_REFERER=${SMOKE_REFERER:-https://dzeroth-dev.web.app/}
   export SMOKE_EMAIL SMOKE_PASSWORD FIREBASE_API_KEY SMOKE_REFERER
-  bash "$here/authenticated-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "authenticated smoke failed"
+  bash "$here/smoke/authenticated-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "authenticated smoke failed"
   # Dev-only (never prod-smoke.sh): the strict bookmarks leg (non-allowlisted account: List 200 with 0 rows, Add 400 FEATURE_DISABLED),
   # same credentials and candidate URL, same fail-closed handling: any mismatch dies here, before traffic moves.
-  bash "$here/bookmarks-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "bookmarks smoke failed"
+  bash "$here/smoke/bookmarks-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "bookmarks smoke failed"
 elif [ "$DRY_RUN" = "true" ]; then
   echo "::notice::authenticated smoke SKIPPED: the smoke secrets are unavailable in this run, so the dev-only bookmarks smoke is skipped with it (expected for a dry run from a branch)"
 else

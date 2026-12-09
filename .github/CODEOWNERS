@@ -3,7 +3,7 @@
 
 # fieldOverrides acknowledgement and the check that enforces it (a new single-field exemption can remove indexing: not additive)
 /firebase/field-overrides.ack                  @mohamadkaifshaik
-/scripts/promotion/check-field-overrides.sh    @mohamadkaifshaik
+/scripts/promotion/checks/check-field-overrides.sh    @mohamadkaifshaik
 /firebase/firestore.indexes.json               @mohamadkaifshaik
 
 # feature-flag and scaling ceilings that the promotion validators enforce

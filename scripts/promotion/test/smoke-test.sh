@@ -24,8 +24,8 @@ TOKEN='FAKE-ID-TOKEN-xyz'
 PASSWORD='FAKE-PW-xyz'
 EMAIL='fake.person@example.invalid'
 APIKEY='FAKE-API-KEY-123'
-S=$p/authenticated-smoke.sh
-P=$p/prod-smoke.sh
+S=$p/smoke/authenticated-smoke.sh
+P=$p/smoke/prod-smoke.sh
 
 check() { # check <name> <condition...>
   local name=$1

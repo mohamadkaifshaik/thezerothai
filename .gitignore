@@ -40,7 +40,12 @@ AGENTS.md
 
 # firebase auth:export dumps contain user PII; never commit
 users.json
-docs/
+# docs/ is local-only scratch except the tracked subfolders re-included below ("docs/*", not "docs/": git cannot re-include a file
+# whose parent directory is excluded).
+docs/*
+!docs/design/
+!docs/runbooks/
+!docs/audits/
 
 # MLS core: built web binding and cargo build output
 app/web/mls/
