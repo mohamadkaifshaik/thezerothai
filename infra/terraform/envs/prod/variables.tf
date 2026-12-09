@@ -940,18 +940,8 @@ variable "publish_scheduled_schedule" {
 
 # ---- credit mode (time-boxed, prod only). The defaults below are the Stage 0 values: CI plan (prod) runs
 # with them and must show no change from this block. The credit values go only in the real, gitignored terraform.tfvars
-# (see terraform.tfvars.example).
-
-variable "min_instance_count" {
-  description = "Cloud Run SERVICE-level minimum instances (ADR-0022). 0 = Stage 0. 1 = credit mode only, until 2026-12-22 (about INR 936/month idle, paid by the credit; computed at 512Mi, the memory share roughly doubles at the current 1Gi, not re-priced here). The module refuses 1 after credit_mode_until in a local plan."
-  type        = number
-  default     = 0
-
-  validation {
-    condition     = var.min_instance_count == 0 || var.min_instance_count == 1
-    error_message = "min_instance_count must be 0 or 1."
-  }
-}
+# (see terraform.tfvars.example). min_instance_count and firestore_reads_alert_per_day ended 2026-12-22 and were
+# removed; only the flood alert remains, until 2026-12-26.
 
 variable "enable_request_flood_alert" {
   description = "ADR-0022 D3: alert when Cloud Run requests exceed request_flood_per_hour in an hour. false = Stage 0."
@@ -963,12 +953,6 @@ variable "request_flood_per_hour" {
   description = "Requests per hour for the flood alert (50,000 is about 14 req/s). Raise as DAU grows."
   type        = number
   default     = 50000
-}
-
-variable "firestore_reads_alert_per_day" {
-  description = "Firestore reads/day alert threshold. 40000 = Stage 0 (80% of the free quota). ADR-0022 credit mode: 250000 until 2026-12-22 (about 1,070 DAU)."
-  type        = number
-  default     = 40000
 }
 
 variable "feature_search" {

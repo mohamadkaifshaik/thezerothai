@@ -278,6 +278,13 @@ type RateLimitConfig struct {
 	// can make at most 600 calls a day, each writing at most once (not at all when nothing changes).
 	ProfileUpdatesPerDay int64
 
+	// SharedDailyCaps is RATE_LIMIT_SHARED_DAILY_CAPS (default false): the abuse-sensitive daily caps also count on a
+	// Firestore counter (ratelimit.FirestoreCounter, collection sharedDailyCaps) that every instance shares, so they hold
+	// per account per IST day instead of per instance lifetime. The in-memory counter is still charged first, and a
+	// Firestore error admits on it alone. Which caps: apiserver shared_caps.go. Cost: one write and one read per
+	// counted call (two writes when refused). Apply the sharedDailyCaps TTL policy before turning it on.
+	SharedDailyCaps bool
+
 	// PreAuthIPPerMinute is the coarse, pre-auth per-IP token bucket (M1):
 	// plain net/http middleware in front of the whole Connect handler chain, so an unauthenticated flood
 	// is rejected before it costs any App Check / ID token JWT-verify CPU. Deliberately generous — this is

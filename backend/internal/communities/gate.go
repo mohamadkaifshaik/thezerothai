@@ -72,7 +72,7 @@ func (g *PostGate) CheckMember(ctx context.Context, tx *firestore.Transaction, c
 // AllowPost is the end of step 4: one unit of the (uid, community) cap, keyed "uid|cid", per instance and IST day. RATE_LIMITED
 // limit=community_posts_per_community_daily when spent.
 func (g *PostGate) AllowPost(ctx context.Context, uid, cid string) error {
-	if g.cap == nil || g.cap.Allow(uid+"|"+cid) {
+	if g.cap == nil || g.cap.AllowCtx(ctx, uid+"|"+cid) {
 		return nil
 	}
 	return g.cap.ExceededError(ctx, LimitPostsPerCommunityDaily)

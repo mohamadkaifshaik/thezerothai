@@ -1114,6 +1114,9 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: invalid VISION_SCREEN_THUMB %q (want true|false)", v)
 	}
 	authIdentityAudit := false
+	if rl.SharedDailyCaps, err = strconv.ParseBool(getenv("RATE_LIMIT_SHARED_DAILY_CAPS", "false")); err != nil {
+		return Config{}, fmt.Errorf("config: invalid RATE_LIMIT_SHARED_DAILY_CAPS (want true|false)")
+	}
 	realtimeWS := false
 	switch v := strings.ToLower(getenv("REALTIME_WS", "false")); v {
 	case "true", "1":

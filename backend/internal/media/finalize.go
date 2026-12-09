@@ -240,7 +240,7 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 		return Result{}, 0, err
 	}
 	refundUnits := units // nothing has been sent yet: the whole charge comes back unless a call below goes out
-	defer func() { unitsCap.Refund(uid, refundUnits) }()
+	defer func() { unitsCap.RefundCtx(ctx, uid, refundUnits) }()
 
 	// 1b. A GIF takes a gifSlot and a video a videoSlot BEFORE the claim (A5.1): a busy slot means no claim and no write, so a client that
 	// retries at 2, 4 and 8 s can never burn attempts on it. The slot is released once the contact sheet is encoded (screenGIF, screenVideo),

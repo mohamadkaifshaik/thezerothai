@@ -97,7 +97,7 @@ func (s *service) chargeUnits(ctx context.Context, uid string, units int64) (*ra
 	if s.isNewAccount(ctx, uid) {
 		c = s.unitsCapNew
 	}
-	if c.AllowN(uid, units) {
+	if c.AllowNCtx(ctx, uid, units) {
 		return c, nil
 	}
 	logger.SetRequestField(ctx, fieldUnitsRefused, true)

@@ -399,9 +399,9 @@ func (s *service) isNewAccount(p identity.Profile, now time.Time) bool {
 }
 
 // newAccountCap applies the new-account tier (MESSAGES_NEW_ACCOUNT_SENDS_PER_DAY) of the SendMessage call cap. It is
-// counted per instance like the interceptor's cap, which still counts the call too.
+// counted like the interceptor's cap (per instance, and shared when SharedCaps is set), which still counts the call too.
 func (s *service) newAccountCap(ctx context.Context, uid string, caller identity.Profile, now time.Time) error {
-	if s.newSends == nil || !s.isNewAccount(caller, now) || s.newSends.Allow(uid) {
+	if s.newSends == nil || !s.isNewAccount(caller, now) || s.newSends.AllowCtx(ctx, uid) {
 		return nil
 	}
 	noteLimit(ctx, limitMessagesDaily)

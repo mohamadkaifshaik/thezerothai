@@ -816,7 +816,7 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 	}
 	// The per-(caller, target) daily cap: counted for every well-formed request, self included, before the permission
 	// check, the target's flag or any read, so a capped answer is the same for a blocked, unknown or real target.
-	if s.claimCap != nil && !s.claimCap.Allow(claimCapKey(uid, targetUID)) {
+	if s.claimCap != nil && !s.claimCap.AllowCtx(ctx, claimCapKey(uid, targetUID)) {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeRejected+"rate_limited")
 		return nil, "", s.claimCap.ExceededError(ctx, LimitClaimsPerTargetDaily)
 	}
