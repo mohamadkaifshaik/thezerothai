@@ -17,7 +17,7 @@ case "$1" in
       select(($stable|length)==1 and ($stable[0].percent==100 or $stable[0].percent==90)) |
       {revision:$rev,digest:$digest,sha:$sha,tag:$tag,baseline:$stable[0].revision}' > "$file"
     echo "Rollback revision before canary: $(jq -r .baseline "$file")." >> "$GITHUB_STEP_SUMMARY"
-    bash "$(dirname "$0")/authenticated-smoke.sh" "$candidate"
+    bash "$(dirname "$0")/smoke/authenticated-smoke.sh" "$candidate"
     ;;
   record|verify)
     jq -e --arg rev "$REVISION" --arg digest "$DIGEST" --arg sha "$GITHUB_SHA" --arg tag "$GITHUB_REF" '
@@ -29,7 +29,7 @@ case "$1" in
     jq -en --argjson split "$split" --arg rev "$REVISION" --arg base "$baseline" --arg phase "$1" '
       $split == ([{revision:$rev,percent:10},{revision:$base,percent:90}]|sort_by(.revision)) or
       ($phase=="verify" and $split==[{revision:$rev,percent:100}])' >/dev/null
-    bash "$(dirname "$0")/authenticated-smoke.sh" "$candidate"
+    bash "$(dirname "$0")/smoke/authenticated-smoke.sh" "$candidate"
     if [[ "$1" == record ]]; then
       jq '.started=(now|floor) | .authenticatedSmoke=true' "$file" > "$file.tmp"
       mv "$file.tmp" "$file"

@@ -75,8 +75,8 @@ type collectionRow struct {
 // lifecycleCollections is the table: every collection in the data model plus the ones the code names
 // today. A slice that adds a collection adds its row in its own PR.
 var lifecycleCollections = []collectionRow{
-	{Name: "billingCustomers", Disposition: erasedByStep, Step: "billing_bindings", Section: "billing_bindings", Owner: "billing", Cite: "ADR-0011 Q1; runbook releases/SUBSCRIPTIONS.md: binding erasure also removes the verified snapshot; export omits private provider identifiers"},
-	{Name: "billingCustomerOwners", Disposition: erasedByStep, Step: "billing_bindings", ExportNote: "private reverse identity mapping, removed with the forward binding and never exported", Owner: "billing", Cite: "ADR-0011 Q1; runbook releases/SUBSCRIPTIONS.md: paired transactional binding erasure"},
+	{Name: "billingCustomers", Disposition: erasedByStep, Step: "billing_bindings", Section: "billing_bindings", Owner: "billing", Cite: "ADR-0011 Q1; runbook docs/design/SUBSCRIPTIONS.md: binding erasure also removes the verified snapshot; export omits private provider identifiers"},
+	{Name: "billingCustomerOwners", Disposition: erasedByStep, Step: "billing_bindings", ExportNote: "private reverse identity mapping, removed with the forward binding and never exported", Owner: "billing", Cite: "ADR-0011 Q1; runbook docs/design/SUBSCRIPTIONS.md: paired transactional binding erasure"},
 	{Name: "articles", Disposition: erasedByStep, Step: "articles", Section: "articles", Owner: "articles", Cite: "ADR-0011 Q1/Q10: article eraser and export cover owned drafts and published bodies"},
 	{Name: "rankingsProfiles", Disposition: erasedByStep, Step: "rankings", Section: "rankings", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: DPDP opt-in regional leaderboard profile; erased and exported on account lifecycle"},
 	{Name: "rankingsDaily", Disposition: erasedByStep, Step: "rankings", Section: "rankings", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: 45-day TTL per-creator daily breakdown; erased and exported on account lifecycle"},

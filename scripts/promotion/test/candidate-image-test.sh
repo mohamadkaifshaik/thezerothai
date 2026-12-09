@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-check="$(dirname "$0")/../check-candidate-image.sh"
+check="$(dirname "$0")/../checks/check-candidate-image.sh"
 repo=registry.example/project/repo/api
 sha=$(printf 'a%.0s' {1..40})
 digest=sha256:$(printf '1%.0s' {1..64})

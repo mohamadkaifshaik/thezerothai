@@ -44,9 +44,9 @@ expect_msg() {
 # mut <jq-filter> <fixture> <out-name>
 mut() { jq "$1" "$fx/$2" | tr -d '\r' >"$tmp/$3"; }
 V="$p/validate-revision.sh"
-T="$p/check-traffic.sh"
+T="$p/checks/check-traffic.sh"
 R="$p/resolve-rollback.sh"
-G="$p/check-flag-registry.sh"
+G="$p/checks/check-flag-registry.sh"
 
 # --- validate-revision
 expect "revision ok" 0 "$V" "$fx/revision-ok.json" "$ceil" dev
@@ -221,7 +221,7 @@ mut '.metadata.name = "api-00001-aaa"' revision-ok.json lg6
 expect_msg "last-good is the serving revision" 1 "already serving" "$R" "$tmp/s" "$tmp/lg6" "$fx/images-ok.json" "$ceil_nf" dev
 
 # --- check-field-overrides.sh: any change to fieldOverrides must be acknowledged on purpose
-F="$p/check-field-overrides.sh"
+F="$p/checks/check-field-overrides.sh"
 iok=$fx/indexes-ok.json
 aok=$fx/field-overrides-ok.ack
 expect "overrides unchanged" 0 "$F" "$iok" "$aok"
@@ -293,7 +293,7 @@ if [ -f "$wf" ]; then
 fi
 
 # --- check-stale-commit.sh: promote a moved-on run only when every change since is in paths-ignore
-S=$p/check-stale-commit.sh
+S=$p/checks/check-stale-commit.sh
 s1=1111111111111111111111111111111111111111
 s2=2222222222222222222222222222222222222222
 # cmp <file> <status> <path...>: a compare response; "old>new" is a rename
@@ -339,7 +339,7 @@ expect "authenticated smoke tests" 0 "$here/smoke-test.sh"
 expect "bookmarks smoke tests (dev-only, W2-16)" 0 "$here/bookmarks-smoke-test.sh"
 
 # --- check-until-dates.sh: a time-boxed marker must not outlive its date
-U="$p/check-until-dates.sh"
+U="$p/checks/check-until-dates.sh"
 ud="$tmp/until"
 mkdir -p "$ud/envs/prod" "$ud/.terraform"
 export UNTIL_TODAY=2026-12-22
@@ -383,9 +383,9 @@ expect "until: missing directory is a usage error" 2 "$U" "$tmp/does-not-exist"
 
 expect "candidate source and digest" 0 "$here/candidate-image-test.sh"
 origin=https://api-prod-abc.run.app
-PROD_API_BASE_URL=$origin expect "mobile origin matches service" 0 "$p/check-mobile-origin.sh" "$origin"
-PROD_API_BASE_URL='' expect "mobile origin missing" 1 "$p/check-mobile-origin.sh" "$origin"
-PROD_API_BASE_URL=https://other.run.app expect "mobile origin differs" 1 "$p/check-mobile-origin.sh" "$origin"
+PROD_API_BASE_URL=$origin expect "mobile origin matches service" 0 "$p/checks/check-mobile-origin.sh" "$origin"
+PROD_API_BASE_URL='' expect "mobile origin missing" 1 "$p/checks/check-mobile-origin.sh" "$origin"
+PROD_API_BASE_URL=https://other.run.app expect "mobile origin differs" 1 "$p/checks/check-mobile-origin.sh" "$origin"
 expect "billing candidate configuration" 0 "$here/billing-config-test.sh"
 echo "promotion fixture tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
