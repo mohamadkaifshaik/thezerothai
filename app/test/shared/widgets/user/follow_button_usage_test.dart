@@ -12,7 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/recording_usage_analytics.dart';
+import '../../../support/fakes/recording_usage_analytics.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
 

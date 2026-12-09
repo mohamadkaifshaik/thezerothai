@@ -3,9 +3,9 @@ import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The two protected-account rows across the matrix.
 void main() {

@@ -13,9 +13,9 @@ import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _list = '/dzeroth.notifications.v1.NotificationService/ListNotifications';
 const _seen =

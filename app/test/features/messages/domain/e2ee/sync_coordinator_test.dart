@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
-import '../../../../support/sync_work_fake.dart';
+import '../../../../support/fakes/sync_work_fake.dart';
 
 // Plan 5a Task 13 (step 13-i): the sync triggers over a recording
 // [SyncWork]. Each test names the plan's Step 1 test or the gate item of

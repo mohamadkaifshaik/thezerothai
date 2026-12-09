@@ -3,7 +3,7 @@ import 'package:dzeroth/core/widgets/shell_geometry.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/theme_harness.dart';
+import '../../support/rigs/theme_harness.dart';
 
 void main() {
   group('ShellBand', () {

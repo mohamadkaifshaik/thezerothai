@@ -2165,7 +2165,7 @@ void main() {
           'flag off or unknown with no vault is hidden',
       'test/features/messages/presentation/e2ee/encrypted_inbox_test.dart':
           'no port: encrypted rows show the placeholder and nothing is called',
-      'test/features/settings/presentation/encryption_settings_screen_test.dart':
+      'test/features/settings/presentation/screens/encryption_settings_screen_test.dart':
           'access hidden: no Settings row and the route shows the unavailable '
           'headline, no port call',
     };

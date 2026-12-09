@@ -8,8 +8,8 @@ import 'package:dzeroth/shared/widgets/primitives/app_rings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/shells_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/shells_harness.dart';
 
 const _screenshots = bool.fromEnvironment('CALLS_SCREENSHOTS');
 

@@ -120,16 +120,16 @@ violation. Do not edit a guard to make a change pass; change the code, or ask th
    `app_widget.dart`, and register any per-account state with `AccountSessionReset`.
 7. Add the route in `core/router/app_router.dart` or `routes/*`, a flag redirect in `_redirect`, an entry in
    `screen_names.dart`, and in `shell_entries.dart` if it appears in navigation.
-8. Tests: mirror the layout under `test/features/<f>/`, using the fakes in `test/support/`. End every scrolling screen with
+8. Tests: mirror the layout under `test/features/<f>/`, using the fakes in `test/support/fakes/`. End every scrolling screen with
    `ShellBottomInsetSliver()`.
 
 ## Tests and commands
 
 | Where | What |
 |---|---|
-| `test/app`, `test/core`, `test/features`, `test/shared` | Unit and widget tests, mirroring `lib/` |
+| `test/app`, `test/core`, `test/features`, `test/shared` | Unit and widget tests, mirroring `lib/`. Under `test/features/<f>/presentation/` the tests are grouped as `screens/`, `widgets/` and `bloc/` (tests of message and policy helpers stay at the top); `test/core/router/` is split into `routes/`, `shell/` and `shells/` (the coming-soon shells) |
 | `test/guards` | The source scans above (and their helpers `telemetry_scan.dart`, `vault_scan.dart`) |
-| `test/support` | About 100 fakes, rigs and fixtures (for example `fake_posts_server.dart`, `*_rig.dart`) |
+| `test/support` | About 100 shared test helpers, in `fakes/` (`fake_*.dart`, stubs), `fixtures/` (`*_fixtures.dart`), `rigs/` (`*_rig.dart`, `*_harness.dart`) and `helpers/` (finders, fonts, geometry) |
 | `test/e2e_emulator` | Encrypted-DM smoke test against the emulators and a real API (`make e2ee-smoke`, about 5 minutes) |
 | `integration_test` | Browser and device tests for crypto, vault, device keys, drift persistence and post video |
 

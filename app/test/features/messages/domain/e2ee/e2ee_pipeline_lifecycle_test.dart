@@ -10,8 +10,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 13 (step 13-i): the pipeline's lifecycle gate items: the
 // late-bound wasRemovedByUser (17-19), the stopsPipeline/removedDefinitely

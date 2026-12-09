@@ -4,7 +4,7 @@ import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/conversation_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 12, brief amendment 8 (pre-flag fix round 3 report, "for
 // Task 12/13"): attribution binds its peer reference to the one the vault

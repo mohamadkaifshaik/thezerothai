@@ -4,8 +4,8 @@ import 'package:dzeroth/shared/widgets/post/post_action_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/dz_finders.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 PostActions _actions() => PostActions(
   onReply: () {},

@@ -14,8 +14,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/tablet_modal_harness.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

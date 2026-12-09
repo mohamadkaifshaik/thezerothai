@@ -9,8 +9,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/removal_queue_runner.dart'
 import 'package:dzeroth/features/messages/domain/e2ee/removal_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/removal_queue_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/removal_queue_harness.dart';
 
 // The removal queue's fix-round-2 tests (Task 11 whole-branch review CR and
 // security audit SA): containment of a removed device in every case the

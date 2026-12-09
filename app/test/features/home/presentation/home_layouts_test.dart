@@ -29,11 +29,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/fake_push_messaging.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/timeline_fixtures.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fakes/fake_push_messaging.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/fixtures/timeline_fixtures.dart';
 
 const _screenshots = bool.fromEnvironment('FEED_SCREENSHOTS');
 

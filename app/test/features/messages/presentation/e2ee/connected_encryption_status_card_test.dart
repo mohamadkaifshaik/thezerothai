@@ -28,8 +28,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}

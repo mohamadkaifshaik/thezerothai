@@ -15,7 +15,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/message_content_codec.dart
     show MessageCheckDetail;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_vault_cipher.dart';
+import '../../support/fakes/fake_vault_cipher.dart';
 
 const _uid = 'user-1';
 

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../support/media_fixtures.dart';
+import '../../../../../support/fixtures/media_fixtures.dart';
 
 /// A 4:3 photo (80 x 60).
 final Uint8List editorTestPhoto = Uint8List.fromList(

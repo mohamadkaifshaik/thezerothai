@@ -9,7 +9,7 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _still = 'https://cdn.example/m/g1-abc_t.jpg';
 const _full = 'https://cdn.example/m/g1-abc.gif';

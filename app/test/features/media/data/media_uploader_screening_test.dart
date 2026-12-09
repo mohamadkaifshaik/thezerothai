@@ -8,7 +8,7 @@ import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// FinalizeUpload answers "image checks are
 /// temporarily unavailable" with a retry_after. The client repeats the same

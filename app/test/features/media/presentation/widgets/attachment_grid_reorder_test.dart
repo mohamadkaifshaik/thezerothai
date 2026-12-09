@@ -11,7 +11,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// Reordering the composer's photos (long-press drag and the Move left /
 /// Move right actions) and opening the editor from a tile.

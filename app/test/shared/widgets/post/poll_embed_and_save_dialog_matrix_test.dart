@@ -3,8 +3,8 @@ import 'package:dzeroth/shared/widgets/post/poll_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/poll_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/poll_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The widgets of W6 that had no 360 / 600 / 1200 x light / dark x
 /// 1.0 / 1.3 / 2.0 matrix of their own: the compact poll embed and the

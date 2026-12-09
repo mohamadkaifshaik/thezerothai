@@ -16,9 +16,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/context_pane_rig.dart';
-import '../../../support/suggestions_fixtures.dart' show suggestedUser;
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/context_pane_rig.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
 
 // Follow requests, Followers / Following and Blocked / Muted from the
 // dzeroth-mobile, tablet and desktop mocks: one set of actions, three looks.

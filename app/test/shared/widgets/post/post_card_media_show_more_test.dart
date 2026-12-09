@@ -7,8 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockGraphRepository extends Mock implements GraphRepository {}
 

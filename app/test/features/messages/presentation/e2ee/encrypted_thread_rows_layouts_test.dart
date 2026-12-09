@@ -12,7 +12,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.da
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/theme_harness.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 // The rows of an encrypted thread at phone, tablet and desktop widths and at
 // text scale 2.0: the same rows, only their width changes.

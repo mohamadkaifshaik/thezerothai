@@ -11,7 +11,7 @@ import 'package:dzeroth/gen/dzeroth/location/v1/location.pbenum.dart' as pbe;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
+import '../../../support/fakes/fake_transport.dart';
 
 pb.LocationSettings _settings({String? area, bool granted = false}) =>
     pb.LocationSettings(

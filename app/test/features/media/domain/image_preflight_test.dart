@@ -5,7 +5,7 @@ import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../support/raster_fakes.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 void main() {
   group('probeImageDims reads the header only', () {

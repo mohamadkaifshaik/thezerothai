@@ -6,7 +6,7 @@ import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/suggestions_fixtures.dart';
+import '../../../../support/fixtures/suggestions_fixtures.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 

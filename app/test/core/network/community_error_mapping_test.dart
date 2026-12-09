@@ -6,7 +6,7 @@ import 'package:dzeroth/features/communities/presentation/communities_error_mess
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/posts_fixtures.dart';
+import '../../support/fixtures/posts_fixtures.dart';
 
 /// FORBIDDEN and COMMUNITY_STATE are mapped by
 /// `metadata["reason"]`; the other community refusals ride the existing

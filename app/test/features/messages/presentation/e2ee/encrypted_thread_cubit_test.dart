@@ -13,9 +13,9 @@ import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/messaging_fixtures.dart';
-import '../../../../support/thread_test_support.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
+import '../../../../support/fixtures/thread_test_support.dart';
 
 class _MockRepo extends Mock implements MessagingRepository {}
 

@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../support/fake_crashlytics_port.dart';
+import '../../support/fakes/fake_crashlytics_port.dart';
 
 const _canary = 'ZZCANARY123456789';
 final RegExp _sixDigits = RegExp(r'\d{6,}');

@@ -6,7 +6,7 @@ import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.da
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_transport.dart';
+import '../../../../support/fakes/fake_transport.dart';
 
 /// M-1 (c): what Edit profile really puts on the wire when it removes a
 /// saved location or website without `profile_extras`.

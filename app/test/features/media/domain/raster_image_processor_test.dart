@@ -10,8 +10,8 @@ import 'package:dzeroth/features/media/domain/processing_cancellation.dart';
 import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_fixtures.dart';
-import '../../../support/raster_fakes.dart';
+import '../../../support/fixtures/media_fixtures.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 void main() {
   final input = fakeJpeg(4000, 3000, padding: 64);

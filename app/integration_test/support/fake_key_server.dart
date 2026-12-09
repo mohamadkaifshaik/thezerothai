@@ -12,7 +12,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
 // Lives under integration_test/ (the web build of an integration test can
-// only reach files below it); test/support/fake_key_server.dart re-exports
+// only reach files below it); test/support/fakes/fake_key_server.dart re-exports
 // it for the VM tests.
 
 /// The key directory (`KeyService`, proto/dzeroth/keys/v1/keys.proto) in

@@ -8,8 +8,8 @@ import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 const _svc = '/dzeroth.beacons.v1.BeaconService/';
 const _key = 'key-0123456789-abcdef';

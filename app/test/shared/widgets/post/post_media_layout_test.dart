@@ -7,7 +7,7 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// X-style post media: a frame is as wide as the body column (never a fixed
 /// height); one image keeps its own aspect, uncropped, between 9:16 and 3:1;

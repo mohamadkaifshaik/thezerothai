@@ -6,9 +6,9 @@ import 'package:dzeroth/shared/widgets/primitives/app_avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/notifications_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/notifications_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The grouped avatar stack remains on wider layouts.
 void main() {

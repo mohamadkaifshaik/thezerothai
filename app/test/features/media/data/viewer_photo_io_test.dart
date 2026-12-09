@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
-import '../../../support/media_fixtures.dart' show stubPhotoGallery;
+import '../../../support/fixtures/media_fixtures.dart' show stubPhotoGallery;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

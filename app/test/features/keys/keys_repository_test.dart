@@ -8,7 +8,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_key_server.dart';
+import '../../support/fakes/fake_key_server.dart';
 
 const _id = '0123456789abcdef0123456789abcdef';
 const _key1 = '11111111-1111-4111-8111-111111111111';

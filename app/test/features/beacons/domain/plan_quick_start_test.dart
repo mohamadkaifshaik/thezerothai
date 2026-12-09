@@ -3,7 +3,7 @@ import 'package:dzeroth/features/beacons/domain/plan_quick_start.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_plan_form_store.dart';
+import '../../../support/fakes/fake_plan_form_store.dart';
 
 void main() {
   // Tuesday 2026-11-17, 12:03.

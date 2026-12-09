@@ -27,15 +27,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../support/context_pane_rig.dart';
-import '../../support/fake_push_messaging.dart';
-import '../../support/fake_push_opt_in_store.dart';
-import '../../support/messages_tablet_fixtures.dart';
-import '../../support/messaging_flow_rig.dart';
-import '../../support/notifications_fixtures.dart';
-import '../../support/plans_tablet_rig.dart';
-import '../../support/suggestions_fixtures.dart';
-import '../../support/timeline_fixtures.dart';
+import '../../support/rigs/context_pane_rig.dart';
+import '../../support/fakes/fake_push_messaging.dart';
+import '../../support/fakes/fake_push_opt_in_store.dart';
+import '../../support/fixtures/messages_tablet_fixtures.dart';
+import '../../support/rigs/messaging_flow_rig.dart';
+import '../../support/fixtures/notifications_fixtures.dart';
+import '../../support/rigs/plans_tablet_rig.dart';
+import '../../support/fixtures/suggestions_fixtures.dart';
+import '../../support/fixtures/timeline_fixtures.dart';
 
 // The five bottom-nav tab screens (Home, Explore, Notifications, Messages,
 // Plans) draw one header. Phone Home combines the wordmark, monogram and

@@ -7,7 +7,7 @@ import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/media_fixtures.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// A GIF's FinalizeUpload: the server screens one GIF at a time and
 /// answers a retryable MEDIA_NOT_READY while its slot is busy.

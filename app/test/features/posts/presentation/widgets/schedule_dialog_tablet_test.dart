@@ -3,7 +3,7 @@ import 'package:dzeroth/features/posts/presentation/widgets/schedule_dialog.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/tablet_modal_harness.dart';
+import '../../../../support/rigs/tablet_modal_harness.dart';
 
 /// The Schedule dialog's own date and time pickers (T8e; T2 and T7 deferred
 /// them): by default the shared `showAppDatePicker` / `showAppTimePicker`

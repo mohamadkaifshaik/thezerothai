@@ -8,7 +8,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/device_key_history.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/e2ee_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 const _c1 = '11111111111111111111111111111111';
 const _c2 = '22222222222222222222222222222222';

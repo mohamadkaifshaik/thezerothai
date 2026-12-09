@@ -17,8 +17,8 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/device_keys_rig.dart';
-import '../../support/fake_key_server.dart';
+import '../../support/rigs/device_keys_rig.dart';
+import '../../support/fakes/fake_key_server.dart';
 
 const _a = 'user-a';
 const _b = 'user-b';

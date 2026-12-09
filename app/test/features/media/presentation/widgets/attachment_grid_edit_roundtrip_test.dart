@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 import 'photo_editor/editor_harness.dart';
 
 /// An 80 x 60 PNG: the editor decodes the processed preview, so it must be

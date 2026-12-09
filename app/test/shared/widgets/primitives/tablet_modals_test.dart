@@ -17,8 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/tablet_modal_harness.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/tablet_modal_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// `showAppDialog`, `showAppMaterialDialog`, `showAppSheet` and the snack
 /// bars on the tablet layout (tablet plan sections 4.2 and 5.4): centred on

@@ -15,8 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/fake_location_repository.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/fakes/fake_location_repository.dart';
 
 class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 

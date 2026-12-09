@@ -6,9 +6,9 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_pager.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/media_pager.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 // No thumbUrl: tiles show the placeholder, so no network is touched.
 List<common.MediaRef> _images(int n) => [

@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/app_fonts.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/app_fonts.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 Widget _host(
   Widget child, {

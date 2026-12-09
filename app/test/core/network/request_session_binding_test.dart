@@ -9,7 +9,7 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/session_tokens.dart';
+import '../../support/helpers/session_tokens.dart';
 
 const _a = 'uid-a';
 const _b = 'uid-b';

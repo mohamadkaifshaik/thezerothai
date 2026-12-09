@@ -4,8 +4,8 @@ import 'package:dzeroth/features/media/domain/raster_image_processor.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/media_fixtures.dart';
-import '../../../support/raster_fakes.dart';
+import '../../../support/fixtures/media_fixtures.dart';
+import '../../../support/fakes/raster_fakes.dart';
 
 /// Fix round 1: a step that never answers times out and closes the worker;
 /// only capability failures and size-contract breaches switch to

@@ -32,9 +32,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_drafts_repository.dart';
-import '../../../support/fake_push_opt_in_store.dart';
-import '../../../support/geometry.dart';
+import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/fakes/fake_push_opt_in_store.dart';
+import '../../../support/helpers/geometry.dart';
 
 class _MockAccounts extends Mock implements AccountRepository {}
 

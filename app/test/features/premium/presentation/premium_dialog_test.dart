@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/shells_copy_guard.dart';
-import '../../../support/shells_harness.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/shells_copy_guard.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The Premium pop-up body: two static plan cards from
 /// `kPremiumPlans`, "Coming soon", nothing to act on.

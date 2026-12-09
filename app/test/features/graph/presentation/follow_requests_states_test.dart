@@ -14,9 +14,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/suggestions_fixtures.dart' show suggestedUser;
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart' show suggestedUser;
+import '../../../support/rigs/theme_harness.dart';
 
 Finder answer(String label) => find.byWidgetPredicate(
   (widget) =>

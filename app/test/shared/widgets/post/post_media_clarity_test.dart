@@ -4,7 +4,7 @@ import 'package:dzeroth/shared/widgets/post/post_media.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// Photo clarity: the feed shows `thumbUrl` unless it has too few pixels for
 /// the frame, then `url` with the thumbnail as placeholder; images decode at

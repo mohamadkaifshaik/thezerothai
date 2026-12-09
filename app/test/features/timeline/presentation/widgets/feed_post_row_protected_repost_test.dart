@@ -25,10 +25,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/geometry.dart';
-import '../../../../support/owner_placeholder_fixtures.dart';
-import '../../../../support/posts_fixtures.dart';
-import '../../../../support/theme_harness.dart';
+import '../../../../support/helpers/geometry.dart';
+import '../../../../support/fixtures/owner_placeholder_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/rigs/theme_harness.dart';
 
 class _MockEngagementRepository extends Mock implements EngagementRepository {}
 

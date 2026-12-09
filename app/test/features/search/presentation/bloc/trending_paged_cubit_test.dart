@@ -3,7 +3,7 @@ import 'package:dzeroth/features/search/presentation/bloc/trending_paged_cubit.d
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/fake_search_repository.dart';
+import '../../../../support/fakes/fake_search_repository.dart';
 
 // The paging rules every PagedTrendingCubit shares (follow the token past
 // short pages, bounded rounds, stall, expired token, refresh), run through a

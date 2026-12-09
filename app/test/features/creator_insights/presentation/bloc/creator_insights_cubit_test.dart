@@ -5,7 +5,7 @@ import 'package:dzeroth/features/creator_insights/presentation/bloc/creator_insi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/creator_insights_fixtures.dart';
+import '../../../../support/fixtures/creator_insights_fixtures.dart';
 
 void main() {
   late MockCreatorInsightsRepository repo;

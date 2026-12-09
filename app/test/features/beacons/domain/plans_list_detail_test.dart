@@ -2,7 +2,7 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/beacons/domain/plans_list_detail.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/beacons_fixtures.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
 
 /// Tablet plan section 3, LD families: the Plans master pane shows on
 /// `/plans` and `/plans/:id` only; `/plans/mine`, `/plans/new`,

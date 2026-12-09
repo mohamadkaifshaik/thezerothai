@@ -8,9 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/shells_harness.dart';
-import '../../../support/planned_feature_files.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/rigs/shells_harness.dart';
+import '../../../support/helpers/planned_feature_files.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 /// The "0 RPCs, 0 reads" claim of the plan's Cost section.
 ///

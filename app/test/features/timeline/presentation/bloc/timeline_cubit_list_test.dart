@@ -6,7 +6,7 @@ import 'package:dzeroth/features/timeline/presentation/bloc/timeline_cubit.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/timeline_fixtures.dart';
+import '../../../../support/fixtures/timeline_fixtures.dart';
 
 /// A list feed the server answers NOT_FOUND for leaves nothing on screen.
 void main() {

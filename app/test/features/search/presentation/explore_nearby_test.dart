@@ -26,13 +26,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/beacons_fixtures.dart';
-import '../../../support/fake_beacons_server.dart';
-import '../../../support/fake_explore_feed_repository.dart';
-import '../../../support/fake_search_repository.dart';
-import '../../../support/search_field_rig.dart';
-import '../../../support/suggestions_fixtures.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/fixtures/beacons_fixtures.dart';
+import '../../../support/fakes/fake_beacons_server.dart';
+import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/fixtures/suggestions_fixtures.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 

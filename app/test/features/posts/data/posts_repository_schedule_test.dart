@@ -12,9 +12,9 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/scheduled_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/fixtures/scheduled_fixtures.dart';
 
 const _schedule = '/dzeroth.posts.v1.PostService/SchedulePost';
 const _list = '/dzeroth.posts.v1.PostService/ListScheduledPosts';

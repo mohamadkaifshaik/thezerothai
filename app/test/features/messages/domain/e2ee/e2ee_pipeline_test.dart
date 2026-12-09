@@ -20,9 +20,9 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_harness.dart';
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/fake_vault_world.dart';
+import '../../../../support/rigs/e2ee_pipeline_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/fakes/fake_vault_world.dart';
 
 // Plan 5a Task 13 (step 13-i): the real E2eePipeline over the rig. The
 // plan's Step 1 tests for e2ee_pipeline_test.dart, the pinned inertness

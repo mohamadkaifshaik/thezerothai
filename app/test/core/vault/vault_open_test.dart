@@ -19,7 +19,7 @@ import 'package:dzeroth/core/vault/vault_open_io.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/fake_vault_cipher.dart';
+import '../../support/fakes/fake_vault_cipher.dart';
 
 /// Fails `VACUUM` only.
 class _FailVacuum extends QueryInterceptor {

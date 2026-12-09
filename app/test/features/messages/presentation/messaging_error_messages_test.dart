@@ -5,7 +5,7 @@ import 'package:dzeroth/features/messages/presentation/messaging_error_messages.
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../support/messaging_fixtures.dart';
+import '../../../support/fixtures/messaging_fixtures.dart';
 
 AppException mapped(
   connect.Code code,

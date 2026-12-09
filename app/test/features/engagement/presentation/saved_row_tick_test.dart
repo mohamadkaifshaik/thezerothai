@@ -5,9 +5,9 @@ import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 const _long =
     'A very long display name that would fill the whole row and much more';

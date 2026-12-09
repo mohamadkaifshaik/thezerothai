@@ -3,7 +3,7 @@ import 'package:dzeroth/features/media/data/media_uploader.dart';
 import 'package:dzeroth/features/media/presentation/bloc/attachments_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/media_fixtures.dart';
+import '../../../../support/fixtures/media_fixtures.dart';
 
 /// D02: a photo removed while it is prepared (or a composer closed with
 /// photos still queued) stops its work: the in-flight job is cancelled and

@@ -11,8 +11,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
-import '../../../../support/e2ee_reset_harness.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_reset_harness.dart';
 
 // Review m-7: the reset's call rules (amendment 1), its resume and expiry
 // (amendment 4) and a later generation passing it (amendment 6), moved

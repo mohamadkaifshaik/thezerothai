@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../support/telemetry_e2e_rig.dart';
+import '../../support/rigs/telemetry_e2e_rig.dart';
 
 /// The canaries end to end. Each leaky error is thrown for real
 /// and handed to `reportUnexpectedError` (what ~20 repositories and cubits

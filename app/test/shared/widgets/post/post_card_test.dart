@@ -23,8 +23,8 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../../../support/failing_image_cache.dart';
-import '../../../support/posts_fixtures.dart';
+import '../../../support/fakes/failing_image_cache.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
 
 class MockGraphRepository extends Mock implements GraphRepository {}
 

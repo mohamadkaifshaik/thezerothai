@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../../../support/geometry.dart';
-import '../../../support/theme_harness.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/rigs/theme_harness.dart';
 
 class _FakeLauncher extends UrlLauncherPlatform {
   _FakeLauncher({this.succeeds = true});

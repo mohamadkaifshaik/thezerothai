@@ -10,8 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_transport.dart';
-import '../../../support/media_fixtures.dart';
+import '../../../support/fakes/fake_transport.dart';
+import '../../../support/fixtures/media_fixtures.dart';
 
 /// The review's Dart follow-up: since then the signed
 /// upload PUT is create-only (`x-goog-if-generation-match: 0`). A PUT that

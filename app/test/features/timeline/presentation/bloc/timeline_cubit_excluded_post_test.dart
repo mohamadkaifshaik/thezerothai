@@ -7,8 +7,8 @@ import 'package:dzeroth/features/timeline/presentation/bloc/timeline_state.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/posts_fixtures.dart';
-import '../../../../support/timeline_fixtures.dart';
+import '../../../../support/fixtures/posts_fixtures.dart';
+import '../../../../support/fixtures/timeline_fixtures.dart';
 
 /// The profile's Posts tab leaves out the post its Pinned row shows
 /// (a filter on the visible rows, like removed and blocked authors).

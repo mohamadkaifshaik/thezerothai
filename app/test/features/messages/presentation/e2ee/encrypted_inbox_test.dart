@@ -32,12 +32,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/encrypted_inbox_rig.dart';
-import '../../../../support/fake_encrypted_messaging.dart';
-import '../../../../support/fake_encryption_device.dart';
-import '../../../../support/fake_people_source.dart';
-import '../../../../support/fake_send_repository.dart';
-import '../../../../support/messaging_fixtures.dart';
+import '../../../../support/rigs/encrypted_inbox_rig.dart';
+import '../../../../support/fakes/fake_encrypted_messaging.dart';
+import '../../../../support/fakes/fake_encryption_device.dart';
+import '../../../../support/fakes/fake_people_source.dart';
+import '../../../../support/fakes/fake_send_repository.dart';
+import '../../../../support/fixtures/messaging_fixtures.dart';
 
 const _canary = 'canary preview words';
 

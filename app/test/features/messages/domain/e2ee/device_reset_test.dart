@@ -18,7 +18,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/membership_rules.dart'
 import 'package:dzeroth/features/messages/domain/e2ee/sync_budget.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/e2ee_pipeline_rig.dart';
+import '../../../../support/rigs/e2ee_pipeline_rig.dart';
 
 // Plan 5a Task 12 (R17): "set up again" for a device removed elsewhere.
 // The device-keys side (recreateDevice) is tested in

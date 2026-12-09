@@ -22,13 +22,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/fake_search_repository.dart';
-import '../../../support/free_upsell_repository.dart';
-import '../../../support/geometry.dart';
-import '../../../support/posts_fixtures.dart';
-import '../../../support/search_field_rig.dart';
-import '../../../support/theme_harness.dart';
-import '../../../support/verified_ticks.dart';
+import '../../../support/fakes/fake_search_repository.dart';
+import '../../../support/fakes/free_upsell_repository.dart';
+import '../../../support/helpers/geometry.dart';
+import '../../../support/fixtures/posts_fixtures.dart';
+import '../../../support/rigs/search_field_rig.dart';
+import '../../../support/rigs/theme_harness.dart';
+import '../../../support/helpers/verified_ticks.dart';
 
 class _MockAuth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
