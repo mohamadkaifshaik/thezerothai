@@ -203,6 +203,36 @@ printf '5000	./p1
 expect_out go-packages-timed-0of2 ./p1 "${timed[@]}" bash "$ci/shard.sh" go-packages 0/2
 expect_out go-packages-timed-1of2 "$(lines ./p3 ./p4)" "${timed[@]}" bash "$ci/shard.sh" go-packages 1/2
 
+# --- per-package packing: <SHARD_TIMINGS_DIR>/go-test-costs.tsv, "<ms>	<package>	<name>" (pack-names.sh) ---
+# Fixture tests: p1 has ExampleA FuzzParse TestA TestB, p2 has TestA TestC_sub (TestA is in both packages). All 1000 ms: p1 totals
+# 4000, p2 2000. With 2 shards each shard must get 2000 ms of p1 and 1000 ms of p2. By hand: TestA and TestC_sub (the largest
+# share of their package, 1e6) first: TestA -> shard 0, TestC_sub -> shard 1 (p2 is already 1000 on shard 0); ExampleA -> shard 1
+# (p1 1000 vs 0), FuzzParse -> shard 0 (tie, lowest index), TestB -> shard 1 (p1 2000 vs 1000).
+cm=$tmp/costs
+mkdir -p "$cm/ok" "$cm/stale" "$cm/unmeasured" "$cm/crlf" "$cm/nomatch"
+printf '1000\tp1\tExampleA\n1000\tp1\tFuzzParse\n1000\tp1\tTestA\n1000\tp1\tTestB\n1000\tp2\tTestA\n1000\tp2\tTestC_sub\n' >"$cm/ok/go-test-costs.tsv"
+costed() { env SHARD_TIMINGS_DIR="$1" APP_DIR="$fx/app" BACKEND_DIR="$fx/backend" bash "$ci/shard.sh" "${@:2}"; }
+expect_out costs-0of2 '^(FuzzParse|TestA)$' costed "$cm/ok" go-run 0/2
+expect_out costs-1of2 '^(ExampleA|TestB|TestC_sub)$' costed "$cm/ok" go-run 1/2
+# A deleted test, and a row for a package that does not exist, are ignored: same shards.
+{ cat "$cm/ok/go-test-costs.tsv"; printf '99999\tp1\tTestGone\n50000\tp9\tTestA\n'; } >"$cm/stale/go-test-costs.tsv"
+expect_out costs-stale-rows-ignored '^(FuzzParse|TestA)$' costed "$cm/stale" go-run 0/2
+# A new test with no row (TestB here) weighs the mean of its package (1000): same shards.
+grep -v 'TestB' "$cm/ok/go-test-costs.tsv" >"$cm/unmeasured/go-test-costs.tsv"
+expect_out costs-unmeasured-package-mean '^(ExampleA|TestB|TestC_sub)$' costed "$cm/unmeasured" go-run 1/2
+# CRLF line endings in the file (a Windows checkout without an eol attribute for .tsv): same shards.
+sed 's/$/\r/' "$cm/ok/go-test-costs.tsv" >"$cm/crlf/go-test-costs.tsv"
+expect_out costs-crlf '^(FuzzParse|TestA)$' costed "$cm/crlf" go-run 0/2
+# A cost file that matches nothing in this checkout is no timing at all: the untimed round robin (as go-0of2 / go-1of2 above).
+printf '5\tzz\tNope\n' >"$cm/nomatch/go-test-costs.tsv"
+expect_out costs-no-match-falls-back '^(ExampleA|TestA|TestC_sub)$' costed "$cm/nomatch" go-run 0/2
+# go-names prints the same names as go-run packs, and every shard count is a partition of the fixture's names.
+for n in 1 2 3; do
+	: >"$cm/union"
+	for ((i = 0; i < n; i++)); do costed "$cm/ok" go-names "$i/$n" >>"$cm/union"; done
+	if [ "$(LC_ALL=C sort "$cm/union")" = "$(lines ExampleA FuzzParse TestA TestB TestC_sub)" ]; then pass=$((pass + 1)); else echo "FAIL costs-partition-$n: the shards are not a partition"; failed=$((failed + 1)); fi
+done
+
 # --- this checkout: for several shard counts the shards are disjoint and together are exactly the whole suite ---
 # go-names is the whole list (one regex for every name is over go-run's size limit); go-run must hold the same names.
 items_of() { # <mode> <spec>: one item per line (go-run regexes are unpacked into names)

@@ -22,6 +22,12 @@
 #   greedy packing above weighs items by those milliseconds instead of bytes (go-names: instead of round robin), and an
 #   item with no measurement is estimated in ms from its size (go-names: the mean measured weight). Without such a file
 #   nothing changes. scripts/ci/refresh-timings.sh regenerates the files from CI logs.
+# Per-package costs (go-names / go-run, i.e. test-int): when <SHARD_TIMINGS_DIR>/go-test-costs.tsv ("<ms>\t<package>\t<name>",
+#   refresh-timings.sh go-costs) has a row for a test of this checkout, scripts/ci/pack-names.sh packs by it instead: the packages of
+#   a shard run in parallel and a package's tests one after another, so every package is balanced on its own (a shard takes as long
+#   as its biggest package; the sum over packages, as go-names.tsv weighs, hides an uneven biggest package). A test with no row
+#   costs the mean of its package's measured tests; a row for a test that is gone is ignored. No such file, or no matching row:
+#   the packing described above.
 # go-packages: every directory under BACKEND_DIR holding a unit test file (a *_test.go without the exact line
 #   `//go:build integration`), as `go test` would see it from BACKEND_DIR (./... skips testdata and directories starting with . or _),
 #   bin-packed like flutter-files by the size of those unit test files. Packages with only integration tests are left
@@ -144,6 +150,52 @@ weigh_names() {
 		}'
 }
 
+# go_name_pkgs: "<package>\t<name>" for every top-level Test/Example/Fuzz name, one row per package that has it (package = the
+# directory of its *_test.go relative to BACKEND_DIR, the form `go test` prints and the cost file uses). TestMain is no test.
+go_name_pkgs() {
+	cd "$root"
+	local base=${BACKEND_DIR:-backend}
+	{ grep -rE --include='*_test.go' --exclude-dir=testdata '^func (Test|Example|Fuzz)[[:alnum:]_]*\(' "$base" || [ $? = 1 ]; } |
+		LC_ALL=C awk -v base="$base/" '
+			{
+				i = index($0, ":func "); f = substr($0, 1, i - 1); n = substr($0, i + 6)
+				sub(/\(.*/, "", n)
+				if (n == "TestMain") next
+				if (index(f, base) == 1) f = substr(f, length(base) + 1)
+				d = f; if (!sub(/\/[^\/]*$/, "", d)) d = "."
+				print d "\t" n
+			}' | LC_ALL=C sort -u
+}
+
+# go_name_costs: "<package>\t<name>\t<ms>" for every test name of this checkout when go-test-costs.tsv (rows "<ms>\t<package>\t<name>",
+# refresh-timings.sh go-costs writes it) holds a row for at least one of them; nothing otherwise (then the packing below is the
+# one by go-names.tsv, or the round robin). A row for a test that is gone is ignored; a test with no row costs the mean of its
+# package's measured tests (the mean of all measured ones when its package has none). CRs in the file are ignored.
+go_name_costs() {
+	local cf
+	cf=$(timing_file go-test-costs)
+	[ -f "$cf" ] || return 0
+	go_name_pkgs | LC_ALL=C awk -F '\t' -v cf="$cf" '
+		BEGIN {
+			while ((getline l < cf) > 0) {
+				gsub(/\r/, "", l)
+				if (split(l, a, "\t") == 3 && a[1] ~ /^[0-9]+$/ && a[2] != "" && a[3] != "") m[a[2] SUBSEP a[3]] = a[1] + 0
+			}
+		}
+		NF == 2 {
+			n++; pk[n] = $1; nm[n] = $2; key = $1 SUBSEP $2
+			if (key in m) { known++; c[n] = m[key]; sum[$1] += m[key]; cnt[$1]++; gsum += m[key] } else c[n] = -1
+		}
+		END {
+			if (!known) exit
+			for (i = 1; i <= n; i++) {
+				v = c[i]
+				if (v < 0) v = (cnt[pk[i]] > 0) ? sum[pk[i]] / cnt[pk[i]] : gsum / known
+				printf "%s\t%s\t%d\n", pk[i], nm[i], v + 0.5
+			}
+		}'
+}
+
 case "$mode" in
 flutter-files)
 	sizes=$(flutter_sizes)
@@ -152,12 +204,18 @@ go-packages)
 	sizes=$(go_package_sizes)
 	mine=$(if [ -n "$sizes" ]; then printf '%s\n' "$sizes" | weigh go-packages | pack; fi) ;;
 go-names | go-run)
-	names=$(go_names)
-	weighted=$(printf '%s\n' "$names" | weigh_names)
-	if [ -n "$weighted" ]; then
-		mine=$(printf '%s\n' "$weighted" | pack)
+	costs=$(go_name_costs)
+	if [ -n "$costs" ]; then
+		# Per-package packing (pack-names.sh): packages run in parallel inside a shard, so each is balanced on its own.
+		mine=$(printf '%s\n' "$costs" | bash "$root/scripts/ci/pack-names.sh" "$index/$total")
 	else
-		mine=$(printf '%s\n' "$names" | awk -v i="$index" -v n="$total" 'NF && (++k - 1) % n == i')
+		names=$(go_names)
+		weighted=$(printf '%s\n' "$names" | weigh_names)
+		if [ -n "$weighted" ]; then
+			mine=$(printf '%s\n' "$weighted" | pack)
+		else
+			mine=$(printf '%s\n' "$names" | awk -v i="$index" -v n="$total" 'NF && (++k - 1) % n == i')
+		fi
 	fi ;;
 esac
 if [ -z "$mine" ]; then
