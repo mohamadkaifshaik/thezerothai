@@ -519,9 +519,6 @@ module "cloud_run_api" {
   internal_oidc_allowed_emails      = [module.iam.pubsub_push_service_account_email]
   labels                            = merge(local.labels, { module = "cloud-run-api" })
 
-  # SERVICE-level minimum instances (never revision-level). Default 0 = Stage 0; the real tfvars sets 1 in credit mode.
-  min_instance_count = var.min_instance_count # cost-approved: ADR-0022 until:2026-12-22
-
   secret_env_vars = [
     { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },
   ]
@@ -627,10 +624,10 @@ module "monitoring" {
   # E2EE: alert on the epoch order fallback before any prod E2EE_DM change (5a ledger).
   enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)
 
-  # Credit-mode detectors. Stage 0 values by default (flood alert off, reads threshold 40k).
-  enable_request_flood_alert    = var.enable_request_flood_alert    # ADR-0022 until:2026-12-26
-  request_flood_per_hour        = var.request_flood_per_hour        # ADR-0022 until:2026-12-26
-  firestore_reads_alert_per_day = var.firestore_reads_alert_per_day # ADR-0022 until:2026-12-22
+  # Credit-mode flood detector. Off by default (Stage 0). The raised Firestore-reads threshold ended 2026-12-22, so
+  # the module's 40k default applies again.
+  enable_request_flood_alert = var.enable_request_flood_alert # ADR-0022 until:2026-12-26
+  request_flood_per_hour     = var.request_flood_per_hour     # ADR-0022 until:2026-12-26
 
   depends_on = [module.cloud_run_api]
 }
