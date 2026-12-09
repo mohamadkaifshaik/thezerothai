@@ -191,7 +191,7 @@ func listAuthorAllowed(uid string, snap graph.Snapshot, a string) bool {
 // the same for the same set in any order, since listAuthors sorts.
 func authorsRev(authors []string) int64 {
 	sum := sha256.Sum256([]byte(strings.Join(authors, ",")))
-	rev := int64(binary.BigEndian.Uint64(sum[:8]) &^ (1 << 63))
+	rev := int64(binary.BigEndian.Uint64(sum[:8]) &^ (1 << 63)) //nolint:gosec // the top bit is cleared, so it fits in int63
 	if rev == 0 {
 		rev = 1
 	}

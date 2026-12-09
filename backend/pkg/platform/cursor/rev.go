@@ -25,28 +25,37 @@ func EncodeRevAt(key []byte, binding string, c Cursor, rev int64, now time.Time)
 // invalidated at deploy. A token that opens in the revision domain but is expired, from the future or malformed fails
 // with ErrInvalid; it does not fall back. An empty token is a valid "first page" request (zero Cursor, revision 0).
 func DecodeRevAtTTL(key []byte, binding, token string, now time.Time, ttl time.Duration) (Cursor, int64, error) {
+	c, rev, _, err := DecodeRevIssuedAtTTL(key, binding, token, now, ttl)
+	return c, rev, err
+}
+
+// DecodeRevIssuedAtTTL is DecodeRevAtTTL that also returns the time the token was issued (sealed in the token, for both
+// formats). Timelines compare it with moderation removals, which are stamped by the server clock. The issue time is zero
+// for an empty token.
+func DecodeRevIssuedAtTTL(key []byte, binding, token string, now time.Time, ttl time.Duration) (Cursor, int64, time.Time, error) {
 	if token == "" {
-		return Cursor{}, 0, nil
+		return Cursor{}, 0, time.Time{}, nil
 	}
 	plain, err := open(key, revAADLabel+binding, token)
 	if err != nil {
-		c, derr := DecodeAtTTL(key, binding, token, now, ttl)
-		return c, 0, derr
+		c, issued, derr := DecodeIssuedAtTTL(key, binding, token, now, ttl)
+		return c, 0, issued, derr
 	}
 	parts := strings.SplitN(plain, "|", 4)
 	if len(parts) != 4 || parts[3] == "" {
-		return Cursor{}, 0, ErrInvalid
+		return Cursor{}, 0, time.Time{}, ErrInvalid
 	}
-	if _, err := checkIssued(parts[0], now, ttl); err != nil {
-		return Cursor{}, 0, err
+	issued, err := checkIssued(parts[0], now, ttl)
+	if err != nil {
+		return Cursor{}, 0, time.Time{}, err
 	}
 	micros, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
-		return Cursor{}, 0, ErrInvalid
+		return Cursor{}, 0, time.Time{}, ErrInvalid
 	}
 	rev, err := strconv.ParseInt(parts[2], 10, 64)
 	if err != nil || rev < 0 {
-		return Cursor{}, 0, ErrInvalid
+		return Cursor{}, 0, time.Time{}, ErrInvalid
 	}
-	return Cursor{CreatedAt: time.UnixMicro(micros).UTC(), DocID: parts[3]}, rev, nil
+	return Cursor{CreatedAt: time.UnixMicro(micros).UTC(), DocID: parts[3]}, rev, issued.UTC(), nil
 }

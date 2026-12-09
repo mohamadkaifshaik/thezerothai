@@ -172,11 +172,12 @@ func (c codec) parseRev(f feed, sinceToken, pageToken string) (request, error) {
 	if sinceToken == "" || pageToken != "" {
 		return c.parse(f, sinceToken, pageToken)
 	}
-	cur, rev, err := cursor.DecodeRevAtTTL(c.key, f.since, sinceToken, c.now(), c.ttl)
+	cur, rev, issued, err := cursor.DecodeRevIssuedAtTTL(c.key, f.since, sinceToken, c.now(), c.ttl)
 	if err != nil || cursor.IsFirstPage(cur) {
 		return request{}, apierr.Validation(fieldSince, "since_token is invalid or expired")
 	}
-	return request{Since: &posts.Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}, SinceRev: rev}, nil
+	// SinceIssued matters: the removal log is compared with when the token was issued, not with the post time in it.
+	return request{Since: &posts.Position{CreatedAt: cur.CreatedAt, ID: cur.DocID}, SinceIssued: issued, SinceRev: rev}, nil
 }
 
 // encodeSinceRev is encodeSince with a revision sealed in.
