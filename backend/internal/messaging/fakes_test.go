@@ -827,6 +827,8 @@ type rig struct {
 	limits   Limits
 	// allowAnon is Deps.AllowAnonymous (the emulator allowance); a context without claims still fails the verified-email gate.
 	allowAnon bool
+	// realtime is Deps.RealtimeEnabled (REALTIME_WS); newRig defaults it on.
+	realtime bool
 }
 
 func newRig(t *testing.T, mut func(*rig)) *rig {
@@ -838,6 +840,7 @@ func newRig(t *testing.T, mut func(*rig)) *rig {
 		reg:    flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}),
 	}
 	r.allowAnon = true
+	r.realtime = true
 	old := r.now.Add(-30 * 24 * time.Hour)
 	r.profs = &fakeProfiles{profiles: map[string]identity.Profile{alice: activeProfile(alice, "alice", old), bob: activeProfile(bob, "bob", old)}}
 	r.txSocial, r.txProfs = &fakeTxSocial{social: r.social}, &fakeTxProfiles{profs: r.profs}
@@ -845,7 +848,7 @@ func newRig(t *testing.T, mut func(*rig)) *rig {
 		mut(r)
 	}
 	r.svc = New(r.reg, Deps{
-		Repo: r.repo, Social: r.social, TxSocial: r.txSocial, TxProfiles: r.txProfs, AllowAnonymous: r.allowAnon, Profiles: r.profs, Events: r.events, Badge: r.badge, Devices: r.devices, Limits: r.limits, CursorKey: testCursorKey, Now: func() time.Time { return r.now },
+		Repo: r.repo, Social: r.social, TxSocial: r.txSocial, TxProfiles: r.txProfs, AllowAnonymous: r.allowAnon, Profiles: r.profs, Events: r.events, Badge: r.badge, Devices: r.devices, Limits: r.limits, CursorKey: testCursorKey, RealtimeEnabled: r.realtime, Now: func() time.Time { return r.now },
 	}).(*service)
 	return r
 }
