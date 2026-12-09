@@ -790,8 +790,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			ResetsPerDay:                 cfg.RateLimit.MessagesResetsPerDay,
 			CommitsPerConversationPerDay: cfg.RateLimit.MessagesCommitsPerConversationPerDay,
 		},
-		CursorKey: cfg.CursorHMACKey,
-		Log:       log,
+		CursorKey:       cfg.CursorHMACKey,
+		RealtimeEnabled: cfg.RealtimeWS,
+		Log:             log,
 		// A post sent in a message (shares design): the GetPost rules for the sender, the per-reader cards, and the
 		// best-effort share record into engagement's postShares.
 		PostShare: postShareCheck{posts: postsSvc.(posts.Engagement)},
@@ -1065,10 +1066,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then
 	// acknowledges and drops (never a 5xx, so a switched-off feature cannot fill the DLQ).
 	routes.internal("/internal/pubsub/notifications-fanout", notifFanout.Handler())
-	routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
-	routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {
-		return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
-	})
+	// The realtime socket and its fan-out push route are served only under REALTIME_WS=true (default off): no client uses
+	// them yet, and as built they lack cross-instance delivery, per-frame authz and rate limits (review 2026-12-09).
+	// While off the hub has no sockets, so messageNotifier's Broadcast is a no-op.
+	if cfg.RealtimeWS {
+		routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
+		routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {
+			return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
+		})
+	}
 
 	// Public SSR web previews and dynamic Open Graph PNG cards for shared Plans, Posts/Videos, and Rankings.
 	// Protected by PreAuthIPMiddleware and fail-closed on FEATURE_WEB_PREVIEW, private accounts, community plans,

@@ -13,7 +13,11 @@ import (
 	"math"
 	"time"
 
+	"connectrpc.com/connect"
+
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 // RealtimeTicketTTL is the validity window of a WebSocket authentication ticket.
@@ -21,10 +25,17 @@ const RealtimeTicketTTL = 60 * time.Second
 
 const realtimeTicketDomain = "dz-ws-ticket-v1|"
 
+// RealtimeFlagName is the `feature` metadata of CreateRealtimeTicket's FEATURE_DISABLED while REALTIME_WS is off.
+const RealtimeFlagName = "realtime_ws"
+
 // CreateRealtimeTicket implements Service.CreateRealtimeTicket: mints an opaque
 // AES-256-GCM encrypted ticket bound to uid + expiry so clients authenticate
 // /ws/messaging without putting Firebase ID tokens or raw UIDs in URLs or responses.
 func (s *service) CreateRealtimeTicket(ctx context.Context, uid string, _ *messagingv1.CreateRealtimeTicketRequest) (*messagingv1.CreateRealtimeTicketResponse, error) {
+	if !s.d.RealtimeEnabled {
+		return nil, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED,
+			"real-time messaging is not available").WithMeta("feature", RealtimeFlagName)
+	}
 	if err := s.guard(ctx, uid, notGloballyOff); err != nil {
 		return nil, err
 	}
