@@ -323,5 +323,41 @@ printf '%s\n' "$T --- FAIL: TestFlaky (3.10s)" "$(printf '%s FAIL\tgithub.com/x/
 expect refresh-plain-fail-not-verbose 2 refresh_names "$rt/failonly.log"
 grep -q "has no '==> go test, test-int shard" "$tmp/err" || { echo "FAIL refresh-plain-fail-not-verbose: stderr lacks the plain-path message"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); }
 
+# --- pack-names.sh: shards balanced per package (packages of a shard run in parallel, their tests one after another) ---
+pn=$tmp/pack
+mkdir -p "$pn"
+pack() { bash "$ci/pack-names.sh" "$@"; }
+# Two packages of ten tests each, 10 s a test. A packer that balances only the sum can put all of P in one shard and all of Q in
+# the other (both sum to 100 s); the wall time of a shard is its biggest package, so each shard must hold 5 of each.
+: >"$pn/rows"
+for i in 0 1 2 3 4 5 6 7 8 9; do printf 'internal/p\tTestP%s\t10000\ninternal/q\tTestQ%s\t10000\n' "$i" "$i" >>"$pn/rows"; done
+for i in 0 1; do pack "$i/2" <"$pn/rows" >"$pn/s$i" 2>"$pn/err"; done
+for i in 0 1; do
+	if [ "$(grep -c '^TestP' "$pn/s$i")" = 5 ] && [ "$(grep -c '^TestQ' "$pn/s$i")" = 5 ]; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL pack-per-package-balance (shard $i): want 5 TestP and 5 TestQ"
+		sed 's/^/    /' "$pn/s$i" "$pn/err"
+		failed=$((failed + 1))
+	fi
+done
+if [ "$(cat "$pn/s0" "$pn/s1" | LC_ALL=C sort)" = "$(cut -f2 "$pn/rows" | LC_ALL=C sort)" ]; then pass=$((pass + 1)); else echo "FAIL pack-partition: the 2 shards are not a partition"; failed=$((failed + 1)); fi
+if [ "$(pack 0/2 <"$pn/rows")" = "$(cat "$pn/s0")" ] && [ -s "$pn/s0" ]; then pass=$((pass + 1)); else echo "FAIL pack-deterministic: a second run differs (or shard 0 is empty)"; failed=$((failed + 1)); fi
+# CRLF rows give the same shards.
+sed 's/$/\r/' "$pn/rows" >"$pn/rows-crlf"
+if [ "$(pack 0/2 <"$pn/rows-crlf")" = "$(cat "$pn/s0")" ]; then pass=$((pass + 1)); else echo "FAIL pack-crlf: CRLF rows changed the shard"; failed=$((failed + 1)); fi
+# A name in two packages runs in both, in one shard.
+{ cat "$pn/rows"; printf 'internal/p\tTestShared\t7000\ninternal/q\tTestShared\t3000\n'; } >"$pn/rows-shared"
+n=0
+for i in 0 1 2; do if pack "$i/3" <"$pn/rows-shared" | grep -qx TestShared; then n=$((n + 1)); fi; done
+if [ "$n" = 1 ]; then pass=$((pass + 1)); else echo "FAIL pack-shared-name: TestShared is in $n of 3 shards, want 1"; failed=$((failed + 1)); fi
+# Tiny and zero totals: no division by zero, still a partition of every name.
+printf 'internal/z\tTestZ0\t0\ninternal/z\tTestZ1\t0\ninternal/t\tTestT0\t10\ninternal/t\tTestT1\t10\ninternal/t\tTestT2\t10\n' >"$pn/rows-tiny"
+{ pack 0/2 <"$pn/rows-tiny"; pack 1/2 <"$pn/rows-tiny"; } >"$pn/tiny-all" 2>"$pn/err"
+if [ "$(LC_ALL=C sort "$pn/tiny-all")" = "$(cut -f2 "$pn/rows-tiny" | LC_ALL=C sort)" ]; then pass=$((pass + 1)); else echo "FAIL pack-tiny-totals: not a partition"; sed 's/^/    /' "$pn/err"; failed=$((failed + 1)); fi
+expect pack-spec-bare 2 pack 1 </dev/null
+expect pack-spec-index-too-big 2 pack 3/3 </dev/null
+expect pack-spec-nan 2 pack a/b </dev/null
+
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]
