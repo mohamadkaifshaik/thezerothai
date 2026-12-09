@@ -79,7 +79,11 @@ class PostsRepository {
   Future<List<pb.PostCounters>> getPostCounters(List<String> postIds) async {
     if (postIds.isEmpty) return const [];
     if (_hold.check() != null) return const [];
-    final unique = postIds.where((id) => id.isNotEmpty).toSet().take(30).toList();
+    final unique = postIds
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .take(30)
+        .toList();
     if (unique.isEmpty) return const [];
     final response = await _gate.run(
       () => _apiClient.posts.getPostCounters(
@@ -317,12 +321,22 @@ class PostsRepository {
   /// One post. NOT_FOUND (missing, deleted, or hidden by a block) prunes it
   /// from every cached feed and is rethrown as [NotFoundException].
   Future<pb.PostView> getPost(String postId) async {
+    final session = _store.session;
     try {
       final response = await _guardedRead(
         () => _gate.run(
           () => _apiClient.posts.getPost(pb.GetPostRequest(postId: postId)),
         ),
       );
+      try {
+        await _store.patchMedia(
+          postId: postId,
+          media: response.post.post.media,
+          session: session,
+        );
+      } on Object {
+        // The cache is a convenience: the post was still read.
+      }
       return response.post;
     } on NotFoundException {
       await _store.removePost(postId);

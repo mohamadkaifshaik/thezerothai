@@ -104,6 +104,7 @@ import '../features/posts/domain/reply_audience.dart'
     show kFeatureReplyAudience;
 import '../features/timeline/data/timeline_repository.dart';
 import '../features/timeline/data/timeline_store.dart';
+import '../features/timeline/domain/feed_key.dart';
 import '../firebase_options.dart' as dev_firebase;
 import '../firebase_options_prod.dart' as prod_firebase;
 import 'app_config.dart';
@@ -257,7 +258,16 @@ Future<void> bootstrap() async {
     ),
   );
 
-  final appCheckReady = _activateAppCheck(config);
+  final appCheck = resolveAppCheckAttestation(
+    useEmulators: config.useEmulators,
+    isWeb: kIsWeb,
+    debugMode: kDebugMode,
+    firebaseEnv: config.firebaseEnv,
+    debugToken: config.appCheckDebugToken,
+    storeInstall: config.appCheckStoreInstall,
+    recaptchaSiteKey: config.recaptchaSiteKey,
+  );
+  final appCheckReady = _activateAppCheck(appCheck, config);
 
   // While the API is paused, Google's front end answers HTTP 403;
   // the interceptor flips this cubit and the root shows the paused screen.
@@ -279,8 +289,8 @@ Future<void> bootstrap() async {
   final apiClient = ApiClient(
     baseUrl: config.apiBaseUrl,
     authTokens: authRepository,
-    appCheckTokens: config.useEmulators
-        ? const _LocalAppCheckTokenProvider()
+    appCheckTokens: appCheck == AppCheckAttestation.off
+        ? const _NoAppCheckTokenProvider()
         : const FirebaseAppCheckTokenProvider(),
     onServicePaused: servicePaused.markPaused,
     sessionUid: () => sessionAuth?.state.user?.uid,
@@ -619,15 +629,21 @@ Future<void> bootstrap() async {
     identityRepository: identityRepository,
     database: database,
   );
+  // The list timeline is built just below; a member change forgets the
+  // list's cached feed there (a stored since_token would hide the older posts
+  // of a member just added).
+  late final TimelineRepository timelineRepository;
   final listsRepository = ListsRepository(
     apiClient: apiClient,
     gate: listsGate,
     epoch: database.sessionEpoch,
     onListSeen: homeTabsRepository.noteListInfo,
+    onMembersChanged: (listId) =>
+        unawaited(timelineRepository.forgetFeed(FeedKey.list(listId))),
   );
   // The list timeline goes through the same `lists` gate and feeds every
   // list header it gets to the lists repository (detail header, Home tab title).
-  final timelineRepository = TimelineRepository(
+  timelineRepository = TimelineRepository(
     apiClient: apiClient,
     store: timelineStore,
     gate: postsGate,
@@ -872,25 +888,28 @@ Future<void> bootstrap() async {
 /// throws from `initializeAppCheck`. Uncaught, that happens before `runApp`
 /// and leaves a white screen. Web App Check is deferred at Stage 0 (Classic keys are
 /// gone, and Enterprise is a flat $8/month past 10k assessments), so web skips
-/// it while `RECAPTCHA_SITE_KEY` is empty. Any
+/// it while `RECAPTCHA_SITE_KEY` is empty ([resolveAppCheckAttestation]). Any
 /// activation failure is logged and startup continues: the API runs App Check
 /// in monitor mode, and `AuthHeadersInterceptor` already sends no App Check
 /// header when no token is available.
-Future<void> _activateAppCheck(AppConfig config) async {
-  if (config.useEmulators) return;
-  if (kIsWeb && config.recaptchaSiteKey.isEmpty) {
-    debugPrint('App Check: no RECAPTCHA_SITE_KEY, skipping on web.');
+Future<void> _activateAppCheck(
+  AppCheckAttestation attestation,
+  AppConfig config,
+) async {
+  if (attestation == AppCheckAttestation.off) {
+    debugPrint('App Check: off for this build.');
     return;
   }
+  final debug = attestation == AppCheckAttestation.debug;
   final debugToken = config.appCheckDebugToken.isEmpty
       ? null
       : config.appCheckDebugToken;
   try {
     await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode
+      providerAndroid: debug
           ? AndroidDebugProvider(debugToken: debugToken)
           : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode
+      providerApple: debug
           ? AppleDebugProvider(debugToken: debugToken)
           : const AppleAppAttestProvider(),
       providerWeb: config.recaptchaSiteKey.isEmpty
@@ -902,10 +921,10 @@ Future<void> _activateAppCheck(AppConfig config) async {
   }
 }
 
-/// App Check has no local emulator; local API requests must not ask live
-/// Firebase for an attestation token.
-class _LocalAppCheckTokenProvider implements AppCheckTokenProvider {
-  const _LocalAppCheckTokenProvider();
+/// For builds without App Check (the local emulators, which have none, and
+/// builds nothing can attest): no live Firebase call for a token.
+class _NoAppCheckTokenProvider implements AppCheckTokenProvider {
+  const _NoAppCheckTokenProvider();
 
   @override
   Future<String?> getAppCheckToken() async => null;

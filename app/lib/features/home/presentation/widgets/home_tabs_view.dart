@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/widgets/shell_fab.dart';
 import '../../../../shared/widgets/post/post_list_skeleton.dart';
 import '../../../../shared/widgets/primitives/nested_refresh.dart';
+import '../../../../shared/widgets/primitives/nested_tab_page.dart';
 import '../../../lists/presentation/bloc/home_tabs_cubit.dart';
 import '../../../lists/presentation/bloc/home_tabs_state.dart';
 import 'home_list_tab.dart';
@@ -131,19 +132,21 @@ class _HomeTabsViewState extends State<HomeTabsView>
               body: TabBarView(
                 controller: controller,
                 children: [
-                  _KeepAliveTab(
+                  NestedTabPage(
                     key: const ValueKey(kFollowingTabKey),
-                    active: selected == kFollowingTabKey,
+                    tabs: controller,
+                    index: 0,
                     child: widget.following(
                       context,
                       tabBar,
                       selected == kFollowingTabKey,
                     ),
                   ),
-                  for (final tab in state.tabs)
-                    _KeepAliveTab(
+                  for (final (i, tab) in state.tabs.indexed)
+                    NestedTabPage(
                       key: ValueKey(tab.key),
-                      active: tab.key == selected,
+                      tabs: controller,
+                      index: i + 1,
                       child: _visited.contains(tab.key)
                           ? HomeListTab(
                               tab: tab,
@@ -159,46 +162,5 @@ class _HomeTabsViewState extends State<HomeTabsView>
         );
       },
     );
-  }
-}
-
-/// A tab of the pager, kept alive (rows, cubit, scroll offset) while another
-/// tab is shown.
-///
-/// Only the [active] tab scrolls on the nested view's inner controller: the
-/// coordinator of a `NestedScrollView` moves every position attached to it,
-/// so a hidden tab left attached would scroll along with the visible one. A
-/// hidden tab's list keeps its offset on a controller of its own (the
-/// position carries its pixels over when it changes controller).
-class _KeepAliveTab extends StatefulWidget {
-  const _KeepAliveTab({super.key, required this.active, required this.child});
-
-  final bool active;
-  final Widget child;
-
-  @override
-  State<_KeepAliveTab> createState() => _KeepAliveTabState();
-}
-
-class _KeepAliveTabState extends State<_KeepAliveTab>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final inner = widget.active
-        ? PrimaryScrollController.maybeOf(context)
-        : null;
-    // The same widget type either way, so the tab is never rebuilt from
-    // scratch when it is shown or hidden.
-    return inner == null
-        ? PrimaryScrollController.none(child: widget.child)
-        : PrimaryScrollController(
-            controller: inner,
-            automaticallyInheritForPlatforms: TargetPlatform.values.toSet(),
-            child: widget.child,
-          );
   }
 }

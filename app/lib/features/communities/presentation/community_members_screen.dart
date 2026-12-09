@@ -498,6 +498,9 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     return UserListRow(
       key: ValueKey(userId),
       item: item,
+      onProfileTap: userId.isEmpty
+          ? null
+          : () => context.push(AppRouter.profileByIdPath(userId)),
       // dz: a 44 dp avatar, 12 dp above and below and 20 dp at the sides.
       avatarRadius: 22,
       horizontalInset: 20,

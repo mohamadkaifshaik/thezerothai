@@ -182,9 +182,7 @@ void main() {
   }) {
     final router = GoRouter(
       initialLocation: '/home',
-      routes: [
-        GoRoute(path: '/home', builder: (_, _) => screen()),
-      ],
+      routes: [GoRoute(path: '/home', builder: (_, _) => screen())],
     );
     return MultiRepositoryProvider(
       providers: [
@@ -272,29 +270,32 @@ void main() {
       expect(find.text('post 3'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
-    testWidgets('the notifications button is the white disc in light mode and the '
-        'plain grey icon (no disc) in dark mode', (tester) async {
-      for (final brightness in Brightness.values) {
-        await openHome(tester, brightness: brightness);
-        final style = tester
-            .widget<IconButton>(
-              find.descendant(
-                of: find.byType(HomeNotificationsButton),
-                matching: find.byType(IconButton),
-              ),
-            )
-            .style!;
-        final fill = style.backgroundColor?.resolve(<WidgetState>{});
-        final ink = style.foregroundColor?.resolve(<WidgetState>{});
-        if (brightness == Brightness.light) {
-          expect(fill, AppPalette.white);
-          expect(ink, AppPalette.navy);
-        } else {
-          expect(fill, isNull, reason: 'no white disc in dark mode');
-          expect(ink, isNull, reason: 'the theme grey, like Explore');
+    testWidgets(
+      'the notifications button is the white disc in light mode and the '
+      'plain grey icon (no disc) in dark mode',
+      (tester) async {
+        for (final brightness in Brightness.values) {
+          await openHome(tester, brightness: brightness);
+          final style = tester
+              .widget<IconButton>(
+                find.descendant(
+                  of: find.byType(HomeNotificationsButton),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .style!;
+          final fill = style.backgroundColor?.resolve(<WidgetState>{});
+          final ink = style.foregroundColor?.resolve(<WidgetState>{});
+          if (brightness == Brightness.light) {
+            expect(fill, AppPalette.white);
+            expect(ink, AppPalette.navy);
+          } else {
+            expect(fill, isNull, reason: 'no white disc in dark mode');
+            expect(ink, isNull, reason: 'the theme grey, like Explore');
+          }
         }
-      }
-    });
+      },
+    );
 
     testWidgets('pull to refresh refreshes the tab on screen', (tester) async {
       await openHome(tester);
@@ -389,6 +390,139 @@ void main() {
       verify(() => timeline.refresh(friends)).called(1);
       verifyNever(() => timeline.cached(mutuals));
       expect(transport.calledProcedures, isEmpty);
+    });
+
+    testWidgets('a tab keeps its scroll when it is switched with the header '
+        'showing', (tester) async {
+      final many = [for (var i = 60; i > 0; i--) i];
+      when(() => timeline.cached(home))
+          .thenAnswer((_) async => snapshotOf(many));
+      when(() => timeline.refresh(home))
+          .thenAnswer((_) async => snapshotOf(many));
+      final longList = [for (var i = 200; i > 140; i--) i];
+      when(() => timeline.cached(friends))
+          .thenAnswer((_) async => snapshotOf(longList));
+      when(() => timeline.refresh(friends))
+          .thenAnswer((_) async => snapshotOf(longList));
+      await openHome(tester);
+      Finder visibleList() => find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .hitTestable()
+          .last;
+      double pixels() =>
+          tester.state<ScrollableState>(visibleList()).position.pixels;
+
+      await tester.drag(visibleList(), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final offset = pixels();
+      expect(offset, greaterThan(300));
+
+      // A short pull down brings the floating header back without moving the
+      // feed, which is how a reader reaches the tab bar.
+      await tester.drag(visibleList(), const Offset(0, 60));
+      await tester.pumpAndSettle();
+      expect(pixels(), offset);
+
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      expect(pixels(), 0, reason: 'a first visit starts at the top');
+      await tester.tap(find.text('Following'));
+      await tester.pumpAndSettle();
+
+      expect(pixels(), offset);
+
+      // The tab that came back is part of the nested scroll again.
+      await tester.drag(visibleList(), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(pixels(), greaterThan(offset));
+    });
+
+    testWidgets(
+      'a drag while the tab is still sliding in moves no other list',
+      (tester) async {
+        final many = [for (var i = 60; i > 0; i--) i];
+        when(() => timeline.cached(home))
+            .thenAnswer((_) async => snapshotOf(many));
+        when(() => timeline.refresh(home))
+            .thenAnswer((_) async => snapshotOf(many));
+        await openHome(tester);
+        final list = tester.state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axis == Axis.vertical,
+              )
+              .hitTestable()
+              .last,
+        );
+        final before = list.position.pixels;
+
+        await tester.tap(find.text('Friends'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.dragFrom(
+          tester.getCenter(find.byType(TabBarView)),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+
+        expect(list.position.pixels, before);
+      },
+    );
+
+    testWidgets('switching tabs in the middle of a pull throws nothing', (
+      tester,
+    ) async {
+      await openHome(tester);
+      final pull = await tester.startGesture(
+        tester.getCenter(find.text('post 3')),
+      );
+      await pull.moveBy(const Offset(0, 60));
+      await pull.moveBy(const Offset(0, 120));
+      await tester.pump();
+
+      tester
+          .element(find.byType(HomeTabsView))
+          .read<HomeTabsCubit>()
+          .select('list:L1');
+      await tester.pump();
+      await pull.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaving a tab stops its fling', (tester) async {
+      final many = [for (var i = 60; i > 0; i--) i];
+      when(() => timeline.cached(home))
+          .thenAnswer((_) async => snapshotOf(many));
+      when(() => timeline.refresh(home))
+          .thenAnswer((_) async => snapshotOf(many));
+      await openHome(tester);
+      final list = tester.state<ScrollableState>(
+        find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
+            )
+            .hitTestable()
+            .last,
+      );
+      await tester.fling(
+        find.byWidget(list.widget),
+        const Offset(0, -600),
+        3000,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(list.position.isScrollingNotifier.value, isTrue);
+
+      tester
+          .element(find.byType(HomeTabsView))
+          .read<HomeTabsCubit>()
+          .select('list:L1');
+      await tester.pump();
+      final left = list.position.pixels;
+      await tester.pumpAndSettle();
+
+      expect(list.position.pixels, left);
     });
 
     testWidgets('a hidden tab does not tick; the visible one does', (
@@ -689,49 +823,46 @@ void main() {
       );
     });
 
-    forEachThemeAndWidth(
-      'five long, emoji and RTL titles fit on Home',
-      (tester, env) async {
-        const names = [
-          'A very long list name 25 chr',
-          'Reading \u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}',
-          'רשימה ארוכה מאוד',
-          'A​B​C​D​E​F',
-          'W',
-        ];
-        tabs.clearSession();
-        tabs.adoptFromMe([
-          for (var i = 0; i < 5; i++) _wire('P$i', names[i]),
-        ], epoch: epoch.value);
-        ownLists = [for (var i = 0; i < 5; i++) _info('P$i', names[i])];
-        for (var i = 0; i < 5; i++) {
-          final f = FeedKey.list('P$i');
-          when(() => timeline.sinceRefresh(f)).thenReturn(null);
-          when(() => timeline.sinceRefreshAttempt(f))
-              .thenReturn(const Duration(seconds: 5));
-          when(() => timeline.cached(f))
-              .thenAnswer((_) async => snapshotOf([]));
-          when(() => timeline.refresh(f))
-              .thenAnswer((_) async => snapshotOf([]));
-        }
+    forEachThemeAndWidth('five long, emoji and RTL titles fit on Home', (
+      tester,
+      env,
+    ) async {
+      const names = [
+        'A very long list name 25 chr',
+        'Reading \u{1F4DA}\u{1F4DA}\u{1F4DA}\u{1F4DA}',
+        'רשימה ארוכה מאוד',
+        'A​B​C​D​E​F',
+        'W',
+      ];
+      tabs.clearSession();
+      tabs.adoptFromMe([
+        for (var i = 0; i < 5; i++) _wire('P$i', names[i]),
+      ], epoch: epoch.value);
+      ownLists = [for (var i = 0; i < 5; i++) _info('P$i', names[i])];
+      for (var i = 0; i < 5; i++) {
+        final f = FeedKey.list('P$i');
+        when(() => timeline.sinceRefresh(f)).thenReturn(null);
+        when(() => timeline.sinceRefreshAttempt(f))
+            .thenReturn(const Duration(seconds: 5));
+        when(() => timeline.cached(f)).thenAnswer((_) async => snapshotOf([]));
+        when(() => timeline.refresh(f)).thenAnswer((_) async => snapshotOf([]));
+      }
 
-        await openHome(
-          tester,
-          size: env.size,
-          brightness: env.brightness,
-          scale: env.textScale,
-        );
-        expect(tester.takeException(), isNull);
-        final plus = find.byTooltip('Notifications');
-        expect(plus, findsOneWidget);
-        expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));
-        expect(
-          tester.getSize(find.byType(HomeNotificationsButton)).width,
-          greaterThanOrEqualTo(48),
-        );
-      },
-      textScales: kMatrixTextScalesLarge,
-    );
+      await openHome(
+        tester,
+        size: env.size,
+        brightness: env.brightness,
+        scale: env.textScale,
+      );
+      expect(tester.takeException(), isNull);
+      final plus = find.byTooltip('Notifications');
+      expect(plus, findsOneWidget);
+      expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));
+      expect(
+        tester.getSize(find.byType(HomeNotificationsButton)).width,
+        greaterThanOrEqualTo(48),
+      );
+    }, textScales: kMatrixTextScalesLarge);
 
     testWidgets('keyboard focus: after an arrow key switches tab the new tab '
         'bar does not hold focus (W5-14 documented regression); Tab brings '

@@ -311,6 +311,51 @@ void main() {
     });
   });
 
+  testWidgets('a restart while the grid is hidden waits until it is shown '
+      'before jumping', (tester) async {
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    firstPage(60, token: 't2');
+    repo.errorOnCall[1] = const SearchInvalidQueryException(
+      field: 'page_token',
+    );
+    await pumpThemed(
+      tester,
+      ValueListenableBuilder<bool>(
+        valueListenable: active,
+        builder: (context, shown, _) => CustomScrollView(
+          controller: scroll,
+          slivers: [
+            ExploreFeedBody(
+              cubit: cubit,
+              onOpenEntry: opened.add,
+              active: shown,
+            ),
+          ],
+        ),
+      ),
+      size: const Size(360, 600),
+    );
+    await cubit.start();
+    await tester.pumpAndSettle();
+    scroll.jumpTo(900);
+    await tester.pumpAndSettle();
+
+    active.value = false;
+    await tester.pumpAndSettle();
+    // A page asked just before the tab was left comes back expired.
+    await cubit.loadMore();
+    await tester.pumpAndSettle();
+    expect(cubit.state.resetSerial, 1);
+    expect(scroll.offset, 900);
+
+    active.value = true;
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+  });
+
   group('re-tapping Explore', () {
     testWidgets('scrolled down, it animates back to the top', (tester) async {
       firstPage(60);

@@ -24,6 +24,49 @@ import 'package:flutter/foundation.dart';
 /// Firebase project a build is wired to (see `lib/firebase_options*.dart`).
 enum FirebaseEnv { dev, prod }
 
+/// How a build proves to App Check that it is this app.
+enum AppCheckAttestation {
+  /// No provider: the app asks for no token and sends none.
+  off,
+
+  /// The debug provider, with a token registered in the Firebase console.
+  debug,
+
+  /// Play Integrity, App Attest or (web) reCAPTCHA Enterprise.
+  store,
+}
+
+/// Which [AppCheckAttestation] a build uses.
+///
+/// A dev release build is usually installed by hand and signed with a debug
+/// key, so Play Integrity and App Attest can never vouch for it; asking them
+/// only fails. One that goes through a store testing track says so with
+/// [storeInstall]. A prod release never uses the debug provider, whatever it was built
+/// with: anyone holding a debug token can pass as the app.
+AppCheckAttestation resolveAppCheckAttestation({
+  required bool useEmulators,
+  required bool isWeb,
+  required bool debugMode,
+  required FirebaseEnv firebaseEnv,
+  required String debugToken,
+  required String recaptchaSiteKey,
+  bool storeInstall = false,
+}) {
+  if (useEmulators) return AppCheckAttestation.off;
+  if (isWeb) {
+    return recaptchaSiteKey.isEmpty
+        ? AppCheckAttestation.off
+        : AppCheckAttestation.store;
+  }
+  if (debugMode) return AppCheckAttestation.debug;
+  if (firebaseEnv == FirebaseEnv.prod || storeInstall) {
+    return AppCheckAttestation.store;
+  }
+  return debugToken.isEmpty
+      ? AppCheckAttestation.off
+      : AppCheckAttestation.debug;
+}
+
 /// The default share origins (founder): the prod custom domain and the
 /// dev Hosting site.
 const String kProdShareOrigin = 'https://dzeroth.com';
@@ -42,6 +85,7 @@ class AppConfig {
     required this.appleRedirectUri,
     required this.firebaseEnv,
     required this.shareOrigin,
+    this.appCheckStoreInstall = false,
   });
 
   /// Base URL of the Connect-RPC API (Cloud Run `api` service, or its local
@@ -56,8 +100,13 @@ class AppConfig {
   /// host:port of the Firebase Auth emulator (default `127.0.0.1:9099`).
   final String authEmulatorHost;
 
-  /// Optional App Check debug token for local/dev builds. Empty in prod.
+  /// Optional App Check debug token for dev builds (see
+  /// [resolveAppCheckAttestation]); ignored by a prod release.
   final String appCheckDebugToken;
+
+  /// This dev build is installed from a store testing track, so the store can
+  /// attest it.
+  final bool appCheckStoreInstall;
 
   /// reCAPTCHA Enterprise (Google Cloud Fraud Defense) site key for App Check
   /// on Flutter Web. Empty at Stage 0: web App Check is deferred,
@@ -127,6 +176,9 @@ class AppConfig {
       'AUTH_EMULATOR_HOST',
     );
     const appCheckDebugToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+    const appCheckStoreInstall = bool.fromEnvironment(
+      'APP_CHECK_STORE_INSTALL',
+    );
     const recaptchaSiteKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
     const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
     const appleServiceId = _appleServiceIdDefine;
@@ -154,6 +206,7 @@ class AppConfig {
       useEmulators: useEmulators,
       authEmulatorHost: authEmulatorHost,
       appCheckDebugToken: appCheckDebugToken,
+      appCheckStoreInstall: appCheckStoreInstall,
       recaptchaSiteKey: recaptchaSiteKey,
       googleWebClientId: googleWebClientId,
       appleServiceId: appleServiceId,

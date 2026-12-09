@@ -16,6 +16,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../shared/media/media_cache_key.dart';
+import '../../../shared/media/media_link.dart';
 import '../../../shared/widgets/post/feed_autoplay.dart';
 import '../../../shared/widgets/post/post_video.dart';
 import '../../../shared/widgets/post/video_dock.dart';
@@ -481,6 +482,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       return () => dock.take(postId, index) ?? fresh();
     }
     if (_warm?.clip == clip) return () => _takeWarm(clip) ?? fresh();
+    // The clip renews a link that has run out before it makes its player.
+    if (mediaLinkExpired(url, margin: kMediaLinkMargin)) return null;
     final preloaded = widget.preloadedController;
     if (preloaded != null &&
         postId == widget.view.post.postId &&
@@ -522,6 +525,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final media = view.post.media.elementAtOrNull(clip.index);
     if (media == null ||
         !_playable(view, clip.index) ||
+        mediaLinkExpired(media.url, margin: kMediaLinkMargin) ||
         // A sensitive clip stays covered until it is shown; the
         // mini-player's clip comes back from it.
         VideoLabel.warnings(media.videoLabels).isNotEmpty ||
@@ -607,6 +611,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         postId: view.post.postId,
         index: _currentIndex,
         url: media.url,
+        freshLink: postMediaLink(context, view.post.postId, _currentIndex),
+        createController: widget.createController,
       ),
     );
     // The window shows now, not after the viewer's closing transition.
@@ -652,6 +658,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                   child: PostVideo(
                     key: ValueKey(media.url),
                     url: media.url,
+                    freshLink: postMediaLink(context, view.post.postId, index),
+                    createController: widget.createController,
                     startOnOpen: true,
                     loop: true,
                     poster: poster,
@@ -694,6 +702,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
             child: PostVideo(
               key: ValueKey(media.url),
               url: media.url,
+              freshLink: postMediaLink(context, view.post.postId, index),
+              createController: widget.createController,
               startOnOpen: true,
               poster: poster,
               labels: media.videoLabels,

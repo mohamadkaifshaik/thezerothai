@@ -16,7 +16,9 @@ import '../../../../core/share/share_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/engagement/v1/engagement.pbenum.dart'
     show ShareChannel;
+import '../../../../shared/media/expiring_image.dart';
 import '../../../../shared/media/media_cache_key.dart';
+import '../../../../shared/media/media_link.dart';
 import '../../../../shared/widgets/post/autoplay_video_layer.dart';
 import '../../../../shared/widgets/post/feed_autoplay.dart';
 import '../../../../shared/widgets/post/post_share_menu.dart';
@@ -390,6 +392,17 @@ class _PreviewMediaState extends State<_PreviewMedia> {
   /// The preview is closing: nothing plays any more.
   bool _closing = false;
 
+  /// The player on screen reached playback.
+  bool _playedOnce = false;
+
+  late final ClipLink _link = ClipLink(
+    _url,
+    postMediaLink(context, _entry.tile.postId, _entry.tile.index),
+  );
+
+  /// A new link is on its way.
+  bool _linking = false;
+
   Animation<double>? _routeAnimation;
 
   ExploreFeedEntry get _entry => widget.entry;
@@ -437,11 +450,37 @@ class _PreviewMediaState extends State<_PreviewMedia> {
     super.dispose();
   }
 
+  /// The link ran out while the clip played: it starts again on a new one.
+  Future<void> _onPlayerChanged() async {
+    final player = _player;
+    if (player == null || _linking || _closing) return;
+    final value = player.value;
+    // A load that fails is [_load]'s to answer.
+    if (!value.hasError || !_playedOnce || !_link.mayRenew) return;
+    _linking = true;
+    final fetched = await _link.renew();
+    _linking = false;
+    if (!mounted || _closing || player != _player || !fetched) return;
+    player.removeListener(_onPlayerChanged);
+    _playedOnce = false;
+    setState(() => _player = null);
+    await player.dispose();
+    if (mounted) await _load(renewed: true);
+  }
+
   /// Loads the clip and plays it looped, in the preview's own sound.
-  Future<void> _load() async {
+  /// [renewed]: the link was just fetched.
+  Future<void> _load({bool renewed = false}) async {
     final autoplay = FeedAutoplayScope.maybeOf(context);
-    if (autoplay == null || _player != null || _closing) return;
-    final player = autoplay.controllerFor(_url);
+    if (autoplay == null || _player != null || _closing || _linking) return;
+    if (!renewed && _link.expired) {
+      _linking = true;
+      await _link.renew();
+      _linking = false;
+      if (!mounted || _closing) return;
+    }
+    final player = autoplay.controllerFor(_link.current);
+    player.addListener(_onPlayerChanged);
     setState(() => _player = player);
     try {
       await initializeVideoOnce(player).timeout(const Duration(seconds: 30));
@@ -451,8 +490,22 @@ class _PreviewMediaState extends State<_PreviewMedia> {
       await player.setVolume(_muted ? 0 : 1);
       if (!mounted || player != _player || _closing) return;
       await player.play();
+      _playedOnce = true;
     } catch (_) {
       if (!mounted || player != _player) return;
+      // The cached link may have run out.
+      if (!renewed && _link.mayRenew) {
+        _linking = true;
+        final fetched = await _link.renew();
+        _linking = false;
+        if (!mounted || player != _player) return;
+        if (fetched) {
+          setState(() => _player = null);
+          await player.dispose();
+          if (mounted) await _load(renewed: true);
+          return;
+        }
+      }
       setState(() {
         _failed = true;
         _player = null;
@@ -499,20 +552,31 @@ class _PreviewMediaState extends State<_PreviewMedia> {
         final px =
             (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
                 .ceil();
-        final Widget still = CachedNetworkImage(
-          imageUrl: media.thumbUrl,
-          cacheKey: stableMediaCacheKey(media.thumbUrl),
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          memCacheWidth: px > 0 ? px : null,
-          placeholder: (_, _) => ColoredBox(color: colors.surfaceContainerHigh),
-          errorWidget: (_, _, _) => ColoredBox(
-            color: colors.surfaceContainerHigh,
-            child: Icon(
-              Icons.broken_image_outlined,
-              color: colors.onSurfaceVariant,
-            ),
+        final Widget still = ExpiringImage(
+          url: media.thumbUrl,
+          freshLink: postThumbLink(
+            context,
+            _entry.tile.postId,
+            _entry.tile.index,
+          ),
+          builder: (url, renew) => CachedNetworkImage(
+            imageUrl: url,
+            cacheKey: stableMediaCacheKey(url),
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            memCacheWidth: px > 0 ? px : null,
+            placeholder: (_, _) =>
+                ColoredBox(color: colors.surfaceContainerHigh),
+            errorWidget: (_, _, _) => renew()
+                ? ColoredBox(color: colors.surfaceContainerHigh)
+                : ColoredBox(
+                    color: colors.surfaceContainerHigh,
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
           ),
         );
         return SizedBox(

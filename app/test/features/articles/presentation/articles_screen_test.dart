@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:dzeroth/shared/widgets/post/post_list_skeleton.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
@@ -140,6 +141,8 @@ class _Repository implements ArticlesRepository {
   ArticlePage? page;
   int saves = 0;
   int gets = 0;
+  // When set, list() waits for it.
+  Completer<void>? listGate;
   // When set, get() waits for it (a slow GetArticle).
   Completer<void>? getGate;
   String? publishKey;
@@ -169,7 +172,11 @@ class _Repository implements ArticlesRepository {
   Future<ArticlePage> list({
     required bool published,
     String pageToken = '',
-  }) async => page ?? ArticlePage([record]);
+  }) async {
+    await listGate?.future;
+    return page ?? ArticlePage([record]);
+  }
+
   @override
   Future<void> delete(ArticleRecord article) async {}
   @override
@@ -289,6 +296,32 @@ void main() {
       find.textContaining('Only the excerpt travels in a list'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('switching library tabs keeps each list on screen', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    await tester.pumpWidget(
+      RepositoryProvider<ArticlesRepository>.value(
+        value: repository,
+        child: const MaterialApp(home: ArticlesScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Published'));
+    await tester.pumpAndSettle();
+
+    // Back to Drafts while the server is slow: the list is already there.
+    repository.listGate = Completer<void>();
+    await tester.tap(find.text('Drafts'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('(Needs title)'), findsOneWidget);
+    expect(find.byType(PostListSkeleton), findsNothing);
+    repository.listGate!.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('wide library has a writing pane and collapses on phones', (
@@ -491,9 +524,7 @@ void main() {
             RepositoryProvider<GraphRepository>.value(value: _ReaderGraph()),
           ],
           child: MultiBlocProvider(
-            providers: [
-              BlocProvider<OnboardingBloc>.value(value: onboarding),
-            ],
+            providers: [BlocProvider<OnboardingBloc>.value(value: onboarding)],
             child: ShareLinksScope(
               links: links,
               child: RepaintBoundary(

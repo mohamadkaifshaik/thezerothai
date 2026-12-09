@@ -3,10 +3,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../media/media_cache_key.dart';
+import '../../media/media_link.dart';
 import '../../../features/posts/data/posts_repository.dart';
 import '../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
@@ -242,15 +244,14 @@ class PostMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final id = postId;
-    if (id != null &&
-        media.any(
-          (ref) => _needsFreshLink(ref.url) || _needsFreshLink(ref.thumbUrl),
-        )) {
+    // Wrapped whether or not a link has run out: adding the wrapper later
+    // would rebuild the media under it and restart a playing clip. It asks for
+    // the post only when an image fails on an expired link.
+    if (id != null) {
       return _RefreshPostMedia(
         key: ValueKey(id),
         initial: media,
-        load: () async =>
-            (await context.read<PostsRepository>().getPost(id)).post.media,
+        load: () async => loadPostMedia(context.read<PostsRepository>(), id),
         render: (refs, {VoidCallback? onExpiredError, VoidCallback? onRetry}) =>
             _buildMedia(
               context,
@@ -297,6 +298,9 @@ class PostMedia extends StatelessWidget {
             communityReferenceStyle: communityReferenceStyle,
             onExpiredError: onExpiredError,
             onRetry: onRetry,
+            freshLink: items[index].contentType == kVideoContentType
+                ? postMediaLink(context, postId, index)
+                : null,
           );
           final id = postId;
           final child =
@@ -395,23 +399,6 @@ class PostMedia extends StatelessWidget {
   }
 }
 
-// Offline feed rows can outlive a signed URL or predate private storage.
-bool _needsFreshLink(String raw) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || uri.host != 'storage.googleapis.com') return false;
-  final stamp = uri.queryParameters['X-Goog-Date'];
-  if (stamp == null) {
-    return uri.pathSegments.length == 3 &&
-        uri.pathSegments.first.endsWith('-media') &&
-        uri.pathSegments[1] == 'm';
-  }
-  final issued = DateTime.tryParse(stamp);
-  final seconds = int.tryParse(uri.queryParameters['X-Goog-Expires'] ?? '');
-  return issued != null &&
-      seconds != null &&
-      !DateTime.now().isBefore(issued.add(Duration(seconds: seconds)));
-}
-
 class _RefreshPostMedia extends StatefulWidget {
   const _RefreshPostMedia({
     super.key,
@@ -438,6 +425,16 @@ class _RefreshPostMediaState extends State<_RefreshPostMedia> {
   bool _loading = false;
   bool _scheduled = false;
   bool _failed = false;
+
+  @override
+  void didUpdateWidget(_RefreshPostMedia oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The feed brought links of its own: they replace what was fetched.
+    if (!listEquals(oldWidget.initial, widget.initial)) {
+      _refreshed = null;
+      _failed = false;
+    }
+  }
 
   void _scheduleRefresh() {
     if (_loading || _scheduled || _failed || _refreshed != null) return;
@@ -779,10 +776,12 @@ class _MediaTile extends StatelessWidget {
     this.communityReferenceStyle = false,
     this.onExpiredError,
     this.onRetry,
+    this.freshLink,
   });
 
   final common.MediaRef media;
   final bool useFullImage;
+  final FreshLink? freshLink;
 
   final VoidCallback? onOpen;
   final bool communityReferenceStyle;
@@ -795,8 +794,10 @@ class _MediaTile extends StatelessWidget {
       final colors = Theme.of(context).colorScheme;
       return _withAltChip(
         PostVideo(
-          key: ValueKey(media.url),
+          // The clip, not its signature: a new link keeps the player.
+          key: ValueKey(stableMediaCacheKey(media.url) ?? media.url),
           url: media.url,
+          freshLink: freshLink,
           onOpen: onOpen,
           communityReferenceStyle: communityReferenceStyle,
           labels: media.videoLabels,
@@ -1011,12 +1012,12 @@ Widget _cached(
       memCacheWidth: width > 0 ? width : null,
       placeholder: (_, _) => placeholder ?? blank,
       errorWidget: (_, _, _) {
-        if (onExpiredError != null && _needsFreshLink(url)) {
+        if (onExpiredError != null && mediaLinkExpired(url)) {
           onExpiredError();
           return placeholder ?? blank;
         }
         if (fallback != null) return fallback;
-        if (onRetry != null && _needsFreshLink(url)) {
+        if (onRetry != null && mediaLinkExpired(url)) {
           return ColoredBox(
             color: colors.surfaceContainerHigh,
             child: Center(

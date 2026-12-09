@@ -117,6 +117,27 @@ class TimelineRepository {
     _hold.clear();
   }
 
+  /// Drops everything kept of [feed]: its rows, its tokens and its refresh
+  /// throttle, so the next refresh starts from page one. For a feed whose
+  /// source changed under it (a List's members): a stored `since_token` would
+  /// only ever bring posts newer than what was seen before the change.
+  ///
+  /// It waits for work already running on the feed, so a refresh that started
+  /// before the change cannot write its old rows and marker back afterwards.
+  Future<void> forgetFeed(FeedKey feed) async {
+    // New callers must not share a call that is about to be stale.
+    _inflight.removeWhere((key, _) => key.startsWith('${feed.value}|'));
+    await _single(feed, 'forget', () async {
+      // Inside the queue: the running call stamps these when it ends.
+      _refreshedAt.remove(feed.value);
+      _attemptedAt.remove(feed.value);
+      await _store.removeFeed(feed);
+      return _store.read(feed);
+    });
+    _refreshedAt.remove(feed.value);
+    _attemptedAt.remove(feed.value);
+  }
+
   /// `public_ids` flipped: the ids in memory are of the other kind. Forgets the
   /// per-feed work, throttles and protected-author ids so the next load
   /// refetches, without ending the session (the account is still signed in;
@@ -193,6 +214,12 @@ class TimelineRepository {
   Future<TimelineSnapshot> _refresh(FeedKey feed, int session) async {
     final state = await _store.read(feed);
     if (state.sinceToken.isEmpty) return _coldOpen(feed, session);
+    // A List saved empty has nothing a marker could protect, and its members
+    // may have changed before the app learned of it (a marker saved while it
+    // was empty would hide a new member's older posts for good).
+    if (feed.listId != null && state.entries.isEmpty) {
+      return _coldOpen(feed, session, replace: true);
+    }
     final page = await _fetchUnlessRejected(
       feed,
       'since_token',

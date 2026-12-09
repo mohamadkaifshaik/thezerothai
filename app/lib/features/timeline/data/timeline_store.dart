@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../core/storage/app_database.dart';
+import '../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../domain/feed_key.dart';
 
@@ -325,6 +327,57 @@ class TimelineStore {
         if (repostCount != null) view.post.repostCount = Int64(repostCount);
         await (_db.update(_db.timelineItemEntries)..where(
               (t) => t.feedKey.equals(row.feedKey) & t.itemKey.equals(postId),
+            ))
+            .write(
+              TimelineItemEntriesCompanion(
+                payload: Value(Uint8List.fromList(view.writeToBuffer())),
+              ),
+            );
+      }
+    });
+  }
+
+  /// Writes the newly signed [media] of [postId] into every cached copy of it,
+  /// quotes and reposts that embed it included, so a restart does not start
+  /// from links that have run out. A since-refresh never re-sends old rows.
+  Future<void> patchMedia({
+    required String postId,
+    required List<MediaRef> media,
+    required int session,
+  }) {
+    return _tx(session, () async {
+      if (media.isEmpty) return;
+      final rows = await (_db.select(
+        _db.timelineItemEntries,
+      )..where((t) => t.payload.isNotNull())).get();
+      for (final row in rows) {
+        final payload = row.payload;
+        if (payload == null) continue;
+        final pb.PostView view;
+        try {
+          view = pb.PostView.fromBuffer(payload);
+        } catch (_) {
+          continue; // [read] drops it.
+        }
+        final List<MediaRef> target;
+        if (view.post.postId == postId) {
+          target = view.post.media;
+        } else if (view.post.hasEmbedded() &&
+            view.post.embedded.postId == postId) {
+          target = view.post.embedded.media;
+        } else {
+          continue;
+        }
+        // A withheld or edited copy keeps what it has.
+        if (target.length != media.length || listEquals(target, media)) {
+          continue;
+        }
+        target
+          ..clear()
+          ..addAll(media);
+        await (_db.update(_db.timelineItemEntries)..where(
+              (t) =>
+                  t.feedKey.equals(row.feedKey) & t.itemKey.equals(row.itemKey),
             ))
             .write(
               TimelineItemEntriesCompanion(

@@ -74,6 +74,7 @@ class ExploreFeedBody extends StatefulWidget {
 
 class _ExploreFeedBodyState extends State<ExploreFeedBody> {
   bool _loadMoreScheduled = false;
+  bool _jumpPending = false;
 
   @override
   void initState() {
@@ -88,6 +89,7 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
       oldWidget.retapSignal?.removeListener(_onRetap);
       widget.retapSignal?.addListener(_onRetap);
     }
+    if (!oldWidget.active && widget.active && _jumpPending) _jumpToTopSoon();
   }
 
   @override
@@ -131,8 +133,11 @@ class _ExploreFeedBodyState extends State<ExploreFeedBody> {
 
   /// The feed started again from page one (an expired token): its entries
   /// were replaced, so the grid and the header go back to the top, after this
-  /// frame and without animation.
+  /// frame and without animation. A hidden grid waits until it is shown: the
+  /// header belongs to the tab on screen.
   void _jumpToTopSoon() {
+    _jumpPending = !widget.active;
+    if (_jumpPending) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final outer = widget.outerController;

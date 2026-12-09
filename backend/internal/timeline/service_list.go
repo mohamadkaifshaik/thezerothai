@@ -2,9 +2,12 @@ package timeline
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -78,7 +81,9 @@ func (s *Server) listTimeline(ctx context.Context, uid string, req *timelinev1.G
 	}
 	limit := limits.ClampPageSize(req.GetPageSize())
 	f := listFeed(uid, listID)
-	tok, err := s.codec.parse(f, req.GetSinceToken(), req.GetPageToken())
+	// Malformed, tampered and foreign tokens cost no read. A since_token's member fingerprint is compared below, after the
+	// reads it needs.
+	tok, err := s.codec.parseRev(f, req.GetSinceToken(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +128,14 @@ func (s *Server) listTimeline(ctx context.Context, uid string, req *timelinev1.G
 	authors := listAuthors(uid, m.MemberIDs, snap)
 	logger.SetRequestField(ctx, fieldListFiltered, len(m.MemberIDs)-len(authors))
 
+	// A since_token only knows the authors the list had when it was issued: an author added since has older posts it
+	// never saw, and one removed or newly hidden leaves rows the client still holds. Retire it (the client reads the feed
+	// again from the first page); tokens from before the fingerprint existed carry none and are retired once.
+	rev := authorsRev(authors)
+	if tok.Since != nil && tok.SinceRev != rev {
+		return nil, apierr.Validation(fieldSince, "since_token is invalid or expired")
+	}
+
 	removed, err := s.removedIDs(ctx, tok, authors)
 	if err != nil {
 		return nil, err
@@ -149,7 +162,7 @@ func (s *Server) listTimeline(ctx context.Context, uid string, req *timelinev1.G
 	}
 
 	out.Posts, out.RemovedIds = s.toViews(ctx, uid, snap.Following, nil, items, af.embed), removed
-	it := s.tokens(f, md, tok, page, res.entries, start)
+	it := s.tokensRev(f, md, tok, page, res.entries, start, rev)
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
 	logger.SetRequestField(ctx, fieldClamped, it.clamped)
 	logger.SetRequestField(ctx, fieldChunks, res.chunks)
@@ -172,6 +185,17 @@ func listAuthorAllowed(uid string, snap graph.Snapshot, a string) bool {
 		return false
 	}
 	return allowedAuthor(snap, a)
+}
+
+// authorsRev fingerprints the authors a list read covers: a positive int63 (never 0, which marks a token with none),
+// the same for the same set in any order, since listAuthors sorts.
+func authorsRev(authors []string) int64 {
+	sum := sha256.Sum256([]byte(strings.Join(authors, ",")))
+	rev := int64(binary.BigEndian.Uint64(sum[:8]) &^ (1 << 63)) //nolint:gosec // the top bit is cleared, so it fits in int63
+	if rev == 0 {
+		rev = 1
+	}
+	return rev
 }
 
 // listAuthors is the members the caller may read, sorted for stable chunking. The caller is in it only when a member.

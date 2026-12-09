@@ -33,6 +33,28 @@ func TestRevToken_RoundTripAndLegacy(t *testing.T) {
 	}
 }
 
+// Callers that compare a token with server-stamped events (timelines and their removal log) need the time it was issued,
+// for a revision token and for the position-only one it falls back to.
+func TestRevToken_ReturnsTheIssueTime(t *testing.T) {
+	key := []byte("test-key")
+	issued := time.Date(2026, 10, 29, 10, 0, 0, 0, time.UTC)
+	now := issued.Add(5 * time.Minute)
+	c := Cursor{CreatedAt: issued.Add(-time.Hour), DocID: "abc123"}
+
+	for name, token := range map[string]string{
+		"revision": EncodeRevAt(key, bind, c, 7, issued),
+		"legacy":   EncodeAt(key, bind, c, issued),
+	} {
+		got, _, at, err := DecodeRevIssuedAtTTL(key, bind, token, now, time.Hour)
+		if err != nil || got.DocID != c.DocID || !at.Equal(issued) {
+			t.Errorf("%s: cursor %+v issued %v err %v, want issued %v", name, got, at, err, issued)
+		}
+	}
+	if _, _, at, err := DecodeRevIssuedAtTTL(key, bind, "", now, time.Hour); err != nil || !at.IsZero() {
+		t.Errorf("empty token: issued %v err %v", at, err)
+	}
+}
+
 func TestRevToken_DomainsAreSeparate(t *testing.T) {
 	key := []byte("test-key")
 	now := time.Date(2026, 10, 29, 10, 0, 0, 0, time.UTC)

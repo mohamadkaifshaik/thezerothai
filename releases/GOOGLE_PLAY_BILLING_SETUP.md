@@ -167,6 +167,8 @@ Use the Google Play app's **public** `goog_…` SDK key in the Android build, wi
 - `REVENUECAT_PUBLIC_API_KEY`: the Android public SDK key
 - `REVENUECAT_MONTHLY_PRODUCTS_JSON`: the client mapping above
 - Existing dev reCAPTCHA/Google client settings supplied by the build environment
+- `APP_CHECK_STORE_INSTALL=true` for a testing-track build, so Play Integrity
+  attests it (without it a dev build sends no App Check token)
 
 Preserve the existing signing/build process. Never put the server API key or the
 Google service-account JSON in Flutter defines. Web reads verified subscription

@@ -32,10 +32,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppPillButton(
-              label: 'Write',
-              onPressed: _busy ? null : _create,
-            ),
+            AppPillButton(label: 'Write', onPressed: _busy ? null : _create),
           ],
         ),
       ),
@@ -55,10 +52,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Articles',
-                    style: theme.textTheme.titleLarge,
-                  ),
+                  child: Text('Articles', style: theme.textTheme.titleLarge),
                 ),
                 IconButton(
                   tooltip: 'Create article',
@@ -80,10 +74,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                   ? Duration.zero
                   : null,
             );
-            final published = index == 1;
-            if (_publishedTab == published) return;
-            setState(() => _publishedTab = published);
-            unawaited(widget.articleId == null ? _load() : _loadSide());
+            _showTab(index == 1);
           },
           tabs: const [
             AppTab(label: 'Drafts'),
@@ -101,9 +92,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
         ),
       ],
     );
-    return widget.articleId == null
-        ? AppMainColumn(child: content)
-        : content;
+    return widget.articleId == null ? AppMainColumn(child: content) : content;
   }
 
   Widget _libraryTabPage({
@@ -111,36 +100,32 @@ extension _ArticlesLibrary on _ArticlesScreenState {
     required ThemeData theme,
     required ColorScheme colors,
   }) {
-    if (_publishedTab != published) {
+    final shown = _pages[published];
+    if (shown == null && (_publishedTab != published || _tabLoading)) {
       return const PostListSkeleton(rows: 4);
     }
-    if (_page == null || _page!.articles.isEmpty) {
+    if (shown == null || shown.articles.isEmpty) {
       return AppEmptyView(
         icon: Icons.article_outlined,
         title: published
             ? 'Your published Articles live here'
             : 'This is where you write',
-        subtitle: published
-            ? null
-            : 'Continue a draft or create a new Article',
+        subtitle: published ? null : 'Continue a draft or create a new Article',
         action: published
             ? null
-            : AppPillButton(
-                label: 'Write',
-                onPressed: _busy ? null : _create,
-              ),
+            : AppPillButton(label: 'Write', onPressed: _busy ? null : _create),
       );
     }
     return ListView.separated(
+      key: PageStorageKey('articles-library-$published'),
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.xl,
       ),
-      itemCount:
-          _page!.articles.length + (_page!.nextPageToken.isEmpty ? 0 : 1),
+      itemCount: shown.articles.length + (shown.nextPageToken.isEmpty ? 0 : 1),
       separatorBuilder: (_, _) =>
           Divider(height: 1, color: colors.outlineVariant),
       itemBuilder: (context, index) {
-        if (index == _page!.articles.length) {
+        if (index == shown.articles.length) {
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Center(
@@ -153,7 +138,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
             ),
           );
         }
-        final record = _page!.articles[index];
+        final record = shown.articles[index];
         final formattedDate = DateFormat.yMMMd().format(
           record.updatedAt.toLocal(),
         );
@@ -209,10 +194,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                 PopupMenuButton<String>(
                   onSelected: (_) => _delete(record),
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete'),
-                    ),
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
               ],
@@ -222,6 +204,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
       },
     );
   }
+
   Future<void> _more() async {
     if (_loadingMore || _page == null) return;
     final loadGeneration = _loadGeneration;

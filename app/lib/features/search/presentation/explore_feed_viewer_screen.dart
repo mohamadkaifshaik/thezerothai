@@ -12,6 +12,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../shared/media/media_link.dart';
 import '../../../shared/media/media_prefetch.dart';
 import '../../../shared/widgets/post/post_video.dart' show initializeVideoOnce;
 import '../../engagement/domain/engagement_feature_flag.dart';
@@ -288,11 +289,7 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       final entry = _entries[target];
       if (exploreEntryIsSensitive(entry)) continue;
       final isVideo = entry.tile.kind == ExploreMediaKind.video;
-      prefetchMediaRef(
-        context,
-        entry.tile.media,
-        includeFull: !isVideo,
-      );
+      prefetchMediaRef(context, entry.tile.media, includeFull: !isVideo);
     }
     // Pre-warm the next video entry (if within the next 2 pages) so swiping
     // into it starts immediately without buffering.
@@ -303,7 +300,11 @@ class _ExploreFeedViewerScreenState extends State<ExploreFeedViewerScreen> {
       if (candidate == null) break;
       if (candidate.tile.kind == ExploreMediaKind.video &&
           !exploreEntryIsSensitive(candidate) &&
-          candidate.tile.media.url.isNotEmpty) {
+          candidate.tile.media.url.isNotEmpty &&
+          !mediaLinkExpired(
+            candidate.tile.media.url,
+            margin: kMediaLinkMargin,
+          )) {
         nextVideo = candidate;
         break;
       }

@@ -13,6 +13,19 @@ import '../../../support/fake_video_controller.dart';
 const _url = 'https://media.example/clip.mp4';
 const _channel = MethodChannel('dzeroth/pip-test');
 
+/// A clip whose window is closed just as it starts to play.
+class _ClosingOnPlay extends FakeVideoController {
+  _ClosingOnPlay(super.url, this.onPlay);
+
+  final void Function() onPlay;
+
+  @override
+  Future<void> play() async {
+    onPlay();
+    await super.play();
+  }
+}
+
 /// The mini-player (X's dock): it owns a viewer's clip until it is closed
 /// or expanded, holds feed autoplay while it shows and, on Android, goes
 /// into picture-in-picture when the app is left.
@@ -72,6 +85,67 @@ void main() {
       expect(player.disposed, isFalse);
       expect(player.value.isLooping, isFalse);
     });
+
+    test(
+      'a link that runs out in the window plays on from a new one',
+      () async {
+        final dock = newDock();
+        addTearDown(dock.dispose);
+        final made = <FakeVideoController>[];
+        final player = await playing();
+        dock.dock(
+          DockedVideo(
+            player: player,
+            postId: 'p1',
+            index: 0,
+            url: _url,
+            freshLink: (_) async => 'https://media.example/new.mp4',
+            createController: (url) {
+              made.add(FakeVideoController(Uri.parse(url)));
+              return made.last;
+            },
+          ),
+        );
+        await player.seekTo(const Duration(seconds: 5));
+
+        player.value = VideoPlayerValue.erroneous('HTTP 400');
+        await pumpEventQueue();
+
+        expect(made.single.dataSource, 'https://media.example/new.mp4');
+        expect(dock.docked!.player, same(made.single));
+        expect(made.single.value.isPlaying, isTrue);
+        expect(made.single.value.isLooping, isTrue);
+        expect(made.single.value.position, const Duration(seconds: 5));
+        expect(player.disposed, isTrue);
+      },
+    );
+
+    test(
+      'closing while the new clip starts does not bring the window back',
+      () async {
+        final dock = newDock();
+        addTearDown(dock.dispose);
+        late FakeVideoController next;
+        final player = await playing();
+        dock.dock(
+          DockedVideo(
+            player: player,
+            postId: 'p1',
+            index: 0,
+            url: _url,
+            freshLink: (_) async => 'https://media.example/new.mp4',
+            createController: (url) =>
+                next = _ClosingOnPlay(Uri.parse(url), dock.close),
+          ),
+        );
+
+        player.value = VideoPlayerValue.erroneous('HTTP 400');
+        await pumpEventQueue();
+
+        expect(dock.docked, isNull);
+        expect(next.disposed, isTrue);
+      },
+    );
 
     test('Close stops the clip', () async {
       final dock = newDock();
