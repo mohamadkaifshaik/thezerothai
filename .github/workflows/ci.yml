@@ -25,7 +25,12 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      verbose_test_int:
+        description: "Run the make test-int shards with go test -v: per-test times for refreshing scripts/ci/timings/go-test-costs.tsv (scripts/ci/refresh-timings.sh go-costs). Long logs."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -649,6 +654,8 @@ jobs:
       - name: make test-int-shard
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          # Only a manual run with verbose_test_int turned on (inputs is empty on pull_request): scripts/ci/test-int-shard.sh adds -v.
+          TEST_INT_VERBOSE: ${{ inputs.verbose_test_int && '1' || '' }}
         run: make test-int-shard SHARD="$SHARD"
 
       - name: Upload this shard's coverage profile

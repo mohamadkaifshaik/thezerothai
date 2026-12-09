@@ -259,6 +259,19 @@ for mode in flutter-files go-run go-packages; do
 done
 done
 
+# --- test-int-shard.sh: TEST_INT_VERBOSE adds -v (a one-off run for refresh-timings.sh go-costs; CI runs without it) ---
+fakebin=$tmp/fakebin
+mkdir -p "$fakebin"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"$GO_ARGS_FILE"\n' >"$fakebin/go"
+chmod +x "$fakebin/go"
+go_args() { # <extra env assignment or ''>: the arguments test-int-shard.sh 0/6 gives `go`
+	rm -f "$tmp/go-args"
+	env GO_ARGS_FILE="$tmp/go-args" PATH="$fakebin:$PATH" $1 bash "$ci/test-int-shard.sh" 0/6 >/dev/null 2>"$tmp/err" && cat "$tmp/go-args"
+}
+if [ "$(go_args "" | sed -n '1,2p' | paste -sd' ' -)" = "test -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-no-verbose: want 'test -tags=integration' first"; failed=$((failed + 1)); fi
+if [ "$(go_args "TEST_INT_VERBOSE=1" | sed -n '1,3p' | paste -sd' ' -)" = "test -v -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-verbose: want 'test -v -tags=integration' first"; sed 's/^/    /' "$tmp/err"; failed=$((failed + 1)); fi
+if [ "$(go_args "TEST_INT_VERBOSE=" | sed -n '1,2p' | paste -sd' ' -)" = "test -tags=integration" ]; then pass=$((pass + 1)); else echo "FAIL test-int-verbose-empty: an empty TEST_INT_VERBOSE must not add -v"; failed=$((failed + 1)); fi
+
 # --- changed-groups.sh: which ci.yml job groups a change needs (fail open) ---
 ALL='go_checks=true go_unit=true int=true flutter=true promotion=true crypto=true crypto_web=true android=true e2ee_smoke=true'
 groups_of() { printf '%s\n' "$@" | bash "$ci/changed-groups.sh" | paste -sd' ' -; }
