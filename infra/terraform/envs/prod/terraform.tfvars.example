@@ -36,10 +36,8 @@ android_key_uid = "00000000-0000-0000-0000-000000000000" # Android key (auto cre
 ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created by Firebase)
 
 # Scheduled posts: how often the publish-scheduled sweep runs (unix-cron, 5 fields, UTC). The default is
-# every 5 minutes and is what you want; leave this commented out. Prod only (dev has no Scheduler job). Credit mode lets
-# you run it every minute ("* * * * *") during the credit window, until 2026-12-22, then it goes back to every 5
-# minutes (add that to the SUNSET step below: this gitignored file is not covered by the until-date check). Every minute
-# costs +1,152 Firestore reads a day, so check the read cost first.
+# every 5 minutes and is what you want; leave this commented out. Prod only (dev has no Scheduler job). The credit
+# window that allowed every minute ("* * * * *") ended 2026-12-22. Every minute costs +1,152 Firestore reads a day.
 # publish_scheduled_schedule = "*/5 * * * *"
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -49,15 +47,13 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 # reviewed `terraform plan -out=tfplan`.
 #
 # What each line does, in plain words:
-#   min_instance_count       keep ONE Cloud Run instance always warm so nobody waits for a cold start (about INR 936 a
-#                            month, paid by the credit; computed at 512Mi, the memory share roughly doubles at 1Gi). Service-level, never revision-level.
-#   enable_request_flood_alert, firestore_reads_alert_per_day   the flood detector and the raised reads alert.
+#   enable_request_flood_alert   the request-flood detector (request_flood_per_hour = 50000 by default).
 #
-# SUNSET: on 2026-12-22 set min_instance_count = 0, firestore_reads_alert_per_day = 40000, and (only if you set it to
-# every minute above) publish_scheduled_schedule = "*/5 * * * *" (or delete these lines), plan, review, apply.
-# On 2026-12-24 the services are paused. CI fails from 2026-12-23 while any until: marker in
-# infra/terraform is older than today.
+# ENDED 2026-12-22: min_instance_count (one always-warm Cloud Run instance) and the raised
+# firestore_reads_alert_per_day (250000). Both variables were removed; delete them from your terraform.tfvars
+# (Terraform only warns about them) along with any every-minute publish_scheduled_schedule, then plan, review, apply.
+# SUNSET: on 2026-12-26 set enable_request_flood_alert = false (or delete the line), plan, review, apply.
+# On 2026-12-24 the services are paused.
+# CI fails from 2026-12-27 while any until: marker in infra/terraform is older than today.
 #
-# min_instance_count            = 1          # cost-approved: ADR-0022 until:2026-12-22
-# enable_request_flood_alert    = true       # until 2026-12-26 (request_flood_per_hour = 50000 by default)
-# firestore_reads_alert_per_day = 250000     # until 2026-12-22 (then 40000)
+# enable_request_flood_alert    = true       # until 2026-12-26
