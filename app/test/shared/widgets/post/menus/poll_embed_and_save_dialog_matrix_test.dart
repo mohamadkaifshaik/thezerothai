@@ -1,4 +1,4 @@
-import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
 import 'package:dzeroth/shared/widgets/post/menus/poll_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';

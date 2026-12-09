@@ -13,10 +13,10 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/features/posts/presentation/post_photo_screen.dart';
-import 'package:dzeroth/features/posts/presentation/post_video_viewer.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/photo_bottom_panel.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/photo_thumb_strip.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/post_photo_screen.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/post_video_viewer.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/photo_bottom_panel.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/photo_thumb_strip.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_action_bar.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/presentation/bloc/explore_feed_cubit.dart';

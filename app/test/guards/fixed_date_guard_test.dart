@@ -53,10 +53,10 @@ const Map<String, String> _allowlist = {
   'features/posts/domain/posts_feature_gate_test.dart':
       'the gate gets an injected now; the fixed date is only advanced by '
       'Duration adds and compared with itself',
-  'features/posts/presentation/bloc/composer_cubit_test.dart':
+  'features/posts/presentation/composer/composer_cubit_test.dart':
       'the cubit gets clock: () => fixed; nothing else in the test reads the '
       'real clock',
-  'features/posts/presentation/bloc/composer_quote_cubit_test.dart':
+  'features/posts/presentation/composer/composer_quote_cubit_test.dart':
       'the cubit gets clock: () => fixed; nothing else in the test reads the '
       'real clock',
   'features/profile/presentation/bloc/profile_edit_cubits_test.dart':

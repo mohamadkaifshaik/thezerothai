@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../features/auth/presentation/widgets/verify_email_view.dart';
-import '../../../../features/posts/presentation/bloc/pending_posts_cubit.dart';
-import '../../../../features/posts/presentation/bloc/post_sender.dart';
+import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
+import '../../../../features/posts/presentation/composer/post_sender.dart';
 import 'pending_post_status_row.dart';
 
 /// The status rows of the posts being sent, shown above a screen's feed:

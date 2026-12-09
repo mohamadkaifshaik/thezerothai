@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../features/media/domain/processed_image.dart'
     show kVideoContentType;
-import '../../../../features/posts/presentation/bloc/thread_cubit.dart';
+import '../../../../features/posts/presentation/thread/thread_cubit.dart';
 import '../../../../features/timeline/presentation/bloc/timeline_cubit.dart';
 
 /// Carry the visible conversation or timeline into the video viewer.

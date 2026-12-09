@@ -26,8 +26,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
-import 'package:dzeroth/features/posts/presentation/post_detail_screen.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/thread/post_detail_screen.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;

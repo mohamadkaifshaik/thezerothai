@@ -44,9 +44,9 @@ import '../../media/domain/image_processor.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/posts_feature_flag.dart';
-import '../../posts/presentation/bloc/reply_sender.dart';
-import '../../posts/presentation/bloc/thread_cubit.dart';
-import '../../posts/presentation/thread_screen.dart'
+import '../../posts/presentation/composer/reply_sender.dart';
+import '../../posts/presentation/thread/thread_cubit.dart';
+import '../../posts/presentation/thread/thread_screen.dart'
     show PostRepliesSliver, threadShowsPost;
 import '../../posts/domain/reply_audience.dart';
 import '../../posts/presentation/post_subscription_policy.dart';

@@ -14,8 +14,8 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/poll_rules.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/composer_extras_buttons.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/composer_poll_builder.dart';
+import 'package:dzeroth/features/posts/presentation/composer/composer_extras_buttons.dart';
+import 'package:dzeroth/features/posts/presentation/composer/composer_poll_builder.dart';
 import 'package:dzeroth/features/timeline/presentation/widgets/feed_post_row.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:dzeroth/features/posts/presentation/bloc/pending_posts_cubit.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
 import 'package:dzeroth/shared/widgets/post/pending/pending_posts_section.dart';

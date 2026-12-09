@@ -3,11 +3,11 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
 import 'package:dzeroth/features/account/presentation/widgets/password_prompt_dialog.dart';
-import 'package:dzeroth/features/posts/presentation/bloc/composer_cubit.dart'
+import 'package:dzeroth/features/posts/presentation/composer/composer_cubit.dart'
     show SendConflict;
-import 'package:dzeroth/features/posts/presentation/widgets/cancel_scheduled_dialog.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/draft_dialogs.dart';
-import 'package:dzeroth/features/posts/presentation/widgets/send_conflict_dialog.dart';
+import 'package:dzeroth/features/posts/presentation/scheduled/cancel_scheduled_dialog.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/draft_dialogs.dart';
+import 'package:dzeroth/features/posts/presentation/composer/send_conflict_dialog.dart';
 import 'package:dzeroth/features/profile/presentation/widgets/block_confirmation_dialog.dart';
 import 'package:dzeroth/shared/widgets/user/cancel_follow_request_dialog.dart';
 import 'package:dzeroth/shared/widgets/primitives/overlays/app_dialog.dart';

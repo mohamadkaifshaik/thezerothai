@@ -20,7 +20,7 @@ import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_state.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../posts/domain/posts_feature_flag.dart';
-import '../../posts/presentation/bloc/pending_posts_cubit.dart';
+import '../../posts/presentation/drafts/pending_posts_cubit.dart';
 import '../../timeline/data/timeline_repository.dart';
 import '../../timeline/domain/feed_key.dart';
 import '../../timeline/presentation/bloc/timeline_cubit.dart';
