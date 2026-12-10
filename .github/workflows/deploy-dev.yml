@@ -318,3 +318,15 @@ jobs:
         # Deploy from the repo root: app/firebase.json (flutterfire metadata only) would otherwise shadow the root
         # firebase.json that defines hosting (public: app/build/web) and the /api/** rewrite.
         run: firebase deploy --only hosting --project "${PROJECT}" --non-interactive
+
+      # The private media-screen service runs the same image with the `media-screen` argument and builds GIF and video
+      # contact sheets for the API (used when MEDIA_SCREEN_MODE=remote). It follows the verified API so the two match.
+      # Skipped with a notice until Terraform creates the service. Last, so a failure here never holds back rules or Hosting.
+      - name: Deploy media-screen (same image, after promotion)
+        if: success() && steps.mode.outputs.dry_run == 'false'
+        timeout-minutes: 10
+        env:
+          PROJECT: ${{ vars.DEV_PROJECT_ID }}
+          REGION: ${{ vars.DEV_REGION }}
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: bash scripts/promotion/deploy-media-screen.sh

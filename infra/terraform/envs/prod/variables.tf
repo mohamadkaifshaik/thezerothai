@@ -2151,3 +2151,14 @@ variable "feature_creator_insights_percent" {
     error_message = "feature_creator_insights_percent must be an integer 0-100."
   }
 }
+
+variable "media_screen_mode" {
+  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API (default) | remote = the private media-screen Cloud Run service. Switch to remote only after a media-screen revision is deployed."
+  type        = string
+  default     = "local"
+
+  validation {
+    condition     = contains(["local", "remote"], var.media_screen_mode)
+    error_message = "media_screen_mode must be one of: local, remote (backend/pkg/platform/config/modes.go)."
+  }
+}

@@ -387,5 +387,6 @@ PROD_API_BASE_URL=$origin expect "mobile origin matches service" 0 "$p/checks/ch
 PROD_API_BASE_URL='' expect "mobile origin missing" 1 "$p/checks/check-mobile-origin.sh" "$origin"
 PROD_API_BASE_URL=https://other.run.app expect "mobile origin differs" 1 "$p/checks/check-mobile-origin.sh" "$origin"
 expect "billing candidate configuration" 0 "$here/billing-config-test.sh"
+expect "media-screen deploy" 0 "$here/media-screen-deploy-test.sh"
 echo "promotion fixture tests: $pass passed, $failed failed"
 [ "$failed" -eq 0 ]
