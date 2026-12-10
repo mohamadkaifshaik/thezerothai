@@ -276,7 +276,11 @@ class MainShell extends StatelessWidget {
 
   /// The selected tab, or null on screens that belong to no tab (Settings in
   /// the new shell, where it is not a destination).
-  _Tab? _selectedTab({required bool settingsTab}) {
+  _Tab? _selectedTab({
+    required bool settingsTab,
+    String? ownHandle,
+    String? ownUserId,
+  }) {
     if (location.startsWith(AppRouter.explorePath)) return _Tab.explore;
     if (location.startsWith('/notifications')) return _Tab.notifications;
     // The inbox and its Requests folder (the shell's children). A conversation
@@ -300,7 +304,11 @@ class MainShell extends StatelessWidget {
       return _Tab.more;
     }
     if (location.startsWith('/profile') || location.startsWith('/u/')) {
-      return _Tab.profile;
+      // Profile is *your* profile: someone else's page belongs to no tab
+      // (it used to light Profile up, as if it were yours).
+      return _isOwnProfileLocation(location, ownHandle, ownUserId)
+          ? _Tab.profile
+          : null;
     }
     if (location.startsWith('/settings')) {
       return settingsTab ? _Tab.settings : null;
@@ -445,7 +453,11 @@ class MainShell extends StatelessWidget {
           ? (anchor) => AppMoreMenu.show(anchor, entries: shellEntries)
           : null,
     );
-    final selected = _selectedTab(settingsTab: !newShell);
+    final selected = _selectedTab(
+      settingsTab: !newShell,
+      ownHandle: ownHandle,
+      ownUserId: ownProfile?.userId,
+    );
     final selectedIndex = selected == null
         ? null
         : tabs.indexWhere((t) => t.tab == selected);
@@ -872,6 +884,30 @@ bool _showsUpcomingPlans(String location) {
   return switch (segments) {
     ['explore'] || ['post', _] || ['plans', 'mine'] => true,
     _ => false,
+  };
+}
+
+/// Whether [location] is under the viewer's own profile (`/profile/{own
+/// handle}...` or `/u/{own id}...`). Unknown own handle and id: true, so the
+/// tab still lights while the profile loads.
+bool _isOwnProfileLocation(
+  String location,
+  String? ownHandle,
+  String? ownUserId,
+) {
+  final segments = [
+    for (final s in Uri.parse(location).pathSegments)
+      if (s.isNotEmpty) s,
+  ];
+  if (segments.length < 2) return true;
+  final hasHandle = ownHandle != null && ownHandle.isNotEmpty;
+  final hasId = ownUserId != null && ownUserId.isNotEmpty;
+  if (!hasHandle && !hasId) return true;
+  final key = Uri.decodeComponent(segments[1]);
+  return switch (segments.first) {
+    'profile' => hasHandle && key.toLowerCase() == ownHandle.toLowerCase(),
+    'u' => hasId && key == ownUserId,
+    _ => true,
   };
 }
 

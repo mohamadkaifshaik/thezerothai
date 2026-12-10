@@ -1556,10 +1556,10 @@ void main() {
       });
     }
 
-    testWidgets('selection: Profile and /u/ select the Profile rail item; '
-        'no phone bar cell is selected', (tester) async {
+    testWidgets('selection: your own Profile and /u/ select the Profile '
+        'rail item; no phone bar cell is selected', (tester) async {
       const flags = {'search', 'notifications'};
-      for (final path in ['/profile/alice', '/u/bob']) {
+      for (final path in ['/profile/alice', '/profile/ALICE', '/u/u-alice']) {
         await pump(tester, width: 834, location: path, flags: flags);
         expect(
           railSelectedIndex(tester),
@@ -1569,6 +1569,16 @@ void main() {
 
         await pump(tester, location: path, flags: flags);
         expect(find.byType(AppBottomBar), findsNothing, reason: path);
+      }
+    });
+
+    testWidgets("selection: someone else's profile selects no rail item", (
+      tester,
+    ) async {
+      const flags = {'search', 'notifications'};
+      for (final path in ['/profile/bob', '/u/u-bob']) {
+        await pump(tester, width: 834, location: path, flags: flags);
+        expect(railSelectedIndex(tester), isNull, reason: path);
       }
     });
 

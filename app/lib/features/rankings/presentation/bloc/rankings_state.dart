@@ -15,6 +15,7 @@ class RankingsState {
     this.selectedCreatorId,
     this.errorMessage,
     this.submittingRegion = false,
+    this.featureOff = false,
   });
 
   final RankingsStatus status;
@@ -25,6 +26,10 @@ class RankingsState {
   final String? selectedCreatorId;
   final String? errorMessage;
   final bool submittingRegion;
+
+  /// The server has rankings switched off for this account: a calm "not
+  /// available yet" state, with no Retry (retrying cannot help).
+  final bool featureOff;
 
   LeaderboardEntry? get selectedEntry {
     final entries = data?.entries;
@@ -47,6 +52,7 @@ class RankingsState {
     String? errorMessage,
     bool clearError = false,
     bool? submittingRegion,
+    bool? featureOff,
   }) => RankingsState(
     status: status ?? this.status,
     scope: scope ?? this.scope,
@@ -56,5 +62,6 @@ class RankingsState {
     selectedCreatorId: selectedCreatorId ?? this.selectedCreatorId,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     submittingRegion: submittingRegion ?? this.submittingRegion,
+    featureOff: featureOff ?? (clearError ? false : this.featureOff),
   );
 }

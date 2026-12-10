@@ -379,6 +379,11 @@ class AppRouter {
   // between. Only ever a value [deepLinkTarget] returned.
   String? _pendingTarget;
 
+  /// The auth page (`/sign-in` or `/sign-up`) a cold open asked for while the
+  /// session was still unknown; cleared once any auth page or a session is
+  /// reached.
+  String? _pendingAuthRoute;
+
   // True once a signed-in visitor has settled on a page: from then on a link
   // is never stashed again, so signing out and in (maybe as someone else)
   // goes Home instead of replaying the old location.
@@ -498,13 +503,22 @@ class AppRouter {
     if (loc == accountDeletedPath) return null;
 
     if (authState.status == AuthStatus.unknown) {
+      // A cold open of `/sign-in` or `/sign-up` waits on the splash like any
+      // other link; remember which auth page it was so a signed-out visitor
+      // lands there instead of on Welcome.
+      if (isAuthRoute && loc != welcomePath) _pendingAuthRoute = loc;
       return loc == '/' ? null : '/';
     }
     if (authState.status == AuthStatus.unauthenticated) {
-      return isAuthRoute ? null : welcomePath;
+      if (isAuthRoute) {
+        _pendingAuthRoute = null;
+        return null;
+      }
+      return _pendingAuthRoute ?? welcomePath;
     }
 
     // Signed in (authenticated or needsEmailVerification).
+    _pendingAuthRoute = null;
     if (isAuthRoute || loc == '/') {
       return _landingPath;
     }

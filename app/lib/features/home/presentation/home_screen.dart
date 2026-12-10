@@ -1,11 +1,16 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/ui_shell_feature_flag.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../core/widgets/states/telemetry_consent_card.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../communities/data/communities_repository.dart';
 import '../../engagement/presentation/bloc/engagement_cubit.dart';
@@ -215,6 +220,8 @@ class _FollowingFeed extends StatelessWidget {
           emptySubtitle:
               'Follow people to see their posts here, or write your own '
               'with the New post button.',
+          // The two ways out, as buttons (the text alone was a dead end).
+          emptyAction: const HomeEmptyActions(),
         ),
       ),
     );
@@ -249,6 +256,34 @@ class _HomePlaceholder extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Home's empty-feed actions: find people to follow, or write a post.
+class HomeEmptyActions extends StatelessWidget {
+  const HomeEmptyActions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final canPost = isFeatureEnabled(context, kFeaturePosts);
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        AppPillButton(
+          label: 'Find people',
+          compact: true,
+          onPressed: () => context.go(AppRouter.explorePath),
+        ),
+        if (canPost)
+          AppPillButton(
+            label: 'Write a post',
+            compact: true,
+            variant: AppButtonVariant.outline,
+            onPressed: () => unawaited(context.push(AppRouter.composePath)),
+          ),
+      ],
     );
   }
 }

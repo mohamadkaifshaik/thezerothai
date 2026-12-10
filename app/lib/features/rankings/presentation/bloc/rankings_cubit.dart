@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../shared/format/error_message_mapper.dart';
 import '../../data/rankings_repository.dart';
 import '../../domain/ranking_models.dart';
 import 'rankings_state.dart';
@@ -65,10 +66,21 @@ class RankingsCubit extends Cubit<RankingsState> {
           clearError: true,
         ),
       );
+    } on FeatureDisabledException {
+      if (reqEpoch != _epoch || isClosed) return;
+      emit(state.copyWith(status: RankingsStatus.failed, featureOff: true));
     } on AppException catch (e) {
       if (reqEpoch != _epoch || isClosed) return;
+      // Never the server's own text (lower case, technical): the app's copy.
       emit(
-        state.copyWith(status: RankingsStatus.failed, errorMessage: e.message),
+        state.copyWith(
+          status: RankingsStatus.failed,
+          featureOff: false,
+          errorMessage: commonActionErrorMessage(
+            e,
+            fallback: 'Unable to load rankings right now.',
+          ),
+        ),
       );
     } catch (e) {
       if (reqEpoch != _epoch || isClosed) return;

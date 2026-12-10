@@ -467,6 +467,37 @@ void main() {
     });
   });
 
+  group('cold-opened auth pages', () {
+    testWidgets('/sign-in and /sign-up survive the splash when signed out', (
+      tester,
+    ) async {
+      for (final page in [AppRouter.signInPath, AppRouter.signUpPath]) {
+        setStates(unknown, idle);
+        expect(await resolve(tester, page), '/', reason: page);
+        setStates(signedOut, idle);
+        expect(await resolve(tester, '/'), page, reason: page);
+        expect(await resolve(tester, page), page, reason: page);
+        // Remembered once: a later signed-out bounce goes to Welcome.
+        expect(
+          await resolve(tester, AppRouter.settingsPath),
+          AppRouter.welcomePath,
+          reason: page,
+        );
+      }
+    });
+
+    testWidgets('a restored session ignores the remembered auth page', (
+      tester,
+    ) async {
+      setStates(unknown, idle);
+      await resolve(tester, AppRouter.signInPath);
+      setStates(signedIn, ready);
+      expect(await resolve(tester, '/'), AppRouter.homePath);
+      setStates(signedOut, idle);
+      expect(await resolve(tester, '/'), AppRouter.welcomePath);
+    });
+  });
+
   group('what is not kept', () {
     testWidgets('an unlisted route goes Home after the hops', (tester) async {
       for (final route in <String>[
