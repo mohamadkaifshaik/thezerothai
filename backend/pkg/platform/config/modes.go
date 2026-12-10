@@ -1,6 +1,11 @@
 package config
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+)
 
 // DegradedMode gates writes/media at the platform level (the "degraded-mode switch" rule).
 type DegradedMode string
@@ -147,4 +152,46 @@ func ParseProfileMediaRetire(v string) (ProfileMediaRetire, error) {
 		return "", fmt.Errorf("config: invalid PROFILE_MEDIA_RETIRE %q (want off|all)", v)
 	}
 	return m, nil
+}
+
+// MediaScreenMode is MEDIA_SCREEN_MODE: where FinalizeUpload builds GIF and video contact sheets.
+type MediaScreenMode string
+
+const (
+	// MediaScreenLocal (default): in the API process, behind its own screening slots.
+	MediaScreenLocal MediaScreenMode = "local"
+	// MediaScreenRemote: on the private media-screen Cloud Run service at MEDIA_SCREEN_URL, so the decoders never share
+	// the API's CPU. The API still runs Vision and decides.
+	MediaScreenRemote MediaScreenMode = "remote"
+)
+
+// ParseMediaScreenMode parses MEDIA_SCREEN_MODE: "" is local, anything outside local|remote is an error (startup fails).
+func ParseMediaScreenMode(v string) (MediaScreenMode, error) {
+	switch m := MediaScreenMode(strings.ToLower(v)); m {
+	case "":
+		return MediaScreenLocal, nil
+	case MediaScreenLocal, MediaScreenRemote:
+		return m, nil
+	default:
+		return "", fmt.Errorf("config: invalid MEDIA_SCREEN_MODE %q (want local|remote)", v)
+	}
+}
+
+// ParseMediaScreenURL checks MEDIA_SCREEN_URL for mode: required in remote mode, an https origin with no path, query or
+// credentials (plain http only in env local, for the emulator smoke test). Ignored in local mode.
+func ParseMediaScreenURL(mode MediaScreenMode, env, raw string) (string, error) {
+	if mode != MediaScreenRemote {
+		return "", nil
+	}
+	if raw == "" {
+		return "", errors.New("config: MEDIA_SCREEN_URL is required when MEDIA_SCREEN_MODE=remote")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("config: invalid MEDIA_SCREEN_URL (want an origin such as https://media-screen-xyz.a.run.app)")
+	}
+	if u.Scheme != "https" && (u.Scheme != "http" || env != "local") {
+		return "", fmt.Errorf("config: MEDIA_SCREEN_URL must be https outside env local")
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
