@@ -248,7 +248,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('phone filters compose with conversation name search', (
+    testWidgets('filters compose with conversation name search', (
       tester,
     ) async {
       stub(
@@ -271,9 +271,8 @@ void main() {
       expect(find.text('first'), findsNothing);
 
       await tester.enterText(search, '');
-      await tester.tap(find.text('Groups'));
-      await tester.pumpAndSettle();
-      expect(find.text('No group conversations'), findsOneWidget);
+      // No Groups filter without the `groups` flag.
+      expect(find.text('Groups'), findsNothing);
       await tester.tap(find.text('All'));
       await tester.pumpAndSettle();
       expect(find.text('second'), findsOneWidget);

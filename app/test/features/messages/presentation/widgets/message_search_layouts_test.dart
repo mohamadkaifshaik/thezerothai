@@ -68,11 +68,11 @@ Future<void> _type(WidgetTester tester, String query) async {
 void main() {
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final searchAction = find.byTooltip(kMessageSearchHint);
+    // The inbox's search field offers message search once it has a query,
+    // at every width.
     Future<void> revealSearch(WidgetTester tester) async {
-      if (name == 'phone') {
-        await tester.enterText(find.byType(TextField), 'Peer');
-        await tester.pumpAndSettle();
-      }
+      await tester.enterText(find.byType(TextField).first, 'Peer');
+      await tester.pumpAndSettle();
     }
 
     group('$name (${size.width.toInt()} dp)', () {

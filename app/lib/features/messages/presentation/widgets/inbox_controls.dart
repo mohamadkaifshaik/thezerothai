@@ -15,17 +15,24 @@ enum InboxFilter {
   final String label;
 }
 
-class PhoneInboxControls extends StatelessWidget {
-  const PhoneInboxControls({
+/// The inbox's search field (people and groups by name; with a query, a
+/// button searches message text) and its All / Unread / Groups filter, the
+/// same at every width.
+class InboxControls extends StatelessWidget {
+  const InboxControls({
     super.key,
     required this.controller,
     required this.filter,
     required this.onQueryChanged,
     required this.onFilterChanged,
     this.onSearchMessages,
+    this.groups = true,
   });
 
   final TextEditingController controller;
+
+  /// Offers the Groups filter (flag `groups`).
+  final bool groups;
   final InboxFilter filter;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<InboxFilter> onFilterChanged;
@@ -97,36 +104,39 @@ class PhoneInboxControls extends StatelessWidget {
             runSpacing: 4,
             children: [
               for (final option in InboxFilter.values)
-                Semantics(
-                  selected: option == filter,
-                  child: TextButton(
-                    onPressed: () => onFilterChanged(option),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      visualDensity: VisualDensity.standard,
-                      foregroundColor: option == filter
-                          ? (light ? AppPalette.white : colors.onPrimary)
-                          : ink,
-                      backgroundColor: option == filter
-                          ? (light ? AppPalette.navy : colors.primary)
-                          : surface,
-                      side: BorderSide(
-                        width: 1.5,
-                        color: option == filter
+                if (groups || option != InboxFilter.groups)
+                  Semantics(
+                    selected: option == filter,
+                    child: TextButton(
+                      onPressed: () => onFilterChanged(option),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        visualDensity: VisualDensity.standard,
+                        foregroundColor: option == filter
+                            ? (light ? AppPalette.white : colors.onPrimary)
+                            : ink,
+                        backgroundColor: option == filter
                             ? (light ? AppPalette.navy : colors.primary)
-                            : (light ? AppPalette.mutedOnDark : colors.outline),
+                            : surface,
+                        side: BorderSide(
+                          width: 1.5,
+                          color: option == filter
+                              ? (light ? AppPalette.navy : colors.primary)
+                              : (light
+                                    ? AppPalette.mutedOnDark
+                                    : colors.outline),
+                        ),
+                        shape: const StadiumBorder(),
+                        textStyle: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      shape: const StadiumBorder(),
-                      textStyle: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      child: Text(option.label),
                     ),
-                    child: Text(option.label),
                   ),
-                ),
             ],
           ),
         ],

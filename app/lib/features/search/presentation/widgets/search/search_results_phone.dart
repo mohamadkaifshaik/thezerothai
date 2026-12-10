@@ -64,17 +64,6 @@ class SearchResultsPhoneFilters extends StatelessWidget {
                   : kSearchFromAnyoneLabel,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          PopupMenuButton<void>(
-            tooltip: 'Filter posts by area',
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                enabled: false,
-                child: Text('Area filtering is unavailable'),
-              ),
-            ],
-            child: const _FilterChipLabel('In your area'),
-          ),
         ],
       ),
     );
