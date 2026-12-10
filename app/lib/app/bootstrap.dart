@@ -111,6 +111,7 @@ import '../firebase_options.dart' as dev_firebase;
 import '../firebase_options_prod.dart' as prod_firebase;
 import 'app_config.dart';
 import 'auth_emulator.dart';
+import 'emulator_session.dart';
 import 'app_widget.dart';
 import 'e2ee_wiring.dart';
 import 'restored_session.dart';
@@ -123,6 +124,9 @@ import 'session_wiring.dart';
 /// build's dart-defines are invalid. The Firebase project is chosen by
 /// `--dart-define=FIREBASE_ENV=dev|prod` (default dev).
 final _log = Logger('bootstrap');
+
+/// The Firebase project (and, on web, the app name) of emulator builds.
+const _emulatorProjectId = 'demo-dzeroth-local';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -148,9 +152,14 @@ Future<void> bootstrap() async {
   }
 
   // Firebase first: the auth SDK restores the signed-in uid, and the local
-  // cache is claimed for that uid before anything is built on it.
+  // cache is claimed for that uid before anything is built on it. With the
+  // emulators on web, a saved sign-in would be checked against production
+  // before the Auth emulator is set up: forget it first.
+  if (config.useEmulators) {
+    await forgetSavedEmulatorSession(_emulatorProjectId);
+  }
   final firebaseApp = await Firebase.initializeApp(
-    demoProjectId: config.useEmulators ? 'demo-dzeroth-local' : null,
+    demoProjectId: config.useEmulators ? _emulatorProjectId : null,
     options: config.useEmulators
         ? null
         : switch (config.firebaseEnv) {

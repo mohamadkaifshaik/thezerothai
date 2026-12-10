@@ -201,6 +201,13 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     (emoji, CJK and other scripts). Self-hosting them (`fontFallbackBaseUrl`) means hosting the whole Noto set; not
     done. The privacy policy's gstatic wording stays accurate, and the CSP keeps `fonts.gstatic.com`.
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
+  - [x] Cause of the emulator sign-out found: on web, Firebase checks a saved sign-in while it starts, before
+    `useAuthEmulator` runs, so the check went to the real Identity Toolkit with the emulator's fake key (400) and
+    the session was cleared. FlutterFire then dropped the emulator switch without an error, so the "refuse
+    production" guard in `auth_emulator.dart` was bypassed. Emulator web builds now forget the saved sign-in before
+    Firebase starts (`app/emulator_session*.dart`), except on FlutterFire's own debug `localhost` reload path. Dev
+    builds use no emulator, so the start-up check goes to the real project as it should.
+  - [ ] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in.
 - [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
@@ -233,4 +240,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | #1229 |
 | 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
 | 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
-| 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | this PR |
+| 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
+| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | this PR |
