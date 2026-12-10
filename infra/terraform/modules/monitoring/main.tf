@@ -352,8 +352,9 @@ resource "google_monitoring_alert_policy" "auth_admin_mutations" { # cost-approv
 // ones our limiters answer with 429, and requests are not capped by max-instances: a 1,000 req/s flood is about
 // INR 3,283/day. This metric lags by minutes. Default 50,000 requests/hour is about
 // 14 req/s, 10x the 3k-DAU average. Alerting is not charged before 2027-09-01 (pricing page, 2026-10-23).
-// Off by default (var.enable_request_flood_alert) so Stage 0 plans do not change.
-resource "google_monitoring_alert_policy" "request_flood" { # cost-approved: ADR-0022 until:2026-12-26
+// Off by default (var.enable_request_flood_alert) so Stage 0 plans do not change. Turning it on again needs a new
+// cost decision.
+resource "google_monitoring_alert_policy" "request_flood" { # ADR-0022 credit mode ended 2026-12-26; prod no longer sets it
   count        = var.enable_request_flood_alert ? 1 : 0
   project      = var.project_id
   display_name = "api requests > ${var.request_flood_per_hour}/hour, flood or abuse (${var.env})"

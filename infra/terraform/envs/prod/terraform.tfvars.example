@@ -41,19 +41,8 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 # publish_scheduled_schedule = "*/5 * * * *"
 
 # ---------------------------------------------------------------------------------------------------------------------
-# CREDIT MODE (time-boxed, prod only). Leave all of this commented out for Stage 0. The committed defaults are
-# the Stage 0 values. Uncomment ONLY after the founder has done the credit checklist
-# (Billing > Credits: remaining amount, covered services, payment method) and has
-# reviewed `terraform plan -out=tfplan`.
-#
-# What each line does, in plain words:
-#   enable_request_flood_alert   the request-flood detector (request_flood_per_hour = 50000 by default).
-#
-# ENDED 2026-12-22: min_instance_count (one always-warm Cloud Run instance) and the raised
-# firestore_reads_alert_per_day (250000). Both variables were removed; delete them from your terraform.tfvars
-# (Terraform only warns about them) along with any every-minute publish_scheduled_schedule, then plan, review, apply.
-# SUNSET: on 2026-12-26 set enable_request_flood_alert = false (or delete the line), plan, review, apply.
+# CREDIT MODE (ADR-0022) has ended: the always-warm instance and the raised Firestore-reads alert on 2026-12-22, the
+# request-flood alert on 2026-12-26. Their variables were removed, so delete min_instance_count,
+# firestore_reads_alert_per_day, enable_request_flood_alert and request_flood_per_hour from your terraform.tfvars
+# (Terraform only warns about them), along with any every-minute publish_scheduled_schedule, then plan, review, apply.
 # On 2026-12-24 the services are paused.
-# CI fails from 2026-12-27 while any until: marker in infra/terraform is older than today.
-#
-# enable_request_flood_alert    = true       # until 2026-12-26

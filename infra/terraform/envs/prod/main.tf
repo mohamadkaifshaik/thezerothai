@@ -624,11 +624,6 @@ module "monitoring" {
   # E2EE: alert on the epoch order fallback before any prod E2EE_DM change (5a ledger).
   enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)
 
-  # Credit-mode flood detector. Off by default (Stage 0). The raised Firestore-reads threshold ended 2026-12-22, so
-  # the module's 40k default applies again.
-  enable_request_flood_alert = var.enable_request_flood_alert # ADR-0022 until:2026-12-26
-  request_flood_per_hour     = var.request_flood_per_hour     # ADR-0022 until:2026-12-26
-
   depends_on = [module.cloud_run_api]
 }
 
