@@ -41,7 +41,7 @@ func subjectFor(t Type) string {
 // fails here until someone decides how its id goes on the wire.
 func TestWireNotificationID_EveryTypeOfTheRealBuilder(t *testing.T) {
 	t.Parallel()
-	if len(allTypes) != 15 {
+	if len(allTypes) != 17 {
 		t.Fatalf("allTypes has %d types: review WireNotificationID for the new one", len(allTypes))
 	}
 	for _, ty := range allTypes {

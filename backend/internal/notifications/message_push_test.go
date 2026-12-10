@@ -196,6 +196,7 @@ func TestSilentMessageNudgePayloads(t *testing.T) {
 	}{
 		{TypeMessageSync, "sync:" + convA},
 		{TypeMessageRead, "read:" + convA},
+		{TypeGroupSync, "gsync:" + convA},
 	} {
 		t.Run(string(tc.ty), func(t *testing.T) {
 			m := buildMessage("tok", Push{Type: tc.ty, ConversationID: convA})
@@ -218,6 +219,26 @@ func TestSilentMessageNudgePayloads(t *testing.T) {
 				t.Errorf("webpush = %+v", m.Webpush)
 			}
 		})
+	}
+}
+
+// A group push is visible on every platform (Android included: the one-to-one background decryptor does not handle
+// groups), generic, collapsed per group, and never asks the iOS extension to decrypt.
+func TestGroupMessagePushPayload(t *testing.T) {
+	for _, platform := range []Platform{PlatformAndroid, PlatformIOS, PlatformWeb} {
+		m := buildMessage("tok", Push{Type: TypeGroupMessage, ConversationID: convA, Platform: platform})
+		if m.Notification == nil || m.Notification.Title != "New message" || m.Notification.Body != "You have a new group message" {
+			t.Fatalf("%s notification = %+v", platform, m.Notification)
+		}
+		if len(m.Data) != 2 || m.Data["type"] != "group_message" || m.Data["conversationId"] != convA {
+			t.Errorf("%s data = %v", platform, m.Data)
+		}
+		if m.Android.CollapseKey != "group:"+convA || m.Android.Notification.ChannelID != "messages" {
+			t.Errorf("%s android = %+v", platform, m.Android)
+		}
+		if m.APNS.Payload.Aps.MutableContent {
+			t.Errorf("%s: a group push must not ask the iOS extension to decrypt", platform)
+		}
 	}
 }
 

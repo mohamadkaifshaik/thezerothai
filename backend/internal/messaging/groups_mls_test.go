@@ -99,6 +99,14 @@ func TestEncryptedGroup_SendNeedsCiphertextAtThePair(t *testing.T) {
 	if got := r.groups.groups[gid]; got.Unread[alice] != 1 || got.Last.Snippet != "" {
 		t.Errorf("group = %+v, want alice unread 1 and no snippet", got)
 	}
+	if n := len(r.events.got); n == 0 || !r.events.got[n-1].Group || r.events.got[n-1].ConversationID != gid {
+		t.Errorf("push events = %+v, want a group push for %s", r.events.got, gid)
+	}
+	for _, e := range r.events.synced {
+		if !e.Group {
+			t.Errorf("sync event %+v is not marked as a group", e)
+		}
+	}
 	// Edits travel inside the encryption; unsend deletes the ciphertext.
 	_, err = r.svc.EditGroupMessage(verifiedCtx(), bob, &messagingv1.EditGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, MessageId: resp.GetMessage().GetId(), Text: "x"})
 	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)

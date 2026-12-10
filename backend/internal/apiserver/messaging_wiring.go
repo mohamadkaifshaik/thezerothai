@@ -48,11 +48,19 @@ func (n messageNotifier) emitAndBroadcast(
 }
 
 func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEvent) {
-	n.emitAndBroadcast(ctx, notifications.TypeMessage, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
+	typ := notifications.TypeMessage
+	if e.Group {
+		typ = notifications.TypeGroupMessage
+	}
+	n.emitAndBroadcast(ctx, typ, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
 }
 
 func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {
-	n.emitAndBroadcast(ctx, notifications.TypeMessageSync, realtime.EventSync, e.ActorUID, e.RecipientUIDs, e.ConversationID, e.At)
+	typ := notifications.TypeMessageSync
+	if e.Group {
+		typ = notifications.TypeGroupSync
+	}
+	n.emitAndBroadcast(ctx, typ, realtime.EventSync, e.ActorUID, e.RecipientUIDs, e.ConversationID, e.At)
 }
 
 func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.MessageEvent) {

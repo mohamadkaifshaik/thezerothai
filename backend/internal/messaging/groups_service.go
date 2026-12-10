@@ -691,7 +691,7 @@ func (s *service) groupPush(ctx context.Context, uid, gid string, g GroupDoc, at
 	}
 	for _, m := range g.Members {
 		if m != uid {
-			s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: m, ConversationID: gid, At: at})
+			s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: m, ConversationID: gid, At: at, Group: true})
 		}
 	}
 }
@@ -702,7 +702,7 @@ func (s *service) groupSynced(ctx context.Context, uid, gid string, g GroupDoc, 
 		return
 	}
 	recipients := append([]string{uid}, slices.DeleteFunc(slices.Clone(g.Members), func(m string) bool { return m == uid })...)
-	s.d.Events.ConversationSynced(ctx, SyncEvent{ActorUID: uid, RecipientUIDs: recipients, ConversationID: gid, At: at})
+	s.d.Events.ConversationSynced(ctx, SyncEvent{ActorUID: uid, RecipientUIDs: recipients, ConversationID: gid, At: at, Group: true})
 }
 
 // groupChangeMLS validates the MLS part of a membership change against the group as pre-read: required for an

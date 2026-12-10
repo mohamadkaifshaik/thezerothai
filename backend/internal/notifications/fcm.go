@@ -40,6 +40,8 @@ func pushText(t Type) (title, body string) {
 		return "Follow request accepted", "Your follow request was accepted"
 	case TypeMessage:
 		return "New message", "You have a new message" // generic by design: no sender, no text
+	case TypeGroupMessage:
+		return "New message", "You have a new group message" // generic: no group name, sender or text
 	case TypeBeaconRequest:
 		return "New join request", "Someone asked to join your plan"
 	case TypeBeaconAccepted:
@@ -142,6 +144,10 @@ func buildMessage(token string, p Push) *messaging.Message {
 			collapse = "sync:" + p.ConversationID
 		case TypeMessageRead:
 			collapse = "read:" + p.ConversationID
+		case TypeGroupMessage:
+			collapse = "group:" + p.ConversationID
+		case TypeGroupSync:
+			collapse = "gsync:" + p.ConversationID
 		}
 	} else if p.Type.directSocial() {
 		switch {
@@ -211,11 +217,12 @@ func buildMessage(token string, p Push) *messaging.Message {
 	var apnsPayload *messaging.APNSPayload
 	var webpush *messaging.WebpushConfig
 	switch {
-	case p.Type == TypeMessage:
+	case p.Type == TypeMessage || p.Type == TypeGroupMessage:
 		androidPriority, channelID, apnsPriority = "high", "messages", "10"
 		apnsPayload = &messaging.APNSPayload{
 			Aps: &messaging.Aps{
-				MutableContent: true,
+				// The iOS extension decrypts one-to-one pushes only; a group push shows its generic text.
+				MutableContent: p.Type == TypeMessage,
 				ThreadID:       p.ConversationID,
 			},
 		}

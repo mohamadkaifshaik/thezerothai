@@ -170,6 +170,8 @@ type MessageEvent struct {
 	RecipientUID   string
 	ConversationID string
 	At             time.Time
+	// Group: ConversationID is a group chat's id (the push type differs, so the app routes it to the group).
+	Group bool
 }
 
 // SyncEvent describes an MLS commit or welcome for the silent push seam. RecipientUIDs holds the peer (and the actor
@@ -179,6 +181,8 @@ type SyncEvent struct {
 	RecipientUIDs  []string
 	ConversationID string
 	At             time.Time
+	// Group: as MessageEvent.Group.
+	Group bool
 }
 
 // Events is messaging's outbound seam (the "Events" rule): called after the commit of a send whose recipient side is
