@@ -1,0 +1,134 @@
+# Production roadmap
+
+Living plan for taking Dzeroth to production grade on phone, tablet and desktop/web. Each task is ticked off here, with
+its pull request, as it lands.
+
+- **Status:** Phase 1 (audit) done 2026-12-10. Phases 2 to 6 wait for the owner to approve this plan.
+- **Audited at:** `main` @ `8844f67`.
+- **Method:** I read the code. I also ran the real app (Flutter web profile build + Go API + Firebase emulators, every
+  feature flag on, two seeded accounts) and took screenshots of 18 screens at 390, 820, 1024 and 1440 px. Then I
+  checked keyboard and history behaviour with Playwright. Screenshots are in the project files under
+  `reviews/roadmap-shots/`.
+
+---
+
+## 1. Architecture map
+
+| Layer | Where | Notes |
+|---|---|---|
+| Backend API | `backend/` (Go, Connect-RPC, Cloud Run) | Composition root `backend/cmd/api` + `pkg/apiserver/*_wiring.go`. Firestore, Pub/Sub, Storage. 71 feature flags (`flags.LoadSpec`). |
+| Contracts | `proto/` → `backend/gen`, `app/lib/gen` | `make proto`. |
+| Crypto | `crypto/` (Rust MLS), `app/rust`, `app/web/mls_worker.js` | E2EE DMs and groups. |
+| Infra | `infra/terraform`, `.github/workflows`, `scripts/promotion` | dev/prod, flag ceilings in `scripts/promotion/flag-ceiling.json`. |
+| App entry | `app/lib/main.dart` → `app/bootstrap.dart` → `app/app_widget.dart` | Hand-wired DI: repositories → `MultiRepositoryProvider` → global blocs. |
+| Routing | `app/lib/core/router/` (go_router, 54 shell routes + 77 root routes) | `MainShell` (947 lines) picks the rail/bar, master panes and side column per location. Path URL strategy on web. |
+| Responsive system | `core/widgets/layout/responsive_scaffold.dart`, `responsive_layout.dart`, `core/widgets/shell/*` | `ShellBand`: phone < 600, medium 600-839 (rail + 1 pane), expanded 840-1199 (rail + list/detail), desktop ≥ 1200 (extended rail + 600 px column + 350 px side column). `ShellGeometry` centres dialogs on the content. |
+| State | `flutter_bloc` cubits per screen, global blocs in `app_widget.dart` | Repositories in `features/*/data`, `guardApiCall` + feature gates. |
+| Local cache | drift (`core/storage/app_database.dart`, schema 17), in-memory fallback on web | `SessionEpoch` drops stale writes. |
+| Tests | 974 test files in `app/test`, integration tests for crypto/vault, Go unit + emulator integration suites | CI: `make ci`, `make test-int`, promotion scripts. |
+
+**Overall:** the codebase is mature. `flutter analyze` reports zero issues. There are no `TODO`/`FIXME` markers, no
+stray `print` calls, and every runtime dependency is used. A real responsive shell already exists. The work below is
+mostly about **one shell instead of two**, **pages that bypass the shell**, **one freeze bug**, **parity drift between
+phone and wide layouts**, and **placeholder features**.
+
+---
+
+## 2. Dead code and stray files
+
+| # | Item | Evidence | Action |
+|---|---|---|---|
+| D1 | **Legacy app shell.** `ui_shell` (default off in every environment) switches between the legacy four-item navigation and the new shell. `MainShell` branches on `newShell` 32 times, and 14 more sites branch on `ShellLayout.legacy`/`redesignedRail`. The legacy path has no Messages, Explore, Bookmarks, Lists, Communities or Plans in the navigation. | `main_shell.dart:391-460`, `responsive_scaffold.dart`, `app_bottom_bar.dart` (`AppBottomBar` vs `AppFloatingBottomBar`) | Make the new shell the only shell and delete the legacy branches, the docked bar and the legacy rail style. Retire the flag server-side last. **Needs your decision (Q1).** |
+| D2 | **`ui_tablet` flag is dead on the client.** `kFeatureUiTablet` is declared but never read: the tablet shell turns on with `ui_shell` alone. Doc comments in ~10 files still say "both flags". | `core/feature_flags/ui_shell_feature_flag.dart:16`, `tablet_layout.dart` | Remove the constant and fix the comments. Remove `FEATURE_UI_TABLET` from config, Terraform and the flag ceiling. |
+| D3 | Doc comments cite a "tablet plan section N" and "W0 plan D3". Neither document is in the repo. | `shell_geometry.dart`, `messages_list_detail.dart`, `plans_list_detail.dart`, … | Point them at this roadmap or reword them. |
+| D4 | Unreferenced assets `app/assets/branding/gemini-svg-favicon.svg` and `gemini-svg-transparent.svg`. | No references anywhere | Delete. |
+| D5 | Unused dev dependency `json_serializable` (no `@JsonSerializable` anywhere). | `app/pubspec.yaml` | Remove. |
+| D6 | `debugPrint` in release paths (`bootstrap.dart:226,915,935`, `interceptors.dart:126`). | — | Route through `logging`/telemetry. |
+
+## 3. Incomplete features and bugs
+
+| # | Pri | Item | Evidence |
+|---|---|---|---|
+| B1 | **P0** | **App freezes when you leave Plans at 840-1199 px.** At 1024 px, opening `/plans` and then any other destination (Explore, Rankings, by rail click or URL) hangs the main thread for good. Desktop and 820 px are fine. | Reproduced 4 of 4 times. CPU samples all sit in an endless build loop inside a `LayoutBuilder` layout callback, mounting new elements; the hottest frame is `_ShellFabState.didChangeDependencies → GoRouterState.of`. Likely an interaction between the band-B `PlansListPane`/`PlansMasterScope` swap in `MainShell` and the shell navigator's page. |
+| B2 | P1 | **Group chats bypass the shell.** `/messages/groups/*` are root routes. On tablet and desktop they cover the whole window with no rail, and the group name field stretches to 1,400 px. They are not in the Messages list/detail either. | `group_routes.dart`, screenshots `desktop-…-groups`, `tablet-1024` |
+| B3 | P1 | **Two message composers.** Group threads have their own `TextField` composer (`group_thread_screen.dart:245`) instead of `MessageComposer`. So no Enter-to-send/Shift+Enter, no emoji or GIF parity, and different validation. | — |
+| B4 | P1 | Placeholder features are visible to users when `shells` is on: **Calls** and **Advertise** ("Coming soon" pages), **Creator Studio** earnings ("coming soon"). Tapping a **hashtag** shows a "Hashtags are coming soon" snackbar. | `calls_screen.dart`, `advertise_screen.dart`, `post_card_actions.dart:156`, `creator_studio_screen.dart:29-34` |
+| B5 | P2 | Reloading the page on web came back signed out in my emulator run. This may be the known emulator-only auth stream issue. Check it on dev before treating it as a bug. | Playwright run |
+| B6 | P2 | Flutter web downloads Roboto from `fonts.gstatic.com` at runtime (fallback glyphs). This is an extra third-party request, a privacy and CSP concern, and fails offline. | Network log |
+| B7 | P2 | Known flaky Go test `TestHotCounters_LikeRepostShareThenRollup` at 5-minute window boundaries. | Project notes |
+
+## 4. Tablet and desktop/web gaps
+
+What already works well: an X-style desktop with an extended rail, a 600 px feed column and a side column. Compose
+opens as a centred dialog and Esc closes it. Browser back and forward work across destinations. Messages, Settings
+and Plans have a list/detail view at 840-1199 px. Settings has a two-pane view on desktop. Tab order and
+screen-reader labels are good.
+
+| # | Pri | Gap | Where |
+|---|---|---|---|
+| W1 | P1 | **Desktop Messages is not a split view.** At ≥ 1200 px the inbox is one column, with a "Select a conversation" card in the side column. Opening a chat replaces the inbox. Tablet band B already has true list/detail, so desktop is *worse* than tablet. | `main_shell.dart` (`messagesBandB` only), `thread_route_page.dart` |
+| W2 | P1 | **Pages with no rail on wide screens:** Drafts/Scheduled (`/drafts`), the group pages (B2), the article editor and `/compose` when deep-linked (full page, not the dialog). | Screenshots |
+| W3 | P1 | **Parity drift between phone and wide:** Messages has search plus All/Unread/Groups filter chips on phones but only icons on wide screens. Plans has a "Public" scope toggle on phones only. Post detail shows Replies/Reposts/Likes counts on phones but not on wide screens. | `phone_inbox_controls.dart`, `*_phone.dart` (19 phone-only widget files) |
+| W4 | P1 | **Weak right rail.** On every desktop page the side column repeats the account card (already in the rail's bottom chip) plus Settings and Privacy links. Trends and suggestions draw nothing when empty, so most pages have no real context. | `ShellSideColumnView`, `AppSideColumn` |
+| W5 | P2 | Navigation labels: "History" uses a bookmark icon and opens a page titled "Bookmarks" with a back arrow, even though it is a top-level destination. | `bookmarks_screen.dart`, `_destinationsFor` |
+| W6 | P2 | Rail differences between tablet bands: band A shows the logo and labels only the first five items. Band B has no logo. Unlabelled icons rely on tooltips. | `app_nav_rail.dart` |
+| W7 | P2 | Wide panes that fill the width: Explore's empty and grid states and the Messages empty state mix left-aligned text with centred buttons at 820 px. | Screenshots |
+| W8 | P2 | Keyboard: no app-wide shortcuts (for example `n` for a new post, `/` for search, `j`/`k` through the feed, `Esc` in side sheets everywhere). `CallbackShortcuts` is used in only 10 files. Hover affordances are custom in only 4 files. | grep |
+| W9 | P2 | The Home header bell duplicates the Notifications rail item on desktop and tablet. | `home_screen.dart` |
+
+## 5. Phase 5 polish already in place (verify, don't rebuild)
+
+Optimistic engagement and bookmarks with rollback (`engagement_cubit`, `bookmarks_cubit`), feed autoplay on visibility
+(`feed_autoplay.dart`), prefetch-on-scroll pagination (`scroll_prefetch_listener.dart`), skeletons
+(`post_list_skeleton.dart`), `cached_network_image`, and submit shortcuts in the composers. Phase 5 is an audit pass on
+these plus follows and replies, not new infrastructure.
+
+---
+
+## 6. Prioritized fix order
+
+Each item is one focused PR. Each PR runs `flutter analyze`, the affected `flutter test` batches, `make ci` and, where
+the backend is touched, `make test-int`. Each item is checked in the running web app at 390, 820, 1024 and 1440 px.
+
+### P0: blockers
+- [ ] **P0-1** Fix the band-B Plans freeze (B1), with a widget test that pumps the shell at 1024 px and navigates
+  Plans → Explore.
+
+### P1: structure and parity
+- [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3), after Q1.
+- [ ] **P1-2** Hygiene sweep: D4, D5, D6.
+- [ ] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
+  `MessageComposer` (B3).
+- [ ] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
+- [ ] **P1-5** Rail on Drafts/Scheduled and the article editor. Deep-linked `/compose` opens the dialog over Home on
+  wide screens (W2).
+- [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
+  widgets into shared responsive widgets where they differ only in layout (W3).
+- [ ] **P1-7** Placeholders (B4), per Q2.
+- [ ] **P1-8** Side column: drop the duplicate account card and give each page useful context (trends, who to follow,
+  plan or profile details), with an honest empty state (W4).
+
+### P2: polish and hardening
+- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7).
+- [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
+- [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
+- [ ] **P2-4** Check the web reload sign-in on dev (B5).
+- [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
+  validation.
+- [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
+  screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+
+## 7. Decisions needed from the owner
+
+- **Q1. Retire the legacy shell?** Recommended: yes. The new shell becomes the only layout at every width, and
+  `FEATURE_UI_SHELL`/`FEATURE_UI_TABLET` are removed after the app ships. Cost: anyone still on `ui_shell=off` sees
+  the new navigation on their next app update.
+- **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** Recommended: hide the entries until
+  the features exist (keep the code behind `shells`), and make hashtags open a search for the tag instead of a
+  snackbar.
+
+## 8. Change log
+
+| Date | Change | PR |
+|---|---|---|
+| 2026-12-10 | Phase 1 audit and this roadmap | this PR |
