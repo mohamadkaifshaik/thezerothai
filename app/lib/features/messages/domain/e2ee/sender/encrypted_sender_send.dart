@@ -30,6 +30,7 @@ extension _Send on EncryptedSender {
       _reportIfBug(e, s, 'send.confirmStored');
     }
     if (!stored) return _stop(id, SendBlock.unavailable);
+    final hints = _hintsOf(row.content);
     var tries = _unknown.contains(row.localId) ? 1 : 2;
     _sentFor.putIfAbsent(id, () => {}).add(row.localId);
     while (true) {
@@ -48,6 +49,8 @@ extension _Send on EncryptedSender {
               ciphertext: row.ciphertext,
               pair: MlsPair(row.generation, row.epoch),
               reportCommitment: row.reportCommitment,
+              controlMessage: hints.control,
+              ttlSeconds: hints.ttlSeconds,
             )
             .whenComplete(count);
       } on StaleEpochException {
@@ -109,7 +112,12 @@ extension _Send on EncryptedSender {
             !await v.hasMessage(id, messageId);
         await v.transaction((tx) async {
           if (keep) {
-            await tx.putMessage(
+            // A control row (edit, delete, timer) applies here as it does
+            // on the peer's devices; a text row is stored as it is.
+            await putMessageApplyingControls(
+              v,
+              tx,
+              id,
               StoredMessage(
                 conversationId: id,
                 messageId: messageId,
@@ -254,5 +262,21 @@ extension _Send on EncryptedSender {
     _forget(row.localId);
     _onChanged(id);
     return capped ? _stop(id, SendBlock.notSynced) : _Next.again;
+  }
+}
+
+/// The server hints of a row's plain content: whether it is a control
+/// message, and its disappearing timer. Content that does not decode (it
+/// was written by this device, so never in practice) sends no hint.
+({bool control, int ttlSeconds}) _hintsOf(Uint8List content) {
+  try {
+    final c = pb.MessageContent.fromBuffer(content);
+    final control = isControlEnvelope(c);
+    return (
+      control: control,
+      ttlSeconds: control ? 0 : c.ttlSeconds.toInt(),
+    );
+  } on Object {
+    return (control: false, ttlSeconds: 0);
   }
 }

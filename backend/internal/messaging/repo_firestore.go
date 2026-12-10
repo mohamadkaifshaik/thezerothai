@@ -390,6 +390,8 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 	b := store.NewFirestoreTxBatch(tx)
 	// Only an encrypted message carries the encrypted fields: on a plaintext message they stay zero and omitempty leaves them out.
 	msg := newMsgDoc(p, now)
+	// A plaintext message sent under the conversation's disappearing timer carries its expiry (message controls).
+	applyDisappear(&msg, conv)
 	b.Create(r.msgRef(p.ConvID, p.MsgID), msg)
 
 	switch {
@@ -461,12 +463,12 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 	// not touched; createdAt is set when this send created the conversation.
 	own := map[string]any{
 		"peerId": p.PeerUID, "peer": p.Peer.fields(), "lastMessageAt": now, "changedAt": now, "silent": p.CallerSilent,
-		"last": LastDoc{MessageID: p.MsgID, FromSelf: true, Snippet: snippet, State: msgVisible, SharedPost: p.SharedPostID != "", Encrypted: encrypted}.fields(),
+		"last": LastDoc{MessageID: p.MsgID, FromSelf: true, Snippet: snippet, State: msgVisible, SharedPost: p.SharedPostID != "", Encrypted: encrypted, ExpiresAt: expiresAtPtr(msg.ExpiresAt)}.fields(),
 	}
 	// The recipient's entry: dmRequests while the request is unaccepted, else dmInbox.
 	other := map[string]any{
 		"peerId": p.UID, "peer": p.Caller.fields(), "lastMessageAt": now, "changedAt": now, "silent": res.Silent,
-		"last": LastDoc{MessageID: p.MsgID, FromSelf: false, Snippet: snippet, State: msgVisible, SharedPost: p.SharedPostID != "", Encrypted: encrypted}.fields(),
+		"last": LastDoc{MessageID: p.MsgID, FromSelf: false, Snippet: snippet, State: msgVisible, SharedPost: p.SharedPostID != "", Encrypted: encrypted, ExpiresAt: expiresAtPtr(msg.ExpiresAt)}.fields(),
 	}
 	if !res.Silent {
 		other["unreadCount"] = firestore.Increment(1)

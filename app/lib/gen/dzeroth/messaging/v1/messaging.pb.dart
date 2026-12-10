@@ -43,6 +43,7 @@ class Conversation extends $pb.GeneratedMessage {
     ConversationEncryption? encryption,
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
+    $fixnum.Int64? messageTtlSeconds,
   }) {
     final result = Conversation._();
     if (id != null) result.id = id;
@@ -59,6 +60,7 @@ class Conversation extends $pb.GeneratedMessage {
     if (encryption != null) result.encryption = encryption;
     if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
     if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (messageTtlSeconds != null) result.messageTtlSeconds = messageTtlSeconds;
     return result;
   }
 
@@ -101,6 +103,7 @@ class Conversation extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         14, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aInt64(15, _omitFieldNames ? '' : 'messageTtlSeconds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -287,6 +290,18 @@ class Conversation extends $pb.GeneratedMessage {
   $core.bool hasMlsEpoch() => $_has(13);
   @$pb.TagNumber(14)
   void clearMlsEpoch() => $_clearField(14);
+
+  /// The disappearing-messages timer of a plaintext conversation in seconds (SetMessageTimer), 0 when off. Set where
+  /// encryption is set (a SendMessage response, a ListMessages first or older page); always 0 for an encrypted
+  /// conversation, whose timer lives inside the encryption.
+  @$pb.TagNumber(15)
+  $fixnum.Int64 get messageTtlSeconds => $_getI64(14);
+  @$pb.TagNumber(15)
+  set messageTtlSeconds($fixnum.Int64 value) => $_setInt64(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasMessageTtlSeconds() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearMessageTtlSeconds() => $_clearField(15);
 }
 
 /// The last message of a conversation as shown in the list.
@@ -435,6 +450,9 @@ class Message extends $pb.GeneratedMessage {
     $core.List<$core.int>? reportCommitment,
     $core.bool? ciphertextRemoved,
     $core.bool? textRemoved,
+    $1.Timestamp? editedAt,
+    $1.Timestamp? expiresAt,
+    $core.bool? unsent,
   }) {
     final result = Message._();
     if (id != null) result.id = id;
@@ -450,6 +468,9 @@ class Message extends $pb.GeneratedMessage {
     if (reportCommitment != null) result.reportCommitment = reportCommitment;
     if (ciphertextRemoved != null) result.ciphertextRemoved = ciphertextRemoved;
     if (textRemoved != null) result.textRemoved = textRemoved;
+    if (editedAt != null) result.editedAt = editedAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (unsent != null) result.unsent = unsent;
     return result;
   }
 
@@ -489,6 +510,11 @@ class Message extends $pb.GeneratedMessage {
         12, _omitFieldNames ? '' : 'reportCommitment', $pb.PbFieldType.OY)
     ..aOB(13, _omitFieldNames ? '' : 'ciphertextRemoved')
     ..aOB(14, _omitFieldNames ? '' : 'textRemoved')
+    ..aOM<$1.Timestamp>(15, _omitFieldNames ? '' : 'editedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(16, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOB(17, _omitFieldNames ? '' : 'unsent')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -662,6 +688,44 @@ class Message extends $pb.GeneratedMessage {
   $core.bool hasTextRemoved() => $_has(12);
   @$pb.TagNumber(14)
   void clearTextRemoved() => $_clearField(14);
+
+  /// When the sender last edited this plaintext message (EditMessage); unset when never edited. Render "Edited".
+  /// Encrypted edits travel inside the encryption (MessageContent.edit) and never set it.
+  @$pb.TagNumber(15)
+  $1.Timestamp get editedAt => $_getN(13);
+  @$pb.TagNumber(15)
+  set editedAt($1.Timestamp value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasEditedAt() => $_has(13);
+  @$pb.TagNumber(15)
+  void clearEditedAt() => $_clearField(15);
+  @$pb.TagNumber(15)
+  $1.Timestamp ensureEditedAt() => $_ensure(13);
+
+  /// When this plaintext message disappears (the conversation's timer when it was sent; SetMessageTimer); unset when it
+  /// never does. A client hides the message once this time has passed, even from a cached copy. ListMessages no longer
+  /// returns it after that time.
+  @$pb.TagNumber(16)
+  $1.Timestamp get expiresAt => $_getN(14);
+  @$pb.TagNumber(16)
+  set expiresAt($1.Timestamp value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasExpiresAt() => $_has(14);
+  @$pb.TagNumber(16)
+  void clearExpiresAt() => $_clearField(16);
+  @$pb.TagNumber(16)
+  $1.Timestamp ensureExpiresAt() => $_ensure(14);
+
+  /// True when the sender deleted this message for everyone (TombstoneOwnMessage), as opposed to a moderator takedown;
+  /// state is then REMOVED. Render "This message was deleted" ("You deleted this message" when from_self).
+  @$pb.TagNumber(17)
+  $core.bool get unsent => $_getBF(15);
+  @$pb.TagNumber(17)
+  set unsent($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(17)
+  $core.bool hasUnsent() => $_has(15);
+  @$pb.TagNumber(17)
+  void clearUnsent() => $_clearField(17);
 }
 
 /// What a device encrypts as the plaintext of one encrypted message (Message.ciphertext). Never sent to the server in
@@ -1661,6 +1725,310 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   $core.bool hasTtlSeconds() => $_has(11);
   @$pb.TagNumber(12)
   void clearTtlSeconds() => $_clearField(12);
+}
+
+class EditMessageRequest extends $pb.GeneratedMessage {
+  factory EditMessageRequest({
+    $core.String? idempotencyKey,
+    $core.String? conversationId,
+    $core.String? messageId,
+    $core.String? text,
+  }) {
+    final result = EditMessageRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (messageId != null) result.messageId = messageId;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  EditMessageRequest._();
+
+  factory EditMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditMessageRequest()..mergeFromBuffer(data, registry);
+  factory EditMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditMessageRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: EditMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..aOS(4, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditMessageRequest copyWith(void Function(EditMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as EditMessageRequest))
+          as EditMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EditMessageRequest() / EditMessageRequest.new instead')
+  static EditMessageRequest create() => EditMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EditMessageRequest._();
+  @$core.override
+  EditMessageRequest createEmptyInstance() => EditMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EditMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditMessageRequest>(
+          EditMessageRequest.$_createMessage);
+  static EditMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get conversationId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set conversationId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConversationId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConversationId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+
+  /// The new text: the post grammar (NFC, <= 280 code points, <= 10 lines).
+  @$pb.TagNumber(4)
+  $core.String get text => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set text($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasText() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearText() => $_clearField(4);
+}
+
+class EditMessageResponse extends $pb.GeneratedMessage {
+  factory EditMessageResponse({
+    Message? message,
+  }) {
+    final result = EditMessageResponse._();
+    if (message != null) result.message = message;
+    return result;
+  }
+
+  EditMessageResponse._();
+
+  factory EditMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditMessageResponse()..mergeFromBuffer(data, registry);
+  factory EditMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditMessageResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: EditMessageResponse.$_createMessage)
+    ..aOM<Message>(1, _omitFieldNames ? '' : 'message',
+        subBuilder: Message.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditMessageResponse copyWith(void Function(EditMessageResponse) updates) =>
+      super.copyWith((message) => updates(message as EditMessageResponse))
+          as EditMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use EditMessageResponse() / EditMessageResponse.new instead')
+  static EditMessageResponse create() => EditMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EditMessageResponse._();
+  @$core.override
+  EditMessageResponse createEmptyInstance() => EditMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EditMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditMessageResponse>(
+          EditMessageResponse.$_createMessage);
+  static EditMessageResponse? _defaultInstance;
+
+  /// The message as stored after the edit (edited_at set).
+  @$pb.TagNumber(1)
+  Message get message => $_getN(0);
+  @$pb.TagNumber(1)
+  set message(Message value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessage() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Message ensureMessage() => $_ensure(0);
+}
+
+class SetMessageTimerRequest extends $pb.GeneratedMessage {
+  factory SetMessageTimerRequest({
+    $core.String? idempotencyKey,
+    $core.String? conversationId,
+    $fixnum.Int64? ttlSeconds,
+  }) {
+    final result = SetMessageTimerRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
+    return result;
+  }
+
+  SetMessageTimerRequest._();
+
+  factory SetMessageTimerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMessageTimerRequest()..mergeFromBuffer(data, registry);
+  factory SetMessageTimerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMessageTimerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMessageTimerRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SetMessageTimerRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'conversationId')
+    ..aInt64(3, _omitFieldNames ? '' : 'ttlSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMessageTimerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMessageTimerRequest copyWith(
+          void Function(SetMessageTimerRequest) updates) =>
+      super.copyWith((message) => updates(message as SetMessageTimerRequest))
+          as SetMessageTimerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMessageTimerRequest() / SetMessageTimerRequest.new instead')
+  static SetMessageTimerRequest create() => SetMessageTimerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetMessageTimerRequest._();
+  @$core.override
+  SetMessageTimerRequest createEmptyInstance() => SetMessageTimerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMessageTimerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMessageTimerRequest>(
+          SetMessageTimerRequest.$_createMessage);
+  static SetMessageTimerRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get conversationId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set conversationId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConversationId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConversationId() => $_clearField(2);
+
+  /// 0, 86400, 604800 or 7776000.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get ttlSeconds => $_getI64(2);
+  @$pb.TagNumber(3)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTtlSeconds() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTtlSeconds() => $_clearField(3);
+}
+
+class SetMessageTimerResponse extends $pb.GeneratedMessage {
+  factory SetMessageTimerResponse({
+    $fixnum.Int64? ttlSeconds,
+  }) {
+    final result = SetMessageTimerResponse._();
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
+    return result;
+  }
+
+  SetMessageTimerResponse._();
+
+  factory SetMessageTimerResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMessageTimerResponse()..mergeFromBuffer(data, registry);
+  factory SetMessageTimerResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMessageTimerResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMessageTimerResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SetMessageTimerResponse.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'ttlSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMessageTimerResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMessageTimerResponse copyWith(
+          void Function(SetMessageTimerResponse) updates) =>
+      super.copyWith((message) => updates(message as SetMessageTimerResponse))
+          as SetMessageTimerResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMessageTimerResponse() / SetMessageTimerResponse.new instead')
+  static SetMessageTimerResponse create() => SetMessageTimerResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetMessageTimerResponse._();
+  @$core.override
+  SetMessageTimerResponse createEmptyInstance() => SetMessageTimerResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetMessageTimerResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMessageTimerResponse>(
+          SetMessageTimerResponse.$_createMessage);
+  static SetMessageTimerResponse? _defaultInstance;
+
+  /// The conversation's timer after the call.
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get ttlSeconds => $_getI64(0);
+  @$pb.TagNumber(1)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTtlSeconds() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTtlSeconds() => $_clearField(1);
 }
 
 class TombstoneOwnMessageRequest extends $pb.GeneratedMessage {
@@ -5133,6 +5501,8 @@ class MessagingServiceApi {
   /// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
   /// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
   /// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  /// Works for plaintext messages too (unsend): the text and any shared post id are deleted the same way. The message then
+  /// reads unsent = true, and each participant preview pointing at it reads "Message deleted".
   $async.Future<TombstoneOwnMessageResponse> tombstoneOwnMessage(
           $pb.ClientContext? ctx, TombstoneOwnMessageRequest request) =>
       _client.invoke<TombstoneOwnMessageResponse>(ctx, 'MessagingService',
@@ -5144,6 +5514,43 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, CreateRealtimeTicketRequest request) =>
       _client.invoke<CreateRealtimeTicketResponse>(ctx, 'MessagingService',
           'CreateRealtimeTicket', request, CreateRealtimeTicketResponse());
+
+  /// Edits the text of a plaintext message the caller sent (message controls). Encrypted conversations edit inside the
+  /// encryption instead (MessageContent.edit, sent as a control message): the server never sees that text.
+  /// Flag: "messaging" on for the caller (FEATURE_DISABLED before any lookup); a verified email, as for SendMessage.
+  /// Validation before any read: idempotency_key (format only: the edit is idempotent by state), conversation_id and
+  /// message_id (32 lower-case hex), text (the post grammar, as SendMessage; VALIDATION "text").
+  /// Refusals, in this order, inside one transaction: an unknown conversation, a non-participant, an unknown message and a
+  /// message the caller did not send are the one NOT_FOUND; a conversation whose peer is gone => CANNOT_MESSAGE; an
+  /// encrypted message (or conversation) => FAILED_PRECONDITION + ENCRYPTION_REQUIRED; a message that is not VISIBLE, that
+  /// has disappeared, whose text was purged, or that is older than MESSAGES_EDIT_WINDOW (15 minutes after created_at)
+  /// => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "edit_window". The same text again is a success that
+  /// writes nothing. request_hash keeps the original send's digest, so a retried SendMessage still replays.
+  /// Writes (an accepted edit): the message (text, editedAt), the conversation (rev + 1, which retires every since token
+  /// of the thread so both sides reload it, and updatedAt) and the preview of each participant entry whose last message
+  /// it is. A silent sync nudge goes to both participants; no push, no unread change.
+  /// Cost: 2 reads + at most 2 entry reads; at most 4 writes. Rate limit: the messaging per-minute default and the
+  /// shared "messages_mutation_daily" cap.
+  $async.Future<EditMessageResponse> editMessage(
+          $pb.ClientContext? ctx, EditMessageRequest request) =>
+      _client.invoke<EditMessageResponse>(ctx, 'MessagingService',
+          'EditMessage', request, EditMessageResponse());
+
+  /// Sets the disappearing-messages timer of a plaintext conversation (message controls). Every message sent after it
+  /// carries expires_at = created_at + ttl_seconds; once that passes the message is hidden from ListMessages at once and
+  /// its text is deleted by the daily sweep (the record stays, as for a takedown). Messages sent before the change keep
+  /// their own expiry. Encrypted conversations set their timer inside the encryption (MessageContent.ttl_update), so this
+  /// RPC refuses them with FAILED_PRECONDITION + ENCRYPTION_REQUIRED.
+  /// ttl_seconds: 0 (off), 86400 (24 hours), 604800 (7 days) or 7776000 (90 days); anything else => VALIDATION
+  /// "ttl_seconds". Either participant may set it; the same value again writes nothing.
+  /// Flag, validation of idempotency_key and conversation_id, verified email, NOT_FOUND and CANNOT_MESSAGE as EditMessage.
+  /// Writes: the conversation (msgTtl, msgTtlBy, updatedAt); a silent sync nudge to both participants. The peer sees the
+  /// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
+  /// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
+  $async.Future<SetMessageTimerResponse> setMessageTimer(
+          $pb.ClientContext? ctx, SetMessageTimerRequest request) =>
+      _client.invoke<SetMessageTimerResponse>(ctx, 'MessagingService',
+          'SetMessageTimer', request, SetMessageTimerResponse());
 }
 
 const $core.bool _omitFieldNames =

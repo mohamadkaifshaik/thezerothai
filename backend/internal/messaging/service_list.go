@@ -176,6 +176,7 @@ func (s *service) listConversations(ctx context.Context, uid string, in listInpu
 			return nil, s.listErr(ctx, uid, err)
 		}
 	}
+	rs.now = s.d.Now()
 	snap := rs.snap
 	var dropped droppedCounts
 	shown := make([]*messagingv1.Conversation, 0, len(rows))
@@ -302,6 +303,8 @@ type rowSources struct {
 	// erasedRequests holds the ids of INBOX rows whose peer was erased while the conversation was a REQUEST (the eraser's
 	// MarkGone deletes requestPending from the requester's entry, so the entry alone would read ACCEPTED).
 	erasedRequests map[string]bool
+	// now is the read time: a last message past its disappearing time previews as disappearedSnippet.
+	now time.Time
 }
 
 // rowSources reads, in parallel, what conversationOf needs for a non-empty page, the same facts the thread header
@@ -411,7 +414,7 @@ func conversationOf(r EntryRow, folder string, rs rowSources) *messagingv1.Conve
 	c := &messagingv1.Conversation{
 		Id: r.ID, Kind: messagingv1.ConversationKind_CONVERSATION_KIND_DIRECT,
 		Peer: peer, State: messagingv1.ConversationState_CONVERSATION_STATE_ACCEPTED,
-		Folder: messagingv1.Folder_FOLDER_INBOX, LastMessage: previewOf(r),
+		Folder: messagingv1.Folder_FOLDER_INBOX, LastMessage: previewOfAt(r, rs.now),
 		UnreadCount: r.UnreadCount, CanReply: reply, Silent: r.Silent,
 		UpdatedAt: timestamppb.New(r.LastMessageAt),
 	}
@@ -460,8 +463,19 @@ func peerSnapshotOf(peerID string, p PeerDoc) *commonv1.AuthorSnapshot {
 // previewOf is the last-message line. A tombstone (the sender deleted the account, or a moderator removed it) has an
 // empty snippet; the client renders "Message deleted". An encrypted last message (last.encrypted) is encrypted = true with
 // an empty snippet and shared_post false, whatever else the entry holds: the server never has text for it.
-func previewOf(r EntryRow) *messagingv1.MessagePreview {
+func previewOf(r EntryRow) *messagingv1.MessagePreview { return previewOfAt(r, time.Time{}) }
+
+// disappearedSnippet is the preview of a last message whose disappearing time passed (message controls).
+const disappearedSnippet = "Message disappeared"
+
+// previewOfAt is previewOf at the read time now: a VISIBLE last message past its disappearing time keeps its state but
+// previews as disappearedSnippet, with no shared-post mark. A zero now never hides one.
+func previewOfAt(r EntryRow, now time.Time) *messagingv1.MessagePreview {
 	p := &messagingv1.MessagePreview{FromSelf: r.Last.FromSelf, CreatedAt: timestamppb.New(r.LastMessageAt)}
+	if r.Last.State == msgVisible && !r.Last.Encrypted && r.Last.ExpiresAt != nil && !now.IsZero() && !r.Last.ExpiresAt.After(now) {
+		p.State, p.Snippet = messagingv1.MessageState_MESSAGE_STATE_VISIBLE, disappearedSnippet
+		return p
+	}
 	switch r.Last.State {
 	case msgVisible:
 		p.State, p.Snippet, p.SharedPost = messagingv1.MessageState_MESSAGE_STATE_VISIBLE, r.Last.Snippet, r.Last.SharedPost
@@ -469,6 +483,10 @@ func previewOf(r EntryRow) *messagingv1.MessagePreview {
 		p.State = messagingv1.MessageState_MESSAGE_STATE_DELETED_ACCOUNT
 	case msgRemoved:
 		p.State = messagingv1.MessageState_MESSAGE_STATE_REMOVED
+		// The sender's own delete (TombstoneOwnMessage) says so; a takedown keeps the empty snippet.
+		if r.Last.Snippet == deletedSnippet {
+			p.Snippet = deletedSnippet
+		}
 	}
 	if r.Last.Encrypted {
 		p.Encrypted, p.Snippet, p.SharedPost = true, "", false

@@ -91,6 +91,9 @@ func (r *FirestoreRepo) TombstoneOwnMessage(ctx context.Context, p TombstoneOwnP
 				{Path: "requestHash", Value: ""},
 				{Path: "sharedPostId", Value: firestore.Delete},
 				{Path: "removedAt", Value: firestore.ServerTimestamp},
+				// The sender's own delete (unsend), told apart from a takedown; a disappearing message leaves the sweep.
+				{Path: "unsent", Value: true},
+				{Path: "disappearDue", Value: firestore.Delete},
 			}
 			if msg.MlsGen >= 1 {
 				ups = append(ups, ciphertextRemoval()...)
@@ -104,7 +107,7 @@ func (r *FirestoreRepo) TombstoneOwnMessage(ctx context.Context, p TombstoneOwnP
 			})
 			for _, ref := range previews {
 				b.Update(ref, []firestore.Update{
-					{Path: "last.snippet", Value: removedSnippet},
+					{Path: "last.snippet", Value: deletedSnippet},
 					{Path: "last.state", Value: msgRemoved},
 					{Path: "last.sharedPost", Value: false},
 					{Path: "changedAt", Value: firestore.ServerTimestamp},

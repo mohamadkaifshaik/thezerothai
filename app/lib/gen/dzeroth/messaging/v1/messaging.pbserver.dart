@@ -53,6 +53,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.TombstoneOwnMessageRequest request);
   $async.Future<$4.CreateRealtimeTicketResponse> createRealtimeTicket(
       $pb.ServerContext ctx, $4.CreateRealtimeTicketRequest request);
+  $async.Future<$4.EditMessageResponse> editMessage(
+      $pb.ServerContext ctx, $4.EditMessageRequest request);
+  $async.Future<$4.SetMessageTimerResponse> setMessageTimer(
+      $pb.ServerContext ctx, $4.SetMessageTimerRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -88,6 +92,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $4.TombstoneOwnMessageRequest();
       case 'CreateRealtimeTicket':
         return $4.CreateRealtimeTicketRequest();
+      case 'EditMessage':
+        return $4.EditMessageRequest();
+      case 'SetMessageTimer':
+        return $4.SetMessageTimerRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -135,6 +143,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       case 'CreateRealtimeTicket':
         return createRealtimeTicket(
             ctx, request as $4.CreateRealtimeTicketRequest);
+      case 'EditMessage':
+        return editMessage(ctx, request as $4.EditMessageRequest);
+      case 'SetMessageTimer':
+        return setMessageTimer(ctx, request as $4.SetMessageTimerRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

@@ -69,6 +69,11 @@ type Repo interface {
 	AckWelcomes(ctx context.Context, uid string, ids []string) error
 	// TombstoneOwnMessage purges ciphertext and marks a message REMOVED if and only if msg.SenderID == p.UID.
 	TombstoneOwnMessage(ctx context.Context, p TombstoneOwnParams) (TombstoneOwnResult, error)
+	// EditMessage runs the EditMessage transaction (repo_message_controls.go): reads the conversation, the message and, for
+	// a change, the participants' entries; writes the message, the conversation's rev and the previews that show it.
+	EditMessage(ctx context.Context, p EditParams) (EditResult, error)
+	// SetMessageTimer runs the SetMessageTimer transaction: reads the conversation and writes its timer on a change.
+	SetMessageTimer(ctx context.Context, p TimerParams) (TimerResult, error)
 }
 
 // TombstoneOwnParams are the inputs to Repo.TombstoneOwnMessage.

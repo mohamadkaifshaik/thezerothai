@@ -167,6 +167,11 @@ type ConvDoc struct {
 	Encryption string `firestore:"encryption,omitempty"`
 	MlsGen     int64  `firestore:"mlsGen,omitempty"`
 	MlsEpoch   int64  `firestore:"mlsEpoch,omitempty"`
+	// MsgTTL is the disappearing-messages timer of a plaintext conversation in seconds (SetMessageTimer); absent = off.
+	// MsgTTLBy is the participant who set it last. Never set on an encrypted conversation (its timer is inside the
+	// encryption). Not touched by a send, a takedown or the eraser.
+	MsgTTL   int64  `firestore:"msgTtl,omitempty"`
+	MsgTTLBy string `firestore:"msgTtlBy,omitempty"`
 }
 
 // encrypted reports whether the conversation is end-to-end encrypted.
@@ -270,6 +275,31 @@ type MsgDoc struct {
 	// query ever filters or orders on it, so it needs no index entry and no exemption (firebase/firestore.indexes.json is
 	// untouched; its single-field auto index entry costs one tiny boolean per purged message).
 	TextRemoved bool `firestore:"textRemoved,omitempty"`
+	// EditedAt is when the sender last edited this plaintext message (EditMessage); absent = never.
+	EditedAt time.Time `firestore:"editedAt,omitempty"`
+	// Unsent is true when the sender deleted the message for everyone (TombstoneOwnMessage); State is then REMOVED.
+	Unsent bool `firestore:"unsent,omitempty"`
+	// ExpiresAt is when a plaintext message sent under a disappearing timer disappears (createdAt + ConvDoc.MsgTTL); it is
+	// kept for good. DisappearDue is the sweep's trigger (the COLLECTION_GROUP single-field index on messages.disappearDue):
+	// the same time, deleted together with the text by SweepDisappeared, so the query shrinks by what it swept. Neither
+	// may ever get a Firestore TTL policy (a deleted message id could be reused by a retried send).
+	ExpiresAt    time.Time `firestore:"expiresAt,omitempty"`
+	DisappearDue time.Time `firestore:"disappearDue,omitempty"`
+}
+
+// disappearedAt reports whether the message has disappeared at now (its ExpiresAt passed). A zero now never is.
+func (d MsgDoc) disappearedAt(now time.Time) bool {
+	return !now.IsZero() && !d.ExpiresAt.IsZero() && !d.ExpiresAt.After(now)
+}
+
+// applyDisappear stamps a plaintext message sent into a conversation with a disappearing timer (sendTx and the unit
+// tests' fake). An encrypted message, a new conversation (conv nil) and a conversation without a timer are left alone.
+func applyDisappear(msg *MsgDoc, conv *ConvDoc) {
+	if conv == nil || conv.MsgTTL <= 0 || msg.MlsGen >= 1 || len(msg.Ciphertext) > 0 {
+		return
+	}
+	at := msg.CreatedAt.Add(time.Duration(conv.MsgTTL) * time.Second)
+	msg.ExpiresAt, msg.DisappearDue = at, at
 }
 
 // PeerDoc is the peer snapshot an inbox entry holds (index-exempt).
@@ -295,12 +325,23 @@ type LastDoc struct {
 	SharedPost bool `firestore:"sharedPost"`
 	// Encrypted is true when the last message is end-to-end encrypted (the snippet is then empty). Always written.
 	Encrypted bool `firestore:"encrypted"`
+	// ExpiresAt is the last message's disappearing time (MsgDoc.ExpiresAt), nil when it never disappears. Always written
+	// (as nil when unset), for the reason fields gives.
+	ExpiresAt *time.Time `firestore:"expiresAt"`
 }
 
 // fields is the whole preview map. Every leaf is always written (sharedPost included) because the entry is written with
 // MergeAll, which merges nested maps leaf by leaf: a leaf left out would survive from the previous message.
 func (l LastDoc) fields() map[string]any {
-	return map[string]any{"messageId": l.MessageID, "fromSelf": l.FromSelf, "snippet": l.Snippet, "state": l.State, "sharedPost": l.SharedPost, "encrypted": l.Encrypted}
+	return map[string]any{"messageId": l.MessageID, "fromSelf": l.FromSelf, "snippet": l.Snippet, "state": l.State, "sharedPost": l.SharedPost, "encrypted": l.Encrypted, "expiresAt": l.ExpiresAt}
+}
+
+// expiresAtPtr is t as LastDoc.ExpiresAt holds it: nil for the zero time.
+func expiresAtPtr(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 // EntryDoc is users/{uid}/dmInbox/{convId} and users/{uid}/dmRequests/{convId} (same shape).

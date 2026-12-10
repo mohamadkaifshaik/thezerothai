@@ -124,3 +124,20 @@ func TestMessagesMlsKeyCreatedAtCompositeIndex(t *testing.T) {
 	}
 	t.Errorf("no COLLECTION-scope composite index on messages with mlsKey ASCENDING then createdAt ASCENDING in %s", path)
 }
+
+// The disappearing-messages sweep (messaging.SweepDisappeared: messages WHERE disappearDue <= now ORDER BY disappearDue)
+// needs the COLLECTION_GROUP ascending index on messages.disappearDue, as the ciphertext sweep needs it on ctExpireAt.
+func TestDisappearingMessagesIndexOverride(t *testing.T) {
+	_, path := locate(t)
+	ov := readOverrides(t, path)
+	o, ok := ov[[2]string{"messages", "disappearDue"}]
+	hasCG := false
+	for _, ix := range o.Indexes {
+		if ix.QueryScope == "COLLECTION_GROUP" && ix.Order == "ASCENDING" {
+			hasCG = true
+		}
+	}
+	if !ok || !hasCG {
+		t.Errorf("messages.disappearDue needs an ASCENDING COLLECTION_GROUP index for the disappearing sweep, got %+v (present %v)", o, ok)
+	}
+}

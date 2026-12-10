@@ -405,6 +405,11 @@
       "fieldPath": "ctExpireAt",
       "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }]
     },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "disappearDue",
+      "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }]
+    },
     { "collectionGroup": "commits", "fieldPath": "data", "indexes": [] },
     { "collectionGroup": "dmWelcomes", "fieldPath": "data", "indexes": [] },
     { "collectionGroup": "dmInbox", "fieldPath": "peer", "indexes": [] },

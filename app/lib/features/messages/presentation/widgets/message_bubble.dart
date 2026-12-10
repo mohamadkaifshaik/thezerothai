@@ -15,6 +15,7 @@ import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guar
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/message_controls.dart';
 import '../e2ee/encrypted_thread_items.dart';
 import '../e2ee/encryption_copy.dart';
 import '../e2ee/encryption_error_messages.dart';
@@ -62,6 +63,8 @@ const double kBubbleMaxWidthFraction = 0.8;
 String messageDisplayText(pb.Message message, {bool isMls = false}) =>
     switch (message.state) {
       MessageState.MESSAGE_STATE_DELETED_ACCOUNT => kMessageDeletedText,
+      MessageState.MESSAGE_STATE_REMOVED when message.unsent =>
+        message.fromSelf ? kMessageUnsentOwnText : kMessageUnsentPeerText,
       MessageState.MESSAGE_STATE_REMOVED => kMessageRemovedText,
       _ when isMls => kEncryptedPlaceholderText,
       _ when messageNoLongerStored(message) => kMessageNoLongerStoredText,
@@ -191,6 +194,7 @@ class MessageBubble extends StatelessWidget {
     this.use24Hour = false,
     this.linksEnabled = true,
     this.onReport,
+    this.onActions,
     this.seenAt,
     this.onOpenPost,
     bool isMls = false,
@@ -218,6 +222,7 @@ class MessageBubble extends StatelessWidget {
     this.use24Hour = false,
     this.linksEnabled = true,
     this.onReport,
+    this.onActions,
     this.onOpenPost,
     this.onRetry,
     this.onDiscard,
@@ -259,6 +264,13 @@ class MessageBubble extends StatelessWidget {
   /// Opens the "Report message" menu at [anchor] (null = not reportable).
   final void Function(Rect anchor)? onReport;
 
+  /// Opens the message's options menu at [anchor] (edit, delete for
+  /// everyone, delete for me) on a long press or a secondary click, with a
+  /// "Message options" action for assistive technology. Used only when
+  /// [onReport] is not (a reportable bubble's report menu carries the same
+  /// options). Null = no options.
+  final void Function(Rect anchor)? onActions;
+
   /// When the peer read up to this message (the caller's newest read message,
   /// with read receipts on both sides): "Seen 8:02 PM" under the bubble.
   final DateTime? seenAt;
@@ -268,6 +280,9 @@ class MessageBubble extends StatelessWidget {
 
   /// Key of the status line under an own row that is not delivered.
   static const statusKey = ValueKey('message-status');
+
+  /// Key of the "Edited" mark beside the time.
+  static const editedKey = ValueKey('message-edited');
 
   @override
   Widget build(BuildContext context) {
@@ -368,8 +383,13 @@ class MessageBubble extends StatelessWidget {
       ),
     );
     final report = data.reportable ? onReport : null;
-    if (report != null) {
-      bubble = _ReportableBubble(onReport: report, shape: shape, child: bubble);
+    final actions = report == null ? onActions : null;
+    if (report != null || actions != null) {
+      bubble = _ReportableBubble(
+        onReport: (report ?? actions)!,
+        shape: shape,
+        child: bubble,
+      );
     }
     if (data.dimmed) {
       bubble = Opacity(
@@ -444,7 +464,10 @@ class MessageBubble extends StatelessWidget {
                     button: status.isNotEmpty ? retry != null : null,
                     onTap: retry,
                     customSemanticsActions:
-                        links.isEmpty && report == null && openPost == null
+                        links.isEmpty &&
+                            report == null &&
+                            actions == null &&
+                            openPost == null
                         ? null
                         : {
                             const CustomSemanticsAction(
@@ -460,6 +483,11 @@ class MessageBubble extends StatelessWidget {
                                 label: kReportMessageLabel,
                               ): () =>
                                   report(_globalRect(context)),
+                            if (actions != null)
+                              const CustomSemanticsAction(
+                                label: kMessageOptionsLabel,
+                              ): () =>
+                                  actions(_globalRect(context)),
                           },
                     child: core,
                   ),
@@ -479,6 +507,17 @@ class MessageBubble extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (data.edited) ...[
+                              Text(
+                                kMessageEditedLabel,
+                                key: editedKey,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 11,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
                             if (data.isDisappearing) ...[
                               Icon(
                                 Icons.timer_outlined,
@@ -624,6 +663,7 @@ class _BubbleData {
     this.deliveryState = 0,
     this.isSending = false,
     this.isDisappearing = false,
+    this.edited = false,
   });
 
   /// The plaintext path, exactly as the bubble always drew a message.
@@ -641,6 +681,11 @@ class _BubbleData {
       shared: shared,
       postId: shared?.postId,
       postUnavailable: shared?.unavailable ?? false,
+      isDisappearing: message.hasExpiresAt() && !_isTombstone(message),
+      edited:
+          message.hasEditedAt() &&
+          message.state == MessageState.MESSAGE_STATE_VISIBLE &&
+          !isMls,
     );
   }
 
@@ -689,6 +734,10 @@ class _BubbleData {
           (entry.progress == SendProgress.sending ||
               entry.progress == SendProgress.waiting),
       isDisappearing: entry.expiresAt != null,
+      edited:
+          entry.editedAt != null &&
+          entry.state == EncryptedMessageState.visible &&
+          !placeholder,
     );
   }
 
@@ -723,6 +772,9 @@ class _BubbleData {
   final int deliveryState;
   final bool isSending;
   final bool isDisappearing;
+
+  /// Drawn as "Edited" beside the time.
+  final bool edited;
 
   bool get hasCard => shared != null || idCard;
 }

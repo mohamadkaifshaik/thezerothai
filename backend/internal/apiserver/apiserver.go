@@ -1040,7 +1040,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// standalone route is for dev (no Scheduler jobs there) and a later hourly job.
 	// The ciphertext sweep also rides the hourly trends-refresh tick (the one hourly job in dev AND prod), after the
 	// refresh and on its leftover time only, never changing the route's response (ciphertext_sweep.go).
-	ciphertextStep := ciphertextSweepStep{sweeper: messagingRepo, limit: messaging.CiphertextSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now}
+	ciphertextStep := ciphertextSweepStep{sweeper: messaging.RetentionSweep{Repo: messagingRepo}, limit: messaging.CiphertextSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now}
 	routes.internal("/internal/cron/daily-maintenance", dailyMaintenanceHandler(lifecycle.CronHandler(), stepChain{
 		pollVoteSweepStep{sweeper: engagementRepo, ttl: cfg.Composer.PollVoteTTLAfterClose, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		trendsRefresher,

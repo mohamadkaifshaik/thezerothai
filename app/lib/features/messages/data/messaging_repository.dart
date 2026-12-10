@@ -1088,6 +1088,8 @@ class MessagingRepository {
     required MlsPair pair,
     required Uint8List reportCommitment,
     Uint8List? mlsInit,
+    bool controlMessage = false,
+    int ttlSeconds = 0,
   }) async {
     assert(
       (conversationId == null) != (recipientUserId == null),
@@ -1105,6 +1107,11 @@ class MessagingRepository {
     if (conversationId != null) request.conversationId = conversationId;
     if (recipientUserId != null) request.recipientUserId = recipientUserId;
     if (mlsInit != null) request.mlsInit = pb.MlsInit.fromBuffer(mlsInit);
+    // Hints only (the server cannot read the content): a control message
+    // (edit, delete, timer) is not a preview, not unread and not a push; a
+    // disappearing message's ciphertext expires with its timer.
+    if (controlMessage) request.controlMessage = true;
+    if (ttlSeconds > 0) request.ttlSeconds = Int64(ttlSeconds);
     final session = _store.session;
     final response = await _mlsTracked(
       idempotencyKey,
@@ -1375,6 +1382,91 @@ class MessagingRepository {
     } on NotFoundException {
       // Already tombstoned or gone on server.
     }
+  }
+
+  /// Edits the text of the caller's own plaintext message (`EditMessage`,
+  /// within the server's 15-minute window) and caches the edited message, so
+  /// the open thread re-reads it at once. The server's typed refusals are
+  /// rethrown (LIMIT_REACHED "edit_window" once the window has passed).
+  Future<pb.Message> editMessage({
+    required String idempotencyKey,
+    required String conversationId,
+    required String messageId,
+    required String text,
+  }) async {
+    final session = _store.session;
+    final response = await _gate.run(
+      () => _apiClient.messaging.editMessage(
+        pb.EditMessageRequest(
+          idempotencyKey: idempotencyKey,
+          conversationId: conversationId,
+          messageId: messageId,
+          text: text,
+        ),
+      ),
+    );
+    final message = response.message;
+    if (message.id.isNotEmpty) {
+      await _store.applySent(message, null, session: session);
+    }
+    return message;
+  }
+
+  /// "Delete for everyone" of the caller's own plaintext message
+  /// ([tombstoneOwnMessage]), then the cached copy becomes the same tombstone
+  /// the server now holds (REMOVED, unsent, no text), so the thread shows it
+  /// at once. NOT_FOUND counts as done, as for [tombstoneOwnMessage].
+  Future<void> unsendMessage({
+    required String idempotencyKey,
+    required pb.Message message,
+  }) async {
+    final session = _store.session;
+    await tombstoneOwnMessage(
+      idempotencyKey: idempotencyKey,
+      conversationId: message.conversationId,
+      messageId: message.id,
+    );
+    final tombstone = message.deepCopy()
+      ..state = MessageState.MESSAGE_STATE_REMOVED
+      ..unsent = true
+      ..text = ''
+      ..clearSharedPost()
+      ..clearEditedAt();
+    await _store.applySent(tombstone, null, session: session);
+  }
+
+  /// "Delete for me" of one plaintext message: hidden on this device only (no
+  /// server call), for good, also when a refresh brings it back.
+  Future<void> hideMessageForMe({
+    required String conversationId,
+    required String messageId,
+  }) => _store.hideMessage(
+    conversationId,
+    messageId,
+    session: _store.session,
+  );
+
+  /// Sets the disappearing-messages timer of a plaintext conversation
+  /// (`SetMessageTimer`: 0, 86400, 604800 or 7776000 seconds) and caches it on
+  /// the conversation header. Returns the timer the server now holds.
+  Future<int> setMessageTimer({
+    required String idempotencyKey,
+    required String conversationId,
+    required int ttlSeconds,
+  }) async {
+    final session = _store.session;
+    final response = await _gate.run(
+      () => _apiClient.messaging.setMessageTimer(
+        pb.SetMessageTimerRequest(
+          idempotencyKey: idempotencyKey,
+          conversationId: conversationId,
+          ttlSeconds: Int64(ttlSeconds),
+        ),
+      ),
+    );
+    final ttl = response.ttlSeconds.toInt();
+    await _store.setConversationTimer(conversationId, ttl, session: session);
+    return ttl;
   }
 
   /// Mints a short-lived HMAC-signed ticket for authenticating `/ws/messaging`.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/mls_derivations.dart';
+import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 
 const int kReportKeyBytes = 32;
@@ -23,6 +24,7 @@ Uint8List encodeMessageContent({
   pb.MessageReaction? reaction,
   pb.MessageEdit? edit,
   pb.MessageDelete? delete,
+  int ttlSeconds = 0,
 }) {
   if (reportKey.length != kReportKeyBytes) {
     throw ArgumentError.value(
@@ -40,6 +42,9 @@ Uint8List encodeMessageContent({
     edit: edit,
     delete: delete,
   );
+  // A disappearing conversation's timer travels with each message
+  // (MessageContent.ttl_seconds): the receiver stores its expiry from it.
+  if (ttlSeconds > 0) msg.ttlSeconds = Int64(ttlSeconds);
   final bytes = msg.writeToBuffer();
   if (bytes.length > kMaxMessageContentBytes) {
     throw ArgumentError.value(

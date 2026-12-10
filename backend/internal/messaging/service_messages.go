@@ -235,8 +235,14 @@ func (s *service) listMessages(ctx context.Context, uid string, in messagesInput
 	// Shared posts: one batched card read for the page's distinct ids, decided for this reader; nothing when none.
 	cards := s.sharedCards(ctx, uid, rows)
 	msgs := make([]*messagingv1.Message, 0, len(rows))
+	readAt := s.d.Now()
 	for _, r := range rows {
-		m := messageOfAt(r, in.convID, uid, s.d.Now())
+		// A plaintext message past its disappearing time is no longer returned, swept or not (the page tokens still
+		// come from the scanned rows, so paging is unchanged).
+		if r.MlsGen < 1 && r.disappearedAt(readAt) {
+			continue
+		}
+		m := messageOfAt(r, in.convID, uid, readAt)
 		if m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE && r.SharedPostID != "" && r.MlsGen < 1 { // never on an encrypted message
 			m.SharedPost = cards[r.SharedPostID]
 		}
@@ -321,7 +327,30 @@ func messageOfAt(r MessageRow, convID, uid string, now time.Time) *messagingv1.M
 	}
 	setTextRemoved(m, r.MsgDoc)
 	setEncryptedAt(m, r.MsgDoc, now)
+	setControls(m, r.MsgDoc)
 	return m
+}
+
+// setControls fills the message-control fields (EditMessage, SetMessageTimer, TombstoneOwnMessage) of a wire Message from
+// the stored one: edited_at and expires_at on a plaintext message only, unsent on a REMOVED one the sender deleted.
+func setControls(m *messagingv1.Message, d MsgDoc) {
+	if d.MlsGen < 1 {
+		if !d.EditedAt.IsZero() && m.State == messagingv1.MessageState_MESSAGE_STATE_VISIBLE {
+			m.EditedAt = timestamppb.New(d.EditedAt)
+		}
+		if !d.ExpiresAt.IsZero() {
+			m.ExpiresAt = timestamppb.New(d.ExpiresAt)
+		}
+	}
+	m.Unsent = d.Unsent && m.State == messagingv1.MessageState_MESSAGE_STATE_REMOVED
+}
+
+// messageTTLOf is Conversation.message_ttl_seconds: the plaintext timer, always 0 for an encrypted conversation.
+func messageTTLOf(c ConvDoc) int64 {
+	if c.encrypted() {
+		return 0
+	}
+	return c.MsgTTL
 }
 
 // setTextRemoved marks a plaintext message whose text the plaintext purge deleted (MsgDoc.TextRemoved): text_removed =
@@ -393,6 +422,7 @@ func threadConversation(convID string, conv ConvDoc, uid, peer string, prof iden
 	}
 	// Encryption and the pair from the conversation (the 60 s instance copy), before any of the early returns below.
 	c.Encryption, c.MlsGeneration, c.MlsEpoch = encryptionOf(conv)
+	c.MessageTtlSeconds = messageTTLOf(conv)
 	if conv.State == stateRequest {
 		c.State = messagingv1.ConversationState_CONVERSATION_STATE_REQUEST
 		if conv.RequestTo == uid {

@@ -333,6 +333,12 @@ const (
 	// MessagingServiceCreateRealtimeTicketProcedure is the fully-qualified name of the
 	// MessagingService's CreateRealtimeTicket RPC.
 	MessagingServiceCreateRealtimeTicketProcedure = "/dzeroth.messaging.v1.MessagingService/CreateRealtimeTicket"
+	// MessagingServiceEditMessageProcedure is the fully-qualified name of the MessagingService's
+	// EditMessage RPC.
+	MessagingServiceEditMessageProcedure = "/dzeroth.messaging.v1.MessagingService/EditMessage"
+	// MessagingServiceSetMessageTimerProcedure is the fully-qualified name of the MessagingService's
+	// SetMessageTimer RPC.
+	MessagingServiceSetMessageTimerProcedure = "/dzeroth.messaging.v1.MessagingService/SetMessageTimer"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -712,10 +718,41 @@ type MessagingServiceClient interface {
 	// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
 	// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
 	// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+	// Works for plaintext messages too (unsend): the text and any shared post id are deleted the same way. The message then
+	// reads unsent = true, and each participant preview pointing at it reads "Message deleted".
 	TombstoneOwnMessage(context.Context, *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error)
 	// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
 	// without passing Firebase ID tokens in query strings.
 	CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error)
+	// Edits the text of a plaintext message the caller sent (message controls). Encrypted conversations edit inside the
+	// encryption instead (MessageContent.edit, sent as a control message): the server never sees that text.
+	// Flag: "messaging" on for the caller (FEATURE_DISABLED before any lookup); a verified email, as for SendMessage.
+	// Validation before any read: idempotency_key (format only: the edit is idempotent by state), conversation_id and
+	// message_id (32 lower-case hex), text (the post grammar, as SendMessage; VALIDATION "text").
+	// Refusals, in this order, inside one transaction: an unknown conversation, a non-participant, an unknown message and a
+	// message the caller did not send are the one NOT_FOUND; a conversation whose peer is gone => CANNOT_MESSAGE; an
+	// encrypted message (or conversation) => FAILED_PRECONDITION + ENCRYPTION_REQUIRED; a message that is not VISIBLE, that
+	// has disappeared, whose text was purged, or that is older than MESSAGES_EDIT_WINDOW (15 minutes after created_at)
+	// => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "edit_window". The same text again is a success that
+	// writes nothing. request_hash keeps the original send's digest, so a retried SendMessage still replays.
+	// Writes (an accepted edit): the message (text, editedAt), the conversation (rev + 1, which retires every since token
+	// of the thread so both sides reload it, and updatedAt) and the preview of each participant entry whose last message
+	// it is. A silent sync nudge goes to both participants; no push, no unread change.
+	// Cost: 2 reads + at most 2 entry reads; at most 4 writes. Rate limit: the messaging per-minute default and the
+	// shared "messages_mutation_daily" cap.
+	EditMessage(context.Context, *connect.Request[v1.EditMessageRequest]) (*connect.Response[v1.EditMessageResponse], error)
+	// Sets the disappearing-messages timer of a plaintext conversation (message controls). Every message sent after it
+	// carries expires_at = created_at + ttl_seconds; once that passes the message is hidden from ListMessages at once and
+	// its text is deleted by the daily sweep (the record stays, as for a takedown). Messages sent before the change keep
+	// their own expiry. Encrypted conversations set their timer inside the encryption (MessageContent.ttl_update), so this
+	// RPC refuses them with FAILED_PRECONDITION + ENCRYPTION_REQUIRED.
+	// ttl_seconds: 0 (off), 86400 (24 hours), 604800 (7 days) or 7776000 (90 days); anything else => VALIDATION
+	// "ttl_seconds". Either participant may set it; the same value again writes nothing.
+	// Flag, validation of idempotency_key and conversation_id, verified email, NOT_FOUND and CANNOT_MESSAGE as EditMessage.
+	// Writes: the conversation (msgTtl, msgTtlBy, updatedAt); a silent sync nudge to both participants. The peer sees the
+	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
+	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
+	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -833,6 +870,18 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("CreateRealtimeTicket")),
 			connect.WithClientOptions(opts...),
 		),
+		editMessage: connect.NewClient[v1.EditMessageRequest, v1.EditMessageResponse](
+			httpClient,
+			baseURL+MessagingServiceEditMessageProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("EditMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		setMessageTimer: connect.NewClient[v1.SetMessageTimerRequest, v1.SetMessageTimerResponse](
+			httpClient,
+			baseURL+MessagingServiceSetMessageTimerProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -854,6 +903,8 @@ type messagingServiceClient struct {
 	listMessageTombstones   *connect.Client[v1.ListMessageTombstonesRequest, v1.ListMessageTombstonesResponse]
 	tombstoneOwnMessage     *connect.Client[v1.TombstoneOwnMessageRequest, v1.TombstoneOwnMessageResponse]
 	createRealtimeTicket    *connect.Client[v1.CreateRealtimeTicketRequest, v1.CreateRealtimeTicketResponse]
+	editMessage             *connect.Client[v1.EditMessageRequest, v1.EditMessageResponse]
+	setMessageTimer         *connect.Client[v1.SetMessageTimerRequest, v1.SetMessageTimerResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -934,6 +985,16 @@ func (c *messagingServiceClient) TombstoneOwnMessage(ctx context.Context, req *c
 // CreateRealtimeTicket calls dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket.
 func (c *messagingServiceClient) CreateRealtimeTicket(ctx context.Context, req *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error) {
 	return c.createRealtimeTicket.CallUnary(ctx, req)
+}
+
+// EditMessage calls dzeroth.messaging.v1.MessagingService.EditMessage.
+func (c *messagingServiceClient) EditMessage(ctx context.Context, req *connect.Request[v1.EditMessageRequest]) (*connect.Response[v1.EditMessageResponse], error) {
+	return c.editMessage.CallUnary(ctx, req)
+}
+
+// SetMessageTimer calls dzeroth.messaging.v1.MessagingService.SetMessageTimer.
+func (c *messagingServiceClient) SetMessageTimer(ctx context.Context, req *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
+	return c.setMessageTimer.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1314,10 +1375,41 @@ type MessagingServiceHandler interface {
 	// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
 	// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
 	// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+	// Works for plaintext messages too (unsend): the text and any shared post id are deleted the same way. The message then
+	// reads unsent = true, and each participant preview pointing at it reads "Message deleted".
 	TombstoneOwnMessage(context.Context, *connect.Request[v1.TombstoneOwnMessageRequest]) (*connect.Response[v1.TombstoneOwnMessageResponse], error)
 	// Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
 	// without passing Firebase ID tokens in query strings.
 	CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error)
+	// Edits the text of a plaintext message the caller sent (message controls). Encrypted conversations edit inside the
+	// encryption instead (MessageContent.edit, sent as a control message): the server never sees that text.
+	// Flag: "messaging" on for the caller (FEATURE_DISABLED before any lookup); a verified email, as for SendMessage.
+	// Validation before any read: idempotency_key (format only: the edit is idempotent by state), conversation_id and
+	// message_id (32 lower-case hex), text (the post grammar, as SendMessage; VALIDATION "text").
+	// Refusals, in this order, inside one transaction: an unknown conversation, a non-participant, an unknown message and a
+	// message the caller did not send are the one NOT_FOUND; a conversation whose peer is gone => CANNOT_MESSAGE; an
+	// encrypted message (or conversation) => FAILED_PRECONDITION + ENCRYPTION_REQUIRED; a message that is not VISIBLE, that
+	// has disappeared, whose text was purged, or that is older than MESSAGES_EDIT_WINDOW (15 minutes after created_at)
+	// => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "edit_window". The same text again is a success that
+	// writes nothing. request_hash keeps the original send's digest, so a retried SendMessage still replays.
+	// Writes (an accepted edit): the message (text, editedAt), the conversation (rev + 1, which retires every since token
+	// of the thread so both sides reload it, and updatedAt) and the preview of each participant entry whose last message
+	// it is. A silent sync nudge goes to both participants; no push, no unread change.
+	// Cost: 2 reads + at most 2 entry reads; at most 4 writes. Rate limit: the messaging per-minute default and the
+	// shared "messages_mutation_daily" cap.
+	EditMessage(context.Context, *connect.Request[v1.EditMessageRequest]) (*connect.Response[v1.EditMessageResponse], error)
+	// Sets the disappearing-messages timer of a plaintext conversation (message controls). Every message sent after it
+	// carries expires_at = created_at + ttl_seconds; once that passes the message is hidden from ListMessages at once and
+	// its text is deleted by the daily sweep (the record stays, as for a takedown). Messages sent before the change keep
+	// their own expiry. Encrypted conversations set their timer inside the encryption (MessageContent.ttl_update), so this
+	// RPC refuses them with FAILED_PRECONDITION + ENCRYPTION_REQUIRED.
+	// ttl_seconds: 0 (off), 86400 (24 hours), 604800 (7 days) or 7776000 (90 days); anything else => VALIDATION
+	// "ttl_seconds". Either participant may set it; the same value again writes nothing.
+	// Flag, validation of idempotency_key and conversation_id, verified email, NOT_FOUND and CANNOT_MESSAGE as EditMessage.
+	// Writes: the conversation (msgTtl, msgTtlBy, updatedAt); a silent sync nudge to both participants. The peer sees the
+	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
+	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
+	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1431,6 +1523,18 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("CreateRealtimeTicket")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceEditMessageHandler := connect.NewUnaryHandler(
+		MessagingServiceEditMessageProcedure,
+		svc.EditMessage,
+		connect.WithSchema(messagingServiceMethods.ByName("EditMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceSetMessageTimerHandler := connect.NewUnaryHandler(
+		MessagingServiceSetMessageTimerProcedure,
+		svc.SetMessageTimer,
+		connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -1465,6 +1569,10 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceTombstoneOwnMessageHandler.ServeHTTP(w, r)
 		case MessagingServiceCreateRealtimeTicketProcedure:
 			messagingServiceCreateRealtimeTicketHandler.ServeHTTP(w, r)
+		case MessagingServiceEditMessageProcedure:
+			messagingServiceEditMessageHandler.ServeHTTP(w, r)
+		case MessagingServiceSetMessageTimerProcedure:
+			messagingServiceSetMessageTimerHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1536,4 +1644,12 @@ func (UnimplementedMessagingServiceHandler) TombstoneOwnMessage(context.Context,
 
 func (UnimplementedMessagingServiceHandler) CreateRealtimeTicket(context.Context, *connect.Request[v1.CreateRealtimeTicketRequest]) (*connect.Response[v1.CreateRealtimeTicketResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) EditMessage(context.Context, *connect.Request[v1.EditMessageRequest]) (*connect.Response[v1.EditMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.EditMessage is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.SetMessageTimer is not implemented"))
 }

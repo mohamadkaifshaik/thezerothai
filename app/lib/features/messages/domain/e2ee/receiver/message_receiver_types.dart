@@ -272,110 +272,11 @@ class _Write {
   }
 }
 
-/// Applies MLS control payloads (`DELETE`, `EDIT`, `RECEIPT`, `TTL_UPDATE`)
-/// and disappearing-message expiration metadata before persisting [row] in [tx].
+/// Applies MLS control payloads and disappearing-message expiration metadata
+/// before persisting [row] in [tx] ([putMessageApplyingControls]).
 Future<void> _putIncomingMessageIn(
   SecureVault vault,
   VaultTx tx,
   String conversationId,
   StoredMessage row,
-) async {
-  final raw = row.content;
-  if (row.state != StoredMessageState.visible ||
-      row.kind != StoredMessageKind.message ||
-      raw == null ||
-      row.check == StoredMessageCheck.undecodable) {
-    await tx.putMessage(row);
-    return;
-  }
-  pb.MessageContent parsed;
-  try {
-    parsed = pb.MessageContent.fromBuffer(raw);
-  } catch (_) {
-    await tx.putMessage(row);
-    return;
-  }
-  if (isControlEnvelope(parsed)) {
-    final controlKind = controlKindForEnvelope(parsed);
-    await MlsControlProcessor.apply(
-      vault: vault,
-      tx: tx,
-      conversationId: conversationId,
-      messageId: row.messageId,
-      createdAtMicros: row.createdAtMicros,
-      senderMine: row.mine,
-      content: parsed,
-    );
-    await tx.putMessage(
-      StoredMessage(
-        conversationId: row.conversationId,
-        messageId: row.messageId,
-        createdAtMicros: row.createdAtMicros,
-        mine: row.mine,
-        state: row.state,
-        generation: row.generation,
-        epoch: row.epoch,
-        content: row.content,
-        check: row.check,
-        kind: row.kind,
-        senderDeviceId: row.senderDeviceId,
-        controlKind: controlKind,
-      ),
-    );
-    return;
-  }
-  final pendingDelete =
-      await MlsControlProcessor.consumePendingDeleteIfAuthorized(
-        vault: vault,
-        conversationId: conversationId,
-        messageId: row.messageId,
-        messageMine: row.mine,
-      );
-  if (pendingDelete) {
-    await tx.putMessage(
-      StoredMessage(
-        conversationId: row.conversationId,
-        messageId: row.messageId,
-        createdAtMicros: row.createdAtMicros,
-        mine: row.mine,
-        state: StoredMessageState.removed,
-        generation: row.generation,
-        epoch: row.epoch,
-        content: null,
-        kind: row.kind,
-        senderDeviceId: row.senderDeviceId,
-      ),
-    );
-    return;
-  }
-  final expiresAtMicros = resolveExpiresAtMicros(
-    parsed,
-    createdAtMicros: row.createdAtMicros,
-  );
-  if (expiresAtMicros == null && row.expiresAtMicros == null) {
-    await tx.putMessage(row);
-    return;
-  }
-  await tx.putMessage(
-    StoredMessage(
-      conversationId: row.conversationId,
-      messageId: row.messageId,
-      createdAtMicros: row.createdAtMicros,
-      mine: row.mine,
-      state: row.state,
-      generation: row.generation,
-      epoch: row.epoch,
-      content: row.content,
-      check: row.check,
-      kind: row.kind,
-      senderDeviceId: row.senderDeviceId,
-      deletedForMe: row.deletedForMe,
-      editedAtMicros: row.editedAtMicros,
-      expiresAtMicros: expiresAtMicros ?? row.expiresAtMicros,
-      deliveryState: row.deliveryState,
-      deliveredAtMicros: row.deliveredAtMicros,
-      seenAtMicros: row.seenAtMicros,
-      controlKind: row.controlKind,
-    ),
-  );
-}
+) => putMessageApplyingControls(vault, tx, conversationId, row);

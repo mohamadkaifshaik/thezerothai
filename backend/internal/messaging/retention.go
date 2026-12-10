@@ -140,3 +140,100 @@ func convIDOf(ref *firestore.DocumentRef) string {
 	}
 	return ref.Parent.Parent.ID
 }
+
+// RetentionSweep is the retention step the cron runs (apiserver/ciphertext_sweep.go): one SweepCiphertext page, then one
+// SweepDisappeared page of the same size, as one CiphertextSweeper page (counts summed; More when either page was full;
+// OldestDue the older of the two).
+type RetentionSweep struct{ Repo *FirestoreRepo }
+
+var _ CiphertextSweeper = RetentionSweep{}
+
+// SweepCiphertext implements CiphertextSweeper for both retention promises. The disappearing page runs even when the
+// ciphertext page failed; the first error is returned.
+func (s RetentionSweep) SweepCiphertext(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
+	ct, cerr := s.Repo.SweepCiphertext(ctx, now, limit)
+	dis, derr := s.Repo.SweepDisappeared(ctx, now, limit)
+	out := ct
+	out.Due += dis.Due
+	out.Swept += dis.Swept
+	out.Skipped += dis.Skipped
+	out.More = ct.More || dis.More
+	if out.OldestDue.IsZero() || (!dis.OldestDue.IsZero() && dis.OldestDue.Before(out.OldestDue)) {
+		out.OldestDue = dis.OldestDue
+	}
+	if cerr != nil {
+		return out, cerr
+	}
+	return out, derr
+}
+
+// disappearRemoval is what SweepDisappeared writes on a plaintext message past its disappearing time: the text, the
+// request digest (a digest of the text) and the shared post id go, and so does disappearDue (the sweep's trigger). State,
+// sender, times and expiresAt stay: ListMessages keeps hiding the message by expiresAt.
+func disappearRemoval() []firestore.Update {
+	return []firestore.Update{
+		{Path: "text", Value: ""}, {Path: "requestHash", Value: ""},
+		{Path: "sharedPostId", Value: firestore.Delete}, {Path: "disappearDue", Value: firestore.Delete},
+	}
+}
+
+// SweepDisappeared runs one bounded page of the disappearing-messages sweep: the collection-group query `messages WHERE
+// disappearDue <= now ORDER BY disappearDue LIMIT limit` (the COLLECTION_GROUP ascending single-field index on
+// messages.disappearDue, firebase/firestore.indexes.json; Select("disappearDue"): no text is read), then one field-level
+// Update per hit with disappearRemoval under a LastUpdateTime precondition equal to the snapshot's, counting a document
+// changed or deleted since the query as Skipped, exactly as SweepCiphertext does.
+func (r *FirestoreRepo) SweepDisappeared(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
+	var res CiphertextSweepResult
+	if limit <= 0 {
+		return res, nil
+	}
+	docs, err := r.client.CollectionGroup(messagesCollection).Where("disappearDue", "<=", now).OrderBy("disappearDue", firestore.Asc).
+		Select("disappearDue").Limit(limit).Documents(ctx).GetAll()
+	if err != nil {
+		return res, fmt.Errorf("messaging: disappearing sweep query: %w", err)
+	}
+	res.Due, res.More = len(docs), len(docs) == limit
+	if len(docs) > 0 {
+		if at, ok := docs[0].Data()["disappearDue"].(time.Time); ok {
+			res.OldestDue = at.UTC()
+		}
+	}
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		firstErr error
+		sem      = make(chan struct{}, ciphertextSweepWorkers)
+	)
+	for _, d := range docs {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(d *firestore.DocumentSnapshot) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			defer func() {
+				if v := recover(); v != nil {
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = errors.New("messaging: disappearing sweep update panicked")
+					}
+					mu.Unlock()
+				}
+			}()
+			_, uerr := d.Ref.Update(ctx, disappearRemoval(), firestore.LastUpdateTime(d.UpdateTime))
+			mu.Lock()
+			defer mu.Unlock()
+			switch status.Code(uerr) {
+			case codes.OK:
+				res.Swept++
+			case codes.FailedPrecondition, codes.NotFound, codes.Aborted:
+				res.Skipped++
+			default:
+				if firstErr == nil {
+					firstErr = redactErr(fmt.Errorf("messaging: disappearing sweep update: %w", uerr), convIDOf(d.Ref), d.Ref.ID)
+				}
+			}
+		}(d)
+	}
+	wg.Wait()
+	return res, firstErr
+}

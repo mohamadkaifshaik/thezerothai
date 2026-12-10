@@ -604,6 +604,8 @@ extension type MessagingServiceClient (connect.Transport _transport) {
   /// Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
   /// purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
   /// revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  /// Works for plaintext messages too (unsend): the text and any shared post id are deleted the same way. The message then
+  /// reads unsent = true, and each participant preview pointing at it reads "Message deleted".
   Future<dzerothmessagingv1messaging.TombstoneOwnMessageResponse> tombstoneOwnMessage(
     dzerothmessagingv1messaging.TombstoneOwnMessageRequest input, {
     connect.Headers? headers,
@@ -632,6 +634,67 @@ extension type MessagingServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.MessagingService.createRealtimeTicket,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Edits the text of a plaintext message the caller sent (message controls). Encrypted conversations edit inside the
+  /// encryption instead (MessageContent.edit, sent as a control message): the server never sees that text.
+  /// Flag: "messaging" on for the caller (FEATURE_DISABLED before any lookup); a verified email, as for SendMessage.
+  /// Validation before any read: idempotency_key (format only: the edit is idempotent by state), conversation_id and
+  /// message_id (32 lower-case hex), text (the post grammar, as SendMessage; VALIDATION "text").
+  /// Refusals, in this order, inside one transaction: an unknown conversation, a non-participant, an unknown message and a
+  /// message the caller did not send are the one NOT_FOUND; a conversation whose peer is gone => CANNOT_MESSAGE; an
+  /// encrypted message (or conversation) => FAILED_PRECONDITION + ENCRYPTION_REQUIRED; a message that is not VISIBLE, that
+  /// has disappeared, whose text was purged, or that is older than MESSAGES_EDIT_WINDOW (15 minutes after created_at)
+  /// => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "edit_window". The same text again is a success that
+  /// writes nothing. request_hash keeps the original send's digest, so a retried SendMessage still replays.
+  /// Writes (an accepted edit): the message (text, editedAt), the conversation (rev + 1, which retires every since token
+  /// of the thread so both sides reload it, and updatedAt) and the preview of each participant entry whose last message
+  /// it is. A silent sync nudge goes to both participants; no push, no unread change.
+  /// Cost: 2 reads + at most 2 entry reads; at most 4 writes. Rate limit: the messaging per-minute default and the
+  /// shared "messages_mutation_daily" cap.
+  Future<dzerothmessagingv1messaging.EditMessageResponse> editMessage(
+    dzerothmessagingv1messaging.EditMessageRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.editMessage,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Sets the disappearing-messages timer of a plaintext conversation (message controls). Every message sent after it
+  /// carries expires_at = created_at + ttl_seconds; once that passes the message is hidden from ListMessages at once and
+  /// its text is deleted by the daily sweep (the record stays, as for a takedown). Messages sent before the change keep
+  /// their own expiry. Encrypted conversations set their timer inside the encryption (MessageContent.ttl_update), so this
+  /// RPC refuses them with FAILED_PRECONDITION + ENCRYPTION_REQUIRED.
+  /// ttl_seconds: 0 (off), 86400 (24 hours), 604800 (7 days) or 7776000 (90 days); anything else => VALIDATION
+  /// "ttl_seconds". Either participant may set it; the same value again writes nothing.
+  /// Flag, validation of idempotency_key and conversation_id, verified email, NOT_FOUND and CANNOT_MESSAGE as EditMessage.
+  /// Writes: the conversation (msgTtl, msgTtlBy, updatedAt); a silent sync nudge to both participants. The peer sees the
+  /// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
+  /// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
+  Future<dzerothmessagingv1messaging.SetMessageTimerResponse> setMessageTimer(
+    dzerothmessagingv1messaging.SetMessageTimerRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.setMessageTimer,
       input,
       signal: signal,
       headers: headers,

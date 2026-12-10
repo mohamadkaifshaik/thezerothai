@@ -18,7 +18,9 @@ import '../conversation/conversation_crypto.dart';
 import '../conversation/conversation_locks.dart';
 import '../pipeline/e2ee_types.dart';
 import 'message_content_codec.dart';
+import 'mls_envelope.dart';
 import '../receiver/message_receiver.dart';
+import '../receiver/mls_control_processor.dart';
 import '../pipeline/pipeline_support.dart';
 import '../sync/sync_budget.dart';
 
@@ -221,11 +223,20 @@ class EncryptedSender {
   /// the vault is not ready, or when the random source answers another
   /// length than was asked (audit L6). A random-source failure propagates.
   /// Nothing is saved in any of these cases.
+  ///
+  /// [control] (message controls) sends a control payload instead of a text:
+  /// an edit, a delete for everyone or a disappearing-timer update, built by
+  /// [MlsEnvelopeBuilder]; its report key is set here. The row then goes out
+  /// as a control message (no preview, no unread, a silent nudge) and, once
+  /// the server holds it, applies on this device as the peer's devices apply
+  /// it ([putMessageApplyingControls]). A text row carries the conversation's
+  /// disappearing timer (ConversationSync.disappearingTtlSeconds).
   Future<void> enqueue({
     required String localId,
     required String conversationId,
     required String text,
     String sharedPostId = '',
+    pb.MessageContent? control,
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
     if (!isConversationId(conversationId)) {
@@ -239,15 +250,32 @@ class EncryptedSender {
     } on _BadRandom {
       throw StateError('The random source answered another length.');
     }
-    // The report key and the exact bytes are fixed here, once.
-    final content = encodeMessageContent(
-      text: text,
-      sharedPostId: sharedPostId,
-      reportKey: reportKey,
-    );
+    if (control != null && !isControlEnvelope(control)) {
+      throw ArgumentError('Not a control payload.');
+    }
     final op = await _start();
     if (op == null) throw StateError('The vault is not ready.');
     await _session.runWrite((v) async {
+      // The report key and the exact bytes are fixed here, once.
+      final Uint8List content;
+      if (control != null) {
+        content = (control.deepCopy()..reportKey = reportKey).writeToBuffer();
+        if (content.length > kMaxMessageContentBytes) {
+          throw ArgumentError('The control payload is too long.');
+        }
+      } else {
+        final ttl =
+            (await v.conversation(conversationId))
+                ?.sync
+                .disappearingTtlSeconds ??
+            0;
+        content = encodeMessageContent(
+          text: text,
+          sharedPostId: sharedPostId,
+          reportKey: reportKey,
+          ttlSeconds: ttl,
+        );
+      }
       // Task 12 fix wave 11 (CR Nit 2): `owns` includes the device
       // generation, so a message typed in the instant "set up again" runs
       // is refused too (a failed send the user retries), although a plain
