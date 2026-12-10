@@ -133,7 +133,9 @@ func TestEditMessage_ValidatesBeforeAnyRead(t *testing.T) {
 }
 
 func TestMessageControls_NeedTheFlagForTheCaller(t *testing.T) {
-	r := newRig(t, func(r *rig) { r.reg = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{bob: {}}}) })
+	r := newRig(t, func(r *rig) {
+		r.reg = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{bob: {}}})
+	})
 	_, err := r.svc.EditMessage(verifiedCtx(), alice, editReq("x"))
 	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 	_, err = r.svc.SetMessageTimer(verifiedCtx(), alice, &messagingv1.SetMessageTimerRequest{IdempotencyKey: "timer-key-000001", ConversationId: aliceBobConv, TtlSeconds: 86400})
