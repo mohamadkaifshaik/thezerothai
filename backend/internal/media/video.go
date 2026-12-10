@@ -12,8 +12,6 @@ import (
 	"image/jpeg"
 	"math"
 
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,7 +20,6 @@ import (
 
 	"codeberg.org/gruf/go-ffmpreg/embed"
 	"codeberg.org/gruf/go-ffmpreg/wasm"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 	"github.com/tetratelabs/wazero"
 )
 
@@ -232,34 +229,10 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// videoContactSheet writes the verified clip to a private temporary directory and returns the contact sheet of its frames.
-// The clip is removed before it returns: on Cloud Run /tmp is in memory, so the clip's memory is gone when the caller
-// releases the video slot, and it is not held through the Vision calls.
+// videoContactSheet builds the video's contact sheet through the SheetMaker.
 func (s *service) videoContactSheet(ctx context.Context, d *Doc, gens verifiedGens) ([]byte, error) {
-	dir, err := os.MkdirTemp("", "clip-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	f, err := os.OpenFile(filepath.Join(dir, "clip.mp4"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return nil, err
-	}
-	written, err := s.Objects.WriteUploadTo(ctx, d.UploadPath, d.Bytes, gens.full, f)
-	closeErr := f.Close()
-	if errors.Is(err, objstore.ErrGenerationChanged) {
-		err = refuseInvalid("video_changed")
-	}
-	if err != nil {
-		return nil, err
-	}
-	if closeErr != nil {
-		return nil, closeErr
-	}
-	if written != d.Bytes {
-		return nil, refuseInvalid("video_size")
-	}
-	return videoSheet(ctx, dir, d)
+	res, err := s.sheets.MakeSheet(ctx, s.sheetRequest(SheetKindVideo, d, gens))
+	return res.Sheet, err
 }
 
 // screenVideo checks a video by its contact sheet (videoContactSheet). The caller's video slot is released as soon as the

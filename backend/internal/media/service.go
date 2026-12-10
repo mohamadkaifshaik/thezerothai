@@ -108,6 +108,9 @@ type Deps struct {
 	// GifDecodeTimeout the sampler's deadline (0 = 2 s). Overridable for tests.
 	GifQueueWait     time.Duration
 	GifDecodeTimeout time.Duration
+	// Sheets builds the GIF and video contact sheets. Nil means in this process (localSheets, over Objects and this
+	// service's screening counters).
+	Sheets SheetMaker
 	// Now is overridable for tests; nil means time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -130,6 +133,8 @@ type service struct {
 	// unitsCap and unitsCapNew are the per-uid Vision-units daily cap (media_vision_units_daily, A5.5), established and new-account tiers; in memory
 	// per instance, reset by a restart.
 	unitsCap, unitsCapNew *ratelimit.DailyCap
+	// sheets is Deps.Sheets, or localSheets when that is nil.
+	sheets SheetMaker
 }
 
 // New builds the media service. Missing dependencies are a programming error caught at startup.
@@ -161,11 +166,16 @@ func New(d Deps) (Service, error) {
 	if d.VideoScreenSlots <= 0 {
 		d.VideoScreenSlots = defaultVideoScreenSlots
 	}
-	return &service{
+	s := &service{
 		Deps: d, gifSlot: make(chan struct{}, d.GifScreenSlots), videoSlot: make(chan struct{}, d.VideoScreenSlots),
 		unitsCap:    ratelimit.NewDailyCap(d.VisionUnitsPerDay).WithClock(d.Now).WithShared(d.SharedCaps, limitVisionUnitsDaily),
 		unitsCapNew: ratelimit.NewDailyCap(d.VisionUnitsPerDayNewAccount).WithClock(d.Now).WithShared(d.SharedCaps, limitVisionUnitsDaily+"_new_account"),
-	}, nil
+	}
+	s.sheets = d.Sheets
+	if s.sheets == nil {
+		s.sheets = &localSheets{objects: d.Objects, active: &s.active, starts: &s.starts}
+	}
+	return s, nil
 }
 
 // extension maps an accepted content type to the object extension.
