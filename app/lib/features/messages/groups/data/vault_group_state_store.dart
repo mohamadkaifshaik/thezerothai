@@ -1,0 +1,221 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../../../core/crypto/mls_pair.dart';
+import '../../../../core/vault/secure_vault.dart';
+import '../../../../core/vault/vault_session.dart';
+import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../domain/group_crypto.dart' show kGroupGeneration;
+import '../domain/group_crypto_ports.dart';
+
+/// The prefix of a group chat's id in the device's encrypted storage. One-to-one
+/// conversation ids are 32 lower-case hex, so the two never meet, and
+/// `SecureVault.groupConversationIds` leaves these out: the one-to-one
+/// pipeline never walks a group chat.
+const String kGroupVaultPrefix = 'grp:';
+
+/// The vault id of group [groupId].
+String groupVaultId(String groupId) => '$kGroupVaultPrefix$groupId';
+
+/// Vault setting holding a create this device sent and has not seen answered
+/// (sealed `{"v":1,"request":b64,"state":b64}`; the key holds no id).
+const String kVaultSettingGroupPendingCreate = 'messages.groups.pendingCreate';
+
+/// [GroupStateStore] over the device's encrypted vault. [write] runs under the
+/// vault session's write mutex (shared with the one-to-one pipeline) in one
+/// vault transaction; every put must happen inside it.
+class VaultGroupStateStore implements GroupStateStore {
+  VaultGroupStateStore(this._session);
+
+  final VaultSession _session;
+  final Object _txKey = Object();
+
+  SecureVault get _vault {
+    final v = _session.vault;
+    if (v == null) throw StateError('The vault is not ready.');
+    return v;
+  }
+
+  VaultTx get _tx {
+    final tx = Zone.current[_txKey];
+    if (tx is! VaultTx) {
+      throw StateError('A group store write outside write().');
+    }
+    return tx;
+  }
+
+  @override
+  Future<T> write<T>(Future<T> Function() body) => _session.runWrite(
+    (v) => v.transaction((tx) => runZoned(body, zoneValues: {_txKey: tx})),
+  );
+
+  @override
+  Future<GroupDevice?> device() async {
+    final v = _session.vault;
+    if (v == null) return null;
+    final id = await v.deviceId();
+    final state = await v.deviceState();
+    if (id == null || state == null) return null;
+    return GroupDevice(id: id, state: state);
+  }
+
+  @override
+  Future<void> putDeviceState(Uint8List state) => _tx.putDeviceState(state);
+
+  @override
+  Future<GroupLocal?> group(String groupId) async {
+    final v = _vault;
+    final id = groupVaultId(groupId);
+    final rec = await v.group(id, kGroupGeneration);
+    if (rec == null) return null;
+    final conv = await v.conversation(id);
+    final pending = rec.pending;
+    return GroupLocal(
+      groupId: groupId,
+      epoch: rec.epoch,
+      state: rec.state,
+      afterEpoch: conv?.afterPair?.epoch ?? 0,
+      sinceToken: conv?.sync.sinceToken ?? '',
+      pending: pending == null
+          ? null
+          : GroupPendingCommit(
+              builtOn: pending.builtOn.epoch,
+              commit: pending.commit,
+            ),
+    );
+  }
+
+  @override
+  Future<void> putGroup(GroupLocal group) async {
+    final tx = _tx;
+    final id = groupVaultId(group.groupId);
+    final pending = group.pending;
+    await tx.putGroup(
+      GroupRecord(
+        conversationId: id,
+        generation: kGroupGeneration,
+        epoch: group.epoch,
+        state: group.state,
+        pending: pending == null
+            ? null
+            : PendingCommit(
+                kind: PendingKind.change,
+                builtOn: MlsPair(kGroupGeneration, pending.builtOn),
+                commit: pending.commit,
+              ),
+      ),
+    );
+    if (group.afterEpoch > 0) {
+      await tx.setAfterPair(id, MlsPair(kGroupGeneration, group.afterEpoch));
+    }
+    final conv = await _vault.conversation(id);
+    final sync = conv?.sync ?? const ConversationSync();
+    if (sync.sinceToken != group.sinceToken) {
+      await tx.putConversationSync(
+        id,
+        sync.copyWith(sinceToken: group.sinceToken),
+      );
+    }
+  }
+
+  /// Only the MLS state goes: the decrypted history stays readable after a
+  /// leave or a removal.
+  @override
+  Future<void> deleteGroup(String groupId) =>
+      _tx.deleteGroup(groupVaultId(groupId), kGroupGeneration);
+
+  @override
+  Future<bool> hasMessage(String groupId, String messageId) =>
+      _vault.hasMessage(groupVaultId(groupId), messageId);
+
+  @override
+  Future<GroupStoredMessage?> message(String groupId, String messageId) async {
+    final m = await _vault.message(groupVaultId(groupId), messageId);
+    return m == null ? null : _fromStored(groupId, m);
+  }
+
+  @override
+  Future<void> putMessage(GroupStoredMessage m) => _tx.putMessage(
+    StoredMessage(
+      conversationId: groupVaultId(m.groupId),
+      messageId: m.messageId,
+      createdAtMicros: m.createdAtMicros,
+      mine: m.mine,
+      state: switch (m.state) {
+        GroupMessageLocalState.visible => StoredMessageState.visible,
+        GroupMessageLocalState.removed => StoredMessageState.removed,
+        GroupMessageLocalState.undecryptable =>
+          StoredMessageState.undecryptable,
+      },
+      generation: kGroupGeneration,
+      epoch: m.epoch,
+      content: m.state == GroupMessageLocalState.visible ? m.content : null,
+      check: m.check,
+      senderDeviceId: m.senderDeviceId,
+      editedAtMicros: m.editedAtMicros,
+    ),
+  );
+
+  @override
+  Future<List<GroupStoredMessage>> messages(
+    String groupId, {
+    int limit = 50,
+  }) async => [
+    for (final m in await _vault.messages(groupVaultId(groupId), limit: limit))
+      _fromStored(groupId, m),
+  ];
+
+  @override
+  Future<GroupPendingCreate?> pendingCreate() async {
+    final raw = await _vault.setting(kVaultSettingGroupPendingCreate);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(utf8.decode(raw)) as Map<String, Object?>;
+      if (m['v'] != 1) return null;
+      return GroupPendingCreate(
+        request: pb.CreateGroupRequest.fromBuffer(
+          base64Decode(m['request']! as String),
+        ),
+        state: base64Decode(m['state']! as String),
+      );
+    } on Object {
+      return null; // unreadable: dropped (the create is lost, never half-applied)
+    }
+  }
+
+  @override
+  Future<void> putPendingCreate(GroupPendingCreate? pending) => _tx.putSetting(
+    kVaultSettingGroupPendingCreate,
+    pending == null
+        ? Uint8List(0)
+        : Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'v': 1,
+                'request': base64Encode(pending.request.writeToBuffer()),
+                'state': base64Encode(pending.state),
+              }),
+            ),
+          ),
+  );
+
+  GroupStoredMessage _fromStored(String groupId, StoredMessage m) =>
+      GroupStoredMessage(
+        groupId: groupId,
+        messageId: m.messageId,
+        createdAtMicros: m.createdAtMicros,
+        mine: m.mine,
+        epoch: m.epoch,
+        content: m.content,
+        state: switch (m.state) {
+          StoredMessageState.visible => GroupMessageLocalState.visible,
+          StoredMessageState.undecryptable =>
+            GroupMessageLocalState.undecryptable,
+          _ => GroupMessageLocalState.removed,
+        },
+        check: m.check,
+        senderDeviceId: m.senderDeviceId,
+        editedAtMicros: m.editedAtMicros,
+      );
+}

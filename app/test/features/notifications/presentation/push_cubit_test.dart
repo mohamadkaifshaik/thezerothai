@@ -524,6 +524,28 @@ void main() {
       },
     );
 
+    test('a group push or sync nudge counts apart from direct messages',
+        () async {
+      final cubit = buildMessaging();
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      messaging.foreground
+        ..add(PushMessage(type: 'group_message', conversationId: id))
+        ..add(PushMessage(type: 'group_sync', conversationId: id))
+        // A malformed group id names nothing.
+        ..add(const PushMessage(type: 'group_message', conversationId: 'x'));
+      await pumpEventQueue();
+
+      expect(cubit.state.groupPushes, 2);
+      expect(cubit.state.lastGroupId, id);
+      // The direct-message pipeline and badge never see a group id.
+      expect(cubit.state.messagePushes, 0);
+      expect(messagePushes, isEmpty);
+      expect(foreground, 0);
+      expect(cubit.state.received, 0);
+    });
+
     test('the counter grows per push, so a second push for the same '
         'conversation still nudges', () async {
       final cubit = buildMessaging();

@@ -86,7 +86,9 @@ abstract interface class SecureVault {
   /// Every generation of [conversationId], ascending generation.
   Future<List<GroupRecord>> groups(String conversationId);
 
-  /// The conversations that have a group state: distinct, ascending.
+  /// The conversations that have a group state: distinct, ascending. Group
+  /// chats (ids starting `grp:`, `VaultGroupStateStore`) are left out: they
+  /// are not one-to-one conversations and that pipeline never walks them.
   Future<List<String>> groupConversationIds();
 
   /// The marks and sync record of [conversationId], or null when it has none

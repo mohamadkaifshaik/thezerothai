@@ -80,6 +80,7 @@ import '../features/messages/domain/e2ee/device/encryption_access.dart';
 import '../features/messages/domain/e2ee/device/encryption_device.dart';
 import '../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../features/messages/domain/messaging_feature_flag.dart';
+import '../features/messages/groups/domain/group_chats.dart';
 import '../features/messages/presentation/bloc/conversations_session.dart';
 import '../features/messages/presentation/widgets/foreground_message_banner.dart';
 import '../features/messages/presentation/e2ee/encryption_status.dart';
@@ -177,6 +178,7 @@ class AppWidget extends StatefulWidget {
     this.vaultSession,
     this.encryptionDevice,
     this.encryptedMessaging,
+    this.groupChats,
     this.e2eeFlagApplied,
     this.flagsRefresh,
   });
@@ -199,6 +201,9 @@ class AppWidget extends StatefulWidget {
   final VaultSession? vaultSession;
   final EncryptionDevice? encryptionDevice;
   final EncryptedMessaging? encryptedMessaging;
+
+  /// Group chats (flag `groups`); null in tests that never open them.
+  final GroupChats? groupChats;
 
   final AuthBloc authBloc;
   final OnboardingBloc onboardingBloc;
@@ -1286,6 +1291,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider<GifPreparer>.value(value: _gifPreparer),
         RepositoryProvider.value(value: widget.notificationsRepository),
         RepositoryProvider.value(value: widget.messagingRepository),
+        if (widget.groupChats != null)
+          RepositoryProvider<GroupChats>.value(value: widget.groupChats!),
         RepositoryProvider.value(value: widget.moderationRepository),
         RepositoryProvider.value(value: widget.engagementRepository),
         if (widget.impressionTracker != null)

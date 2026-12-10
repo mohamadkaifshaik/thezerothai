@@ -1,0 +1,166 @@
+import 'dart:typed_data';
+
+import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
+import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+
+// The seams of [GroupCrypto]: the group RPCs, the key-package claims and the
+// device-local storage. Production adapters: `GroupsRepository`,
+// `KeysGroupClaims` and `VaultGroupStateStore`; tests use in-memory ones.
+
+/// The group RPCs [GroupCrypto] makes. Errors are `AppException`s
+/// (`StaleEpochException` for a commit or send on an old epoch).
+abstract interface class GroupApi {
+  Future<pb.Group> createGroup(pb.CreateGroupRequest request);
+  Future<pb.Group> getGroup(String groupId);
+  Future<pb.Group> addMembers(pb.AddGroupMembersRequest request);
+  Future<pb.Group> removeMember(pb.RemoveGroupMemberRequest request);
+  Future<pb.GroupMessage> send(pb.SendGroupMessageRequest request);
+  Future<pb.ListGroupMessagesResponse> listMessages(
+    pb.ListGroupMessagesRequest request,
+  );
+  Future<pb.CommitGroupResponse> commit(pb.CommitGroupRequest request);
+  Future<pb.ListGroupCommitsResponse> listCommits(
+    pb.ListGroupCommitsRequest request,
+  );
+  Future<pb.ListGroupWelcomesResponse> listWelcomes(String deviceId);
+  Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request);
+}
+
+/// Key-package claims ([groupId] set: a co-member's devices in that group).
+abstract interface class GroupKeyClaims {
+  Future<kpb.ClaimKeyPackagesResponse> claim({
+    required String userId,
+    String excludeDeviceId = '',
+    required String idempotencyKey,
+    String groupId = '',
+  });
+}
+
+/// This device's MLS identity.
+class GroupDevice {
+  const GroupDevice({required this.id, required this.state});
+
+  /// The device id bytes (UTF-8 of the id the server knows).
+  final Uint8List id;
+  final Uint8List state;
+}
+
+/// A commit this device sent and has not seen applied: [state] is the group
+/// state with the commit pending, [commit] the exact bytes sent.
+class GroupPendingCommit {
+  const GroupPendingCommit({required this.builtOn, required this.commit});
+
+  final int builtOn;
+  final Uint8List commit;
+}
+
+/// The local MLS state of one encrypted group.
+class GroupLocal {
+  const GroupLocal({
+    required this.groupId,
+    required this.epoch,
+    required this.state,
+    required this.afterEpoch,
+    this.sinceToken = '',
+    this.pending,
+  });
+
+  final String groupId;
+
+  /// The epoch [state] is in (a pending commit does not move it).
+  final int epoch;
+  final Uint8List state;
+
+  /// The epoch the last applied commit was built on (`ListGroupCommits`
+  /// after-pair, exclusive).
+  final int afterEpoch;
+
+  /// The `ListGroupMessages` since token of the last complete pass.
+  final String sinceToken;
+  final GroupPendingCommit? pending;
+
+  GroupLocal copyWith({
+    int? epoch,
+    Uint8List? state,
+    int? afterEpoch,
+    String? sinceToken,
+    GroupPendingCommit? pending,
+    bool clearPending = false,
+  }) => GroupLocal(
+    groupId: groupId,
+    epoch: epoch ?? this.epoch,
+    state: state ?? this.state,
+    afterEpoch: afterEpoch ?? this.afterEpoch,
+    sinceToken: sinceToken ?? this.sinceToken,
+    pending: clearPending ? null : (pending ?? this.pending),
+  );
+
+  @override
+  String toString() => 'GroupLocal($groupId, epoch $epoch)';
+}
+
+/// One decrypted (or undecryptable) group message kept on this device.
+class GroupStoredMessage {
+  const GroupStoredMessage({
+    required this.groupId,
+    required this.messageId,
+    required this.createdAtMicros,
+    required this.mine,
+    required this.epoch,
+    this.content,
+    this.state = GroupMessageLocalState.visible,
+    this.check = 'ok',
+    this.senderDeviceId,
+    this.editedAtMicros,
+  });
+
+  final String groupId;
+  final String messageId;
+  final int createdAtMicros;
+  final bool mine;
+  final int epoch;
+
+  /// The serialized `MessageContent`; null unless [state] is visible.
+  final Uint8List? content;
+  final GroupMessageLocalState state;
+
+  /// One of `StoredMessageCheck` (`ok`, `unverified`, ...).
+  final String check;
+  final Uint8List? senderDeviceId;
+  final int? editedAtMicros;
+
+  @override
+  String toString() => 'GroupStoredMessage($groupId/$messageId)';
+}
+
+enum GroupMessageLocalState { visible, removed, undecryptable }
+
+/// A create this device sent and has not seen answered (kept so a restart
+/// sends the same request again and keeps the creator's state).
+class GroupPendingCreate {
+  const GroupPendingCreate({required this.request, required this.state});
+
+  final pb.CreateGroupRequest request;
+
+  /// The group state with the init commit pending.
+  final Uint8List state;
+}
+
+/// The device-local storage [GroupCrypto] uses. [write] runs its body
+/// serialized with every other write to the device's encrypted storage (the
+/// one-to-one pipeline included), so a body that reads the device state,
+/// calls the engine and stores the result cannot lose an update.
+abstract interface class GroupStateStore {
+  Future<T> write<T>(Future<T> Function() body);
+  Future<GroupDevice?> device();
+  Future<void> putDeviceState(Uint8List state);
+  Future<GroupLocal?> group(String groupId);
+  Future<void> putGroup(GroupLocal group);
+  Future<void> deleteGroup(String groupId);
+  Future<bool> hasMessage(String groupId, String messageId);
+  Future<GroupStoredMessage?> message(String groupId, String messageId);
+  Future<void> putMessage(GroupStoredMessage message);
+  Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50});
+  Future<GroupPendingCreate?> pendingCreate();
+  Future<void> putPendingCreate(GroupPendingCreate? pending);
+}

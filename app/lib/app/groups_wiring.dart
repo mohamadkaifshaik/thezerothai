@@ -1,0 +1,94 @@
+import 'dart:async';
+
+import 'package:uuid/uuid.dart';
+
+import '../core/crypto/crypto_engine.dart';
+import '../core/network/api_client.dart';
+import '../core/session/user_ids.dart';
+import '../core/vault/vault_session.dart';
+import '../core/vault/vault_status.dart';
+import '../features/keys/data/keys_repository.dart';
+import '../features/messages/domain/messaging_feature_flag.dart';
+import '../features/messages/groups/data/groups_repository.dart';
+import '../features/messages/groups/data/vault_group_state_store.dart';
+import '../features/messages/groups/domain/group_chats.dart';
+import '../features/messages/groups/domain/group_crypto.dart';
+import '../features/messages/groups/groups_feature_flag.dart';
+import '../features/notifications/presentation/bloc/push_cubit.dart';
+import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'session_wiring.dart';
+
+/// Builds the group chats facade for the app's lifetime (bootstrap keeps it
+/// out of its own file, which is near the split size).
+///
+/// - The repository sits behind the `groups` flag gate.
+/// - Encryption is built only where the vault is supported ([vaultSupported]);
+///   new groups are encrypted while the vault is ready and `e2ee_dm` is on.
+/// - On each vault open, a create a killed launch left unanswered is sent
+///   again and waiting welcomes are joined (after the device keys' and the
+///   direct-message pipeline's hooks, registered before this one).
+/// - A group push or sync nudge pulls that group.
+GroupChats buildGroupChats({
+  required ApiClient apiClient,
+  required OnboardingBloc onboardingBloc,
+  required VaultSession vaultSession,
+  required KeysRepository keysRepository,
+  required CryptoEngine Function() engine,
+  required PushCubit pushCubit,
+  required bool vaultSupported,
+  void Function(Object error, StackTrace stack)? onUnexpectedError,
+}) {
+  const uuid = Uuid();
+  Future<String> newKey() async => uuid.v4();
+  final repository = GroupsRepository(
+    apiClient: apiClient,
+    gate: buildServiceGate(
+      onboardingBloc,
+      kFeatureGroups,
+      onUnexpectedError: onUnexpectedError,
+    ),
+  );
+  final crypto = vaultSupported
+      ? GroupCrypto(
+          store: VaultGroupStateStore(vaultSession),
+          engine: engine,
+          api: repository,
+          keys: KeysGroupClaims(keysRepository),
+          ownUserId: () => onboardingBloc.state.myUserId ?? '',
+          newKey: newKey,
+        )
+      : null;
+  bool groupsOn() =>
+      onboardingBloc.state.enabledFeatures.contains(kFeatureGroups);
+  final chats = GroupChats(
+    repository: repository,
+    crypto: crypto,
+    canEncrypt: () =>
+        vaultSession.status.value == VaultStatus.ready &&
+        onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm),
+    newKey: newKey,
+  );
+  if (crypto != null) {
+    vaultSession.addVaultReadyHook((_) async {
+      if (!groupsOn()) return;
+      // Never holds the ready hooks up: the work runs on its own.
+      unawaited(
+        Future(() async {
+          await crypto.resumePendingCreate();
+          await crypto.joinFromWelcomes();
+        }).catchError((Object e, StackTrace s) {
+          // Offline or refused: the next vault open or push tries again.
+        }),
+      );
+    });
+    var previous = pushCubit.state.groupPushes;
+    pushCubit.stream.listen((state) {
+      final grew = state.groupPushes > previous;
+      previous = state.groupPushes;
+      if (grew && groupsOn() && state.lastGroupId.isNotEmpty) {
+        unawaited(chats.onPush(state.lastGroupId));
+      }
+    });
+  }
+  return chats;
+}

@@ -1,0 +1,320 @@
+import '../../../../core/network/app_exception.dart';
+import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../domain/e2ee/sender/message_content_codec.dart';
+import '../data/groups_repository.dart';
+import 'group_crypto.dart';
+import 'group_crypto_ports.dart';
+
+/// What a group message reads as on this device.
+enum GroupItemKind {
+  /// A message whose text this device shows.
+  text,
+
+  /// A system line (created, renamed, added, removed, left, admin).
+  system,
+
+  /// Unsent by its sender.
+  unsent,
+
+  /// Encrypted and not readable on this device (sent before it joined, or
+  /// its ciphertext expired, or it could not be opened).
+  unreadable,
+
+  /// Encrypted and not opened yet (the next sync opens it).
+  waiting,
+}
+
+/// One row of a group thread: the server's row plus what this device knows.
+class GroupThreadItem {
+  const GroupThreadItem({
+    required this.message,
+    required this.kind,
+    this.text = '',
+    this.edited = false,
+    this.unverified = false,
+    this.replyToMessageId = '',
+  });
+
+  final pb.GroupMessage message;
+  final GroupItemKind kind;
+
+  /// The message text ([GroupItemKind.text]) or the new name (a rename line).
+  final String text;
+  final bool edited;
+
+  /// Encrypted, and its sender device or report commitment did not check out.
+  final bool unverified;
+  final String replyToMessageId;
+
+  String get id => message.id;
+  bool get mine => message.fromSelf;
+}
+
+/// One open group: the group and its newest messages, oldest first.
+class GroupThread {
+  const GroupThread({
+    required this.group,
+    required this.items,
+    this.trust,
+    this.joined = true,
+  });
+
+  final pb.Group group;
+  final List<GroupThreadItem> items;
+
+  /// Encrypted groups: the tree checked against the member list.
+  final GroupTrust? trust;
+
+  /// Encrypted groups: false while this device waits to be welcomed.
+  final bool joined;
+
+  bool get encrypted =>
+      group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
+}
+
+/// The group chats feature as the screens use it: plaintext groups through
+/// [GroupsRepository], encrypted ones through [GroupCrypto] as well. A new
+/// group is encrypted whenever this device can encrypt ([canEncrypt]).
+class GroupChats {
+  GroupChats({
+    required GroupsRepository repository,
+    required GroupCrypto? crypto,
+    required bool Function() canEncrypt,
+    required Future<String> Function() newKey,
+  }) : _repo = repository,
+       _crypto = crypto,
+       _canEncrypt = canEncrypt,
+       _newKey = newKey;
+
+  final GroupsRepository _repo;
+  final GroupCrypto? _crypto;
+  final bool Function() _canEncrypt;
+  final Future<String> Function() _newKey;
+
+  /// Whether a group created now would be end-to-end encrypted.
+  bool get createsEncrypted => _crypto != null && _canEncrypt();
+
+  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
+      _repo.listGroups(pageToken: pageToken);
+
+  Future<pb.Group> getGroup(String groupId) => _repo.getGroup(groupId);
+
+  /// Opens [groupId]: syncs an encrypted group first, then reads the newest
+  /// page and joins it with this device's decrypted copies.
+  Future<GroupThread> open(String groupId) async {
+    final crypto = _crypto;
+    var joined = true;
+    pb.Group? synced;
+    final first = await _repo.listMessages(
+      pb.ListGroupMessagesRequest(groupId: groupId, pageSize: 50),
+    );
+    var group = first.hasGroup() ? first.group : await _repo.getGroup(groupId);
+    final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
+    GroupTrust? trust;
+    if (encrypted && crypto != null) {
+      final report = await crypto.sync(groupId);
+      joined = report.joined;
+      synced = report.group;
+      if (synced != null) group = synced;
+      if (joined) trust = await crypto.verify(group);
+    }
+    final items = <GroupThreadItem>[];
+    for (final m in first.messages.reversed) {
+      items.add(await _item(groupId, m, encrypted));
+    }
+    return GroupThread(
+      group: group,
+      items: items,
+      trust: trust,
+      joined: !encrypted || joined,
+    );
+  }
+
+  Future<GroupThreadItem> _item(
+    String groupId,
+    pb.GroupMessage m,
+    bool encrypted,
+  ) async {
+    if (m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT) {
+      return GroupThreadItem(
+        message: m,
+        kind: GroupItemKind.system,
+        text: m.eventText,
+      );
+    }
+    if (m.unsent) {
+      return GroupThreadItem(message: m, kind: GroupItemKind.unsent);
+    }
+    if (!m.encrypted) {
+      return GroupThreadItem(
+        message: m,
+        kind: GroupItemKind.text,
+        text: m.text,
+        edited: m.hasEditedAt(),
+      );
+    }
+    final crypto = _crypto;
+    final stored = crypto == null ? null : await crypto.stored(groupId, m.id);
+    if (stored == null) {
+      return GroupThreadItem(
+        message: m,
+        kind: m.ciphertextRemoved
+            ? GroupItemKind.unreadable
+            : GroupItemKind.waiting,
+      );
+    }
+    switch (stored.state) {
+      case GroupMessageLocalState.removed:
+        return GroupThreadItem(message: m, kind: GroupItemKind.unsent);
+      case GroupMessageLocalState.undecryptable:
+        return GroupThreadItem(message: m, kind: GroupItemKind.unreadable);
+      case GroupMessageLocalState.visible:
+        final d = decodeMessageContentLenient(stored.content!);
+        return GroupThreadItem(
+          message: m,
+          kind: GroupItemKind.text,
+          text: d.text,
+          edited: stored.editedAtMicros != null,
+          unverified: stored.check != 'ok',
+          replyToMessageId: d.replyToMessageId,
+        );
+    }
+  }
+
+  /// Sends [text] to [group] (encrypted when the group is).
+  Future<void> send(pb.Group group, String text, {String replyTo = ''}) async {
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      await _requireCrypto().sendText(group.id, text, replyTo: replyTo);
+      return;
+    }
+    await _repo.sendPlain(
+      idempotencyKey: await _newKey(),
+      groupId: group.id,
+      text: text,
+    );
+  }
+
+  Future<void> edit(pb.Group group, String messageId, String text) async {
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      await _requireCrypto().sendEdit(group.id, messageId, text);
+      return;
+    }
+    await _repo.editPlain(
+      idempotencyKey: await _newKey(),
+      groupId: group.id,
+      messageId: messageId,
+      text: text,
+    );
+  }
+
+  Future<void> unsend(pb.Group group, String messageId) async => _repo.unsend(
+    idempotencyKey: await _newKey(),
+    groupId: group.id,
+    messageId: messageId,
+  );
+
+  Future<void> markRead(String groupId) => _repo.markRead(groupId);
+
+  /// Creates a group of [memberIds] named [name]; encrypted when
+  /// [createsEncrypted].
+  Future<pb.Group> create({
+    required String name,
+    required List<String> memberIds,
+  }) async {
+    final crypto = _crypto;
+    if (crypto != null && _canEncrypt()) {
+      return crypto.createGroup(name: name, memberIds: memberIds);
+    }
+    return _repo.createGroup(
+      pb.CreateGroupRequest(
+        idempotencyKey: await _newKey(),
+        name: name,
+        memberIds: memberIds,
+      ),
+    );
+  }
+
+  Future<pb.Group> addMembers(pb.Group group, List<String> userIds) async {
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      return _requireCrypto().addMembers(group.id, userIds);
+    }
+    return _repo.addMembers(
+      pb.AddGroupMembersRequest(
+        idempotencyKey: await _newKey(),
+        groupId: group.id,
+        memberIds: userIds,
+      ),
+    );
+  }
+
+  Future<pb.Group> removeMember(pb.Group group, String userId) async {
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      return _requireCrypto().removeMember(group.id, userId);
+    }
+    return _repo.removeMember(
+      pb.RemoveGroupMemberRequest(
+        idempotencyKey: await _newKey(),
+        groupId: group.id,
+        userId: userId,
+      ),
+    );
+  }
+
+  Future<void> leave(pb.Group group, {required String ownUserId}) async {
+    final crypto = _crypto;
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS &&
+        crypto != null) {
+      await crypto.leave(group.id);
+      return;
+    }
+    await _repo.removeMember(
+      pb.RemoveGroupMemberRequest(
+        idempotencyKey: await _newKey(),
+        groupId: group.id,
+        userId: ownUserId,
+      ),
+    );
+  }
+
+  Future<pb.Group> rename(pb.Group group, String name) async =>
+      _repo.renameGroup(
+        idempotencyKey: await _newKey(),
+        groupId: group.id,
+        name: name,
+      );
+
+  Future<pb.Group> setAdmin(
+    pb.Group group,
+    String userId, {
+    required bool admin,
+  }) async => _repo.setAdmin(
+    idempotencyKey: await _newKey(),
+    groupId: group.id,
+    userId: userId,
+    admin: admin,
+  );
+
+  /// Syncs an encrypted group after a push (welcomes first). Plaintext groups
+  /// need nothing: the screen reloads.
+  Future<void> onPush(String groupId) async {
+    final crypto = _crypto;
+    if (crypto == null) return;
+    try {
+      await crypto.joinFromWelcomes();
+      await crypto.sync(groupId);
+    } on GroupCryptoException {
+      // Not joined or not ready: the next open tries again.
+    } on AppException {
+      // Offline or refused: the next open tries again.
+    }
+  }
+
+  GroupCrypto _requireCrypto() {
+    final crypto = _crypto;
+    if (crypto == null) {
+      throw const GroupCryptoException(GroupCryptoFailure.unavailable);
+    }
+    return crypto;
+  }
+}

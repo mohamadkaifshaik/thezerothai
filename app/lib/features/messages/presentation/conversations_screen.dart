@@ -12,6 +12,7 @@ import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/session/user_ids.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart' show VaultStatus;
 import '../../../core/widgets/shell/app_top_bar.dart';
@@ -31,6 +32,9 @@ import '../domain/e2ee/device/encryption_device.dart';
 import '../domain/message_search.dart';
 import '../domain/messaging_feature_flag.dart';
 import '../domain/messaging_feature_gate.dart';
+import '../groups/domain/group_chats.dart';
+import '../groups/groups_feature_flag.dart';
+import '../groups/presentation/groups_section.dart';
 import 'bloc/conversations_cubit.dart';
 import 'bloc/conversations_session.dart';
 import 'bloc/messages_badge_cubit.dart';
@@ -543,6 +547,25 @@ class _ConversationsViewState extends State<ConversationsList>
                                         () => context.push(
                                           AppRouter.messageRequestsPath,
                                         ),
+                                  ),
+                                ),
+                              ),
+                            // Group chats (flag `groups`) above the
+                            // one-to-one list, INBOX only.
+                            if (_isInbox &&
+                                isFeatureEnabled(context, kFeatureGroups))
+                              _inset(
+                                inset,
+                                SliverToBoxAdapter(
+                                  child: InboxGroups(
+                                    chats: context.read<GroupChats>(),
+                                    ownUserId:
+                                        context
+                                            .read<OnboardingBloc>()
+                                            .state
+                                            .myUserId ??
+                                        '',
+                                    canCreate: widget.canCompose,
                                   ),
                                 ),
                               ),

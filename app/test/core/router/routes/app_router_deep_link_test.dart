@@ -144,6 +144,25 @@ void main() {
       }
     });
 
+    test('keeps /messages/groups/<32 lower-case hex>; nothing else under it',
+        () {
+      expect(
+        AppRouter.deepLinkTarget(Uri.parse('/messages/groups/$convId')),
+        '/messages/groups/$convId',
+      );
+      for (final bad in <String>[
+        '/messages/groups',
+        '/messages/groups/',
+        '/messages/groups/new',
+        '/messages/groups/$convId/info',
+        '/messages/groups/${'AB12' * 8}',
+        '/messages/groups/$convId?x=1',
+        '/messages/groups/groups/$convId',
+      ]) {
+        expect(AppRouter.deepLinkTarget(Uri.parse(bad)), isNull, reason: bad);
+      }
+    });
+
     test('rejects every other /messages shape (the allowlist is exact)', () {
       for (final bad in <String>[
         // Not conversation targets at all.

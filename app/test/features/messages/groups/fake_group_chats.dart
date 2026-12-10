@@ -1,0 +1,151 @@
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
+const kOwnId = 'uid-1';
+final kGroupId = 'ab12' * 8;
+
+pb.GroupMember member(String uid, {bool admin = false, String? name}) =>
+    pb.GroupMember(
+      user: common.AuthorSnapshot(
+        userId: uid,
+        handle: uid,
+        displayName: name ?? 'User $uid',
+      ),
+      admin: admin,
+    );
+
+pb.Group aGroup({
+  String? id,
+  String name = 'Trip',
+  bool encrypted = false,
+  bool admin = true,
+  int unread = 0,
+  String snippet = '',
+}) => pb.Group(
+  id: id ?? kGroupId,
+  name: name,
+  members: [
+    member(kOwnId, admin: admin, name: 'Me'),
+    member('u-ada', name: 'Ada'),
+    member('u-sam', name: 'Sam'),
+  ],
+  memberCount: 3,
+  callerIsAdmin: admin,
+  unreadCount: Int64(unread),
+  encryption: encrypted
+      ? GroupEncryption.GROUP_ENCRYPTION_MLS
+      : GroupEncryption.GROUP_ENCRYPTION_NONE,
+  lastSnippet: snippet,
+  lastSenderId: snippet.isEmpty ? '' : 'u-ada',
+  lastEvent: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+);
+
+GroupThreadItem textItem(
+  String id,
+  String text, {
+  String from = 'u-ada',
+  DateTime? at,
+}) => GroupThreadItem(
+  message: pb.GroupMessage(
+    id: id,
+    groupId: kGroupId,
+    senderId: from,
+    fromSelf: from == kOwnId,
+    text: text,
+    createdAt: Timestamp.fromDateTime(at ?? DateTime.now()),
+    event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+  ),
+  kind: GroupItemKind.text,
+  text: text,
+);
+
+/// An in-memory [GroupChats] for screen tests: records each call.
+class FakeGroupChats implements GroupChats {
+  FakeGroupChats({this.encrypts = false});
+
+  bool encrypts;
+  final List<pb.Group> groups = [];
+  GroupThread? thread;
+  Object? failNext;
+  final List<String> calls = [];
+
+  Future<T> _do<T>(String call, T Function() answer) async {
+    calls.add(call);
+    final fail = failNext;
+    if (fail != null) {
+      failNext = null;
+      throw fail;
+    }
+    return answer();
+  }
+
+  @override
+  bool get createsEncrypted => encrypts;
+
+  @override
+  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
+      _do('list', () => pb.ListGroupsResponse(groups: groups));
+
+  @override
+  Future<pb.Group> getGroup(String groupId) =>
+      _do('get $groupId', () => thread!.group);
+
+  @override
+  Future<GroupThread> open(String groupId) =>
+      _do('open $groupId', () => thread!);
+
+  @override
+  Future<void> send(pb.Group group, String text, {String replyTo = ''}) =>
+      _do('send $text${replyTo.isEmpty ? '' : ' reply:$replyTo'}', () {});
+
+  @override
+  Future<void> edit(pb.Group group, String messageId, String text) =>
+      _do('edit $messageId $text', () {});
+
+  @override
+  Future<void> unsend(pb.Group group, String messageId) =>
+      _do('unsend $messageId', () {});
+
+  @override
+  Future<void> markRead(String groupId) => _do('read $groupId', () {});
+
+  @override
+  Future<pb.Group> create({
+    required String name,
+    required List<String> memberIds,
+  }) => _do(
+    'create $name ${memberIds.join(',')}',
+    () => aGroup(name: name, encrypted: encrypts),
+  );
+
+  @override
+  Future<pb.Group> addMembers(pb.Group g, List<String> userIds) =>
+      _do('add ${userIds.join(',')}', () => g);
+
+  @override
+  Future<pb.Group> removeMember(pb.Group g, String userId) =>
+      _do('remove $userId', () => g);
+
+  @override
+  Future<void> leave(pb.Group g, {required String ownUserId}) =>
+      _do('leave $ownUserId', () {});
+
+  @override
+  Future<pb.Group> rename(pb.Group g, String name) =>
+      _do('rename $name', () => g);
+
+  @override
+  Future<pb.Group> setAdmin(pb.Group g, String userId, {required bool admin}) =>
+      _do('admin $userId $admin', () => g);
+
+  @override
+  Future<void> onPush(String groupId) => _do('push $groupId', () {});
+}
+
+GroupTrust untrusted() =>
+    const GroupTrust(unknownDevices: ['dev-x'], membersWithoutDevice: []);

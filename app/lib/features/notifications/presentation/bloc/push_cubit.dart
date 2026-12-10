@@ -22,6 +22,8 @@ class PushState {
     this.registered = false,
     this.messagePushes = 0,
     this.lastMessageConversationId = '',
+    this.groupPushes = 0,
+    this.lastGroupId = '',
   });
 
   /// iOS/Android with the flag on. False on web: no prompt, no token.
@@ -51,6 +53,13 @@ class PushState {
   final int messagePushes;
   final String lastMessageConversationId;
 
+  /// Foreground group chat pushes and sync nudges received this session,
+  /// counted apart from [messagePushes] (group ids have the conversation id
+  /// shape, so the direct-message pipeline must never see them);
+  /// [lastGroupId] says which group.
+  final int groupPushes;
+  final String lastGroupId;
+
   /// Offer the in-app "Turn on notifications" prompt.
   bool get canPrompt =>
       supported && permission == PushPermission.notDetermined && !requesting;
@@ -64,6 +73,8 @@ class PushState {
     bool? registered,
     int? messagePushes,
     String? lastMessageConversationId,
+    int? groupPushes,
+    String? lastGroupId,
   }) {
     return PushState(
       supported: supported ?? this.supported,
@@ -75,6 +86,8 @@ class PushState {
       messagePushes: messagePushes ?? this.messagePushes,
       lastMessageConversationId:
           lastMessageConversationId ?? this.lastMessageConversationId,
+      groupPushes: groupPushes ?? this.groupPushes,
+      lastGroupId: lastGroupId ?? this.lastGroupId,
     );
   }
 }
@@ -212,6 +225,18 @@ class PushCubit extends Cubit<PushState> {
 
   void _onForegroundMessage(PushMessage message) {
     if (isClosed) return;
+    if (message.isGroupNudge) {
+      // A group push or sync nudge: its own counter. A malformed id names
+      // nothing; drop it.
+      if (message.location == null) return;
+      emit(
+        state.copyWith(
+          groupPushes: state.groupPushes + 1,
+          lastGroupId: message.conversationId,
+        ),
+      );
+      return;
+    }
     if (message.isMessagingNudge) {
       // A direct message or silent sync/read nudge: its own nudge stream. A
       // push without a well-formed conversation id names nothing; drop it.

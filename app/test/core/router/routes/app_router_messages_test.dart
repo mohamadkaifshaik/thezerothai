@@ -10,6 +10,9 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/draft_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/recipient_picker_screen.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
@@ -34,6 +37,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../features/messages/groups/fake_group_chats.dart';
 import '../../../support/fixtures/messaging_fixtures.dart';
 import '../../../support/rigs/messaging_shell_rig.dart';
 import '../../../support/fixtures/thread_test_support.dart';
@@ -118,6 +122,7 @@ void main() {
     ConversationState headerState =
         ConversationState.CONVERSATION_STATE_ACCEPTED,
     Folder headerFolder = Folder.FOLDER_INBOX,
+    FakeGroupChats? groupChats,
   }) async {
     final header = threadConv(state: headerState).deepCopy()
       ..folder = headerFolder;
@@ -191,6 +196,8 @@ void main() {
             value: _MockIdentityRepository(),
           ),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+          if (groupChats != null)
+            RepositoryProvider<GroupChats>.value(value: groupChats),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -216,6 +223,72 @@ void main() {
     expect(AppRouter.messagePath(kThreadId), '/messages/$kThreadId');
     expect(AppRouter.messageNewPath, '/messages/new');
     expect(AppRouter.messageDraftPath, '/messages/new/draft');
+  });
+
+  group('group chats', () {
+    final gid = 'ab12' * 8;
+
+    test('the paths', () {
+      expect(AppRouter.groupNewPath, '/messages/groups/new');
+      expect(AppRouter.groupPath(gid), '/messages/groups/$gid');
+      expect(AppRouter.groupInfoPath(gid), '/messages/groups/$gid/info');
+    });
+
+    testWidgets('without `groups` a group link lands on the inbox, which '
+        'shows no groups', (tester) async {
+      final chats = FakeGroupChats();
+      final (path, _) = await openAt(
+        tester,
+        const {'messaging'},
+        location: AppRouter.groupPath(gid),
+        groupChats: chats,
+      );
+
+      expect(path, AppRouter.messagesPath);
+      expect(find.byType(GroupThreadScreen), findsNothing);
+      expect(find.text(kNewGroupTitle), findsNothing);
+      expect(chats.calls, isEmpty);
+    });
+
+    testWidgets('without `messaging` a group link goes Home', (tester) async {
+      final (path, _) = await openAt(
+        tester,
+        const {'groups'},
+        location: AppRouter.groupNewPath,
+        groupChats: FakeGroupChats(),
+      );
+      expect(path, AppRouter.homePath);
+    });
+
+    testWidgets('with both flags the inbox lists groups and a group opens', (
+      tester,
+    ) async {
+      final chats = FakeGroupChats()..groups.add(aGroup(id: gid, name: 'Trip'));
+      chats.thread = GroupThread(group: aGroup(id: gid), items: const []);
+      final (path, _) = await openAt(
+        tester,
+        const {'messaging', 'groups'},
+        groupChats: chats,
+      );
+      expect(path, AppRouter.messagesPath);
+      expect(find.text(kNewGroupTitle), findsOneWidget);
+
+      await tester.tap(find.text('Trip'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupThreadScreen), findsOneWidget);
+      expect(chats.calls, contains('open $gid'));
+    });
+
+    testWidgets('a malformed group id shows "not available"', (tester) async {
+      final (path, _) = await openAt(
+        tester,
+        const {'messaging', 'groups'},
+        location: '/messages/groups/nope',
+        groupChats: FakeGroupChats(),
+      );
+      expect(path, '/messages/groups/nope');
+      expect(find.text('This group isn\'t available'), findsOneWidget);
+    });
   });
 
   testWidgets('with messaging off the inbox redirects Home, with no RPC', (

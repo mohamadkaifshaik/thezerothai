@@ -1,0 +1,1127 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:fixnum/fixnum.dart' show Int64;
+
+import '../../../../core/crypto/crypto_engine.dart';
+import '../../../../core/crypto/crypto_types.dart';
+import '../../../../core/crypto/mls_derivations.dart' show reportCommitment;
+import '../../../../core/network/app_exception.dart';
+import '../../../../core/vault/keyed_mutex.dart';
+import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
+import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../domain/e2ee/sender/message_content_codec.dart';
+import 'group_crypto_ports.dart';
+
+/// The MLS generation of every group (groups are never reset: a device that
+/// lost its state is removed and added again by another member).
+const int kGroupGeneration = 1;
+
+/// The epochs behind the current one whose messages the engine can still
+/// open (`MAX_PAST_EPOCHS` in crypto/dzmls).
+const int kGroupPastEpochs = 3;
+
+/// `ListGroupCommits` pages one catch-up pass follows (50 commits a page).
+const int kGroupCommitPagesMax = 20;
+
+/// `ListGroupMessages` pages one sync pass follows.
+const int kGroupMessagePagesMax = 10;
+
+/// Attempts of one send or membership change that keeps meeting a newer epoch.
+const int kGroupStaleRetries = 3;
+
+/// Repeats of one call whose answer was lost (same key, same bytes).
+const int kGroupUnknownOutcomeRetries = 2;
+
+/// Why a group operation could not run on this device.
+enum GroupCryptoFailure {
+  /// Encryption is not set up on this device (no vault or device yet).
+  unavailable,
+
+  /// This device has no state for the group yet: it waits for a welcome.
+  notJoined,
+
+  /// A member to add has no device that can receive encrypted messages.
+  memberHasNoDevice,
+
+  /// The group's encryption has a device that belongs to no member: nothing
+  /// is sent until it is removed.
+  untrusted,
+
+  /// The group moved on while this device kept trying; try again later.
+  busy,
+}
+
+class GroupCryptoException implements Exception {
+  const GroupCryptoException(this.failure, [this.userId]);
+
+  final GroupCryptoFailure failure;
+
+  /// [GroupCryptoFailure.memberHasNoDevice]: who.
+  final String? userId;
+
+  @override
+  String toString() => 'GroupCryptoException(${failure.name})';
+}
+
+/// What [GroupCrypto.verify] found when it compared the MLS tree with the
+/// server's member list.
+class GroupTrust {
+  const GroupTrust({
+    required this.unknownDevices,
+    required this.membersWithoutDevice,
+  });
+
+  /// Tree devices that belong to no member and are not pending removal. Any
+  /// one of them makes the group untrusted: it could read what is sent.
+  final List<String> unknownDevices;
+
+  /// Members with no device in the tree: they cannot read new messages yet.
+  final List<String> membersWithoutDevice;
+
+  bool get trusted => unknownDevices.isEmpty;
+}
+
+/// What one [GroupCrypto.sync] pass did.
+class GroupSyncReport {
+  const GroupSyncReport({
+    required this.joined,
+    this.epoch = 0,
+    this.decrypted = 0,
+    this.removed = false,
+    this.complete = true,
+    this.group,
+  });
+
+  /// False when this device has no state for the group (no welcome yet).
+  final bool joined;
+  final int epoch;
+
+  /// Messages stored by this pass (decrypted, undecryptable or tombstoned).
+  final int decrypted;
+
+  /// This device was removed from the group; its state is deleted.
+  final bool removed;
+
+  /// False when something is left for the next pass (a gap, a message from an
+  /// epoch whose commit is not listed yet).
+  final bool complete;
+  final pb.Group? group;
+}
+
+/// End-to-end encryption of group chats on this device (MLS, one tree per
+/// group, every device of every member a leaf).
+///
+/// The server orders commits by epoch and never reads MLS bytes; this class
+/// builds and applies commits, joins from welcomes, encrypts and decrypts.
+/// Rules it keeps:
+///
+/// - One operation per group at a time ([KeyedMutex] by group id); every
+///   engine call that changes the device state runs inside
+///   [GroupStateStore.write] with the device state read fresh.
+/// - The group state after an `encrypt` or `process` is stored before the
+///   result is used, so a ratchet key is never used twice.
+/// - A commit this device sends is stored as pending before the call; when
+///   the answer is lost it is recognised in the commit list and confirmed.
+/// - Nothing is sent while the tree holds a device that belongs to no member
+///   ([verify]) or a device of someone who left (`pending_removal_device_ids`:
+///   a removal commit goes first).
+/// - A message's sender device must be one of the sender's devices as the
+///   server lists them, otherwise it is stored as `unverified`.
+class GroupCrypto {
+  GroupCrypto({
+    required GroupStateStore store,
+    required CryptoEngine Function() engine,
+    required GroupApi api,
+    required GroupKeyClaims keys,
+    required String Function() ownUserId,
+    required Future<String> Function() newKey,
+    DateTime Function() now = DateTime.now,
+  }) : _store = store,
+       _engine = engine,
+       _api = api,
+       _keys = keys,
+       _ownUserId = ownUserId,
+       _newKey = newKey,
+       _now = now;
+
+  final GroupStateStore _store;
+  final CryptoEngine Function() _engine;
+  final GroupApi _api;
+  final GroupKeyClaims _keys;
+  final String Function() _ownUserId;
+  final Future<String> Function() _newKey;
+  final DateTime Function() _now;
+  final KeyedMutex _locks = KeyedMutex();
+
+  static const String _createLock = '\u0000create';
+  static const String _welcomeLock = '\u0000welcomes';
+
+  // ---------------------------------------------------------------- create
+
+  /// Creates an encrypted group of [memberIds] (not the caller) named [name].
+  /// Every member must have at least one device that can receive encrypted
+  /// messages ([GroupCryptoFailure.memberHasNoDevice] otherwise); the
+  /// caller's other devices are added when they can be.
+  Future<pb.Group> createGroup({
+    required String name,
+    required List<String> memberIds,
+  }) => _locks.run(_createLock, () async {
+    await _resumeCreateLocked();
+    final device = await _device();
+    final ownId = utf8.decode(device.id);
+    final packages = <_Claimed>[];
+    for (final uid in memberIds) {
+      final claimed = await _claim(uid);
+      if (claimed.isEmpty) {
+        throw GroupCryptoException(GroupCryptoFailure.memberHasNoDevice, uid);
+      }
+      packages.addAll(claimed);
+    }
+    packages.addAll(
+      await _claim(_ownUserId(), excludeDeviceId: ownId, optional: true),
+    );
+
+    final engine = _engine();
+    final groupId = await engine.randomBytes(32);
+    final empty = await engine.createGroup(device.state, groupId);
+    final built = await engine.commitChange(
+      device.state,
+      empty,
+      addKeyPackages: [for (final p in packages) p.keyPackage],
+    );
+    final request = pb.CreateGroupRequest(
+      idempotencyKey: await _newKey(),
+      name: name,
+      memberIds: memberIds,
+      mlsInit: pb.GroupMlsChange(
+        commit: built.commit,
+        welcome: built.welcome,
+        welcomeDeviceIds: [for (final p in packages) p.deviceId],
+        senderDeviceId: ownId,
+      ),
+    );
+    await _store.write(
+      () => _store.putPendingCreate(
+        GroupPendingCreate(request: request, state: built.groupState),
+      ),
+    );
+    return _finishCreate(request, built.groupState);
+  });
+
+  /// Sends a create a killed launch left unanswered again (same key, same
+  /// bytes): the server answers the group it made, or refuses for good.
+  Future<void> resumePendingCreate() =>
+      _locks.run(_createLock, _resumeCreateLocked);
+
+  Future<void> _resumeCreateLocked() async {
+    final pending = await _store.pendingCreate();
+    if (pending == null) return;
+    try {
+      await _finishCreate(pending.request, pending.state);
+    } on NetworkException {
+      // Still unknown: kept for the next launch.
+    } on AppException {
+      // _finishCreate cleared it.
+    }
+  }
+
+  Future<pb.Group> _finishCreate(
+    pb.CreateGroupRequest request,
+    Uint8List pendingState,
+  ) async {
+    final pb.Group group;
+    try {
+      group = await _unknownOutcomeRetry(() => _api.createGroup(request));
+    } on NetworkException {
+      rethrow; // kept pending: resumePendingCreate sends it again
+    } on AppException {
+      await _store.write(() => _store.putPendingCreate(null));
+      rethrow;
+    }
+    await _store.write(() async {
+      final device = await _device();
+      final state = await _engine().confirmCommit(device.state, pendingState);
+      await _store.putGroup(
+        GroupLocal(groupId: group.id, epoch: 1, state: state, afterEpoch: 0),
+      );
+      await _store.putPendingCreate(null);
+    });
+    return group;
+  }
+
+  // ------------------------------------------------------------ membership
+
+  /// Adds [userIds] (an admin's call). Catches up first and removes the
+  /// devices of people who left, so the add is built on the current epoch.
+  Future<pb.Group> addMembers(String groupId, List<String> userIds) =>
+      _locks.run(groupId, () async {
+        final packages = <_Claimed>[];
+        for (final uid in userIds) {
+          final claimed = await _claim(uid);
+          if (claimed.isEmpty) {
+            throw GroupCryptoException(
+              GroupCryptoFailure.memberHasNoDevice,
+              uid,
+            );
+          }
+          packages.addAll(claimed);
+        }
+        return _changeLocked(groupId, (local, group, device) async {
+          final built = await _engine().commitChange(
+            device.state,
+            local.state,
+            addKeyPackages: [for (final p in packages) p.keyPackage],
+          );
+          return _Step(
+            built,
+            (change, key) => _api.addMembers(
+              pb.AddGroupMembersRequest(
+                idempotencyKey: key,
+                groupId: groupId,
+                memberIds: userIds,
+                mls: change,
+                mlsGeneration: Int64(kGroupGeneration),
+                mlsEpoch: Int64(local.epoch),
+              ),
+            ),
+            welcomeIds: [for (final p in packages) p.deviceId],
+          );
+        });
+      });
+
+  /// Removes [userId] (an admin's call): a commit that removes every device
+  /// of theirs in the tree.
+  Future<pb.Group> removeMember(String groupId, String userId) =>
+      _locks.run(groupId, () async {
+        return _changeLocked(groupId, (local, group, device) async {
+          final theirs = _devicesOf(group, userId);
+          final engine = _engine();
+          final tree = await _treeDevices(local.state);
+          final remove = [
+            for (final id in theirs)
+              if (tree.contains(id)) Uint8List.fromList(utf8.encode(id)),
+          ];
+          final built = remove.isEmpty
+              ? await engine.selfUpdate(device.state, local.state)
+              : await engine.commitChange(
+                  device.state,
+                  local.state,
+                  removeDeviceIds: remove,
+                );
+          return _Step(
+            built,
+            (change, key) => _api.removeMember(
+              pb.RemoveGroupMemberRequest(
+                idempotencyKey: key,
+                groupId: groupId,
+                userId: userId,
+                mls: change,
+                mlsGeneration: Int64(kGroupGeneration),
+                mlsEpoch: Int64(local.epoch),
+              ),
+            ),
+          );
+        });
+      });
+
+  /// Leaves the group. No commit: the server marks this user's devices for
+  /// removal and the next member to send removes them. The local state goes.
+  Future<pb.Group> leave(String groupId) => _locks.run(groupId, () async {
+    final group = await _unknownOutcomeRetry(
+      () async => _api.removeMember(
+        pb.RemoveGroupMemberRequest(
+          idempotencyKey: await _newKey(),
+          groupId: groupId,
+          userId: _ownUserId(),
+        ),
+      ),
+    );
+    await _store.write(() => _store.deleteGroup(groupId));
+    return group;
+  });
+
+  // ------------------------------------------------------------------ send
+
+  /// Encrypts and sends [text]; returns the stored message. [replyTo] is a
+  /// message id of this group.
+  Future<pb.GroupMessage> sendText(
+    String groupId,
+    String text, {
+    String replyTo = '',
+  }) => _locks.run(groupId, () async {
+    final reportKey = await _engine().randomBytes(kReportKeyBytes);
+    final content = encodeMessageContent(
+      text: text,
+      reportKey: reportKey,
+      replyToMessageId: replyTo,
+    );
+    return _sendLocked(groupId, content, control: false);
+  });
+
+  /// Edits one of this user's messages: an encrypted control message the
+  /// members apply (the server never sees the new text).
+  Future<pb.GroupMessage> sendEdit(
+    String groupId,
+    String messageId,
+    String newText,
+  ) => _locks.run(groupId, () async {
+    final reportKey = await _engine().randomBytes(kReportKeyBytes);
+    final content = encodeMessageContent(
+      text: '',
+      reportKey: reportKey,
+      edit: pb.MessageEdit(targetMessageId: messageId, newText: newText),
+    );
+    final sent = await _sendLocked(groupId, content, control: true);
+    await _applyEdit(groupId, messageId, newText, mine: true);
+    return sent;
+  });
+
+  Future<pb.GroupMessage> _sendLocked(
+    String groupId,
+    Uint8List content, {
+    required bool control,
+  }) async {
+    final commitment = reportCommitment(content);
+    for (var attempt = 0; attempt < kGroupStaleRetries; attempt++) {
+      final report = await _syncLocked(groupId);
+      if (!report.joined) {
+        throw const GroupCryptoException(GroupCryptoFailure.notJoined);
+      }
+      var group = report.group ?? await _api.getGroup(groupId);
+      if (group.pendingRemovalDeviceIds.isNotEmpty) {
+        await _commitRemovalsLocked(groupId, group);
+        group = await _api.getGroup(groupId);
+      }
+      final local = await _local(groupId);
+      if (!(await verify(group, state: local.state)).trusted) {
+        throw const GroupCryptoException(GroupCryptoFailure.untrusted);
+      }
+      if (group.mlsEpoch.toInt() != local.epoch) continue;
+
+      // The ratchet moved: stored before the ciphertext leaves the device.
+      final ciphertext = await _store.write(() async {
+        final device = await _device();
+        final fresh = await _local(groupId);
+        final enc = await _engine().encrypt(device.state, fresh.state, content);
+        await _store.putGroup(fresh.copyWith(state: enc.groupState));
+        return enc.ciphertext;
+      });
+      final key = await _newKey();
+      final pb.GroupMessage sent;
+      try {
+        sent = await _unknownOutcomeRetry(
+          () => _api.send(
+            pb.SendGroupMessageRequest(
+              idempotencyKey: key,
+              groupId: groupId,
+              ciphertext: ciphertext,
+              reportCommitment: commitment,
+              mlsGeneration: Int64(kGroupGeneration),
+              mlsEpoch: Int64(local.epoch),
+              controlMessage: control,
+            ),
+          ),
+        );
+      } on StaleEpochException {
+        continue;
+      }
+      if (!control) {
+        await _store.write(
+          () => _store.putMessage(
+            GroupStoredMessage(
+              groupId: groupId,
+              messageId: sent.id,
+              createdAtMicros: _micros(sent.createdAt.toDateTime()),
+              mine: true,
+              epoch: local.epoch,
+              content: content,
+            ),
+          ),
+        );
+      }
+      return sent;
+    }
+    throw const GroupCryptoException(GroupCryptoFailure.busy);
+  }
+
+  // ------------------------------------------------------------------ sync
+
+  /// Brings the group up to date on this device: joins from a welcome when it
+  /// has no state, applies every listed commit in order (opening each
+  /// epoch's messages before its commit moves the group on) and stores every
+  /// new message.
+  Future<GroupSyncReport> sync(String groupId) =>
+      _locks.run(groupId, () => _syncLocked(groupId));
+
+  Future<GroupSyncReport> _syncLocked(String groupId) async {
+    var local = await _store.group(groupId);
+    if (local == null) {
+      await joinFromWelcomes();
+      local = await _store.group(groupId);
+      if (local == null) return const GroupSyncReport(joined: false);
+    }
+    final group = await _api.getGroup(groupId);
+    final me = _ownUserId();
+    if (!group.members.any((m) => m.user.userId == me)) {
+      await _store.write(() => _store.deleteGroup(groupId));
+      return GroupSyncReport(joined: false, removed: true, group: group);
+    }
+
+    // 1. New messages, in change order.
+    final fetched = <pb.GroupMessage>[];
+    var token = local.sinceToken;
+    var nextToken = token;
+    for (var page = 0; page < kGroupMessagePagesMax; page++) {
+      final resp = await _api.listMessages(
+        pb.ListGroupMessagesRequest(
+          groupId: groupId,
+          sinceToken: token,
+          pageSize: 50,
+        ),
+      );
+      final rows = token.isEmpty ? resp.messages.reversed : resp.messages;
+      fetched.addAll(rows);
+      nextToken = resp.sinceToken;
+      if (token.isEmpty ||
+          resp.messages.length < 50 ||
+          resp.sinceToken == token) {
+        break;
+      }
+      token = resp.sinceToken;
+    }
+    final waiting = <pb.GroupMessage>[];
+    var stored = 0;
+    for (final m in fetched) {
+      if (!m.encrypted) continue;
+      if (m.unsent || m.ciphertextRemoved || m.ciphertext.isEmpty) {
+        if (await _tombstone(groupId, m)) stored++;
+        continue;
+      }
+      if (m.fromSelf && await _store.hasMessage(groupId, m.id)) continue;
+      if (await _store.hasMessage(groupId, m.id)) continue;
+      waiting.add(m);
+    }
+
+    // 2. Commits after the last applied one, each epoch's messages first.
+    var complete = true;
+    var after = local.afterEpoch;
+    commits:
+    for (var page = 0; page < kGroupCommitPagesMax; page++) {
+      final resp = await _api.listCommits(
+        pb.ListGroupCommitsRequest(
+          groupId: groupId,
+          afterGeneration: Int64(kGroupGeneration),
+          afterEpoch: Int64(after),
+        ),
+      );
+      for (final c in resp.commits) {
+        final current = await _local(groupId);
+        final epoch = c.mlsEpoch.toInt();
+        if (epoch < current.epoch) {
+          after = epoch;
+          continue;
+        }
+        if (epoch != current.epoch) {
+          complete = false; // a gap: the needed commit is gone
+          break commits;
+        }
+        stored += await _openEpoch(groupId, group, waiting, upTo: epoch);
+        final removed = await _applyCommit(groupId, c, me);
+        if (removed) {
+          return GroupSyncReport(
+            joined: false,
+            removed: true,
+            decrypted: stored,
+            group: group,
+          );
+        }
+        after = epoch;
+      }
+      if (!resp.hasMore) break;
+      if (page == kGroupCommitPagesMax - 1) complete = false;
+    }
+
+    // A commit of this device that the server did not take (its answer was
+    // lost and no commit of it is listed): dropped, so the next one can be
+    // built.
+    final left = await _local(groupId);
+    if (complete &&
+        left.pending != null &&
+        left.pending!.builtOn == left.epoch) {
+      final fresh = await _api.getGroup(groupId);
+      if (fresh.mlsEpoch.toInt() == left.epoch) await _dropPending(groupId);
+    }
+
+    // 3. What the current epoch (and the few before it) can open.
+    final now = await _local(groupId);
+    stored += await _openEpoch(groupId, group, waiting, upTo: now.epoch);
+    if (waiting.isNotEmpty) complete = false;
+    if (complete && nextToken != now.sinceToken) {
+      await _store.write(() async {
+        final fresh = await _local(groupId);
+        await _store.putGroup(fresh.copyWith(sinceToken: nextToken));
+      });
+    }
+    return GroupSyncReport(
+      joined: true,
+      epoch: now.epoch,
+      decrypted: stored,
+      complete: complete,
+      group: group,
+    );
+  }
+
+  /// Opens every waiting message of an epoch at or below [upTo] (oldest
+  /// first) and removes it from [waiting]; one too old to open is stored as
+  /// undecryptable. Returns how many were stored.
+  Future<int> _openEpoch(
+    String groupId,
+    pb.Group group,
+    List<pb.GroupMessage> waiting, {
+    required int upTo,
+  }) async {
+    var stored = 0;
+    final ready = [
+      for (final m in waiting)
+        if (m.mlsEpoch.toInt() <= upTo) m,
+    ];
+    for (final m in ready) {
+      waiting.remove(m);
+      if (await _open(groupId, group, m, current: upTo)) stored++;
+    }
+    return stored;
+  }
+
+  Future<bool> _open(
+    String groupId,
+    pb.Group group,
+    pb.GroupMessage m, {
+    required int current,
+  }) async {
+    final epoch = m.mlsEpoch.toInt();
+    final createdAt = _micros(m.createdAt.toDateTime());
+    if (current - epoch > kGroupPastEpochs) {
+      await _store.write(
+        () => _store.putMessage(
+          GroupStoredMessage(
+            groupId: groupId,
+            messageId: m.id,
+            createdAtMicros: createdAt,
+            mine: m.fromSelf,
+            epoch: epoch,
+            state: GroupMessageLocalState.undecryptable,
+          ),
+        ),
+      );
+      return true;
+    }
+    MlsMessageEvent? event;
+    try {
+      event = await _store.write(() async {
+        final device = await _device();
+        final local = await _local(groupId);
+        final res = await _engine().process(
+          device.state,
+          local.state,
+          Uint8List.fromList(m.ciphertext),
+        );
+        if (res.event is! MlsMessageEvent) {
+          throw const MlsException(
+            MlsErrorCode.badInput,
+            'not an application message',
+          );
+        }
+        await _store.putGroup(local.copyWith(state: res.groupState));
+        return res.event as MlsMessageEvent;
+      });
+    } on MlsException catch (e) {
+      // A replay, or this device's own message echoed back: nothing new.
+      if (e.code == MlsErrorCode.duplicate || e.code == MlsErrorCode.ownLeaf) {
+        return false;
+      }
+      event = null;
+    }
+    if (event == null) {
+      if (m.controlMessage) return false;
+      await _store.write(
+        () => _store.putMessage(
+          GroupStoredMessage(
+            groupId: groupId,
+            messageId: m.id,
+            createdAtMicros: createdAt,
+            mine: m.fromSelf,
+            epoch: epoch,
+            state: GroupMessageLocalState.undecryptable,
+          ),
+        ),
+      );
+      return true;
+    }
+    final content = event.plaintext;
+    var check = checkMessageContentDetail(
+      content,
+      Uint8List.fromList(m.reportCommitment),
+    ).storedName;
+    final sender = utf8.decode(event.senderDeviceId, allowMalformed: true);
+    if (!_devicesOf(group, m.senderId).contains(sender)) check = 'unverified';
+    if (m.controlMessage) {
+      final d = decodeMessageContentLenient(content);
+      final edit = d.edit;
+      if (edit != null && check == 'ok') {
+        await _applyEdit(
+          groupId,
+          edit.targetMessageId,
+          edit.newText,
+          mine: m.fromSelf,
+        );
+      }
+      return false;
+    }
+    await _store.write(
+      () => _store.putMessage(
+        GroupStoredMessage(
+          groupId: groupId,
+          messageId: m.id,
+          createdAtMicros: createdAt,
+          mine: m.fromSelf,
+          epoch: epoch,
+          content: content,
+          check: check,
+          senderDeviceId: event!.senderDeviceId,
+        ),
+      ),
+    );
+    return true;
+  }
+
+  /// An edit applies only to a stored, visible message of the same author
+  /// (the server checks nothing of an encrypted edit).
+  Future<void> _applyEdit(
+    String groupId,
+    String targetId,
+    String newText, {
+    required bool mine,
+  }) => _store.write(() async {
+    final target = await _store.message(groupId, targetId);
+    if (target == null ||
+        target.state != GroupMessageLocalState.visible ||
+        target.mine != mine) {
+      return;
+    }
+    final old = decodeMessageContentLenient(target.content!);
+    final reportKey = old.reportKey;
+    if (reportKey == null || reportKey.length != kReportKeyBytes) return;
+    await _store.putMessage(
+      GroupStoredMessage(
+        groupId: groupId,
+        messageId: targetId,
+        createdAtMicros: target.createdAtMicros,
+        mine: target.mine,
+        epoch: target.epoch,
+        content: encodeMessageContent(
+          text: newText,
+          reportKey: reportKey,
+          replyToMessageId: old.replyToMessageId,
+        ),
+        check: target.check,
+        senderDeviceId: target.senderDeviceId,
+        editedAtMicros: _micros(_now()),
+      ),
+    );
+  });
+
+  Future<bool> _tombstone(String groupId, pb.GroupMessage m) async {
+    final old = await _store.message(groupId, m.id);
+    if (old != null && old.state == GroupMessageLocalState.removed) {
+      return false;
+    }
+    if (old != null &&
+        !m.unsent &&
+        old.state == GroupMessageLocalState.visible) {
+      return false; // the ciphertext expired on the server; the local copy stays
+    }
+    await _store.write(
+      () => _store.putMessage(
+        GroupStoredMessage(
+          groupId: groupId,
+          messageId: m.id,
+          createdAtMicros: _micros(m.createdAt.toDateTime()),
+          mine: m.fromSelf,
+          epoch: m.mlsEpoch.toInt(),
+          state: m.unsent
+              ? GroupMessageLocalState.removed
+              : GroupMessageLocalState.undecryptable,
+        ),
+      ),
+    );
+    return true;
+  }
+
+  /// Applies one listed commit (or confirms this device's own pending one).
+  /// True when it removed this device (the state is deleted).
+  Future<bool> _applyCommit(String groupId, pb.GroupCommit c, String me) =>
+      _store.write(() async {
+        final device = await _device();
+        final local = await _local(groupId);
+        final engine = _engine();
+        final pending = local.pending;
+        if (pending != null && pending.builtOn == c.mlsEpoch.toInt()) {
+          if (c.senderId == me && _sameBytes(pending.commit, c.commit)) {
+            final state = await engine.confirmCommit(device.state, local.state);
+            await _store.putGroup(
+              local.copyWith(
+                state: state,
+                epoch: local.epoch + 1,
+                afterEpoch: c.mlsEpoch.toInt(),
+                clearPending: true,
+              ),
+            );
+            return false;
+          }
+        }
+        var state = local.state;
+        if (pending != null) {
+          state = await engine.discardCommit(device.state, state);
+        }
+        final ProcessResult res;
+        try {
+          res = await engine.process(
+            device.state,
+            state,
+            Uint8List.fromList(c.commit),
+          );
+        } on MlsException catch (e) {
+          if (e.code == MlsErrorCode.evicted) {
+            await _store.deleteGroup(groupId);
+            return true;
+          }
+          rethrow;
+        }
+        final event = res.event;
+        if (event is MlsCommitEvent && event.selfRemoved) {
+          await _store.deleteGroup(groupId);
+          return true;
+        }
+        final epoch = event is MlsCommitEvent ? event.epoch : local.epoch + 1;
+        await _store.putGroup(
+          local.copyWith(
+            state: res.groupState,
+            epoch: epoch,
+            afterEpoch: c.mlsEpoch.toInt(),
+            clearPending: true,
+          ),
+        );
+        return false;
+      });
+
+  /// Removes the devices of people who left (any member may; the first
+  /// commit wins and the others catch up).
+  Future<void> _commitRemovalsLocked(String groupId, pb.Group group) async {
+    final pending = [...group.pendingRemovalDeviceIds];
+    try {
+      await _changeLocked(groupId, (local, g, device) async {
+        final tree = await _treeDevices(local.state);
+        final remove = [
+          for (final id in pending)
+            if (tree.contains(id)) Uint8List.fromList(utf8.encode(id)),
+        ];
+        final engine = _engine();
+        final built = remove.isEmpty
+            ? await engine.selfUpdate(device.state, local.state)
+            : await engine.commitChange(
+                device.state,
+                local.state,
+                removeDeviceIds: remove,
+              );
+        return _Step(built, (change, key) async {
+          await _api.commit(
+            pb.CommitGroupRequest(
+              idempotencyKey: key,
+              groupId: groupId,
+              mlsGeneration: Int64(kGroupGeneration),
+              mlsEpoch: Int64(local.epoch),
+              change: change,
+              removedDeviceIds: pending,
+            ),
+          );
+          return g;
+        });
+      }, skipRemovals: true);
+    } on GroupCryptoException catch (e) {
+      if (e.failure != GroupCryptoFailure.busy) rethrow;
+    }
+  }
+
+  /// One membership commit, built on the current epoch: catch up, remove the
+  /// leavers' devices first (unless this is that removal), build, store as
+  /// pending, send, confirm. A newer epoch drops the commit and starts again.
+  Future<pb.Group> _changeLocked(
+    String groupId,
+    Future<_Step> Function(GroupLocal local, pb.Group group, GroupDevice device)
+    build, {
+    bool skipRemovals = false,
+  }) async {
+    for (var attempt = 0; attempt < kGroupStaleRetries; attempt++) {
+      final report = await _syncLocked(groupId);
+      if (!report.joined) {
+        throw const GroupCryptoException(GroupCryptoFailure.notJoined);
+      }
+      var group = report.group ?? await _api.getGroup(groupId);
+      if (!skipRemovals && group.pendingRemovalDeviceIds.isNotEmpty) {
+        await _commitRemovalsLocked(groupId, group);
+        group = await _api.getGroup(groupId);
+      }
+      final local = await _local(groupId);
+      if (group.mlsEpoch.toInt() != local.epoch) continue;
+      final device = await _device();
+      final step = await build(local, group, device);
+      final change = pb.GroupMlsChange(
+        commit: step.built.commit,
+        welcome: step.built.welcome,
+        welcomeDeviceIds: step.welcomeIds,
+        senderDeviceId: utf8.decode(device.id),
+      );
+      await _store.write(
+        () => _store.putGroup(
+          local.copyWith(
+            state: step.built.groupState,
+            pending: GroupPendingCommit(
+              builtOn: local.epoch,
+              commit: step.built.commit,
+            ),
+          ),
+        ),
+      );
+      final key = await _newKey();
+      try {
+        final result = await _unknownOutcomeRetry(() => step.send(change, key));
+        await _store.write(() async {
+          final fresh = await _device();
+          final pendingLocal = await _local(groupId);
+          if (pendingLocal.pending == null) {
+            return; // already confirmed by a catch-up
+          }
+          final state = await _engine().confirmCommit(
+            fresh.state,
+            pendingLocal.state,
+          );
+          await _store.putGroup(
+            pendingLocal.copyWith(
+              state: state,
+              epoch: local.epoch + 1,
+              afterEpoch: local.epoch,
+              clearPending: true,
+            ),
+          );
+        });
+        return result;
+      } on NetworkException {
+        rethrow; // left pending: the next catch-up confirms or drops it
+      } on AppException catch (e) {
+        await _dropPending(groupId);
+        if (e is StaleEpochException) continue;
+        rethrow;
+      }
+    }
+    throw const GroupCryptoException(GroupCryptoFailure.busy);
+  }
+
+  Future<void> _dropPending(String groupId) => _store.write(() async {
+    final local = await _store.group(groupId);
+    if (local == null || local.pending == null) return;
+    final device = await _device();
+    final state = await _engine().discardCommit(device.state, local.state);
+    await _store.putGroup(local.copyWith(state: state, clearPending: true));
+  });
+
+  // -------------------------------------------------------------- welcomes
+
+  /// Joins every group this device was welcomed to and acknowledges the
+  /// welcomes. Returns the groups joined.
+  Future<List<String>> joinFromWelcomes() => _locks.run(_welcomeLock, () async {
+    final device = await _device();
+    final deviceId = utf8.decode(device.id);
+    final resp = await _api.listWelcomes(deviceId);
+    final joined = <String>[];
+    final done = <String>[];
+    for (final w in resp.welcomes) {
+      if (await _store.group(w.groupId) != null) {
+        done.add(w.id);
+        continue;
+      }
+      try {
+        await _store.write(() async {
+          final fresh = await _device();
+          final res = await _engine().joinFromWelcome(
+            fresh.state,
+            Uint8List.fromList(w.welcome),
+          );
+          await _store.putDeviceState(res.deviceState);
+          await _store.putGroup(
+            GroupLocal(
+              groupId: w.groupId,
+              epoch: res.epoch,
+              state: res.groupState,
+              afterEpoch: w.mlsEpoch.toInt(),
+            ),
+          );
+        });
+        joined.add(w.groupId);
+      } on MlsException {
+        // An unusable welcome (its key package is gone, or it is not for this
+        // device): acknowledged so it is not tried forever; the group shows
+        // this device as waiting until a member adds it again.
+      }
+      done.add(w.id);
+    }
+    for (var i = 0; i < done.length; i += 50) {
+      final ids = done.sublist(i, i + 50 > done.length ? done.length : i + 50);
+      await _api.ackWelcomes(
+        pb.AckGroupWelcomesRequest(
+          idempotencyKey: await _newKey(),
+          deviceId: deviceId,
+          ids: ids,
+        ),
+      );
+    }
+    return joined;
+  });
+
+  // ---------------------------------------------------------------- checks
+
+  /// Compares the MLS tree with the server's member list ([state]: the
+  /// group state, read from the store when null).
+  Future<GroupTrust> verify(pb.Group group, {Uint8List? state}) async {
+    final s = state ?? (await _store.group(group.id))?.state;
+    if (s == null) {
+      return const GroupTrust(unknownDevices: [], membersWithoutDevice: []);
+    }
+    final tree = await _treeDevices(s);
+    final known = <String>{
+      for (final m in group.members) ...m.deviceIds,
+      ...group.pendingRemovalDeviceIds,
+    };
+    return GroupTrust(
+      unknownDevices: [
+        for (final d in tree)
+          if (!known.contains(d)) d,
+      ],
+      membersWithoutDevice: [
+        for (final m in group.members)
+          if (!m.deviceIds.any(tree.contains)) m.user.userId,
+      ],
+    );
+  }
+
+  /// One stored message of [groupId] on this device, or null.
+  Future<GroupStoredMessage?> stored(String groupId, String messageId) =>
+      _store.message(groupId, messageId);
+
+  /// The decrypted messages of [groupId] on this device, newest first.
+  Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50}) =>
+      _store.messages(groupId, limit: limit);
+
+  // --------------------------------------------------------------- helpers
+
+  Future<Set<String>> _treeDevices(Uint8List state) async {
+    final d = await _engine().describe(state);
+    return {
+      for (final m in d.members) utf8.decode(m.deviceId, allowMalformed: true),
+    };
+  }
+
+  Iterable<String> _devicesOf(pb.Group group, String userId) sync* {
+    for (final m in group.members) {
+      if (m.user.userId == userId) yield* m.deviceIds;
+    }
+  }
+
+  Future<GroupDevice> _device() async {
+    final d = await _store.device();
+    if (d == null) {
+      throw const GroupCryptoException(GroupCryptoFailure.unavailable);
+    }
+    return d;
+  }
+
+  Future<GroupLocal> _local(String groupId) async {
+    final l = await _store.group(groupId);
+    if (l == null) {
+      throw const GroupCryptoException(GroupCryptoFailure.notJoined);
+    }
+    return l;
+  }
+
+  /// One key package per device of [userId] that has one, checked against the
+  /// device id the server listed.
+  Future<List<_Claimed>> _claim(
+    String userId, {
+    String excludeDeviceId = '',
+    bool optional = false,
+  }) async {
+    final kpb.ClaimKeyPackagesResponse resp;
+    try {
+      resp = await _keys.claim(
+        userId: userId,
+        excludeDeviceId: excludeDeviceId,
+        idempotencyKey: await _newKey(),
+      );
+    } on AppException {
+      if (optional) return const [];
+      rethrow;
+    }
+    final out = <_Claimed>[];
+    for (final p in resp.keyPackages) {
+      if (!p.hasKeyPackage_4 || p.keyPackage.isEmpty) continue;
+      final pkg = Uint8List.fromList(p.keyPackage);
+      try {
+        final info = await _engine().inspectKeyPackage(pkg);
+        if (utf8.decode(info.deviceId, allowMalformed: true) != p.deviceId) {
+          continue;
+        }
+      } on MlsException {
+        continue;
+      }
+      out.add(_Claimed(p.deviceId, pkg));
+    }
+    return out;
+  }
+
+  /// Repeats [call] when its answer was lost; the call must be replayable
+  /// (same idempotency key and bytes on every try).
+  Future<T> _unknownOutcomeRetry<T>(Future<T> Function() call) async {
+    for (var i = 0; ; i++) {
+      try {
+        return await call();
+      } on NetworkException {
+        if (i >= kGroupUnknownOutcomeRetries) rethrow;
+      }
+    }
+  }
+
+  static int _micros(DateTime t) => t.microsecondsSinceEpoch;
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+class _Step {
+  const _Step(this.built, this.send, {this.welcomeIds = const []});
+
+  final CommitResult built;
+  final Future<pb.Group> Function(pb.GroupMlsChange change, String key) send;
+  final List<String> welcomeIds;
+}
+
+class _Claimed {
+  const _Claimed(this.deviceId, this.keyPackage);
+
+  final String deviceId;
+  final Uint8List keyPackage;
+}

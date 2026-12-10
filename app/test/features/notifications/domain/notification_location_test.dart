@@ -36,6 +36,33 @@ void main() {
     );
   });
 
+  test('a group push opens the group; a malformed id opens nothing', () {
+    final id = 'ab12' * 8;
+    for (final type in [
+      kNotificationTypeGroupMessage,
+      kNotificationTypeGroupSync,
+    ]) {
+      expect(
+        notificationLocation(
+          type: type,
+          postId: '1',
+          actorId: 'u9',
+          conversationId: id,
+        ),
+        '/messages/groups/$id',
+      );
+      expect(
+        notificationLocation(
+          type: type,
+          postId: '1',
+          actorId: 'u9',
+          conversationId: 'x/y',
+        ),
+        isNull,
+      );
+    }
+  });
+
   test('a message naming neither opens nothing', () {
     expect(notificationLocation(type: 'like', postId: '', actorId: ''), isNull);
   });

@@ -1989,6 +1989,10 @@ void main() {
       'lib/features/keys/domain/device_keys_service.dart':
           'takes the session as a dependency (domain)',
       'lib/features/messages/domain/e2ee/': 'the pipeline (domain) takes it',
+      'lib/app/groups_wiring.dart':
+          'hands the session to the group state store',
+      'lib/features/messages/groups/data/vault_group_state_store.dart':
+          'the group state store (data) writes through the session',
       _resetScreen: 'the one screen that may run the reset',
     };
 

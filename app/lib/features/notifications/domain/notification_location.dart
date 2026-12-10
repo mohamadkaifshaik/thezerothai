@@ -23,6 +23,15 @@ const kNotificationTypeMessage = 'message';
 const kNotificationTypeMessageSync = 'message_sync';
 const kNotificationTypeMessageRead = 'message_read';
 
+/// Wire values of a group chat push (`group_message`, shown with generic
+/// text) and its silent sync nudge (`group_sync`: a commit or a welcome). Both
+/// carry the group id in `conversationId`; neither has a notification row.
+const kNotificationTypeGroupMessage = 'group_message';
+const kNotificationTypeGroupSync = 'group_sync';
+
+bool isGroupNotificationType(String type) =>
+    type == kNotificationTypeGroupMessage || type == kNotificationTypeGroupSync;
+
 /// Wire values of the four plan types (`NOTIFICATION_TYPE_BEACON_REQUEST`,
 /// `..._BEACON_ACCEPTED`, `..._BEACON_CANCELLED`, `..._BEACON_UPDATED`). Each
 /// names a beacon (`beaconId` in the row and in the push data), never a post.
@@ -58,6 +67,13 @@ String? notificationLocation({
     // A plan row or push opens the plan; a malformed id opens nothing and
     // never falls through to the post or profile cases.
     return isBeaconId(beaconId) ? AppRouter.planPath(beaconId) : null;
+  }
+  if (isGroupNotificationType(type)) {
+    // A group id has the conversation id shape (32 lower-case hex); anything
+    // else opens nothing.
+    return isConversationId(conversationId)
+        ? AppRouter.groupPath(conversationId)
+        : null;
   }
   if (type == kNotificationTypeMessage ||
       type == kNotificationTypeMessageSync ||
