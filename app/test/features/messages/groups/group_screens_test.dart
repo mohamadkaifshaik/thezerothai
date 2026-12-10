@@ -1,0 +1,417 @@
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/groups_section.dart';
+import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
+import 'fake_group_chats.dart';
+
+void main() {
+  late FakeGroupChats chats;
+
+  setUp(() => chats = FakeGroupChats());
+
+  group('GroupsSection', () {
+    testWidgets(
+      'lists groups with unread counts and the lock on encrypted ones',
+      (tester) async {
+        chats.groups.addAll([
+          aGroup(name: 'Trip', unread: 3, snippet: 'see you'),
+          aGroup(id: 'cd34' * 8, name: 'Secret', encrypted: true),
+        ]);
+        final cubit = GroupListCubit(chats);
+        addTearDown(cubit.close);
+        await cubit.load();
+        final opened = <String>[];
+        var created = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BlocProvider.value(
+                value: cubit,
+                child: GroupsSection(
+                  ownUserId: kOwnId,
+                  onOpenGroup: opened.add,
+                  onNewGroup: () => created++,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Trip'), findsOneWidget);
+        expect(find.text('Secret'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+        expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+
+        await tester.tap(find.text('Secret'));
+        await tester.tap(find.text(kNewGroupTitle));
+        expect(opened, ['cd34' * 8]);
+        expect(created, 1);
+      },
+    );
+
+    testWidgets('read-only messaging shows no New group action', (
+      tester,
+    ) async {
+      final cubit = GroupListCubit(chats);
+      addTearDown(cubit.close);
+      await cubit.load();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: GroupsSection(
+                ownUserId: kOwnId,
+                onOpenGroup: (_) {},
+                onNewGroup: null,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text(kNewGroupTitle), findsNothing);
+    });
+  });
+
+  group('NewGroupScreen', () {
+    Future<List<pb.Group>> pumpNew(
+      WidgetTester tester, {
+      List<String>? picked,
+    }) async {
+      final created = <pb.Group>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NewGroupScreen(
+            chats: chats,
+            pickPeople: (context, {exclude = const {}, max = 31}) async =>
+                picked,
+            onCreated: created.add,
+            onCancel: () {},
+          ),
+        ),
+      );
+      return created;
+    }
+
+    TextButton createButton(WidgetTester tester) =>
+        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Create'));
+
+    testWidgets('Create needs a name and at least one person', (tester) async {
+      final created = await pumpNew(tester, picked: ['u-ada', 'u-sam']);
+      expect(createButton(tester).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), 'Trip');
+      await tester.pump();
+      expect(createButton(tester).onPressed, isNull);
+
+      await tester.tap(find.text('Add people'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 people added'), findsOneWidget);
+      expect(createButton(tester).onPressed, isNotNull);
+
+      await tester.tap(find.text('Create'));
+      // The spinner stays until the route is replaced: no settle.
+      await tester.pump();
+      await tester.pump();
+      expect(chats.calls, ['create Trip u-ada,u-sam']);
+      expect(created.single.name, 'Trip');
+    });
+
+    testWidgets('says whether the group will be encrypted', (tester) async {
+      chats.encrypts = true;
+      await pumpNew(tester);
+      expect(find.textContaining('End-to-end encrypted'), findsOneWidget);
+    });
+
+    testWidgets('plaintext note when this device cannot encrypt', (
+      tester,
+    ) async {
+      await pumpNew(tester);
+      expect(find.text(kGroupPlainNote), findsOneWidget);
+    });
+
+    testWidgets('a refused create shows the error and allows a retry', (
+      tester,
+    ) async {
+      chats.failNext = const GroupCryptoException(
+        GroupCryptoFailure.memberHasNoDevice,
+        'u-ada',
+      );
+      final created = await pumpNew(tester, picked: ['u-ada']);
+      await tester.enterText(find.byType(TextField), 'Trip');
+      await tester.tap(find.text('Add people'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+
+      expect(created, isEmpty);
+      expect(
+        find.text(
+          groupErrorMessage(
+            chats.failNext ??
+                const GroupCryptoException(
+                  GroupCryptoFailure.memberHasNoDevice,
+                  'u-ada',
+                ),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(createButton(tester).onPressed, isNotNull);
+    });
+  });
+
+  group('GroupThreadScreen', () {
+    Future<GroupThreadCubit> pumpThread(
+      WidgetTester tester,
+      GroupThread thread, {
+      DateTime? now,
+    }) async {
+      chats.thread = thread;
+      final cubit = GroupThreadCubit(chats, kGroupId);
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit..load(),
+            child: GroupThreadScreen(
+              ownUserId: kOwnId,
+              onOpenInfo: () {},
+              onBack: () {},
+              now: () => now ?? DateTime.now(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return cubit;
+    }
+
+    testWidgets('shows messages, system lines and unsent rows; marks read', (
+      tester,
+    ) async {
+      final g = aGroup(unread: 2);
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: g,
+          items: [
+            GroupThreadItem(
+              message: pb.GroupMessage(
+                id: 'm0',
+                senderId: kOwnId,
+                event: GroupEventKind.GROUP_EVENT_KIND_CREATED,
+                createdAt: Timestamp.fromDateTime(DateTime.now()),
+              ),
+              kind: GroupItemKind.system,
+            ),
+            textItem('m1', 'hello all'),
+            GroupThreadItem(
+              message: pb.GroupMessage(
+                id: 'm2',
+                senderId: 'u-sam',
+                createdAt: Timestamp.fromDateTime(DateTime.now()),
+              ),
+              kind: GroupItemKind.unsent,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text('Trip'), findsOneWidget);
+      expect(find.text('hello all'), findsOneWidget);
+      expect(find.text(kGroupMessageUnsent), findsOneWidget);
+      expect(chats.calls, contains('read $kGroupId'));
+    });
+
+    testWidgets('sends from the composer', (tester) async {
+      await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
+      await tester.enterText(find.byType(TextField), 'on my way');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('send on my way'));
+    });
+
+    testWidgets('own message: edit within 15 minutes, unsend after', (
+      tester,
+    ) async {
+      final sent = DateTime.now().subtract(const Duration(hours: 1));
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(),
+          items: [textItem('m1', 'typo', from: kOwnId, at: sent)],
+        ),
+        now: sent.add(const Duration(minutes: 5)),
+      );
+      await tester.longPress(find.text('typo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Unsend'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'fixed');
+      await tester.tap(find.byTooltip('Save'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('edit m1 fixed'));
+    });
+
+    testWidgets('past the window only Unsend is offered for own messages', (
+      tester,
+    ) async {
+      final sent = DateTime.now().subtract(const Duration(hours: 1));
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(),
+          items: [textItem('m1', 'old', from: kOwnId, at: sent)],
+        ),
+        now: sent.add(const Duration(minutes: 20)),
+      );
+      await tester.longPress(find.text('old'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+      await tester.tap(find.text('Unsend'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('unsend m1'));
+    });
+
+    testWidgets("others' messages offer Reply only", (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
+      );
+      await tester.longPress(find.text('hi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reply'), findsOneWidget);
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Unsend'), findsNothing);
+    });
+
+    testWidgets('an encrypted group waiting for its welcome cannot send', (
+      tester,
+    ) async {
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(encrypted: true),
+          items: const [],
+          joined: false,
+        ),
+      );
+      expect(find.text(kGroupWaitingForWelcome), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    });
+
+    testWidgets('an encrypted group with an unknown device cannot send', (
+      tester,
+    ) async {
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(encrypted: true),
+          items: const [],
+          trust: untrusted(),
+        ),
+      );
+      expect(find.text(kGroupUntrusted), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    });
+
+    testWidgets('a failed send shows a notice and keeps the text', (
+      tester,
+    ) async {
+      await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
+      chats.failNext = const GroupCryptoException(
+        GroupCryptoFailure.unavailable,
+      );
+      await tester.enterText(find.byType(TextField), 'draft');
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('draft'), findsOneWidget);
+    });
+  });
+
+  group('GroupInfoScreen', () {
+    Future<List<String>> pumpInfo(WidgetTester tester, pb.Group g) async {
+      chats.thread = GroupThread(group: g, items: const []);
+      final cubit = GroupThreadCubit(chats, kGroupId);
+      addTearDown(cubit.close);
+      final left = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit..load(),
+            child: GroupInfoScreen(
+              ownUserId: kOwnId,
+              onBack: () {},
+              onLeft: () => left.add('left'),
+              pickPeople: (context, {exclude = const {}, max = 31}) async => [
+                'u-new',
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return left;
+    }
+
+    testWidgets('lists members; an admin adds people and removes a member', (
+      tester,
+    ) async {
+      await pumpInfo(tester, aGroup());
+      expect(find.text('You'), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('3 of 32 members'), findsOneWidget);
+
+      await tester.tap(find.text('Add people'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('add u-new'));
+
+      await tester.tap(find.text('Ada'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove Ada'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('remove u-ada'));
+    });
+
+    testWidgets('a member who is not an admin cannot add people', (
+      tester,
+    ) async {
+      await pumpInfo(tester, aGroup(admin: false));
+      expect(find.text('Add people'), findsNothing);
+    });
+
+    testWidgets('leaving asks first, then goes back to the inbox', (
+      tester,
+    ) async {
+      final left = await pumpInfo(tester, aGroup());
+      await tester.scrollUntilVisible(find.text('Leave group'), 100);
+      await tester.tap(find.text('Leave group'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave group?'), findsOneWidget);
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('leave $kOwnId'));
+      expect(left, ['left']);
+    });
+
+    testWidgets('the encryption note follows the group', (tester) async {
+      await pumpInfo(tester, aGroup(encrypted: true));
+      expect(find.text(kGroupEncryptedNote), findsOneWidget);
+    });
+  });
+}

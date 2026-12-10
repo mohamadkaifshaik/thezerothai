@@ -165,6 +165,7 @@ class _DriftSecureVault implements SecureVault {
     final rows = await _db
         .customSelect(
           'SELECT DISTINCT conversation_id FROM vault_group_states '
+          "WHERE conversation_id NOT LIKE 'grp:%' "
           'ORDER BY conversation_id',
           readsFrom: {_db.vaultGroupStates},
         )

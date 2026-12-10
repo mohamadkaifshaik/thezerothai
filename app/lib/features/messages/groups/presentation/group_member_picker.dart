@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../domain/people_source.dart';
+
+/// Opens a people picker; answers the picked user ids (null when cancelled).
+typedef PickPeople = Future<List<String>?> Function(
+  BuildContext context, {
+  Set<String> exclude,
+  int max,
+});
+
+/// A [PickPeople] over [source] (the people the caller follows): a full-screen
+/// list with a filter and checkboxes.
+PickPeople peoplePickerOver(PeopleSource source) =>
+    (context, {exclude = const {}, max = 31}) =>
+        Navigator.of(context).push<List<String>>(
+          MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) =>
+                GroupMemberPicker(source: source, exclude: exclude, max: max),
+          ),
+        );
+
+/// Picks up to [max] people from [source], leaving out [exclude].
+class GroupMemberPicker extends StatefulWidget {
+  const GroupMemberPicker({
+    super.key,
+    required this.source,
+    this.exclude = const {},
+    required this.max,
+    this.title = 'Add people',
+    this.doneLabel = 'Add',
+  });
+
+  final PeopleSource source;
+  final Set<String> exclude;
+  final int max;
+  final String title;
+  final String doneLabel;
+
+  @override
+  State<GroupMemberPicker> createState() => _GroupMemberPickerState();
+}
+
+class _GroupMemberPickerState extends State<GroupMemberPicker> {
+  final List<graph.UserListItem> _people = [];
+  final Map<String, graph.UserListItem> _picked = {};
+  String _filter = '';
+  String _token = '';
+  bool _loading = true;
+  bool _more = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadMore());
+  }
+
+  Future<void> _loadMore() async {
+    if (!_more) return;
+    setState(() => _loading = true);
+    try {
+      final page = await widget.source.page(pageSize: 50, pageToken: _token);
+      if (!mounted) return;
+      setState(() {
+        _people.addAll(
+          page.items.where((p) => !widget.exclude.contains(p.user.userId)),
+        );
+        _token = page.nextPageToken;
+        _more = page.hasMore;
+        _loading = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Couldn\'t load people. Try again.';
+      });
+    }
+  }
+
+  bool _matches(graph.UserListItem p) {
+    if (_filter.isEmpty) return true;
+    final f = _filter.toLowerCase();
+    return p.user.displayName.toLowerCase().contains(f) ||
+        p.user.handle.toLowerCase().contains(f);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _people.where(_matches).toList();
+    return Scaffold(
+      appBar: AppBar(
+        leading: CloseButton(onPressed: () => Navigator.pop(context)),
+        title: Text(widget.title),
+        actions: [
+          TextButton(
+            onPressed: _picked.isEmpty
+                ? null
+                : () => Navigator.pop(context, _picked.keys.toList()),
+            child: Text(
+              '${widget.doneLabel}${_picked.isEmpty ? '' : ' (${_picked.length})'}',
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search people you follow',
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _filter = v.trim()),
+            ),
+          ),
+          if (_picked.length >= widget.max)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'A group can have up to ${widget.max + 1} people.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (_error != null)
+            Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+          Expanded(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.extentAfter < 300 && !_loading && _more) {
+                  unawaited(_loadMore());
+                }
+                return false;
+              },
+              child: ListView.builder(
+                itemCount: shown.length + (_loading ? 1 : 0),
+                itemBuilder: (context, i) {
+                  if (i >= shown.length) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final p = shown[i];
+                  final id = p.user.userId;
+                  final picked = _picked.containsKey(id);
+                  return CheckboxListTile(
+                    value: picked,
+                    onChanged: !picked && _picked.length >= widget.max
+                        ? null
+                        : (v) => setState(
+                            () => v == true
+                                ? _picked[id] = p
+                                : _picked.remove(id),
+                          ),
+                    secondary: CircleAvatar(
+                      backgroundImage: p.user.avatarUrl.isEmpty
+                          ? null
+                          : NetworkImage(p.user.avatarUrl),
+                      child: p.user.avatarUrl.isEmpty
+                          ? Text(
+                              (p.user.displayName.isEmpty
+                                          ? p.user.handle
+                                          : p.user.displayName)
+                                      .characters
+                                      .firstOrNull ??
+                                  '?',
+                            )
+                          : null,
+                    ),
+                    title: Text(
+                      p.user.displayName.isEmpty
+                          ? '@${p.user.handle}'
+                          : p.user.displayName,
+                    ),
+                    subtitle: p.user.handle.isEmpty
+                        ? null
+                        : Text('@${p.user.handle}'),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

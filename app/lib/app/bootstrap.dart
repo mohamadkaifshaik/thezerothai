@@ -88,6 +88,7 @@ import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
+import 'groups_wiring.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -760,6 +761,19 @@ Future<void> bootstrap() async {
     );
   }
 
+  // Group chats (flag `groups`): encrypted where the vault is supported. Its
+  // vault-ready hook registers after the pipeline's.
+  final groupChats = buildGroupChats(
+    apiClient: apiClient,
+    onboardingBloc: onboardingBloc,
+    vaultSession: vaultSession,
+    keysRepository: keysRepository,
+    engine: engine,
+    pushCubit: pushCubit,
+    vaultSupported: e2eeVaultSupported,
+    onUnexpectedError: reportUnexpectedError,
+  );
+
   // `public_ids` appearing or disappearing for the signed-in account: the ids
   // cached so far are of the other kind (wiped once per transition, before the
   // GetMe answer that carries the flag is cached or shown).
@@ -877,6 +891,7 @@ Future<void> bootstrap() async {
       e2eeFlagApplied: e2eeFlagApplied,
       flagsRefresh: resumeFlags,
       encryptedMessaging: encryptedMessaging,
+      groupChats: groupChats,
     ),
   );
 }

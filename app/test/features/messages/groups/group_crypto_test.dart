@@ -1,0 +1,658 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as cpb;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as tpb;
+import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fakes/fake_crypto_engine.dart';
+
+// GroupCrypto end to end over the fake engine and an in-memory server that
+// keeps the server's group rules (epoch order, pending removals, welcomes,
+// replays).
+
+final _engine = FakeCryptoEngine();
+
+String _dev(String name) => 'device-$name-0000000000';
+
+void main() {
+  late _Server server;
+  late _World world;
+
+  setUp(() async {
+    server = _Server();
+    world = _World(server);
+    await world.addDevice('alice', 'a1');
+    await world.addDevice('alice', 'a2');
+    await world.addDevice('bob', 'b1');
+    await world.addDevice('carol', 'c1');
+    await world.addDevice('dan', 'd1');
+  });
+
+  test('create, join from welcomes, send and read both ways', () async {
+    final a1 = world.crypto('a1');
+    final group = await a1.createGroup(
+      name: 'Trip',
+      memberIds: ['bob', 'carol'],
+    );
+    expect(group.mlsEpoch.toInt(), 1);
+    // Bob, Carol and Alice's other device are welcomed.
+    expect(
+      server.welcomes.keys,
+      containsAll([_dev('b1'), _dev('c1'), _dev('a2')]),
+    );
+
+    await a1.sendText(group.id, 'hello all');
+    final b1 = world.crypto('b1');
+    final report = await b1.sync(group.id);
+    expect(report.joined, isTrue);
+    expect(await world.texts('b1', group.id), ['hello all']);
+    expect((await world.store('b1').messages(group.id)).single.check, 'ok');
+
+    await b1.sendText(group.id, 'hi alice');
+    await a1.sync(group.id);
+    expect(await world.texts('a1', group.id), ['hi alice', 'hello all']);
+    await world.crypto('a2').sync(group.id);
+    expect(await world.texts('a2', group.id), ['hi alice', 'hello all']);
+  });
+
+  test(
+    'an added member reads what follows; others apply the add first',
+    () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      await a1.sendText(g.id, 'before dan');
+      final added = await a1.addMembers(g.id, ['dan']);
+      expect(added.mlsEpoch.toInt(), 2);
+      await a1.sendText(g.id, 'welcome dan');
+
+      await world.crypto('d1').sync(g.id);
+      expect(await world.texts('d1', g.id), ['welcome dan']);
+      // Bob was offline for all of it: the epoch-1 message opens before the add moves him on.
+      await world.crypto('b1').sync(g.id);
+      expect(await world.texts('b1', g.id), ['welcome dan', 'before dan']);
+    },
+  );
+
+  test(
+    'a leave blocks sends until a member removes the leaver\'s devices',
+    () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob', 'carol']);
+      await world.crypto('b1').sync(g.id);
+      await world.crypto('c1').leave(g.id);
+      expect(server.groups[g.id]!.pending, [_dev('c1')]);
+
+      await world.crypto('b1').sendText(g.id, 'carol left');
+      expect(server.groups[g.id]!.pending, isEmpty);
+      expect(server.groups[g.id]!.epoch, 2);
+      await a1.sync(g.id);
+      expect(await world.texts('a1', g.id), ['carol left']);
+      // Carol's device is out of the tree.
+      final trust = await a1.verify(server.groupFor(g.id, 'alice'));
+      expect(trust.trusted, isTrue);
+    },
+  );
+
+  test('an admin removal takes the member\'s devices out', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob', 'carol']);
+    await world.crypto('b1').sync(g.id);
+    await world.crypto('c1').sync(g.id);
+    await a1.removeMember(g.id, 'carol');
+    await a1.sendText(g.id, 'without carol');
+    final c = await world.crypto('c1').sync(g.id);
+    expect(c.removed, isTrue);
+    expect(await world.store('c1').group(g.id), isNull);
+    await world.crypto('b1').sync(g.id);
+    expect(await world.texts('b1', g.id), ['without carol']);
+  });
+
+  test(
+    'nothing is sent to a tree with a device that belongs to no member',
+    () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      server.hideDevice = _dev('b1');
+      await expectLater(
+        a1.sendText(g.id, 'secret'),
+        throwsA(
+          isA<GroupCryptoException>().having(
+            (e) => e.failure,
+            'failure',
+            GroupCryptoFailure.untrusted,
+          ),
+        ),
+      );
+      expect(server.groups[g.id]!.messages, isEmpty);
+    },
+  );
+
+  test('a stale send catches up and is built again', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob', 'dan']);
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    // Alice moves the group on behind Bob's back.
+    await a1.removeMember(g.id, 'dan');
+    await b1.sendText(g.id, 'still here');
+    await a1.sync(g.id);
+    expect(await world.texts('a1', g.id), ['still here']);
+  });
+
+  test('a lost answer to an add is replayed and confirmed once', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    server.loseNextAnswer = true;
+    final added = await a1.addMembers(g.id, ['dan']);
+    expect(added.mlsEpoch.toInt(), 2);
+    expect(server.groups[g.id]!.commits.length, 2);
+    expect((await world.store('a1').group(g.id))!.epoch, 2);
+    await a1.sendText(g.id, 'ok');
+    await world.crypto('d1').sync(g.id);
+    expect(await world.texts('d1', g.id), ['ok']);
+  });
+
+  test('an edit replaces the text on every device', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final sent = await a1.sendText(g.id, 'typo');
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    await a1.sendEdit(g.id, sent.id, 'fixed');
+    expect(await world.texts('a1', g.id), ['fixed']);
+    await b1.sync(g.id);
+    expect(await world.texts('b1', g.id), ['fixed']);
+    expect(
+      (await world.store('b1').message(g.id, sent.id))!.editedAtMicros,
+      isNotNull,
+    );
+  });
+
+  test('an unsent message becomes a tombstone', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final sent = await a1.sendText(g.id, 'oops');
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    server.unsend(g.id, sent.id);
+    await b1.sync(g.id);
+    expect(
+      (await world.store('b1').message(g.id, sent.id))!.state,
+      GroupMessageLocalState.removed,
+    );
+  });
+
+  test('a member without devices cannot be added', () async {
+    world.keys.devices['erin'] = [];
+    final a1 = world.crypto('a1');
+    await expectLater(
+      a1.createGroup(name: 'x', memberIds: ['bob', 'erin']),
+      throwsA(
+        isA<GroupCryptoException>().having((e) => e.userId, 'userId', 'erin'),
+      ),
+    );
+    expect(server.groups, isEmpty);
+  });
+}
+
+// ------------------------------------------------------------------ world
+
+class _World {
+  _World(this.server);
+
+  final _Server server;
+  final _Keys keys = _Keys();
+  final Map<String, _Store> _stores = {};
+  final Map<String, String> _owner = {};
+  final Map<String, GroupCrypto> _cryptos = {};
+  var _keyN = 0;
+
+  Future<void> addDevice(String user, String name) async {
+    final id = _dev(name);
+    final created = await _engine.createDevice(
+      Uint8List.fromList(utf8.encode(id)),
+    );
+    final pkgs = await _engine.generateKeyPackages(
+      created.deviceState,
+      count: 5,
+      lastResort: false,
+    );
+    _stores[name] = _Store(
+      Uint8List.fromList(utf8.encode(id)),
+      pkgs.deviceState,
+    );
+    _owner[name] = user;
+    server.deviceOwner[id] = user;
+    keys.devices
+        .putIfAbsent(user, () => [])
+        .add(_KeyDevice(id, [...pkgs.keyPackages]));
+  }
+
+  _Store store(String name) => _stores[name]!;
+
+  GroupCrypto crypto(String name) => _cryptos.putIfAbsent(
+    name,
+    () => GroupCrypto(
+      store: _stores[name]!,
+      engine: () => _engine,
+      api: _Api(server, _owner[name]!),
+      keys: keys,
+      ownUserId: () => _owner[name]!,
+      newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
+    ),
+  );
+
+  Future<List<String>> texts(String name, String gid) async => [
+    for (final m in await _stores[name]!.messages(gid))
+      if (m.state == GroupMessageLocalState.visible)
+        decodeMessageContentLenient(m.content!).text,
+  ];
+}
+
+class _KeyDevice {
+  _KeyDevice(this.id, this.packages);
+
+  final String id;
+  final List<Uint8List> packages;
+}
+
+class _Keys implements GroupKeyClaims {
+  final Map<String, List<_KeyDevice>> devices = {};
+
+  @override
+  Future<kpb.ClaimKeyPackagesResponse> claim({
+    required String userId,
+    String excludeDeviceId = '',
+    required String idempotencyKey,
+    String groupId = '',
+  }) async {
+    final out = kpb.ClaimKeyPackagesResponse();
+    for (final d in devices[userId] ?? const <_KeyDevice>[]) {
+      if (d.id == excludeDeviceId) continue;
+      if (d.packages.isEmpty) {
+        out.keyPackages.add(
+          kpb.ClaimedKeyPackage(deviceId: d.id, hasKeyPackage_4: false),
+        );
+        continue;
+      }
+      out.keyPackages.add(
+        kpb.ClaimedKeyPackage(
+          deviceId: d.id,
+          keyPackage: d.packages.removeAt(0),
+          hasKeyPackage_4: true,
+        ),
+      );
+    }
+    return out;
+  }
+}
+
+class _Store implements GroupStateStore {
+  _Store(this._id, this._state);
+
+  final Uint8List _id;
+  Uint8List _state;
+  final Map<String, GroupLocal> _groups = {};
+  final Map<String, Map<String, GroupStoredMessage>> _messages = {};
+  GroupPendingCreate? _pending;
+  var _inWrite = false;
+
+  @override
+  Future<T> write<T>(Future<T> Function() body) async {
+    if (_inWrite) throw StateError('nested write');
+    _inWrite = true;
+    try {
+      return await body();
+    } finally {
+      _inWrite = false;
+    }
+  }
+
+  @override
+  Future<GroupDevice?> device() async => GroupDevice(id: _id, state: _state);
+
+  @override
+  Future<void> putDeviceState(Uint8List state) async => _state = state;
+
+  @override
+  Future<GroupLocal?> group(String groupId) async => _groups[groupId];
+
+  @override
+  Future<void> putGroup(GroupLocal group) async =>
+      _groups[group.groupId] = group;
+
+  @override
+  Future<void> deleteGroup(String groupId) async {
+    _groups.remove(groupId);
+  }
+
+  @override
+  Future<bool> hasMessage(String groupId, String messageId) async =>
+      _messages[groupId]?.containsKey(messageId) ?? false;
+
+  @override
+  Future<GroupStoredMessage?> message(String groupId, String messageId) async =>
+      _messages[groupId]?[messageId];
+
+  @override
+  Future<void> putMessage(GroupStoredMessage message) async =>
+      (_messages[message.groupId] ??= {})[message.messageId] = message;
+
+  @override
+  Future<List<GroupStoredMessage>> messages(
+    String groupId, {
+    int limit = 50,
+  }) async {
+    final all = [...?_messages[groupId]?.values]
+      ..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
+    return all.take(limit).toList();
+  }
+
+  @override
+  Future<GroupPendingCreate?> pendingCreate() async => _pending;
+
+  @override
+  Future<void> putPendingCreate(GroupPendingCreate? pending) async =>
+      _pending = pending;
+}
+
+// ------------------------------------------------------------------ server
+
+class _Commit {
+  _Commit(this.epoch, this.data, this.sender);
+
+  final int epoch;
+  final List<int> data;
+  final String sender;
+}
+
+class _Msg {
+  _Msg(this.id, this.sender, this.at, this.req);
+
+  final String id;
+  final String sender;
+  final int at;
+  final pb.SendGroupMessageRequest req;
+  bool unsent = false;
+  int changedAt = 0;
+}
+
+class _Group {
+  _Group(this.id, this.name);
+
+  final String id;
+  final String name;
+  final List<String> members = [];
+  final List<String> admins = [];
+  final Map<String, List<String>> devices = {};
+  List<String> pending = [];
+  int epoch = 1;
+  final List<_Commit> commits = [];
+  final List<_Msg> messages = [];
+}
+
+class _Server {
+  final Map<String, _Group> groups = {};
+  final Map<String, String> deviceOwner = {};
+  final Map<String, List<pb.GroupWelcome>> welcomes = {};
+  final Map<String, Object> _replays = {};
+  var _n = 0;
+  var _clock = 1000000;
+  var _change = 0;
+  String? hideDevice;
+  bool loseNextAnswer = false;
+
+  String _id() => (++_n).toRadixString(16).padLeft(32, '0');
+  tpb.Timestamp _ts() => tpb.Timestamp(seconds: Int64(_clock++));
+
+  T _maybeLose<T>(T value) {
+    if (loseNextAnswer) {
+      loseNextAnswer = false;
+      throw const NetworkException('lost');
+    }
+    return value;
+  }
+
+  Never _stale(_Group g) =>
+      throw StaleEpochException('stale', generation: 1, epoch: g.epoch);
+
+  void _welcome(_Group g, pb.GroupMlsChange c, int builtOn) {
+    for (final d in c.welcomeDeviceIds) {
+      final owner = deviceOwner[d]!;
+      if (!g.members.contains(owner)) {
+        throw const ValidationException('welcome to a non-member');
+      }
+      (g.devices[owner] ??= []).add(d);
+      welcomes
+          .putIfAbsent(d, () => [])
+          .add(
+            pb.GroupWelcome(
+              id: _id(),
+              groupId: g.id,
+              mlsGeneration: Int64(1),
+              mlsEpoch: Int64(builtOn),
+              welcome: c.welcome,
+            ),
+          );
+    }
+    final senderOwner = deviceOwner[c.senderDeviceId]!;
+    final own = g.devices[senderOwner] ??= [];
+    if (!own.contains(c.senderDeviceId)) own.add(c.senderDeviceId);
+  }
+
+  void _applyCommit(_Group g, String uid, pb.GroupMlsChange c, int epoch) {
+    if (epoch != g.epoch) _stale(g);
+    g.commits.add(_Commit(epoch, c.commit, uid));
+    g.epoch++;
+  }
+
+  pb.Group groupFor(String gid, String uid) {
+    final g = groups[gid]!;
+    return pb.Group(
+      id: g.id,
+      name: g.name,
+      memberCount: g.members.length,
+      callerIsAdmin: g.admins.contains(uid),
+      encryption: GroupEncryption.GROUP_ENCRYPTION_MLS,
+      mlsGeneration: Int64(1),
+      mlsEpoch: Int64(g.epoch),
+      pendingRemovalDeviceIds: g.pending,
+      members: [
+        for (final m in g.members)
+          pb.GroupMember(
+            user: cpb.AuthorSnapshot(userId: m),
+            admin: g.admins.contains(m),
+            deviceIds: [
+              for (final d in g.devices[m] ?? const <String>[])
+                if (d != hideDevice) d,
+            ],
+          ),
+      ],
+    );
+  }
+
+  pb.GroupMessage _msgFor(_Group g, _Msg m, String uid) => pb.GroupMessage(
+    id: m.id,
+    groupId: g.id,
+    senderId: m.sender,
+    fromSelf: m.sender == uid,
+    createdAt: tpb.Timestamp(seconds: Int64(m.at)),
+    encrypted: true,
+    unsent: m.unsent,
+    ciphertext: m.unsent ? null : m.req.ciphertext,
+    reportCommitment: m.unsent ? null : m.req.reportCommitment,
+    mlsGeneration: Int64(1),
+    mlsEpoch: m.req.mlsEpoch,
+    controlMessage: m.req.controlMessage,
+  );
+
+  void unsend(String gid, String id) {
+    final m = groups[gid]!.messages.firstWhere((m) => m.id == id);
+    m.unsent = true;
+    m.changedAt = ++_change;
+  }
+
+  // RPCs, by caller.
+
+  pb.Group create(String uid, pb.CreateGroupRequest r) {
+    final replay = _replays[r.idempotencyKey];
+    if (replay is String) return groupFor(replay, uid);
+    final g = _Group(_id(), r.name)
+      ..members.addAll([uid, ...r.memberIds])
+      ..admins.add(uid);
+    for (final m in r.memberIds) {
+      final welcomed = r.mlsInit.welcomeDeviceIds.any(
+        (d) => deviceOwner[d] == m,
+      );
+      if (!welcomed) {
+        throw const ValidationException('a member without a welcome');
+      }
+    }
+    g.commits.add(_Commit(0, r.mlsInit.commit, uid));
+    _welcome(g, r.mlsInit, 0);
+    groups[g.id] = g;
+    _replays[r.idempotencyKey] = g.id;
+    return groupFor(g.id, uid);
+  }
+
+  pb.Group add(String uid, pb.AddGroupMembersRequest r) {
+    final g = groups[r.groupId]!;
+    if (_replays[r.idempotencyKey] != null) {
+      return _maybeLose(groupFor(g.id, uid));
+    }
+    if (g.pending.isNotEmpty) _stale(g);
+    final epoch = r.mlsEpoch.toInt();
+    if (epoch != g.epoch) _stale(g);
+    g.members.addAll(r.memberIds);
+    _applyCommit(g, uid, r.mls, epoch);
+    _welcome(g, r.mls, epoch);
+    _replays[r.idempotencyKey] = true;
+    return _maybeLose(groupFor(g.id, uid));
+  }
+
+  pb.Group remove(String uid, pb.RemoveGroupMemberRequest r) {
+    final g = groups[r.groupId]!;
+    if (r.userId == uid) {
+      g.pending = [...g.pending, ...?g.devices.remove(uid)];
+    } else {
+      _applyCommit(g, uid, r.mls, r.mlsEpoch.toInt());
+      g.devices.remove(r.userId);
+    }
+    g.members.remove(r.userId);
+    g.admins.remove(r.userId);
+    return groupFor(g.id, uid);
+  }
+
+  pb.GroupMessage send(String uid, pb.SendGroupMessageRequest r) {
+    final g = groups[r.groupId]!;
+    if (r.mlsEpoch.toInt() != g.epoch || g.pending.isNotEmpty) _stale(g);
+    final m = _Msg(_id(), uid, _clock++, r)..changedAt = ++_change;
+    g.messages.add(m);
+    return _msgFor(g, m, uid);
+  }
+
+  pb.ListGroupMessagesResponse list(String uid, pb.ListGroupMessagesRequest r) {
+    final g = groups[r.groupId]!;
+    final since = r.sinceToken.isEmpty ? 0 : int.parse(r.sinceToken);
+    final rows = [
+      for (final m in g.messages)
+        if (m.changedAt > since) m,
+    ]..sort((a, b) => a.changedAt.compareTo(b.changedAt));
+    final out = [for (final m in rows) _msgFor(g, m, uid)];
+    return pb.ListGroupMessagesResponse(
+      messages: r.sinceToken.isEmpty ? out.reversed : out,
+      sinceToken: '$_change',
+    );
+  }
+
+  pb.CommitGroupResponse commit(String uid, pb.CommitGroupRequest r) {
+    final g = groups[r.groupId]!;
+    _applyCommit(g, uid, r.change, r.mlsEpoch.toInt());
+    g.pending = [
+      for (final d in g.pending)
+        if (!r.removedDeviceIds.contains(d)) d,
+    ];
+    return pb.CommitGroupResponse(
+      mlsGeneration: Int64(1),
+      mlsEpoch: Int64(g.epoch),
+    );
+  }
+
+  pb.ListGroupCommitsResponse commits(pb.ListGroupCommitsRequest r) {
+    final g = groups[r.groupId]!;
+    return pb.ListGroupCommitsResponse(
+      commits: [
+        for (final c in g.commits)
+          if (c.epoch > r.afterEpoch.toInt())
+            pb.GroupCommit(
+              mlsGeneration: Int64(1),
+              mlsEpoch: Int64(c.epoch),
+              commit: c.data,
+              senderId: c.sender,
+              createdAt: _ts(),
+            ),
+      ],
+    );
+  }
+}
+
+class _Api implements GroupApi {
+  _Api(this.s, this.uid);
+
+  final _Server s;
+  final String uid;
+
+  @override
+  Future<pb.Group> createGroup(pb.CreateGroupRequest request) async =>
+      s.create(uid, request);
+
+  @override
+  Future<pb.Group> getGroup(String groupId) async => s.groupFor(groupId, uid);
+
+  @override
+  Future<pb.Group> addMembers(pb.AddGroupMembersRequest request) async =>
+      s.add(uid, request);
+
+  @override
+  Future<pb.Group> removeMember(pb.RemoveGroupMemberRequest request) async =>
+      s.remove(uid, request);
+
+  @override
+  Future<pb.GroupMessage> send(pb.SendGroupMessageRequest request) async =>
+      s.send(uid, request);
+
+  @override
+  Future<pb.ListGroupMessagesResponse> listMessages(
+    pb.ListGroupMessagesRequest request,
+  ) async => s.list(uid, request);
+
+  @override
+  Future<pb.CommitGroupResponse> commit(pb.CommitGroupRequest request) async =>
+      s.commit(uid, request);
+
+  @override
+  Future<pb.ListGroupCommitsResponse> listCommits(
+    pb.ListGroupCommitsRequest request,
+  ) async => s.commits(request);
+
+  @override
+  Future<pb.ListGroupWelcomesResponse> listWelcomes(String deviceId) async =>
+      pb.ListGroupWelcomesResponse(welcomes: s.welcomes[deviceId] ?? const []);
+
+  @override
+  Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request) async {
+    s.welcomes[request.deviceId]?.removeWhere(
+      (w) => request.ids.contains(w.id),
+    );
+  }
+}

@@ -1443,6 +1443,15 @@ void main() {
       expect(await _count(db, 'vault_group_states'), 3);
     });
 
+    test('group chats are left out of groupConversationIds', () async {
+      await vault.transaction((tx) async {
+        await tx.putGroup(group(1));
+        await tx.putGroup(group(1, conversation: 'grp:0123'));
+      });
+      expect(await vault.group('grp:0123', 1), isNotNull);
+      expect(await vault.groupConversationIds(), ['c1']);
+    });
+
     test('deleteGroup removes one generation only', () async {
       await vault.transaction((tx) async {
         await tx.putGroup(group(1));

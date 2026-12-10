@@ -178,6 +178,11 @@ const Map<String, String> _removalDoors = {
   // this part of removal_queue_runner.dart (the same library).
   'lib/features/messages/domain/e2ee/membership/removal_queue_runner_attempt.dart':
       'part of removal_queue_runner.dart',
+  // Group chats have their own door: a removal commit for a member who
+  // was removed, left or erased (pending_removal_device_ids), built and
+  // sent under the group's lock, never for a one-to-one conversation.
+  'lib/features/messages/groups/domain/group_crypto.dart':
+      'the group door (group chats)',
   // The engine forwards the commit runner's parameter to the core.
   'lib/core/crypto/guarded_crypto_engine.dart': 'engine forwarder',
   'lib/core/crypto/native_crypto_engine.dart': 'engine forwarder',

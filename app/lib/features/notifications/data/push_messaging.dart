@@ -49,6 +49,13 @@ class PushMessage {
   /// A silent read-receipt ("Seen") nudge.
   bool get isMessageRead => type == kNotificationTypeMessageRead;
 
+  /// A group chat push or its silent sync nudge (the group id is in
+  /// [conversationId]).
+  bool get isGroupNudge => isGroupNotificationType(type);
+
+  /// A group chat push that shows a banner (a new message, not a sync).
+  bool get isGroupMessage => type == kNotificationTypeGroupMessage;
+
   /// Any direct-message push or silent messaging nudge (message, sync, read).
   bool get isMessagingNudge => isMessage || isMessageSync || isMessageRead;
 

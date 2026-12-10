@@ -152,4 +152,23 @@ class KeysRepository {
       ),
     ),
   );
+
+  /// [claim] scoped to the encrypted group [groupId]: the server lets a
+  /// co-member claim without the one-to-one rules (a separate method so the
+  /// one-to-one path never sends a group id).
+  Future<pb.ClaimKeyPackagesResponse> claimForGroup({
+    required String userId,
+    String excludeDeviceId = '',
+    required String idempotencyKey,
+    required String groupId,
+  }) => _gate.run(
+    () => _apiClient.keys.claimKeyPackages(
+      pb.ClaimKeyPackagesRequest(
+        idempotencyKey: idempotencyKey,
+        userId: userId,
+        excludeDeviceId: excludeDeviceId,
+        groupId: groupId,
+      ),
+    ),
+  );
 }

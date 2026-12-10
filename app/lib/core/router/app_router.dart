@@ -14,6 +14,8 @@ import '../../features/messages/domain/conversation_id.dart'
     show kConversationIdPattern;
 import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/domain/messaging_feature_gate.dart';
+import '../../features/messages/groups/groups_feature_flag.dart';
+import '../../features/messages/groups/presentation/group_routes.dart';
 import '../../features/search/domain/search_feature_flags.dart';
 import '../../features/notifications/domain/notification_prefs.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
@@ -131,6 +133,15 @@ class AppRouter {
   static const messageDraftPath = '/messages/new/draft';
   static String messagePath(String conversationId) =>
       '/messages/$conversationId';
+  // Group chats, behind `messaging` and `groups` (both redirect to the inbox
+  // without `groups`). Root routes declared BEFORE `/messages/:id`; a group id
+  // has the conversation id shape (32 lower-case hex).
+  static const groupNewPath = '/messages/groups/new';
+  static const groupThreadTemplate = '/messages/groups/:id';
+  static const groupInfoTemplate = '/messages/groups/:id/info';
+  static String groupPath(String groupId) => '/messages/groups/$groupId';
+  static String groupInfoPath(String groupId) =>
+      '/messages/groups/$groupId/info';
   // The Settings routes land later; the constants live here so
   // ProfileHeader and SettingsScreen share one source of truth.
   static const blockedAccountsPath = '/settings/blocked';
@@ -349,6 +360,9 @@ class AppRouter {
       accountDeletedRoute(),
       ...premiumRoutes(premiumPushAllowed: _premiumPushAllowed),
       shellRoute(onboardingBloc: _onboardingBloc),
+      // Before the messaging routes: `/messages/groups/...` is never a
+      // conversation id.
+      ...groupRootRoutes(),
       ...messagingRootRoutes(),
       ...locationRootRoutes(),
     ],
@@ -394,7 +408,7 @@ class AppRouter {
   /// of being dropped. `/messages`, `/messages/requests` and `/messages/new`
   /// are not targets.
   static final _messageTargetPattern = RegExp(
-    '^/messages/$kConversationIdPattern\$',
+    '^/messages/(?:groups/)?$kConversationIdPattern\$',
   );
 
   /// The path of [uri] when it is a link worth keeping through the splash,
@@ -536,6 +550,7 @@ class AppRouter {
             _plansFlagRedirect(loc) ??
             _searchFlagRedirect(loc) ??
             _messagesFlagRedirect(loc) ??
+            _groupsFlagRedirect(loc) ??
             _followRequestsRedirect(loc) ??
             _exploreFlagRedirect(loc) ??
             _notificationsFlagRedirect(loc) ??
@@ -663,6 +678,18 @@ class AppRouter {
           : null;
     }
     return homePath;
+  }
+
+  /// The group routes (`/messages/groups/...`) land on the inbox unless both
+  /// `messaging` and `groups` are on for this caller.
+  String? _groupsFlagRedirect(String loc) {
+    if (!loc.startsWith('$messagesPath/groups/')) return null;
+    final features = _onboardingBloc.state.enabledFeatures;
+    if (features.contains(kFeatureMessaging) &&
+        features.contains(kFeatureGroups)) {
+      return null;
+    }
+    return features.contains(kFeatureMessaging) ? messagesPath : homePath;
   }
 
   /// `/follow-requests` redirects Home unless `graph` is on and the caller is
