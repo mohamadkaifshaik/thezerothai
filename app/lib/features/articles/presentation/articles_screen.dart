@@ -84,10 +84,9 @@ part 'articles_conversation.dart';
 part 'articles_blocks.dart';
 part 'articles_publish_dialog.dart';
 
-/// Whether the article library shows beside the page in a window [width]
-/// wide: from 840dp on the tablet layout ([tablet]: both flags, 600-1199dp;
-/// tablet plan section 4.1, Article row), from 1200dp everywhere else
-/// (today's rule; desktop unchanged, ruling R-1).
+/// Whether the article library shows beside the page in a window [width] wide:
+/// from 840dp on the tablet layout ([tablet]: both flags, 600-1199dp), from
+/// 1200dp everywhere else (today's rule; desktop unchanged, ruling R-1).
 bool articleLibraryShownAt(double width, {required bool tablet}) =>
     width >= (tablet ? AppBreakpoints.expanded : AppBreakpoints.desktop);
 
@@ -106,7 +105,7 @@ const double kArticleProseMax = 600;
 
 /// Band B of the tablet layout: the editor's library pane carries "Publish
 /// settings" (the audience and who can reply), so the publish dialog does
-/// not (tablet plan section 6, item 5). Band A, phones, desktop and either
+/// not. Band A, phones, desktop and either
 /// flag off keep them in the dialog.
 bool articlePublishSettingsInPaneAt(BuildContext context) =>
     tabletLayoutAt(context) &&
@@ -450,7 +449,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         ? _reader(phone: phoneReader)
         : _editor();
     // The tablet layout (both flags, 600-1199dp) moves the library's
-    // threshold and width (tablet plan section 4.1, Article row).
+    // threshold and width.
     final tablet = tabletLayoutAt(context);
     final sides = tablet ? MediaQuery.paddingOf(context) : EdgeInsets.zero;
     final rtl = Directionality.of(context) == TextDirection.rtl;

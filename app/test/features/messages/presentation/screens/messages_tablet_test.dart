@@ -28,13 +28,12 @@ import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// Tablet plan T6 (sections 3, 4.1 "Conversations" and "Chat", 5.2, 5.3):
-/// Messages list–detail on the tablet layout. The shell's `/messages` and
-/// `/messages/requests` get the list pane in band B; the root thread routes
-/// draw the split page at 840-1199dp; the folders are hoisted, so neither
-/// crossing 840dp nor switching conversations loads the list again. Phones,
-/// band A and desktop keep today's pages. Real router, real repositories,
-/// store and cubits; only the wire is faked.
+/// Tablet T6: Messages list–detail on the tablet layout. The shell's
+/// `/messages` and `/messages/requests` get the list pane in band B; the root
+/// thread routes draw the split page at 840-1199dp; the folders are hoisted, so
+/// neither crossing 840dp nor switching conversations loads the list again.
+/// Phones, band A and desktop keep today's pages. Real router, real
+/// repositories, store and cubits; only the wire is faked.
 void main() {
   MessagingFlowRig rigFor({Set<String> flags = kMessagesTabletFlags}) =>
       MessagingFlowRig(server: tabletServer(), flags: flags);
@@ -495,7 +494,7 @@ void main() {
     });
   });
 
-  // Tablet plan section 5.5: 5 widths x 2 text scales x 2 themes on a thread
+  // The tablet matrix: 5 widths x 2 text scales x 2 themes on a thread
   // and on the inbox. Band A: the full-screen thread / the list over the
   // whole content; band B: rail | list | 1 | detail = W.
   group('matrix cells (section 5.5)', () {

@@ -82,9 +82,9 @@ part 'settings_rows_builder.dart';
 /// The rows are grouped into sections; a section whose rows are all gated
 /// off is not shown at all.
 ///
-/// On the tablet layout (600-1199dp; tablet plan
-/// section 4.3) the same rows are sorted into [SettingsCategory]s instead,
-/// and [categoryId] (the `c` query parameter) is the open one:
+/// On the tablet layout (600-1199dp) the same rows are sorted into
+/// [SettingsCategory]s instead, and [categoryId] (the `c` query parameter) is
+/// the open one:
 /// - band A (600-839): no category = the categories list; a category = its
 ///   page, pushed over the list;
 /// - band B (840-1199): this route is the detail beside the shell's

@@ -8,11 +8,10 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'beacons_screen.dart';
 import 'bloc/plans_session.dart';
 
-/// Plans list–detail on the tablet layout from 840dp (band B; tablet plan
-/// section 3, code LD): `MainShell` shows the [PlansListPane] beside the
-/// shell page on `/plans` and `/plans/:id`, and publishes that decision with
-/// a [PlansMasterScope] around the page, so the page never decides it a
-/// second time:
+/// Plans list–detail on the tablet layout from 840dp (band B): `MainShell`
+/// shows the [PlansListPane] beside the shell page on `/plans` and
+/// `/plans/:id`, and publishes that decision with a [PlansMasterScope] around
+/// the page, so the page never decides it a second time:
 /// - `/plans` (`BeaconsScreen`) draws the [PlansDetailPlaceholder] instead
 ///   of its own list;
 /// - `/plans/:id` (`BeaconScreen`) drops its back arrow (the list is beside
@@ -84,8 +83,8 @@ class _PlansListPaneState extends State<PlansListPane> {
   }
 }
 
-/// The band B detail of `/plans` when no plan is open (tablet plan section
-/// 3: "icon, one line, and a primary action where one exists"): New plan.
+/// The band B detail of `/plans` when no plan is open (icon, one line, and a
+/// primary action where one exists): New plan.
 class PlansDetailPlaceholder extends StatelessWidget {
   const PlansDetailPlaceholder({super.key, required this.onNewPlan});
 
@@ -128,5 +127,5 @@ class PlansDetailPlaceholder extends StatelessWidget {
   }
 }
 
-/// The placeholder's line (tablet plan section 6.8).
+/// The placeholder's line.
 const kPickAPlan = 'Pick a plan';

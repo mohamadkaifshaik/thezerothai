@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fixtures/beacons_fixtures.dart';
 
-/// Tablet plan section 3, LD families: the Plans master pane shows on
+/// The Plans master pane shows on
 /// `/plans` and `/plans/:id` only; `/plans/mine`, `/plans/new`,
 /// `/plans/:id/edit` and `/plans/:id/people` have their own layout.
 void main() {

@@ -11,14 +11,13 @@ import '../../../../core/widgets/shell/shell_geometry.dart';
 /// - Phones, desktop and the legacy layout (today's page): centred, at most
 ///   [AppLayout.mainColumnMaxWidth] wide, between 1dp borders; edge to edge
 ///   on a phone.
-/// - The tablet layout ([ShellGeometry.readableTabletAt]; tablet plan
-///   sections 2.2, 3 and 6.3): the reading content is at most
-///   [AppSize.readableMax] wide and centred in its pane, with no borders (the
-///   pane's own hairlines bound it and the background is continuous). A pane
-///   narrower than that is filled. The header's divider ([AppFullBleed]) and
-///   the tab bar's hairline span the whole pane: the column publishes the
-///   space on each side through [AppMainColumnBleed]. The header's controls
-///   stay in the column, so their hit areas are real.
+/// - The tablet layout ([ShellGeometry.readableTabletAt]): the reading content
+///   is at most [AppSize.readableMax] wide and centred in its pane, with no
+///   borders (the pane's own hairlines bound it and the background is
+///   continuous). A pane narrower than that is filled. The header's divider
+///   ([AppFullBleed]) and the tab bar's hairline span the whole pane: the
+///   column publishes the space on each side through [AppMainColumnBleed]. The
+///   header's controls stay in the column, so their hit areas are real.
 ///
 /// The same widgets at every width (only values change), so crossing 600,
 /// 840 or 1200 dp keeps the page's state.

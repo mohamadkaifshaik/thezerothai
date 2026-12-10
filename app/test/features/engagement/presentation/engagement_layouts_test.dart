@@ -39,6 +39,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
 
 const _sizes = <String, Size>{
   'phone': Size(390, 844),
+  'tablet band A': Size(744, 1133),
   'tablet': Size(1024, 768),
   'desktop': Size(1440, 900),
 };

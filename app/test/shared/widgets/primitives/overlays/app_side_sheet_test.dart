@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// `showAppSideSheet` (tablet plan section 4.2, code SS). The chat info
+/// `showAppSideSheet`. The chat info
 /// sheet's own tests cover its geometry, scrim and focus; this covers what
 /// T7 added: Escape closes a sheet whose content has a `Scaffold` (the
 /// photo viewer's post sheet), which used to swallow the key.

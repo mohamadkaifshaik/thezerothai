@@ -14,11 +14,10 @@ pb.BeaconStatus beaconLiveStatus(int accepted, int openSpots) =>
     ? pb.BeaconStatus.BEACON_STATUS_FULL
     : pb.BeaconStatus.BEACON_STATUS_OPEN;
 
-/// The plan a create form would make, for its preview (tablet plan section
-/// 4.1, PlanCreate): the fields as the server stores them (text trimmed and
-/// NFC), nobody going yet, OPEN, and the caller as the organiser when the
-/// profile is loaded ([organiser] null: none). Built from the form only; no
-/// call.
+/// The plan a create form would make, for its preview: the fields as the server
+/// stores them (text trimmed and NFC), nobody going yet, OPEN, and the caller
+/// as the organiser when the profile is loaded ([organiser] null: none). Built
+/// from the form only; no call.
 pb.Beacon draftPlan({
   required pb.BeaconActivity activity,
   required String title,
@@ -45,13 +44,12 @@ pb.Beacon draftPlan({
   organiser: organiser,
 );
 
-/// [loaded] with the edit form's fields (the `UpdateBeacon` fields this
-/// client sends: title, details, meeting point, open spots, and with F28
-/// the start, duration and cost when given, and with F28b [makePublic], a
-/// community plan made public), for its preview (tablet plan section 4.1,
-/// PlanEdit). A live plan's status follows the new seat count as the
-/// server's does; a cancelled or ended one keeps its own. [loaded] is not
-/// changed.
+/// [loaded] with the edit form's fields (the `UpdateBeacon` fields this client
+/// sends: title, details, meeting point, open spots, and with F28 the start,
+/// duration and cost when given, and with F28b [makePublic], a community plan
+/// made public), for its preview. A live plan's status follows the new seat
+/// count as the server's does; a cancelled or ended one keeps its own. [loaded]
+/// is not changed.
 pb.Beacon editedPlan(
   pb.Beacon loaded, {
   required String title,
