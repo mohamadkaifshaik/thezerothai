@@ -115,29 +115,34 @@ GoRoute buildComposeRoute() => GoRoute(
       },
       restorationId: state.pageKey.value,
       child: AuthGate(
-        child: ComposerRouteFrame(
-          pageKey: state.pageKey,
-          reply: false,
-          semanticLabel: quoteId.isEmpty ? 'New post' : 'Quote',
-          editor: ComposerScreen(
-            // Only a well-formed community id (19 digits) preselects
-            // one.
-            communityId: _postIdPattern.hasMatch(community) ? community : '',
-            // Only a well-formed post id (19 digits) starts a quote.
-            quoteOfPostId: quoteId,
-            // Only a well-formed draft id (16 lower-case hex) opens a
-            // draft; an unknown one starts a new post (it never adopts
-            // the id).
-            draftId: _draftIdPattern.hasMatch(draft) ? draft : '',
-            quotePreview: state.extra is pb.EmbeddedPost
-                ? state.extra as pb.EmbeddedPost
-                : null,
-            planId: planId,
-            edit: seed,
-            photo: photo,
-            planPreview: planId.isNotEmpty && state.extra is pb.BeaconPreview
-                ? state.extra as pb.BeaconPreview
-                : null,
+        // A cold link on a wide screen reopens over Home as the dialog.
+        child: ComposeLinkOverHome(
+          uri: state.uri,
+          homePath: AppRouter.homePath,
+          child: ComposerRouteFrame(
+            pageKey: state.pageKey,
+            reply: false,
+            semanticLabel: quoteId.isEmpty ? 'New post' : 'Quote',
+            editor: ComposerScreen(
+              // Only a well-formed community id (19 digits) preselects
+              // one.
+              communityId: _postIdPattern.hasMatch(community) ? community : '',
+              // Only a well-formed post id (19 digits) starts a quote.
+              quoteOfPostId: quoteId,
+              // Only a well-formed draft id (16 lower-case hex) opens a
+              // draft; an unknown one starts a new post (it never adopts
+              // the id).
+              draftId: _draftIdPattern.hasMatch(draft) ? draft : '',
+              quotePreview: state.extra is pb.EmbeddedPost
+                  ? state.extra as pb.EmbeddedPost
+                  : null,
+              planId: planId,
+              edit: seed,
+              photo: photo,
+              planPreview: planId.isNotEmpty && state.extra is pb.BeaconPreview
+                  ? state.extra as pb.BeaconPreview
+                  : null,
+            ),
           ),
         ),
       ),

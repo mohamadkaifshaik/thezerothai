@@ -313,22 +313,36 @@ void main() {
   });
 
   group('the cold-start rule', () {
-    for (final width in <double>[600.0, 834, 1024, 1199]) {
-      testWidgets('${width.toInt()}: a typed /compose is full screen', (
-        tester,
-      ) async {
-        final rig = ComposerTabletRig();
-        await rig.pump(
-          tester,
-          width: width,
-          height: 900,
-          location: AppRouter.composePath,
-        );
-        expect(findComposer(), findsOneWidget);
-        expect(dialogAround(findComposer()), findsNothing);
-        expect(tester.getRect(findComposer()), Offset.zero & Size(width, 900));
-      });
+    for (final width in <double>[600.0, 834, 1024, 1199, 1440]) {
+      // Roadmap P1-5 (W2): a typed or reloaded /compose goes Home and opens
+      // the composer over it, the dialog it is everywhere else on a wide
+      // screen; its query (here a draft id) comes along.
+      testWidgets(
+        '${width.toInt()}: a typed /compose is the dialog over Home',
+        (tester) async {
+          final rig = ComposerTabletRig();
+          const draft = '00000000000000a1';
+          await rig.pump(
+            tester,
+            width: width,
+            height: 900,
+            location: '${AppRouter.composePath}?draft=$draft',
+          );
+          expect(findComposer(), findsOneWidget);
+          expect(dialogAround(findComposer()), findsOneWidget);
+          expect(rig.uri.path, AppRouter.composePath);
+          expect(rig.uri.queryParameters['draft'], draft);
+          expect(tester.takeException(), isNull);
 
+          // Closing it leaves Home.
+          await tester.tap(find.byTooltip('Close'));
+          await tester.pumpAndSettle();
+          expect(rig.uri.path, AppRouter.homePath);
+        },
+      );
+    }
+
+    for (final width in <double>[600.0, 834, 1024, 1199]) {
       testWidgets('${width.toInt()}: a reply deep link is full screen', (
         tester,
       ) async {
@@ -611,7 +625,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('half a thought'), findsOneWidget);
     });
-
   });
 
   group('the scrim and the page underneath', () {

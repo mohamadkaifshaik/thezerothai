@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/page_below.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -436,5 +437,58 @@ class _DesktopComposerDialog extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// A `/compose` link opened on its own on a wide screen (a cold start, a
+/// reload or a typed URL: nothing under the composer) goes Home first and
+/// opens the composer over it, so it is the dialog over Home it is
+/// everywhere else (roadmap P1-5, W2) instead of a full page. Everything
+/// the composer starts from on a cold link is in [uri] (`?draft=`,
+/// `?quote=`, `?plan=`, `?community=`), so pushing it again loses nothing.
+/// Phones, and a composer pushed over a page, build [child] as before.
+class ComposeLinkOverHome extends StatefulWidget {
+  const ComposeLinkOverHome({
+    super.key,
+    required this.uri,
+    required this.homePath,
+    required this.child,
+  });
+
+  final Uri uri;
+  final String homePath;
+  final Widget child;
+
+  @override
+  State<ComposeLinkOverHome> createState() => _ComposeLinkOverHomeState();
+}
+
+class _ComposeLinkOverHomeState extends State<ComposeLinkOverHome> {
+  bool _relaunching = false;
+
+  bool _alone(BuildContext context) => ModalRoute.of(context)?.isFirst ?? false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_relaunching) return const SizedBox.shrink();
+    final width = MediaQuery.sizeOf(context).width;
+    final dialogWithPage = composerPresentationFor(
+      width: width,
+      hasPageBelow: true,
+      reply: false,
+    );
+    if (dialogWithPage == ComposerPresentation.fullScreen || !_alone(context)) {
+      return widget.child;
+    }
+    _relaunching = true;
+    final router = GoRouter.of(context);
+    final target = widget.uri.toString();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      router.go(widget.homePath);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        router.push<void>(target);
+      });
+    });
+    return const SizedBox.shrink();
   }
 }

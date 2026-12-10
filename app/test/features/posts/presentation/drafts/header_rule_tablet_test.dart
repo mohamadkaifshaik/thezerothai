@@ -41,9 +41,10 @@ const _tablet = <String>{};
 
 /// T8f, one header rule, on the full-screen root pages where the old
 /// placement floated furthest from the edge (172-260 dp at 1024-1199):
-/// Drafts, Scheduled and the cold-start composer. On the tablet layout Back
-/// or Close leads the column and the actions end it, while the content
-/// stays in the 680 column. Phones, desktop and either flag off keep the
+/// Drafts and Scheduled. On the tablet layout Back leads the column and the
+/// actions end it, while the content stays in the 680 column. (A typed
+/// /compose is no longer full screen on wide windows: it opens as the dialog
+/// over Home, which composer_tablet_test pins.) Phones, desktop and either flag off keep the
 /// controls at the column's edges, as before.
 void main() {
   final now = DateTime.now();
@@ -268,54 +269,13 @@ void main() {
     }
   });
 
-  group('the cold-start composer (full screen)', () {
+  group('the composer header', () {
     Rect cancel(WidgetTester tester) => tester.getRect(
       find.descendant(of: findComposer(), matching: find.byTooltip('Close')),
     );
     Rect post(WidgetTester tester) => tester.getRect(
       find.descendant(of: findComposer(), matching: find.byType(AppPillButton)),
     );
-
-    for (final width in tabletWidths) {
-      for (final rtl in [false, true]) {
-        testWidgets('${width.toInt()}${rtl ? ' RTL' : ''}: Close leads the '
-            'column, Post ends it', (tester) async {
-          final rig = ComposerTabletRig();
-          await rig.pump(
-            tester,
-            width: width,
-            height: 900,
-            location: AppRouter.composePath,
-            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-          );
-          expect(dialogAround(findComposer()), findsNothing);
-          // The header runs the width of the reading column, as the editor
-          // does: Close at its start, Post at its end.
-          final column = width < AppSize.readableMax
-              ? width
-              : AppSize.readableMax;
-          final start = (width - column) / 2;
-          final end = (width + column) / 2;
-          if (rtl) {
-            expect(cancel(tester).right, moreOrLessEquals(end - AppSpacing.sm));
-            expect(post(tester).left, moreOrLessEquals(start + AppSpacing.md));
-          } else {
-            expect(
-              cancel(tester).left,
-              moreOrLessEquals(start + AppSpacing.sm),
-            );
-            expect(post(tester).right, moreOrLessEquals(end - AppSpacing.md));
-          }
-          final editor = tester.getRect(find.byType(EditableText).first);
-          expect(editor.left, greaterThanOrEqualTo(start));
-          expect(editor.right, lessThanOrEqualTo(end));
-          // Close's real hit area closes the composer.
-          await tester.tapAt(cancel(tester).center);
-          await tester.pumpAndSettle();
-          expect(findComposer(), findsNothing);
-        });
-      }
-    }
 
     for (final width in [600.0, 1024.0]) {
       testWidgets('text scale 2.0 at ${width.toInt()}: Post is whole and in '
