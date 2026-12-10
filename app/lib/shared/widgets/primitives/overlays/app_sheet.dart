@@ -9,8 +9,7 @@ import '../../../../core/widgets/layout/tablet_modal.dart';
 import 'app_dialog.dart';
 
 /// What a bottom sheet becomes on the tablet layout (
-/// 600-1199 dp), which has no bottom sheets (tablet plan
-/// sections 4.2 and 5.4).
+/// 600-1199 dp), which has no bottom sheets.
 enum AppSheetOnTablet {
   /// A menu anchored at the trigger (pickers: repost, audience, reply
   /// audience). Needs an `anchor`; without one it is a [dialog].

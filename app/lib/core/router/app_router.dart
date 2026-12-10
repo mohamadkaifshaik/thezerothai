@@ -596,14 +596,14 @@ class AppRouter {
   /// composer tests, so they drive this definition). Full screen below
   /// 600dp on the tablet layout (700 elsewhere), the content-area dialog at
   /// 600-1199dp on it, today's dialog from 700 elsewhere; one editor across
-  /// every switch (tablet plan sections 4.1 and 5.2).
+  /// every switch.
   static GoRoute composeReplyRoute() => buildComposeReplyRoute();
 
   /// `/compose`, the post and quote composer (also mounted by the tablet
   /// composer tests). Outside the shell: no nav chrome while writing. Full
   /// screen on phones and desktop; on the tablet layout (600-1199dp) a
   /// dialog over the page it was opened from, or full screen on a cold
-  /// start (tablet plan 4.1, Composer row). The page is never opaque and is
+  /// start. The page is never opaque and is
   /// the same type at every width (`ComposerPage`).
   static GoRoute composeRoute() => buildComposeRoute();
 

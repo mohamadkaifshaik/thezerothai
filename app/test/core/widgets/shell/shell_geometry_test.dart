@@ -28,7 +28,7 @@ void main() {
   });
 
   group('ShellGeometry.listPaneWidthFor (band B, code LD, T4)', () {
-    // Plan section 3: list = clamp(0.4 * C, 320, 400) in whole dp, detail =
+    // The list is clamp(0.4 * C, 320, 400) in whole dp, detail =
     // the rest after the 1 dp hairline (840: 320 / 439; 1024: 377 / 566;
     // 1199: 400 / 718).
     final table = <double, (double, double)>{
@@ -53,7 +53,7 @@ void main() {
   });
 
   group('ShellGeometry.contentRectFor', () {
-    test('tablet layout, no insets: C = W - 80 (plan section 3)', () {
+    test('tablet layout, no insets: C = W - 80', () {
       final expected = {
         600.0: 520.0,
         673.0: 593.0,

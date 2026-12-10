@@ -61,10 +61,9 @@ const kCommunityPreviewTitle = 'Preview';
 final kCommunityPreviewStanding =
     '${communityRoleBadge(CommunityRole.owner)} · ${listMemberCountLabel(1)}';
 
-/// How a community being created will read (tablet plan section 4.1,
-/// CreateCommunity): the name (bold, as the community's header), the
-/// creator's standing ("Owner · 1 member"), the description and the
-/// numbered rules under a "Rules" heading. Built from the form only: no
+/// How a community being created will read: the name (bold, as the community's
+/// header), the creator's standing ("Owner · 1 member"), the description and
+/// the numbered rules under a "Rules" heading. Built from the form only: no
 /// call. Shown in the header's Preview dialog.
 class CommunityPreview extends StatelessWidget {
   const CommunityPreview({

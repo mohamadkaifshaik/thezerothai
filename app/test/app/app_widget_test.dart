@@ -817,7 +817,7 @@ void main() {
     });
   });
 
-  // Tablet T5 (plan section 5.2): the `/plans` list is hoisted above the
+  // Tablet T5: the `/plans` list is hoisted above the
   // router, so it is per-account state like the others.
   group('the hoisted Plans list belongs to the account (T5)', () {
     const other = AppUser(
@@ -937,7 +937,7 @@ void main() {
     });
   });
 
-  // Tablet T6 (plan section 5.2): the inbox and Requests folders are hoisted
+  // Tablet T6: the inbox and Requests folders are hoisted
   // above the router, so they are per-account state like the others, and
   // go when Messages turns `hidden`.
   group('the hoisted Messages folders belong to the account (T6)', () {

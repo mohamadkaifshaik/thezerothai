@@ -19,11 +19,11 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/rigs/tablet_modal_harness.dart';
 
-/// Every bottom sheet of tablet plan section 4.2: a menu (repost, audience,
-/// reply audience) or a dialog (report, add to lists, join note, appearance,
-/// image description) on the tablet layout at 600-1199 dp and on the
-/// desktop layout from 1200 dp (D1), and the same bottom sheet as before on
-/// phones and with either flag off (ruling R-1).
+/// Every bottom sheet that becomes a menu or a dialog on wide screens: a menu
+/// (repost, audience, reply audience) or a dialog (report, add to lists, join
+/// note, appearance, image description) on the tablet layout at 600-1199 dp and
+/// on the desktop layout from 1200 dp (D1), and the same bottom sheet as before
+/// on phones and with either flag off (ruling R-1).
 
 class _MockModeration extends Mock implements ModerationRepository {}
 

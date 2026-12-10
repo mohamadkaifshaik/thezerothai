@@ -83,7 +83,7 @@ Future<T?> showAppDialog<T>({
 /// the root navigator with the barrier over the whole window (rail
 /// included), and the dialog is centred on the content area, between
 /// [minWidth] and `min(maxWidth, C - 48)` wide, its height at most
-/// `H - keyboard - 48` (tablet plan section 5.4). The defaults are the
+/// `H - keyboard - 48`. The defaults are the
 /// confirm and alert range, 280-400; a form dialog passes its own width.
 /// The dialog picks both up from the ambient `DialogTheme`, so a call site
 /// that sets `insetPadding` or `constraints` itself keeps its own. [host] is

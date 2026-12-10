@@ -1005,9 +1005,9 @@ void main() {
 
   });
   // T8e and the UX review: the readable column. As a Settings leaf on the
-  // tablet layout (in the shell, `ShellGeometry` above it) the page is at
-  // most 680; at `/onboarding/delete-account` (AU, tablet plan section 4.2:
-  // no shell) it keeps 600, as it does on phones and desktop.
+  // tablet layout (in the shell, `ShellGeometry` above it) the page is at most
+  // 680; at `/onboarding/delete-account` (AU, no shell) it keeps 600, as it
+  // does on phones and desktop.
   group('the readable column', () {
     void tabletFlags() => whenListen(
       onboardingBloc,

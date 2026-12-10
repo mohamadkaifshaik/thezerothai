@@ -17,8 +17,7 @@ import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/helpers/geometry.dart';
 
-/// T8e for Messages (tablet plan sections 3, 4.1 "Chat" and
-/// "RecipientPicker", 5.3, 5.4):
+/// T8e for Messages:
 /// - the people picker (`/messages/new`, a root dialog page) is
 ///   `min(600, C - 48)` x `min(H - 48, 640)`, centred on the content area,
 ///   with the barrier over the rail; it still opens the thread with

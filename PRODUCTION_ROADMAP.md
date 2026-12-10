@@ -180,7 +180,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - [x] W7: the Messages empty state's New message button and note follow the view's alignment (start on wide,
     centred on phones). Explore's empty states were already start-aligned. Also fixed: with groups but no
     one-to-one chats, the inbox says "No direct messages yet" instead of "Welcome to your inbox".
-  - [ ] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
+  - [x] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
     needs a careful pass of its own.
 - [x] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
   - [x] Shell keys (`ShellShortcuts` in `core/widgets/shell/shell_shortcuts.dart`): `n` a new post (only where the
@@ -216,7 +216,10 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     `ViewWindow` boundary wrote two markers ("counter markers = 2"). Reproduced by moving the clock one window
     mid-test. The like/repost/share and poll tests now pin the posts repo clock (`SetClockForTest`) and roll up from
     that instant; 3 runs in the emulator pass.
-- [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+- [x] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+  - [x] About 125 citations in 85 files (lib and tests), including "plan section N" and test group names. Where a
+    citation carried content (for example "limit 2", or the Settings "up" rule) the content stays and only the
+    section number goes. Paragraphs are rewrapped only where a line changed; no code changed.
 
 ## 7. Decisions needed from the owner
 
@@ -245,4 +248,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
 | 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
 | 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
-| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | this PR |
+| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | #1234 |
+| 2026-12-10 | P2-7: "tablet plan section N" citations removed from comments and test names | #1235 |

@@ -48,7 +48,7 @@ const _tablet = {
   'reports',
 };
 
-/// The chat info side sheet (tablet plan sections 4.1 "Chat" and 4.2): at
+/// The chat info side sheet: at
 /// 600-1199dp on the tablet layout the thread's info button opens it in
 /// place of the menu; phones, desktop and the other flag modes keep the
 /// menu. Its actions run the menu's flows (the existing fakes).

@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../theme/app_theme.dart';
 import '../layout/tablet_layout.dart';
 
-/// The width band of the window (tablet plan section 1). Decided by the window
+/// The width band of the window. Decided by the window
 /// width only, never by the device type.
 enum ShellBand {
   /// < 600 dp: the phone chrome (ADR-0034).
@@ -47,8 +47,8 @@ enum ShellLayout {
 ///
 /// Only the tablet layout at 600-1199 dp is modelled ([tablet] true): the
 /// rail is [AppSize.railCompact] plus the leading safe-area inset and the
-/// content is the rest of the width minus the trailing inset (the
-/// `C = W - 80 - insets` of plan section 3). Phones, desktop and the window
+/// content is the rest of the width minus the trailing inset
+/// (`C = W - 80 - insets`). Phones, desktop and the window
 /// layout report the whole window as [content] and a zero [railWidth]:
 /// callers keep today's behaviour there (dialogs centred on the window).
 ///
@@ -96,8 +96,8 @@ class ShellGeometryData {
 
 /// Publishes the [ShellGeometryData] of the tablet layout to the panes below
 /// `ResponsiveScaffold` (later: dialogs, sheets and snackbars centre on the
-/// content, tablet plan section 5.4). Absent outside the tablet layout, where
-/// [maybeOf] returns null and callers keep today's behaviour.
+/// content). Absent outside the tablet layout, where [maybeOf] returns null and
+/// callers keep today's behaviour.
 class ShellGeometry extends InheritedWidget {
   const ShellGeometry({super.key, required this.data, required super.child});
 
@@ -135,7 +135,7 @@ class ShellGeometry extends InheritedWidget {
     );
   }
 
-  /// The width of band B's list pane (tablet plan section 3, code LD) for a
+  /// The width of band B's list pane for a
   /// content area [contentWidth] (C) wide: `clamp(0.4 * C, 320, 400)`, in
   /// whole dp. The detail takes the rest after the 1 dp hairline between the
   /// two: 840 -> 320 / 439, 1024 -> 377 / 566, 1199 -> 400 / 718.
@@ -193,12 +193,11 @@ class ShellGeometry extends InheritedWidget {
   static ShellGeometryData? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellGeometry>()?.data;
 
-  /// The reading column of [context] follows the tablet layout's rule
-  /// (tablet plan sections 2.2 and 3): a pane of the tablet shell, or a
-  /// full-screen root page (a thread in band A, Drafts, Scheduled, the
-  /// article reader) at 600-1199 dp. Phones, desktop and a geometry
-  /// outside the shell ([ShellLayout.window]): false. Registers [context]'s
-  /// dependencies (call it in a build).
+  /// The reading column of [context] follows the tablet layout's rule: a pane
+  /// of the tablet shell, or a full-screen root page (a thread in band A,
+  /// Drafts, Scheduled, the article reader) at 600-1199 dp. Phones, desktop and
+  /// a geometry outside the shell ([ShellLayout.window]): false. Registers
+  /// [context]'s dependencies (call it in a build).
   static bool readableTabletAt(BuildContext context) {
     final shell = maybeOf(context);
     if (shell != null) return shell.tablet;
@@ -214,10 +213,9 @@ class ShellGeometry extends InheritedWidget {
     double otherwise = AppSize.contentMax,
   }) => readableTabletAt(context) ? AppSize.readableMax : otherwise;
 
-  /// The side inset that centres a reading column in a pane [width] wide
-  /// (tablet plan sections 3 and 5.4): on the tablet layout the column grows
-  /// to [AppSize.readableMax]; everywhere else it stays
-  /// [AppBreakpoints.mobile] wide, as before.
+  /// The side inset that centres a reading column in a pane [width] wide: on
+  /// the tablet layout the column grows to [AppSize.readableMax]; everywhere
+  /// else it stays [AppBreakpoints.mobile] wide, as before.
   static double readableInset(BuildContext context, double width) {
     final column = readableMaxWidth(context, otherwise: AppBreakpoints.mobile);
     return math.max(0.0, (width - column) / 2);

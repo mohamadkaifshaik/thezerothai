@@ -169,12 +169,12 @@ class _PlansPausedColumn extends StatelessWidget {
   }
 }
 
-/// `/plans` with `beacons` on: the route's open of the list. It loads the
-/// list (and, on the tablet layout, "Your plans") once per open, over the
-/// app-level [PlansSession] (tablet plan section 5.2; a session of its own
-/// when none is provided, which is then closed with the page). In band B the
-/// shell shows the list beside this page ([PlansMasterScope]), so the page
-/// is the detail placeholder; everywhere else it is the list.
+/// `/plans` with `beacons` on: the route's open of the list. It loads the list
+/// (and, on the tablet layout, "Your plans") once per open, over the app-level
+/// [PlansSession] (a session of its own when none is provided, which is then
+/// closed with the page). In band B the shell shows the list beside this page
+/// ([PlansMasterScope]), so the page is the detail placeholder; everywhere else
+/// it is the list.
 class _PlansRoute extends StatefulWidget {
   const _PlansRoute();
 

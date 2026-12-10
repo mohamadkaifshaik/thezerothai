@@ -11,13 +11,13 @@ import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../support/helpers/geometry.dart';
 
-/// Premium on the tablet layout (tablet plan section 4.1 "Premium", 5.4;
-/// T8e): the guarded dialog page is `min(600, C - 48)` wide and centred on
-/// the content area beside the rail at 600-1199 dp, with the barrier over
-/// the whole window (rail included). Push-only, unchanged. Phones keep the
-/// full-screen dialog. On the desktop layout (>= 1200 dp, both flags; D1) it
-/// is the 600 dp card centred on the shell's feed column; desktop with
-/// either flag off keeps it centred on the window.
+/// Premium on the tablet layout (T8e): the guarded dialog page is
+/// `min(600, C - 48)` wide and centred on the content area beside the rail at
+/// 600-1199 dp, with the barrier over the whole window (rail included).
+/// Push-only, unchanged. Phones keep the full-screen dialog. On the desktop
+/// layout (>= 1200 dp, both flags; D1) it is the 600 dp card centred on the
+/// shell's feed column; desktop with either flag off keeps it centred on the
+/// window.
 
 const _tablet = {...kShellFlags};
 

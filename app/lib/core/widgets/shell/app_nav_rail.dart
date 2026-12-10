@@ -8,7 +8,7 @@ import 'app_nav_destination.dart';
 
 export 'app_nav_destination.dart';
 
-/// How much of the rail fits the available height (tablet plan section 2.1).
+/// How much of the rail fits the available height.
 enum AppNavRailDensity {
   /// R1, at least [AppNavRail.fullHeight] available: every item shows.
   full,
@@ -33,10 +33,10 @@ enum AppNavRailDensity {
   }
 }
 
-/// The navigation rail of the tablet layout (600-1199 dp 
-/// tablet plan section 2.1). [AppSize.railCompact] wide plus
-/// the leading safe-area inset, pinned to the leading edge, on the rail
-/// surface of the theme with a decorative 1 dp hairline on its trailing edge.
+/// The navigation rail of the tablet layout (600-1199 dp).
+/// [AppSize.railCompact] wide plus the leading safe-area inset, pinned to the
+/// leading edge, on the rail surface of the theme with a decorative 1 dp
+/// hairline on its trailing edge.
 ///
 /// - The [destinations] keep their order. The primary ones show the icon
 ///   over a 12 sp label of at most two centred lines (an item of at least

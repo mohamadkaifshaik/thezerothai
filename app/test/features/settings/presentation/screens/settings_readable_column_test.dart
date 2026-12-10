@@ -11,11 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/rigs/settings_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
-/// T8e: the Settings leaves move from their 600 dp caps to the readable
-/// column (tablet plan sections 3 and 4.1 "ChangeHandle ... ManagedAccounts":
-/// F (readable) in band A, an LD detail in band B). The reading content is at
-/// most 680 and centred in the detail (or the pane in band A); the header
-/// spans it. Phones and desktop keep today's widths.
+/// T8e: the Settings leaves move from their 600 dp caps to the readable column
+/// (F (readable) in band A, an LD detail in band B). The reading content is at
+/// most 680 and centred in the detail (or the pane in band A); the header spans
+/// it. Phones and desktop keep today's widths.
 void main() {
   Future<SettingsTabletRig> open(
     WidgetTester tester,
