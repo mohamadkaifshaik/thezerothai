@@ -79,6 +79,7 @@ class MainShell extends StatelessWidget {
     required this.child,
     this.uri,
     this.splitFolder,
+    this.rootPage = false,
   });
 
   /// The matched location (a path, no query).
@@ -91,6 +92,12 @@ class MainShell extends StatelessWidget {
   /// (`/messages/<id>`, `/messages/new/draft`), [child] the thread, and the
   /// list pane shows this folder with the open conversation selected.
   final Folder? splitFolder;
+
+  /// True when a root route draws this shell around its own page
+  /// (`ShellFramedPage`: Drafts and Scheduled on wide screens). As on the
+  /// split page, [location] is the page's own, the shell navigator under it
+  /// decides nothing, and back belongs to the page.
+  final bool rootPage;
 
   /// The whole location, query included (the `ShellRoute` passes
   /// `state.uri`); defaults to [location]. Settings' list pane reads its
@@ -286,6 +293,9 @@ class MainShell extends StatelessWidget {
           : null;
     }
     if (location.startsWith('/settings')) return null;
+    // A root page that draws the shell itself (Drafts, Scheduled, articles)
+    // is no destination.
+    if (rootPage) return null;
     return _Tab.home;
   }
 
@@ -310,7 +320,8 @@ class MainShell extends StatelessWidget {
     // Back from any destination other than Home goes Home; from Home it exits.
     // (Not on the Messages split page: back there belongs to the thread.)
     return BackToHome(
-      enabled: splitFolder == null && location != AppRouter.homePath,
+      enabled:
+          splitFolder == null && !rootPage && location != AppRouter.homePath,
       child: ShellFabHost(child: Builder(builder: _build)),
     );
   }
@@ -485,7 +496,7 @@ class MainShell extends StatelessWidget {
     // page over the shell (a dialog page, the composer) changes nothing.
     // The split page is a root route: the shell navigator under it belongs
     // to another page, so neither its top page nor Plans decide anything here.
-    final split = splitFolder != null;
+    final split = splitFolder != null || rootPage;
     final plansMatch = split
         ? null
         : plansMasterMatch(
