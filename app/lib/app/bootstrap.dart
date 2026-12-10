@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/articles/data/rpc_articles_repository.dart';
 
 import 'package:http/http.dart' as http;
+import 'package:logging/logging.dart';
 
 import 'package:uuid/uuid.dart';
 
@@ -121,8 +122,17 @@ import 'session_wiring.dart';
 /// `OnboardingBloc`, and runs the app — or a friendly error screen if the
 /// build's dart-defines are invalid. The Firebase project is chosen by
 /// `--dart-define=FIREBASE_ENV=dev|prod` (default dev).
+final _log = Logger('bootstrap');
+
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Log records reach the console in debug builds only: release builds keep
+  // the console clean (nothing is printed, nothing is collected).
+  if (kDebugMode) {
+    Logger.root.onRecord.listen(
+      (r) => debugPrint('${r.level.name} ${r.loggerName}: ${r.message}'),
+    );
+  }
 
   final AppConfig config;
   try {
@@ -222,9 +232,7 @@ Future<void> bootstrap() async {
   // collecting turns on (Android, opted in again, flag from GetMe); dropped
   // if it never does. The type only leaves the device.
   final fallback = cache.failure;
-  if (kDebugMode && fallback != null) {
-    debugPrint('Local cache unavailable: $fallback');
-  }
+  if (fallback != null) _log.info('Local cache unavailable: $fallback');
   cache.reportFallback(telemetry.recordWhenCollecting);
   for (final (error, stack) in startupErrors) {
     reportUnexpectedError(error, stack);
@@ -912,7 +920,7 @@ Future<void> _activateAppCheck(
   AppConfig config,
 ) async {
   if (attestation == AppCheckAttestation.off) {
-    debugPrint('App Check: off for this build.');
+    _log.info('App Check: off for this build.');
     return;
   }
   final debug = attestation == AppCheckAttestation.debug;
@@ -932,7 +940,7 @@ Future<void> _activateAppCheck(
           : ReCaptchaEnterpriseProvider(config.recaptchaSiteKey),
     );
   } catch (e) {
-    debugPrint('App Check activation failed; continuing without it: $e');
+    _log.warning('App Check activation failed; continuing without it: $e');
   }
 }
 

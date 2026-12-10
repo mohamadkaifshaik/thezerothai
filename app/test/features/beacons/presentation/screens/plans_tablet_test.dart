@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
@@ -53,7 +52,7 @@ void main() {
   // (`ui_shell`, 1200 and up), which carries "Your plans" inline. Band B shows
   // the list pane with "Your plans" on top and the placeholder; band A the
   // list with "Your plans" inline.
-  group('flag modes x widths (/plans)', () {
+  group('widths (/plans)', () {
     const widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
     for (final MapEntry(key: mode, value: flags) in kPlansFlagModes.entries) {
       for (final width in widths) {
@@ -62,13 +61,12 @@ void main() {
           await rig.pump(tester, width: width, flags: flags);
 
           final tablet =
-              mode.startsWith('ui_shell') &&
               width >= AppBreakpoints.mobile &&
               width < AppBreakpoints.desktop;
           final bandB = tablet && width >= AppBreakpoints.expanded;
           final yours =
               tablet ||
-              (flags.contains(kFeatureUiShell) &&
+              (true &&
                   width >= AppBreakpoints.desktop);
 
           expect(findPlansPane(), bandB ? findsOneWidget : findsNothing);

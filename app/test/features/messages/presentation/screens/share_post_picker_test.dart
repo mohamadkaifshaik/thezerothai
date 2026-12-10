@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/vault/vault_status.dart'
@@ -430,8 +429,6 @@ void main() {
       'messaging',
       'graph',
       'dm_post_share',
-      kFeatureUiShell,
-      kFeatureUiTablet,
     };
     for (final width in [1024.0, 1440.0]) {
       testWidgets('placed by the modal host, inside the window, and sends '

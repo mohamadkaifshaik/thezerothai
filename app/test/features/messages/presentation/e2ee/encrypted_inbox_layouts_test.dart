@@ -113,7 +113,7 @@ void main() {
       addTearDown(status.close);
       final rig = MessagingFlowRig(
         server: MessagingFlowRig.serverWithConversation(),
-        flags: {'graph', 'messaging', 'ui_shell', kFeatureE2eeDm},
+        flags: {'graph', 'messaging', kFeatureE2eeDm},
       );
       await rig.pump(
         tester,

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/profile/presentation/edit_profile_screen.dart';
@@ -21,7 +20,7 @@ import '../../../../support/rigs/tablet_modal_harness.dart'
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
-bool _tabletFlags(Set<String> flags) => flags.contains(kFeatureUiShell);
+bool _tabletFlags(Set<String> flags) => true;
 
 bool _bandB(double w) =>
     w >= AppBreakpoints.expanded && w < AppBreakpoints.desktop;
@@ -49,7 +48,7 @@ Future<void> _openPreview(WidgetTester tester) async {
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 
 void main() {
-  group('Edit profile: the header action, flag modes x widths', () {
+  group('Edit profile: the header action, widths', () {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
         testWidgets('$mode at $w: responsive Edit profile header', (
@@ -74,7 +73,7 @@ void main() {
           // Band B on the tablet layout (T4) and the desktop master-detail
           // (`ui_shell`, >= 1200): the Settings categories beside it, never
           // a context pane.
-          final desktop = flags.contains(kFeatureUiShell) && w >= 1200;
+          final desktop = true && w >= 1200;
           expect(
             find.byType(SettingsCategoriesPane),
             (_tabletFlags(flags) && _bandB(w)) || desktop

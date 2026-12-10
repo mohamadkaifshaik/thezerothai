@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:connectrpc/connect.dart' as connect;
-import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app_build.dart';
 import 'auth_token_provider.dart';
 import 'connect_error_mapper.dart';
 import 'request_session.dart';
+
+final _log = Logger('network.interceptors');
 
 /// Adds a fresh `X-Request-Id` to every call, so backend logs and client
 /// error reports can be correlated (the health and logging rule), and the
@@ -123,7 +125,7 @@ final class AuthHeadersInterceptor {
       try {
         appCheckToken = await _appCheckTokens.getAppCheckToken();
       } catch (e) {
-        debugPrint('App Check token fetch failed, sending no header: $e');
+        _log.warning('App Check token fetch failed, sending no header: $e');
       }
       if (appCheckToken != null) {
         request.headers.set('x-firebase-appcheck', [appCheckToken]);

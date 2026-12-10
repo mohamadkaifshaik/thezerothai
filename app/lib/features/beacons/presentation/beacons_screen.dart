@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/network/app_exception.dart';
@@ -27,7 +26,6 @@ import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../communities/data/communities_repository.dart';
-import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
 import '../domain/beacons_feature_flag.dart';
@@ -239,16 +237,12 @@ class _PlansRouteState extends State<_PlansRoute> {
 }
 
 /// Whether the list carries "Your plans" on top: on the tablet shell's panes
-/// (`ui_shell` + `ui_tablet`, 600-1199dp) and on the desktop of the new shell
-/// (`ui_shell`; the desktop design has them beside the list, and the shell's
-/// side column is not the page's to fill, so they sit inline).
+/// (600-1199dp) and on the desktop (the desktop design has them beside the
+/// list, and the shell's side column is not the page's to fill, so they sit
+/// inline).
 bool _showsYourPlans(BuildContext context) =>
     (ShellGeometry.maybeOf(context)?.tablet ?? false) ||
-    ((context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
-              kFeatureUiShell,
-            ) ??
-            false) &&
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop);
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
 
 /// The Plans list: the header (My plans, New plan), the audience chips and
 /// the rows, over [session]'s hoisted list. Two placements: the `/plans`

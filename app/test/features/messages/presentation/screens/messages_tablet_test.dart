@@ -1,7 +1,6 @@
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/thread_info_sheet.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.connect.spec.dart';
@@ -62,13 +61,12 @@ void main() {
 
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
-  group('flag modes x widths on /messages', () {
+  group('widths on /messages', () {
     const widths = [360.0, 599.0, 600.0, 839.0, 840.0, 1024.0, 1199.0, 1200.0];
     for (final MapEntry(key: mode, value: flags)
         in kMessagesFlagModes.entries) {
       for (final width in widths) {
-        final paned =
-            mode.startsWith('ui_shell') && width >= 840 && width < 1200;
+        final paned = width >= 840 && width < 1200;
         testWidgets('$mode at ${width.toInt()}: '
             '${paned ? 'list pane + placeholder' : 'the list page'}', (
           tester,
@@ -665,8 +663,6 @@ void main() {
     const readOnlyFlags = {
       'graph',
       'reports',
-      kFeatureUiShell,
-      kFeatureUiTablet,
     };
 
     testWidgets('1024: the list pane and the placeholder without New message; '

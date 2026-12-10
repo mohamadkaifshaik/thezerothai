@@ -17,7 +17,7 @@ import '../buttons/app_pill_button.dart';
 /// [destructive] announces the dialog as an alert dialog. Call sites pass a
 /// body built from [AppDialog] or [AppConfirmDialog].
 ///
-/// On the tablet layout (`ui_shell` + `ui_tablet`, 600-1199 dp) the dialog is
+/// On the tablet layout (600-1199 dp) the dialog is
 /// centred on the content area instead of the window, `min(maxWidth, C - 48)`
 /// wide ([TabletModalHost]); the barrier still covers the whole window, rail
 /// included. On the desktop layout (the same flags, >= 1200 dp) it is
@@ -75,11 +75,11 @@ Future<T?> showAppDialog<T>({
 ///
 /// Outside the tablet and desktop layouts this is exactly
 /// `showDialog(context:, barrierDismissible:, builder:)`, so phones and
-/// every width with either flag off do not change (ruling R-1). On the
-/// desktop layout (>= 1200 dp, both flags) it is as below, centred on the
+/// desktop do not change (ruling R-1). On the
+/// desktop layout (>= 1200 dp) it is as below, centred on the
 /// shell's feed column and `min(maxWidth, W - 48)` at most (D1).
 ///
-/// On the tablet layout (`ui_shell` + `ui_tablet`, 600-1199 dp) it goes on
+/// On the tablet layout (600-1199 dp) it goes on
 /// the root navigator with the barrier over the whole window (rail
 /// included), and the dialog is centred on the content area, between
 /// [minWidth] and `min(maxWidth, C - 48)` wide, its height at most

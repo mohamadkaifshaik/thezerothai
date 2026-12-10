@@ -68,7 +68,7 @@ class CreatorStudioScreen extends StatelessWidget {
           ),
           Expanded(
             child: SingleChildScrollView(
-              // The floating bar's inset (`ui_shell`); 0 under the docked bar.
+              // The floating bar's inset.
               padding: EdgeInsets.only(
                 top: AppSpacing.md,
                 bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,

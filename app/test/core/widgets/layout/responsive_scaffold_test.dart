@@ -56,7 +56,6 @@ Widget _scaffold({
   Widget? side,
   Widget Function(bool extended)? chip,
   Widget? body,
-  bool redesignedRail = false,
   List<AppNavDestination> destinations = _destinations,
 }) => ResponsiveScaffold(
   selectedIndex: selected,
@@ -64,7 +63,6 @@ Widget _scaffold({
   destinations: destinations,
   onCompose: onCompose,
   fab: _fab(onCompose, showFab: showFab),
-  redesignedRail: redesignedRail,
   drawer: drawer,
   sideColumn: side,
   accountChipBuilder: chip,
@@ -92,9 +90,9 @@ void main() {
     testWidgets('shows the bottom bar and no rail', (tester) async {
       await _pump(tester, _scaffold());
 
-      expect(find.byType(AppBottomBar), findsOneWidget);
+      expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
-      expectSize(tester, find.byType(AppBottomBar), height: AppSize.bottomNav);
+      expect(find.byType(AppNavRail), findsNothing);
       // The page body gets the full width.
       expectSize(tester, find.byKey(_bodyKey), width: 360);
     });
@@ -119,25 +117,6 @@ void main() {
       expect(find.byIcon(Icons.person), findsNothing);
     });
 
-    testWidgets('cells are equal width and report their index', (tester) async {
-      int? picked;
-      await _pump(tester, _scaffold(onSelected: (i) => picked = i));
-
-      final xs = [
-        for (final i in [
-          Icons.home,
-          Icons.notifications_none,
-          Icons.person_outline,
-        ])
-          tester.getCenter(find.byIcon(i)).dx,
-      ];
-      expect(xs[1] - xs[0], closeTo(120, 1));
-      expect(xs[2] - xs[1], closeTo(120, 1));
-
-      await tester.tap(find.byIcon(Icons.person_outline));
-      expect(picked, 2);
-    });
-
     testWidgets('cells are announced as a selected / unselected group', (
       tester,
     ) async {
@@ -158,28 +137,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a notification badge is drawn on its cell', (tester) async {
-      await _pump(
-        tester,
-        ResponsiveScaffold(
-          selectedIndex: 0,
-          onDestinationSelected: (_) {},
-          destinations: const [
-            AppNavDestination(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home,
-              label: 'Home',
-              badgeLabel: '3',
-              badgeSemanticLabel: '3 unread',
-            ),
-          ],
-          body: const SizedBox.expand(),
-        ),
-      );
-
-      expect(find.text('3'), findsOneWidget);
-    });
-
     testWidgets('the floating button shows the fab action', (tester) async {
       var composed = 0;
       await _pump(tester, _scaffold(onCompose: () => composed++));
@@ -195,24 +152,6 @@ void main() {
 
       await _pump(tester, _scaffold());
       expect(find.byType(FloatingActionButton), findsNothing);
-    });
-
-    testWidgets('the FAB is the accent colour', (tester) async {
-      await _pump(tester, _scaffold(onCompose: () {}));
-
-      final fab = tester.widget<FloatingActionButton>(
-        find.byType(FloatingActionButton),
-      );
-      expect(fab.tooltip, 'New post');
-      final material = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byType(FloatingActionButton),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(material.color, AppPalette.tealText);
     });
 
     testWidgets('a scope opens the drawer; without a drawer there is no '
@@ -259,52 +198,7 @@ void main() {
     });
   });
 
-  group('tablet (600-1199dp): icon rail', () {
-    testWidgets('shows an icon-only rail, the round compose button and the '
-        'avatar chip, and no bottom bar', (tester) async {
-      final extendedSeen = <bool>[];
-      await _pump(
-        tester,
-        _scaffold(
-          onCompose: () {},
-          chip: (extended) {
-            extendedSeen.add(extended);
-            return const SizedBox(key: Key('chip'), width: 40, height: 40);
-          },
-        ),
-        width: 800,
-      );
-
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-      expect(rail.extended, isFalse);
-      expect(find.byType(AppBottomBar), findsNothing);
-      expect(find.byKey(const Key('chip')), findsOneWidget);
-      expect(extendedSeen.every((e) => e == false), isTrue);
-      expectSize(
-        tester,
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.byType(FilledButton),
-        ),
-        width: AppSize.railPostHeight,
-        height: AppSize.railPostHeight,
-      );
-      expect(find.byTooltip('New post'), findsOneWidget);
-    });
-
-    testWidgets('the content column is 600dp wide and the cluster is '
-        'centred', (tester) async {
-      await _pump(tester, _scaffold(), width: 1000);
-
-      expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
-      // Rail on the left of the column; the cluster sits in the middle.
-      final rail = tester.getRect(find.byType(NavigationRail));
-      final body = tester.getRect(find.byKey(_bodyKey));
-      final left = rail.left;
-      final right = 1000 - body.right;
-      expect((left - right).abs(), lessThan(2));
-    });
-
+  group('tablet (600-1199dp)', () {
     testWidgets('the side column stays hidden below 1200dp', (tester) async {
       await _pump(
         tester,
@@ -315,14 +209,6 @@ void main() {
       expect(find.byKey(_sideKey), findsNothing);
     });
 
-    testWidgets('on a 600dp tablet the content takes what the rail leaves', (
-      tester,
-    ) async {
-      await _pump(tester, _scaffold(), width: 600);
-
-      final rail = tester.getRect(find.byType(NavigationRail));
-      expectSize(tester, find.byKey(_bodyKey), width: 600 - rail.width);
-    });
   });
 
   group('desktop (>= 1200dp): extended rail', () {
@@ -332,52 +218,6 @@ void main() {
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.extended, isTrue);
       expect(find.text('Home'), findsOneWidget);
-    });
-
-    testWidgets('the Post pill is 233 x 52dp and starts a post', (
-      tester,
-    ) async {
-      var composed = 0;
-      await _pump(tester, _scaffold(onCompose: () => composed++), width: 1400);
-
-      final pill = find.widgetWithText(FilledButton, 'Post');
-      expectSize(
-        tester,
-        pill,
-        width: AppSize.railPostWidth,
-        height: AppSize.railPostHeight,
-      );
-      await tester.tap(pill);
-      expect(composed, 1);
-    });
-
-    testWidgets('the Post pill is the strong inverse pill in both themes', (
-      tester,
-    ) async {
-      for (final brightness in Brightness.values) {
-        await _pump(
-          tester,
-          _scaffold(onCompose: () {}),
-          width: 1400,
-          brightness: brightness,
-        );
-        final colors = brightness == Brightness.dark
-            ? AppColors.dark
-            : AppColors.light;
-        final style = tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Post'))
-            .style!;
-        expect(style.fixedSize!.resolve({}), const Size(233, 52));
-        final material = tester.widget<Material>(
-          find
-              .descendant(
-                of: find.widgetWithText(FilledButton, 'Post'),
-                matching: find.byType(Material),
-              )
-              .first,
-        );
-        expect(material.color, colors.strongPillFill);
-      }
     });
 
     testWidgets('no compose control without onCompose', (tester) async {
@@ -681,7 +521,7 @@ void main() {
       expect(find.byIcon(Icons.bookmark), findsNothing);
     });
 
-    for (final width in [600.0, 1200.0]) {
+    for (final width in [1200.0]) {
       testWidgets('the ${width.toInt()}dp rail shows it, selected, and reports '
           'its index', (tester) async {
         int? picked;
@@ -691,7 +531,7 @@ void main() {
           width: width,
         );
 
-        expect(find.byType(AppBottomBar), findsNothing);
+        expect(find.byType(AppFloatingBottomBar), findsNothing);
         final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
         expect(rail.destinations, hasLength(3));
         expect(rail.selectedIndex, 1);
@@ -703,7 +543,7 @@ void main() {
     }
   });
 
-  group('floating bar (ui_shell)', () {
+  group('floating bar (phone)', () {
     const rowHeight = 60.0;
     const rows = 40;
 
@@ -732,7 +572,6 @@ void main() {
       double textScale = 1,
       Brightness brightness = Brightness.light,
       bool disableAnimations = false,
-      bool floatingBar = true,
     }) {
       final size = Size(width, 800);
       // An open keyboard covers the bottom safe area (padding drops to 0).
@@ -754,7 +593,6 @@ void main() {
             destinations: _destinations,
             onCompose: onCompose,
             fab: _fab(onCompose),
-            floatingBar: floatingBar,
             body: body ?? const SizedBox.expand(key: _bodyKey),
           ),
         ),
@@ -777,37 +615,6 @@ void main() {
       expect(
         tester.getRect(pillFinder),
         const Rect.fromLTRB(16, 800 - 14 - 64, 344, 800 - 14),
-      );
-    });
-
-    testWidgets('off: the docked bar, the body ends above it and gets no '
-        'bottom padding', (tester) async {
-      late EdgeInsets padding;
-      await pumpFloating(
-        tester,
-        floatingBar: false,
-        onCompose: () {},
-        body: Builder(
-          builder: (context) {
-            padding = MediaQuery.paddingOf(context);
-            return const SizedBox.expand(key: _bodyKey);
-          },
-        ),
-      );
-
-      expect(find.byType(AppFloatingBottomBar), findsNothing);
-      expect(
-        tester.getRect(find.byType(AppBottomBar)),
-        const Rect.fromLTRB(0, 800 - 56, 360, 800),
-      );
-      expect(tester.getRect(find.byKey(_bodyKey)).bottom, 800 - 56);
-      expect(padding.bottom, 0);
-      expectSize(
-        tester,
-        find.byType(FloatingActionButton),
-        width: AppSize.fab,
-        height: AppSize.fab,
-        tolerance: 0,
       );
     });
 
@@ -1031,7 +838,7 @@ void main() {
           .widget<ExcludeSemantics>(
             find
                 .ancestor(
-                  of: find.byType(AppBottomBar),
+                  of: find.byType(AppFloatingBottomBar),
                   matching: find.byType(ExcludeSemantics),
                 )
                 .first,
@@ -1133,24 +940,6 @@ void main() {
         expect(insetHeight(tester), 78);
       });
 
-      testWidgets('ui_shell off: zero tall, the tab is unchanged', (
-        tester,
-      ) async {
-        await pumpFloating(
-          tester,
-          floatingBar: false,
-          body: tabbedPage(inset: true),
-        );
-        // The rows fit above the docked bar.
-        expect(tester.getRect(find.byType(AppBottomBar)).top, 744);
-        await tester.drag(find.text('a 3'), const Offset(0, -300));
-        await tester.pumpAndSettle();
-
-        expect(insetHeight(tester), 0);
-        // Nothing scrolled: no inset was added to the tab.
-        expect(tester.getRect(find.byKey(const ValueKey('a-11'))).bottom, 720);
-      });
-
       for (final safeBottom in [0.0, 34.0]) {
         testWidgets('as tall as the bar and the $safeBottom dp safe area', (
           tester,
@@ -1176,7 +965,7 @@ void main() {
         expect(insetHeight(tester), 0);
       });
 
-      for (final width in [600.0, 1200.0]) {
+      for (final width in [1200.0]) {
         testWidgets('zero tall on the ${width.toInt()} dp rail layout', (
           tester,
         ) async {
@@ -1209,7 +998,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(AppBottomBar), findsNothing);
+      expect(find.byType(AppFloatingBottomBar), findsNothing);
       expect(find.byType(AppFloatingBottomBar), findsNothing);
       expect(media.padding.bottom, 0);
       // The page ends at the keyboard.
@@ -1252,7 +1041,11 @@ void main() {
           phone ? findsOneWidget : findsNothing,
         );
         expect(
-          find.byType(NavigationRail),
+          find.byType(
+            env.size.width >= AppBreakpoints.desktop
+                ? NavigationRail
+                : AppNavRail,
+          ),
           phone ? findsNothing : findsOneWidget,
         );
         if (phone) {
@@ -1366,7 +1159,7 @@ void main() {
         b == Brightness.dark ? AppColors.dark : AppColors.light;
     ThemeData themeOf(Brightness b) => buildAppTheme(brightness: b);
 
-    for (final width in [834.0, 1440.0]) {
+    for (final width in [1440.0]) {
       final desktop = width >= AppBreakpoints.desktop;
       final w = '${width.toInt()}dp';
 
@@ -1377,7 +1170,7 @@ void main() {
             'the filled glyph; labels w800 / w600 text2', (tester) async {
           await _pump(
             tester,
-            _scaffold(selected: 3, destinations: shell, redesignedRail: true),
+            _scaffold(selected: 3, destinations: shell),
             width: width,
             height: 1000,
             brightness: brightness,
@@ -1449,7 +1242,6 @@ void main() {
             _scaffold(
               onCompose: () => composed++,
               destinations: shell,
-              redesignedRail: true,
             ),
             width: width,
             height: 1000,
@@ -1475,7 +1267,7 @@ void main() {
             expect(box.gradient, AppGradients.primaryButton);
             expect(box.boxShadow, AppShadows.primaryGlow);
             label = painted(tester, find.text('Post')).color!;
-            // The legacy strong pill is gone.
+            // No FilledButton pill.
             expect(find.widgetWithText(FilledButton, 'Post'), findsNothing);
           } else {
             final glyph = inRail(find.byIcon(Icons.edit_outlined));
@@ -1517,11 +1309,11 @@ void main() {
       }
 
       testWidgets('$w: the primaries, then the secondaries, in list order; no '
-          'divider on the NavigationRail (ui_tablet off)', (tester) async {
+          'divider on the NavigationRail', (tester) async {
         // No selection: every glyph is the outline one.
         await _pump(
           tester,
-          _scaffold(selected: null, destinations: shell, redesignedRail: true),
+          _scaffold(selected: null, destinations: shell),
           width: width,
           height: 1000,
         );
@@ -1552,7 +1344,7 @@ void main() {
         final handle = tester.ensureSemantics();
         await _pump(
           tester,
-          _scaffold(selected: 3, destinations: shell, redesignedRail: true),
+          _scaffold(selected: 3, destinations: shell),
           width: width,
           height: 1000,
         );
@@ -1568,84 +1360,61 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('$w: legacy rail (ui_shell off) keeps the theme and the '
-          'strong pill', (tester) async {
+    }
+
+    void matrix(
+      List<double> widths,
+      List<double> scales, {
+      Map<double, double>? heights,
+      required String set,
+    }) => forEachThemeAndWidth(
+      '$set: no overflow and 48dp compose targets',
+      (tester, env) async {
         await _pump(
           tester,
-          _scaffold(onCompose: () {}, destinations: shell),
-          width: width,
-          height: 1000,
+          _scaffold(
+            onCompose: () {},
+            destinations: shell,
+            side: const SizedBox(height: 100),
+            chip: (extended) => const SizedBox(width: 56, height: 56),
+            drawer: const Drawer(),
+          ),
+          width: env.size.width,
+          height: env.size.height,
+          brightness: env.brightness,
+          textScale: env.textScale,
         );
 
-        final r = rail(tester);
-        expect(r.indicatorShape, isNull);
-        expect(r.indicatorColor, isNull);
-        expect(r.selectedIconTheme, isNull);
-        expect(r.unselectedIconTheme, isNull);
-        expect(r.selectedLabelTextStyle, isNull);
-        expect(r.unselectedLabelTextStyle, isNull);
-        expect(find.byType(AppPillButton), findsNothing);
-        final button = inRail(find.byType(FilledButton));
-        expect(button, findsOneWidget);
-        final material = tester.widget<Material>(
-          find.descendant(of: button, matching: find.byType(Material)).first,
-        );
-        expect(material.color, AppColors.light.strongPillFill);
-      });
-    }
-
-    for (final redesigned in [true, false]) {
-      final mode = redesigned ? 'ui_shell on' : 'ui_shell off';
-      void matrix(
-        List<double> widths,
-        List<double> scales, {
-        Map<double, double>? heights,
-        required String set,
-      }) => forEachThemeAndWidth(
-        '$mode ($set): no overflow and 48dp compose targets',
-        (tester, env) async {
-          await _pump(
-            tester,
-            _scaffold(
-              onCompose: () {},
-              destinations: shell,
-              redesignedRail: redesigned,
-              side: const SizedBox(height: 100),
-              chip: (extended) => const SizedBox(width: 56, height: 56),
-              drawer: const Drawer(),
-            ),
-            width: env.size.width,
-            height: env.size.height,
-            brightness: env.brightness,
-            textScale: env.textScale,
+        expectNoOverflow(tester);
+        if (env.size.width >= AppBreakpoints.mobile) {
+          final rail = env.size.width >= AppBreakpoints.desktop
+              ? find.byType(NavigationRail)
+              : find.byType(AppNavRail);
+          final target = tester.getSize(
+            find.descendant(of: rail, matching: find.byTooltip('New post')),
           );
+          expect(target.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+          expect(
+            target.height,
+            greaterThanOrEqualTo(AppSpacing.minTapTarget),
+          );
+        }
+      },
+      widths: widths,
+      textScales: scales,
+      heights: heights,
+    );
 
-          expectNoOverflow(tester);
-          if (env.size.width >= AppBreakpoints.mobile) {
-            final target = tester.getSize(inRail(find.byTooltip('New post')));
-            expect(target.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
-            expect(
-              target.height,
-              greaterThanOrEqualTo(AppSpacing.minTapTarget),
-            );
-          }
-        },
-        widths: widths,
-        textScales: scales,
-        heights: heights,
-      );
-
-      matrix(
-        kRedesignWidths,
-        kRedesignTextScales,
-        heights: kRedesignHeights,
-        set: 'redesign widths',
-      );
-      matrix(kMatrixWidths, kRedesignTextScales, set: 'boundaries');
-    }
+    matrix(
+      kRedesignWidths,
+      kRedesignTextScales,
+      heights: kRedesignHeights,
+      set: 'redesign widths',
+    );
+    matrix(kMatrixWidths, kRedesignTextScales, set: 'boundaries');
   });
 
-  group('tablet layout (ui_shell + ui_tablet, T1)', () {
+  group('tablet layout (T1)', () {
     // The new shell's rail: five primaries, four secondaries and More.
     List<AppNavDestination> shell() => [
       const AppNavDestination(
@@ -1709,7 +1478,6 @@ void main() {
 
     Widget tablet({
       Widget? body,
-      ShellLayout layout = ShellLayout.tablet,
       int? selected = 0,
       ValueChanged<int>? onSelected,
       void Function(BuildContext anchor, List<int> folded)? onMoreFolded,
@@ -1718,9 +1486,6 @@ void main() {
       onDestinationSelected: onSelected ?? (_) {},
       destinations: shell(),
       onCompose: () {},
-      redesignedRail: true,
-      floatingBar: true,
-      layout: layout,
       onMoreFolded: onMoreFolded,
       drawer: const Drawer(),
       sideColumn: const SizedBox(key: _sideKey, height: 10),
@@ -1767,7 +1532,7 @@ void main() {
         await pumpTablet(tester, tablet(), width: width);
 
         expect(find.byType(NavigationRail), findsNothing);
-        expect(find.byType(AppBottomBar), findsNothing);
+        expect(find.byType(AppFloatingBottomBar), findsNothing);
         expect(
           tester.getRect(find.byType(AppNavRail)),
           Rect.fromLTWH(0, 0, AppSize.railCompact, 1194),
@@ -1976,8 +1741,9 @@ void main() {
       expectNoOverflow(tester);
     });
 
-    testWidgets('a ShellBottomInsetSliver is as tall as the bottom inset '
-        '(the rail layouts of ui_tablet off keep it zero)', (tester) async {
+    testWidgets('a ShellBottomInsetSliver is as tall as the bottom inset', (
+      tester,
+    ) async {
       await pumpTablet(
         tester,
         tablet(
@@ -2004,8 +1770,7 @@ void main() {
       );
     });
 
-    testWidgets('phones and desktop ignore the layout; ShellLayout.legacy '
-        'keeps the centred NavigationRail', (tester) async {
+    testWidgets('phones and desktop ignore the layout', (tester) async {
       await pumpTablet(tester, tablet(), width: 599);
       expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(find.byType(AppNavRail), findsNothing);
@@ -2022,14 +1787,6 @@ void main() {
         }
       }
 
-      await pumpTablet(tester, tablet(layout: ShellLayout.legacy));
-      expect(find.byType(AppNavRail), findsNothing);
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expectSize(tester, find.byKey(_bodyKey), width: AppSize.contentMax);
-      expect(
-        ShellGeometry.maybeOf(tester.element(find.byKey(_bodyKey))),
-        isNull,
-      );
     });
 
     testWidgets('boundaries: the chrome at each side of 600, 840 and 1200', (
@@ -2137,15 +1894,12 @@ void main() {
   group('list pane (band B, tablet layout, T4)', () {
     const masterKey = Key('master');
 
-    Widget shell({ShellLayout layout = ShellLayout.tablet}) =>
+    Widget shell() =>
         ResponsiveScaffold(
           selectedIndex: 0,
           onDestinationSelected: (_) {},
           destinations: _destinations,
           onCompose: () {},
-          redesignedRail: true,
-          floatingBar: true,
-          layout: layout,
           sideColumn: const SizedBox(key: _sideKey, height: 10),
           masterPane: const SizedBox.expand(key: masterKey),
           body: const SizedBox.expand(key: _bodyKey),
@@ -2195,12 +1949,6 @@ void main() {
         );
       });
     }
-
-    testWidgets('the legacy layout ignores it below 1200 dp', (tester) async {
-      await pumpAt(tester, shell(layout: ShellLayout.legacy), 1024);
-
-      expect(find.byKey(masterKey), findsNothing);
-    });
 
     testWidgets('desktop keeps it in place of the side column (unchanged)', (
       tester,

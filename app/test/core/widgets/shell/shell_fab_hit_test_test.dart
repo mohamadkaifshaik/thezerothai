@@ -38,7 +38,6 @@ void main() {
           selectedIndex: 0,
           onDestinationSelected: (_) {},
           destinations: _destinations,
-          floatingBar: true,
           fab: ShellFabAction(
             tooltip: 'New thing',
             icon: Icons.add,

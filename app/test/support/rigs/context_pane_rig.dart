@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -56,17 +55,12 @@ const kContextPaneFlags = <String>{
   'trends',
   'graph',
   'follow_suggestions',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
-/// The flag modes the tablet shell distinguishes (tablet plan section 2.3):
-/// only `ui_shell` + `ui_tablet` draws the tablet layout.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 const kTabletFlagModes = <String, Set<String>>{
-  'neither': {},
-  'ui_shell only': {kFeatureUiShell},
-  'ui_tablet only': {kFeatureUiTablet},
-  'ui_shell + ui_tablet': {kFeatureUiShell, kFeatureUiTablet},
+  'tablet layout': <String>{},
 };
 
 /// The paths [ContextPaneRig] routes, each a `ShellRoute` child under the

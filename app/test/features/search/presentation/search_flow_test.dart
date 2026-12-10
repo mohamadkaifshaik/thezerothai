@@ -3,7 +3,6 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/features/search/presentation/widgets/explore/explore_trends_section.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -109,7 +108,6 @@ void main() {
     Set<String> flags = const {
       'search',
       'trends',
-      kFeatureUiShell,
       'graph',
       'follow_suggestions',
     },
@@ -309,87 +307,84 @@ void main() {
     });
   });
 
-  group('flag product (search x trends x ui_shell x follow_suggestions)', () {
+  group('flag product (search x trends x follow_suggestions)', () {
     // The rules, from the code (main_shell.dart, app_router.dart,
     // explore_screen.dart): the Explore destination and the /explore route
-    // need `search` AND `ui_shell`; the trends list and the side-column card
+    // need `search`; the trends list and the side-column card
     // need `trends` as well; W3's "Who to follow" slot needs `graph` and
     // `follow_suggestions` only; the side pill needs the destination.
     for (final s in [false, true]) {
       for (final t in [false, true]) {
-        for (final u in [false, true]) {
-          for (final f in [false, true]) {
-            final name =
-                'search=$s trends=$t ui_shell=$u follow_suggestions=$f';
-            testWidgets(name, (tester) async {
-              final flags = {
-                'graph',
-                if (s) 'search',
-                if (t) 'trends',
-                if (u) kFeatureUiShell,
-                if (f) 'follow_suggestions',
-              };
-              final reachable = s && u;
-              await open(
-                tester,
-                flags: flags,
-                size: const Size(1200, 900),
-                location: '/home',
-              );
+        for (final f in [false, true]) {
+          final name =
+              'search=$s trends=$t follow_suggestions=$f';
+          testWidgets(name, (tester) async {
+            final flags = {
+              'graph',
+              if (s) 'search',
+              if (t) 'trends',
+              if (f) 'follow_suggestions',
+            };
+            final reachable = s;
+            await open(
+              tester,
+              flags: flags,
+              size: const Size(1200, 900),
+              location: '/home',
+            );
 
-              // Home: the side column.
+            // Home: the side column.
+            expect(
+              find.byType(AppSearchField),
+              reachable ? findsOneWidget : findsNothing,
+              reason: 'side pill',
+            );
+            expect(
+              find.text("Talked about today"),
+              reachable && t ? findsOneWidget : findsNothing,
+              reason: 'trends card',
+            );
+            expect(
+              find.text('You might like'),
+              f ? findsOneWidget : findsNothing,
+              reason: 'W3 card',
+            );
+
+            // /explore: reachable only with search.
+            appRouter.router.go(forYou);
+            await tester.pumpAndSettle();
+            if (!reachable) {
+              expect(path(), '/home', reason: 'redirected');
+              expect(find.text('Trending'), findsNothing);
+            } else {
+              expect(path(), forYou);
               expect(
-                find.byType(AppSearchField),
-                reachable ? findsOneWidget : findsNothing,
-                reason: 'side pill',
+                find.text('Trending'),
+                t ? findsOneWidget : findsNothing,
               );
               expect(
-                find.text("Talked about today"),
-                reachable && t ? findsOneWidget : findsNothing,
-                reason: 'trends card',
+                find.byType(ExploreTrendsSection),
+                t ? findsOneWidget : findsNothing,
               );
+              // At desktop width the side column's "You might like" is the
+              // card; Explore does not repeat it inline.
+              expect(find.text('People to follow'), findsNothing);
               expect(
                 find.text('You might like'),
-                u && f ? findsOneWidget : findsNothing,
-                reason: 'W3 card',
+                f ? findsOneWidget : findsNothing,
               );
-
-              // /explore: reachable only with search + ui_shell.
-              appRouter.router.go(forYou);
-              await tester.pumpAndSettle();
-              if (!reachable) {
-                expect(path(), '/home', reason: 'redirected');
-                expect(find.text('Trending'), findsNothing);
-              } else {
-                expect(path(), forYou);
-                expect(
-                  find.text('Trending'),
-                  t ? findsOneWidget : findsNothing,
-                );
-                expect(
-                  find.byType(ExploreTrendsSection),
-                  t ? findsOneWidget : findsNothing,
-                );
-                // At desktop width the side column's "You might like" is the
-                // card; Explore does not repeat it inline.
-                expect(find.text('People to follow'), findsNothing);
-                expect(
-                  find.text('You might like'),
-                  f ? findsOneWidget : findsNothing,
-                );
-                expect(find.byType(AppSearchField), findsOneWidget);
-              }
-              // GetTrends is asked once when something shows trends, never
-              // when nothing does.
-              expect(trendsCalls().length, reachable && t ? 1 : 0);
-              expect(
-                suggestions.calls,
-                u && f || (reachable && f) ? greaterThan(0) : 0,
-                reason: 'W3 list is asked only when a card can show it',
-              );
-              noException(tester, 'walk');
-            });
-          }
+              expect(find.byType(AppSearchField), findsOneWidget);
+            }
+            // GetTrends is asked once when something shows trends, never
+            // when nothing does.
+            expect(trendsCalls().length, reachable && t ? 1 : 0);
+            expect(
+              suggestions.calls,
+              f ? greaterThan(0) : 0,
+              reason: 'W3 list is asked only when a card can show it',
+            );
+            noException(tester, 'walk');
+          });
         }
       }
     }
@@ -398,7 +393,7 @@ void main() {
       tester,
     ) async {
       await open(tester, location: '/home');
-      final bar = find.byType(AppBottomBar);
+      final bar = find.byType(AppFloatingBottomBar);
       expect(bar, findsOneWidget);
       expect(
         find.descendant(of: bar, matching: byNavIcon(Icons.search)),

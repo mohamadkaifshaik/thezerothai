@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
@@ -553,31 +552,6 @@ void main() {
       });
     }
 
-    for (final flags in [
-      {kFeatureUiTablet},
-      <String>{},
-    ]) {
-      testWidgets('834 dp with only $flags: the bottom sheet and a '
-          'window-centred dialog stay', (tester) async {
-        await pumpTabletModalHost(
-          tester,
-          trigger: _triggers,
-          width: 834,
-          flags: flags,
-        );
-
-        await _tap(tester, _sheetMenuKey);
-        expect(find.byType(BottomSheet), findsOneWidget);
-        await tester.tap(find.text('Repost'));
-        await tester.pumpAndSettle();
-
-        await _tap(tester, _alertKey);
-        final box = openDialogRect(tester);
-        // Centred on the window (the legacy rail and column are centred too).
-        expect(box.center.dx, closeTo(834 / 2, 1));
-      });
-    }
-
     testWidgets('the menu barrier covers the rail', (tester) async {
       await pumpTabletModalHost(tester, trigger: _triggers, width: 1024);
       await _tap(tester, _sheetMenuKey);
@@ -656,19 +630,14 @@ void main() {
       expect(snack.width, closeTo(AppSize.dialogMax, 0.5));
     });
 
-    // 1200 dp with ui_shell is the desktop layout (D1,
-    // `desktop_modals_test.dart`); with `ui_shell` off it is unchanged.
-    for (final (width, flags) in [
-      (599.0, kTabletFlags),
-      (1200.0, <String>{}),
-    ]) {
-      testWidgets('${width.toInt()} dp with $flags: unchanged (window-wide, '
+    // 1200 dp is the desktop layout (D1, `desktop_modals_test.dart`).
+    for (final width in [599.0]) {
+      testWidgets('${width.toInt()} dp: unchanged (window-wide, '
           '15 dp margins)', (tester) async {
         await pumpTabletModalHost(
           tester,
           trigger: _triggers,
           width: width,
-          flags: flags,
         );
 
         await _tap(tester, _snackKey);

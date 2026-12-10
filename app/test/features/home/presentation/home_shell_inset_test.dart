@@ -2,7 +2,6 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
-import 'package:dzeroth/core/widgets/shell/shell_bottom_inset_sliver.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -126,7 +125,6 @@ void main() {
               selectedIndex: 0,
               onDestinationSelected: barTaps.add,
               destinations: _destinations,
-              floatingBar: floating,
               body: const HomeScreen(),
             ),
           ),
@@ -157,7 +155,7 @@ void main() {
     return (tester.getRect(lastRow()).bottom + 40).roundToDouble();
   }
 
-  testWidgets('ui_shell on: the last row of a short feed ends above the '
+  testWidgets('the last row of a short feed ends above the '
       'pill, and a tap on it is not swallowed by the bar', (tester) async {
     final height = await shortHeight(tester);
     await open(tester, height: height);
@@ -165,7 +163,7 @@ void main() {
 
     final opacity = tester.widget<AnimatedOpacity>(
       find.ancestor(
-        of: find.byType(AppBottomBar),
+        of: find.byType(AppFloatingBottomBar),
         matching: find.byType(AnimatedOpacity),
       ),
     );
@@ -188,25 +186,4 @@ void main() {
     expect(barTaps, isEmpty);
   });
 
-  testWidgets('ui_shell off: the docked bar; the feed ends at its top', (
-    tester,
-  ) async {
-    final height = await shortHeight(tester);
-    await open(tester, height: height, floating: false);
-    await jumpToEnd(tester);
-
-    expect(find.byType(AppFloatingBottomBar), findsNothing);
-    final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-    expect(barTop, height - 56);
-    expect(tester.getRect(lastRow()).bottom, lessThanOrEqualTo(barTop));
-    // The inset adds nothing under the docked bar (a zero-tall sliver counts
-    // as offstage, so the finders include it).
-    final inset = tester.widget<SizedBox>(
-      find.descendant(
-        of: find.byType(ShellBottomInsetSliver, skipOffstage: false),
-        matching: find.byType(SizedBox, skipOffstage: false),
-      ),
-    );
-    expect(inset.height, 0);
-  });
 }

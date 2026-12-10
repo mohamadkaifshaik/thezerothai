@@ -101,8 +101,18 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   checked the fix in the browser at 1024 px (Plans → Rankings and Plans → Explore).
 
 ### P1: structure and parity
-- [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
-- [ ] **P1-2** Hygiene sweep: D4, D5, D6.
+- [x] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
+  Done: the client no longer reads `ui_shell` or `ui_tablet`. Width alone picks the phone, tablet or desktop layout.
+  Removed: the legacy branches in `MainShell`, `ResponsiveScaffold`, `AppTopBar`, the router and the home screens,
+  the docked `AppBottomBar` and the legacy rail style, `ui_shell_feature_flag.dart`, and the unused phone-menu path of
+  `showAppSheet` (`menuFromWidth`). `ShellLayout.legacy` is now `ShellLayout.window`. Tests that only covered the old
+  navigation were deleted; the flag-mode matrices in the tablet rigs now run the one layout. D3 (comments that cite
+  the missing "tablet plan") is not done yet and moves to P2-1.
+  **Owner follow-up:** remove `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` from `backend/internal/config`, the dev and
+  prod Terraform and `flag-ceiling.json` once this app version is the minimum supported one (older apps still read
+  `ui_shell`).
+- [x] **P1-2** Hygiene sweep: D4, D5, D6. Done: the two unused Gemini SVGs and the `json_serializable` dev dependency
+  are gone; `bootstrap.dart` and `interceptors.dart` log through `package:logging` (printed in debug builds only).
 - [ ] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
   `MessageComposer` (B3).
 - [ ] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
@@ -115,7 +125,8 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   plan or profile details), with an honest empty state (W4).
 
 ### P2: polish and hardening
-- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7).
+- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7),
+  and reword the "tablet plan section N" comments (D3).
 - [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
 - [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
@@ -139,3 +150,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 |---|---|---|
 | 2026-12-10 | Phase 1 audit and this roadmap | #1224 |
 | 2026-12-10 | P0-1: Plans freeze at 840-1199 px fixed (`pageLocationOf`) | #1224 |
+| 2026-12-10 | P1-1: one shell (legacy shell, `ui_shell`/`ui_tablet` client checks and their tests removed) | #1224 |
+| 2026-12-10 | P1-2: unused assets and dev dependency removed, release `debugPrint` routed through `logging` | #1224 |

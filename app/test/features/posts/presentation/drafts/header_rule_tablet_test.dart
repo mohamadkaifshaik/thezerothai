@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -38,7 +37,7 @@ class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
 
 class _MockPostsRepository extends Mock implements PostsRepository {}
 
-const _tablet = {kFeatureUiShell, kFeatureUiTablet};
+const _tablet = <String>{};
 
 /// T8f, one header rule, on the full-screen root pages where the old
 /// placement floated furthest from the edge (172-260 dp at 1024-1199):
@@ -213,10 +212,8 @@ void main() {
       (390, _tablet),
       (1200, _tablet),
       (1440, _tablet),
-      (1024, {kFeatureUiTablet}),
-      (1024, <String>{}),
     ]) {
-      testWidgets('${width.toInt()} with $flags: Back where it was', (
+      testWidgets('${width.toInt()}: Back where it was', (
         tester,
       ) async {
         await open(tester, '/drafts', width: width, flags: flags);

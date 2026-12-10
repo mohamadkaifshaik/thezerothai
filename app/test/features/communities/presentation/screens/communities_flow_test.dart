@@ -295,7 +295,6 @@ void main() {
             'graph',
             'reports',
             'lists',
-            'ui_shell',
           },
         ),
       );
@@ -459,7 +458,7 @@ void main() {
   });
 
   // -------------------------------------------------------- Flag product
-  group('flag product communities x lists x ui_shell x reports (real '
+  group('flag product communities x lists x reports (real '
       'AppRouter, 900 dp: the rail)', () {
     const user = AppUser(
       uid: 'uid-1',
@@ -594,85 +593,82 @@ void main() {
       return communities;
     }
 
-    // The four flags; `posts` and `graph` stay on so a screen can render.
+    // The three flags; `posts` and `graph` stay on so a screen can render.
     for (final communitiesOn in [false, true]) {
       for (final listsOn in [false, true]) {
-        for (final shellOn in [false, true]) {
-          for (final reportsOn in [false, true]) {
-            final name =
-                'communities=$communitiesOn lists=$listsOn ui_shell=$shellOn '
-                'reports=$reportsOn';
-            final flags = <String>{
-              'posts',
-              'graph',
-              if (communitiesOn) 'communities',
-              if (listsOn) 'lists',
-              if (shellOn) 'ui_shell',
-              if (reportsOn) 'reports',
-            };
+        for (final reportsOn in [false, true]) {
+          final name =
+              'communities=$communitiesOn lists=$listsOn '
+              'reports=$reportsOn';
+          final flags = <String>{
+            'posts',
+            'graph',
+            if (communitiesOn) 'communities',
+            if (listsOn) 'lists',
+            if (reportsOn) 'reports',
+          };
 
-            testWidgets('$name: the community page', (tester) async {
-              final repo = await openAt(tester, flags, '/communities/$_id');
-              expect(tester.takeException(), isNull);
-              if (!communitiesOn) {
-                expect(find.byType(CommunityScreen), findsNothing);
-                verifyNever(() => repo.getCommunity(any()));
-                return;
-              }
-              expect(find.byType(CommunityScreen), findsOneWidget);
-              verify(() => repo.getCommunity(_id)).called(1);
-              // Report Community: needs both `communities` and `reports`.
-              expect(
-                find.byTooltip('Community options'),
-                reportsOn ? findsOneWidget : findsNothing,
-              );
-              // Pin to Home does not depend on `lists` (a community tab is gated by `communities` only).
-              expect(find.text('Pin to Home'), findsOneWidget);
-            });
+          testWidgets('$name: the community page', (tester) async {
+            final repo = await openAt(tester, flags, '/communities/$_id');
+            expect(tester.takeException(), isNull);
+            if (!communitiesOn) {
+              expect(find.byType(CommunityScreen), findsNothing);
+              verifyNever(() => repo.getCommunity(any()));
+              return;
+            }
+            expect(find.byType(CommunityScreen), findsOneWidget);
+            verify(() => repo.getCommunity(_id)).called(1);
+            // Report Community: needs both `communities` and `reports`.
+            expect(
+              find.byTooltip('Community options'),
+              reportsOn ? findsOneWidget : findsNothing,
+            );
+            // Pin to Home does not depend on `lists` (a community tab is gated by `communities` only).
+            expect(find.text('Pin to Home'), findsOneWidget);
+          });
 
-            testWidgets('$name: /communities and its sub-routes', (
-              tester,
-            ) async {
-              for (final path in [
-                '/communities',
-                '/communities/new',
-                '/communities/$_id/members',
-                '/communities/$_id/moderation-log',
-              ]) {
-                final repo = await openAt(tester, flags, path);
-                expect(tester.takeException(), isNull, reason: path);
-                if (path == '/communities') {
-                  // The wide-layout rail lists Communities only in the new shell
-                  // with the flag on (the page itself sits inside the shell).
-                  expect(
-                    find.descendant(
-                      of: find.byType(shellOn ? AppNavRail : NavigationRail),
-                      matching: find.byIcon(
-                        Icons.groups,
-                      ), // selected on /communities
-                    ),
-                    communitiesOn && shellOn ? findsOneWidget : findsNothing,
-                    reason: 'rail entry',
-                  );
-                }
-                if (communitiesOn) {
-                  expect(
-                    find.byType(CommunitiesScreen),
-                    path == '/communities' ? findsOneWidget : findsNothing,
-                    reason: path,
-                  );
-                } else {
-                  expect(find.byType(CommunitiesScreen), findsNothing);
-                  verifyNever(
-                    () => repo.listMyCommunities(
-                      pageSize: any(named: 'pageSize'),
-                      pageToken: any(named: 'pageToken'),
-                    ),
-                  );
-                }
+          testWidgets('$name: /communities and its sub-routes', (
+            tester,
+          ) async {
+            for (final path in [
+              '/communities',
+              '/communities/new',
+              '/communities/$_id/members',
+              '/communities/$_id/moderation-log',
+            ]) {
+              final repo = await openAt(tester, flags, path);
+              expect(tester.takeException(), isNull, reason: path);
+              if (path == '/communities') {
+                // The wide-layout rail lists Communities only with the flag
+                // on (the page itself sits inside the shell).
+                expect(
+                  find.descendant(
+                    of: find.byType(AppNavRail),
+                    matching: find.byIcon(
+                      Icons.groups,
+                    ), // selected on /communities
+                  ),
+                  communitiesOn ? findsOneWidget : findsNothing,
+                  reason: 'rail entry',
+                );
               }
-            });
-          }
+              if (communitiesOn) {
+                expect(
+                  find.byType(CommunitiesScreen),
+                  path == '/communities' ? findsOneWidget : findsNothing,
+                  reason: path,
+                );
+              } else {
+                expect(find.byType(CommunitiesScreen), findsNothing);
+                verifyNever(
+                  () => repo.listMyCommunities(
+                    pageSize: any(named: 'pageSize'),
+                    pageToken: any(named: 'pageToken'),
+                  ),
+                );
+              }
+            }
+          });
         }
       }
     }

@@ -20,7 +20,7 @@ import '../../../../support/fixtures/thread_test_support.dart';
 /// opens read-only: list, read, delete, report and block, but no composer, no
 /// Accept, no New message, and `/messages/new` lands on `/messages`.
 void main() {
-  const noMessaging = {'graph', 'reports', 'ui_shell'};
+  const noMessaging = {'graph', 'reports'};
   const peerBubble = ValueKey('bubble-00000000000000000000000000000002');
   const rpc = '/${MessagingService.name}/';
 

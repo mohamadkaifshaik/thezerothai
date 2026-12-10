@@ -147,8 +147,8 @@ typedef ThreadBannerBuilder = Widget? Function(
 ///   arrive while visible, only with unread above 0.
 /// - Info menu: Block (the graph flow), Report (the [onReport] seam;
 ///   hidden with `reports` off, disabled until it is wired) and Delete
-///   conversation. On the tablet layout (`ui_shell` + `ui_tablet`,
-///   600-1199dp) the same button opens the chat info side sheet instead
+///   conversation. On the tablet layout
+///   (600-1199dp) the same button opens the chat info side sheet instead
 ///   ([ThreadInfoSheet]: the peer's profile card, then the same actions);
 ///   phones and desktop keep the menu.
 /// - A long press on a peer's visible bubble offers "Report message"
@@ -994,7 +994,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );
-    // The tablet layout (600-1199dp, `ui_shell`) has the chat info side sheet
+    // The tablet layout (600-1199dp) has the chat info side sheet
     // in place of the menu (tablet plan section 4.2).
     final infoSheet = tabletLayoutAt(context);
     _lendSideColumn(

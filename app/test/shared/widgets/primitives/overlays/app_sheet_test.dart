@@ -39,7 +39,7 @@ Future<void> _pump(
   Size size = const Size(400, 800),
   double textScale = 1,
   bool isDismissible = true,
-  double menuFromWidth = double.infinity,
+  bool menu = false,
   Alignment align = Alignment.center,
   String? long,
   int rows = 3,
@@ -66,7 +66,9 @@ Future<void> _pump(
                   semanticLabel: 'Who can reply?',
                   isDismissible: isDismissible,
                   anchor: context,
-                  menuFromWidth: menuFromWidth,
+                  onTablet: menu
+                      ? AppSheetOnTablet.menu
+                      : AppSheetOnTablet.dialog,
                   builder: (c) => _content(c, long: long, rows: rows),
                 );
               },
@@ -122,28 +124,6 @@ Finder get _sheetMaterial => find
     .first;
 
 void main() {
-  group('appSheetPresentationFor', () {
-    test('sheet by default, menu from the chosen width with an anchor', () {
-      expect(appSheetPresentationFor(1600), AppSheetPresentation.sheet);
-      expect(
-        appSheetPresentationFor(1199, menuFromWidth: AppBreakpoints.desktop),
-        AppSheetPresentation.sheet,
-      );
-      expect(
-        appSheetPresentationFor(1200, menuFromWidth: AppBreakpoints.desktop),
-        AppSheetPresentation.menu,
-      );
-      expect(
-        appSheetPresentationFor(
-          1440,
-          menuFromWidth: AppBreakpoints.desktop,
-          hasAnchor: false,
-        ),
-        AppSheetPresentation.sheet,
-      );
-    });
-  });
-
   group('sheet', () {
     forEachThemeAndWidth(
       'frames, sizes and reflows',
@@ -188,7 +168,8 @@ void main() {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       },
-      widths: kRedesignWidths,
+      // From 600 dp up a sheet is a dialog or a menu (below).
+      widths: const [360],
       textScales: kRedesignTextScales,
       heights: kRedesignHeights,
     );
@@ -373,7 +354,7 @@ void main() {
           brightness: env.brightness,
           size: env.size,
           textScale: env.textScale,
-          menuFromWidth: 0,
+          menu: true,
           align: Alignment.topLeft,
           long: _longLabel,
         );
@@ -394,7 +375,7 @@ void main() {
           );
         }
       },
-      widths: kRedesignWidths,
+      widths: const [834, 1440],
       textScales: kRedesignTextScales,
       heights: kRedesignHeights,
     );
@@ -403,7 +384,7 @@ void main() {
       await _pump(
         tester,
         size: const Size(800, 400),
-        menuFromWidth: 0,
+        menu: true,
         align: Alignment.bottomCenter,
       );
       await _open(tester);
@@ -415,21 +396,15 @@ void main() {
       await _pump(
         tester,
         size: const Size(800, 600),
-        menuFromWidth: 0,
+        menu: true,
         align: Alignment.topRight,
       );
       await _open(tester);
       expect(menuRect(tester).right, lessThanOrEqualTo(800));
     });
 
-    testWidgets('only from the chosen width: a narrower window gets a sheet', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        size: const Size(600, 800),
-        menuFromWidth: AppBreakpoints.desktop,
-      );
+    testWidgets('a phone gets the sheet instead', (tester) async {
+      await _pump(tester, size: const Size(599, 800), menu: true);
       await _open(tester);
       expect(find.byType(AppSheetHandle), findsOneWidget);
     });
@@ -438,7 +413,7 @@ void main() {
       await _pump(
         tester,
         size: const Size(800, 300),
-        menuFromWidth: 0,
+        menu: true,
         rows: 12,
       );
       await _open(tester);
@@ -448,7 +423,7 @@ void main() {
 
     testWidgets('moves focus in, arrows move between items, Escape closes '
         'and focus returns', (tester) async {
-      await _pump(tester, menuFromWidth: 0);
+      await _pump(tester, size: const Size(834, 800), menu: true);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       final invoker = FocusManager.instance.primaryFocus;
@@ -472,7 +447,7 @@ void main() {
     });
 
     testWidgets('Tab stays inside the menu', (tester) async {
-      await _pump(tester, menuFromWidth: 0);
+      await _pump(tester, size: const Size(834, 800), menu: true);
       await _open(tester);
       for (var i = 0; i < 8; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -482,7 +457,7 @@ void main() {
     });
 
     testWidgets('back, an outside tap and a choice close it', (tester) async {
-      await _pump(tester, menuFromWidth: 0, align: Alignment.topLeft);
+      await _pump(tester, menu: true, align: Alignment.topLeft);
       await _open(tester);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -499,7 +474,7 @@ void main() {
 
     testWidgets('semantics: a named menu', (tester) async {
       final handle = tester.ensureSemantics();
-      await _pump(tester, menuFromWidth: 0);
+      await _pump(tester, size: const Size(834, 800), menu: true);
       await _open(tester);
       expect(find.bySemanticsLabel('Who can reply?'), findsOneWidget);
       handle.dispose();

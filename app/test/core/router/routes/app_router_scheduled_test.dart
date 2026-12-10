@@ -120,7 +120,7 @@ void main() {
     ]) {
       final path = await openAt(tester, flags);
       expect(path, AppRouter.settingsPath, reason: '$flags');
-      expect(find.byType(SettingsList), findsOneWidget, reason: '$flags');
+      expect(find.byType(SettingsScreen), findsOneWidget, reason: '$flags');
       expect(find.byType(ScheduledPostsScreen), findsNothing);
     }
   });
@@ -207,19 +207,26 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(SettingsList), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
 
     // Shell page (Settings) -> /compose (root); the list then goes above the
     // composer as another root page.
     unawaited(appRouter.router.push(AppRouter.composePath));
     await tester.pumpAndSettle();
     expect(find.byType(ComposerScreen), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'my draft');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(ComposerScreen),
+        matching: find.byType(TextField),
+      ),
+      'my draft',
+    );
     await tester.pump();
 
     await tester.tap(find.byTooltip('Schedule post'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scheduled posts'));
+    // The dialog's link (Settings underneath has a row of the same name).
+    await tester.tap(find.text('Scheduled posts').last);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

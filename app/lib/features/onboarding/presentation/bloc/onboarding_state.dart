@@ -85,8 +85,8 @@ abstract class OnboardingState with _$OnboardingState {
     @Default(false) bool refreshing,
     // A cached profile is showing (status ready) but this session's first
     // GetMe has not answered, so `enabledFeatures` is not known yet: the shell
-    // keeps the splash instead of drawing the flags-off placeholder and the
-    // legacy chrome. Cleared by any GetMe outcome.
+    // keeps the splash instead of drawing the flags-off placeholder.
+    // Cleared by any GetMe outcome.
     @Default(false) bool flagsPending,
     // This session's CreateProfile just succeeded and `media` is on: the
     // optional "Add a profile photo" step shows before Home. In memory only

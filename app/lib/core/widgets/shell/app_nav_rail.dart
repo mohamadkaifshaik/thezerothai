@@ -33,8 +33,8 @@ enum AppNavRailDensity {
   }
 }
 
-/// The navigation rail of the tablet layout (600-1199 dp with `ui_shell` and
-/// `ui_tablet` on; tablet plan section 2.1). [AppSize.railCompact] wide plus
+/// The navigation rail of the tablet layout (600-1199 dp 
+/// tablet plan section 2.1). [AppSize.railCompact] wide plus
 /// the leading safe-area inset, pinned to the leading edge, on the rail
 /// surface of the theme with a decorative 1 dp hairline on its trailing edge.
 ///

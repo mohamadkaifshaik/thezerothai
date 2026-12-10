@@ -158,7 +158,7 @@ class AppFormPage extends StatelessWidget {
               horizontalPadding,
               AppAccountLayout.pagePaddingTop,
               horizontalPadding,
-              // The floating bar's inset (`ui_shell`); 0 under the docked
+              // The floating bar's inset;
               // bar.
               bottomPadding + MediaQuery.paddingOf(context).bottom,
             ),

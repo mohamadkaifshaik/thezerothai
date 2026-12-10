@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
 import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart';
@@ -20,18 +19,12 @@ const kMessagesTabletFlags = <String>{
   'messaging',
   'graph',
   'reports',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
-/// The flag modes the tablet shell distinguishes (tablet plan section 2.3),
-/// each with Messages on: only `ui_shell` + `ui_tablet` draws the tablet
-/// layout.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 const kMessagesFlagModes = <String, Set<String>>{
-  'neither': {'messaging', 'graph', 'reports'},
-  'ui_shell only': {'messaging', 'graph', 'reports', kFeatureUiShell},
-  'ui_tablet only': {'messaging', 'graph', 'reports', kFeatureUiTablet},
-  'ui_shell + ui_tablet': kMessagesTabletFlags,
+  'tablet layout': kMessagesTabletFlags,
 };
 
 /// The inbox of the tablet tests: [kTabletInboxCount] accepted

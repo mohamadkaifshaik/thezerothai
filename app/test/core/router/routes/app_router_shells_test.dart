@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
@@ -40,11 +39,7 @@ void main() {
       AppRouter.advertisePath,
       AppRouter.callsPath,
     ]) {
-      for (final flags in <Set<String>>[
-        const {},
-        // ui_shell alone is not enough: the routes need `shells`.
-        const {kFeatureUiShell},
-      ]) {
+      for (final flags in <Set<String>>[const {}]) {
         testWidgets('$path with $flags', (tester) async {
           final app = await pumpShellsApp(tester, flags: flags, location: path);
 
@@ -241,7 +236,7 @@ void main() {
         expect(find.byType(PremiumDialog), findsNothing);
         if (dropShells) {
           final off = app.onboarding.state.copyWith(
-            enabledFeatures: const {kFeatureUiShell},
+            enabledFeatures: const <String>{},
           );
           when(() => app.onboarding.state).thenReturn(off);
         }

@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
@@ -17,7 +16,7 @@ import '../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 /// side column on most pages, the master pane on Settings). With
 /// `ui_tablet` off the desktop shell is today's: centred on the window.
 
-const _tabletFlags = {...kShellFlags, kFeatureUiTablet};
+const _tabletFlags = {...kShellFlags};
 
 /// The shell's feed column as rendered: the first 600 dp cap under the
 /// scaffold.

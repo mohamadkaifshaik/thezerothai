@@ -10,7 +10,7 @@ import '../../../../core/widgets/layout/tablet_modal.dart';
 /// arguments, so phones, desktop and the 600-1199 dp layout with either
 /// shell flag off do not change (ruling R-1).
 ///
-/// On the tablet layout (`ui_shell` + `ui_tablet`, 600-1199 dp) it is the
+/// On the tablet layout (600-1199 dp) it is the
 /// same `DatePickerDialog` on the root navigator, its barrier over the whole
 /// window (rail included), centred on the content area like every other
 /// dialog there (tablet plan section 5.4; [TabletModalHost]). [host] is as

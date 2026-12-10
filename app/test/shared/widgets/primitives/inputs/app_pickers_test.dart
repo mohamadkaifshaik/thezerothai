@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/shared/widgets/primitives/inputs/app_pickers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +9,8 @@ import '../../../../support/rigs/theme_harness.dart' show kBoundaryWidths;
 
 /// The date and time pickers on the tablet layout (T8d; T2 deferred them):
 /// the same Material dialogs, on the root navigator and centred on the
-/// content area at 600-1199 with both shell flags, and on the desktop
-/// shell's feed column from 1200 (D1); today's `showDatePicker` /
-/// `showTimePicker` everywhere else.
+/// content area at 600-1199, and on the desktop shell's feed column from
+/// 1200 (D1); today's `showDatePicker` / `showTimePicker` on phones.
 void main() {
   Widget trigger(String kind, ValueSetter<Object?> onResult) => Builder(
     builder: (context) => TextButton(
@@ -73,56 +71,26 @@ void main() {
         });
       }
 
-      // Desktop with either flag off: today's picker on the window.
-      for (final flags in [
-        {kFeatureUiShell},
-        {kFeatureUiTablet},
-      ]) {
-        testWidgets('at 1200 with only $flags: centred on the window', (
-          tester,
-        ) async {
+      // Phones in landscape are band B (rail density R3): the picker fits the
+      // short window, on the content area.
+      for (final frame in const [Size(844, 390), Size(932, 430)]) {
+        testWidgets('${frame.width.toInt()} x ${frame.height.toInt()}, '
+            'tablet layout: no overflow, inside the window', (tester) async {
           await pumpTabletModalHost(
             tester,
-            width: 1200,
-            height: 1000,
-            flags: flags,
+            width: frame.width,
+            height: frame.height,
             trigger: (_) => trigger(kind, (_) {}),
           );
           await tester.tap(find.text('open $kind'));
           await tester.pumpAndSettle();
-          expect(find.byType(dialogType(kind)), findsOneWidget);
-          expect(openDialogRect(tester).center.dx, closeTo(600, 1));
+          expect(tester.takeException(), isNull);
+          final rect = openDialogRect(tester);
+          expect(rect.top, greaterThanOrEqualTo(0));
+          expect(rect.bottom, lessThanOrEqualTo(frame.height));
+          final content = tabletContentRect(frame);
+          expect(rect.center.dx, closeTo(content.center.dx, 1));
         });
-      }
-
-      // Phones in landscape are band B (rail density R3): the picker fits the
-      // short window, on the content area, as it does with the shell flags
-      // off on the window.
-      for (final frame in const [Size(844, 390), Size(932, 430)]) {
-        for (final tabletFlags in [true, false]) {
-          testWidgets('${frame.width.toInt()} x ${frame.height.toInt()}, '
-              '${tabletFlags ? 'tablet layout' : 'ui_tablet off'}: no '
-              'overflow, inside the window', (tester) async {
-            await pumpTabletModalHost(
-              tester,
-              width: frame.width,
-              height: frame.height,
-              flags: tabletFlags ? kTabletFlags : {kFeatureUiShell},
-              trigger: (_) => trigger(kind, (_) {}),
-            );
-            await tester.tap(find.text('open $kind'));
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull);
-            final rect = openDialogRect(tester);
-            expect(rect.top, greaterThanOrEqualTo(0));
-            expect(rect.bottom, lessThanOrEqualTo(frame.height));
-            final content = tabletContentRect(frame);
-            expect(
-              rect.center.dx,
-              closeTo(tabletFlags ? content.center.dx : frame.width / 2, 1),
-            );
-          });
-        }
       }
 
       if (kind == 'time') {
@@ -153,10 +121,10 @@ void main() {
         // helper keeps that minimum above the keyboard on both paths: the
         // hour field stays above the keyboard and the dialog in the window.
         for (final keyboard in const <double>[120, 200]) {
-          for (final tabletFlags in [false, true]) {
+          for (final inShell in [false, true]) {
             testWidgets('844 x 390, status bar 24, keyboard $keyboard, '
-                'keyboard entry, ${tabletFlags ? 'tablet layout' : 'flags '
-                          'off (showTimePicker)'}: no throw, the hour field '
+                'keyboard entry, ${inShell ? 'in the shell' : 'on a full-screen '
+                          'page'}: no throw, the hour field '
                 'above the keyboard', (tester) async {
               TimeOfDay? result;
               await pumpTabletModalHost(
@@ -164,11 +132,7 @@ void main() {
                 width: 844,
                 height: 390,
                 padding: const EdgeInsets.only(top: 24),
-                flags: tabletFlags ? kTabletFlags : const <String>{},
-                // Flags off: a full-screen page, since the harness's legacy
-                // chrome itself overflows a 166 dp body (a 200 dp keyboard);
-                // the picker call is the same plain showTimePicker.
-                inShell: tabletFlags,
+                inShell: inShell,
                 trigger: (_) => trigger(kind, (r) => result = r as TimeOfDay?),
               );
               await tester.tap(find.text('open $kind'));
@@ -234,25 +198,6 @@ void main() {
             );
           });
         }
-      }
-
-      for (final flags in [
-        {kFeatureUiShell},
-        {kFeatureUiTablet},
-        <String>{},
-      ]) {
-        testWidgets('flags $flags at 834: the window centre, as today', (
-          tester,
-        ) async {
-          await pumpTabletModalHost(
-            tester,
-            flags: flags,
-            trigger: (_) => trigger(kind, (_) {}),
-          );
-          await tester.tap(find.text('open $kind'));
-          await tester.pumpAndSettle();
-          expect(openDialogRect(tester).center.dx, closeTo(417, 1));
-        });
       }
 
       testWidgets('RTL at 1024 with side insets: centred on the content area '

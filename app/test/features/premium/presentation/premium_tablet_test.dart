@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -20,7 +19,7 @@ import '../../../support/helpers/geometry.dart';
 /// is the 600 dp card centred on the shell's feed column; desktop with
 /// either flag off keeps it centred on the window.
 
-const _tablet = {...kShellFlags, kFeatureUiTablet};
+const _tablet = {...kShellFlags};
 
 Future<ShellsApp> _open(
   WidgetTester tester, {
@@ -292,40 +291,12 @@ void main() {
     });
   });
 
-  group('phones and desktop: today\'s presentation', () {
+  group('phones: full screen', () {
     for (final width in [360.0, 599.0]) {
       testWidgets('${width.toInt()}: full screen', (tester) async {
         await _open(tester, width: width);
         expect(tester.getSize(find.byType(Dialog)).width, width);
       });
     }
-
-    // Desktop with `ui_shell` off: the 600 card on the window, as before.
-    for (final flags in [
-      // `ui_tablet` without `ui_shell` (`shells` keeps the route).
-      {..._tablet}..remove(kFeatureUiShell),
-    ]) {
-      testWidgets('1440 with $flags: a 600 card centred on the window', (
-        tester,
-      ) async {
-        await _open(tester, width: 1440, flags: flags);
-        final dialog = openDialogRect(tester);
-        expect(dialog.width, 600);
-        expect(dialog.center.dx, moreOrLessEquals(1440 / 2));
-      });
-    }
-
-    testWidgets('1024 with ui_shell off: centred on the window', (
-      tester,
-    ) async {
-      await _open(
-        tester,
-        width: 1024,
-        flags: {...kShellFlags}..remove(kFeatureUiShell),
-      );
-      final dialog = openDialogRect(tester);
-      expect(dialog.width, 600);
-      expect(dialog.center.dx, moreOrLessEquals(1024 / 2));
-    });
   });
 }

@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -306,24 +305,6 @@ void main() {
         final rig = await open(tester, width: width);
         await openPicker(rig, tester);
         expect(tester.getSize(find.byType(Dialog)).width, width);
-        await done(tester);
-      });
-    }
-    // Desktop with `ui_shell` off: the 600 card on the window, as before.
-    for (final width in [1200.0, 1440.0]) {
-      testWidgets('${width.toInt()} with ui_shell off: a 600 card centred on '
-          'the window', (tester) async {
-        final rig = await open(
-          tester,
-          width: width,
-          flags: {...kMessagesTabletFlags}
-            ..remove(kFeatureUiShell)
-            ..remove(kFeatureUiTablet),
-        );
-        await openPicker(rig, tester);
-        final dialog = openDialogRect(tester);
-        expect(dialog.width, 600);
-        expect(dialog.center.dx, moreOrLessEquals(width / 2));
         await done(tester);
       });
     }

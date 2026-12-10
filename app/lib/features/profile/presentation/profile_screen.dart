@@ -23,7 +23,6 @@ import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../../core/router/compose_gate.dart';
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -62,7 +61,6 @@ import '../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/session/user_ids.dart';
-
 
 part 'profile_scroll_scaffold.dart';
 part 'profile_tabs_body.dart';
@@ -368,8 +366,7 @@ class _ProfileViewState extends State<_ProfileView> {
           listener: _syncUrl,
         ),
         BlocListener<OnboardingBloc, OnboardingState>(
-          listenWhen: (a, b) =>
-              b.profile != null && a.profile != b.profile,
+          listenWhen: (a, b) => b.profile != null && a.profile != b.profile,
           listener: (context, onboarding) {
             final updated = onboarding.profile;
             if (updated == null) return;
@@ -617,4 +614,3 @@ class _ScrollColumn extends StatelessWidget {
     );
   }
 }
-

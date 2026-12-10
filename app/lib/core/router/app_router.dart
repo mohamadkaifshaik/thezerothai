@@ -22,7 +22,6 @@ import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/location/domain/location_feature_flag.dart';
 import '../feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../feature_flags/sign_in_methods_feature_flag.dart';
-import '../feature_flags/ui_shell_feature_flag.dart';
 import 'routes/location_routes.dart';
 import '../../features/onboarding/domain/handle_rules.dart' show kHandlePattern;
 import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -106,15 +105,15 @@ class AppRouter {
   static const settingsPath = '/settings';
   // The Notifications tab, behind the `notifications` flag.
   static const notificationsPath = '/notifications';
-  // Explore, a ShellRoute child (a root destination). Needs `search`
-  // and `ui_shell`; redirects Home without them.
+  // Explore, a ShellRoute child (a root destination). Needs `search`;
+  // redirects Home without it.
   static const explorePath = '/explore';
   // Explore's "See all" page (a ShellRoute child): the whole Trending list
   // (`search` + `trends`).
   static const exploreTrendingPath = '/explore/trending';
   // Explore's swipe-through viewer: full screen outside the shell (like a
   // post's photo), pushed from the grid with `ExploreFeedViewerArgs` as the
-  // `extra`. Needs `search` and `ui_shell`; without the extra (a cold link,
+  // `extra`. Needs `search`; without the extra (a cold link,
   // a reload) it lands on Explore.
   static const exploreViewerPath = '/explore/viewer';
   // The inbox and its Requests folder, behind the `messaging` flag
@@ -191,7 +190,7 @@ class AppRouter {
   static const areaPickerPath = '/area-picker';
 
   /// Explore settings (F8): the "Your area" row. A ShellRoute child; needs
-  /// `search`, `ui_shell` and `location`.
+  /// `search` and `location`.
   static const exploreSettingsPath = '/explore/settings';
   // The Scheduled posts list, behind the `posts` and
   // `scheduled_posts` flags. A root-level full-screen route like /compose, NOT
@@ -232,8 +231,8 @@ class AppRouter {
   }) =>
       '${communityPath(communityId)}/members${showLog ? '?tab=moderation-log' : ''}';
   // Plans (beacons). With `beacons` off, `/plans` shows the paused state in
-  // the new shell and the pages under it redirect there (ADR-0034 section 4);
-  // the legacy chrome redirects all of them Home. `/plans/new` is matched
+  // it and the pages under it redirect there (ADR-0034 section 4).
+  // `/plans/new` is matched
   // before `/plans/:id`.
   static const plansPath = '/plans';
   static const planNewPath = '/plans/new';
@@ -636,7 +635,7 @@ class AppRouter {
   /// The four shell paths redirect Home unless `shells` is on for this caller.
   /// `/premium` also redirects Home when it was not pushed from inside
   /// the app (no [kShellPushExtra]): a typed URL, a reload or a cold start
-  /// never opens the dialog on its own. The routes do not need `ui_shell`.
+  /// never opens the dialog on its own. 
   String? _shellsFlagRedirect(String loc, Object? extra) {
     if (loc != creatorStudioPath &&
         loc != premiumPath &&
@@ -720,22 +719,12 @@ class AppRouter {
     return allowed ? null : homePath;
   }
 
-  /// `/explore` redirects Home unless `search` and `ui_shell` are both on for
-  /// this caller (the legacy chrome gets no Explore).
+  /// `/explore` redirects Home unless `search` is on for this caller.
   String? _exploreFlagRedirect(String loc) {
     final needs = switch (loc) {
-      explorePath ||
-      exploreViewerPath => const {kFeatureSearch, kFeatureUiShell},
-      exploreTrendingPath => const {
-        kFeatureSearch,
-        kFeatureUiShell,
-        kFeatureTrends,
-      },
-      exploreSettingsPath => const {
-        kFeatureSearch,
-        kFeatureUiShell,
-        kFeatureLocation,
-      },
+      explorePath || exploreViewerPath => const {kFeatureSearch},
+      exploreTrendingPath => const {kFeatureSearch, kFeatureTrends},
+      exploreSettingsPath => const {kFeatureSearch, kFeatureLocation},
       _ => null,
     };
     if (needs == null) return null;
@@ -818,19 +807,16 @@ class AppRouter {
 
   static final _plansRoutes = RegExp(r'^/plans(?:/|$)');
 
-  /// `/plans...` with `beacons` off for this caller. In the new shell
-  /// (`ui_shell` on) Plans is never turned off (ADR-0034 section 4): `/plans`
-  /// opens and shows the paused state, and everything under it (`/plans/new`,
-  /// `/plans/mine`, `/plans/:id`, `/plans/:id/edit`, `/plans/:id/people`)
-  /// redirects to `/plans`, so a deep link to a plan lands on the paused
-  /// state and nothing is a dead end. The legacy chrome has no Plans
-  /// destination and keeps redirecting all of them Home. With `beacons` on
-  /// nothing redirects. The server stays authoritative.
+  /// `/plans...` with `beacons` off for this caller. Plans is never turned
+  /// off (ADR-0034 section 4): `/plans` opens and shows the paused state, and
+  /// everything under it (`/plans/new`, `/plans/mine`, `/plans/:id`,
+  /// `/plans/:id/edit`, `/plans/:id/people`) redirects to `/plans`, so a deep
+  /// link to a plan lands on the paused state and nothing is a dead end. With
+  /// `beacons` on nothing redirects. The server stays authoritative.
   String? _plansFlagRedirect(String loc) {
     if (!_plansRoutes.hasMatch(loc)) return null;
     final features = _onboardingBloc.state.enabledFeatures;
     if (features.contains(kFeatureBeacons)) return null;
-    if (!features.contains(kFeatureUiShell)) return homePath;
     return loc == plansPath ? null : plansPath;
   }
 

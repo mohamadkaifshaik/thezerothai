@@ -114,7 +114,7 @@ void main() {
     addTearDown(status.close);
     final rig = MessagingFlowRig(
       server: server,
-      flags: {'messaging', 'graph', 'reports', 'ui_shell', ...extraFlags},
+      flags: {'messaging', 'graph', 'reports', ...extraFlags},
     );
     if (seedInbox) {
       // An earlier session's cache: the Inbox row (pumped, not runAsync, as
@@ -1312,7 +1312,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         kFeatureE2eeDm,
       });
       expect(find.text(kMessagesNotEncryptedText), findsOneWidget);
@@ -1323,7 +1322,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         kFeatureE2eeDm,
         kFeatureE2eeRequired,
       });
@@ -1346,7 +1344,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         kFeatureE2eeDm,
       });
       expect(find.text(kRequiredNoteText), findsOneWidget);
@@ -1368,7 +1365,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         kFeatureE2eeDm,
       });
       expect(find.text(kMessagesNotEncryptedText), findsOneWidget);

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -68,27 +67,12 @@ const kComposerTabletFlags = <String>{
   kPostsSubFeatureReplies,
   kFeatureEngagement,
   kPostsSubFeatureQuotes,
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
-/// The flag modes the tablet layout distinguishes (tablet plan section 2.3):
-/// only `ui_shell` + `ui_tablet` draws the tablet layout.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 const kComposerFlagModes = <String, Set<String>>{
-  'neither': {kFeaturePosts, kPostsSubFeatureReplies, kFeatureEngagement},
-  'ui_shell only': {
-    kFeaturePosts,
-    kPostsSubFeatureReplies,
-    kFeatureEngagement,
-    kFeatureUiShell,
-  },
-  'ui_tablet only': {
-    kFeaturePosts,
-    kPostsSubFeatureReplies,
-    kFeatureEngagement,
-    kFeatureUiTablet,
-  },
-  'ui_shell + ui_tablet': kComposerTabletFlags,
+  'tablet layout': kComposerTabletFlags,
 };
 
 /// A full-screen root page with no rail (like Drafts or the photo viewer).

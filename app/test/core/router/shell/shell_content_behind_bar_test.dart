@@ -25,8 +25,8 @@ const _height = 900.0;
 /// Every `SafeArea` of the page (the bar's own excluded) passes the whole
 /// height on to its child.
 void expectPageHeight(WidgetTester tester, {required bool hasBar}) {
-  expect(find.byType(AppBottomBar), hasBar ? findsOneWidget : findsNothing);
-  final bar = find.byType(AppBottomBar);
+  expect(find.byType(AppFloatingBottomBar), hasBar ? findsOneWidget : findsNothing);
+  final bar = find.byType(AppFloatingBottomBar);
   var checked = 0;
   for (final e in find.byType(SafeArea).evaluate()) {
     // The bar's own, and the app bars' (they pad their top).
@@ -83,17 +83,17 @@ void main() {
   ) async {
     final rig = communities.CommunitiesTabletRig();
     await rig.pump(tester, width: 390, location: AppRouter.homePath);
-    expect(find.byType(AppBottomBar), findsOneWidget);
+    expect(find.byType(AppFloatingBottomBar), findsOneWidget);
     unawaited(
       rig.router.push<void>(
         AppRouter.communityPath(communities.kRigCommunityId),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(AppBottomBar), findsNothing);
+    expect(find.byType(AppFloatingBottomBar), findsNothing);
     rig.router.pop();
     await tester.pumpAndSettle();
-    expect(find.byType(AppBottomBar), findsOneWidget);
+    expect(find.byType(AppFloatingBottomBar), findsOneWidget);
   });
 
   final pages = <String, _Pump>{

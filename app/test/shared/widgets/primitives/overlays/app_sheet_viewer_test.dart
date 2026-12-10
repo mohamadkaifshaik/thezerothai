@@ -14,6 +14,10 @@ void main() {
     bool viewer = false,
     bool material = false,
   }) async {
+    // A phone: from 600 dp up a sheet is a dialog.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: app,

@@ -179,7 +179,7 @@ void main() {
       'no flags': <String>{},
       'graph only': {'graph'},
       'follow_suggestions without graph': {'follow_suggestions'},
-      'ui_shell and posts only': {'ui_shell', 'posts'},
+      'posts only': {'posts'},
     }.entries) {
       testWidgets(entry.key, (tester) async {
         await open(tester, features: entry.value);

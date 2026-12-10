@@ -5,8 +5,8 @@ import '../../../core/router/app_router.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../domain/settings_categories.dart';
 
-// "Up" for the Settings pages on the tablet layout (`ui_shell` +
-// `ui_tablet`, 600-1199dp; tablet plan section 3: "When `canPop()` is false
+// "Up" for the Settings pages on the tablet layout (
+// 600-1199dp; tablet plan section 3: "When `canPop()` is false
 // (deep link or after a resize), up does `go(parentPath)`").
 //
 // A leaf page goes up to its category (`/settings?c=<id>`), a category page

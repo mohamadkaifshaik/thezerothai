@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -65,7 +64,6 @@ void main() {
     String location = '/home',
     Size size = const Size(360, 900),
     Set<String> flags = const {'posts', 'notifications', 'messaging'},
-    bool newShell = true,
     MessagesBadgeCubit? messagesBadge,
     UnreadBadgeCubit? unreadBadge,
     Brightness brightness = Brightness.light,
@@ -76,7 +74,7 @@ void main() {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: {...flags, if (newShell) kFeatureUiShell},
+        enabledFeatures: {...flags},
         profile: identity.Profile(
           userId: 'u-alice',
           handle: 'alice',
@@ -141,31 +139,14 @@ void main() {
   }
 
   group('which flag combinations show the destination', () {
-    final cases = <(String, Set<String>, bool, bool)>[
-      (
-        'messaging + ui_shell',
-        {'posts', 'notifications', 'messaging'},
-        true,
-        true,
-      ),
-      (
-        'messaging alone (legacy chrome)',
-        {'posts', 'notifications', 'messaging'},
-        false,
-        false,
-      ),
-      ('ui_shell alone', {'posts', 'notifications'}, true, false),
-      ('neither', {'posts', 'notifications'}, false, false),
-      (
-        'messaging + ui_shell, notifications off',
-        {'posts', 'messaging'},
-        true,
-        true,
-      ),
+    final cases = <(String, Set<String>, bool)>[
+      ('messaging on', {'posts', 'notifications', 'messaging'}, true),
+      ('messaging off', {'posts', 'notifications'}, false),
+      ('messaging on, notifications off', {'posts', 'messaging'}, true),
     ];
-    for (final (name, flags, newShell, shown) in cases) {
+    for (final (name, flags, shown) in cases) {
       testWidgets('$name: ${shown ? 'shown' : 'hidden'}', (tester) async {
-        await pump(tester, flags: flags, newShell: newShell);
+        await pump(tester, flags: flags);
         expect(
           byNavIcon(Icons.mail_outline),
           shown ? findsOneWidget : findsNothing,
@@ -180,7 +161,7 @@ void main() {
   ) async {
     await pump(tester);
 
-    final bar = find.byType(AppBottomBar);
+    final bar = find.byType(AppFloatingBottomBar);
     double x(IconData icon) => tester
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
@@ -195,7 +176,7 @@ void main() {
   testWidgets('without notifications it follows Home', (tester) async {
     await pump(tester, flags: {'posts', 'messaging'});
 
-    final bar = find.byType(AppBottomBar);
+    final bar = find.byType(AppFloatingBottomBar);
     double x(IconData icon) => tester
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
@@ -207,7 +188,7 @@ void main() {
       testWidgets('$location shows the bar only at the inbox', (tester) async {
         await pump(tester, location: location);
         if (location != '/messages') {
-          expect(find.byType(AppBottomBar), findsNothing);
+          expect(find.byType(AppFloatingBottomBar), findsNothing);
           return;
         }
         expect(byNavIcon(Icons.mail), findsOneWidget);
@@ -252,16 +233,6 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/messages');
     });
 
-    testWidgets('with the legacy chrome no tab is selected on /messages', (
-      tester,
-    ) async {
-      await pump(tester, location: '/messages', newShell: false);
-
-      expect(byNavIcon(Icons.mail), findsNothing);
-      expect(byNavIcon(Icons.mail_outline), findsNothing);
-      expect(byNavIcon(Icons.home), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('badge', () {
@@ -269,7 +240,7 @@ void main() {
     String spoken(WidgetTester tester) => tester
         .getSemantics(
           find.descendant(
-            of: find.byType(AppBottomBar),
+            of: find.byType(AppFloatingBottomBar),
             matching: find.bySemanticsLabel(RegExp(r'^Messages')),
           ),
         )
@@ -474,69 +445,4 @@ void main() {
     }, textScales: kMatrixTextScalesLarge);
   });
 
-  group('bar capacity (F10: five items)', () {
-    // Home, Explore (W4), Notifications, Messages, Profile is the cap of the
-    // phone bar. Explore does not exist yet, so the fifth cell is a stand-in
-    // destination; the bar must hold the five with the Messages cell badged
-    // "99+", with 48dp targets and no overflow at 360dp and text scale 2.0.
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('five cells at 360dp, text scale $scale', (tester) async {
-        const stand = AppNavDestination(
-          icon: Icons.search,
-          selectedIcon: Icons.search,
-          label: 'Explore',
-        );
-        final destinations = [
-          const AppNavDestination(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home,
-            label: 'Home',
-          ),
-          stand,
-          const AppNavDestination(
-            icon: Icons.notifications_none,
-            selectedIcon: Icons.notifications,
-            label: 'Notifications',
-            badgeLabel: '12',
-            badgeSemanticLabel: '12 unread',
-          ),
-          const AppNavDestination(
-            icon: Icons.mail_outline,
-            selectedIcon: Icons.mail,
-            label: 'Messages',
-            badgeLabel: '99+',
-            badgeSemanticLabel: '99+ unread conversations',
-          ),
-          const AppNavDestination(
-            icon: Icons.person_outline,
-            selectedIcon: Icons.person,
-            label: 'Profile',
-          ),
-        ];
-        await pumpThemed(
-          tester,
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: AppBottomBar(
-              destinations: destinations,
-              selectedIndex: 3,
-              onSelected: (_) {},
-            ),
-          ),
-          size: const Size(360, 800),
-          textScale: scale,
-        );
-
-        expect(tester.takeException(), isNull);
-        expect(find.byType(InkResponse), findsNWidgets(5));
-        for (final cell in tester.widgetList(find.byType(InkResponse))) {
-          final size = tester.getSize(find.byWidget(cell));
-          expect(size.width, greaterThanOrEqualTo(48));
-          expect(size.height, greaterThanOrEqualTo(48));
-        }
-        expect(byNavIcon(Icons.mail), findsOneWidget);
-        expect(find.text('99+'), findsOneWidget);
-      });
-    }
-  });
 }

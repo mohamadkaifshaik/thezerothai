@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -22,7 +21,7 @@ class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 /// Both flags of the tablet layout.
-const kTabletFlags = {kFeatureUiShell, kFeatureUiTablet};
+const kTabletFlags = <String>{};
 
 /// Key of the trigger's wrapper on the page.
 const kTabletTriggerKey = Key('tablet-modal-trigger');
@@ -95,15 +94,10 @@ Future<void> pumpTabletModalHost(
       ),
     ),
   );
-  final tablet =
-      flags.contains(kFeatureUiShell) && flags.contains(kFeatureUiTablet);
   final home = inShell
       ? ResponsiveScaffold(
           selectedIndex: 0,
           onDestinationSelected: tabletHarnessSelections.add,
-          layout: tablet ? ShellLayout.tablet : ShellLayout.legacy,
-          redesignedRail: true,
-          floatingBar: true,
           onCompose: () {},
           accountChipBuilder: accountChipBuilder,
           sideColumn: sideColumn,

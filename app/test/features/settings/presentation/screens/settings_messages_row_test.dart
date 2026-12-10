@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -38,9 +37,9 @@ class _MemoryThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// The "Messages" entry of Settings: the legacy chrome (no
-/// `ui_shell`) has no Messages tab, so Settings carries the only entry. The
-/// new shell has the bar / rail destination and no Settings row.
+/// The "Messages" entry of Settings. The shell has the bar / rail
+/// destination, so Settings shows a row only while Messages is read-only
+/// (W7-26), when the destination is gone but the inbox can still be read.
 void main() {
   Future<void> open(
     WidgetTester tester,
@@ -112,13 +111,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('hidden unless messaging is on and ui_shell is off', (
+  testWidgets('hidden with messaging off, and on (the bar / rail has it)', (
     tester,
   ) async {
     for (final flags in <Set<String>>[
       const {},
-      const {kFeatureUiShell},
-      const {kFeatureMessaging, kFeatureUiShell}, // the bar/rail has it
+      const {kFeatureMessaging},
     ]) {
       await open(tester, flags);
       expect(find.text('Messages'), findsNothing, reason: '$flags');
@@ -127,24 +125,9 @@ void main() {
     }
   });
 
-  testWidgets('below the version floor the legacy chrome keeps the row and it '
-      'opens the update prompt page; the new shell has the destination '
-      '(Plan 6 PR 6-4)', (tester) async {
+  testWidgets('below the version floor there is no row: the bar / rail '
+      'destination has it (Plan 6 PR 6-4)', (tester) async {
     await open(tester, const {}, needingUpdate: const {kFeatureMessaging});
-    expect(find.text('Messages'), findsOneWidget);
-    await tester.tap(find.text('Messages'));
-    await tester.pumpAndSettle();
-    expect(find.text('inbox page'), findsOneWidget);
-
-    // The new shell: no Settings row (the bar / rail destination has it).
-    await open(
-      tester,
-      const {kFeatureUiShell},
-      needingUpdate: const {kFeatureMessaging},
-    );
-    expect(find.text('Messages'), findsNothing);
-    // Messaging simply off in the legacy chrome stays hidden.
-    await open(tester, const {});
     expect(find.text('Messages'), findsNothing);
   });
 
@@ -154,15 +137,11 @@ void main() {
     return gate;
   }
 
-  testWidgets('read-only Messages (W7-26) shows the row in both chromes and '
-      'opens the inbox', (tester) async {
-    for (final flags in <Set<String>>[
-      const {},
-      const {kFeatureUiShell},
-    ]) {
-      await open(tester, flags, gate: await readOnlyGate());
-      expect(find.text('Messages'), findsOneWidget, reason: '$flags');
-    }
+  testWidgets('read-only Messages (W7-26) shows the row and opens the inbox', (
+    tester,
+  ) async {
+    await open(tester, const {}, gate: await readOnlyGate());
+    expect(find.text('Messages'), findsOneWidget);
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
     expect(find.text('inbox page'), findsOneWidget);
@@ -178,9 +157,9 @@ void main() {
     expect(find.text('Messages'), findsNothing);
   });
 
-  testWidgets('shown in the legacy chrome, in the Privacy & safety group, and '
-      'opens the inbox', (tester) async {
-    await open(tester, {kFeatureMessaging});
+  testWidgets('read-only: in the Privacy & safety group, and opens the '
+      'inbox', (tester) async {
+    await open(tester, const {}, gate: await readOnlyGate());
 
     // The row sits in the Privacy & safety group (a raised phone group).
     expect(find.text('PRIVACY & SAFETY'), findsOneWidget);
@@ -205,7 +184,8 @@ void main() {
     (tester, env) async {
       await open(
         tester,
-        {kFeatureMessaging},
+        const {},
+        gate: await readOnlyGate(),
         size: Size(env.size.width, 1400),
         brightness: env.brightness,
         textScale: env.textScale,

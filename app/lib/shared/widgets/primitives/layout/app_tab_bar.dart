@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
 import 'app_main_column.dart';
@@ -992,11 +990,8 @@ class AppPinnedTabBarSliver extends StatelessWidget implements PaneWideSliver {
   @override
   Widget build(BuildContext context) {
     final extent = AppTabBar.heightFor(context, style: style);
-    // The surface of the top bar above it, so there is no seam: 88 % with
-    // `ui_shell` (the redesign), 92 % without.
-    final color = Theme.of(context).colorScheme.surface.withValues(
-      alpha: isFeatureEnabled(context, kFeatureUiShell) ? 0.88 : 0.92,
-    );
+    // The surface of the top bar above it, so there is no seam.
+    final color = Theme.of(context).colorScheme.surface.withValues(alpha: 0.88);
     // The status bar: the tablet pane has no outer SafeArea, so with the top
     // bar scrolled away this header would pin under it.
     final topInset = MediaQuery.paddingOf(context).top;

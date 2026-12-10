@@ -851,7 +851,7 @@ void main() {
         await pump(
           tester,
           profile: _alice,
-          flags: {'graph', 'shells', 'ui_shell'},
+          flags: {'graph', 'shells'},
         );
         await openDrawer(tester);
         Finder chevronIn(String label) => find.descendant(
@@ -939,7 +939,6 @@ void main() {
               'bookmarks',
               'graph',
               'shells',
-              'ui_shell',
             },
             brightness: dark ? Brightness.dark : Brightness.light,
             textScale: 2,

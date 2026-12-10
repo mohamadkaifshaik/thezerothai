@@ -64,7 +64,7 @@ Future<void> _tap(WidgetTester tester, String label) async {
 /// are part of the list wherever it is drawn: the `/plans` page, and the
 /// band B list pane of the tablet layout. Gated on `beacons` with the list.
 void main() {
-  group('the chip row: flag modes x widths', () {
+  group('the chip row: widths', () {
     for (final MapEntry(key: mode, value: flags) in kPlansFlagModes.entries) {
       for (final w in _widths) {
         testWidgets('$mode at ${w.toInt()}: All selected, then the six '

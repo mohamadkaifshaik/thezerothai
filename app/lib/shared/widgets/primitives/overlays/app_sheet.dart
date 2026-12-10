@@ -8,32 +8,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 import 'app_dialog.dart';
 
-/// How [showAppSheet] presents its content.
-enum AppSheetPresentation {
-  /// A modal bottom sheet (phones).
-  sheet,
-
-  /// A menu anchored at the trigger (desktop).
-  menu,
-}
-
-/// Which presentation to use for a window [width].
-///
-/// A caller opts in to the menu by passing the [menuFromWidth] it wants (for
-/// example [AppBreakpoints.desktop]) and an anchor. The default
-/// ([double.infinity]) never switches, so existing call sites keep their
-/// sheet. Without an anchor the sheet is always used: a menu needs a place to
-/// hang from.
-AppSheetPresentation appSheetPresentationFor(
-  double width, {
-  double menuFromWidth = double.infinity,
-  bool hasAnchor = true,
-}) => hasAnchor && width >= menuFromWidth
-    ? AppSheetPresentation.menu
-    : AppSheetPresentation.sheet;
-
-/// What a bottom sheet becomes on the tablet layout (`ui_shell` +
-/// `ui_tablet`, 600-1199 dp), which has no bottom sheets (tablet plan
+/// What a bottom sheet becomes on the tablet layout (
+/// 600-1199 dp), which has no bottom sheets (tablet plan
 /// sections 4.2 and 5.4).
 enum AppSheetOnTablet {
   /// A menu anchored at the trigger (pickers: repost, audience, reply
@@ -49,8 +25,7 @@ enum AppSheetOnTablet {
 /// The arguments of a call site's own `showModalBottomSheet`, for
 /// [showAppSheet]'s `material`: outside the tablet layout the sheet is
 /// exactly `showModalBottomSheet` with these (and the builder, unchanged), so
-/// phones, desktop and the 600-1199 dp layout with `ui_tablet` off keep
-/// today's sheet (ruling R-1). The defaults are `showModalBottomSheet`'s,
+/// phones and desktop keep the sheet (ruling R-1). The defaults are `showModalBottomSheet`'s,
 /// except [useRootNavigator]: a sheet opens over the phone shell's floating
 /// bar and button, not under them.
 @immutable
@@ -74,26 +49,26 @@ class MaterialSheetOptions {
   final Color? backgroundColor;
 }
 
-/// Shows [builder] as a bottom sheet, or (with [anchor] and [menuFromWidth])
-/// as a menu anchored at the trigger once the window is wide enough. The same
-/// content serves both, so a caller chooses by width and nothing else changes.
+/// Shows [builder] as a bottom sheet on a phone, and as a menu anchored at
+/// the trigger or a dialog from 600 dp up ([onTablet]). The same content
+/// serves all three, so a caller writes it once.
 ///
 /// Sheet: top radius 32, a 36 x 4 drag handle inside a 48 dp target, scroll
 /// controlled, in the safe area, at most [maxWidth] wide (640, as before), on
 /// the root navigator. With [material] the sheet is instead the call site's
 /// own `showModalBottomSheet` ([MaterialSheetOptions]).
 ///
-/// Menu: [menuWidth] wide, hung below the anchor (above it when there is no
-/// room), clamped to the window, scrolling when taller than the room. Arrow
+/// Menu ([AppSheetOnTablet.menu] with an [anchor]): [menuWidth] wide, hung
+/// below the anchor (above it when there is no room), clamped to the window, scrolling when taller than the room. Arrow
 /// keys move between its items.
 ///
-/// Tablet layout (`ui_shell` + `ui_tablet`, 600-1199 dp): never a bottom
+/// Tablet layout (600-1199 dp): never a bottom
 /// sheet. [onTablet] picks the anchored menu (with an [anchor]) or a dialog
 /// centred on the content area, `min(tabletDialogMaxWidth, C - 48)` wide,
 /// on the root navigator with the barrier over the whole window (the rail
 /// is inert). The content keeps its own title. [tabletScrollable] scrolls
 /// content that does not scroll itself. [host] is as for [showAppDialog].
-/// The desktop layout (the same flags, >= 1200 dp) does the same: the menu
+/// The desktop layout (>= 1200 dp) does the same: the menu
 /// at the trigger, or the dialog centred on the shell's feed column (D1).
 ///
 /// The content sits in a `Flexible` under the handle: content that can be
@@ -111,7 +86,6 @@ Future<T?> showAppSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
   BuildContext? anchor,
-  double menuFromWidth = double.infinity,
   double menuWidth = 320,
   MaterialSheetOptions? material,
   AppSheetOnTablet onTablet = AppSheetOnTablet.dialog,
@@ -156,22 +130,6 @@ Future<T?> showAppSheet<T>({
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       builder: builder,
-    );
-  }
-  final width = MediaQuery.sizeOf(context).width;
-  final presentation = appSheetPresentationFor(
-    width,
-    menuFromWidth: menuFromWidth,
-    hasAnchor: anchor != null,
-  );
-  if (presentation == AppSheetPresentation.menu) {
-    return _showAnchoredMenu<T>(
-      context: context,
-      anchor: anchor!,
-      builder: builder,
-      width: menuWidth,
-      semanticLabel: semanticLabel,
-      isDismissible: isDismissible,
     );
   }
   return showModalBottomSheet<T>(

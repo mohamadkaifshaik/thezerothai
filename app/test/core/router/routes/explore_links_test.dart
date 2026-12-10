@@ -62,7 +62,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'uid-1', handle: 'me'),
-        enabledFeatures: const {'search', 'ui_shell'},
+        enabledFeatures: const {'search'},
       ),
     );
     final appRouter = AppRouter(authBloc: auth, onboardingBloc: onboarding);

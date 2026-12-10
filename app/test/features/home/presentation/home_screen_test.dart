@@ -193,7 +193,7 @@ void main() {
   });
 
   group('top bar (PR 3.3)', () {
-    testWidgets('ui_shell on: the DZEROTH wordmark, still the "Posts" '
+    testWidgets('the DZEROTH wordmark, still the "Posts" '
         'header for assistive technology', (tester) async {
       final handle = tester.ensureSemantics();
       tester.view.devicePixelRatio = 1;
@@ -202,7 +202,7 @@ void main() {
       stubCached(snapshotOf([2, 1]));
       stubRefresh(snapshotOf([2, 1]));
 
-      await open(tester, features: const {'posts', 'ui_shell'});
+      await open(tester, features: const {'posts'});
 
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(find.text('Posts'), findsNothing);
@@ -224,7 +224,7 @@ void main() {
       stubCached(snapshot);
       stubRefresh(snapshot);
 
-      await open(tester, features: const {'posts', 'ui_shell'});
+      await open(tester, features: const {'posts'});
 
       final feed = find.byType(CustomScrollView);
       final wordmark = find.text('DZEROTH');
@@ -246,17 +246,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ui_shell off: the legacy "Posts" title, no wordmark', (
-      tester,
-    ) async {
-      stubCached(snapshotOf([2, 1]));
-      stubRefresh(snapshotOf([2, 1]));
-
-      await open(tester);
-
-      expect(find.text('Posts'), findsOneWidget);
-      expect(find.text('DZEROTH'), findsNothing);
-    });
   });
 
   testWidgets('renders the cache first, then offers the new post in a pill', (
@@ -1007,7 +996,8 @@ void main() {
       await open(tester, features: on, suggestions: suggestions);
 
       expect(find.text(title), findsOneWidget);
-      expect(find.byType(UserListRow), findsNWidgets(3));
+      // Home shows one suggestion at a time; the rest come as it is acted on.
+      expect(find.byType(UserListRow), findsOneWidget);
       final card = tester.getTopLeft(find.text(title)).dy;
       expect(
         card,
@@ -1061,7 +1051,19 @@ void main() {
       expect(find.text('post 2'), findsOneWidget);
     });
 
-    for (final width in [360.0, 600.0, 1200.0]) {
+    testWidgets('at 1200dp the side column carries it: no card on Home', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 900);
+      addTearDown(tester.view.reset);
+      await open(tester, features: on, suggestions: suggestions);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(title), findsNothing);
+    });
+
+    for (final width in [360.0, 600.0]) {
       testWidgets('lays out at ${width.toInt()}dp without overflow', (
         tester,
       ) async {
@@ -1079,8 +1081,8 @@ void main() {
       });
     }
 
-    // Every cell of the matrix, with the targets the ui-catalog
-    // demands (Follow, the x, Show more).
+    // Every cell of the matrix below the desktop side column, with the
+    // targets the ui-catalog demands (Follow, the x).
     forEachThemeAndWidth('matrix: the card fits and its targets are 48dp', (
       tester,
       env,
@@ -1098,30 +1100,18 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text(title), findsOneWidget);
-      expect(find.byType(UserListRow), findsNWidgets(3));
-      for (final row in find.byType(UserListRow).evaluate()) {
-        expectInsideHorizontally(
-          tester,
-          find.byWidget(row.widget),
-          env.size.width,
-        );
-      }
-      for (var i = 1; i <= 3; i++) {
-        expectMinTarget(
-          tester,
-          find.byTooltip('Dismiss @user$i'),
-          reason: 'Dismiss @user$i',
-        );
-      }
+      expect(find.byType(UserListRow), findsOneWidget);
+      expectInsideHorizontally(
+        tester,
+        find.byType(UserListRow),
+        env.size.width,
+      );
       expectMinTarget(
         tester,
-        find.widgetWithText(TextButton, 'Show more'),
-        reason: 'Show more',
+        find.byTooltip('Dismiss @user1'),
+        reason: 'Dismiss @user1',
       );
-      await tester.tap(find.text('Show more'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.byType(UserListRow), findsNWidgets(5));
-    }, textScales: kMatrixTextScalesLarge);
+      expect(find.text('Show more'), findsNothing);
+    }, widths: const [360, 600], textScales: kMatrixTextScalesLarge);
   });
 }

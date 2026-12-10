@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
@@ -83,26 +82,12 @@ const kProfileTabletFlags = <String>{
   'search',
   'trends',
   'follow_suggestions',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
-/// The flag modes the tablet shell distinguishes (tablet plan section 2.3),
-/// each with the profile surfaces' own flags on.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 final kProfileFlagModes = <String, Set<String>>{
-  'neither': {
-    for (final f in kProfileTabletFlags)
-      if (f != kFeatureUiShell && f != kFeatureUiTablet) f,
-  },
-  'ui_shell only': {
-    for (final f in kProfileTabletFlags)
-      if (f != kFeatureUiTablet) f,
-  },
-  'ui_tablet only': {
-    for (final f in kProfileTabletFlags)
-      if (f != kFeatureUiShell) f,
-  },
-  'ui_shell + ui_tablet': kProfileTabletFlags,
+  'tablet layout': kProfileTabletFlags,
 };
 
 /// The signed-in user (own profile `/profile/alice`).

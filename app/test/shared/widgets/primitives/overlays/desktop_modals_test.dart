@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/tablet_modal.dart';
@@ -628,30 +627,6 @@ void main() {
       expect(openDialogRect(tester).center.dx, closeTo(720, 0.5));
     });
 
-    for (final flags in [
-      {kFeatureUiTablet},
-      <String>{},
-    ]) {
-      for (final width in [1200.0, 1440.0]) {
-        testWidgets('${width.toInt()} dp with only $flags: the bottom sheet '
-            'and the window-centred dialog stay', (tester) async {
-          await _pump(tester, width: width, flags: flags);
-
-          await _tap(tester, _sheetMenuKey);
-          expect(find.byType(BottomSheet), findsOneWidget);
-          await tester.tap(find.text('Repost'));
-          await tester.pumpAndSettle();
-
-          await _tap(tester, _sheetDialogKey);
-          expect(find.byType(BottomSheet), findsOneWidget);
-          await tester.tap(find.text('Light'));
-          await tester.pumpAndSettle();
-
-          await _tap(tester, _alertKey);
-          expect(openDialogRect(tester).center.dx, closeTo(width / 2, 1));
-        });
-      }
-    }
   });
 
   // The post share menu is not a sheet at desktop: from 600 dp it is an
@@ -750,21 +725,6 @@ void main() {
       expect(snack.width, closeTo(AppSize.dialogMax, 0.5));
     });
 
-    for (final flags in [
-      {kFeatureUiTablet},
-      <String>{},
-    ]) {
-      testWidgets('1440 dp with only $flags: unchanged (window-wide, 15 dp '
-          'margins)', (tester) async {
-        await _pump(tester, width: 1440, flags: flags);
-
-        await _tap(tester, _snackKey);
-
-        final snack = _snackRect(tester);
-        expect(snack.left, closeTo(15, 0.5));
-        expect(snack.right, closeTo(1440 - 15, 0.5));
-      });
-    }
   });
 
   group('keyboard: Tab moves through the rail, the master pane, the column '

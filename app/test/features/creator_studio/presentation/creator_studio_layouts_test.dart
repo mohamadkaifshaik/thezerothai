@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +22,7 @@ const _sizes = <String, Size>{
   'desktop': Size(1440, 900),
 };
 
-final _flags = {...kShellFlags, kFeatureUiTablet};
+final _flags = {...kShellFlags};
 
 Future<ShellsApp> _open(
   WidgetTester tester,

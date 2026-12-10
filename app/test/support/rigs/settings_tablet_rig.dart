@@ -1,6 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -111,22 +110,17 @@ const kSettingsTabletFlags = <String>{
   'posts',
   'scheduled_posts',
   'private_accounts',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
 /// The same without the two shell flags (legacy chrome, phone layout).
 final kSettingsRowFlags = {...kSettingsTabletFlags}
-  ..remove(kFeatureUiShell)
-  ..remove(kFeatureUiTablet);
+  
+  ;
 
-/// The Settings flag modes (tablet plan section 2.3): only `ui_shell` +
-/// `ui_tablet` draws the tablet layout.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 final kSettingsFlagModes = <String, Set<String>>{
-  'neither': kSettingsRowFlags,
-  'ui_shell only': {...kSettingsRowFlags, kFeatureUiShell},
-  'ui_tablet only': {...kSettingsRowFlags, kFeatureUiTablet},
-  'ui_shell + ui_tablet': kSettingsTabletFlags,
+  'tablet layout': kSettingsTabletFlags,
 };
 
 /// The stub leaves: an app bar with the Settings up button (as the real

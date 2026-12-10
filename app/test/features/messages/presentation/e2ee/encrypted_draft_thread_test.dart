@@ -63,7 +63,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         if (flagOn) kFeatureE2eeDm,
       },
     );
