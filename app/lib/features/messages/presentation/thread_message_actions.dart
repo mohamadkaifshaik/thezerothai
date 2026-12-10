@@ -7,6 +7,8 @@ enum _MessageAction { copy, edit, unsend, hide, report }
 /// me, copy) and the disappearing-messages timer: the menus, the dialogs and
 /// the calls into [ThreadCubit] (plaintext) or the encrypted port.
 extension _ThreadMessageActions on _ThreadViewState {
+  EncryptedMessaging? get _encryptedPort => context.read<ThreadCubit>().port;
+
   /// Shows the menu at [anchor] with [actions] (in that order) and answers
   /// the chosen one, or null (dismissed, or the screen went away).
   Future<_MessageAction?> _chooseAction(
@@ -118,10 +120,9 @@ extension _ThreadMessageActions on _ThreadViewState {
         message.progress == SendProgress.delivered;
     final writable = state.conversation?.canReply ?? false;
     final port = _encryptedPort;
+    // No "Copy text" on an encrypted message: decrypted text is not put on
+    // the clipboard without a security read.
     return [
-      if (message.state == EncryptedMessageState.visible &&
-          message.text.isNotEmpty)
-        _MessageAction.copy,
       if (port != null &&
           writable &&
           delivered &&
@@ -178,56 +179,19 @@ extension _ThreadMessageActions on _ThreadViewState {
   Future<void> _copyText(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
   }
 
   /// The edit dialog: the text prefilled; the new text (trimmed, not empty,
   /// changed), or null when cancelled.
   Future<String?> _askEditedText(String current) async {
-    final controller = TextEditingController(text: current);
-    try {
-      final text = await showAppDialog<String>(
-        context: context,
-        maxWidth: AppSize.alertDialogMax,
-        builder: (dialogContext) => AppDialog(
-          title: 'Edit message',
-          body: TextField(
-            key: const ValueKey('message-edit-field'),
-            controller: controller,
-            autofocus: true,
-            minLines: 1,
-            maxLines: 6,
-            maxLength: 280,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) {
-                final next = value.text.trim();
-                final ok = next.isNotEmpty && next != current.trim();
-                return TextButton(
-                  key: const ValueKey('message-edit-save'),
-                  onPressed: ok
-                      ? () => Navigator.of(dialogContext).pop(next)
-                      : null,
-                  child: const Text('Save'),
-                );
-              },
-            ),
-          ],
-        ),
-      );
-      return mounted ? text : null;
-    } finally {
-      controller.dispose();
-    }
+    final text = await showAppDialog<String>(
+      context: context,
+      maxWidth: AppSize.alertDialogMax,
+      builder: (dialogContext) => _EditMessageDialog(current: current),
+    );
+    return mounted ? text : null;
   }
 
   Future<bool> _confirmUnsend() async {
@@ -258,9 +222,8 @@ extension _ThreadMessageActions on _ThreadViewState {
 
   void _tellFailure(AppException? error) {
     if (error == null || !mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(messagingErrorMessage(error))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(messagingErrorMessage(error))));
   }
 
   void _tellPortResult(MessageControlResult result) {
@@ -268,7 +231,8 @@ extension _ThreadMessageActions on _ThreadViewState {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(switch (result) {
-          MessageControlResult.tooLate => "This message can't be edited anymore.",
+          MessageControlResult.tooLate =>
+            "This message can't be edited anymore.",
           MessageControlResult.unavailable =>
             "Couldn't do that right now. Try again in a moment.",
           MessageControlResult.done => '',
@@ -295,14 +259,15 @@ extension _ThreadMessageActions on _ThreadViewState {
     if (chosen == null || chosen == current || !mounted) return;
     if (encrypted) {
       if (port == null) return;
-      _tellPortResult(await port.setDisappearingTimer(cubit.conversationId, chosen));
+      _tellPortResult(
+        await port.setDisappearingTimer(cubit.conversationId, chosen),
+      );
     } else {
       _tellFailure(await cubit.setMessageTimer(chosen));
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(messageTimerSummary(chosen))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(messageTimerSummary(chosen))));
   }
 }
 
@@ -351,6 +316,63 @@ class _MessageTimerSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
         ],
       ),
+    );
+  }
+}
+
+/// The edit dialog. It owns its text controller, so the controller lives as
+/// long as the dialog (also through its closing animation).
+class _EditMessageDialog extends StatefulWidget {
+  const _EditMessageDialog({required this.current});
+
+  final String current;
+
+  @override
+  State<_EditMessageDialog> createState() => _EditMessageDialogState();
+}
+
+class _EditMessageDialogState extends State<_EditMessageDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.current,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDialog(
+      title: 'Edit message',
+      body: TextField(
+        key: const ValueKey('message-edit-field'),
+        controller: _controller,
+        autofocus: true,
+        minLines: 1,
+        maxLines: 6,
+        maxLength: 280,
+        decoration: const InputDecoration(border: OutlineInputBorder()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (context, value, _) {
+            final next = value.text.trim();
+            final ok = next.isNotEmpty && next != widget.current.trim();
+            return TextButton(
+              key: const ValueKey('message-edit-save'),
+              onPressed: ok ? () => Navigator.of(context).pop(next) : null,
+              child: const Text('Save'),
+            );
+          },
+        ),
+      ],
     );
   }
 }

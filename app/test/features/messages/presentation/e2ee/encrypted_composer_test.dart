@@ -583,30 +583,33 @@ void main() {
         .controller!
         .text;
 
-    testWidgets('while send is pending the field clears optimistically, the button '
-        'is its sending look and a second tap sends nothing', (tester) async {
-      final o = await open(tester);
-      final hold = Completer<void>();
-      o.port.holdSend = hold;
-      await typeAndSend(tester, 'hello');
-      expect(fieldText(tester), isEmpty);
-      expect(
-        tester
-            .widget<IconButton>(find.byKey(MessageComposer.sendKey))
-            .onPressed,
-        isNull,
-      );
-      await tester.tap(
-        find.byKey(MessageComposer.sendKey),
-        warnIfMissed: false,
-      );
-      await tester.pump();
-      expect(o.port.sent, hasLength(1));
-      hold.complete();
-      await tester.pumpAndSettle();
-      expect(fieldText(tester), isEmpty);
-      expect(o.rig.server.sends, isEmpty);
-    });
+    testWidgets(
+      'while send is pending the field clears optimistically, the button '
+      'is its sending look and a second tap sends nothing',
+      (tester) async {
+        final o = await open(tester);
+        final hold = Completer<void>();
+        o.port.holdSend = hold;
+        await typeAndSend(tester, 'hello');
+        expect(fieldText(tester), isEmpty);
+        expect(
+          tester
+              .widget<IconButton>(find.byKey(MessageComposer.sendKey))
+              .onPressed,
+          isNull,
+        );
+        await tester.tap(
+          find.byKey(MessageComposer.sendKey),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+        expect(o.port.sent, hasLength(1));
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(fieldText(tester), isEmpty);
+        expect(o.rig.server.sends, isEmpty);
+      },
+    );
 
     testWidgets('queued clears the field and sendMessage is not called', (
       tester,

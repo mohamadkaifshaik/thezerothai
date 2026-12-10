@@ -1,3 +1,5 @@
+import '../../domain/message_controls.dart' show kMessageTimerTitle;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -15,7 +17,7 @@ const kConversationInfoLabel = 'Conversation info';
 /// What the chat info sheet asks the thread to do. The sheet pops it; the
 /// thread runs the same flow as its menu (`Block`, `Report`, `Delete`) from
 /// its own context once the sheet has closed.
-enum ThreadInfoAction { viewProfile, encryption, block, report, delete }
+enum ThreadInfoAction { viewProfile, encryption, timer, block, report, delete }
 
 /// The chat info side sheet of a conversation (tablet plan sections 4.1
 /// "Chat" and 4.2): it replaces the thread's info menu at 600-1199dp on the
@@ -37,6 +39,7 @@ class ThreadInfoSheet extends StatelessWidget {
     required this.showReport,
     required this.canReport,
     this.showEncryption = false,
+    this.showTimer = false,
   });
 
   final common.AuthorSnapshot peer;
@@ -48,6 +51,9 @@ class ThreadInfoSheet extends StatelessWidget {
   /// request); first in the list.
   final bool showEncryption;
 
+  /// The Disappearing messages row (a chat the caller can write to).
+  final bool showTimer;
+
   /// Opens the sheet from [context] and resolves to the chosen action, or
   /// null when it was closed.
   static Future<ThreadInfoAction?> show(
@@ -57,6 +63,7 @@ class ThreadInfoSheet extends StatelessWidget {
     required bool showReport,
     required bool canReport,
     bool showEncryption = false,
+    bool showTimer = false,
   }) => showAppSideSheet<ThreadInfoAction>(
     context: context,
     semanticLabel: kConversationInfoLabel,
@@ -66,6 +73,7 @@ class ThreadInfoSheet extends StatelessWidget {
       showReport: showReport,
       canReport: canReport,
       showEncryption: showEncryption,
+      showTimer: showTimer,
     ),
   );
 
@@ -90,6 +98,12 @@ class ThreadInfoSheet extends StatelessWidget {
             icon: Icons.lock_outline,
             label: kEncryptionEntryLabel,
             onTap: () => choose(ThreadInfoAction.encryption),
+          ),
+        if (showTimer)
+          ThreadInfoActionRow(
+            icon: Icons.timer_outlined,
+            label: kMessageTimerTitle,
+            onTap: () => choose(ThreadInfoAction.timer),
           ),
         if (canBlock)
           ThreadInfoActionRow(

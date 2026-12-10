@@ -46,6 +46,16 @@ bool isControlEnvelope(pb.MessageContent content) {
       t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION;
 }
 
+/// [isControlEnvelope] of serialized content; false for bytes that do not
+/// decode.
+bool isControlContent(List<int> bytes) {
+  try {
+    return isControlEnvelope(pb.MessageContent.fromBuffer(bytes));
+  } on Object {
+    return false;
+  }
+}
+
 /// Maps [pb.MessageContentType] to [StoredMessageControlKind] for `vault_messages`.
 int controlKindForEnvelope(pb.MessageContent content) =>
     switch (resolveEnvelopeType(content)) {

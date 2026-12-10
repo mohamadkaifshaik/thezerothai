@@ -78,24 +78,21 @@ void main() {
     async.flushMicrotasks();
   }
 
-  test(
-    'open does not pull; the first poll is 4 s later (adaptive burst) and is one request',
-    () {
-      fakeAsync((async) {
-        final (cubit, poller, _) = build(async);
-        cubit.load();
-        async.flushMicrotasks();
+  test('open does not pull; the first poll is 4 s later (adaptive burst) and is one request', () {
+    fakeAsync((async) {
+      final (cubit, poller, _) = build(async);
+      cubit.load();
+      async.flushMicrotasks();
 
-        expect(polls, 0);
-        expect(poller.isRunning, isTrue);
-        elapse(async, const Duration(seconds: 3));
-        expect(polls, 0);
-        elapse(async, const Duration(seconds: 1));
-        expect(polls, 1);
-        cubit.close();
-      });
-    },
-  );
+      expect(polls, 0);
+      expect(poller.isRunning, isTrue);
+      elapse(async, const Duration(seconds: 3));
+      expect(polls, 0);
+      elapse(async, const Duration(seconds: 1));
+      expect(polls, 1);
+      cubit.close();
+    });
+  });
 
   test('a poll with a new message reaches the screen state and marks read', () {
     fakeAsync((async) {

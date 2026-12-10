@@ -89,6 +89,9 @@ const Set<String> _pipelineRepositoryMembers = {
   'listMessageTombstones',
   // #1074: the shared rate-limit hold; no data.
   'rateLimitedFor',
+  // Message controls: delete for everyone tombstones the caller's own
+  // message on the server (ids only; its ciphertext goes).
+  'tombstoneOwnMessage',
 };
 
 const String _messagingRepositoryFile =
@@ -519,7 +522,12 @@ const Map<String, List<String>> _messageConstructionExempt = {
 /// Pinned by file and finding; nothing else in lib/ may write one.
 const Map<String, List<String>> _pinnedPbMutations = {
   // Marks a row encrypted: the snippet is emptied, never filled.
-  'lib/features/messages/data/messaging_repository.dart': ['..snippet ='],
+  // Message controls: the cached copy of an unsent message is the server's
+  // tombstone, its text emptied, never filled.
+  'lib/features/messages/data/messaging_repository.dart': [
+    '..snippet =',
+    '..text =',
+  ],
   // The same marker, and the cache's own rows decoded on read. Plan 6 PR 6-5:
   // `_keepCachedText` decodes the cached copy of a `text_removed` plaintext
   // row and writes the cache's own text back onto it (`.text =`), so the

@@ -6,8 +6,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
 
-/// Maximum allowed disappearing-message TTL (30 days, matching server retention).
-const int kMaxDisappearingTtlSeconds = 30 * 24 * 60 * 60;
+/// Maximum allowed disappearing-message TTL (90 days, the longest timer offered).
+const int kMaxDisappearingTtlSeconds = 90 * 24 * 60 * 60;
 
 /// Setting key prefix for out-of-order DELETE control messages whose target
 /// message has not yet been decrypted/stored.
@@ -301,6 +301,16 @@ abstract final class MlsControlProcessor {
         rejectedReason: 'author_mismatch',
       );
     }
+    // The sender offers an edit for 15 minutes; a later one (a changed
+    // client, a long delay in flight) is not applied. Five minutes of slack
+    // for clocks and queues.
+    if (createdAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
+      return const ControlApplyResult(
+        applied: false,
+        controlKind: StoredMessageControlKind.edit,
+        rejectedReason: 'edit_window',
+      );
+    }
     final rawBytes = target.content;
     if (rawBytes == null) {
       return const ControlApplyResult(
@@ -348,6 +358,10 @@ abstract final class MlsControlProcessor {
     );
   }
 }
+
+/// The oldest message an edit still applies to: the 15-minute edit window
+/// plus five minutes of slack.
+const int kMaxEditAgeMicros = 20 * 60 * 1000000;
 
 /// Applies MLS control payloads (`DELETE`, `EDIT`, `RECEIPT`, `TTL_UPDATE`)
 /// and disappearing-message expiration metadata before persisting [row] in [tx].

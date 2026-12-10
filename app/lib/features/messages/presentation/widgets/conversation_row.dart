@@ -6,7 +6,8 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
-import '../../../../shared/widgets/primitives/display/app_badge.dart' show AppUnreadDot;
+import '../../../../shared/widgets/primitives/display/app_badge.dart'
+    show AppUnreadDot;
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
@@ -46,7 +47,10 @@ String conversationSnippet(
   final last = conversation.lastMessage;
   final text = switch (last.state) {
     MessageState.MESSAGE_STATE_DELETED_ACCOUNT => kConversationDeletedSnippet,
-    MessageState.MESSAGE_STATE_REMOVED => kConversationRemovedSnippet,
+    // An unsent message's preview carries the server's own line ("Message
+    // deleted"); a moderation removal has none.
+    MessageState.MESSAGE_STATE_REMOVED =>
+      last.snippet.isNotEmpty ? last.snippet : kConversationRemovedSnippet,
     // The snippet of a share is the sender's own text: a caption, or the post
     // link when there is none. The link is replaced; the post's text is never
     // in the preview (it must not outlive a delete or a protect).

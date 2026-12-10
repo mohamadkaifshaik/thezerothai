@@ -13,6 +13,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/e2ee_types.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/encrypted_sender.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/receiver/message_receiver.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -2349,6 +2350,138 @@ void main() {
       ];
       rig.unexpected.clear();
       expect(reports, ['send.outbox.unreadable']);
+    });
+  });
+
+  group('message controls', () {
+    Future<StoredMessage> sentText(String localId, String text) async {
+      await send(localId, text);
+      return (await stored()).firstWhere((m) => textOf(m.content!) == text);
+    }
+
+    test('an edit goes out as a control message and edits the own message '
+        'on this device, with no bubble of its own', () async {
+      await setUpJoined();
+      final original = await sentText('l1', 'first');
+
+      await rig.sender.enqueue(
+        localId: 'ctl-1',
+        conversationId: _c1,
+        text: '',
+        control: MlsEnvelopeBuilder.edit(
+          targetMessageId: original.messageId,
+          newText: 'second',
+          reportKey: const [],
+        ),
+      );
+      await rig.sender.settled(_c1);
+
+      expect(await outbox(), isEmpty);
+      final sends = rig.server.sends;
+      expect(sends.first.controlMessage, isFalse);
+      expect(sends.last.controlMessage, isTrue);
+      final edited = (await rig.device.vault.message(_c1, original.messageId))!;
+      expect(textOf(edited.content!), 'second');
+      expect(edited.editedAtMicros, isNotNull);
+      // The control row is stored as a control: the thread's read leaves it
+      // out, so only the edited message is listed.
+      expect((await stored()).map((m) => m.messageId), [original.messageId]);
+    });
+
+    test('a delete for everyone wipes the own message here', () async {
+      await setUpJoined();
+      final original = await sentText('l1', 'oops');
+
+      await rig.sender.enqueue(
+        localId: 'ctl-1',
+        conversationId: _c1,
+        text: '',
+        control: MlsEnvelopeBuilder.deleteForEveryone(
+          targetMessageId: original.messageId,
+          reportKey: const [],
+        ),
+      );
+      await rig.sender.settled(_c1);
+
+      final gone = (await rig.device.vault.message(_c1, original.messageId))!;
+      expect(gone.state, StoredMessageState.removed);
+      expect(gone.content, isNull);
+    });
+
+    test('a timer control sets the timer; later texts carry it and the '
+        'server hint, and expire on this device', () async {
+      await setUpJoined();
+      await rig.sender.enqueue(
+        localId: 'ctl-1',
+        conversationId: _c1,
+        text: '',
+        control: MlsEnvelopeBuilder.ttlUpdate(
+          ttlSeconds: 86400,
+          reportKey: const [],
+        ),
+      );
+      await rig.sender.settled(_c1);
+      expect((await sync()).disappearingTtlSeconds, 86400);
+
+      final m = await sentText('l2', 'brief');
+      expect(rig.server.sends.last.ttlSeconds, 86400);
+      expect(rig.server.sends.last.controlMessage, isFalse);
+      expect(
+        pb.MessageContent.fromBuffer(m.content!).ttlSeconds.toInt(),
+        86400,
+      );
+      expect(
+        m.expiresAtMicros,
+        m.createdAtMicros + 86400 * Duration.microsecondsPerSecond,
+      );
+    });
+
+    test('a refused control is dropped and does not hold the next '
+        'message', () async {
+      await setUpJoined();
+      final original = await sentText('l1', 'first');
+      rig.server.sendScript.add((
+        error: const ValidationException('x'),
+        stored: false,
+      ));
+
+      await rig.sender.enqueue(
+        localId: 'ctl-1',
+        conversationId: _c1,
+        text: '',
+        control: MlsEnvelopeBuilder.edit(
+          targetMessageId: original.messageId,
+          newText: 'second',
+          reportKey: const [],
+        ),
+      );
+      await rig.sender.settled(_c1);
+      await send('l2', 'after');
+
+      expect(await outbox(), isEmpty);
+      expect(
+        textOf(
+          (await rig.device.vault.message(_c1, original.messageId))!.content!,
+        ),
+        'first',
+      );
+      expect(
+        (await stored()).where((m) => textOf(m.content!) == 'after'),
+        hasLength(1),
+      );
+    });
+
+    test('enqueue refuses a payload that is not a control', () async {
+      await setUpJoined();
+      expect(
+        () => rig.sender.enqueue(
+          localId: 'x',
+          conversationId: _c1,
+          text: '',
+          control: MlsEnvelopeBuilder.text(text: 'hi', reportKey: const []),
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }

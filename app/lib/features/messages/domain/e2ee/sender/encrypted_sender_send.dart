@@ -158,6 +158,7 @@ extension _Send on EncryptedSender {
     String localId,
     AppException error,
   ) async {
+    var dropped = false;
     try {
       await _session.runWrite((v) async {
         op.check(v);
@@ -168,6 +169,14 @@ extension _Send on EncryptedSender {
         }
         final row = await _rowOf(v, id, key);
         if (row == null || row.stage != OutboxStage.encrypted) return;
+        // A refused control row (an edit, a delete, a timer) is dropped:
+        // it shows no bubble to retry or discard, and a failed head row
+        // would hold every later message of the conversation.
+        if (_hintsOf(row.content).control) {
+          dropped = true;
+          await v.transaction((tx) => tx.deleteOutbox(key));
+          return;
+        }
         await v.transaction(
           (tx) => tx.putOutbox(
             _copy(
@@ -185,6 +194,10 @@ extension _Send on EncryptedSender {
       return _stop(id, SendBlock.unavailable);
     }
     _onChanged(id);
+    if (dropped) {
+      _forget(localId);
+      return _Next.again;
+    }
     return _stop(id);
   }
 
@@ -272,10 +285,7 @@ extension _Send on EncryptedSender {
   try {
     final c = pb.MessageContent.fromBuffer(content);
     final control = isControlEnvelope(c);
-    return (
-      control: control,
-      ttlSeconds: control ? 0 : c.ttlSeconds.toInt(),
-    );
+    return (control: control, ttlSeconds: control ? 0 : c.ttlSeconds.toInt());
   } on Object {
     return (control: false, ttlSeconds: 0);
   }

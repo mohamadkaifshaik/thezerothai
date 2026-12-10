@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 
 /// Callback that enqueues an encrypted MLS `RECEIPT` control message.
-typedef ReceiptSender =
-    Future<void> Function(
-      String conversationId,
-      pb.MessageReceiptKind kind,
-      List<String> messageIds,
-      int watermarkUnixMs,
-    );
+typedef ReceiptSender = Future<void> Function(
+  String conversationId,
+  pb.MessageReceiptKind kind,
+  List<String> messageIds,
+  int watermarkUnixMs,
+);
 
 /// Privacy predicate returning whether outgoing READ receipts are enabled for
 /// [conversationId] (combining per-conversation override and global setting).
@@ -89,7 +88,10 @@ class ReceiptCoordinator {
       batch.watermarkUnixMs = watermarkUnixMs;
     }
     batch.timer?.cancel();
-    batch.timer = Timer(_debounce, () => unawaited(_flush(map, conversationId, kind)));
+    batch.timer = Timer(
+      _debounce,
+      () => unawaited(_flush(map, conversationId, kind)),
+    );
   }
 
   Future<void> _flush(
@@ -119,7 +121,11 @@ class ReceiptCoordinator {
     final deliveredIds = _delivered.keys.toList(growable: false);
     final readIds = _read.keys.toList(growable: false);
     for (final id in deliveredIds) {
-      await _flush(_delivered, id, pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED);
+      await _flush(
+        _delivered,
+        id,
+        pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED,
+      );
     }
     for (final id in readIds) {
       await _flush(_read, id, pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_READ);

@@ -479,6 +479,16 @@ List<String> _loggingViolations(String source) {
   ];
 }
 
+/// Deliberate copies of the user's own choosing, pinned by file and finding.
+const Map<String, Set<String>> _pinnedCopies = {
+  // Message controls: "Copy text" in the long-press menu of a PLAINTEXT
+  // message (text the server already holds). An encrypted message offers no
+  // copy until a security read says it may (the menu leaves it out).
+  'lib/features/messages/presentation/thread_message_actions.dart': {
+    'extra sink ... text in ClipboardData(text: text)',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Fixed errors after a port call.
 
@@ -585,7 +595,14 @@ List<String> _reporterViolations(String source) => [
 const Map<String, Map<String, int>> _pinnedRawReports = {
   // pollThread / markRead / delete / accept ... (plaintext repository), all
   // behind `error is UnknownApiException`.
-  'lib/features/messages/presentation/bloc/thread_cubit.dart': {'error': 6},
+  // Message controls add editMessage / unsendMessage / setMessageTimer
+  // (UnknownApiException guard, no message text: the edited text is the
+  // request, never the report) and `_reloadCached(step)`, whose three callers
+  // pass literal step names.
+  'lib/features/messages/presentation/bloc/thread_cubit.dart': {
+    'error': 9,
+    'StateError(step)': 1,
+  },
   // The plaintext send, behind `error is UnknownApiException`.
   'lib/features/messages/presentation/bloc/message_composer_cubit.dart': {
     'error': 1,
@@ -1235,7 +1252,8 @@ void main() {
         'conversation id or message id (by name segment)', () {
       final bad = <String>[
         for (final e in _wide().entries)
-          for (final v in _loggingViolations(e.value)) '${e.key}: $v',
+          for (final v in _loggingViolations(e.value))
+            if (!(_pinnedCopies[e.key]?.contains(v) ?? false)) '${e.key}: $v',
       ];
       expect(
         bad,

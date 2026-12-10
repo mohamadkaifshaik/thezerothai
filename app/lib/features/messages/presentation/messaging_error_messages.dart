@@ -16,6 +16,8 @@ String messagingErrorMessage(AppException error) {
     LimitReachedException(quota: kMessagingLimitDmNewDaily) =>
       "You've started as many new conversations as allowed today. It resets "
           'tomorrow.',
+    LimitReachedException(quota: kMessagingLimitEditWindow) =>
+      "This message can't be edited anymore.",
     LimitReachedException() => "You've reached the limit for messaging.",
     final RateLimitedException e => rateLimitedMessage(e),
     QuotaExceededException() =>

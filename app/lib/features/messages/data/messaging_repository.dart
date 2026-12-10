@@ -1440,11 +1440,7 @@ class MessagingRepository {
   Future<void> hideMessageForMe({
     required String conversationId,
     required String messageId,
-  }) => _store.hideMessage(
-    conversationId,
-    messageId,
-    session: _store.session,
-  );
+  }) => _store.hideMessage(conversationId, messageId, session: _store.session);
 
   /// Sets the disappearing-messages timer of a plaintext conversation
   /// (`SetMessageTimer`: 0, 86400, 604800 or 7776000 seconds) and caches it on

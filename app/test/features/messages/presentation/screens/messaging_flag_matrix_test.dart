@@ -130,10 +130,9 @@ void main() {
         reports ? findsOneWidget : findsNothing,
         reason: 'the bubble menu needs reports',
       );
-      if (reports) {
-        await tester.tapAt(const Offset(2, 2));
-        await tester.pumpAndSettle();
-      }
+      // The message menu (message controls) opens with or without reports.
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Conversation info'));
       await tester.pumpAndSettle();
       expect(
@@ -358,10 +357,9 @@ void main() {
           find.text(kReportMessageLabel),
           reports ? findsOneWidget : findsNothing,
         );
-        if (reports) {
-          await tester.tapAt(const Offset(2, 2));
-          await tester.pumpAndSettle();
-        }
+        // The message menu opens with or without reports.
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip("Conversation info"));
         await tester.pumpAndSettle();
         expect(find.text("Block @sam"), findsOneWidget);

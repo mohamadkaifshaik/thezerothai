@@ -7,7 +7,15 @@ void main() {
   test('ReceiptCoordinator batches bursts and respects read-receipts privacy toggle', () {
     fakeAsync((async) {
       var readEnabled = true;
-      final sent = <({String convId, pb.MessageReceiptKind kind, List<String> ids, int wm})>[];
+      final sent =
+          <
+            ({
+              String convId,
+              pb.MessageReceiptKind kind,
+              List<String> ids,
+              int wm,
+            })
+          >[];
 
       final coord = ReceiptCoordinator(
         sendReceipt: (convId, kind, ids, wm) async {
@@ -26,7 +34,10 @@ void main() {
       async.flushMicrotasks();
 
       expect(sent, hasLength(1));
-      expect(sent.single.kind, pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED);
+      expect(
+        sent.single.kind,
+        pb.MessageReceiptKind.MESSAGE_RECEIPT_KIND_DELIVERED,
+      );
       expect(sent.single.ids, containsAll(['m1', 'm2', 'm3']));
       expect(sent.single.wm, 2000);
 

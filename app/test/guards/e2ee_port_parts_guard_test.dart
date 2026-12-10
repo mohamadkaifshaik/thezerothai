@@ -9,7 +9,7 @@ import 'vault_scan.dart' show stripSource;
 /// reports in the pipeline's name. Both are public only because the port
 /// (`EncryptedMessagingImpl`) lives in its own library. `@internal` would
 /// not help (one package), so this guard checks that under lib/ only the
-/// pipeline (the declarations) and the port's three files use them, and
+/// pipeline (the declarations) and the port's four files use them, and
 /// that the declarations still exist (a guard that matches nothing proves
 /// nothing).
 ///
@@ -24,6 +24,8 @@ const allowed = {
   '${_dir}pipeline/encrypted_messaging_impl.dart',
   '${_dir}pipeline/encrypted_messaging_reads.dart',
   '${_dir}pipeline/encrypted_messaging_threads.dart',
+  // Message controls (edit, delete for everyone / for me, the timer).
+  '${_dir}pipeline/encrypted_messaging_controls.dart',
 };
 
 /// Every use of `.parts` or `reportPortError` in [source] (comments and

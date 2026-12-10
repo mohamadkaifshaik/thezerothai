@@ -291,6 +291,10 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// Encrypted messaging is present for this thread (a port was given).
   bool get hasPort => _port != null;
 
+  /// The encrypted port this thread reads (message controls of an encrypted
+  /// conversation go through it); null when there is none.
+  EncryptedMessaging? get port => _port;
+
   /// The screen opened with no visible port (access `hidden`, for example at
   /// cold start before the sign-in step) and the access now allows one: take
   /// it and re-evaluate, so an encrypted conversation is drawn without

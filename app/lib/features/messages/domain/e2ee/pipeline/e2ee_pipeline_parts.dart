@@ -40,7 +40,14 @@ class _Parts {
     final CryptoEngine Function() engine = _p._engine;
     final now = _p._now;
     final report = _p._onUnexpectedError;
-    final onChanged = _p._onPartChanged;
+    // Message controls: every change may have stored a disappearing
+    // message, so the expiry sweeper looks again (it arms one timer for the
+    // soonest expiry and wipes what is due).
+    void onChanged(String id) {
+      _p._onPartChanged(id);
+      _sweepSoon();
+    }
+
     final keys = _p._keys;
     final messaging = _p._messaging;
     final deviceKeys = _p._deviceKeys;
@@ -233,6 +240,32 @@ class _Parts {
       schedule: _p._scheduleCancellable,
       onUnexpectedError: report,
     );
+    _expiry = ExpirationSweeper.fromSession(
+      session: session,
+      locks: locks,
+      now: now,
+      onChanged: _p._onPartChanged,
+    );
+    _sweepSoon();
+  }
+
+  /// Runs the expiry sweeper in the root zone, unawaited (it takes the
+  /// conversation lock itself, so never inside a caller's lock). A vault
+  /// that changed meanwhile is not an error; anything else is reported by
+  /// step name.
+  void _sweepSoon() {
+    final expiry = _expiry;
+    if (_disposed || expiry == null) return;
+    Zone.root.run(() {
+      unawaited(
+        expiry.sweepNow().then<void>((_) {}).catchError((
+          Object e,
+          StackTrace s,
+        ) {
+          if (e is! StateError) _p._report('pipeline.expiry', s);
+        }),
+      );
+    });
   }
 
   final E2eePipeline _p;
@@ -256,6 +289,7 @@ class _Parts {
   late final GroupStarter starter;
   late final DeviceReset reset;
   late final SyncCoordinator sync;
+  ExpirationSweeper? _expiry;
 
   bool _disposed = false;
 
@@ -450,6 +484,7 @@ class _Parts {
     if (_disposed) return;
     _disposed = true;
     sync.stop();
+    _expiry?.dispose();
     starter.reset();
     commits.reset();
     upkeep.reset();
