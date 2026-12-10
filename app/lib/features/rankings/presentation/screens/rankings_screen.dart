@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../../core/widgets/shell/context_pane_slots.dart';
+import '../../../../core/widgets/states/app_state_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
@@ -391,6 +392,17 @@ class _RankingsScreenState extends State<RankingsScreen> {
         physics: AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.all(AppSpacing.md),
         child: UserListSkeleton(rows: 6),
+      );
+    }
+    if (state.status == RankingsStatus.failed &&
+        entries.isEmpty &&
+        state.featureOff) {
+      return const SingleChildScrollView(
+        physics: AlwaysScrollableScrollPhysics(),
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: AppStateView.featureOff(),
+        ),
       );
     }
     if (state.status == RankingsStatus.failed && entries.isEmpty) {

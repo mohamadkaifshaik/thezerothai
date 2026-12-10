@@ -840,9 +840,8 @@ class _ComposerViewState extends State<_ComposerView> {
             ? kPollQuestionHint
             : isQuote
             ? 'Add a comment'
-            : mobilePost
-            ? 'What’s your plan?'
-            : "Start a thought…",
+            // One prompt on every layout (desktop said "Start a thought…").
+            : 'What’s your plan?',
         hintStyle: textStyle?.copyWith(
           color: mobilePost && light
               ? AppPostDetail.mutedLight

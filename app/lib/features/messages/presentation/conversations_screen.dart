@@ -18,6 +18,7 @@ import '../../../core/vault/vault_status.dart' show VaultStatus;
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -638,11 +639,27 @@ class _ConversationsViewState extends State<ConversationsList>
           state.refreshing) {
         child = const UserListSkeleton(semanticsLabel: 'Loading conversations');
       } else if (_isInbox) {
-        child = const AppEmptyView(
+        final newMessage = widget.canCompose ? widget.onNewMessage : null;
+        child = AppEmptyView(
           icon: Icons.mail_outline,
           title: 'Welcome to your inbox',
           subtitle: 'Start a conversation',
-          action: MessagesEncryptionNote(textAlign: TextAlign.center),
+          // "Start a conversation" was text only: the way to do it sits
+          // under it (the phone also has the floating button).
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (newMessage != null) ...[
+                AppPillButton(
+                  label: kNewMessageLabel,
+                  compact: true,
+                  onPressed: newMessage,
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              const MessagesEncryptionNote(textAlign: TextAlign.center),
+            ],
+          ),
         );
       } else {
         child = const AppEmptyView(
