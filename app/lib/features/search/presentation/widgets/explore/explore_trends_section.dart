@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/feature_flags/feature_flags.dart';
-import '../../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../../core/router/app_router.dart';
 import '../../../../../core/theme/app_theme.dart';
 import '../../../data/search_repository.dart' show Trend;
@@ -28,7 +27,7 @@ const kExploreForYouTrendRows = 4;
 /// For you's Trending preview: the top [kExploreForYouTrendRows] hashtags
 /// under a "Trending" heading whose "See all" pushes the whole list
 /// ([AppRouter.exploreTrendingPath]) when that page is open to the caller
-/// (`search`, `ui_shell` and `trends`, the route's own gate). Mount with
+/// (`search` and `trends`, the route's own gate). Mount with
 /// `trends` enabled and a [TrendsCubit] in scope.
 class ExploreTrendsSection extends StatelessWidget {
   const ExploreTrendsSection({super.key});
@@ -37,7 +36,6 @@ class ExploreTrendsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final trendingPageOpen =
         isFeatureEnabled(context, kFeatureSearch) &&
-        isFeatureEnabled(context, kFeatureUiShell) &&
         isFeatureEnabled(context, kFeatureTrends);
     return TrendsLoader(
       child: BlocBuilder<TrendsCubit, TrendsState>(

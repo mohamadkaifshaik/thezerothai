@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/share/native_share.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -607,16 +606,6 @@ void main() {
       expect(find.byType(ProfileMediaStrip), findsNothing);
     });
 
-    testWidgets('ui_shell off: no side-column Media grid', (tester) async {
-      final rig = ProfileTabletRig();
-      await rig.pump(
-        tester,
-        width: _desktop,
-        flags: {..._fullFlags}..remove(kFeatureUiShell),
-      );
-
-      expect(find.byType(ProfileMediaStrip), findsNothing);
-    });
   });
 
   group('the hero starts at the top of the screen', () {

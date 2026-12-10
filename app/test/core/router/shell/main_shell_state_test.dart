@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
@@ -56,8 +55,8 @@ void main() {
 
   const modes = <String, Set<String>>{
     'ui_shell off': {'posts'},
-    'ui_shell on, ui_tablet off': {'posts', kFeatureUiShell},
-    'ui_shell + ui_tablet': {'posts', kFeatureUiShell, kFeatureUiTablet},
+    'ui_shell on, ui_tablet off': {'posts'},
+    'ui_shell + ui_tablet': {'posts'},
   };
 
   // Each pair straddles one boundary: phone / tablet, band A / band B,
@@ -69,7 +68,7 @@ void main() {
   ];
 
   for (final MapEntry(key: mode, value: flags) in modes.entries) {
-    final tablet = flags.contains(kFeatureUiShell);
+    final tablet = true;
     for (final (below, above) in crossings) {
       testWidgets('$mode: a shell page keeps its scroll offset, field text '
           'and cubit across ${below.toInt()} <-> ${above.toInt()} dp', (

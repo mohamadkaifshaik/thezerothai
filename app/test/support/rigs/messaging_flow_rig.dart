@@ -266,7 +266,7 @@ class FakeMessagingServer {
 class MessagingFlowRig {
   MessagingFlowRig({
     required this.server,
-    Set<String> flags = const {'messaging', 'graph', 'reports', 'ui_shell'},
+    Set<String> flags = const {'messaging', 'graph', 'reports'},
     this.signedIn = true,
   }) : flags = Set.of(flags) {
     database = AppDatabase.forTesting(NativeDatabase.memory());

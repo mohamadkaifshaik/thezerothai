@@ -149,7 +149,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'me', handle: 'me'),
-        enabledFeatures: const {'posts', 'lists', 'ui_shell', 'notifications'},
+        enabledFeatures: const {'posts', 'lists', 'notifications'},
       ),
     );
     tabs.adoptFromMe([
@@ -599,7 +599,7 @@ void main() {
     testWidgets('a pinned community tab loads the community feed, not a List', (
       tester,
     ) async {
-      withFeatures(const {'posts', 'lists', 'communities', 'ui_shell'});
+      withFeatures(const {'posts', 'lists', 'communities'});
       final community = FeedKey.community('C1');
       // Community tabs are shown only while the communities gate is wired and on.
       tabs = HomeTabsRepository(
@@ -685,7 +685,7 @@ void main() {
     testWidgets('lists off: only Following, nothing Lists is touched', (
       tester,
     ) async {
-      withFeatures(const {'posts', 'ui_shell'});
+      withFeatures(const {'posts'});
       await openHome(tester);
 
       expect(find.text('Following'), findsOneWidget);
@@ -701,18 +701,6 @@ void main() {
           pageToken: any(named: 'pageToken'),
         ),
       );
-    });
-
-    testWidgets('ui_shell off: the legacy header keeps one tab', (
-      tester,
-    ) async {
-      withFeatures(const {'posts', 'lists'});
-      await openHome(tester);
-
-      expect(find.text('Following'), findsOneWidget);
-      expect(find.text('Friends', skipOffstage: false), findsNothing);
-      expect(transport.calledProcedures, isEmpty);
-      verifyNever(() => timeline.cached(friends));
     });
 
     testWidgets('lists off without the Lists repositories provided', (

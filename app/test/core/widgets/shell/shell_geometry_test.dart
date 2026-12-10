@@ -105,15 +105,15 @@ void main() {
       expect(rtl.content, const Rect.fromLTWH(44, 0, 932 - 110 - 44, 430));
     });
 
-    test('phones, desktop and the legacy layout are not modelled: the whole '
+    test('phones, desktop and the window layout are not modelled: the whole '
         'window, no rail', () {
       for (final (width, layout) in [
         (599.0, ShellLayout.tablet),
         (1200.0, ShellLayout.tablet),
         (1440.0, ShellLayout.tablet),
-        (600.0, ShellLayout.legacy),
-        (834.0, ShellLayout.legacy),
-        (1199.0, ShellLayout.legacy),
+        (600.0, ShellLayout.window),
+        (834.0, ShellLayout.window),
+        (1199.0, ShellLayout.window),
       ]) {
         final g = ShellGeometry.contentRectFor(
           Size(width, 800),
@@ -168,7 +168,7 @@ void main() {
   });
 
   testWidgets('readableInset: a 680 dp column on the tablet layout, the '
-      '600 dp one everywhere else', (tester) async {
+      '600 dp one in a window geometry', (tester) async {
     final insets = <String, double>{};
     Widget probe(String name, double width) => Builder(
       builder: (context) {
@@ -186,7 +186,8 @@ void main() {
       Column(
         textDirection: TextDirection.ltr,
         children: [
-          // No geometry: phones, desktop, full-screen routes.
+          // No geometry: a full-screen route, here in an 800 dp window
+          // (the tablet layout).
           probe('none 754', 754),
           probe('none 520', 520),
           ShellGeometry(
@@ -202,19 +203,19 @@ void main() {
             child: probe('tablet 1114', 1114),
           ),
           ShellGeometry(
-            data: geometry(834, ShellLayout.legacy),
-            child: probe('legacy 754', 754),
+            data: geometry(834, ShellLayout.window),
+            child: probe('window 754', 754),
           ),
         ],
       ),
     );
     expect(insets, {
-      'none 754': 77,
+      'none 754': 37,
       'none 520': 0,
       'tablet 754': 37,
       'tablet 520': 0,
       'tablet 1114': 217,
-      'legacy 754': 77,
+      'window 754': 77,
     });
   });
 }

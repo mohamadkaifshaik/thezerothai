@@ -59,7 +59,6 @@ void main() {
         'messaging',
         'graph',
         'reports',
-        'ui_shell',
         if (e2eeDm) kFeatureE2eeDm,
         if (required) kFeatureE2eeRequired,
       },

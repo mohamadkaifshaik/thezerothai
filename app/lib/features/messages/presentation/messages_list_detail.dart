@@ -142,16 +142,21 @@ class _ConversationsSessionScopeState extends State<ConversationsSessionScope> {
 ///   the Requests back go to the shell folder (`go`): a shell page is never
 ///   pushed over the root thread route. The scroll offset survives the
 ///   remount on every switch ([ConversationsSession.bucketFor]).
+/// - Group rows and New group follow the same rules: pushed from the shell,
+///   replacing the open page in the split page; the open group
+///   ([selectedGroupId]) is highlighted and does nothing.
 class ConversationsListPane extends StatelessWidget {
   const ConversationsListPane({
     super.key,
     required this.folder,
     this.selectedId,
+    this.selectedGroupId,
     this.split = false,
   });
 
   final Folder folder;
   final String? selectedId;
+  final String? selectedGroupId;
   final bool split;
 
   bool get _requests => folder == Folder.FOLDER_REQUESTS;
@@ -169,6 +174,16 @@ class ConversationsListPane extends StatelessWidget {
     );
   }
 
+  /// A group page ([location]): pushed from the shell, in place of the open
+  /// page in the split page.
+  void _openGroupPage(BuildContext context, String location) {
+    if (!split) {
+      unawaited(context.push<void>(location));
+      return;
+    }
+    unawaited(GoRouter.of(context).pushReplacement<void>(location));
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.read<ConversationsSession>();
@@ -184,6 +199,13 @@ class ConversationsListPane extends StatelessWidget {
             selectedId: selectedId,
             canCompose: full,
             onOpenConversation: (id) => _open(context, id),
+            selectedGroupId: selectedGroupId,
+            onOpenGroup: (id) {
+              if (id != selectedGroupId) {
+                _openGroupPage(context, AppRouter.groupPath(id));
+              }
+            },
+            onNewGroup: () => _openGroupPage(context, AppRouter.groupNewPath),
             onNewMessage: full
                 ? () => unawaited(context.push<void>(AppRouter.messageNewPath))
                 : null,

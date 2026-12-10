@@ -21,6 +21,9 @@ import '../../../support/rigs/theme_harness.dart';
 /// that must never receive an event. The structural tests keep it true as the
 /// files change.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   setUpAll(() {
     registerFallbackValue(const OnboardingUserSignedOut());
     registerFallbackValue(const AuthSubscriptionRequested());

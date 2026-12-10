@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/primitives/layout/app_side_column.dart';
+import '../../router/page_location.dart';
 import '../../theme/app_theme.dart';
 import 'context_pane_slots.dart';
 
@@ -61,15 +61,8 @@ class ShellSideColumnLease {
     _active = false;
   }
 
-  /// The location of the page's route; null when it is not a go_router page
-  /// (a dialog's own navigator).
-  static String? _locationOf(BuildContext context) {
-    try {
-      return GoRouterState.of(context).matchedLocation;
-    } on GoError {
-      return null;
-    }
-  }
+  /// The location of the page's route ([pageLocationOf]).
+  static String? _locationOf(BuildContext context) => pageLocationOf(context);
 }
 
 /// The shell's side column: the boxes the page at [location] lent

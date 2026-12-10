@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
@@ -403,21 +402,6 @@ void main() {
 
       expect(inSide(card), findsOneWidget);
       expect(listCalls, 1);
-    });
-
-    testWidgets('ui_tablet off at 1024: no pane; the inline row as today', (
-      tester,
-    ) async {
-      await open(
-        tester,
-        width: 1024,
-        flags: {...kContextPaneFlags, 'private_accounts'}
-          ..remove(kFeatureUiTablet),
-      );
-
-      expect(inScreen(inlineRow), findsOneWidget);
-      expect(card, findsNothing);
-      expect(listCalls, 0);
     });
 
     testWidgets('desktop, nothing pending: no card in the side column', (

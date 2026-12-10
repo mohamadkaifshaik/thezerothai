@@ -3,7 +3,7 @@
 Living plan for taking Dzeroth to production grade on phone, tablet and desktop/web. Each task is ticked off here, with
 its pull request, as it lands.
 
-- **Status:** Phase 1 (audit) done 2026-12-10. Phases 2 to 6 wait for the owner to approve this plan.
+- **Status:** Phase 1 (audit) done 2026-12-10. The owner approved the plan on 2026-12-10, with one shell (Q1) and placeholders hidden (Q2). Work is now under way in P0 to P2 order.
 - **Audited at:** `main` @ `8844f67`.
 - **Method:** I read the code. I also ran the real app (Flutter web profile build + Go API + Firebase emulators, every
   feature flag on, two seeded accounts) and took screenshots of 18 screens at 390, 820, 1024 and 1440 px. Then I
@@ -91,25 +91,55 @@ Each item is one focused PR. Each PR runs `flutter analyze`, the affected `flutt
 the backend is touched, `make test-int`. Each item is checked in the running web app at 390, 820, 1024 and 1440 px.
 
 ### P0: blockers
-- [ ] **P0-1** Fix the band-B Plans freeze (B1), with a widget test that pumps the shell at 1024 px and navigates
-  Plans → Explore.
+- [x] **P0-1** Fix the band-B Plans freeze (B1). **Root cause:** `GoRouterState.of` (go_router 18.1.5, still in
+  18.2.0) loops forever when it is called from a page that go_router has already removed. It walks up to the
+  enclosing navigator, and `Navigator.maybeOf(navigator.context)` returns that same navigator again. At 840-1199 px,
+  leaving `/plans` turns off the list pane, so the outgoing Plans page rebuilds into the full list during its exit
+  transition and mounts a new `ShellFab`, which asked `GoRouterState.of` for its location. **Fix:** a new
+  `pageLocationOf` (`core/router/page_location.dart`) returns null for an inactive route. `ShellFab` and
+  `ShellSideColumn` now use it. Regression tests are in `app_router_plans_test.dart` (they hung before the fix). I
+  checked the fix in the browser at 1024 px (Plans → Rankings and Plans → Explore).
 
 ### P1: structure and parity
-- [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
-- [ ] **P1-2** Hygiene sweep: D4, D5, D6.
-- [ ] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
-  `MessageComposer` (B3).
-- [ ] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
+- [x] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
+  Done: the client no longer reads `ui_shell` or `ui_tablet`. Width alone picks the phone, tablet or desktop layout.
+  Removed: the legacy branches in `MainShell`, `ResponsiveScaffold`, `AppTopBar`, the router and the home screens,
+  the docked `AppBottomBar` and the legacy rail style, `ui_shell_feature_flag.dart`, and the unused phone-menu path of
+  `showAppSheet` (`menuFromWidth`). `ShellLayout.legacy` is now `ShellLayout.window`. Tests that only covered the old
+  navigation were deleted; the flag-mode matrices in the tablet rigs now run the one layout. D3 (comments that cite
+  the missing "tablet plan") is not done yet and moves to P2-1.
+  **Owner follow-up:** remove `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` from `backend/internal/config`, the dev and
+  prod Terraform and `flag-ceiling.json` once this app version is the minimum supported one (older apps still read
+  `ui_shell`).
+- [x] **P1-2** Hygiene sweep: D4, D5, D6. Done: the two unused Gemini SVGs and the `json_serializable` dev dependency
+  are gone; `bootstrap.dart` and `interceptors.dart` log through `package:logging` (printed in debug builds only).
+- [x] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
+  `MessageComposer` (B3). The group pages (new, thread, info) are now pages of the Messages split, as a one-to-one
+  thread is: full screen on phones, rail + inbox list + group from 840 dp (the open group's row selected, other rows
+  replace it), inside the desktop shell from 1200 dp. The field, Send button, counter, problem hint and Enter rules
+  moved into one `MessageInputBar` that both composers use; group text is checked with the same `analyzePostDraft`
+  as the server's post grammar. Group message actions use `showAppSheet` (a dialog on wide screens).
+- [x] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
+  From 840 dp at every width the conversation list is a pane beside the thread (or the "Select a conversation"
+  placeholder). The peer's side column stays beside them on windows that fit all four columns
+  (`ShellGeometry.desktopFourColumnsMin`, 1,580 dp); narrower desktops open the same peer card and actions from the
+  info button as a side sheet, as tablets do (`threadInfoAsSheetAt`). The old desktop "Select a conversation" side
+  card (`MessagesSideCard`) is deleted.
 - [ ] **P1-5** Rail on Drafts/Scheduled and the article editor. Deep-linked `/compose` opens the dialog over Home on
   wide screens (W2).
 - [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
   widgets into shared responsive widgets where they differ only in layout (W3).
-- [ ] **P1-7** Placeholders (B4), per Q2.
+- [x] **P1-7** Placeholders (B4), per Q2. `kVisibleShells` now ships `{creatorStudio, premium}`: Calls and Advertise
+  have no drawer, rail or settings entry and their paths are unknown routes, while their pages stay in the code for
+  when those features exist (tests turn them on with `useAllShells`). Creator Studio keeps the real numbers and
+  drops the "coming soon" Insights and Programs rows. Hashtags open search where search is on and are plain text
+  where it is off (no "Hashtags are coming soon" snackbar, no dead link).
 - [ ] **P1-8** Side column: drop the duplicate account card and give each page useful context (trends, who to follow,
   plan or profile details), with an honest empty state (W4).
 
 ### P2: polish and hardening
-- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7).
+- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7),
+  and reword the "tablet plan section N" comments (D3).
 - [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
 - [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
@@ -123,7 +153,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 - **Q1. Retire the legacy shell?** **Decided 2026-12-10 by KK: yes, one shell.** The new shell becomes the only layout at every width, and
   `FEATURE_UI_SHELL`/`FEATURE_UI_TABLET` are removed after the app ships. Cost: anyone still on `ui_shell=off` sees
   the new navigation on their next app update.
-- **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** Recommended: hide the entries until
+- **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** **Decided 2026-12-10 by KK: hide them.** Recommended: hide the entries until
   the features exist (keep the code behind `shells`), and make hashtags open a search for the tag instead of a
   snackbar.
 
@@ -131,4 +161,10 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 
 | Date | Change | PR |
 |---|---|---|
-| 2026-12-10 | Phase 1 audit and this roadmap | this PR |
+| 2026-12-10 | Phase 1 audit and this roadmap | #1224 |
+| 2026-12-10 | P0-1: Plans freeze at 840-1199 px fixed (`pageLocationOf`) | #1224 |
+| 2026-12-10 | P1-1: one shell (legacy shell, `ui_shell`/`ui_tablet` client checks and their tests removed) | #1224 |
+| 2026-12-10 | P1-2: unused assets and dev dependency removed, release `debugPrint` routed through `logging` | #1224 |
+| 2026-12-10 | P1-7: Calls and Advertise hidden, Creator Studio placeholders removed, hashtags open search or stay plain | #1224 |
+| 2026-12-10 | P1-3: group chats in the shell and the Messages split, one shared message input bar | #1224 |
+| 2026-12-10 | P1-4: desktop Messages is list + conversation; peer column beside them from 1,580 dp | #1224 |

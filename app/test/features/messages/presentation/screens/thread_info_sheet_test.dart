@@ -1,7 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -47,8 +46,6 @@ const _tablet = {
   'messaging',
   'graph',
   'reports',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
 /// The chat info side sheet (tablet plan sections 4.1 "Chat" and 4.2): at
@@ -194,12 +191,6 @@ void main() {
       (390.0, _tablet, 'a phone'),
       (1200.0, _tablet, 'desktop'),
       (1440.0, _tablet, 'desktop'),
-      (
-        834.0,
-        const {'messaging', 'graph', 'reports', kFeatureUiTablet},
-        'ui_tablet only',
-      ),
-      (834.0, const {'messaging', 'graph', 'reports'}, 'neither flag'),
     ]) {
       testWidgets('$why at ${width.toInt()}: the menu, as before', (
         tester,
@@ -261,7 +252,7 @@ void main() {
         'with reports off', (tester) async {
       await open(
         tester,
-        features: {'messaging', kFeatureUiShell, kFeatureUiTablet},
+        features: {'messaging'},
       );
       await openInfo(tester);
       expect(find.text('Block @sam'), findsNothing);

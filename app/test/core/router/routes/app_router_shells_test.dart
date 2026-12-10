@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
@@ -19,6 +18,9 @@ import '../../../support/rigs/shells_harness.dart';
 /// The routes on the real router: `shells` gates all four paths,
 /// `kVisibleShells` decides which exist, `/premium` is a push-only dialog.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   final pagePaths = {
     AppRouter.creatorStudioPath: find.byType(CreatorStudioScreen),
     AppRouter.advertisePath: find.byType(AdvertiseScreen),
@@ -40,11 +42,7 @@ void main() {
       AppRouter.advertisePath,
       AppRouter.callsPath,
     ]) {
-      for (final flags in <Set<String>>[
-        const {},
-        // ui_shell alone is not enough: the routes need `shells`.
-        const {kFeatureUiShell},
-      ]) {
+      for (final flags in <Set<String>>[const {}]) {
         testWidgets('$path with $flags', (tester) async {
           final app = await pumpShellsApp(tester, flags: flags, location: path);
 
@@ -118,9 +116,13 @@ void main() {
 
         expect(app.path, entry.key);
         expect(entry.value, findsOneWidget);
+        // Creator Studio shows only what exists; the two hidden pages say
+        // their feature is coming.
         expect(
           find.textContaining(RegExp('coming soon', caseSensitive: false)),
-          findsWidgets,
+          entry.key == AppRouter.creatorStudioPath
+              ? findsNothing
+              : findsWidgets,
         );
       });
     }
@@ -241,7 +243,7 @@ void main() {
         expect(find.byType(PremiumDialog), findsNothing);
         if (dropShells) {
           final off = app.onboarding.state.copyWith(
-            enabledFeatures: const {kFeatureUiShell},
+            enabledFeatures: const <String>{},
           );
           when(() => app.onboarding.state).thenReturn(off);
         }

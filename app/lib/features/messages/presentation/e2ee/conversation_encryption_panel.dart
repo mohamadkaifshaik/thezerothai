@@ -101,7 +101,7 @@ class SecurityCodeCubit extends Cubit<SecurityCodeState> {
 
 /// Opens the panel of [conversationId] in the presentation of the layout:
 /// phone (< 600): a full-height bottom sheet; the tablet layout (600-1199 dp
-/// with `ui_shell` and `ui_tablet`): the side sheet; desktop (>= 1200): a
+/// ): the side sheet; desktop (>= 1200): a
 /// dialog 560 dp wide at most. The same content and actions in all three.
 ///
 /// [securityChanges] is the thread's security: the code reloads on every

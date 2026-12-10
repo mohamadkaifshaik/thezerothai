@@ -13,7 +13,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/feature_flags/sign_in_methods_feature_flag.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
@@ -29,8 +28,6 @@ import '../../../core/widgets/states/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../account/presentation/account_feature_flags.dart';
-import '../../messages/domain/messaging_feature_flag.dart'
-    show kFeatureMessaging;
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
@@ -85,7 +82,7 @@ part 'settings_rows_builder.dart';
 /// The rows are grouped into sections; a section whose rows are all gated
 /// off is not shown at all.
 ///
-/// On the tablet layout (`ui_shell` + `ui_tablet`, 600-1199dp; tablet plan
+/// On the tablet layout (600-1199dp; tablet plan
 /// section 4.3) the same rows are sorted into [SettingsCategory]s instead,
 /// and [categoryId] (the `c` query parameter) is the open one:
 /// - band A (600-839): no category = the categories list; a category = its
@@ -197,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
 /// the master-detail layout ([AppBreakpoints.desktop] and up, where the shell
 /// shows this list beside the page) it replaces the detail pane instead, and
 /// the row of the open page ([selectedPath]) is highlighted. (The tablet
-/// layout, `ui_tablet`, sorts the same rows into categories instead; see
+/// layout sorts the same rows into categories instead; see
 /// [SettingsScreen].)
 class SettingsList extends StatelessWidget {
   const SettingsList({super.key, this.selectedPath});

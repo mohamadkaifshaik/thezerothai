@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -24,7 +23,7 @@ const _sizes = <String, Size>{
 
 const _address = 'comingsoon@dzeroth.com';
 
-final _flags = {...kShellFlags, kFeatureUiTablet};
+final _flags = {...kShellFlags};
 
 class _Launcher extends UrlLauncherPlatform {
   final launched = <String>[];
@@ -75,6 +74,9 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   setUpAll(() async {
     if (_screenshots) await loadAppFonts();
   });

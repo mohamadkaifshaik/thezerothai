@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -62,20 +61,25 @@ void main() {
   Rect content(double width, double height, {bool rtl = false}) =>
       Rect.fromLTWH(rtl ? 0 : 80, 0, width - 80, height);
 
-  /// The desktop shell's feed column (D1) beside the rendered rail, with the
-  /// side column (the inbox has no master pane on desktop).
+  /// The desktop shell's feed column (D1): after the rendered rail and the
+  /// inbox's list pane (roadmap P1-4), with the side column too on a window
+  /// that fits all four ([ShellGeometry.desktopFourColumnsMin]).
   Rect desktopColumn(WidgetTester tester, double width, {bool rtl = false}) {
     final rail = tester.getRect(find.byType(NavigationRail));
     final rect = ShellGeometry.desktopColumnFor(
       Size(width, 900),
       EdgeInsets.zero,
-      master: false,
-      side: true,
+      master: true,
+      side: width >= ShellGeometry.desktopFourColumnsMin,
+      sideBesideMaster: true,
       railWidth: rail.width,
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
     );
-    // It starts where the rail ends.
-    expect(rtl ? rect.right : rect.left, rtl ? rail.left : rail.right);
+    // It starts where the list pane after the rail ends.
+    expect(
+      rtl ? rect.right : rect.left,
+      rtl ? rail.left - AppSize.sideColumn : rail.right + AppSize.sideColumn,
+    );
     return rect;
   }
 
@@ -201,7 +205,7 @@ void main() {
     }
 
     testWidgets('a resize keeps what was typed, and the dialog follows the '
-        'content area (1024 -> 839 -> 1200 -> 1024)', (tester) async {
+        'content area (1024 -> 839 -> 1440 -> 1024)', (tester) async {
       final rig = await open(tester);
       await openPicker(rig, tester);
       await tester.enterText(find.byKey(kRecipientFieldKey), 'pe');
@@ -209,7 +213,7 @@ void main() {
       for (final (width, centre) in <(double, double Function())>[
         (839.0, () => content(839, 900).center.dx),
         // Desktop (D1): centred on the shell's feed column.
-        (1200.0, () => desktopColumn(tester, 1200).center.dx),
+        (1440.0, () => desktopColumn(tester, 1440).center.dx),
         (1024.0, () => content(1024, 900).center.dx),
       ]) {
         await rig.resize(tester, width);
@@ -257,10 +261,16 @@ void main() {
         await openPicker(rig, tester);
         final dialog = openDialogRect(tester);
         expect(dialog.width, 600);
-        expect(
-          dialog.center.dx,
-          moreOrLessEquals(desktopColumn(tester, width).center.dx),
-        );
+        final column = desktopColumn(tester, width);
+        if (column.width >= 600 + 48) {
+          expect(dialog.center.dx, moreOrLessEquals(column.center.dx));
+        } else {
+          // A column narrower than the card (1200: 594 beside the list):
+          // the card keeps 24 dp from the window's edge and starts on the
+          // column.
+          expect(dialog.right, lessThanOrEqualTo(width - 24));
+          expect(dialog.left, greaterThanOrEqualTo(column.left - 48));
+        }
         expectNoOverflow(tester);
         await done(tester);
       });
@@ -306,24 +316,6 @@ void main() {
         final rig = await open(tester, width: width);
         await openPicker(rig, tester);
         expect(tester.getSize(find.byType(Dialog)).width, width);
-        await done(tester);
-      });
-    }
-    // Desktop with `ui_shell` off: the 600 card on the window, as before.
-    for (final width in [1200.0, 1440.0]) {
-      testWidgets('${width.toInt()} with ui_shell off: a 600 card centred on '
-          'the window', (tester) async {
-        final rig = await open(
-          tester,
-          width: width,
-          flags: {...kMessagesTabletFlags}
-            ..remove(kFeatureUiShell)
-            ..remove(kFeatureUiTablet),
-        );
-        await openPicker(rig, tester);
-        final dialog = openDialogRect(tester);
-        expect(dialog.width, 600);
-        expect(dialog.center.dx, moreOrLessEquals(width / 2));
         await done(tester);
       });
     }

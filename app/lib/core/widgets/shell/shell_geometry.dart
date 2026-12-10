@@ -32,16 +32,14 @@ enum ShellBand {
   bool get isTablet => this == ShellBand.medium || this == ShellBand.expanded;
 }
 
-/// Which composition `ResponsiveScaffold` draws at 600-1199 dp.
+/// Whether a geometry is measured inside the shell at 600-1199 dp.
 enum ShellLayout {
-  /// Today's composition: the `NavigationRail` and the capped column,
-  /// centred inside one outer `SafeArea` (styled by `redesignedRail` under
-  /// `ui_shell`). Every layout with `ui_shell` or `ui_tablet` off.
-  legacy,
+  /// Outside the shell (a root page, a dialog on the window): the whole
+  /// window is the content.
+  window,
 
-  /// The tablet shell (`ui_shell` and `ui_tablet` both on): the `AppNavRail`
-  /// pinned to the leading edge and the panes filling the rest, each pane
-  /// taking its own safe-area insets (tablet plan section 2).
+  /// The tablet shell: the `AppNavRail` pinned to the leading edge and the
+  /// panes filling the rest, each pane taking its own safe-area insets.
   tablet,
 }
 
@@ -50,7 +48,7 @@ enum ShellLayout {
 /// Only the tablet layout at 600-1199 dp is modelled ([tablet] true): the
 /// rail is [AppSize.railCompact] plus the leading safe-area inset and the
 /// content is the rest of the width minus the trailing inset (the
-/// `C = W - 80 - insets` of plan section 3). Phones, desktop and the legacy
+/// `C = W - 80 - insets` of plan section 3). Phones, desktop and the window
 /// layout report the whole window as [content] and a zero [railWidth]:
 /// callers keep today's behaviour there (dialogs centred on the window).
 ///
@@ -153,17 +151,31 @@ class ShellGeometry extends InheritedWidget {
   /// is left) and, without a master pane, the [side] column (24 + 350).
   /// [textDirection] decides which side is leading: the rail sits there.
   /// The rect spans the safe area's height.
+  /// The narrowest desktop window that fits a master pane and the side
+  /// column together: the extended rail, the 350 dp pane, a full 600 dp
+  /// column and the 24 + 350 dp side column (1,580 dp). Messages keeps the
+  /// peer's column beside its list from here; below it the list wins.
+  static const double desktopFourColumnsMin =
+      AppSize.railExtended +
+      AppSize.sideColumn +
+      AppSize.contentMax +
+      AppSpacing.lg +
+      AppSize.sideColumn;
+
   static Rect desktopColumnFor(
     Size window,
     EdgeInsets padding, {
     required bool master,
     required bool side,
+    bool sideBesideMaster = false,
     double railWidth = AppSize.railExtended,
     TextDirection textDirection = TextDirection.ltr,
   }) {
     final inner = math.max(0.0, window.width - padding.left - padding.right);
     final before = railWidth + (master ? AppSize.sideColumn : 0.0);
-    final after = !master && side ? AppSpacing.lg + AppSize.sideColumn : 0.0;
+    final after = side && (!master || sideBesideMaster)
+        ? AppSpacing.lg + AppSize.sideColumn
+        : 0.0;
     final column = (inner - before - after).clamp(0.0, AppSize.contentMax);
     // `MainAxisAlignment.center`: the free space is split on both ends.
     final lead = math.max(0.0, (inner - before - column - after) / 2);
@@ -184,8 +196,8 @@ class ShellGeometry extends InheritedWidget {
   /// The reading column of [context] follows the tablet layout's rule
   /// (tablet plan sections 2.2 and 3): a pane of the tablet shell, or a
   /// full-screen root page (a thread in band A, Drafts, Scheduled, the
-  /// article reader) while both tablet flags are on at 600-1199 dp. Phones,
-  /// desktop and the legacy layout: false. Registers [context]'s
+  /// article reader) at 600-1199 dp. Phones, desktop and a geometry
+  /// outside the shell ([ShellLayout.window]): false. Registers [context]'s
   /// dependencies (call it in a build).
   static bool readableTabletAt(BuildContext context) {
     final shell = maybeOf(context);

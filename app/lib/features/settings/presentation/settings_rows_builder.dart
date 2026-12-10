@@ -387,19 +387,10 @@ _SettingsRows _rowsFor(
     (cubit) => cubit?.state,
   );
 
-  // The legacy chrome (no `ui_shell`) has no Messages tab, so Settings
-  // carries the only entry. The new shell has the bar / rail destination.
-  // Read-only Messages (off for this caller only, with a cached
-  // conversation) keeps the row in both chromes: it is the only way in.
-  // Below the server's version floor (`features_needing_update`) the legacy
-  // chrome keeps the row: it opens `/messages`, which shows the update prompt.
-  final messagesEntry = switch (messaging) {
-    MessagingAccess.full => !isFeatureEnabled(context, kFeatureUiShell),
-    MessagingAccess.readOnly => true,
-    MessagingAccess.hidden =>
-      featureNeedsUpdate(context, kFeatureMessaging) &&
-          !isFeatureEnabled(context, kFeatureUiShell),
-  };
+  // The bar / rail destination is the way into Messages. Read-only Messages
+  // (off for this caller only, with a cached conversation) keeps a row
+  // here: the destination is gone, so it is the only way in.
+  final messagesEntry = messaging == MessagingAccess.readOnly;
 
   // Encrypted messages: with access full or manage only (hidden and
   // unsupported have no row). The subtitle is the status card's title while
@@ -481,8 +472,7 @@ _SettingsRows _rowsFor(
             onTap: () => open(AppRouter.signInMethodsPath),
           )
         : null,
-    signInMethodsReviewBanner:
-        signInMethodsEnabled && signInMethodsNeedReview
+    signInMethodsReviewBanner: signInMethodsEnabled && signInMethodsNeedReview
         ? SignInMethodsReviewBanner(
             onReview: () => open(AppRouter.signInMethodsPath),
           )

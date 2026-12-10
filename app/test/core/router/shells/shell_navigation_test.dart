@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/app_account_chip.dart';
@@ -28,6 +27,11 @@ const _labels = ['Creator Studio', 'Subscriptions', 'Advertise', 'Calls'];
 /// alone); `shells` and `ui_shell` both gate them; `kVisibleShells` chooses
 /// which shells exist.
 void main() {
+  // The build's own set, read before any setUp changes it.
+  final shipped = kVisibleShells;
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   Future<void> openDrawer(WidgetTester tester) async {
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
@@ -64,7 +68,8 @@ void main() {
       expect(kShellEntries.where((e) => e.opensAsDialog).map((e) => e.kind), [
         ShellKind.premium,
       ]);
-      expect(kVisibleShells, ShellKind.values.toSet());
+      // Calls and Advertise are hidden until those features exist.
+      expect(shipped, {ShellKind.creatorStudio, ShellKind.premium});
     });
   });
 
@@ -148,7 +153,7 @@ void main() {
     shellsTest('no shell entry appears in the drawer without the shells flag', (
       tester,
     ) async {
-      await pumpShellsApp(tester, flags: {kFeatureUiShell});
+      await pumpShellsApp(tester, flags: <String>{});
       await openDrawer(tester);
       for (final label in _labels) {
         expect(find.text(label), findsNothing, reason: label);
@@ -197,22 +202,14 @@ void main() {
     });
   });
 
-  group('flag matrix: shells x ui_shell x kVisibleShells', () {
+  group('flag matrix: shells x kVisibleShells', () {
     for (final shells in [false, true]) {
-      for (final uiShell in [false, true]) {
-        final flags = {
-          if (shells) kFeatureShells,
-          if (uiShell) kFeatureUiShell,
-        };
-        final expectEntries = shells && uiShell;
+      {
+        final flags = {if (shells) kFeatureShells};
+        final expectEntries = shells;
 
         shellsTest('drawer, flags $flags', (tester) async {
-          // Without ui_shell there is no drawer at all.
           await pumpShellsApp(tester, flags: flags);
-          if (!uiShell) {
-            expect(find.byType(AppDrawer), findsNothing);
-            return;
-          }
           await openDrawer(tester);
           for (final label in _labels) {
             expect(
@@ -331,7 +328,7 @@ void main() {
     shellsTest('the phone bottom bar never shows More', (tester) async {
       await pumpShellsApp(tester);
 
-      expect(find.byType(AppBottomBar), findsOneWidget);
+      expect(find.byType(AppFloatingBottomBar), findsOneWidget);
       expect(moreItem(), findsNothing);
       expect(find.byIcon(Icons.more_horiz), findsNothing);
     });

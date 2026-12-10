@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/messages/domain/messages_list_detail.dart';
 import '../../features/messages/presentation/thread_route_page.dart';
 import '../widgets/shell/shell_geometry.dart';
-import '../widgets/layout/tablet_layout.dart';
 import '../widgets/layout/tablet_modal.dart';
 import 'app_router.dart';
 
@@ -54,11 +53,11 @@ bool isSettingsSidePage(String location) =>
 /// beside the rail when the page under it draws one ([pageBelowDrawsRail]),
 /// on the window otherwise. From 1200 dp (D1) "the content area" is the
 /// desktop shell's feed column, placed by the page under it (the Settings
-/// master pane, or the side column). Null on phones and with either flag
-/// off, where the page keeps today's presentation.
+/// master pane, or the side column). Null on phones, where
+/// the page keeps today's presentation.
 TabletModalHost? dialogPageHost(BuildContext context) {
   final band = ShellBand.of(MediaQuery.sizeOf(context).width);
-  if (band == ShellBand.phone || !tabletFlagsOn(context)) return null;
+  if (band == ShellBand.phone) return null;
   final settings = ModalRoute.of(context)?.settings;
   final key = settings is Page ? settings.key : null;
   final below = key is LocalKey ? _pageBelow(context, key) : null;

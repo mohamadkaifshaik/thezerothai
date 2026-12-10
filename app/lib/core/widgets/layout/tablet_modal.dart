@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_theme.dart';
 import '../shell/shell_geometry.dart';
-import 'tablet_layout.dart';
 
 /// Which panes the desktop shell (`ResponsiveScaffold` at >= 1200 dp) shows
 /// around its feed column, for [ShellGeometry.desktopColumnFor]: the
@@ -14,16 +13,21 @@ class DesktopColumnSlots {
   const DesktopColumnSlots({
     this.master = false,
     this.side = true,
+    this.sideBesideMaster = false,
     this.railWidth = AppSize.railExtended,
   });
 
-  /// The 350 dp list pane between the rail and the column (Settings). The
-  /// side column is not shown with it.
+  /// The 350 dp list pane between the rail and the column (Settings,
+  /// Messages).
   final bool master;
 
   /// The 24 + 350 dp side column after the column (when there is no
-  /// [master] pane).
+  /// [master] pane, or [sideBesideMaster]).
   final bool side;
+
+  /// The side column is drawn beside the [master] pane too (Messages on a
+  /// window of [ShellGeometry.desktopFourColumnsMin] or more).
+  final bool sideBesideMaster;
 
   /// The extended rail's laid-out width: [AppSize.railExtended], or more
   /// when its labels need it (large text).
@@ -39,6 +43,7 @@ class DesktopColumnSlots {
     padding,
     master: master,
     side: side,
+    sideBesideMaster: sideBesideMaster,
     railWidth: railWidth,
     textDirection: textDirection,
   );
@@ -48,10 +53,11 @@ class DesktopColumnSlots {
       other is DesktopColumnSlots &&
       other.master == master &&
       other.side == side &&
+      other.sideBesideMaster == sideBesideMaster &&
       other.railWidth == railWidth;
 
   @override
-  int get hashCode => Object.hash(master, side, railWidth);
+  int get hashCode => Object.hash(master, side, sideBesideMaster, railWidth);
 }
 
 /// The live panes of the desktop shell, kept per root navigator: the shell
@@ -90,7 +96,7 @@ abstract final class DesktopShellSlots {
 /// Where a modal surface (dialog, menu, sheet turned dialog) opened on the
 /// tablet or desktop layout sits (tablet plan section 5.4; D1).
 ///
-/// The tablet layout is `ui_shell` and `ui_tablet` both on and a window of
+/// The tablet layout is a window of
 /// 600-1199 dp. There the modal goes on the root navigator, its barrier
 /// covers the whole window (the rail included, so the rail is inert and
 /// focus is trapped), and it is centred on the content area: the window
@@ -103,7 +109,7 @@ abstract final class DesktopShellSlots {
 /// and lets it be as wide as the window allows (`min(spec, W - 48)`), not
 /// only the column.
 ///
-/// Phones (< 600) and every width with either flag off get no host ([of] is
+/// Phones (< 600) get no host ([of] is
 /// null): callers keep today's presentation exactly (ruling R-1).
 @immutable
 class TabletModalHost {
@@ -143,9 +149,7 @@ class TabletModalHost {
     final modal = context
         .getInheritedWidgetOfExactType<_TabletModalHostScope>();
     if (modal != null) return modal.host;
-    return tabletFlagsOn(context, listen: false)
-        ? const TabletModalHost(overShell: false)
-        : null;
+    return const TabletModalHost(overShell: false);
   }
 
   /// The content area in window coordinates, for the window of
@@ -168,7 +172,7 @@ class TabletModalHost {
     return ShellGeometry.contentRectFor(
       size,
       padding,
-      overShell ? ShellLayout.tablet : ShellLayout.legacy,
+      overShell ? ShellLayout.tablet : ShellLayout.window,
       textDirection: direction,
     ).content;
   }
@@ -340,10 +344,10 @@ class TabletSnackBarTheme extends StatelessWidget {
 }
 
 /// The snack bars of full-screen routes (the composer, a DM thread: no rail)
-/// on the tablet and desktop layouts (>= 600 dp, both flags): at most
+/// on the tablet and desktop layouts (>= 600 dp): at most
 /// [AppSize.dialogMax] wide, centred on the window. Sits above the router,
 /// so it builds the same tree at every width and flag state (only the
-/// theme's data changes); on phones and with either flag off the theme is
+/// theme's data changes); on phones the theme is
 /// passed on unchanged.
 class TabletRouteSnackBars extends StatelessWidget {
   const TabletRouteSnackBars({super.key, required this.child});
@@ -353,8 +357,7 @@ class TabletRouteSnackBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final tablet =
-        ShellBand.of(width) != ShellBand.phone && tabletFlagsOn(context);
+    final tablet = ShellBand.of(width) != ShellBand.phone;
     return Theme(
       data: tablet
           ? TabletSnackBarTheme.themeFor(

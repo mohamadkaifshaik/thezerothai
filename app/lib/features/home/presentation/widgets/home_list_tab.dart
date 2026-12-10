@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../communities/data/communities_repository.dart';
@@ -98,7 +96,6 @@ class _HomeListTabState extends State<HomeListTab> {
 
   @override
   Widget build(BuildContext context) {
-    final referenceStyle = isFeatureEnabled(context, kFeatureUiShell);
     final communities =
         _isCommunity && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
         ? context.read<CommunitiesRepository?>()
@@ -123,7 +120,7 @@ class _HomeListTabState extends State<HomeListTab> {
             : 'Posts from people on this List will show up here.',
         fillViewport: true,
         showPending: false,
-        homeReferenceStyle: referenceStyle,
+        homeReferenceStyle: true,
         newPostsPillTop: HomeTopBar.belowHeaders(context),
         unavailableView: BlocSelector<HomeTabsCubit, HomeTabsState, bool>(
           selector: (state) => state.saving,

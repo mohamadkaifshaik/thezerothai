@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -139,28 +138,6 @@ void main() {
     expect(box.width, lessThanOrEqualTo(AppSize.alertDialogMax + 0.5));
   });
 
-  for (final flags in [
-    {kFeatureUiShell},
-    {kFeatureUiTablet},
-    <String>{},
-  ]) {
-    testWidgets('834 dp with only $flags: centred on the window, as before', (
-      tester,
-    ) async {
-      await pumpTabletModalHost(
-        tester,
-        width: 834,
-        flags: flags,
-        wrap: providers,
-        trigger: button,
-      );
-
-      await open(tester);
-
-      expect(openDialogRect(tester).center.dx, closeTo(834 / 2, 1));
-    });
-  }
-
   testWidgets('599 dp with both flags: centred on the window, as before', (
     tester,
   ) async {
@@ -214,25 +191,4 @@ void main() {
     expect(openDialogRect(tester).center.dx, closeTo(column.center.dx, 1));
   });
 
-  for (final flags in [
-    {kFeatureUiShell},
-    {kFeatureUiTablet},
-    <String>{},
-  ]) {
-    testWidgets('1200 dp with only $flags: centred on the window, as before', (
-      tester,
-    ) async {
-      await pumpTabletModalHost(
-        tester,
-        width: 1200,
-        flags: flags,
-        wrap: providers,
-        trigger: button,
-      );
-
-      await open(tester);
-
-      expect(openDialogRect(tester).center.dx, closeTo(1200 / 2, 1));
-    });
-  }
 }

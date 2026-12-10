@@ -33,7 +33,6 @@ Future<void> _pump(
   EdgeInsets padding = EdgeInsets.zero,
   TextDirection textDirection = TextDirection.ltr,
   double textScale = 1,
-  ShellLayout layout = ShellLayout.tablet,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -57,9 +56,6 @@ Future<void> _pump(
       home: ResponsiveScaffold(
         selectedIndex: 0,
         onDestinationSelected: (_) {},
-        layout: layout,
-        redesignedRail: true,
-        floatingBar: true,
         onCompose: () {},
         // The account chip is as wide as the Post pill.
         accountChipBuilder: (extended) => const SizedBox(

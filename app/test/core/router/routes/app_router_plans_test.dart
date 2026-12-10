@@ -62,9 +62,8 @@ class _NoThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// `/plans...` on the real router. With `beacons` off: the new shell keeps
-/// `/plans` (paused) and sends the routes under it there; the legacy chrome
-/// sends all of them Home. `/plans/new` is Create, not a plan called "new".
+/// `/plans...` on the real router. With `beacons` off the shell keeps
+/// `/plans` (paused) and sends the routes under it there. `/plans/new` is Create, not a plan called "new".
 void main() {
   const user = AppUser(
     uid: 'uid-1',
@@ -77,6 +76,8 @@ void main() {
     registerFallbackValue(const FeedKey.home());
     registerFallbackValue(HomeTabKind.community);
   });
+
+  late AppRouter lastRouter;
 
   Future<(String, FakeBeaconsServer)> openAt(
     WidgetTester tester,
@@ -137,6 +138,7 @@ void main() {
     final session = hoisted ? PlansSession(repository: beacons) : null;
     if (session != null) addTearDown(session.dispose);
     final appRouter = AppRouter(authBloc: auth, onboardingBloc: onboarding);
+    lastRouter = appRouter;
     appRouter.router.go(location);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -191,7 +193,6 @@ void main() {
   ) async {
     for (final location in everyPlansRoute) {
       final (path, beacons) = await openAt(tester, const {
-        'ui_shell',
       }, location);
       expect(path, AppRouter.plansPath, reason: location);
       expect(find.byType(BeaconsScreen), findsOneWidget, reason: location);
@@ -225,7 +226,7 @@ void main() {
     addTearDown(getMe.close);
     final (path, beacons) = await openAt(
       tester,
-      const {'beacons', 'ui_shell'},
+      const {'beacons'},
       '/plans/$kBeaconIdA',
       flagChanges: getMe.stream,
     );
@@ -234,7 +235,7 @@ void main() {
     expect(beacons.calls, ['get']);
 
     // A fresh GetMe without `beacons`.
-    getMe.add(const {'ui_shell'});
+    getMe.add(const <String>{});
     await tester.pumpAndSettle();
 
     expect(find.byType(BeaconScreen), findsNothing);
@@ -246,23 +247,10 @@ void main() {
     expect(GoRouter.of(context).state.uri.path, AppRouter.plansPath);
   });
 
-  testWidgets('beacons off, legacy chrome (ui_shell off): every route still '
-      'redirects Home, no RPC', (tester) async {
-    for (final location in everyPlansRoute) {
-      final (path, beacons) = await openAt(tester, const {}, location);
-      expect(path, AppRouter.homePath, reason: location);
-      expect(find.byType(BeaconsScreen), findsNothing);
-      expect(find.byType(BeaconScreen), findsNothing);
-      expect(find.text('Plans are paused'), findsNothing);
-      expect(beacons.calls, isEmpty, reason: location);
-    }
-  });
-
-  testWidgets('beacons on, new shell: no route redirects', (tester) async {
+  testWidgets('beacons on: no route redirects', (tester) async {
     for (final location in everyPlansRoute) {
       final (path, _) = await openAt(tester, const {
         'beacons',
-        'ui_shell',
       }, location);
       expect(path, location);
       expect(find.text('Plans are paused'), findsNothing, reason: location);
@@ -340,7 +328,7 @@ void main() {
   // real router's shell puts the Plans list beside `/plans` and `/plans/:id`
   // only (cold deep links included), with the app-level list.
   group('tablet layout, band B (1024)', () {
-    const tablet = {'beacons', 'ui_shell', 'ui_tablet'};
+    const tablet = {'beacons'};
 
     testWidgets('a cold /plans/<id>: the list pane beside the plan; one list '
         'and one "Your plans" call', (tester) async {
@@ -358,6 +346,31 @@ void main() {
       expect(beacons.mineLimits, [2]);
       expect(beacons.calls.where((c) => c == 'get'), hasLength(1));
     });
+
+    // Leaving `/plans` for another destination drops the list pane while
+    // the outgoing Plans page is still mounted; this used to spin the build
+    // forever (the web app froze at 840-1199dp).
+    for (final target in ['/home', '/plans/mine']) {
+      testWidgets('/plans then $target: the pane goes, no freeze', (
+        tester,
+      ) async {
+        await openAt(
+          tester,
+          tablet,
+          '/plans',
+          size: const Size(1024, 900),
+          hoisted: true,
+        );
+        expect(find.byType(PlansListPane), findsOneWidget);
+        lastRouter.router.go(target);
+        await tester.pumpAndSettle();
+        expect(find.byType(PlansListPane), findsNothing);
+        expect(
+          lastRouter.router.routeInformationProvider.value.uri.path,
+          target,
+        );
+      });
+    }
 
     testWidgets('/plans: the pane and the placeholder', (tester) async {
       final (_, beacons) = await openAt(

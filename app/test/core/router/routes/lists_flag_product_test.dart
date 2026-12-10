@@ -168,11 +168,11 @@ void main() {
   });
 
   for (final lists in [false, true]) {
-    for (final shell in [false, true]) {
+    {
+      const shell = true;
       for (final engagement in [false, true]) {
         final flags = {
           if (lists) 'lists',
-          if (shell) 'ui_shell',
           if (engagement) 'engagement',
         };
         for (final entry in routes.entries) {

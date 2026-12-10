@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -100,14 +99,9 @@ class _Repo implements ArticlesRepository {
   }
 }
 
-const _tabletFlags = {kFeatureUiShell, kFeatureUiTablet};
+const _tabletFlags = <String>{};
 
-const _modes = <String, Set<String>>{
-  'neither': {},
-  'ui_shell only': {kFeatureUiShell},
-  'ui_tablet only': {kFeatureUiTablet},
-  'ui_shell + ui_tablet': _tabletFlags,
-};
+const _modes = <String, Set<String>>{'tablet layout': _tabletFlags};
 
 const _editPath = '/compose/articles/edit/draft';
 
@@ -223,7 +217,7 @@ void main() {
     expect(find.text('Publish Article'), findsOneWidget);
   }
 
-  group('the library beside the editor, by width and flag mode', () {
+  group('the library beside the editor, by width', () {
     for (final MapEntry(key: mode, value: flags) in _modes.entries) {
       for (final width in <double>[
         599,
@@ -235,7 +229,7 @@ void main() {
         1200,
         1440,
       ]) {
-        final tablet = mode.startsWith('ui_shell') && width < 1200;
+        final tablet = width < 1200;
         final shown = tablet ? width >= 840 : width >= 1200;
         final paneWidth = tablet
             ? ShellGeometry.listPaneWidthFor(width)
@@ -363,7 +357,6 @@ void main() {
     for (final (name, width, flags) in [
       ('band A', 834.0, _tabletFlags),
       ('desktop', 1440.0, _tabletFlags),
-      ('ui_shell off at 1024', 1024.0, const <String>{}),
       ('a phone', 390.0, _tabletFlags),
     ]) {
       testWidgets('$name: in the dialog, not in a pane', (tester) async {
@@ -540,12 +533,9 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'the closed menu');
     }
 
-    for (final MapEntry(key: mode, value: flags) in {
-      'neither': const <String>{},
-      'ui_shell + ui_tablet': _tabletFlags,
-    }.entries) {
+    for (final MapEntry(key: mode, value: flags) in _modes.entries) {
       for (final width in <double>[320, 360, 390, 599, 600, 840, 1440]) {
-        final inPane = flags.isNotEmpty && width >= 840 && width < 1200;
+        final inPane = width >= 840 && width < 1200;
         for (final scale in <double>[1.0, 2.0]) {
           for (final direction in TextDirection.values) {
             testWidgets('$mode at ${width.toInt()} x$scale ${direction.name}: '

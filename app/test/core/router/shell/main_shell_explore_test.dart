@@ -1,12 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/shell/shell_bottom_inset_sliver.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
@@ -55,7 +53,7 @@ class _MemoryThemeStore implements ThemeModeStore {
 }
 
 /// The Explore destination of `MainShell` (second after Home, needs
-/// `search` + `ui_shell`), the screen at the responsive widths and text scales,
+/// `search`), the screen at the responsive widths and text scales,
 /// and the desktop side column's search pill (hidden on Explore itself).
 /// Explore opens on its Explore tab (the feed grid); the trends live under
 /// For you, which the trends group opens with [pump]'s `forYou`.
@@ -90,7 +88,6 @@ void main() {
     String location = '/explore',
     Size size = const Size(360, 900),
     Set<String> flags = const {'posts', 'notifications', 'search'},
-    bool newShell = true,
     Brightness brightness = Brightness.light,
     double textScale = 1,
     FakeSearchRepository? search,
@@ -101,7 +98,7 @@ void main() {
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: {...flags, if (newShell) kFeatureUiShell},
+        enabledFeatures: {...flags},
         profile: identity.Profile(
           userId: 'u-alice',
           handle: 'alice',
@@ -198,18 +195,16 @@ void main() {
   }
 
   group('which flag combinations show the destination', () {
-    final cases = <(String, Set<String>, bool, bool)>[
-      ('search + ui_shell', {'posts', 'search'}, true, true),
-      ('search alone (legacy chrome)', {'posts', 'search'}, false, false),
-      ('ui_shell alone', {'posts'}, true, false),
-      ('neither', {'posts'}, false, false),
+    final cases = <(String, Set<String>, bool)>[
+      ('search on', {'posts', 'search'}, true),
+      ('search off', {'posts'}, false),
     ];
-    for (final (name, flags, newShell, shown) in cases) {
+    for (final (name, flags, shown) in cases) {
       testWidgets('$name: ${shown ? 'shown' : 'hidden'}', (tester) async {
-        await pump(tester, location: '/home', flags: flags, newShell: newShell);
+        await pump(tester, location: '/home', flags: flags);
         expect(
           find.descendant(
-            of: find.byType(AppBottomBar),
+            of: find.byType(AppFloatingBottomBar),
             matching: byNavIcon(Icons.search),
           ),
           shown ? findsOneWidget : findsNothing,
@@ -233,7 +228,7 @@ void main() {
     );
 
     final cells = find.descendant(
-      of: find.byType(AppBottomBar),
+      of: find.byType(AppFloatingBottomBar),
       matching: find.byType(InkResponse),
     );
     expect(cells, findsNWidgets(5));
@@ -243,7 +238,7 @@ void main() {
   testWidgets('sits second, right after Home, in the bar', (tester) async {
     await pump(tester, location: '/home');
 
-    final bar = find.byType(AppBottomBar);
+    final bar = find.byType(AppFloatingBottomBar);
     double x(IconData icon) => tester
         .getCenter(find.descendant(of: bar, matching: byNavIcon(icon)))
         .dx;
@@ -271,7 +266,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(AppBottomBar),
+        of: find.byType(AppFloatingBottomBar),
         matching: byNavIcon(Icons.search),
       ),
     );
@@ -506,17 +501,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// Height of the page's `ShellBottomInsetSliver` (a zero-tall sliver
-    /// counts as offstage, so the finders include it).
-    double insetHeight(WidgetTester tester) => tester
-        .widget<SizedBox>(
-          find.descendant(
-            of: find.byType(ShellBottomInsetSliver, skipOffstage: false),
-            matching: find.byType(SizedBox, skipOffstage: false),
-          ),
-        )
-        .height!;
-
     Finder pill() => find.descendant(
       of: find.byType(AppFloatingBottomBar),
       matching: find.byType(Material),
@@ -525,7 +509,7 @@ void main() {
     double barOpacity(WidgetTester tester) => tester
         .widget<AnimatedOpacity>(
           find.ancestor(
-            of: find.byType(AppBottomBar),
+            of: find.byType(AppFloatingBottomBar),
             matching: find.byType(AnimatedOpacity),
           ),
         )
@@ -590,23 +574,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('no See all where the Trending page would send the caller '
-        'away (ui_shell off)', (tester) async {
-      await pump(
-        tester,
-        flags: withTrends,
-        search: repo(30),
-        forYou: true,
-        newShell: false,
-      );
-      expect(find.text('#tag1'), findsOneWidget);
-      expect(find.text('See all'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('explore-see-all-trending')),
-        findsNothing,
-      );
-    });
-
     group('the end of a short page (bottom inset)', () {
       /// The bottom of the last row (`#tag3`) on a page tall enough to show
       /// everything without scrolling.
@@ -621,7 +588,7 @@ void main() {
         return tester.getRect(find.text('#tag3')).bottom;
       }
 
-      testWidgets('ui_shell on: a page that does not scroll with the bar '
+      testWidgets('a page that does not scroll with the bar '
           'still brings its last row above the pill', (tester) async {
         final rowBottom = await lastRowBottomUnscrolled(tester);
         // The last row sits 40 dp above the bottom edge: inside the 78 dp the
@@ -649,33 +616,6 @@ void main() {
         expect(find.text('search q=#tag3'), findsOneWidget);
       });
 
-      testWidgets('ui_shell off: the docked bar, the page ends at its top', (
-        tester,
-      ) async {
-        final rowBottom = await lastRowBottomUnscrolled(tester);
-        final height = (rowBottom + 40).roundToDouble();
-        await pump(
-          tester,
-          flags: withTrends,
-          forYou: true,
-          search: repo(10),
-          size: Size(360, height),
-          newShell: false,
-        );
-        await jumpToEnd(tester);
-
-        expect(find.byType(AppFloatingBottomBar), findsNothing);
-        final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-        expect(barTop, height - 56);
-        final explore = tester.getRect(exploreScrollable());
-        expect(explore.bottom, barTop);
-        expect(
-          tester.getRect(find.text('#tag3')).bottom,
-          lessThanOrEqualTo(barTop),
-        );
-        // The inset adds nothing under the docked bar.
-        expect(insetHeight(tester), 0);
-      });
     });
 
     testWidgets('a row shows the rank, name and post count; tap searches', (

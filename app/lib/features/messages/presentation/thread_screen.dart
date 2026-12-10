@@ -19,7 +19,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
-import '../../../core/widgets/layout/tablet_layout.dart';
+import 'thread_route_page.dart' show threadInfoAsSheetAt;
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -147,10 +147,11 @@ typedef ThreadBannerBuilder = Widget? Function(
 ///   arrive while visible, only with unread above 0.
 /// - Info menu: Block (the graph flow), Report (the [onReport] seam;
 ///   hidden with `reports` off, disabled until it is wired) and Delete
-///   conversation. On the tablet layout (`ui_shell` + `ui_tablet`,
-///   600-1199dp) the same button opens the chat info side sheet instead
-///   ([ThreadInfoSheet]: the peer's profile card, then the same actions);
-///   phones and desktop keep the menu.
+///   conversation. On the tablet layout (600-1199dp), and on a desktop
+///   split page without the peer's side column, the same button opens the
+///   chat info side sheet instead ([ThreadInfoSheet]: the peer's profile
+///   card, then the same actions; [threadInfoAsSheetAt]); phones and a
+///   desktop with the side column keep the menu.
 /// - A long press on a peer's visible bubble offers "Report message"
 ///   (`reports` on): the shared report sheet with the message target; the
 ///   thread does not change.
@@ -994,9 +995,10 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );
-    // The tablet layout (600-1199dp, `ui_shell`) has the chat info side sheet
-    // in place of the menu (tablet plan section 4.2).
-    final infoSheet = tabletLayoutAt(context);
+    // The tablet layout (600-1199dp) and the desktop split page without the
+    // peer's side column have the chat info side sheet in place of the menu
+    // (tablet plan section 4.2, roadmap P1-4).
+    final infoSheet = threadInfoAsSheetAt(context);
     _lendSideColumn(
       cubit,
       graphEnabled: graphEnabled,

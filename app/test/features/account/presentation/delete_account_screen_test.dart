@@ -11,7 +11,6 @@ import 'package:dzeroth/core/telemetry/telemetry_controller.dart';
 import 'package:dzeroth/core/telemetry/telemetry_device_forget.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/routes/auth_routes.dart'
     show accountDeletedRoute;
@@ -76,7 +75,6 @@ Widget _inShell(Widget screen, {required bool floating}) => ResponsiveScaffold(
   selectedIndex: null,
   onDestinationSelected: (_) {},
   destinations: _shellDestinations,
-  floatingBar: floating,
   body: screen,
 );
 
@@ -90,7 +88,7 @@ Rect _pillRect(WidgetTester tester) => tester.getRect(
 double _barOpacity(WidgetTester tester) => tester
     .widget<AnimatedOpacity>(
       find.ancestor(
-        of: find.byType(AppBottomBar),
+        of: find.byType(AppFloatingBottomBar),
         matching: find.byType(AnimatedOpacity),
       ),
     )
@@ -994,7 +992,7 @@ void main() {
   group('under the shell bar (bottom inset)', () {
     const size = Size(360, 640);
 
-    testWidgets('ui_shell on: "Delete my account" ends above the pill', (
+    testWidgets('"Delete my account" ends above the pill', (
       tester,
     ) async {
       await pump(tester, size: size, floatingBar: true);
@@ -1005,21 +1003,6 @@ void main() {
       expect(tester.getRect(button()).bottom, lessThanOrEqualTo(pill.top));
     });
 
-    testWidgets('ui_shell off: the docked bar takes the bottom inset', (
-      tester,
-    ) async {
-      await pump(tester, size: size, floatingBar: false);
-
-      expect(find.byType(AppFloatingBottomBar), findsNothing);
-      final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-      expect(barTop, size.height - 56);
-      // The page keeps its own padding: the docked bar takes the inset.
-      final list = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView),
-      );
-      expect(list.padding, const EdgeInsets.fromLTRB(20, 20, 20, 24));
-      expect(tester.getRect(button()).bottom, lessThanOrEqualTo(barTop));
-    });
   });
   // T8e and the UX review: the readable column. As a Settings leaf on the
   // tablet layout (in the shell, `ShellGeometry` above it) the page is at
@@ -1032,7 +1015,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'u1', handle: 'Kaif'),
-        enabledFeatures: const {kFeatureUiShell, kFeatureUiTablet},
+        enabledFeatures: const <String>{},
       ),
     );
     double listWidth(WidgetTester tester) => tester

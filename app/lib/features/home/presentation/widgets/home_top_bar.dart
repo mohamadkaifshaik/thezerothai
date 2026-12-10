@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
-import '../../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/app_shell_scope.dart';
 import '../../../../core/widgets/shell/app_top_bar.dart';
@@ -16,16 +15,13 @@ import 'home_notifications_button.dart';
 
 /// The Home header row: the centred DZEROTH wordmark on a phone, the
 /// start-aligned "Home" title on the tablet and desktop layouts (the Feed
-/// designs; the legacy bar keeps its title), and the round Pinned timelines
+/// designs), and the round Pinned timelines
 /// button at the end when [pinned].
 abstract final class HomeTopBar {
   static bool _phone(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile ||
-      !isFeatureEnabled(context, kFeatureUiShell);
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
 
-  static bool useReference(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < AppBreakpoints.mobile &&
-      isFeatureEnabled(context, kFeatureUiShell);
+  static bool useReference(BuildContext context) => _phone(context);
 
   static double _rowHeight(BuildContext context) => math.max(
     AppSize.dzHeaderRowCompact,
@@ -138,7 +134,9 @@ abstract final class HomeTopBar {
                     trailing: showNotifications
                         ? const Padding(
                             padding: EdgeInsetsDirectional.only(end: 2),
-                            child: HomeNotificationsButton(referenceStyle: true),
+                            child: HomeNotificationsButton(
+                              referenceStyle: true,
+                            ),
                           )
                         : const SizedBox(width: AppSpacing.minTapTarget),
                   ),

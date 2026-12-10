@@ -55,7 +55,7 @@ class AppDrawer extends StatelessWidget {
           label: 'Articles',
           onTap: () => _go(context, () => context.go(AppRouter.articlesPath)),
         ),
-      // Needs `lists` (the drawer only exists with `ui_shell`).
+      // Needs `lists`.
       if (isFeatureEnabled(context, kFeatureLists))
         _DrawerTile(
           key: const ValueKey('drawer-lists'),
@@ -63,7 +63,7 @@ class AppDrawer extends StatelessWidget {
           label: 'Lists',
           onTap: () => _go(context, () => context.go(AppRouter.listsPath)),
         ),
-      // Needs `communities` (the drawer only exists with `ui_shell`).
+      // Needs `communities`.
       if (isFeatureEnabled(context, kFeatureCommunities))
         _DrawerTile(
           key: const ValueKey('drawer-communities'),

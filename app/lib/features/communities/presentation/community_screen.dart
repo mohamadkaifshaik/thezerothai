@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
@@ -563,10 +562,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             'posts update when you refresh.',
                         fillViewport: true,
                         showPending: false,
-                        homeReferenceStyle: isFeatureEnabled(
-                          context,
-                          kFeatureUiShell,
-                        ),
+                        homeReferenceStyle: true,
                         // Under the pinned tab bar.
                         newPostsPillTop:
                             AppTabBar.heightFor(context, style: tabStyle) +

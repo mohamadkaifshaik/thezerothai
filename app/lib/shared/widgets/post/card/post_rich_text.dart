@@ -41,7 +41,8 @@ class PostRichText extends StatefulWidget {
   /// Called with the tag body (no `#`, as written) when a hashtag is tapped.
   final void Function(String tag) onHashtagTap;
 
-  /// Hashtags open search: the span reads as a link "Search #tag".
+  /// Hashtags open search: the span reads as a link "Search #tag". Off
+  /// (no `search`), a hashtag is plain text.
   final bool hashtagSearch;
 
   @override
@@ -132,12 +133,14 @@ class _PostRichTextState extends State<PostRichText> {
               () => widget.onOpenMention(span.userId!, span.handle!),
             ),
           ),
+          // Without search a hashtag has nowhere to go: plain text.
+          PostSpanKind.hashtag when !widget.hashtagSearch => TextSpan(
+            text: span.text,
+          ),
           PostSpanKind.hashtag => TextSpan(
             text: span.text,
             style: tappableStyle,
-            semanticsLabel: widget.hashtagSearch
-                ? 'Search ${span.text}'
-                : 'Hashtag ${span.text}',
+            semanticsLabel: 'Search ${span.text}',
             recognizer: _tap(() => widget.onHashtagTap(span.text.substring(1))),
           ),
         },

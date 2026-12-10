@@ -88,7 +88,7 @@ class SettingsCategoriesPane extends StatelessWidget {
   }
 }
 
-/// The detail pane of the desktop Settings (`ui_shell`, >= 1200dp), beside
+/// The detail pane of the desktop Settings (>= 1200dp), beside
 /// the shell's [SettingsCategoriesPane]: the category of `/settings?c=<id>`
 /// ([categoryId]), Your account when none is chosen (the desktop mock). A
 /// row opens its page in this pane (`go`), as in tablet band B.

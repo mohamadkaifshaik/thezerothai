@@ -11,27 +11,20 @@ import '../../../shared/format/joined_date.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../creator_insights/domain/creator_insights_feature_flag.dart';
 import '../../creator_insights/presentation/widgets/insights_panel.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_state.dart';
-import 'widgets/creator_insights_group.dart';
-import 'widgets/creator_programs_group.dart';
 
 /// Creator analytics when enabled, with an account overview for accounts
-/// that do not have access to Creator Insights.
+/// that do not have access to Creator Insights. Nothing here promises a
+/// feature that does not exist yet (owner decision Q2).
 class CreatorStudioScreen extends StatelessWidget {
   const CreatorStudioScreen({super.key});
 
   static const title = 'Creator Studio';
-  static const intro =
-      'Creator Studio is coming soon. For now this shows your account at a '
-      'glance.';
+  static const intro = 'Your account at a glance.';
   static const footnote = 'Counts are as of your last refresh.';
-
-  static const insightsFootnote =
-      '$footnote Earnings and creator subscriptions are coming soon.';
 
   static void _back(BuildContext context) {
     if (context.canPop()) {
@@ -68,7 +61,7 @@ class CreatorStudioScreen extends StatelessWidget {
           ),
           Expanded(
             child: SingleChildScrollView(
-              // The floating bar's inset (`ui_shell`); 0 under the docked bar.
+              // The floating bar's inset.
               padding: EdgeInsets.only(
                 top: AppSpacing.md,
                 bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
@@ -103,18 +96,6 @@ class CreatorStudioScreen extends StatelessWidget {
                             ),
                           ),
                   ),
-                  // The flat boxes bring their own side margin; the raised
-                  // cards take the page's.
-                  Padding(
-                    padding: phone ? side : EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        CreatorInsightsGroup(style: _groupStyle(phone)),
-                        CreatorProgramsGroup(style: _groupStyle(phone)),
-                      ],
-                    ),
-                  ),
                   Padding(
                     padding: side,
                     child: Text(footnote, style: muted),
@@ -127,9 +108,6 @@ class CreatorStudioScreen extends StatelessWidget {
       ),
     );
   }
-
-  static SettingsGroupStyle _groupStyle(bool phone) =>
-      phone ? SettingsGroupStyle.raised : SettingsGroupStyle.flat;
 }
 
 class _InsightsPage extends StatelessWidget {
@@ -205,7 +183,7 @@ class _InsightsPage extends StatelessWidget {
                     const InsightsPanel(),
                     const SizedBox(height: 18),
                     Text(
-                      CreatorStudioScreen.insightsFootnote,
+                      CreatorStudioScreen.footnote,
                       style: TextStyle(
                         fontSize: 12,
                         color: colors.onSurfaceVariant,

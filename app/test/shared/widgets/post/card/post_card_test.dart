@@ -256,8 +256,10 @@ void main() {
     expect(find.text('Article title'), findsOneWidget);
   });
 
-  testWidgets('"hi @bob see https://x.y #go" has exactly 3 tappable spans and '
-      'the link opens externally', (tester) async {
+  testWidgets('"hi @bob see https://x.y #go" has exactly 2 tappable spans and '
+      'the link opens externally; with search off #go is plain', (
+    tester,
+  ) async {
     final opened = <String>[];
     var hashtagTaps = 0;
     await tester.pumpWidget(
@@ -274,7 +276,7 @@ void main() {
       ),
     );
 
-    expect(_tappableSpans(tester, 'hi @bob'), 3);
+    expect(_tappableSpans(tester, 'hi @bob'), 2);
 
     await tester.tapOnText(find.textRange.ofSubstring('https://x.y'));
     await tester.pump();
@@ -288,8 +290,10 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('@bob'));
     expect(opened, ['u-bob']);
 
+    // Hashtags are links only where search is on
+    // (post_card_hashtag_test.dart).
     await tester.tapOnText(find.textRange.ofSubstring('#go'));
-    expect(hashtagTaps, 1);
+    expect(hashtagTaps, 0);
   });
 
   testWidgets('"@Bob" is tappable by user_id; "@carol" without an entry is '
@@ -544,7 +548,7 @@ void main() {
       final all = labels.join('|');
       expect(all, contains('Link: https://x.y'));
       expect(all, contains('Mention @bob'));
-      expect(all, contains('Hashtag #go'));
+      expect(all, isNot(contains('Hashtag #go')));
 
       final menu = tester.getSize(find.byTooltip('More options'));
       expect(menu.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../feature_flags/feature_flags.dart';
-import '../feature_flags/ui_shell_feature_flag.dart';
 import 'app_router.dart';
 import '../feature_flags/shells_feature_flag.dart';
 
@@ -12,9 +11,15 @@ enum ShellKind { creatorStudio, premium, advertise, calls }
 
 /// Which shells exist at all (plan decision F1): a shell outside this set has
 /// no entry point and no route. A code decision, not a ramp decision; changing
-/// it is a one-line PR. Not `final` only so tests can narrow it (reset it in
+/// it is a one-line PR. Not `final` only so tests can change it (reset it in
 /// a `tearDown`); production code never assigns it.
-Set<ShellKind> kVisibleShells = Set.unmodifiable(ShellKind.values);
+///
+/// Calls and Advertise are left out until those features exist (owner
+/// decision Q2, PRODUCTION_ROADMAP.md): their pages only say "not yet".
+Set<ShellKind> kVisibleShells = Set.unmodifiable({
+  ShellKind.creatorStudio,
+  ShellKind.premium,
+});
 
 /// The type of [kShellPushExtra]. Deliberately not JSON-encodable: go_router
 /// stores an `extra` it cannot encode as `null` in the browser history entry,
@@ -60,8 +65,8 @@ class ShellEntry {
   final bool opensAsDialog;
 }
 
-/// Every shell in order: the rail More menu and the phone drawer list all four,
-/// in this order (the drawer after History, before Settings and Privacy). The
+/// Every shell in order: the rail More menu and the phone drawer list the
+/// visible ones ([kVisibleShells]) in this order (the drawer after History, before Settings and Privacy). The
 /// only place a shell's icon and label are named.
 const List<ShellEntry> kShellEntries = [
   ShellEntry(
@@ -92,12 +97,11 @@ const List<ShellEntry> kShellEntries = [
 ];
 
 /// The entries to offer the caller: the visible shells ([kVisibleShells]),
-/// only when `shells` **and** `ui_shell` are both on (plan decision F6).
-/// Empty otherwise. Rebuilds the caller when a flag changes; 0 RPCs.
+/// only when `shells` is on. Empty otherwise. Rebuilds the caller when a
+/// flag changes; 0 RPCs.
 List<ShellEntry> shellEntriesFor(BuildContext context) {
   final shells = isFeatureEnabled(context, kFeatureShells);
-  final newShell = isFeatureEnabled(context, kFeatureUiShell);
-  if (!shells || !newShell) return const [];
+  if (!shells) return const [];
   return [
     for (final entry in kShellEntries)
       if (kVisibleShells.contains(entry.kind)) entry,

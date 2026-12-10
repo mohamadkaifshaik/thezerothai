@@ -55,7 +55,7 @@ void main() {
   Future<({FakeEncryptedMessaging port, MessagingFlowRig rig})> open(
     WidgetTester tester, {
     List<ThreadEntry>? entries,
-    Set<String> flags = const {'messaging', 'graph', 'reports', 'ui_shell'},
+    Set<String> flags = const {'messaging', 'graph', 'reports'},
     Uint8List? payload,
     // false: the e2ee_dm flag is off with a vault on the device (`manage`).
     bool flagOn = true,
@@ -387,7 +387,7 @@ void main() {
     ) async {
       final r = await open(
         tester,
-        flags: const {'messaging', 'graph', 'ui_shell'},
+        flags: const {'messaging', 'graph'},
         payload: bytes(10),
       );
 

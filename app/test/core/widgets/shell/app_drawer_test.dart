@@ -851,7 +851,7 @@ void main() {
         await pump(
           tester,
           profile: _alice,
-          flags: {'graph', 'shells', 'ui_shell'},
+          flags: {'graph', 'shells'},
         );
         await openDrawer(tester);
         Finder chevronIn(String label) => find.descendant(
@@ -865,11 +865,12 @@ void main() {
           'Settings and Privacy',
           'Creator Studio',
           'Subscriptions',
-          'Advertise',
-          'Calls',
         ]) {
           expect(chevronIn(label), findsOneWidget, reason: label);
         }
+        // The build hides Calls and Advertise.
+        expect(find.text('Advertise'), findsNothing);
+        expect(find.text('Calls'), findsNothing);
       });
 
       testWidgets('the badge sits before the chevron on Follow requests', (
@@ -939,7 +940,6 @@ void main() {
               'bookmarks',
               'graph',
               'shells',
-              'ui_shell',
             },
             brightness: dark ? Brightness.dark : Brightness.light,
             textScale: 2,

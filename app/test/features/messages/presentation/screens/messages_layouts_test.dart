@@ -6,7 +6,6 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/presentation/conversations_screen.dart';
 import 'package:dzeroth/features/messages/presentation/draft_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
-import 'package:dzeroth/features/messages/presentation/widgets/messages_side_card.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +21,8 @@ import '../../../../support/rigs/messaging_flow_rig.dart';
 // Messages from the dzeroth-mobile, tablet and desktop mocks: the inbox, the
 // first message and the conversation. One model and one set of actions; the
 // phone has the gradient New message button, the tablet and desktop the
-// raised one in the header, and only the desktop has the side column card.
+// raised one in the header; from 840 dp "Select a conversation" sits beside
+// the list.
 
 const _screenshots = bool.fromEnvironment('MESSAGES_SCREENSHOTS');
 
@@ -92,7 +92,6 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     final phone = size.width < 600;
-    final desktop = size.width >= 1200;
 
     group('$name (${size.width.toInt()} dp)', () {
       testWidgets('inbox: the look', (tester) async {
@@ -132,15 +131,11 @@ void main() {
           ),
           phone ? findsOneWidget : findsNothing,
         );
-        // "Select a conversation": the tablet's detail pane, the desktop's
-        // side column card; the phone has none.
-        expect(
-          find.byType(MessagesSideCard),
-          desktop ? findsOneWidget : findsNothing,
-        );
+        // "Select a conversation": the detail beside the list from 840 dp
+        // (tablet and desktop); the phone has none.
         expect(
           find.text('Select a conversation'),
-          size.width >= 840 && !desktop ? findsOneWidget : findsNothing,
+          size.width >= 840 ? findsOneWidget : findsNothing,
         );
         expect(tester.takeException(), isNull);
       });

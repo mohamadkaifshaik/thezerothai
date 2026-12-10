@@ -21,7 +21,6 @@ import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/presentation/bloc/conversations_session.dart';
 import '../../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../../features/messages/presentation/messages_list_detail.dart';
-import '../../features/messages/presentation/widgets/messages_side_card.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../../features/notifications/presentation/widgets/follow_requests_card.dart'
@@ -43,7 +42,6 @@ import '../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'shell_entries.dart';
 import '../../shared/widgets/primitives/layout/app_side_column.dart';
 import '../feature_flags/feature_flags.dart';
-import '../feature_flags/ui_shell_feature_flag.dart';
 import '../theme/app_theme.dart';
 import '../widgets/states/app_account_chip.dart';
 import '../../features/settings/domain/settings_categories.dart';
@@ -66,16 +64,12 @@ import 'page_below.dart';
 
 /// The navigation chrome around the authenticated top-level destinations.
 ///
-/// With the `ui_shell` flag on (ADR-0034): Home, Explore, Plans, Notifications
-/// and Messages (each behind its flag, except Plans: it is never turned off,
-/// and with `beacons` off its page shows the paused state) are the bottom
-/// bar and the first rail items; Lists, Communities, History, Profile and More
-/// follow on the rail and in the drawer (Profile also from the avatar);
-/// Settings and Sign out live in the avatar drawer (phones) and the account
-/// chip menu (wide screens), like X. With it off: the legacy chrome, Settings
-/// as a fourth destination (and the Messages entry inside it), no drawer, no
-/// account chip, and the compose button wherever posting is offered. The flag
-/// gates the navigation structure only, not the colours.
+/// ADR-0034: Home, Explore, Plans, Notifications and Messages (each behind
+/// its flag, except Plans: it is never turned off, and with `beacons` off its
+/// page shows the paused state) are the bottom bar and the first rail items;
+/// Lists, Communities, History, Profile and More follow on the rail and in the
+/// drawer (Profile also from the avatar); Settings and Sign out live in the
+/// avatar drawer (phones) and the account chip menu (wide screens), like X.
 /// Wired as a `ShellRoute` builder in
 /// [AppRouter] so it persists navigation state across pushes.
 class MainShell extends StatelessWidget {
@@ -105,7 +99,6 @@ class MainShell extends StatelessWidget {
 
   /// The destinations, in display order (primaries first, then secondaries).
   static List<_Destination> _destinationsFor({
-    required bool newShell,
     required bool explore,
     required bool notifications,
     required bool messages,
@@ -114,14 +107,12 @@ class MainShell extends StatelessWidget {
     required bool communities,
     required bool plans,
     required bool rankings,
-    required bool settings,
     void Function(BuildContext anchor)? onMore,
   }) {
     const secondary = AppNavGroup.secondary;
     // Home, Explore, Plans, Notifications, Messages are the primaries
     // (ADR-0034); Lists, Communities, History, Profile, More follow as
-    // secondary. The legacy chrome keeps its old list: Home, Notifications,
-    // Profile, Settings, all in the bar.
+    // secondary.
     const home = _Destination(
       _Tab.home,
       AppNavDestination(
@@ -176,9 +167,9 @@ class MainShell extends StatelessWidget {
               selectedIcon: Icons.notifications,
               label: 'Notifications',
               dzIcon: DzIcons.bell,
-              // In the new shell, Notifications lives in Home's top header
-              // while Rankings takes its slot in the phone bottom bar.
-              group: newShell ? secondary : AppNavGroup.primary,
+              // Notifications lives in Home's top header on a phone while
+              // Rankings takes its slot in the bottom bar.
+              group: secondary,
               floatingSelectedColor: AppPalette.phoneNavSelection,
             ),
           )
@@ -201,30 +192,18 @@ class MainShell extends StatelessWidget {
         icon: Icons.person_outline,
         selectedIcon: Icons.person,
         label: 'Profile',
-        // Off the phone bar in the new shell: the avatar and the drawer
-        // header open it (ADR-0034 section 2).
-        group: newShell ? secondary : AppNavGroup.primary,
+        // Off the phone bar: the avatar and the drawer header open it
+        // (ADR-0034 section 2).
+        group: secondary,
       ),
     );
-    final settingsTab = settings
-        ? const _Destination(
-            _Tab.settings,
-            AppNavDestination(
-              icon: Icons.settings_outlined,
-              selectedIcon: Icons.settings,
-              label: 'Settings',
-            ),
-          )
-        : null;
     return [
       home,
       ?exploreTab,
       ?plansTab,
       ?rankingsTab,
-      if (!newShell) ?notificationsTab,
       ?messagesTab,
-      if (!newShell) ...[profileTab, ?settingsTab],
-      if (newShell) ?notificationsTab,
+      ?notificationsTab,
       if (lists)
         const _Destination(
           _Tab.lists,
@@ -255,7 +234,7 @@ class MainShell extends StatelessWidget {
             group: secondary,
           ),
         ),
-      if (newShell) ...[profileTab, ?settingsTab],
+      profileTab,
       // Rail only: the menu of the shell entries (Creator Studio, Premium, ...).
       // It opens a menu at the item and never navigates; below 600dp the
       // drawer carries those entries.
@@ -274,13 +253,9 @@ class MainShell extends StatelessWidget {
     ];
   }
 
-  /// The selected tab, or null on screens that belong to no tab (Settings in
-  /// the new shell, where it is not a destination).
-  _Tab? _selectedTab({
-    required bool settingsTab,
-    String? ownHandle,
-    String? ownUserId,
-  }) {
+  /// The selected tab, or null on screens that belong to no tab (Settings,
+  /// which is not a destination).
+  _Tab? _selectedTab({String? ownHandle, String? ownUserId}) {
     if (location.startsWith(AppRouter.explorePath)) return _Tab.explore;
     if (location.startsWith('/notifications')) return _Tab.notifications;
     // The inbox and its Requests folder (the shell's children). A conversation
@@ -310,9 +285,7 @@ class MainShell extends StatelessWidget {
           ? _Tab.profile
           : null;
     }
-    if (location.startsWith('/settings')) {
-      return settingsTab ? _Tab.settings : null;
-    }
+    if (location.startsWith('/settings')) return null;
     return _Tab.home;
   }
 
@@ -328,7 +301,7 @@ class MainShell extends StatelessWidget {
     );
     if (unverified) return const VerifyEmailView();
     // Until GetMe has said which features are on, every flag reads off: the
-    // Home placeholder and the legacy bar would flash. Hold the splash.
+    // Home placeholder would flash. Hold the splash.
     final pending = context.select(
       (OnboardingBloc bloc) => bloc.state.featuresPending,
     );
@@ -388,7 +361,6 @@ class MainShell extends StatelessWidget {
       (OnboardingBloc bloc) => bloc.state.refreshFailed,
     );
     final canCompose = canComposeAt(context, location);
-    final newShell = isFeatureEnabled(context, kFeatureUiShell);
     final pinnedCommunitySelected =
         (_shellTopLocation(context) ?? location) == AppRouter.homePath &&
         ShellFabScope.watch(context)
@@ -403,49 +375,40 @@ class MainShell extends StatelessWidget {
     final unread = notificationsEnabled
         ? context.select((UnreadBadgeCubit cubit) => cubit.state)
         : 0;
-    // Messages: the new shell with `messaging` on for the caller. The
-    // legacy chrome has an entry in Settings instead. The badge cubit is read
-    // only when the tab exists.
-    final messagingOn =
-        newShell && isFeatureEnabled(context, kFeatureMessaging);
+    // Messages: `messaging` on for the caller. The badge cubit is read only
+    // when the tab exists.
+    final messagingOn = isFeatureEnabled(context, kFeatureMessaging);
     // A build below the server's floor keeps the destination: it opens the
     // update prompt (no badge: nothing is fetched).
     final messagesEnabled =
-        messagingOn ||
-        (newShell && featureNeedsUpdate(context, kFeatureMessaging));
+        messagingOn || featureNeedsUpdate(context, kFeatureMessaging);
     final unreadMessages = messagingOn
         ? context.select((MessagesBadgeCubit cubit) => cubit.state)
         : 0;
-    // Bookmarks entry points (rail here, drawer row): the new shell only,
-    // with `bookmarks` on for the caller, and `posts` (the route needs it).
+    // Bookmarks entry points (rail here, drawer row): `bookmarks` on for
+    // the caller, and `posts` (the route needs it).
     final bookmarksEntry =
-        newShell &&
         isFeatureEnabled(context, kFeatureBookmarks) &&
         isFeatureEnabled(context, kFeaturePosts);
-    // Explore: the new shell with `search` on, second after Home.
-    final exploreEntry = newShell && isFeatureEnabled(context, kFeatureSearch);
+    // Explore: `search` on, second after Home.
+    final exploreEntry = isFeatureEnabled(context, kFeatureSearch);
     final shellEntries = shellEntriesFor(context);
-    // The tablet shell (600-1199dp): `ui_shell` and `ui_tablet` both on.
-    // Either off keeps today's 600-1199dp layout; phones and desktop never
-    // change with it.
+    // The tablet shell (600-1199dp).
     final width = MediaQuery.sizeOf(context).width;
-    final tabletLayout = newShell && ShellBand.of(width).isTablet;
+    final tabletLayout = ShellBand.of(width).isTablet;
     // More's own rows: the shell entries and Articles (`posts`).
     final moreHasOwnRows =
         shellEntries.isNotEmpty || isFeatureEnabled(context, kFeaturePosts);
     final tabs = _destinationsFor(
-      newShell: newShell,
       explore: exploreEntry,
       notifications: notificationsEnabled,
       messages: messagesEnabled,
       bookmarks: bookmarksEntry,
-      lists: newShell && isFeatureEnabled(context, kFeatureLists),
-      communities: newShell && isFeatureEnabled(context, kFeatureCommunities),
-      // Never gated on `beacons` (ADR-0034 section 4); the legacy chrome has
-      // no Plans tab.
-      plans: newShell,
-      rankings: newShell,
-      settings: !newShell,
+      lists: isFeatureEnabled(context, kFeatureLists),
+      communities: isFeatureEnabled(context, kFeatureCommunities),
+      // Never gated on `beacons` (ADR-0034 section 4).
+      plans: true,
+      rankings: true,
       // The tablet rail keeps More whenever it has rows, folded secondary
       // destinations included (a short window); `AppNavRail` hides it when
       // it has none.
@@ -454,7 +417,6 @@ class MainShell extends StatelessWidget {
           : null,
     );
     final selected = _selectedTab(
-      settingsTab: !newShell,
       ownHandle: ownHandle,
       ownUserId: ownProfile?.userId,
     );
@@ -496,7 +458,7 @@ class MainShell extends StatelessWidget {
 
     void openCompose() => context.push(AppRouter.composePath);
     // Settings is master-detail from 1200dp (the list beside the open page),
-    // only in the new shell. On the tablet layout it is list-detail from
+    // On the tablet layout it is list-detail from
     // 840dp (band B): the categories beside the category or leaf page, which
     // the route draws itself (`SettingsScreen`), so the shell navigator is
     // never swapped out. The scaffold and `SettingsScreen` take the same
@@ -506,9 +468,7 @@ class MainShell extends StatelessWidget {
     // the desktop, as rows of the categories list, with their own routes.
     final onSidePage = isSettingsSidePage(location);
     final masterDetail =
-        newShell &&
-        (onSettings || onSidePage) &&
-        width >= AppBreakpoints.desktop;
+        (onSettings || onSidePage) && width >= AppBreakpoints.desktop;
     final settingsListDetail =
         tabletLayout && onSettings && ShellBand.of(width) == ShellBand.expanded;
     // Plans is list-detail in band B too (T5), on `/plans` and `/plans/:id`
@@ -536,16 +496,16 @@ class MainShell extends StatelessWidget {
         beaconsOn &&
         plansMatch != null &&
         context.read<PlansSession?>() != null;
-    // Messages is list-detail in band B too (T6), with the app's hoisted
-    // folders (`ConversationsSession`): on the shell's `/messages` and
-    // `/messages/requests` (read from the shell navigator's top page, as
-    // Plans) beside the route's placeholder, and in the split page beside the
-    // thread.
-    final messagesBandB =
-        plansBandB &&
+    // Messages is list-detail from 840dp, band B and desktop (T6, roadmap
+    // P1-4), with the app's hoisted folders (`ConversationsSession`): on the
+    // shell's `/messages` and `/messages/requests` (read from the shell
+    // navigator's top page, as Plans) beside the route's placeholder, and in
+    // the split page beside the thread.
+    final messagesListDetail =
+        (plansBandB || width >= AppBreakpoints.desktop) &&
         context.read<ConversationsSession?>() != null &&
         !featureNeedsUpdate(context, kFeatureMessaging);
-    final messagesMaster = !messagesBandB
+    final messagesMaster = !messagesListDetail
         ? null
         : split
         ? splitFolder
@@ -598,8 +558,6 @@ class MainShell extends StatelessWidget {
           context.go(AppRouter.rankingsPath);
         case _Tab.bookmarks:
           context.go(AppRouter.bookmarksPath);
-        case _Tab.settings:
-          context.go(AppRouter.settingsPath);
         case _Tab.more:
           // Opens a menu through `onActivate`; never navigates.
           break;
@@ -615,7 +573,7 @@ class MainShell extends StatelessWidget {
     // The slots through which a page lends the context pane sections built
     // over its own state (T8a). Present at every width and in every mode, so
     // the tree around the shell navigator keeps its shape.
-    // The search pill: the new shell with `search` on, except on Explore and
+    // The search pill: `search` on, except on Explore and
     // the search results, where the pill is in the centre header (desktop
     // SearchResults has none in the side column).
     final Widget? searchPill =
@@ -647,11 +605,6 @@ class MainShell extends StatelessWidget {
           AppRouter.rankingsPath,
           AppRouter.messagesPath,
         }.contains(_shellTopLocation(context) ?? location),
-        // The redesigned rail look (600dp and up) with the new shell only.
-        redesignedRail: newShell,
-        // Both flags at any width: from 1200dp the desktop composition is
-        // unchanged, but modals and snack bars centre on its column (D1).
-        layout: newShell ? ShellLayout.tablet : ShellLayout.legacy,
         moreHasOwnRows: moreHasOwnRows,
         // A short tablet rail folds Lists, Communities, History and Profile
         // into More: they head its menu and open as from the rail.
@@ -668,6 +621,9 @@ class MainShell extends StatelessWidget {
               ),
           ],
         ),
+        // The thread lends the peer's boxes to the side column; keep it
+        // beside the Messages list where the window fits both.
+        sideBesideMaster: messagesMaster != null,
         masterPane: masterDetail
             // The desktop mock: the categories beside the open one (Your
             // account when none is chosen) or its leaf page.
@@ -693,6 +649,7 @@ class MainShell extends StatelessWidget {
                 key: ValueKey(messagesMaster),
                 folder: messagesMaster,
                 selectedId: split ? messagesThreadIdOf(location) : null,
+                selectedGroupId: split ? messagesGroupIdOf(location) : null,
                 split: split,
               )
             : null,
@@ -708,24 +665,21 @@ class MainShell extends StatelessWidget {
             (isCommunityPageAt(location) ||
                 isProfilePageAt(_shellTopLocation(context) ?? location)) &&
             !refreshFailed,
-        drawer: newShell ? const AppDrawer() : null,
-        floatingBar: newShell,
-        accountChipBuilder: newShell
-            ? (extended) => AppAccountChip(extended: extended)
-            : null,
+        drawer: const AppDrawer(),
+        accountChipBuilder: (extended) => AppAccountChip(extended: extended),
         sideColumn: ShellSideColumnView(
           location: sidePaneLocation,
           links: sideLinks,
           header: searchPill,
           fallback: AppSideColumn(
             header: searchPill,
-            // "You might like": the new shell, `graph` and
+            // "You might like": `graph` and
             // `follow_suggestions` all on. The card draws nothing until the shared
             // list has rows, so the column is unchanged otherwise.
             sections: [
               // The desktop "Happening nearby" hero, first in the column on
               // Home, Drafts, Plans and My plans; draws nothing without an answer.
-              if (newShell && happeningNearbyOnLocation(sidePaneLocation))
+              if (happeningNearbyOnLocation(sidePaneLocation))
                 const HappeningNearbyCard(),
               // F16 (R8): on Notifications, the follow-requests card (its own
               // `ListFollowRequests(3)`), above the trends. The page's inline
@@ -741,13 +695,6 @@ class MainShell extends StatelessWidget {
                   maintainState: true,
                   child: const FollowRequestsSideCard(),
                 ),
-              // The inbox beside nothing: "Select a conversation" (desktop
-              // Conversations; the tablet draws its detail placeholder).
-              if (messagesShellMasterFolder(
-                    _shellTopLocation(context) ?? location,
-                  ) !=
-                  null)
-                const MessagesSideCard(),
               // "Talked about today": the top 5 trends; draws nothing unless
               // `search` + `trends` are on and the shared list has rows.
               // Not beside Explore and its See all pages: they list the
@@ -759,17 +706,16 @@ class MainShell extends StatelessWidget {
               // grid): the page lends the strip over its own Media tab feed,
               // through a slot. Only on a profile, with `posts` and
               // `profile_tabs` on.
-              if (newShell &&
-                  isFeatureEnabled(context, kFeaturePosts) &&
+              if (isFeatureEnabled(context, kFeaturePosts) &&
                   isFeatureEnabled(context, kFeatureProfileTabs) &&
                   _isProfileHomeLocation(sidePaneLocation))
                 ContextPaneSlot(
                   location: sidePaneLocation,
                   placeholder: const ProfileMediaStripPlaceholder(),
                 ),
-              if (newShell && sidePaneLocation == AppRouter.rankingsPath)
+              if (sidePaneLocation == AppRouter.rankingsPath)
                 const ContextPaneSlot(location: AppRouter.rankingsPath),
-              if (newShell && isFollowSuggestionsEnabled(context))
+              if (isFollowSuggestionsEnabled(context))
                 const WhoToFollowCard(
                   title: 'You might like',
                   homeReferenceStyle: true,
@@ -779,15 +725,13 @@ class MainShell extends StatelessWidget {
               // The desktop mocks' "Plans near you" (Explore, Post detail, My
               // plans): the public plans of the hoisted `/plans` list,
               // with `beacons` on.
-              if (newShell &&
-                  isFeatureEnabled(context, kFeatureBeacons) &&
+              if (isFeatureEnabled(context, kFeatureBeacons) &&
                   _showsUpcomingPlans(sidePaneLocation))
                 if (context.read<PlansSession?>() case final session?)
                   UpcomingPlansCard(session: session),
               // The desktop Lists mock's "Discover new Lists", with `lists`
               // and `list_follows` on (the shell checks both).
-              if (newShell &&
-                  isFeatureEnabled(context, kFeatureLists) &&
+              if (isFeatureEnabled(context, kFeatureLists) &&
                   isFeatureEnabled(context, kFeatureListFollows) &&
                   sidePaneLocation == AppRouter.listsPath)
                 const DiscoverListsCard(),
@@ -936,7 +880,6 @@ enum _Tab {
   plans,
   rankings,
   profile,
-  settings,
   more,
 }
 

@@ -21,8 +21,7 @@ const _destinations = [
 
 /// The profile's tabbed feed (a `TimelineFeedView` per tab, inside the
 /// `TabBarView` of a `NestedScrollView`) under the phone chrome of the shell:
-/// the end of a tab must clear the floating bar (`ui_shell` on), and the
-/// docked bar of the legacy chrome is unchanged. The inner lists scroll at a
+/// the end of a tab must clear the floating bar. The inner lists scroll at a
 /// depth below the shell's scroll-hide listener, so nothing here relies on
 /// the bar hiding; the tests jump instead of dragging for the same reason.
 void main() {
@@ -41,7 +40,6 @@ void main() {
         selectedIndex: null,
         onDestinationSelected: (_) {},
         destinations: _destinations,
-        floatingBar: floating,
         body: screen,
       ),
     );
@@ -62,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('ui_shell on: the last row of a tab ends above the pill', (
+  testWidgets('the last row of a tab ends above the pill', (
     tester,
   ) async {
     await open(tester, floating: true);
@@ -70,7 +68,7 @@ void main() {
 
     final opacity = tester.widget<AnimatedOpacity>(
       find.ancestor(
-        of: find.byType(AppBottomBar),
+        of: find.byType(AppFloatingBottomBar),
         matching: find.byType(AnimatedOpacity),
       ),
     );
@@ -86,17 +84,4 @@ void main() {
     expect(last.bottom, lessThanOrEqualTo(pill.top));
   });
 
-  testWidgets('ui_shell off: the tab ends at the top of the docked bar', (
-    tester,
-  ) async {
-    await open(tester, floating: false);
-    await jumpToEnd(tester);
-
-    expect(find.byType(AppFloatingBottomBar), findsNothing);
-    final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-    expect(barTop, 800 - 56);
-    final last = tester.getRect(find.byType(FeedPostRow).last);
-    expect(last.bottom, lessThanOrEqualTo(barTop));
-    expect(last.bottom, greaterThan(barTop - 56));
-  });
 }

@@ -50,38 +50,31 @@ void main() {
     const full = ComposerPresentation.fullScreen;
     const legacy = ComposerPresentation.legacyDialog;
     const desktop = ComposerPresentation.desktopDialog;
-    final cases = <(double, bool, bool, bool, ComposerPresentation)>[
-      // width, tablet flags, page below, reply -> presentation
-      (390, true, true, false, full),
-      (599, true, true, false, full),
-      (600, true, true, false, dialog),
-      (839, true, true, false, dialog),
-      (840, true, true, false, dialog),
-      (1199, true, true, false, dialog),
-      (1200, true, true, false, desktop),
-      (1440, true, true, false, desktop),
-      (1440, false, true, false, desktop),
-      (1440, true, false, false, full), // cold start (a deep link)
-      (1024, true, false, false, full), // cold start
-      (1024, false, true, false, full),
-      (599, true, true, true, full),
-      (600, true, true, true, dialog),
-      (699, true, true, true, dialog),
-      (1199, true, true, true, dialog),
-      (1200, true, true, true, legacy),
-      (1024, true, false, true, full), // cold start on the tablet layout
-      (1200, true, false, true, legacy), // desktop: today's
-      (600, false, true, true, full),
-      (699, false, true, true, full),
-      (700, false, true, true, legacy),
-      (1024, false, false, true, legacy),
+    final cases = <(double, bool, bool, ComposerPresentation)>[
+      // width, page below, reply -> presentation
+      (390, true, false, full),
+      (599, true, false, full),
+      (600, true, false, dialog),
+      (839, true, false, dialog),
+      (840, true, false, dialog),
+      (1199, true, false, dialog),
+      (1200, true, false, desktop),
+      (1440, true, false, desktop),
+      (1440, false, false, full), // cold start (a deep link)
+      (1024, false, false, full), // cold start
+      (599, true, true, full),
+      (600, true, true, dialog),
+      (699, true, true, dialog),
+      (1199, true, true, dialog),
+      (1200, true, true, legacy),
+      (1024, false, true, full), // cold start on the tablet layout
+      (1200, false, true, legacy), // desktop: today's
     ];
-    for (final (width, tablet, below, reply, expected) in cases) {
-      test('$width tablet=$tablet below=$below reply=$reply', () {
+    for (final (width, below, reply, expected) in cases) {
+      test('$width below=$below reply=$reply', () {
         expect(
           composerPresentationFor(
             width: width,
-            tabletLayout: tablet,
             hasPageBelow: below,
             reply: reply,
           ),
@@ -91,7 +84,7 @@ void main() {
     }
   });
 
-  group('/compose by width and flag mode', () {
+  group('/compose by width', () {
     for (final MapEntry(key: mode, value: flags)
         in kComposerFlagModes.entries) {
       for (final width in <double>[
@@ -105,8 +98,7 @@ void main() {
         1199,
         1200,
       ]) {
-        final tablet =
-            mode.startsWith('ui_shell') && width >= 600 && width < 1200;
+        final tablet = width >= 600 && width < 1200;
         final desktop = width >= 1200;
         testWidgets('$mode at ${width.toInt()}: '
             '${tablet
@@ -157,7 +149,7 @@ void main() {
     }
   });
 
-  group('/compose/reply/:id by width and flag mode', () {
+  group('/compose/reply/:id by width', () {
     for (final MapEntry(key: mode, value: flags)
         in kComposerFlagModes.entries) {
       for (final width in <double>[
@@ -171,8 +163,7 @@ void main() {
         1199,
         1200,
       ]) {
-        final tabletMode = mode.startsWith('ui_shell');
-        final tablet = tabletMode && width >= 600 && width < 1200;
+        final tablet = width >= 600 && width < 1200;
         final legacy = !tablet && width >= 700;
         testWidgets(
           '$mode at ${width.toInt()}: ${tablet
@@ -475,34 +466,6 @@ void main() {
       expect(rig.getPostCalls, 1);
     });
 
-    testWidgets('reply off the tablet layout: 699 <-> 700 keeps the editor', (
-      tester,
-    ) async {
-      final rig = ComposerTabletRig();
-      await rig.pump(
-        tester,
-        width: 699,
-        height: 900,
-        flags: kComposerFlagModes['neither']!,
-      );
-      await rig.push(
-        tester,
-        AppRouter.composeReplyPath(rig.parent.post.postId),
-      );
-      await tester.enterText(find.byType(TextField).first, 'Agreed');
-      await tester.pump();
-      final cubit = composerCubitOf(tester);
-      final field = editorStateOf(tester);
-      await rig.resize(tester, 700);
-      expect(dialogAround(findReplyComposer()), findsOneWidget);
-      expect(composerCubitOf(tester), same(cubit));
-      expect(editorStateOf(tester), same(field));
-      await rig.resize(tester, 699);
-      expect(dialogAround(findReplyComposer()), findsNothing);
-      expect(composerCubitOf(tester), same(cubit));
-      expect(rig.getPostCalls, 1);
-    });
-
     testWidgets('Drafts pushed over the dialog and back', (tester) async {
       final rig = ComposerTabletRig();
       await rig.pump(tester, flags: {...kComposerTabletFlags, kFeatureDrafts});
@@ -592,19 +555,6 @@ void main() {
       });
     }
 
-    for (final (mode, flags) in [
-      ('neither', kComposerFlagModes['neither']!),
-    ]) {
-      testWidgets('$mode at 834: Escape does nothing', (tester) async {
-        final rig = ComposerTabletRig();
-        await rig.pump(tester, width: 834, height: 900, flags: flags);
-        await rig.push(tester, AppRouter.composePath);
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
-        expect(findComposer(), findsOneWidget);
-      });
-    }
-
     testWidgets('reply dialog: Escape closes it', (tester) async {
       final rig = ComposerTabletRig();
       await rig.pump(tester, width: 834, height: 1194);
@@ -662,24 +612,6 @@ void main() {
       expect(find.text('half a thought'), findsOneWidget);
     });
 
-    testWidgets('900 off the tablet layout: Escape still does nothing', (
-      tester,
-    ) async {
-      final rig = ComposerTabletRig();
-      await rig.pump(
-        tester,
-        width: 900,
-        height: 900,
-        flags: kComposerFlagModes['neither']!,
-      );
-      await rig.push(
-        tester,
-        AppRouter.composeReplyPath(rig.parent.post.postId),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(findReplyComposer(), findsOneWidget);
-    });
   });
 
   group('the scrim and the page underneath', () {

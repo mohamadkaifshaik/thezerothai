@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/icons/dz_icon.dart';
 import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
@@ -308,10 +307,7 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                       'Posts from people on this List will show up here.',
                   fillViewport: true,
                   showPending: false,
-                  homeReferenceStyle: isFeatureEnabled(
-                    context,
-                    kFeatureUiShell,
-                  ),
+                  homeReferenceStyle: true,
                   // Below the top row (Back and the menu on the phone hero,
                   // the bar on wide layouts).
                   newPostsPillTop: AppSize.headerRow + AppSpacing.sm,

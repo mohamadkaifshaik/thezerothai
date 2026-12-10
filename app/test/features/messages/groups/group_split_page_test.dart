@@ -1,0 +1,142 @@
+import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/router/main_shell.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/fixtures/messages_tablet_fixtures.dart';
+import '../../../support/rigs/messaging_flow_rig.dart';
+import 'fake_group_chats.dart';
+
+/// Roadmap P1-3 (B2, B3): the group pages are pages of the Messages split,
+/// as a one-to-one thread is. Phones keep a full-screen page; from 840 dp the
+/// rail and the inbox list stay beside the group, with its row selected; from
+/// 1200 dp the group is inside the desktop shell. The group composer is the
+/// shared [MessageInputBar].
+void main() {
+  final trip = 'ab12' * 8;
+  final team = 'cd34' * 8;
+  const flags = {...kMessagesTabletFlags, 'groups'};
+
+  Future<(MessagingFlowRig, FakeGroupChats)> open(
+    WidgetTester tester, {
+    required String location,
+    double width = 1024,
+  }) async {
+    final chats = FakeGroupChats()
+      ..groups.addAll([
+        aGroup(id: trip, name: 'Trip'),
+        aGroup(id: team, name: 'Team'),
+      ])
+      ..thread = GroupThread(
+        group: aGroup(id: trip),
+        items: const [],
+      );
+    final rig = MessagingFlowRig(server: tabletServer(), flags: flags);
+    await rig.pump(
+      tester,
+      location: location,
+      size: Size(width, 900),
+      hoisted: true,
+      extraProviders: [RepositoryProvider<GroupChats>.value(value: chats)],
+    );
+    return (rig, chats);
+  }
+
+  Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
+
+  Finder groupRow(String name) =>
+      inMessagesPane(find.widgetWithText(ListTile, name));
+
+  Finder shellAround(Type page) =>
+      find.ancestor(of: find.byType(page), matching: find.byType(MainShell));
+
+  testWidgets('1024: the group beside the rail and the inbox, its row '
+      'selected', (tester) async {
+    await open(tester, location: AppRouter.groupPath(trip));
+
+    expect(find.byType(GroupThreadScreen), findsOneWidget);
+    expect(shellAround(GroupThreadScreen), findsOneWidget);
+    expect(find.byType(AppNavRail), findsOneWidget);
+    expect(findMessagesPane(), findsOneWidget);
+    expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
+    expect(tester.widget<ListTile>(groupRow('Team')).selected, isFalse);
+    // The group is the detail: after the rail and the list.
+    final list = ShellGeometry.listPaneWidthFor(1024 - 80);
+    expect(tester.getRect(find.byType(GroupThreadScreen)).left, 80 + list + 1);
+    expect(tester.takeException(), isNull);
+    await done(tester);
+  });
+
+  testWidgets('1024: another group replaces the open one; the open row does '
+      'nothing', (tester) async {
+    final (rig, _) = await open(tester, location: AppRouter.messagesPath);
+    await tester.tap(groupRow('Trip'));
+    await tester.pumpAndSettle();
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupPath(trip)]);
+
+    await tester.tap(groupRow('Team'));
+    await tester.pumpAndSettle();
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupPath(team)]);
+    expect(tester.widget<ListTile>(groupRow('Team')).selected, isTrue);
+
+    await tester.tap(groupRow('Team'));
+    await tester.pumpAndSettle();
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupPath(team)]);
+    await done(tester);
+  });
+
+  testWidgets('1024: New group opens beside the list', (tester) async {
+    final (rig, _) = await open(tester, location: AppRouter.messagesPath);
+    await tester.tap(inMessagesPane(find.text(kNewGroupTitle)));
+    await tester.pumpAndSettle();
+
+    expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupNewPath]);
+    expect(shellAround(NewGroupScreen), findsOneWidget);
+    expect(findMessagesPane(), findsOneWidget);
+    await done(tester);
+  });
+
+  testWidgets('390: the group is a full-screen page with no shell', (
+    tester,
+  ) async {
+    await open(tester, location: AppRouter.groupPath(trip), width: 390);
+
+    expect(find.byType(GroupThreadScreen), findsOneWidget);
+    expect(shellAround(GroupThreadScreen), findsNothing);
+    expect(find.byType(AppNavRail), findsNothing);
+    await done(tester);
+  });
+
+  testWidgets('1440: the group is inside the desktop shell beside the list, '
+      'as a one-to-one thread is', (tester) async {
+    await open(tester, location: AppRouter.groupPath(trip), width: 1440);
+
+    expect(shellAround(GroupThreadScreen), findsOneWidget);
+    expect(findMessagesPane(), findsOneWidget);
+    expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
+    expect(tester.takeException(), isNull);
+    await done(tester);
+  });
+
+  testWidgets('the group composer is the shared message bar', (tester) async {
+    await open(tester, location: AppRouter.groupPath(trip));
+
+    expect(
+      find.descendant(
+        of: find.byType(GroupThreadScreen),
+        matching: find.byType(MessageInputBar),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(MessageInputBar.fieldKey), findsOneWidget);
+    await done(tester);
+  });
+}

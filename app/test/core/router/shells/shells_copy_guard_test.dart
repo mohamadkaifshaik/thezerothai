@@ -15,6 +15,9 @@ import '../../../support/rigs/shells_harness.dart';
 /// menu. The Premium pop-up is the only place a rupee amount may
 /// appear, and only the ones in `kPremiumPlans`. Runs on every copy change.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   group('the guard itself catches what it must', () {
     void fails(String text, {bool allowPlanAmounts = false}) => expect(
       () => expectCleanShellCopy(text, allowPlanAmounts: allowPlanAmounts),
@@ -89,7 +92,14 @@ void main() {
           );
           final text = shellVisibleText(tester, entry.value);
           expect(text, isNotEmpty);
-          expect(text.toLowerCase(), contains('coming soon'));
+          // Creator Studio shows only what exists; the two hidden pages say
+          // their feature is coming.
+          expect(
+            text.toLowerCase(),
+            entry.key == AppRouter.creatorStudioPath
+                ? isNot(contains('coming soon'))
+                : contains('coming soon'),
+          );
           // Screen 40 includes this exact label in the Calls preview.
           final guardedText = entry.key == AppRouter.callsPath
               ? text
