@@ -113,8 +113,12 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   `ui_shell`).
 - [x] **P1-2** Hygiene sweep: D4, D5, D6. Done: the two unused Gemini SVGs and the `json_serializable` dev dependency
   are gone; `bootstrap.dart` and `interceptors.dart` log through `package:logging` (printed in debug builds only).
-- [ ] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
-  `MessageComposer` (B3).
+- [x] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
+  `MessageComposer` (B3). The group pages (new, thread, info) are now pages of the Messages split, as a one-to-one
+  thread is: full screen on phones, rail + inbox list + group from 840 dp (the open group's row selected, other rows
+  replace it), inside the desktop shell from 1200 dp. The field, Send button, counter, problem hint and Enter rules
+  moved into one `MessageInputBar` that both composers use; group text is checked with the same `analyzePostDraft`
+  as the server's post grammar. Group message actions use `showAppSheet` (a dialog on wide screens).
 - [ ] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
 - [ ] **P1-5** Rail on Drafts/Scheduled and the article editor. Deep-linked `/compose` opens the dialog over Home on
   wide screens (W2).
@@ -157,3 +161,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-1: one shell (legacy shell, `ui_shell`/`ui_tablet` client checks and their tests removed) | #1224 |
 | 2026-12-10 | P1-2: unused assets and dev dependency removed, release `debugPrint` routed through `logging` | #1224 |
 | 2026-12-10 | P1-7: Calls and Advertise hidden, Creator Studio placeholders removed, hashtags open search or stay plain | #1224 |
+| 2026-12-10 | P1-3: group chats in the shell and the Messages split, one shared message input bar | #1224 |

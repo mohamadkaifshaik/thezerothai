@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_theme.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -22,11 +23,15 @@ class GroupsSection extends StatelessWidget {
     required this.ownUserId,
     required this.onOpenGroup,
     required this.onNewGroup,
+    this.selectedId,
   });
 
   final String ownUserId;
   final void Function(String groupId) onOpenGroup;
   final VoidCallback? onNewGroup;
+
+  /// The group open beside the list (band B), highlighted.
+  final String? selectedId;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +69,7 @@ class GroupsSection extends StatelessWidget {
               _GroupRow(
                 group: g,
                 ownUserId: ownUserId,
+                selected: g.id == selectedId,
                 onTap: () => onOpenGroup(g.id),
               ),
             const Divider(height: 1),
@@ -78,11 +84,13 @@ class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.group,
     required this.ownUserId,
+    required this.selected,
     required this.onTap,
   });
 
   final pb.Group group;
   final String ownUserId;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -91,6 +99,10 @@ class _GroupRow extends StatelessWidget {
     final unread = group.unreadCount.toInt();
     return ListTile(
       onTap: onTap,
+      selected: selected,
+      // The same selected-row background as a conversation row.
+      selectedTileColor: context.appColors.selectedRow,
+      selectedColor: theme.colorScheme.onSurface,
       leading: CircleAvatar(
         child: Text(group.name.characters.firstOrNull?.toUpperCase() ?? '#'),
       ),
@@ -129,6 +141,9 @@ class InboxGroups extends StatefulWidget {
     required this.chats,
     required this.ownUserId,
     required this.canCreate,
+    this.selectedId,
+    this.onOpenGroup,
+    this.onNewGroup,
   });
 
   final GroupChats chats;
@@ -136,6 +151,14 @@ class InboxGroups extends StatefulWidget {
 
   /// False in read-only messaging: no New group action.
   final bool canCreate;
+
+  /// The group open beside the list (band B), highlighted.
+  final String? selectedId;
+
+  /// Opens a group and New group; default `push` (the list panes replace the
+  /// open page instead).
+  final void Function(String groupId)? onOpenGroup;
+  final VoidCallback? onNewGroup;
 
   @override
   State<InboxGroups> createState() => _InboxGroupsState();
@@ -175,10 +198,13 @@ class _InboxGroupsState extends State<InboxGroups> {
         listener: (context, _) => _cubit.load(),
         child: GroupsSection(
           ownUserId: widget.ownUserId,
-          onOpenGroup: (id) => context.push(AppRouter.groupPath(id)),
-          onNewGroup: widget.canCreate
-              ? () => context.push(AppRouter.groupNewPath)
-              : null,
+          selectedId: widget.selectedId,
+          onOpenGroup:
+              widget.onOpenGroup ??
+              (id) => context.push(AppRouter.groupPath(id)),
+          onNewGroup: !widget.canCreate
+              ? null
+              : widget.onNewGroup ?? () => context.push(AppRouter.groupNewPath),
         ),
       ),
     );

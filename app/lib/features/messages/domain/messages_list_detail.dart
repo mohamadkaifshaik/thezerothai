@@ -9,6 +9,8 @@ const _messages = '/messages';
 const _requests = '/messages/requests';
 const _new = '/messages/new';
 const _draft = '/messages/new/draft';
+const _groups = '/messages/groups';
+const _groupNew = '/messages/groups/new';
 
 String _path(String location) {
   var path = Uri.tryParse(location)?.path ?? location;
@@ -30,12 +32,29 @@ Folder? messagesShellMasterFolder(String location) {
   };
 }
 
-/// Whether [location] is one of the two root thread routes that render the
-/// split page in band B: `/messages/<id>` or `/messages/new/draft`.
+/// Whether [location] is one of the root thread routes that render the
+/// split page in band B: `/messages/<id>`, `/messages/new/draft`, and the
+/// group pages (`/messages/groups/new`, `/messages/groups/<id>` and its
+/// `/info`).
 bool isMessagesThreadLocation(String location) {
   final path = _path(location);
-  if (path == _draft) return true;
-  return messagesThreadIdOf(path) != null;
+  if (path == _draft || path == _groupNew) return true;
+  return messagesThreadIdOf(path) != null || messagesGroupIdOf(path) != null;
+}
+
+/// The group id of `/messages/groups/<id>` or `/messages/groups/<id>/info`,
+/// or null anywhere else (`/messages/groups/new` included).
+String? messagesGroupIdOf(String location) {
+  final path = _path(location);
+  if (!path.startsWith('$_groups/')) return null;
+  final parts = path.substring(_groups.length + 1).split('/');
+  if (parts.first.isEmpty || '$_groups/${parts.first}' == _groupNew) {
+    return null;
+  }
+  if (parts.length == 1 || (parts.length == 2 && parts[1] == 'info')) {
+    return parts.first;
+  }
+  return null;
 }
 
 /// The conversation id of a `/messages/<id>` location, or null for the

@@ -8,6 +8,10 @@ import 'package:dzeroth/features/messages/groups/presentation/groups_section.dar
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -238,9 +242,49 @@ void main() {
     testWidgets('sends from the composer', (tester) async {
       await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
       await tester.enterText(find.byType(TextField), 'on my way');
-      await tester.tap(find.byTooltip('Send'));
+      // Send turns on with the next frame (empty text can't be sent).
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('send on my way'));
+    });
+
+    testWidgets('Enter sends on desktop and the web; Shift+Enter does not', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'line one');
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(chats.calls.where((c) => c.startsWith('send')), isEmpty);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('send line one'));
+    });
+
+    testWidgets('near the limit the counter shows; over it Send is off', (
+      tester,
+    ) async {
+      await pumpThread(tester, GroupThread(group: aGroup(), items: const []));
+      await tester.enterText(find.byType(TextField), 'a' * 270);
+      await tester.pump();
+      expect(find.text('10'), findsOneWidget);
+      IconButton send() =>
+          tester.widget<IconButton>(find.byKey(MessageInputBar.sendKey));
+      expect(send().onPressed, isNotNull);
+
+      await tester.enterText(find.byType(TextField), 'a' * 281);
+      await tester.pump();
+      expect(find.text('-1'), findsOneWidget);
+      expect(send().onPressed, isNull);
     });
 
     testWidgets('own message: edit within 15 minutes, unsend after', (
@@ -262,7 +306,9 @@ void main() {
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'fixed');
-      await tester.tap(find.byTooltip('Save'));
+      // Send turns on with the next frame (empty text can't be sent).
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save edit'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('edit m1 fixed'));
     });
@@ -337,7 +383,9 @@ void main() {
         GroupCryptoFailure.unavailable,
       );
       await tester.enterText(find.byType(TextField), 'draft');
-      await tester.tap(find.byTooltip('Send'));
+      // Send turns on with the next frame (empty text can't be sent).
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.text('draft'), findsOneWidget);

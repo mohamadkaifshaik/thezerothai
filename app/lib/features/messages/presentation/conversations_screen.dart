@@ -202,6 +202,9 @@ class ConversationsList extends StatefulWidget {
     this.onOpenRequests,
     this.onBack,
     this.storage,
+    this.selectedGroupId,
+    this.onOpenGroup,
+    this.onNewGroup,
   });
 
   final Folder folder;
@@ -216,6 +219,14 @@ class ConversationsList extends StatefulWidget {
   final VoidCallback? onOpenRequests;
   final VoidCallback? onBack;
   final PageStorageBucket? storage;
+
+  /// The group open beside the list (band B), highlighted.
+  final String? selectedGroupId;
+
+  /// Opens a group row and New group; default `push` (the list panes
+  /// replace the open page instead).
+  final void Function(String groupId)? onOpenGroup;
+  final VoidCallback? onNewGroup;
 
   @override
   State<ConversationsList> createState() => _ConversationsViewState();
@@ -567,6 +578,9 @@ class _ConversationsViewState extends State<ConversationsList>
                                             .myUserId ??
                                         '',
                                     canCreate: widget.canCompose,
+                                    selectedId: widget.selectedGroupId,
+                                    onOpenGroup: widget.onOpenGroup,
+                                    onNewGroup: widget.onNewGroup,
                                   ),
                                 ),
                               ),
