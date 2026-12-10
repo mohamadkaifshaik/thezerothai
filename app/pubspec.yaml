@@ -115,3 +115,9 @@ flutter:
     - family: EditorPoster
       fonts:
         - asset: assets/fonts/AbrilFatface-Regular.ttf
+    # The web engine's fallback font. Bundled so the web app does not fetch it
+    # from fonts.gstatic.com at every start (the engine only skips that fetch
+    # when the font manifest has a "Roboto" family). App text uses Inter.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf

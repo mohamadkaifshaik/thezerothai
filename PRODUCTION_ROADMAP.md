@@ -192,7 +192,14 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     the top and draw a focus ring; Enter opens it (`KeyboardFeedRow` in `timeline/.../keyboard_feed_rows.dart`).
   - [x] Hover: feed rows, inbox rows and rail items already show the theme's hover through their `InkWell`s; no
     custom hover added.
-- [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
+- [x] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
+  - [x] Roboto Regular (Apache 2.0, from the Flutter SDK's material fonts) is bundled as the `Roboto` family. The web
+    engine fetches Roboto from `fonts.gstatic.com` at every start unless the font manifest names that family; with
+    it bundled the start makes no font request to Google (checked in the browser's network log). Cost: 171 KB
+    (91 KB gzipped) on every platform. App text still uses Inter, and the first screen renders pixel-identical.
+  - Still from `fonts.gstatic.com`, on demand only: the Noto fonts the engine loads for glyphs no bundled font has
+    (emoji, CJK and other scripts). Self-hosting them (`fontFallbackBaseUrl`) means hosting the whole Noto set; not
+    done. The privacy policy's gstatic wording stays accurate, and the CSP keeps `fonts.gstatic.com`.
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
 - [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
@@ -225,4 +232,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-6: one inbox control set at every width (filters cover groups), Plans audience chips on wide, phone-only area stub removed | #1228 |
 | 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | #1229 |
 | 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
-| 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | this PR |
+| 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
+| 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | this PR |
