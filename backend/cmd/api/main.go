@@ -29,6 +29,21 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if isMediaScreen(os.Args) {
+		c, err := loadMediaScreenConfig(os.Getenv)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			os.Exit(1)
+		}
+		log := logger.New(c.projectID)
+		slog.SetDefault(log)
+		if err := runMediaScreen(ctx, c, log); err != nil {
+			log.Error("fatal", "error", err.Error())
+			os.Exit(1)
+		}
+		return
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		// No logger yet (config failed to load); this is a startup-only fatal path, never a request path.
@@ -85,7 +100,10 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		errCh <- nil
 	}()
 
-	go warmVideoDecoder(ctx, log)
+	// With MEDIA_SCREEN_MODE=remote the sheets are built on media-screen: this instance never needs the decoder.
+	if cfg.MediaScreenMode != config.MediaScreenRemote {
+		go warmVideoDecoder(ctx, log)
+	}
 
 	select {
 	case <-ctx.Done():

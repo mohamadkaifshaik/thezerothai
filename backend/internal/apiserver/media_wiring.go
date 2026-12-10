@@ -101,6 +101,15 @@ func wireMedia(cfg config.Config, log *slog.Logger, fs *firestore.Client, featur
 		}
 	}
 	repo := media.NewFirestoreRepo(fs, media.WriteDeps{Idempotency: idempotency.New(fs)})
+	// MEDIA_SCREEN_MODE=remote: GIF and video contact sheets are built on the private media-screen service (ID token for
+	// MEDIA_SCREEN_URL, no I/O until the first sheet); local (nil) builds them here. Vision and the decision stay here.
+	var sheets media.SheetMaker
+	if cfg.MediaScreenMode == config.MediaScreenRemote {
+		sheets, err = media.NewRemoteSheets(context.Background(), cfg.MediaScreenURL)
+		if err != nil {
+			return nil, err
+		}
+	}
 	svc, err := media.New(media.Deps{
 		Repo: repo, Signer: buckets, Objects: buckets, Moderator: moderator,
 		Directory: directoryAge{dir}, IDs: node, PublicBaseURL: cfg.MediaPublicBaseURL,
@@ -112,6 +121,7 @@ func wireMedia(cfg config.Config, log *slog.Logger, fs *firestore.Client, featur
 		MediaMaxScreenRetries:  &cfg.Composer.MediaMaxScreenRetries,
 		VisionUnitsPerDay:      int64(cfg.Composer.MediaVisionUnitsPerDay), VisionUnitsPerDayNewAccount: int64(cfg.Composer.MediaVisionUnitsPerDayNewAccount),
 		SharedCaps: sharedCapsCounter(cfg, fs),
+		Sheets:     sheets,
 		Log:        log,
 	})
 	if err != nil {

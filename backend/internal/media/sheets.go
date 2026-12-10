@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -72,10 +73,16 @@ func (s *service) sheetRequest(kind string, d *Doc, gens verifiedGens) SheetRequ
 	}
 }
 
+// SheetObjects is the part of Objects building a sheet reads: the verified upload, by generation.
+type SheetObjects interface {
+	UploadHead(ctx context.Context, object string, n, generation int64) ([]byte, error)
+	WriteUploadTo(ctx context.Context, object string, n, generation int64, w io.Writer) (int64, error)
+}
+
 // localSheets builds sheets in this process. active and starts are the service's screening counters (acquireSlot), which
 // decide whether a GIF decode that ran out of time was contended.
 type localSheets struct {
-	objects Objects
+	objects SheetObjects
 	active  *atomic.Int32
 	starts  *atomic.Uint64
 }

@@ -526,6 +526,11 @@ type Config struct {
 	// MediaOrphanSweep is MEDIA_ORPHAN_SWEEP (default off): the media orphan sweep's kill switch, off | mark (phase 1 and
 	// the restore paths, never a delete) | delete. Per-project operations config, not a FEATURE_ flag.
 	MediaOrphanSweep MediaOrphanSweep
+	// MediaScreenMode is MEDIA_SCREEN_MODE (default local): where GIF and video contact sheets are built, in this process
+	// or on the private media-screen service at MediaScreenURL (MEDIA_SCREEN_URL, required when remote). Per-deployment
+	// operations config, not a FEATURE_ flag; setting it back to local is the rollback.
+	MediaScreenMode MediaScreenMode
+	MediaScreenURL  string
 	// AuthIdentityAudit is AUTH_IDENTITY_AUDIT (default false): GetMe logs a WARN when the token's signing identity
 	// or email differs from what the account had at sign-up. Detection only, it never rejects or changes a
 	// response. A plain switch, not a FEATURE_ flag: a flag gates RPCs and would answer FAILED_PRECONDITION.
@@ -1108,6 +1113,14 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	mediaScreenMode, err := ParseMediaScreenMode(os.Getenv("MEDIA_SCREEN_MODE"))
+	if err != nil {
+		return Config{}, err
+	}
+	mediaScreenURL, err := ParseMediaScreenURL(mediaScreenMode, env, os.Getenv("MEDIA_SCREEN_URL"))
+	if err != nil {
+		return Config{}, err
+	}
 	visionScreenThumb := true
 	switch v := strings.ToLower(getenv("VISION_SCREEN_THUMB", "true")); v {
 	case "true", "1":
@@ -1611,6 +1624,8 @@ func Load() (Config, error) {
 		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,
+		MediaScreenMode:              mediaScreenMode,
+		MediaScreenURL:               mediaScreenURL,
 		AuthIdentityAudit:            authIdentityAudit,
 	}, nil
 }
