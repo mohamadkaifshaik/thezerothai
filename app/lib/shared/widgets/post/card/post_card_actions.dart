@@ -142,23 +142,15 @@ bool _searchOn(BuildContext context, {bool listen = true}) {
   }
 }
 
+/// Opens the search results for `#tag`. Only reachable with `search` on:
+/// without it a hashtag is drawn as plain text ([PostRichText]).
 void _openHashtag(BuildContext context, String tag) {
-  if (_searchOn(context, listen: false)) {
-    // The canonical form (NFC, lower case), so the URL, the header and the
-    // empty state agree; Top is named, as the plan says.
-    context.push(
-      searchResultsLocation(
-        SearchQuery.parse('#$tag').canonical,
-        tab: SearchResultsTab.top.queryValue,
-      ),
-    );
-  } else {
-    _showMessage(context, 'Hashtags are coming soon.');
-  }
-}
-
-void _showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  // The canonical form (NFC, lower case), so the URL, the header and the
+  // empty state agree; Top is named, as the plan says.
+  context.push(
+    searchResultsLocation(
+      SearchQuery.parse('#$tag').canonical,
+      tab: SearchResultsTab.top.queryValue,
+    ),
+  );
 }

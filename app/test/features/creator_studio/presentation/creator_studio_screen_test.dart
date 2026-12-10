@@ -4,11 +4,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
-import 'package:dzeroth/features/creator_studio/presentation/widgets/creator_insights_group.dart';
-import 'package:dzeroth/features/creator_studio/presentation/widgets/creator_programs_group.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/display/app_status_pill.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -87,15 +83,6 @@ Future<_MockOnboardingBloc> _pump(
   return bloc;
 }
 
-/// The spoken text of the static row titled [title].
-String _rowLabel(WidgetTester tester, String title) {
-  final finder = find.byWidgetPredicate(
-    (w) => w is SettingsRow && w.title == title,
-  );
-  expect(finder, findsOneWidget, reason: title);
-  return tester.getSemantics(finder).label;
-}
-
 void main() {
   setUpAll(() => registerFallbackValue(const OnboardingUserSignedOut()));
 
@@ -135,7 +122,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Followers'), findsNothing);
-    expect(find.text(CreatorInsightsGroup.title.toUpperCase()), findsOneWidget);
+    expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
   }, textScales: kMatrixTextScalesLarge);
 
   testWidgets('text scale 2.0 at 360 dp, explicit, no overflow', (
@@ -182,53 +169,26 @@ void main() {
     expect(find.text('Followers'), findsNothing);
     expect(find.text('0'), findsNothing);
     expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
-    expect(find.text(CreatorInsightsGroup.title.toUpperCase()), findsOneWidget);
-    expect(find.text(CreatorProgramsGroup.title.toUpperCase()), findsOneWidget);
     expect(find.text(CreatorStudioScreen.footnote), findsOneWidget);
   });
 
-  shellsTest('insights and programs: pills, no numbers, copy', (tester) async {
-    await _pump(tester, profile: _profile(), size: const Size(600, 1600));
-    expect(find.byType(AppStatusPill), findsNWidgets(6));
-    for (final t in const [
-      'Impressions',
-      'Engagements',
-      'Profile visits',
-      'Top posts',
-    ]) {
-      expect(_rowLabel(tester, t), '$t, Coming soon');
-    }
-    for (final t in const ['Earnings from posts', 'Creator subscriptions']) {
-      expect(
-        _rowLabel(tester, t),
-        '$t, Coming soon\n${CreatorProgramsGroup.subtitle}',
-      );
-    }
-    expect(
-      find.text(
-        'Creator Studio is coming soon. For now this shows your account at a '
-        'glance.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Counts are as of your last refresh.'), findsOneWidget);
-  });
-
-  shellsTest('semantics: Impressions read once, nothing is a button', (
+  shellsTest('no placeholders: nothing "coming soon", no status pills', (
     tester,
   ) async {
     await _pump(tester, profile: _profile(), size: const Size(600, 1600));
-    expect(find.bySemanticsLabel('Impressions, Coming soon'), findsOneWidget);
+    expect(find.textContaining('oming soon'), findsNothing);
+    expect(find.text('Earnings from posts'), findsNothing);
+    expect(find.text('Creator subscriptions'), findsNothing);
+    expect(find.text(CreatorStudioScreen.intro), findsOneWidget);
+    expect(find.text('Counts are as of your last refresh.'), findsOneWidget);
+  });
+
+  shellsTest('semantics: nothing is a button but Back', (tester) async {
+    await _pump(tester, profile: _profile(), size: const Size(600, 1600));
     final buttons = find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.button == true,
     );
-    // Only the header Back button may be a button.
     expect(buttons, findsOneWidget);
-    for (final row in tester.widgetList<SettingsRow>(
-      find.byType(SettingsRow),
-    )) {
-      expect(row.onTap, isNull, reason: row.title);
-    }
   });
 
   testWidgets('no refresh indicator, no button but Back, no RPC events', (

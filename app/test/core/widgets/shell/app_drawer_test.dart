@@ -865,11 +865,12 @@ void main() {
           'Settings and Privacy',
           'Creator Studio',
           'Subscriptions',
-          'Advertise',
-          'Calls',
         ]) {
           expect(chevronIn(label), findsOneWidget, reason: label);
         }
+        // The build hides Calls and Advertise.
+        expect(find.text('Advertise'), findsNothing);
+        expect(find.text('Calls'), findsNothing);
       });
 
       testWidgets('the badge sits before the chevron on Follow requests', (

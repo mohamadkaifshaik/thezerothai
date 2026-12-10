@@ -18,6 +18,9 @@ import '../../../support/rigs/shells_harness.dart';
 /// The routes on the real router: `shells` gates all four paths,
 /// `kVisibleShells` decides which exist, `/premium` is a push-only dialog.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   final pagePaths = {
     AppRouter.creatorStudioPath: find.byType(CreatorStudioScreen),
     AppRouter.advertisePath: find.byType(AdvertiseScreen),
@@ -113,9 +116,13 @@ void main() {
 
         expect(app.path, entry.key);
         expect(entry.value, findsOneWidget);
+        // Creator Studio shows only what exists; the two hidden pages say
+        // their feature is coming.
         expect(
           find.textContaining(RegExp('coming soon', caseSensitive: false)),
-          findsWidgets,
+          entry.key == AppRouter.creatorStudioPath
+              ? findsNothing
+              : findsWidgets,
         );
       });
     }

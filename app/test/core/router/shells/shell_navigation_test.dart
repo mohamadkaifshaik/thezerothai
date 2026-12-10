@@ -27,6 +27,11 @@ const _labels = ['Creator Studio', 'Subscriptions', 'Advertise', 'Calls'];
 /// alone); `shells` and `ui_shell` both gate them; `kVisibleShells` chooses
 /// which shells exist.
 void main() {
+  // The build's own set, read before any setUp changes it.
+  final shipped = kVisibleShells;
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   Future<void> openDrawer(WidgetTester tester) async {
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
     await tester.pumpAndSettle();
@@ -63,7 +68,8 @@ void main() {
       expect(kShellEntries.where((e) => e.opensAsDialog).map((e) => e.kind), [
         ShellKind.premium,
       ]);
-      expect(kVisibleShells, ShellKind.values.toSet());
+      // Calls and Advertise are hidden until those features exist.
+      expect(shipped, {ShellKind.creatorStudio, ShellKind.premium});
     });
   });
 

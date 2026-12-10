@@ -47,6 +47,9 @@ Future<void> _capture(WidgetTester tester, String name) async {
 }
 
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   if (_screenshots) {
     WidgetsApp.debugAllowBannerOverride = false;
     setUpAll(loadAppFonts);

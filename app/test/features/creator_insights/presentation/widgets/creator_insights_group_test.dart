@@ -90,11 +90,11 @@ void main() {
     if (_screenshots) await loadAppFonts();
   });
 
-  testWidgets('flag off keeps the Coming soon rows and makes no call', (
+  testWidgets('flag off shows no placeholder rows and makes no call', (
     tester,
   ) async {
     final (repo, _) = await _pump(tester, flag: false);
-    expect(find.text('Coming soon'), findsNWidgets(6));
+    expect(find.text('Coming soon'), findsNothing);
     expect(find.byType(InsightsMetricTile), findsNothing);
     verifyNever(() => repo.load(windowDays: any(named: 'windowDays')));
   });
@@ -113,7 +113,7 @@ void main() {
       expect(find.text('Profile visits'), findsOneWidget);
       expect(find.text('Unavailable'), findsOneWidget);
       expect(find.text('TOP POSTS'), findsOneWidget);
-      expect(find.text(CreatorStudioScreen.insightsFootnote), findsOneWidget);
+      expect(find.text(CreatorStudioScreen.footnote), findsOneWidget);
       final impressions = tester.getRect(
         find.byKey(const ValueKey('insight-impressions')),
       );

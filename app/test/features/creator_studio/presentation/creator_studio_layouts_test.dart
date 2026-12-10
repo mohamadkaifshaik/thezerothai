@@ -79,8 +79,9 @@ void main() {
         for (final label in ['Followers', 'Following', 'Posts']) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
-        expect(find.text('INSIGHTS'), findsOneWidget);
-        expect(find.text('PROGRAMS'), findsOneWidget);
+        // No placeholder groups.
+        expect(find.text('INSIGHTS'), findsNothing);
+        expect(find.text('PROGRAMS'), findsNothing);
         // Two stat cards side by side in both looks.
         final followers = tester.getRect(find.text('Followers'));
         final following = tester.getRect(find.text('Following'));
