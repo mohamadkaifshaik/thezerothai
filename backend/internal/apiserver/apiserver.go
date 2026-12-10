@@ -1069,6 +1069,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// The realtime socket and its fan-out push route are served only under REALTIME_WS=true (default off): no client uses
 	// them yet, and as built they lack cross-instance delivery, per-frame authz and rate limits (review 2026-12-09).
 	// While off the hub has no sockets, so messageNotifier's Broadcast is a no-op.
+	// Typing frames are dropped even when on: no realtime.TypingAuthorizer is installed until one can check that sender
+	// and peer share the conversation and neither blocks the other.
 	if cfg.RealtimeWS {
 		routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
 		routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {

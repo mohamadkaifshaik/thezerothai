@@ -16,6 +16,9 @@ import (
 func TestHubWebSocketAndFanout(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	hub := NewHub(nil, nil, func() time.Time { return now })
+	hub.SetTypingAuthorizer(func(_ context.Context, sender, peer, conv string) bool {
+		return sender == "alice" && peer == "bob" && conv == "conv-123"
+	})
 
 	verify := func(token string, _ time.Time) (string, error) {
 		switch token {
@@ -109,5 +112,75 @@ func TestHubWebSocketAndFanout(t *testing.T) {
 	}
 	if got.Type != EventTyping || !got.Typing || got.PeerUID != "alice" {
 		t.Fatalf("unexpected typing event: %+v", got)
+	}
+}
+
+// TestHubTypingNeedsAuthorizer pins that a typing frame reaches its peer only when the authorizer allows the pair and
+// conversation, and that a hub without an authorizer drops every typing frame.
+func TestHubTypingNeedsAuthorizer(t *testing.T) {
+	cases := []struct {
+		name string
+		auth TypingAuthorizer
+		conv string
+		want bool
+	}{
+		{name: "no authorizer", auth: nil, conv: "conv-1", want: false},
+		{name: "denied", auth: func(context.Context, string, string, string) bool { return false }, conv: "conv-1", want: false},
+		{name: "allowed", auth: func(_ context.Context, s, p, c string) bool { return s == "alice" && p == "bob" && c == "conv-1" }, conv: "conv-1", want: true},
+		{name: "other conversation", auth: func(_ context.Context, s, p, c string) bool { return c == "conv-1" }, conv: "conv-2", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hub := NewHub(nil, nil, time.Now)
+			if tc.auth != nil {
+				hub.SetTypingAuthorizer(tc.auth)
+			}
+			verify := func(token string, _ time.Time) (string, error) {
+				switch token {
+				case "tok-alice":
+					return "alice", nil
+				case "tok-bob":
+					return "bob", nil
+				}
+				return "", errors.New("bad ticket")
+			}
+			srv := httptest.NewServer(hub.WSHandler(verify))
+			defer srv.Close()
+			wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
+			alice, err := websocket.Dial(wsURL+"?ticket=tok-alice", "", srv.URL)
+			if err != nil {
+				t.Fatalf("dial alice: %v", err)
+			}
+			defer alice.Close()
+			bob, err := websocket.Dial(wsURL+"?ticket=tok-bob", "", srv.URL)
+			if err != nil {
+				t.Fatalf("dial bob: %v", err)
+			}
+			defer bob.Close()
+			for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				if on, _ := hub.IsOnline("bob"); on {
+					break
+				}
+			}
+			frame, _ := json.Marshal(Event{Type: EventTyping, ConversationID: tc.conv, PeerUID: "bob", Typing: true})
+			if err := websocket.Message.Send(alice, string(frame)); err != nil {
+				t.Fatalf("send typing: %v", err)
+			}
+			// A ping after the typing frame: alice's pong proves the hub processed the typing frame first.
+			ping, _ := json.Marshal(Event{Type: EventPing})
+			if err := websocket.Message.Send(alice, string(ping)); err != nil {
+				t.Fatalf("send ping: %v", err)
+			}
+			var raw string
+			_ = alice.SetReadDeadline(time.Now().Add(2 * time.Second))
+			if err := websocket.Message.Receive(alice, &raw); err != nil {
+				t.Fatalf("alice pong: %v", err)
+			}
+			_ = bob.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+			got := websocket.Message.Receive(bob, &raw) == nil
+			if got != tc.want {
+				t.Fatalf("bob received typing = %v, want %v (frame %q)", got, tc.want, raw)
+			}
+		})
 	}
 }
