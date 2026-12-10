@@ -208,8 +208,13 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     Firebase starts (`app/emulator_session*.dart`), except on FlutterFire's own debug `localhost` reload path. Dev
     builds use no emulator, so the start-up check goes to the real project as it should.
   - [ ] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in.
-- [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
+- [x] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
+  - [x] Audited in the browser (no data, then API unreachable) and in code; notes in
+    `docs/audits/states-and-forms-audit-2026-12-10.md`. Every top screen has a loading, empty and error state, every
+    form checks its fields before sending, and follows, likes and replies are optimistic with rollback. No code change
+    needed. Two polish notes left as they are: Plans says "Try again" where other screens say "Retry", and Messages
+    shows the network error in both the Groups strip and the chat list.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
 - [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
@@ -241,4 +246,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
 | 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
 | 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
-| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | this PR |
+| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | #1234 |
+| 2026-12-10 | P2-5: states and forms audit, no gaps found | this PR |
