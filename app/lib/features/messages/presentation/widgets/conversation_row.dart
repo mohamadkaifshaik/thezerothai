@@ -13,7 +13,7 @@ import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ConversationPreview, PreviewKind;
 import '../e2ee/encryption_copy.dart';
-import 'phone_inbox_controls.dart' show InboxCountBadge;
+import 'inbox_controls.dart' show InboxCountBadge;
 
 /// Text shown for a last message that has no text (tombstones).
 const kConversationDeletedSnippet = 'Message deleted';

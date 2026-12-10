@@ -286,7 +286,8 @@ void main() {
     }
     expect(find.text('Plans'), findsOneWidget);
     expect(find.text('PEOPLE'), findsOneWidget);
-    expect(find.text('In your area'), findsOneWidget);
+    // No area filter on posts: the search has none to offer.
+    expect(find.text('In your area'), findsNothing);
     expect(find.text('Follow'), findsNothing);
     expect(find.byType(PostCard), findsNothing);
     expect(_viewAll, findsNothing);
@@ -298,9 +299,6 @@ void main() {
     expect(search.postsFromFollowing, [false, true]);
     await _tapTab(tester, 'Latest');
     expect(search.postsFromFollowing.last, isTrue);
-    await tester.tap(find.text('In your area'));
-    await tester.pumpAndSettle();
-    expect(find.text('Area filtering is unavailable'), findsOneWidget);
   });
 
   // The Lists and Communities tabs and the "People you follow" filter inside

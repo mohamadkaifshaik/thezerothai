@@ -136,8 +136,19 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     (with its `draft`, `community` or `quote` query) goes to Home and opens the composer over it, so Close lands on
     Home with the rail (`ComposeLinkOverHome`). This replaces the old "desktop `/compose` stays full screen" rule
     (R-1). Phones keep the full-screen composer; a reply link keeps its own rule.
-- [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
+- [x] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
   widgets into shared responsive widgets where they differ only in layout (W3).
+  - [x] One inbox control set (`InboxControls`, was `PhoneInboxControls`): the search field and All / Unread / Groups
+    at every width. They now narrow the group rows too (name search, unread groups; Groups shows only groups), so
+    "No group conversations" no longer shows under a list of groups. Groups is offered only with the `groups` flag.
+    The wide top bar's search icon is gone: the field's message-search button is the one way in, as on phones.
+  - [x] Plans: the "Who can see them" chips (Public alone without communities) at every width.
+  - [x] Post detail counts: checked in the browser at 390 and 1440. Wide screens already show them, beside the
+    action icons instead of in a summary line. Not a missing feature, so no change.
+  - [x] `*_phone.dart` audit: the 16 files are phone layouts of shared state and cubits. A scan of their actions
+    against the wide widgets found one phone-only control, the search "In your area" chip, whose menu only said
+    "Area filtering is unavailable". It is removed (a stub). The rest differ in layout only and stay as they are;
+    merging them would change phone designs with no feature gain.
 - [x] **P1-7** Placeholders (B4), per Q2. `kVisibleShells` now ships `{creatorStudio, premium}`: Calls and Advertise
   have no drawer, rail or settings entry and their paths are unknown routes, while their pages stay in the code for
   when those features exist (tests turn them on with `useAllShells`). Creator Studio keeps the real numbers and
@@ -189,5 +200,6 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-3: group chats in the shell and the Messages split, one shared message input bar | #1225 |
 | 2026-12-10 | P1-4: desktop Messages is list + conversation; peer column beside them from 1,580 dp | #1225 |
 | 2026-12-10 | P1-5 (part): Drafts, Scheduled and articles keep the rail on wide screens | #1226 |
-| 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | this PR |
+| 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | #1227 |
+| 2026-12-10 | P1-6: one inbox control set at every width (filters cover groups), Plans audience chips on wide, phone-only area stub removed | #1228 |
 | 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | this PR |

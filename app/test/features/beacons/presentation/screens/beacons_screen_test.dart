@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/beacons_rig.dart';
+import '../../../../support/rigs/theme_harness.dart' show MatrixEnv;
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/helpers/geometry.dart';
 
@@ -58,10 +59,12 @@ void main() {
   Future<GoRouter> open(
     WidgetTester tester, {
     CommunitiesRepository? communities,
+    Size size = const Size(360, 800),
   }) => pumpPlansRouter(
     tester,
     beacons: server,
     communities: communities,
+    env: MatrixEnv(brightness: Brightness.light, size: size, textScale: 1),
     // The screen reads the flag: off is the paused state
     // (beacons_screen_paused_test.dart).
     features: const {kFeatureBeacons},
@@ -279,6 +282,19 @@ void main() {
       expect(_inRow('Coffee'), findsOneWidget);
     },
   );
+
+  // Roadmap P1-6 (W3): who sees the plans is said at every width, not only
+  // on phones.
+  for (final width in [600.0, 1024.0, 1440.0]) {
+    testWidgets('${width.toInt()}: Public alone without communities', (
+      tester,
+    ) async {
+      server.public.add(beaconView(startAt: start(2)));
+      await open(tester, size: Size(width, 900));
+      expect(find.widgetWithText(AppFilterPill, 'Public'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('returning from a plan or the New plan form reloads the list', (
     tester,

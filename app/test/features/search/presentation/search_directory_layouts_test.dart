@@ -87,7 +87,8 @@ void main() {
           );
           if (size.width < 600) {
             expect(find.text(kSearchFromAnyoneLabel), findsOneWidget);
-            expect(find.text('In your area'), findsOneWidget);
+            // No area filter: the search has none to offer.
+            expect(find.text('In your area'), findsNothing);
           } else {
             expect(find.byType(AppFilterPill), findsNWidgets(2));
             expect(find.text(kSearchFromFollowingLabel), findsOneWidget);

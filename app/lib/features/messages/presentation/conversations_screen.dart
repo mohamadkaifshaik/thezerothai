@@ -49,7 +49,7 @@ import 'widgets/message_search_panel.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/messaging_update_required.dart';
 import 'widgets/messages_encryption_note.dart';
-import 'widgets/phone_inbox_controls.dart';
+import 'widgets/inbox_controls.dart';
 import '../../settings/presentation/widgets/message_settings_action.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
@@ -243,6 +243,11 @@ class _ConversationsViewState extends State<ConversationsList>
   final _peopleSearch = TextEditingController();
   InboxFilter _filter = InboxFilter.all;
 
+  /// How many group rows the inbox's groups block shows under the current
+  /// search and filter (0 with the `groups` flag off): the filtered empty
+  /// view shows only when neither groups nor conversations match.
+  final _groupMatches = ValueNotifier<int>(0);
+
   /// Whether this screen is covered by a route above it (its tickers are off).
   /// Read without subscribing: the notifier tells when it is shown again.
   ValueListenable<TickerModeData>? _tickerMode;
@@ -300,6 +305,7 @@ class _ConversationsViewState extends State<ConversationsList>
   @override
   void dispose() {
     _peopleSearch.dispose();
+    _groupMatches.dispose();
     _tickerMode?.removeListener(_onTickerMode);
     WidgetsBinding.instance.removeObserver(this);
     _controller
@@ -488,12 +494,6 @@ class _ConversationsViewState extends State<ConversationsList>
                                       tooltip: kNewMessageLabel,
                                       onPressed: widget.onNewMessage,
                                     ),
-                                  if (searchOn)
-                                    AppTopBarAction(
-                                      icon: Icons.search,
-                                      tooltip: kMessageSearchHint,
-                                      onPressed: openSearch,
-                                    ),
                                   const MessageSettingsAction(),
                                 ],
                               )
@@ -507,11 +507,11 @@ class _ConversationsViewState extends State<ConversationsList>
                                   ),
                                 ),
                               ),
-                            if (phoneInbox)
+                            if (_isInbox)
                               _inset(
                                 inset,
                                 SliverToBoxAdapter(
-                                  child: PhoneInboxControls(
+                                  child: InboxControls(
                                     controller: _peopleSearch,
                                     filter: _filter,
                                     onQueryChanged: (_) => setState(() {}),
@@ -520,6 +520,10 @@ class _ConversationsViewState extends State<ConversationsList>
                                     onSearchMessages: searchOn
                                         ? openSearch
                                         : null,
+                                    groups: isFeatureEnabled(
+                                      context,
+                                      kFeatureGroups,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -581,6 +585,9 @@ class _ConversationsViewState extends State<ConversationsList>
                                     selectedId: widget.selectedGroupId,
                                     onOpenGroup: widget.onOpenGroup,
                                     onNewGroup: widget.onNewGroup,
+                                    filter: _filter,
+                                    query: _peopleSearch.text,
+                                    matches: _groupMatches,
                                   ),
                                 ),
                               ),
@@ -631,7 +638,7 @@ class _ConversationsViewState extends State<ConversationsList>
   }) {
     final query = _peopleSearch.text.trim().toLowerCase();
     final filtering =
-        phoneInbox && (_filter != InboxFilter.all || query.isNotEmpty);
+        _isInbox && (_filter != InboxFilter.all || query.isNotEmpty);
     final showFilteredRows =
         filtering &&
         state.status == ConversationsStatus.ready &&
@@ -689,7 +696,7 @@ class _ConversationsViewState extends State<ConversationsList>
     }
     final conversations = filtering
         ? state.conversations.where((conversation) {
-            // The messaging API currently exposes direct conversations only.
+            // Groups are the groups block's rows (above), never these.
             if (_filter == InboxFilter.groups) return false;
             if (_filter == InboxFilter.unread &&
                 conversation.unreadCount == 0) {
@@ -706,16 +713,23 @@ class _ConversationsViewState extends State<ConversationsList>
         _inset(
           inset,
           SliverToBoxAdapter(
-            child: AppEmptyView(
-              icon: _filter == InboxFilter.groups
-                  ? Icons.group_outlined
-                  : Icons.search,
-              title: switch (_filter) {
-                InboxFilter.groups => 'No group conversations',
-                InboxFilter.unread when query.isEmpty =>
-                  'No unread conversations',
-                _ => 'No conversations found',
-              },
+            // Nothing to say while the groups block above shows a match.
+            child: ValueListenableBuilder<int>(
+              valueListenable: _groupMatches,
+              builder: (context, groups, _) =>
+                  groups > 0 && isFeatureEnabled(context, kFeatureGroups)
+                  ? const SizedBox.shrink()
+                  : AppEmptyView(
+                      icon: _filter == InboxFilter.groups
+                          ? Icons.group_outlined
+                          : Icons.search,
+                      title: switch (_filter) {
+                        InboxFilter.groups => 'No group conversations',
+                        InboxFilter.unread when query.isEmpty =>
+                          'No unread conversations',
+                        _ => 'No conversations found',
+                      },
+                    ),
             ),
           ),
         ),

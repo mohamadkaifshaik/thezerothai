@@ -447,8 +447,9 @@ class PlansList extends StatelessWidget {
                                 ),
                             ],
                           ),
-                        if (phone || state.audiences.length > 1)
-                          col(
+                        // Who sees these plans, at every width: Public
+                        // alone tells the audience; communities add chips.
+                        col(
                             SliverToBoxAdapter(
                               child: _AudienceChips(
                                 state: state,
