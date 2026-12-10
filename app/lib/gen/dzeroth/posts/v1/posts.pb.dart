@@ -1000,7 +1000,7 @@ class Post extends $pb.GeneratedMessage {
   void clearTopReplyId() => $_clearField(30);
 
   /// The Full Story this post belongs to (dzeroth.stories.v1), as its lightweight summary: set only when the post has a
-  /// story with at least one PUBLISHED node (published_node_count > 0), so a post nobody added context to, or whose
+  /// story with at least one PUBLISHED node (published_node_count > 0) or a SCAM_WARNING story, so a post nobody added context to, or whose
   /// context is still in review, renders nothing. Read for a whole page in one batch; never carries nodes (open them with
   /// dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row, on an embed, on a withheld row, and everywhere
   /// while FEATURE_FULL_STORY is globally off. Clients show the pill only when GetMe.enabled_features lists

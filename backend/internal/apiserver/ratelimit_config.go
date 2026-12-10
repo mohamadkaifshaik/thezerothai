@@ -19,6 +19,7 @@ import (
 	notificationsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
+	storiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1/storiesv1connect"
 	timelinev1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1/timelinev1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -253,15 +254,20 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	return ratelimit.Config{
 		Default: rlDefault,
 		PerProcedure: map[string]*ratelimit.Limiter{
-			timelinev1connect.TimelineServiceGetHomeTimelineProcedure:            rlHomeTimeline,
-			timelinev1connect.TimelineServiceGetUserTimelineProcedure:            rlUserTimeline,
-			postsv1connect.PostServiceCreatePostProcedure:                        rlPostCreate,
-			postsv1connect.PostServiceDeletePostProcedure:                        rlPostDelete,
-			postsv1connect.PostServiceSchedulePostProcedure:                      rlPostCreate,
-			postsv1connect.PostServiceCancelScheduledPostProcedure:               rlPostCreate,
-			postsv1connect.PostServicePublishScheduledPostNowProcedure:           rlPostCreate,
-			postsv1connect.PostServiceUpdateScheduledPostProcedure:               rlPostCreate,
-			articlesv1connect.ArticleServicePublishArticleProcedure:              rlPostCreate,
+			timelinev1connect.TimelineServiceGetHomeTimelineProcedure:  rlHomeTimeline,
+			timelinev1connect.TimelineServiceGetUserTimelineProcedure:  rlUserTimeline,
+			postsv1connect.PostServiceCreatePostProcedure:              rlPostCreate,
+			postsv1connect.PostServiceDeletePostProcedure:              rlPostDelete,
+			postsv1connect.PostServiceSchedulePostProcedure:            rlPostCreate,
+			postsv1connect.PostServiceCancelScheduledPostProcedure:     rlPostCreate,
+			postsv1connect.PostServicePublishScheduledPostNowProcedure: rlPostCreate,
+			postsv1connect.PostServiceUpdateScheduledPostProcedure:     rlPostCreate,
+			articlesv1connect.ArticleServicePublishArticleProcedure:    rlPostCreate,
+			// Full Story: adding context shares the CreatePost budget, a vote the likes bucket, a report the report bucket;
+			// GetStory is a read on the default bucket.
+			storiesv1connect.StoryServiceAddStoryNodeProcedure:                   rlPostCreate,
+			storiesv1connect.StoryServiceVoteStoryNodeProcedure:                  rlEngagement,
+			storiesv1connect.StoryServiceReportStoryNodeProcedure:                rlReport,
 			moderationv1connect.ModerationServiceReportContentProcedure:          rlReport,
 			engagementv1connect.EngagementServiceLikePostProcedure:               rlEngagement,
 			engagementv1connect.EngagementServiceUnlikePostProcedure:             rlEngagement,

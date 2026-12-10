@@ -83,6 +83,10 @@ const (
 	StoryStatus_STORY_STATUS_VERIFIED StoryStatus = 2
 	// A published node was frozen by reports.
 	StoryStatus_STORY_STATUS_DISPUTED StoryStatus = 3
+	// Set by operators only: the story is about a scam, fake promotion or phishing link (red). Such a story is always
+	// misleading, carries the pill even before a node is published, and clients confirm before opening an outside link in
+	// a post that carries it. Votes and reports never move a story out of it.
+	StoryStatus_STORY_STATUS_SCAM_WARNING StoryStatus = 4
 )
 
 // Enum value maps for StoryStatus.
@@ -92,12 +96,14 @@ var (
 		1: "STORY_STATUS_DEVELOPING",
 		2: "STORY_STATUS_VERIFIED",
 		3: "STORY_STATUS_DISPUTED",
+		4: "STORY_STATUS_SCAM_WARNING",
 	}
 	StoryStatus_value = map[string]int32{
-		"STORY_STATUS_UNSPECIFIED": 0,
-		"STORY_STATUS_DEVELOPING":  1,
-		"STORY_STATUS_VERIFIED":    2,
-		"STORY_STATUS_DISPUTED":    3,
+		"STORY_STATUS_UNSPECIFIED":  0,
+		"STORY_STATUS_DEVELOPING":   1,
+		"STORY_STATUS_VERIFIED":     2,
+		"STORY_STATUS_DISPUTED":     3,
+		"STORY_STATUS_SCAM_WARNING": 4,
 	}
 )
 
@@ -185,6 +191,9 @@ const (
 	StoryNodeStatus_STORY_NODE_STATUS_PENDING     StoryNodeStatus = 1
 	StoryNodeStatus_STORY_NODE_STATUS_PUBLISHED   StoryNodeStatus = 2
 	StoryNodeStatus_STORY_NODE_STATUS_REJECTED    StoryNodeStatus = 3
+	// FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes within 2 minutes while it
+	// was PENDING). It is neither promoted nor dismissed until an operator reviews it; it is listed with the pending nodes.
+	StoryNodeStatus_STORY_NODE_STATUS_FLAGGED_FOR_REVIEW StoryNodeStatus = 4
 )
 
 // Enum value maps for StoryNodeStatus.
@@ -194,12 +203,14 @@ var (
 		1: "STORY_NODE_STATUS_PENDING",
 		2: "STORY_NODE_STATUS_PUBLISHED",
 		3: "STORY_NODE_STATUS_REJECTED",
+		4: "STORY_NODE_STATUS_FLAGGED_FOR_REVIEW",
 	}
 	StoryNodeStatus_value = map[string]int32{
-		"STORY_NODE_STATUS_UNSPECIFIED": 0,
-		"STORY_NODE_STATUS_PENDING":     1,
-		"STORY_NODE_STATUS_PUBLISHED":   2,
-		"STORY_NODE_STATUS_REJECTED":    3,
+		"STORY_NODE_STATUS_UNSPECIFIED":        0,
+		"STORY_NODE_STATUS_PENDING":            1,
+		"STORY_NODE_STATUS_PUBLISHED":          2,
+		"STORY_NODE_STATUS_REJECTED":           3,
+		"STORY_NODE_STATUS_FLAGGED_FOR_REVIEW": 4,
 	}
 )
 
@@ -291,8 +302,8 @@ type StorySummary struct {
 	Status             StoryStatus `protobuf:"varint,3,opt,name=status,proto3,enum=dzeroth.stories.v1.StoryStatus" json:"status,omitempty"`
 	StoryType          StoryType   `protobuf:"varint,4,opt,name=story_type,json=storyType,proto3,enum=dzeroth.stories.v1.StoryType" json:"story_type,omitempty"`
 	PublishedNodeCount int32       `protobuf:"varint,5,opt,name=published_node_count,json=publishedNodeCount,proto3" json:"published_node_count,omitempty"`
-	// Set by operators for rage-bait; such posts are left out of Explore's Viral and Recommended sources (followers still
-	// see them).
+	// Set by operators for rage-bait, and always true for a SCAM_WARNING story; such posts are left out of Explore's Viral
+	// and Recommended sources (followers still see them).
 	IsMisleading  bool `protobuf:"varint,6,opt,name=is_misleading,json=isMisleading,proto3" json:"is_misleading,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -391,8 +402,11 @@ type StoryNode struct {
 	ViewerVote StoryVote `protobuf:"varint,11,opt,name=viewer_vote,json=viewerVote,proto3,enum=dzeroth.stories.v1.StoryVote" json:"viewer_vote,omitempty"`
 	// The caller reported this node.
 	ReportedByViewer bool `protobuf:"varint,12,opt,name=reported_by_viewer,json=reportedByViewer,proto3" json:"reported_by_viewer,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// source_domain is the registrable root domain of source_url (for example "reuters.com" for
+	// https://www.reuters.com/world/...), shown on every source chip so a look-alike domain is visible.
+	SourceDomain  string `protobuf:"bytes,13,opt,name=source_domain,json=sourceDomain,proto3" json:"source_domain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StoryNode) Reset() {
@@ -507,6 +521,13 @@ func (x *StoryNode) GetReportedByViewer() bool {
 		return x.ReportedByViewer
 	}
 	return false
+}
+
+func (x *StoryNode) GetSourceDomain() string {
+	if x != nil {
+		return x.SourceDomain
+	}
+	return ""
 }
 
 type Story struct {
@@ -677,7 +698,8 @@ type AddStoryNodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The post the context is added from (19-digit Snowflake). A REPOST row is refused: send the original's id.
 	PostId string `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
-	// An existing story to link the post to. Only read when the post has no story yet.
+	// An existing story to link the post to (the same incident). When the post already has a story, story_id must be empty
+	// or that story's id ("story_mismatch" otherwise).
 	StoryId string `protobuf:"bytes,2,opt,name=story_id,json=storyId,proto3" json:"story_id,omitempty"`
 	// The new story's title, 1-160 code points. Required when the post has no story and story_id is empty.
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
@@ -834,8 +856,11 @@ type VoteStoryNodeRequest struct {
 	NodeId         string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Vote           StoryVote              `protobuf:"varint,2,opt,name=vote,proto3,enum=dzeroth.stories.v1.StoryVote" json:"vote,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// device_token is the app's random per-install token (at most 128 bytes, optional). The server keeps only a keyed hash
+	// of it per node, to count at most one vote per device on a node; it is never stored or logged as sent.
+	DeviceToken   string `protobuf:"bytes,4,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VoteStoryNodeRequest) Reset() {
@@ -885,6 +910,13 @@ func (x *VoteStoryNodeRequest) GetVote() StoryVote {
 func (x *VoteStoryNodeRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *VoteStoryNodeRequest) GetDeviceToken() string {
+	if x != nil {
+		return x.DeviceToken
 	}
 	return ""
 }
@@ -945,8 +977,10 @@ type ReportStoryNodeRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	NodeId         string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// device_token is the same per-install token as VoteStoryNodeRequest.device_token (optional, hashed per node).
+	DeviceToken   string `protobuf:"bytes,3,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReportStoryNodeRequest) Reset() {
@@ -989,6 +1023,13 @@ func (x *ReportStoryNodeRequest) GetNodeId() string {
 func (x *ReportStoryNodeRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *ReportStoryNodeRequest) GetDeviceToken() string {
+	if x != nil {
+		return x.DeviceToken
 	}
 	return ""
 }
@@ -1041,7 +1082,7 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\n" +
 	"story_type\x18\x04 \x01(\x0e2\x1d.dzeroth.stories.v1.StoryTypeR\tstoryType\x120\n" +
 	"\x14published_node_count\x18\x05 \x01(\x05R\x12publishedNodeCount\x12#\n" +
-	"\ris_misleading\x18\x06 \x01(\bR\fisMisleading\"\xac\x04\n" +
+	"\ris_misleading\x18\x06 \x01(\bR\fisMisleading\"\xd1\x04\n" +
 	"\tStoryNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x124\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1e.dzeroth.stories.v1.StoryPhaseR\x05phase\x12\x18\n" +
@@ -1058,7 +1099,8 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	" \x01(\bR\x10authoredByViewer\x12>\n" +
 	"\vviewer_vote\x18\v \x01(\x0e2\x1d.dzeroth.stories.v1.StoryVoteR\n" +
 	"viewerVote\x12,\n" +
-	"\x12reported_by_viewer\x18\f \x01(\bR\x10reportedByViewer\"\xb9\x01\n" +
+	"\x12reported_by_viewer\x18\f \x01(\bR\x10reportedByViewer\x12#\n" +
+	"\rsource_domain\x18\r \x01(\tR\fsourceDomain\"\xb9\x01\n" +
 	"\x05Story\x12:\n" +
 	"\asummary\x18\x01 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\asummary\x129\n" +
 	"\n" +
@@ -1084,37 +1126,41 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\"\x81\x01\n" +
 	"\x14AddStoryNodeResponse\x126\n" +
 	"\x05story\x18\x01 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\x121\n" +
-	"\x04node\x18\x02 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\"\x8b\x01\n" +
+	"\x04node\x18\x02 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\"\xae\x01\n" +
 	"\x14VoteStoryNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x121\n" +
 	"\x04vote\x18\x02 \x01(\x0e2\x1d.dzeroth.stories.v1.StoryVoteR\x04vote\x12'\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"\x82\x01\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12!\n" +
+	"\fdevice_token\x18\x04 \x01(\tR\vdeviceToken\"\x82\x01\n" +
 	"\x15VoteStoryNodeResponse\x121\n" +
 	"\x04node\x18\x01 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\x126\n" +
-	"\x05story\x18\x02 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"Z\n" +
+	"\x05story\x18\x02 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"}\n" +
 	"\x16ReportStoryNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"\x19\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12!\n" +
+	"\fdevice_token\x18\x03 \x01(\tR\vdeviceToken\"\x19\n" +
 	"\x17ReportStoryNodeResponse*S\n" +
 	"\tStoryType\x12\x1a\n" +
 	"\x16STORY_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10STORY_TYPE_EVENT\x10\x01\x12\x14\n" +
-	"\x10STORY_TYPE_CLAIM\x10\x02*~\n" +
+	"\x10STORY_TYPE_CLAIM\x10\x02*\x9d\x01\n" +
 	"\vStoryStatus\x12\x1c\n" +
 	"\x18STORY_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17STORY_STATUS_DEVELOPING\x10\x01\x12\x19\n" +
 	"\x15STORY_STATUS_VERIFIED\x10\x02\x12\x19\n" +
-	"\x15STORY_STATUS_DISPUTED\x10\x03*X\n" +
+	"\x15STORY_STATUS_DISPUTED\x10\x03\x12\x1d\n" +
+	"\x19STORY_STATUS_SCAM_WARNING\x10\x04*X\n" +
 	"\n" +
 	"StoryPhase\x12\x1b\n" +
 	"\x17STORY_PHASE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12STORY_PHASE_BEFORE\x10\x01\x12\x15\n" +
-	"\x11STORY_PHASE_AFTER\x10\x02*\x94\x01\n" +
+	"\x11STORY_PHASE_AFTER\x10\x02*\xbe\x01\n" +
 	"\x0fStoryNodeStatus\x12!\n" +
 	"\x1dSTORY_NODE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19STORY_NODE_STATUS_PENDING\x10\x01\x12\x1f\n" +
 	"\x1bSTORY_NODE_STATUS_PUBLISHED\x10\x02\x12\x1e\n" +
-	"\x1aSTORY_NODE_STATUS_REJECTED\x10\x03*{\n" +
+	"\x1aSTORY_NODE_STATUS_REJECTED\x10\x03\x12(\n" +
+	"$STORY_NODE_STATUS_FLAGGED_FOR_REVIEW\x10\x04*{\n" +
 	"\tStoryVote\x12\x1a\n" +
 	"\x16STORY_VOTE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12STORY_VOTE_HELPFUL\x10\x01\x12\x18\n" +

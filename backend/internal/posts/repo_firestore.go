@@ -115,8 +115,10 @@ var _ Repo = (*FirestoreRepo)(nil)
 type postDoc struct {
 	// BeaconID and Beacon are the plan a root post shares and its frozen snapshot; absent = none. Never queried: exempt-able
 	// from indexing (see the PR follow-ups).
-	BeaconID       string          `firestore:"beaconId,omitempty"`
-	Beacon         *beaconDoc      `firestore:"beacon,omitempty"`
+	BeaconID string     `firestore:"beaconId,omitempty"`
+	Beacon   *beaconDoc `firestore:"beacon,omitempty"`
+	// StoryID is the Full Story the post belongs to (written by the stories module, StageStoryLink); absent = none.
+	StoryID        string          `firestore:"storyId,omitempty"`
 	HasArticle     bool            `firestore:"hasArticle"`
 	Article        *ArticlePreview `firestore:"article,omitempty"`
 	AuthorID       string          `firestore:"authorId"`
@@ -293,7 +295,7 @@ type mediaDoc struct {
 // toDoc converts a domain Post to its stored shape (used by writers, and by integration-test seeding).
 func toDoc(p *Post) postDoc {
 	d := postDoc{
-		BeaconID: p.BeaconID, Beacon: beaconToDoc(p.Beacon),
+		BeaconID: p.BeaconID, Beacon: beaconToDoc(p.Beacon), StoryID: p.StoryID,
 		HasArticle: p.Kind == KindPost && !p.IsReply && p.Article != nil && p.Article.ArticleID != "",
 		Article:    cloneArticle(p.Article),
 		AuthorID:   p.AuthorID,
@@ -357,7 +359,7 @@ func toDoc(p *Post) postDoc {
 func (d postDoc) toPost(id string) *Post {
 	p := &Post{
 		Article:  cloneArticle(d.Article),
-		BeaconID: d.BeaconID, Beacon: d.Beacon.snapshot(),
+		BeaconID: d.BeaconID, Beacon: d.Beacon.snapshot(), StoryID: d.StoryID,
 		ID: id, AuthorID: d.AuthorID,
 		Author: AuthorSnapshot{
 			UserID: d.Author.UserID, Handle: d.Author.Handle, DisplayName: d.Author.DisplayName,

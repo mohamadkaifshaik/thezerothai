@@ -96,6 +96,9 @@ type PostsDeps struct {
 	// Plans hydrates Post.beacon (posts.HydrateBeacons, the apiserver adapter over beacons.Service). Nil fails closed:
 	// every plan card renders unavailable, with no read.
 	Plans posts.BeaconPlans
+	// Stories hydrates Post.story and drops posts of misleading stories from Explore's non-follower sources (posts.HydrateStories,
+	// stories.NewSummaries). Nil renders no story and filters nothing.
+	Stories posts.StorySummaries
 }
 
 // Option configures New.
@@ -688,6 +691,7 @@ func (r *postsRuntime) views(ctx context.Context, uid string, kept []*posts.Post
 		vs = posts.HydrateViewer(ctx, r.fc, r.d.Viewer, uid)
 	}
 	vs = posts.HydrateBeacons(ctx, r.fc, r.d.Plans, vs, uid, kept...) // a tombstoned QUOTE carries no card: only KindPost rows are read
+	vs = posts.HydrateStories(ctx, r.fc, r.d.Stories, vs, kept...)
 	out := make([]*postsv1.PostView, 0, len(kept))
 	for _, p := range kept {
 		src := p

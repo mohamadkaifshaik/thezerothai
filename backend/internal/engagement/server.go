@@ -32,11 +32,16 @@ type Server struct {
 	// plans hydrates Post.beacon on ListBookmarks and ListLikedPosts (posts.HydrateBeacons, set by SetBeaconPlans after
 	// beacons is built); nil renders every plan card unavailable (fail closed).
 	plans posts.BeaconPlans
+	// stories hydrates Post.story the same way (posts.HydrateStories, SetStorySummaries); nil renders no story.
+	stories posts.StorySummaries
 }
 
 // SetBeaconPlans wires the plan reader that hydrates Post.beacon on the owner lists. Called once by apiserver, before
 // ListenAndServe (beacons is built after engagement).
 func (s *Server) SetBeaconPlans(p posts.BeaconPlans) { s.plans = p }
+
+// SetStorySummaries wires the Full Story summaries of the owner lists (apiserver).
+func (s *Server) SetStorySummaries(st posts.StorySummaries) { s.stories = st }
 
 // hydrateBeacons is posts.HydrateBeacons for one owner-list page, deciding every plan card for the caller as the
 // timeline does. withheld rows are left out: their placeholder carries no card, so their plans are never read.
@@ -49,7 +54,8 @@ func (s *Server) hydrateBeacons(ctx context.Context, vs posts.ViewerSet, uid str
 			kept = append(kept, p)
 		}
 	}
-	return posts.HydrateBeacons(ctx, s.flags, s.plans, vs, uid, kept...)
+	vs = posts.HydrateBeacons(ctx, s.flags, s.plans, vs, uid, kept...)
+	return posts.HydrateStories(ctx, s.flags, s.stories, vs, kept...) // one batch story read, none without stories
 }
 
 // ServerOption customises NewServer.

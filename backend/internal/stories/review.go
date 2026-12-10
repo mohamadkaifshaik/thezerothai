@@ -1,0 +1,175 @@
+package stories
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// Review is an operator's decision on a node (FLAGGED_FOR_REVIEW, frozen, or any other).
+type Review string
+
+const (
+	// ReviewPublish publishes the node (it joins the timeline).
+	ReviewPublish Review = "publish"
+	// ReviewReject rejects the node as fake: it leaves the timeline, and every account that rated it helpful moves one
+	// step toward the shadow-mute (MuteAfterRejectedUpvotes).
+	ReviewReject Review = "reject"
+	// ReviewPending returns the node to community review (its velocity window cleared).
+	ReviewPending Review = "pending"
+)
+
+// ErrUnknownReview is ReviewNode's answer for a decision it does not know.
+var ErrUnknownReview = errors.New("stories: unknown review decision")
+
+// applyReview is the operator half of the state machine. It answers whether the node's status changed.
+func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error) {
+	was := n.Status
+	unpublish := func() {
+		if was == nodePublished {
+			s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
+			if n.Phase == phaseAfter {
+				s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
+			}
+			s.Status = statusAfterPublish(s)
+		}
+	}
+	switch r {
+	case ReviewPublish:
+		if was == nodePublished {
+			return false, nil
+		}
+		n.Status, n.Frozen = nodePublished, false
+		s.PublishedNodeCount++
+		if n.Phase == phaseAfter {
+			s.PublishedAfterCount++
+		}
+		s.Status = statusAfterPublish(s)
+	case ReviewReject:
+		if was == nodeRejected {
+			return false, nil
+		}
+		unpublish()
+		n.Status = nodeRejected
+	case ReviewPending:
+		if was == nodePending && len(n.RecentHelpfulAt) == 0 {
+			return false, nil
+		}
+		unpublish()
+		n.Status, n.RecentHelpfulAt = nodePending, nil
+	default:
+		return false, ErrUnknownReview
+	}
+	n.UpdatedAt, s.UpdatedAt = now, now
+	return true, nil
+}
+
+// ReviewNode applies an operator's decision to a node. A rejection also counts against every account that rated the
+// node helpful, muting those that reach MuteAfterRejectedUpvotes (answered as muted, a count only).
+func (o *Operator) ReviewNode(ctx context.Context, nodeID string, r Review) (muted int, err error) {
+	repo := &firestoreRepo{client: o.client}
+	now := o.now().UTC()
+	changed := false
+	err = o.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(repo.nodeRef(nodeID))
+		if status.Code(err) == codes.NotFound {
+			return ErrNodeNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("stories: get node: %w", err)
+		}
+		n, err := decodeNode(snap)
+		if err != nil {
+			return err
+		}
+		ss, err := tx.Get(repo.storyRef(n.StoryID))
+		if err != nil {
+			return fmt.Errorf("stories: get node story: %w", err)
+		}
+		st, err := decodeStory(ss)
+		if err != nil {
+			return err
+		}
+		if changed, err = applyReview(n, st, r, now); err != nil || !changed {
+			return err
+		}
+		if err = tx.Set(repo.nodeRef(nodeID), n); err != nil {
+			return err
+		}
+		return tx.Set(repo.storyRef(st.ID), st)
+	})
+	if err != nil || !changed || r != ReviewReject {
+		return 0, err
+	}
+	return o.countRejectedUpvotes(ctx, nodeID, now)
+}
+
+// countRejectedUpvotes moves every helpful voter of a rejected node one step toward the mute, page by page.
+func (o *Operator) countRejectedUpvotes(ctx context.Context, nodeID string, now time.Time) (int, error) {
+	muted := 0
+	q := o.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Where("vote", "==", voteHelpful).
+		OrderBy(firestore.DocumentID, firestore.Asc).Limit(200)
+	var last *firestore.DocumentSnapshot
+	for {
+		page := q
+		if last != nil {
+			page = q.StartAfter(last)
+		}
+		docs, err := page.Documents(ctx).GetAll()
+		if err != nil {
+			return muted, fmt.Errorf("stories: list helpful votes: %w", err)
+		}
+		for _, d := range docs {
+			var v voteDoc
+			if err = d.DataTo(&v); err != nil {
+				return muted, err
+			}
+			mutedNow, err := o.bumpVoter(ctx, v.UserID, now)
+			if err != nil {
+				return muted, err
+			}
+			if mutedNow {
+				muted++
+			}
+		}
+		if len(docs) < 200 {
+			return muted, nil
+		}
+		last = docs[len(docs)-1]
+	}
+}
+
+// bumpVoter adds one rejected upvote to uid's voter doc; true when this one muted the account.
+func (o *Operator) bumpVoter(ctx context.Context, uid string, now time.Time) (bool, error) {
+	ref := o.client.Collection(votersCollection).Doc(uid)
+	mutedNow := false
+	err := o.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		v := voterDoc{}
+		if _, err := getOptional(tx, ref, &v); err != nil {
+			return err
+		}
+		v.RejectedUpvotes++
+		mutedNow = !v.Muted && v.RejectedUpvotes >= MuteAfterRejectedUpvotes
+		v.Muted = v.Muted || mutedNow
+		v.UpdatedAt = now
+		return tx.Set(ref, v)
+	})
+	return mutedNow, err
+}
+
+// MuteVoter sets or clears an account's shadow-mute (its votes are recorded but never counted). Unmuting also resets
+// its rejected-upvote count.
+func (o *Operator) MuteVoter(ctx context.Context, uid string, on bool) error {
+	v := voterDoc{Muted: on, UpdatedAt: o.now().UTC()}
+	if on {
+		_, err := o.client.Collection(votersCollection).Doc(uid).Set(ctx, map[string]any{"muted": true, "updatedAt": v.UpdatedAt}, firestore.MergeAll)
+		return err
+	}
+	_, err := o.client.Collection(votersCollection).Doc(uid).Set(ctx, v)
+	return err
+}

@@ -1,0 +1,114 @@
+// Package stories is Full Story (FEATURE_FULL_STORY): a shared, sourced three-act timeline (Before -> this post ->
+// After) that the community attaches to posts that need context, reviewed by votes and reports (dzeroth.stories.v1).
+//
+// The module owns three collections:
+//   - stories/{storyId}: the story (title, type, status, the operator-set misleading mark and its counters);
+//   - storyNodes/{nodeId}: one sourced piece of context, PENDING until the community promotes it;
+//   - storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node (a natural key, so a vote is an upsert
+//     and a report is counted once).
+//
+// The post side of the link (posts/{id}.storyId) belongs to posts: this module reads and stages it through PostLinker
+// inside its own transaction ("posts appends, stories commits"). Feeds never read nodes: posts hydrates Post.story
+// through Summaries, one batch read of story docs per page.
+package stories
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"cloud.google.com/go/firestore"
+
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
+)
+
+// FlagName is the wire name of FEATURE_FULL_STORY. Every RPC needs it on for the caller; Post.story is stripped while it
+// is globally off. posts.StoryFlagName is the same string.
+const FlagName = "full_story"
+
+// The review thresholds (the state machine of rules.go).
+const (
+	// PromoteMinHelpful and the ratio PromoteRatioNum/PromoteRatioDen: a PENDING node with at least 5 HELPFUL votes and
+	// helpful / (helpful + unhelpful) >= 0.75 is PUBLISHED.
+	PromoteMinHelpful = 5
+	PromoteRatioNum   = 3
+	PromoteRatioDen   = 4
+	// DismissMinNoContext: a PENDING node with at least 3 NO_CONTEXT_NEEDED votes is REJECTED.
+	DismissMinNoContext = 3
+	// FreezeMinReports: a PUBLISHED node with at least 3 reports goes back to PENDING (frozen) and the story is DISPUTED.
+	FreezeMinReports = 3
+)
+
+// The anti-brigading rules (VoteStoryNode and AddStoryNode).
+const (
+	// VotingMinAccountAge: only accounts older than this, with a verified email or a Google or Apple sign-in, earn a
+	// counted vote.
+	VotingMinAccountAge = 30 * 24 * time.Hour
+	// VelocityMaxHelpful helpful votes (counted or not) within VelocityWindow on a PENDING node hold it as
+	// FLAGGED_FOR_REVIEW instead of promoting it.
+	VelocityMaxHelpful = 15
+	VelocityWindow     = 2 * time.Minute
+	// MuteAfterRejectedUpvotes: an account whose helpful votes went to this many nodes that operators rejected as fake is
+	// shadow-muted (its votes are recorded with weight 0).
+	MuteAfterRejectedUpvotes = 3
+	// MinSourceDomainAge: a source_url whose root domain was registered more recently is refused ("source_too_new").
+	MinSourceDomainAge = 90 * 24 * time.Hour
+	// MaxDeviceTokenBytes bounds VoteStoryNodeRequest.device_token.
+	MaxDeviceTokenBytes = 128
+)
+
+// Follows is the graph seam of follow-graph isolation: whether follower follows any of targets. An error fails the vote
+// (UNAVAILABLE), never counts it.
+type Follows interface {
+	FollowsAny(ctx context.Context, follower string, targets []string) (bool, error)
+}
+
+// DomainAges answers when a root domain was registered (ok false when unknown). The RDAP implementation (NewRDAP) is
+// cached, bounded by a timeout, and fails open: an error or an unknown date never refuses a source.
+type DomainAges interface {
+	RegisteredAt(ctx context.Context, domain string) (at time.Time, ok bool, err error)
+}
+
+// The write limits.
+const (
+	MaxNodesPerStory  = 100
+	MaxSummaryRunes   = 280
+	MaxTitleRunes     = 160
+	MaxSourceURLBytes = 2048
+	// MinAccountAge is the troll gate of AddStoryNode: younger accounts need a verified badge.
+	MinAccountAge = 7 * 24 * time.Hour
+)
+
+// Audience authorizes the post a node is added from: posts.Service.GetForViewer (the one NOT_FOUND for anything the
+// caller may not see).
+type Audience interface {
+	GetForViewer(ctx context.Context, callerUID, postID string) (*posts.Post, error)
+}
+
+var _ Audience = (posts.Service)(nil)
+
+// PostLinker is the posts seam for the story link (posts/{id}.storyId). *posts.FirestoreRepo implements it.
+type PostLinker interface {
+	// ReadStoryLink reads posts/{id} in tx (a read: before every write of the transaction) and answers its kind and its
+	// story id ("" for none). posts.ErrNotFound when the post is gone.
+	ReadStoryLink(tx *firestore.Transaction, postID string) (kind posts.Kind, storyID string, err error)
+	// StageStoryLink appends the Update of posts/{id}.storyId, with the implicit Exists precondition.
+	StageStoryLink(b store.Batch, postID, storyID string)
+	// ForgetPosts evicts the posts from the instance cache once the link committed.
+	ForgetPosts(ids ...string)
+}
+
+// Accounts answers the troll gate of AddStoryNode (identity in apiserver).
+type Accounts interface {
+	// Standing is the account's creation time and whether it carries a verified badge (either kind).
+	Standing(ctx context.Context, uid string) (createdAt time.Time, verified bool, err error)
+}
+
+// Errors of the read seams.
+var (
+	// ErrStoryNotFound is the answer of the story reads for an unknown story.
+	ErrStoryNotFound = errors.New("stories: story not found")
+	// ErrNodeNotFound is the answer of the node writes for an unknown node.
+	ErrNodeNotFound = errors.New("stories: node not found")
+)

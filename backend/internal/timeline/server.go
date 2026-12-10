@@ -72,11 +72,16 @@ type Server struct {
 	homeTabs *HomeTabsDeps
 	// plans hydrates Post.beacon (posts.HydrateBeacons, set by SetBeaconPlans); nil renders every plan card unavailable.
 	plans posts.BeaconPlans
+	// stories hydrates Post.story (posts.HydrateStories, SetStorySummaries); nil renders no story.
+	stories posts.StorySummaries
 }
 
 // SetBeaconPlans wires the plan reader that hydrates Post.beacon on every feed page (one batch read per page, only when a
 // post of the page carries a plan). Call it once at startup, before ListenAndServe, because beacons is built after the timeline.
 func (s *Server) SetBeaconPlans(p posts.BeaconPlans) { s.plans = p }
+
+// SetStorySummaries wires the Full Story summaries of every timeline page (apiserver).
+func (s *Server) SetStorySummaries(st posts.StorySummaries) { s.stories = st }
 
 // NewServer builds the Connect handler. Use with timelinev1connect.NewTimelineServiceHandler.
 func NewServer(d Deps, opts ...Option) *Server {

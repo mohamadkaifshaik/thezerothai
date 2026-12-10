@@ -29,6 +29,11 @@ option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1;s
 //   story's published_node_count goes down by one, and the story becomes DISPUTED.
 // - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
 //   otherwise.
+//
+// Scam, fake promo and phishing protection: operators mark a story SCAM_WARNING with the links it is about (stored as
+// normalized keys: host and parent domains, and host + path, without scheme, www., query or fragment, so ?utm_ tracking
+// variants match). A post created with a matching link in its text is linked to that story at creation (no later scan),
+// shows the red pill at once and is left out of Explore's Viral and Recommended sources.
 service StoryService {
   // The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
   // tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist. At most 100 nodes of
@@ -45,14 +50,30 @@ service StoryService {
   // "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   // metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   // "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
-  // original), "already_added" (the caller already has a node in this phase of this story) or "story_full" (100 nodes).
+  // original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+  // "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
+  // source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
+  // "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
+  // than 3 redirects, or a redirect that leaves the public web). The source is followed through its redirects (3 at
+  // most, 3 seconds) and the node stores the final page, which the circular-source and domain-age rules judge; when the
+  // check cannot reach the site, the typed link is kept.
   // A replay of the same request with the same idempotency_key answers the node it created.
   rpc AddStoryNode(AddStoryNodeRequest) returns (AddStoryNodeResponse);
   // Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
   // promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
   // REJECTED node; NOT_FOUND for an unknown node.
+  //
+  // Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
+  // not muted, not following the node's author or the post's author, and the first counted vote on the node from its
+  // device and its network. Every other vote is recorded and answered the same way (the caller's own vote is reflected
+  // in the counts the caller sees), so an excluded voter cannot tell. 15 or more helpful votes within 2 minutes on a
+  // PENDING node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
   rpc VoteStoryNode(VoteStoryNodeRequest) returns (VoteStoryNodeResponse);
-  // Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op). Applies the freeze rule.
+  // Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
+  // REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
+  // toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
+  // report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+  // NOT_FOUND for an unknown node.
   rpc ReportStoryNode(ReportStoryNodeRequest) returns (ReportStoryNodeResponse);
 }
 
@@ -72,6 +93,10 @@ enum StoryStatus {
   STORY_STATUS_VERIFIED = 2;
   // A published node was frozen by reports.
   STORY_STATUS_DISPUTED = 3;
+  // Set by operators only: the story is about a scam, fake promotion or phishing link (red). Such a story is always
+  // misleading, carries the pill even before a node is published, and clients confirm before opening an outside link in
+  // a post that carries it. Votes and reports never move a story out of it.
+  STORY_STATUS_SCAM_WARNING = 4;
 }
 
 // Where a node sits around the anchor post. The anchor itself ("THIS CLIP" / "THIS POST") is drawn by the client.
@@ -86,6 +111,9 @@ enum StoryNodeStatus {
   STORY_NODE_STATUS_PENDING = 1;
   STORY_NODE_STATUS_PUBLISHED = 2;
   STORY_NODE_STATUS_REJECTED = 3;
+  // FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node (15 or more helpful votes within 2 minutes while it
+  // was PENDING). It is neither promoted nor dismissed until an operator reviews it; it is listed with the pending nodes.
+  STORY_NODE_STATUS_FLAGGED_FOR_REVIEW = 4;
 }
 
 enum StoryVote {
@@ -103,8 +131,8 @@ message StorySummary {
   StoryStatus status = 3;
   StoryType story_type = 4;
   int32 published_node_count = 5;
-  // Set by operators for rage-bait; such posts are left out of Explore's Viral and Recommended sources (followers still
-  // see them).
+  // Set by operators for rage-bait, and always true for a SCAM_WARNING story; such posts are left out of Explore's Viral
+  // and Recommended sources (followers still see them).
   bool is_misleading = 6;
 }
 
@@ -128,6 +156,9 @@ message StoryNode {
   StoryVote viewer_vote = 11;
   // The caller reported this node.
   bool reported_by_viewer = 12;
+  // source_domain is the registrable root domain of source_url (for example "reuters.com" for
+  // https://www.reuters.com/world/...), shown on every source chip so a look-alike domain is visible.
+  string source_domain = 13;
 }
 
 message Story {
@@ -148,7 +179,8 @@ message GetStoryResponse {
 message AddStoryNodeRequest {
   // The post the context is added from (19-digit Snowflake). A REPOST row is refused: send the original's id.
   string post_id = 1;
-  // An existing story to link the post to. Only read when the post has no story yet.
+  // An existing story to link the post to (the same incident). When the post already has a story, story_id must be empty
+  // or that story's id ("story_mismatch" otherwise).
   string story_id = 2;
   // The new story's title, 1-160 code points. Required when the post has no story and story_id is empty.
   string title = 3;
@@ -168,6 +200,9 @@ message VoteStoryNodeRequest {
   string node_id = 1;
   StoryVote vote = 2;
   string idempotency_key = 3;
+  // device_token is the app's random per-install token (at most 128 bytes, optional). The server keeps only a keyed hash
+  // of it per node, to count at most one vote per device on a node; it is never stored or logged as sent.
+  string device_token = 4;
 }
 message VoteStoryNodeResponse {
   StoryNode node = 1;
@@ -177,5 +212,7 @@ message VoteStoryNodeResponse {
 message ReportStoryNodeRequest {
   string node_id = 1;
   string idempotency_key = 2;
+  // device_token is the same per-install token as VoteStoryNodeRequest.device_token (optional, hashed per node).
+  string device_token = 3;
 }
 message ReportStoryNodeResponse {}

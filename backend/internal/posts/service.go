@@ -86,6 +86,13 @@ type service struct {
 	community CommunityGate
 	// beacons is the plan reader of CreatePost's beacon_id (SetBeaconPlans); nil fails closed with FEATURE_DISABLED.
 	beacons BeaconPlans
+	// scams is the Full Story scam-link index (SetScamLinks) and reputation the optional outside link check
+	// (SetLinkReputation); nil checks nothing.
+	scams      ScamLinks
+	reputation LinkReputation
+	// fullStoryOff is FEATURE_FULL_STORY off for everyone (SetFullStoryOff), for the paths that run without a request
+	// (a scheduled post published by the sweep or by PublishScheduledPostNow); nil counts as off.
+	fullStoryOff func() bool
 }
 
 // Option configures New.

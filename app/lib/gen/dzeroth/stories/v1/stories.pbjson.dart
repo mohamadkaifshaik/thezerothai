@@ -41,6 +41,7 @@ const StoryStatus$json = {
     {'1': 'STORY_STATUS_DEVELOPING', '2': 1},
     {'1': 'STORY_STATUS_VERIFIED', '2': 2},
     {'1': 'STORY_STATUS_DISPUTED', '2': 3},
+    {'1': 'STORY_STATUS_SCAM_WARNING', '2': 4},
   ],
 };
 
@@ -48,7 +49,7 @@ const StoryStatus$json = {
 final $typed_data.Uint8List storyStatusDescriptor = $convert.base64Decode(
     'CgtTdG9yeVN0YXR1cxIcChhTVE9SWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdTVE9SWV9TVE'
     'FUVVNfREVWRUxPUElORxABEhkKFVNUT1JZX1NUQVRVU19WRVJJRklFRBACEhkKFVNUT1JZX1NU'
-    'QVRVU19ESVNQVVRFRBAD');
+    'QVRVU19ESVNQVVRFRBADEh0KGVNUT1JZX1NUQVRVU19TQ0FNX1dBUk5JTkcQBA==');
 
 @$core.Deprecated('Use storyPhaseDescriptor instead')
 const StoryPhase$json = {
@@ -73,6 +74,7 @@ const StoryNodeStatus$json = {
     {'1': 'STORY_NODE_STATUS_PENDING', '2': 1},
     {'1': 'STORY_NODE_STATUS_PUBLISHED', '2': 2},
     {'1': 'STORY_NODE_STATUS_REJECTED', '2': 3},
+    {'1': 'STORY_NODE_STATUS_FLAGGED_FOR_REVIEW', '2': 4},
   ],
 };
 
@@ -80,7 +82,8 @@ const StoryNodeStatus$json = {
 final $typed_data.Uint8List storyNodeStatusDescriptor = $convert.base64Decode(
     'Cg9TdG9yeU5vZGVTdGF0dXMSIQodU1RPUllfTk9ERV9TVEFUVVNfVU5TUEVDSUZJRUQQABIdCh'
     'lTVE9SWV9OT0RFX1NUQVRVU19QRU5ESU5HEAESHwobU1RPUllfTk9ERV9TVEFUVVNfUFVCTElT'
-    'SEVEEAISHgoaU1RPUllfTk9ERV9TVEFUVVNfUkVKRUNURUQQAw==');
+    'SEVEEAISHgoaU1RPUllfTk9ERV9TVEFUVVNfUkVKRUNURUQQAxIoCiRTVE9SWV9OT0RFX1NUQV'
+    'RVU19GTEFHR0VEX0ZPUl9SRVZJRVcQBA==');
 
 @$core.Deprecated('Use storyVoteDescriptor instead')
 const StoryVote$json = {
@@ -202,6 +205,7 @@ const StoryNode$json = {
       '5': 8,
       '10': 'reportedByViewer'
     },
+    {'1': 'source_domain', '3': 13, '4': 1, '5': 9, '10': 'sourceDomain'},
   ],
 };
 
@@ -217,7 +221,7 @@ final $typed_data.Uint8List storyNodeDescriptor = $convert.base64Decode(
     'BSCWNyZWF0ZWRBdBIsChJhdXRob3JlZF9ieV92aWV3ZXIYCiABKAhSEGF1dGhvcmVkQnlWaWV3'
     'ZXISPgoLdmlld2VyX3ZvdGUYCyABKA4yHS5kemVyb3RoLnN0b3JpZXMudjEuU3RvcnlWb3RlUg'
     'p2aWV3ZXJWb3RlEiwKEnJlcG9ydGVkX2J5X3ZpZXdlchgMIAEoCFIQcmVwb3J0ZWRCeVZpZXdl'
-    'cg==');
+    'chIjCg1zb3VyY2VfZG9tYWluGA0gASgJUgxzb3VyY2VEb21haW4=');
 
 @$core.Deprecated('Use storyDescriptor instead')
 const Story$json = {
@@ -388,6 +392,7 @@ const VoteStoryNodeRequest$json = {
       '10': 'vote'
     },
     {'1': 'idempotency_key', '3': 3, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'device_token', '3': 4, '4': 1, '5': 9, '10': 'deviceToken'},
   ],
 };
 
@@ -395,7 +400,8 @@ const VoteStoryNodeRequest$json = {
 final $typed_data.Uint8List voteStoryNodeRequestDescriptor = $convert.base64Decode(
     'ChRWb3RlU3RvcnlOb2RlUmVxdWVzdBIXCgdub2RlX2lkGAEgASgJUgZub2RlSWQSMQoEdm90ZR'
     'gCIAEoDjIdLmR6ZXJvdGguc3Rvcmllcy52MS5TdG9yeVZvdGVSBHZvdGUSJwoPaWRlbXBvdGVu'
-    'Y3lfa2V5GAMgASgJUg5pZGVtcG90ZW5jeUtleQ==');
+    'Y3lfa2V5GAMgASgJUg5pZGVtcG90ZW5jeUtleRIhCgxkZXZpY2VfdG9rZW4YBCABKAlSC2Rldm'
+    'ljZVRva2Vu');
 
 @$core.Deprecated('Use voteStoryNodeResponseDescriptor instead')
 const VoteStoryNodeResponse$json = {
@@ -432,14 +438,15 @@ const ReportStoryNodeRequest$json = {
   '2': [
     {'1': 'node_id', '3': 1, '4': 1, '5': 9, '10': 'nodeId'},
     {'1': 'idempotency_key', '3': 2, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'device_token', '3': 3, '4': 1, '5': 9, '10': 'deviceToken'},
   ],
 };
 
 /// Descriptor for `ReportStoryNodeRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List reportStoryNodeRequestDescriptor =
-    $convert.base64Decode(
-        'ChZSZXBvcnRTdG9yeU5vZGVSZXF1ZXN0EhcKB25vZGVfaWQYASABKAlSBm5vZGVJZBInCg9pZG'
-        'VtcG90ZW5jeV9rZXkYAiABKAlSDmlkZW1wb3RlbmN5S2V5');
+final $typed_data.Uint8List reportStoryNodeRequestDescriptor = $convert.base64Decode(
+    'ChZSZXBvcnRTdG9yeU5vZGVSZXF1ZXN0EhcKB25vZGVfaWQYASABKAlSBm5vZGVJZBInCg9pZG'
+    'VtcG90ZW5jeV9rZXkYAiABKAlSDmlkZW1wb3RlbmN5S2V5EiEKDGRldmljZV90b2tlbhgDIAEo'
+    'CVILZGV2aWNlVG9rZW4=');
 
 @$core.Deprecated('Use reportStoryNodeResponseDescriptor instead')
 const ReportStoryNodeResponse$json = {

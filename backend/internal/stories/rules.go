@@ -1,0 +1,260 @@
+package stories
+
+import "time"
+
+// Stored enum values (the docs keep lower-case strings; the wire enums are mapped in convert.go).
+const (
+	phaseBefore = "before"
+	phaseAfter  = "after"
+
+	nodePending   = "pending"
+	nodePublished = "published"
+	nodeRejected  = "rejected"
+	// nodeFlagged is FLAGGED_FOR_REVIEW: the velocity circuit breaker held the node; only an operator moves it on
+	// (Operator.ReviewNode). Votes are still recorded but never promote or dismiss it.
+	nodeFlagged = "flagged_for_review"
+
+	storyDeveloping = "developing"
+	storyVerified   = "verified"
+	storyDisputed   = "disputed"
+	// storyScam is set by operators only (Operator.MarkScam); votes and reports never move a story into or out of it.
+	storyScam = "scam_warning"
+
+	typeEvent = "event"
+	typeClaim = "claim"
+
+	voteNone      = ""
+	voteHelpful   = "helpful"
+	voteUnhelpful = "unhelpful"
+	voteNoContext = "no_context_needed"
+)
+
+// storyDoc is stories/{storyId}.
+type storyDoc struct {
+	ID     string `firestore:"-"`
+	Title  string `firestore:"title"`
+	Type   string `firestore:"storyType"`
+	Status string `firestore:"status"`
+	// IsMisleading is set by operators only (opsctl): Explore leaves such posts out of its non-follower sources.
+	IsMisleading bool `firestore:"isMisleading"`
+	// PublishedNodeCount is the number of PUBLISHED nodes: the feed shows the pill only when it is above 0.
+	PublishedNodeCount int64 `firestore:"publishedNodeCount"`
+	// PublishedAfterCount is the number of PUBLISHED AFTER nodes: the story is VERIFIED while it is above 0.
+	PublishedAfterCount int64 `firestore:"publishedAfterCount"`
+	// FlaggedURLs are the normalized link keys of a SCAM_WARNING story (posts.LinkKeys: "host:<domain>" and
+	// "url:<host><path>"), written by operators only. A new post whose text carries a matching link is linked to the
+	// story at creation (array-contains-any over the automatic single-field index).
+	FlaggedURLs []string `firestore:"flaggedUrls,omitempty"`
+	// NodeCount is every node ever added (REJECTED ones included): the cap of MaxNodesPerStory.
+	NodeCount int64 `firestore:"nodeCount"`
+	// CreatorID is the account that named the story ("" once that account is erased). Never on the wire.
+	CreatorID string    `firestore:"creatorId"`
+	CreatedAt time.Time `firestore:"createdAt"`
+	UpdatedAt time.Time `firestore:"updatedAt"`
+}
+
+// nodeDoc is storyNodes/{nodeId}.
+type nodeDoc struct {
+	ID        string `firestore:"-"`
+	StoryID   string `firestore:"storyId"`
+	AuthorID  string `firestore:"authorId"`
+	Phase     string `firestore:"phase"`
+	Summary   string `firestore:"summary"`
+	SourceURL string `firestore:"sourceUrl"`
+	Status    string `firestore:"status"`
+	Helpful   int64  `firestore:"helpfulCount"`
+	Unhelpful int64  `firestore:"unhelpfulCount"`
+	NoContext int64  `firestore:"noContextNeededCount"`
+	Reports   int64  `firestore:"reportCount"`
+	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: votes never promote it again (an operator
+	// decides), though it can still be dismissed.
+	Frozen bool `firestore:"frozen"`
+	// PostID and PostAuthorID are the post the node was added from and its author: votes from accounts following that
+	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
+	PostID       string `firestore:"postId"`
+	PostAuthorID string `firestore:"postAuthorId"`
+	// RecentHelpfulAt is the times of the latest helpful votes (every one, counted or not), at most VelocityMaxHelpful,
+	// newest last: the velocity circuit breaker's window.
+	RecentHelpfulAt []time.Time `firestore:"recentHelpfulAt,omitempty"`
+	CreatedAt       time.Time   `firestore:"createdAt"`
+	UpdatedAt       time.Time   `firestore:"updatedAt"`
+	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
+	RequestHash string `firestore:"requestHash"`
+}
+
+// voteDoc is storyNodeVotes/{nodeId}_{uid}: one account's vote and report on one node.
+type voteDoc struct {
+	NodeID   string `firestore:"nodeId"`
+	StoryID  string `firestore:"storyId"`
+	UserID   string `firestore:"userId"`
+	Vote     string `firestore:"vote"`
+	Reported bool   `firestore:"reported"`
+	// Weight is 1 when the vote moved the counters (an earned vote), 0 when it was recorded only (shadow-muted, a new or
+	// unverified account, a follower of the authors, or a device or network that already voted on the node). Never on
+	// the wire: the caller's own uncounted vote is reflected in the counts it is shown.
+	Weight int64 `firestore:"weight"`
+	// ReportWeight is the same earned-vote rule applied to the account's report: 1 when the report moved report_count,
+	// 0 when it was recorded only (a report is not a back door around the brigading rules).
+	ReportWeight int64 `firestore:"reportWeight"`
+	// DeviceHash and SubnetHash are keyed hashes of the app's install token and of the caller's network (/24 IPv4, /48
+	// IPv6), salted with the node id ("" when unknown). Never the raw values.
+	DeviceHash string    `firestore:"deviceHash,omitempty"`
+	SubnetHash string    `firestore:"subnetHash,omitempty"`
+	CreatedAt  time.Time `firestore:"createdAt"`
+	UpdatedAt  time.Time `firestore:"updatedAt"`
+}
+
+// voterDoc is storyVoters/{uid}: an account's standing as a voter. Written by operators only (Operator.MuteVoter,
+// Operator.ReviewNode). A muted account's votes are recorded with weight 0 (shadow-mute: the call answers as usual).
+type voterDoc struct {
+	Muted bool `firestore:"muted"`
+	// RejectedUpvotes counts the nodes this account rated helpful that an operator later rejected as fake; at
+	// MuteAfterRejectedUpvotes the account is muted.
+	RejectedUpvotes int64     `firestore:"rejectedUpvotes"`
+	UpdatedAt       time.Time `firestore:"updatedAt"`
+}
+
+// claimDoc is storyVoteClaims/{d_|s_}{hash}: the first counted vote on a node from one device or one network. A later
+// vote from the same device or network, by another account, is recorded with weight 0.
+type claimDoc struct {
+	NodeID    string    `firestore:"nodeId"`
+	UserID    string    `firestore:"userId"`
+	CreatedAt time.Time `firestore:"createdAt"`
+}
+
+func voteDocID(nodeID, uid string) string { return nodeID + "_" + uid }
+
+// transition is what one vote or report did to the node, for logs and tests.
+type transition string
+
+const (
+	transitionNone      transition = ""
+	transitionPromoted  transition = "promoted"
+	transitionDismissed transition = "dismissed"
+	transitionFrozen    transition = "frozen"
+	transitionFlagged   transition = "flagged"
+)
+
+// promotable is the promotion rule: at least PromoteMinHelpful HELPFUL votes and helpful / (helpful + unhelpful) >= 3/4,
+// in integers (no float rounding at the boundary).
+func promotable(n *nodeDoc) bool {
+	return n.Helpful >= PromoteMinHelpful && n.Helpful*PromoteRatioDen >= (n.Helpful+n.Unhelpful)*PromoteRatioNum
+}
+
+// adjust moves the counter of vote v by delta (clamped at 0).
+func (n *nodeDoc) adjust(v string, delta int64) {
+	switch v {
+	case voteHelpful:
+		n.Helpful = max(n.Helpful+delta, 0)
+	case voteUnhelpful:
+		n.Unhelpful = max(n.Unhelpful+delta, 0)
+	case voteNoContext:
+		n.NoContext = max(n.NoContext+delta, 0)
+	}
+}
+
+// statusAfterPublish is the story status once its published set changed by a promotion: VERIFIED while a published
+// AFTER node says how it ended, DEVELOPING otherwise.
+func statusAfterPublish(s *storyDoc) string {
+	if s.Status == storyScam {
+		return storyScam
+	}
+	if s.PublishedAfterCount > 0 {
+		return storyVerified
+	}
+	return storyDeveloping
+}
+
+// applyVote is the vote half of the state machine. It moves n's counters from the account's previous vote prev (which
+// counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. A new
+// helpful vote, counted or not, enters the velocity window first: VelocityMaxHelpful of them within VelocityWindow on a
+// PENDING node hold it as FLAGGED_FOR_REVIEW (the circuit breaker wins over promotion). Then, for a PENDING node,
+// promotion (the community found it helpful) and dismissal apply. The caller has already refused a REJECTED node and
+// the author's own node. s is changed only by a promotion.
+func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, now time.Time) transition {
+	if prev == next {
+		return transitionNone
+	}
+	n.adjust(prev, -prevWeight)
+	n.adjust(next, +weight)
+	n.UpdatedAt = now
+	if next == voteHelpful {
+		n.RecentHelpfulAt = recordHelpful(n.RecentHelpfulAt, now)
+	}
+	if n.Status != nodePending {
+		return transitionNone
+	}
+	switch {
+	case len(n.RecentHelpfulAt) >= VelocityMaxHelpful:
+		n.Status = nodeFlagged
+		return transitionFlagged
+	case !n.Frozen && promotable(n):
+		n.Status = nodePublished
+		s.PublishedNodeCount++
+		if n.Phase == phaseAfter {
+			s.PublishedAfterCount++
+		}
+		s.Status = statusAfterPublish(s)
+		s.UpdatedAt = now
+		return transitionPromoted
+	case n.NoContext >= DismissMinNoContext:
+		n.Status = nodeRejected
+		return transitionDismissed
+	}
+	return transitionNone
+}
+
+// recordHelpful adds now to the velocity window and keeps only the times within VelocityWindow of it, at most
+// VelocityMaxHelpful (the newest).
+func recordHelpful(window []time.Time, now time.Time) []time.Time {
+	out := make([]time.Time, 0, len(window)+1)
+	for _, t := range window {
+		if now.Sub(t) < VelocityWindow {
+			out = append(out, t)
+		}
+	}
+	out = append(out, now)
+	if len(out) > VelocityMaxHelpful {
+		out = out[len(out)-VelocityMaxHelpful:]
+	}
+	return out
+}
+
+// applyReport is the report half: one more report on n (the caller has already made sure the account had not reported
+// it, and refused the author's own node). A PUBLISHED node that reaches FreezeMinReports goes back to PENDING (frozen),
+// leaves the story's published counts, and the story becomes DISPUTED. The caller never reports a REJECTED node (a
+// no-op).
+func applyReport(n *nodeDoc, s *storyDoc, now time.Time) transition {
+	n.Reports++
+	n.UpdatedAt = now
+	if n.Status != nodePublished || n.Reports < FreezeMinReports {
+		return transitionNone
+	}
+	n.Status = nodePending
+	n.Frozen = true
+	s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
+	if n.Phase == phaseAfter {
+		s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
+	}
+	if s.Status != storyScam {
+		s.Status = storyDisputed
+	}
+	s.UpdatedAt = now
+	return transitionFrozen
+}
+
+// removeNode takes a node out of its story's counts (the account erasure deletes it): a PUBLISHED node leaves the
+// published counts. The story status is left as it is, except that a story with no published AFTER node left cannot
+// stay VERIFIED.
+func removeNode(n *nodeDoc, s *storyDoc, now time.Time) {
+	if n.Status == nodePublished {
+		s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
+		if n.Phase == phaseAfter {
+			s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
+		}
+		if s.Status == storyVerified && s.PublishedAfterCount == 0 {
+			s.Status = storyDeveloping
+		}
+	}
+	s.UpdatedAt = now
+}

@@ -40,6 +40,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
+	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
@@ -85,6 +86,15 @@ var lifecycleCollections = []collectionRow{
 	{Name: "rankingsUserRanks", Disposition: erasedByStep, Step: "rankings", ExportNote: "derived rank cache rebuilt on rollup (35-day TTL), erased on account deletion", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: regional ranking derived rank cache"},
 	{Name: "rankingsEvents", Disposition: notPersonal, ExportNote: "35-day TTL deduplication keys only, no user content", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking anti-gaming deduplication ledger (35-day TTL)"},
 	{Name: "rankingsSnapshots", Disposition: notPersonal, ExportNote: "materialized public Top-10 regional snapshots", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking public Top-10 snapshot cache"},
+	// Full Story (stories module, behind FEATURE_FULL_STORY). stories/{storyId} {title, status, creatorId, flaggedUrls, ...},
+	// storyNodes/{nodeId} {storyId, authorId, summary, sourceUrl, counters}, storyNodeVotes/{nodeId_uid} {userId, vote,
+	// reported}. The "stories" step withdraws the user's votes and reports (adjusting the counters), deletes their notes
+	// with every vote on them, and clears creatorId on the stories they opened (the story stays: other people's notes are theirs).
+	{Name: "stories", Disposition: erasedByStep, Step: "stories", Section: "stories", Owner: "stories", Cite: "Full Story spec 2026-12; erasure and export follow the ADR-0011 Q1 pattern: creatorId cleared, stories named in the export"},
+	{Name: "storyNodes", Disposition: erasedByStep, Step: "stories", Section: "stories", Owner: "stories", Cite: "Full Story spec 2026-12: user-written context notes, deleted and exported on account lifecycle (ADR-0011 Q1)"},
+	{Name: "storyNodeVotes", Disposition: erasedByStep, Step: "stories", Section: "stories", Owner: "stories", Cite: "Full Story spec 2026-12: helpfulness votes and reports, withdrawn and exported on account lifecycle (ADR-0011 Q1)"},
+	{Name: "storyVoters", Disposition: erasedByStep, Step: "stories", ExportNote: "anti-brigading voter standing (shadow-mute flag, rejected-upvote count) set by operators; trust-and-safety state, not exported", Owner: "stories", Cite: "Full Story anti-brigading add-on 2026-12; ADR-0011 Q1 erasure"},
+	{Name: "storyVoteClaims", Disposition: erasedByStep, Step: "stories", ExportNote: "per-node keyed hashes of a device or network that already voted (no raw IP or device id); trust-and-safety state, not exported", Owner: "stories", Cite: "Full Story anti-brigading add-on 2026-12; ADR-0011 Q1 erasure"},
 	{Name: "users", Disposition: erasedByStep, Step: "users_doc", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 7 (users/{uid} last)"},
 	{Name: "private", Sub: true, Disposition: erasedByStep, Step: "identity", ExportNote: "reserved for PII, none at Stage 0 (ADR-0003 row users/{uid}/private)", Owner: "identity", Cite: "ADR-0011 Q1 step 5"},
 	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid)"},
@@ -504,6 +514,9 @@ func registeredLifecycle(t *testing.T) (steps, sections []string) {
 		t.Fatal(err)
 	}
 	if err := apilifecycle.RegisterRankingsLifecycle(l, rankings.NewFirestoreRepo(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if err := apilifecycle.RegisterStoriesLifecycle(l, stories.NewLifecycle(nil)); err != nil {
 		t.Fatal(err)
 	}
 	return l.StepNames(), l.ExportSectionNames()

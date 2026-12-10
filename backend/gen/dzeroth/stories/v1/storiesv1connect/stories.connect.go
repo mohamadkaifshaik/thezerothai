@@ -61,14 +61,30 @@ type StoryServiceClient interface {
 	// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
 	// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
 	// "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
-	// original), "already_added" (the caller already has a node in this phase of this story) or "story_full" (100 nodes).
+	// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+	// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
+	// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
+	// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
+	// than 3 redirects, or a redirect that leaves the public web). The source is followed through its redirects (3 at
+	// most, 3 seconds) and the node stores the final page, which the circular-source and domain-age rules judge; when the
+	// check cannot reach the site, the typed link is kept.
 	// A replay of the same request with the same idempotency_key answers the node it created.
 	AddStoryNode(context.Context, *connect.Request[v1.AddStoryNodeRequest]) (*connect.Response[v1.AddStoryNodeResponse], error)
 	// Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
 	// promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
 	// REJECTED node; NOT_FOUND for an unknown node.
+	//
+	// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
+	// not muted, not following the node's author or the post's author, and the first counted vote on the node from its
+	// device and its network. Every other vote is recorded and answered the same way (the caller's own vote is reflected
+	// in the counts the caller sees), so an excluded voter cannot tell. 15 or more helpful votes within 2 minutes on a
+	// PENDING node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
 	VoteStoryNode(context.Context, *connect.Request[v1.VoteStoryNodeRequest]) (*connect.Response[v1.VoteStoryNodeResponse], error)
-	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op). Applies the freeze rule.
+	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
+	// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
+	// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
+	// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+	// NOT_FOUND for an unknown node.
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
 }
 
@@ -154,14 +170,30 @@ type StoryServiceHandler interface {
 	// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
 	// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
 	// "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
-	// original), "already_added" (the caller already has a node in this phase of this story) or "story_full" (100 nodes).
+	// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+	// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
+	// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
+	// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
+	// than 3 redirects, or a redirect that leaves the public web). The source is followed through its redirects (3 at
+	// most, 3 seconds) and the node stores the final page, which the circular-source and domain-age rules judge; when the
+	// check cannot reach the site, the typed link is kept.
 	// A replay of the same request with the same idempotency_key answers the node it created.
 	AddStoryNode(context.Context, *connect.Request[v1.AddStoryNodeRequest]) (*connect.Response[v1.AddStoryNodeResponse], error)
 	// Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
 	// promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
 	// REJECTED node; NOT_FOUND for an unknown node.
+	//
+	// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
+	// not muted, not following the node's author or the post's author, and the first counted vote on the node from its
+	// device and its network. Every other vote is recorded and answered the same way (the caller's own vote is reflected
+	// in the counts the caller sees), so an excluded voter cannot tell. 15 or more helpful votes within 2 minutes on a
+	// PENDING node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
 	VoteStoryNode(context.Context, *connect.Request[v1.VoteStoryNodeRequest]) (*connect.Response[v1.VoteStoryNodeResponse], error)
-	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op). Applies the freeze rule.
+	// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
+	// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
+	// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
+	// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+	// NOT_FOUND for an unknown node.
 	ReportStoryNode(context.Context, *connect.Request[v1.ReportStoryNodeRequest]) (*connect.Response[v1.ReportStoryNodeResponse], error)
 }
 

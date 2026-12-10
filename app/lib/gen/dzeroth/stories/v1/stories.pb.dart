@@ -136,8 +136,8 @@ class StorySummary extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearPublishedNodeCount() => $_clearField(5);
 
-  /// Set by operators for rage-bait; such posts are left out of Explore's Viral and Recommended sources (followers still
-  /// see them).
+  /// Set by operators for rage-bait, and always true for a SCAM_WARNING story; such posts are left out of Explore's Viral
+  /// and Recommended sources (followers still see them).
   @$pb.TagNumber(6)
   $core.bool get isMisleading => $_getBF(5);
   @$pb.TagNumber(6)
@@ -163,6 +163,7 @@ class StoryNode extends $pb.GeneratedMessage {
     $core.bool? authoredByViewer,
     StoryVote? viewerVote,
     $core.bool? reportedByViewer,
+    $core.String? sourceDomain,
   }) {
     final result = StoryNode._();
     if (nodeId != null) result.nodeId = nodeId;
@@ -178,6 +179,7 @@ class StoryNode extends $pb.GeneratedMessage {
     if (authoredByViewer != null) result.authoredByViewer = authoredByViewer;
     if (viewerVote != null) result.viewerVote = viewerVote;
     if (reportedByViewer != null) result.reportedByViewer = reportedByViewer;
+    if (sourceDomain != null) result.sourceDomain = sourceDomain;
     return result;
   }
 
@@ -211,6 +213,7 @@ class StoryNode extends $pb.GeneratedMessage {
     ..aE<StoryVote>(11, _omitFieldNames ? '' : 'viewerVote',
         enumValues: StoryVote.values)
     ..aOB(12, _omitFieldNames ? '' : 'reportedByViewer')
+    ..aOS(13, _omitFieldNames ? '' : 'sourceDomain')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -348,6 +351,17 @@ class StoryNode extends $pb.GeneratedMessage {
   $core.bool hasReportedByViewer() => $_has(11);
   @$pb.TagNumber(12)
   void clearReportedByViewer() => $_clearField(12);
+
+  /// source_domain is the registrable root domain of source_url (for example "reuters.com" for
+  /// https://www.reuters.com/world/...), shown on every source chip so a look-alike domain is visible.
+  @$pb.TagNumber(13)
+  $core.String get sourceDomain => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set sourceDomain($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasSourceDomain() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearSourceDomain() => $_clearField(13);
 }
 
 class Story extends $pb.GeneratedMessage {
@@ -654,7 +668,8 @@ class AddStoryNodeRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearPostId() => $_clearField(1);
 
-  /// An existing story to link the post to. Only read when the post has no story yet.
+  /// An existing story to link the post to (the same incident). When the post already has a story, story_id must be empty
+  /// or that story's id ("story_mismatch" otherwise).
   @$pb.TagNumber(2)
   $core.String get storyId => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -803,11 +818,13 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
     $core.String? nodeId,
     StoryVote? vote,
     $core.String? idempotencyKey,
+    $core.String? deviceToken,
   }) {
     final result = VoteStoryNodeRequest._();
     if (nodeId != null) result.nodeId = nodeId;
     if (vote != null) result.vote = vote;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (deviceToken != null) result.deviceToken = deviceToken;
     return result;
   }
 
@@ -829,6 +846,7 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
     ..aE<StoryVote>(2, _omitFieldNames ? '' : 'vote',
         enumValues: StoryVote.values)
     ..aOS(3, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(4, _omitFieldNames ? '' : 'deviceToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -880,6 +898,17 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
   $core.bool hasIdempotencyKey() => $_has(2);
   @$pb.TagNumber(3)
   void clearIdempotencyKey() => $_clearField(3);
+
+  /// device_token is the app's random per-install token (at most 128 bytes, optional). The server keeps only a keyed hash
+  /// of it per node, to count at most one vote per device on a node; it is never stored or logged as sent.
+  @$pb.TagNumber(4)
+  $core.String get deviceToken => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set deviceToken($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDeviceToken() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDeviceToken() => $_clearField(4);
 }
 
 class VoteStoryNodeResponse extends $pb.GeneratedMessage {
@@ -964,10 +993,12 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
   factory ReportStoryNodeRequest({
     $core.String? nodeId,
     $core.String? idempotencyKey,
+    $core.String? deviceToken,
   }) {
     final result = ReportStoryNodeRequest._();
     if (nodeId != null) result.nodeId = nodeId;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (deviceToken != null) result.deviceToken = deviceToken;
     return result;
   }
 
@@ -987,6 +1018,7 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ReportStoryNodeRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'nodeId')
     ..aOS(2, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(3, _omitFieldNames ? '' : 'deviceToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1030,6 +1062,16 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
   $core.bool hasIdempotencyKey() => $_has(1);
   @$pb.TagNumber(2)
   void clearIdempotencyKey() => $_clearField(2);
+
+  /// device_token is the same per-install token as VoteStoryNodeRequest.device_token (optional, hashed per node).
+  @$pb.TagNumber(3)
+  $core.String get deviceToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set deviceToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDeviceToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDeviceToken() => $_clearField(3);
 }
 
 class ReportStoryNodeResponse extends $pb.GeneratedMessage {
@@ -1100,6 +1142,11 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 ///   story's published_node_count goes down by one, and the story becomes DISPUTED.
 /// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
 ///   otherwise.
+///
+/// Scam, fake promo and phishing protection: operators mark a story SCAM_WARNING with the links it is about (stored as
+/// normalized keys: host and parent domains, and host + path, without scheme, www., query or fragment, so ?utm_ tracking
+/// variants match). A post created with a matching link in its text is linked to that story at creation (no later scan),
+/// shows the red pill at once and is left out of Explore's Viral and Recommended sources.
 class StoryServiceApi {
   final $pb.RpcClient _client;
 
@@ -1122,7 +1169,13 @@ class StoryServiceApi {
   /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   /// "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
-  /// original), "already_added" (the caller already has a node in this phase of this story) or "story_full" (100 nodes).
+  /// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
+  /// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
+  /// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
+  /// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
+  /// than 3 redirects, or a redirect that leaves the public web). The source is followed through its redirects (3 at
+  /// most, 3 seconds) and the node stores the final page, which the circular-source and domain-age rules judge; when the
+  /// check cannot reach the site, the typed link is kept.
   /// A replay of the same request with the same idempotency_key answers the node it created.
   $async.Future<AddStoryNodeResponse> addStoryNode(
           $pb.ClientContext? ctx, AddStoryNodeRequest request) =>
@@ -1132,12 +1185,22 @@ class StoryServiceApi {
   /// Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
   /// promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
   /// REJECTED node; NOT_FOUND for an unknown node.
+  ///
+  /// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
+  /// not muted, not following the node's author or the post's author, and the first counted vote on the node from its
+  /// device and its network. Every other vote is recorded and answered the same way (the caller's own vote is reflected
+  /// in the counts the caller sees), so an excluded voter cannot tell. 15 or more helpful votes within 2 minutes on a
+  /// PENDING node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
   $async.Future<VoteStoryNodeResponse> voteStoryNode(
           $pb.ClientContext? ctx, VoteStoryNodeRequest request) =>
       _client.invoke<VoteStoryNodeResponse>(ctx, 'StoryService',
           'VoteStoryNode', request, VoteStoryNodeResponse());
 
-  /// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op). Applies the freeze rule.
+  /// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op, as is a report on a
+  /// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
+  /// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
+  /// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
+  /// NOT_FOUND for an unknown node.
   $async.Future<ReportStoryNodeResponse> reportStoryNode(
           $pb.ClientContext? ctx, ReportStoryNodeRequest request) =>
       _client.invoke<ReportStoryNodeResponse>(ctx, 'StoryService',

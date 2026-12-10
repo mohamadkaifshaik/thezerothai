@@ -52,6 +52,8 @@ type Server struct {
 	viewer ViewerFlags
 	// plans is the beacons reader of Post.beacon (SetBeaconPlans); nil renders every plan card unavailable.
 	plans BeaconPlans
+	// stories is the Full Story summaries seam (SetStorySummaries); nil renders no Post.story.
+	stories StorySummaries
 	// scheduler serves the three scheduled-post RPCs (WithScheduler); nil answers Unimplemented once the flags pass.
 	scheduler Scheduler
 	// editor serves PublishScheduledPostNow and UpdateScheduledPost (WithScheduledEditor).
@@ -86,6 +88,10 @@ var _ postsv1connect.PostServiceHandler = (*Server)(nil)
 // SetBeaconPlans wires the plan reader that hydrates Post.beacon (CreatePost, GetPost, GetThread). Like SetCommunityGate it is
 // set once at startup, before ListenAndServe, because beacons is built after posts.
 func (s *Server) SetBeaconPlans(p BeaconPlans) { s.plans = p }
+
+// SetStorySummaries wires the Full Story summaries every response hydrates Post.story from (apiserver). nil renders no
+// story.
+func (s *Server) SetStorySummaries(st StorySummaries) { s.stories = st }
 
 // createDeadline bounds one CreatePost call (<= 10 s); the transaction itself has 5 s.
 const createDeadline = 8 * time.Second
@@ -125,6 +131,7 @@ func (s *Server) CreatePost(ctx context.Context, req *connect.Request[postsv1.Cr
 		CommunityID:            m.GetCommunityId(),
 		CommunitiesEnabled:     s.communitiesEnabled(uid),
 		CommunitiesGloballyOff: s.communitiesGloballyOff(),
+		FullStoryGloballyOff:   s.fullStoryGloballyOff(),
 
 		BeaconID:           m.GetBeaconId(),
 		BeaconEmbedEnabled: s.flags != nil && s.flags.Enabled(uid, PostBeaconFlagName),
@@ -135,6 +142,8 @@ func (s *Server) CreatePost(ctx context.Context, req *connect.Request[postsv1.Cr
 	view := &postsv1.PostView{Post: ToProtoForViewer(post, uid)}
 	// The plan card is decided for the creator like for any viewer (one batch read, only when the post carries a plan).
 	view.Post.Beacon = beaconToProto(post, HydrateBeacons(ctx, s.flags, s.plans, ViewerSet{}, uid, post))
+	// A post whose link matched a scam story shows its red pill to its author at once.
+	view.Post.Story = storyToProto(post, HydrateStories(ctx, s.flags, s.stories, ViewerSet{}, post))
 	view.Post.Community = communityRef(post, false) // the creator just passed the community gate: the flag is on for them
 	if h, ok := s.svc.(VisibilityHinter); ok {      // a protected author sees their own post as FOLLOWERS
 		ApplyWireVisibility(view, h.ProtectedAuthor(ctx, uid, post))
@@ -185,7 +194,7 @@ func (s *Server) GetPost(ctx context.Context, req *connect.Request[postsv1.GetPo
 	if err != nil {
 		return nil, err
 	}
-	vs := HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, post)
+	vs := HydrateStories(ctx, s.flags, s.stories, HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, post), post)
 	if h, ok := s.svc.(PollBlockHinter); ok {
 		vs = vs.WithBlockedAuthors(h.PollBlockedAuthors(ctx, uid, post)) // a poll by an author the viewer blocks: viewer_poll_vote_blocked
 	}
@@ -256,6 +265,12 @@ func (s *Server) communitiesEnabled(uid string) bool {
 
 // communitiesGloballyOff is FEATURE_COMMUNITIES off for everyone (the kill switch). A checker that cannot tell (no GloballyOff) is "not off":
 // the label and the reply gate stay as stored, which only matters in tests.
+// fullStoryGloballyOff is FEATURE_FULL_STORY off for everyone; a checker that cannot tell counts as off (fail closed).
+func (s *Server) fullStoryGloballyOff() bool {
+	g, ok := s.flags.(GloballyOffChecker)
+	return !ok || g.GloballyOff(StoryFlagName)
+}
+
 func (s *Server) communitiesGloballyOff() bool {
 	g, ok := s.flags.(GloballyOffChecker)
 	return ok && g.GloballyOff(CommunitiesFlagName)
@@ -339,7 +354,7 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	page = append(page, t.Focal, t.Parent, t.Root)
 	page = append(page, t.AuthorThread...)
 	page = append(page, t.Replies...)
-	vs := HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page...).WithBlockedAuthors(t.BlockedAuthors)
+	vs := HydrateStories(ctx, s.flags, s.stories, HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page...), page...).WithBlockedAuthors(t.BlockedAuthors)
 	replyPerm := t.ReplyPermission
 	if perm, ok := s.communityReplyHint(ctx, uid, t.Focal, vs); ok && perm != postsv1.ReplyPermission_REPLY_PERMISSION_ALLOWED { // members only
 		replyPerm = perm
@@ -403,7 +418,7 @@ func (s *Server) ListSubReplies(ctx context.Context, req *connect.Request[postsv
 	if err != nil {
 		return nil, err
 	}
-	vs := HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page.Replies...).WithBlockedAuthors(page.BlockedAuthors)
+	vs := HydrateStories(ctx, s.flags, s.stories, HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page.Replies...), page.Replies...).WithBlockedAuthors(page.BlockedAuthors)
 	out := &postsv1.ListSubRepliesResponse{NextPageToken: page.NextPageToken}
 	for _, p := range page.Replies {
 		v := ToView(p, vs, uid)
