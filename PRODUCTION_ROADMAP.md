@@ -95,7 +95,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   Plans → Explore.
 
 ### P1: structure and parity
-- [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3), after Q1.
+- [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
 - [ ] **P1-2** Hygiene sweep: D4, D5, D6.
 - [ ] **P1-3** Group chats inside the shell and in Messages list/detail on tablet and desktop (B2), on the shared
   `MessageComposer` (B3).
@@ -120,7 +120,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 
 ## 7. Decisions needed from the owner
 
-- **Q1. Retire the legacy shell?** Recommended: yes. The new shell becomes the only layout at every width, and
+- **Q1. Retire the legacy shell?** **Decided 2026-12-10 by KK: yes, one shell.** The new shell becomes the only layout at every width, and
   `FEATURE_UI_SHELL`/`FEATURE_UI_TABLET` are removed after the app ships. Cost: anyone still on `ui_shell=off` sees
   the new navigation on their next app update.
 - **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** Recommended: hide the entries until
