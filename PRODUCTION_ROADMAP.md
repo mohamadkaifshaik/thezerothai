@@ -212,6 +212,10 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+  - [x] Client security pass and web bundle size report: `docs/audits/web-client-hardening-2026-12-10.md`. Storage,
+    logs and crash reports already met the bar. Hosting now also sends `Strict-Transport-Security` and a
+    `Permissions-Policy` that turns off unused browser features. First load is about 7.2 MB gzipped (`main.dart.js`
+    3.3 MB, CanvasKit 2.1 MB, fonts 1.3 MB); deferred loading is the main follow-up.
 - [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
 
 ## 7. Decisions needed from the owner
