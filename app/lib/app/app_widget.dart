@@ -119,6 +119,7 @@ import '../features/posts/presentation/drafts/pending_posts_cubit.dart';
 import '../features/posts/presentation/composer/post_sender.dart';
 import '../features/posts/presentation/composer/reply_sender.dart';
 import '../features/timeline/data/timeline_repository.dart';
+import '../features/timeline/domain/feed_key.dart';
 import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'session_wiring.dart';
@@ -869,6 +870,18 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
             widget.onboardingBloc.add(
               OnboardingFollowingCountAdjusted(change.followDelta),
             );
+            // Home is built from who you follow. Its stored since_token would
+            // only bring posts newer than the last refresh, never the older
+            // posts of someone just followed, so the feed starts again from
+            // page one (as a List does when its members change). The open
+            // Home asks again itself (TimelineCubit), a later one on load.
+            try {
+              unawaited(
+                widget.timelineRepository.forgetFeed(const FeedKey.home()),
+              );
+            } on UnimplementedError {
+              // A test fake without a timeline.
+            }
           }
         });
     try {
@@ -1215,7 +1228,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       final last = _lastResumeRefresh;
       if (_accountUid != null &&
           widget.onboardingBloc.state.status == OnboardingStatus.ready &&
-          (last == null || now.difference(last) >= const Duration(seconds: 60))) {
+          (last == null ||
+              now.difference(last) >= const Duration(seconds: 60))) {
         _lastResumeRefresh = now;
         widget.onboardingBloc.add(const OnboardingRefreshRequested());
       }
@@ -1413,10 +1427,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                                     ),
                                     ForegroundMessageBanner(
                                       alert: _foregroundMessageBanner,
-                                      onOpen: (convId) =>
-                                          _appRouter.router.push(
-                                            AppRouter.messagePath(convId),
-                                          ),
+                                      onOpen: (convId) => _appRouter.router
+                                          .push(AppRouter.messagePath(convId)),
                                       onOpenRoute: (route) =>
                                           _appRouter.router.push(route),
                                       onDismiss: () =>
@@ -1424,10 +1436,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
                                     ),
                                     MobileDataWarningSheet(
                                       network: _networkType,
-                                      onOpenDataUsage: () =>
-                                          _appRouter.router.push(
-                                            AppRouter.dataUsagePath,
-                                          ),
+                                      onOpenDataUsage: () => _appRouter.router
+                                          .push(AppRouter.dataUsagePath),
                                     ),
                                     // Last: in picture-in-picture it is the
                                     // whole (small) window.

@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
-import '../../../../shared/widgets/post/card/post_card.dart' show PostLinkPreview;
+import '../../../../shared/widgets/post/card/post_card.dart'
+    show PostLinkPreview;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/display/app_navy_hero.dart';
 import '../../../../shared/widgets/primitives/display/pin_to_home.dart';
@@ -149,7 +150,13 @@ class ListDetailHeader extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    AppAvatar(url: owner.avatarUrl, radius: 12),
+                    AppAvatar(
+                      url: owner.avatarUrl,
+                      radius: 12,
+                      name: owner.displayName.isEmpty
+                          ? owner.handle
+                          : owner.displayName,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Flexible(
                       child: Text(

@@ -120,7 +120,7 @@ class _ExploreSearchRowState extends State<_ExploreSearchRow> {
                     : const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppAvatarButton(size: 40, monogram: 'D0'),
+                          AppAvatarButton(size: 40),
                           SizedBox(width: 6),
                         ],
                       ),

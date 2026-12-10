@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
@@ -182,6 +183,8 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             TextField(
               controller: _displayNameController,
               textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Display name',
                 hintText: 'Your name',
@@ -191,6 +194,13 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             TextField(
               controller: _handleController,
               textInputAction: TextInputAction.done,
+              // A handle is not prose (as on Change handle).
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [AutofillHints.newUsername],
+              // Handles are stored lower case: show what will be saved.
+              inputFormatters: const [LowerCaseTextFormatter()],
+              onSubmitted: (_) => submit?.call(),
               decoration: InputDecoration(
                 labelText: 'Handle',
                 prefixText: '@',
@@ -198,6 +208,9 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
                     ? kHandleFormatMessage
                     : state.handleCheckMessage,
                 helperMaxLines: 2,
+                // The format rule is two lines on the desktop column; one
+                // line cut it off mid-word ("unde...").
+                errorMaxLines: 2,
                 errorText:
                     state.handleCheckStatus == HandleCheckStatus.unavailable
                     ? (state.handleCheckMessage.isEmpty

@@ -33,6 +33,7 @@ import 'shell_entries.dart';
 import '../feature_flags/shells_feature_flag.dart';
 import '../../features/settings/data/own_privacy_store.dart';
 import '../../features/settings/domain/message_privacy.dart';
+import '../widgets/states/not_found_screen.dart';
 import 'go_router_refresh_stream.dart';
 import 'routes/article_routes.dart';
 import 'routes/auth_routes.dart';
@@ -334,6 +335,9 @@ class AppRouter {
       ?_messagingGate,
     ]),
     redirect: _redirect,
+    // A URL no route matches: a branded page with a way Home, never the raw
+    // GoException text of go_router's default error page.
+    errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       ...articleRoutes(),
       ...authRoutes(),

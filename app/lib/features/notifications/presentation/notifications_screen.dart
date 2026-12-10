@@ -492,7 +492,6 @@ class _NotificationsViewState extends State<_NotificationsView>
                     context,
                     title: 'Notifications',
                     style: AppTopBarStyle.notifications,
-                    accountMonogram: 'D0',
                     actions: const [NotificationSettingsAction(phone: true)],
                   );
                   return [

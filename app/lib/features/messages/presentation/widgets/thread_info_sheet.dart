@@ -140,7 +140,11 @@ class _ProfileCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           ExcludeSemantics(
-            child: AppAvatar(url: peer.avatarUrl, radius: AppSpacing.xl),
+            child: AppAvatar(
+              url: peer.avatarUrl,
+              radius: AppSpacing.xl,
+              name: hasName ? peer.displayName : peer.handle,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           // The name wraps first; the tick after it stays.

@@ -156,7 +156,13 @@ class AppSideProfileCard extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Row(
                   children: [
-                    AppAvatar(url: profile.avatarUrl, radius: AppSpacing.lg),
+                    AppAvatar(
+                      url: profile.avatarUrl,
+                      radius: AppSpacing.lg,
+                      name: profile.displayName.isEmpty
+                          ? profile.handle
+                          : profile.displayName,
+                    ),
                     const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
                     Expanded(
                       child: Column(

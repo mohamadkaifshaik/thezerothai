@@ -109,7 +109,7 @@ void main() {
 
     await tester.pumpWidget(wrap());
 
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.text('Go back'), findsNothing);
   });
 
   testWidgets('shows the banner and a back button when provided', (
@@ -141,7 +141,7 @@ void main() {
       find.text('Verify your email to finish creating your profile.'),
       findsOneWidget,
     );
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.text('Go back'));
     expect(backTapped, isTrue);
   });
 }

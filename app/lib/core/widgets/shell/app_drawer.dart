@@ -242,6 +242,9 @@ class _AccountHeader extends StatelessWidget {
                   AppAvatar(
                     url: profile.avatarThumbUrl,
                     radius: AppSize.drawerAvatar / 2,
+                    name: profile.displayName.isEmpty
+                        ? profile.handle
+                        : profile.displayName,
                   ),
                   const SizedBox(width: AppSpacing.smd),
                   Expanded(

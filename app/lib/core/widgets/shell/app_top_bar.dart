@@ -8,7 +8,8 @@ import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../icons/dz_icon.dart';
 import '../../icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
-import '../../../shared/widgets/primitives/layout/app_tab_bar.dart' show PaneWideSliver;
+import '../../../shared/widgets/primitives/layout/app_tab_bar.dart'
+    show PaneWideSliver;
 import '../../feature_flags/feature_flags.dart';
 import '../../feature_flags/ui_shell_feature_flag.dart';
 import '../../theme/app_theme.dart';
@@ -942,6 +943,12 @@ class AppAvatarButton extends StatelessWidget {
     final avatarUrl = context.select(
       (OnboardingBloc bloc) => bloc.state.profile?.avatarThumbUrl ?? '',
     );
+    // No photo: the person's own initials, as on the rail's account chip.
+    final name = context.select((OnboardingBloc bloc) {
+      final profile = bloc.state.profile;
+      if (profile == null) return '';
+      return profile.displayName.isEmpty ? profile.handle : profile.displayName;
+    });
     return Semantics(
       button: true,
       label: 'Open account menu',
@@ -957,6 +964,7 @@ class AppAvatarButton extends StatelessWidget {
             child: AppAvatar(
               url: avatarUrl,
               radius: size / 2,
+              name: name,
               monogram: monogram,
             ),
           ),

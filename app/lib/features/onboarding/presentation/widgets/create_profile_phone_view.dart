@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../domain/handle_rules.dart';
 import '../bloc/onboarding_state.dart';
@@ -391,6 +392,15 @@ class _ProfileField extends StatelessWidget {
           child: TextField(
             controller: controller,
             textInputAction: action,
+            autocorrect: !isHandle,
+            enableSuggestions: !isHandle,
+            autofillHints: [
+              isHandle ? AutofillHints.newUsername : AutofillHints.name,
+            ],
+            textCapitalization: isHandle
+                ? TextCapitalization.none
+                : TextCapitalization.words,
+            inputFormatters: isHandle ? const [LowerCaseTextFormatter()] : null,
             style: _profileText(16, 20, FontWeight.w400, colors.onSurface),
             decoration: InputDecoration(
               isDense: true,
