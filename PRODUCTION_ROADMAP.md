@@ -182,7 +182,16 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     one-to-one chats, the inbox says "No direct messages yet" instead of "Welcome to your inbox".
   - [ ] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
     needs a careful pass of its own.
-- [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
+- [x] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
+  - [x] Shell keys (`ShellShortcuts` in `core/widgets/shell/shell_shortcuts.dart`): `n` a new post (only where the
+    New post button shows), `/` focuses the search field on screen (`ShellSearchTarget`: the side column, Explore,
+    the Messages inbox) or else opens Explore, `?` lists the keys, `g` then a letter opens a rail page (`g h` Home,
+    `g m` Messages, `g s` Saved and so on). Keys are ignored while a text field has the focus, with Ctrl, Cmd or
+    Alt held, and under a dialog or another page.
+  - [x] Feeds: `j` and `k` select the next and previous post of the feed on screen (gaps skipped), scroll it near
+    the top and draw a focus ring; Enter opens it (`KeyboardFeedRow` in `timeline/.../keyboard_feed_rows.dart`).
+  - [x] Hover: feed rows, inbox rows and rail items already show the theme's hover through their `InkWell`s; no
+    custom hover added.
 - [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
 - [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
@@ -214,5 +223,6 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-5 (part): Drafts, Scheduled and articles keep the rail on wide screens | #1226 |
 | 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | #1227 |
 | 2026-12-10 | P1-6: one inbox control set at every width (filters cover groups), Plans audience chips on wide, phone-only area stub removed | #1228 |
-| 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | this PR |
-| 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | this PR |
+| 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | #1229 |
+| 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
+| 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | this PR |

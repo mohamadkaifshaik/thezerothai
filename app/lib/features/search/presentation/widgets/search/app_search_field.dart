@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import '../../../../../core/icons/dz_icon.dart';
 import '../../../../../core/icons/dz_icons.dart';
 import '../../../../../core/router/app_router.dart';
+import '../../../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../../../core/telemetry/analytics_event.dart';
 import '../../../../../core/telemetry/usage_reporter.dart';
 import '../../../../../core/theme/app_theme.dart';
@@ -316,131 +317,136 @@ class _AppSearchFieldState extends State<AppSearchField> {
               overlayChildBuilder: (_) => _panel(cubit),
               child: Focus(
                 onKeyEvent: _onKey,
-                child: Semantics(
-                  label: kSearchFieldLabel,
-                  child: TextField(
-                    key: _fieldKey,
-                    controller: _text,
-                    focusNode: _focus,
-                    autofocus: widget.autofocus,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (t) {
-                      _active = -1;
-                      cubit.textChanged(t);
-                    },
-                    onSubmitted: _onSubmittedByKeyboard,
-                    style: compact
-                        ? theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: widget.phoneExplore ? 15 : 16,
-                            height: widget.phoneExplore ? 1.2 : 1.25,
-                            letterSpacing: 0,
-                            color: lightResults ? AppPostDetail.inkLight : null,
-                          )
-                        : theme.textTheme.bodyLarge,
-                    decoration: InputDecoration(
-                      hintText: widget.hintText,
-                      hintStyle: widget.phoneExplore
-                          ? TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w400,
+                // The shell's `/` shortcut focuses the field on screen.
+                child: ShellSearchTarget(
+                  child: Semantics(
+                    label: kSearchFieldLabel,
+                    child: TextField(
+                      key: _fieldKey,
+                      controller: _text,
+                      focusNode: _focus,
+                      autofocus: widget.autofocus,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (t) {
+                        _active = -1;
+                        cubit.textChanged(t);
+                      },
+                      onSubmitted: _onSubmittedByKeyboard,
+                      style: compact
+                          ? theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: widget.phoneExplore ? 15 : 16,
+                              height: widget.phoneExplore ? 1.2 : 1.25,
+                              letterSpacing: 0,
+                              color: lightResults
+                                  ? AppPostDetail.inkLight
+                                  : null,
                             )
-                          : null,
-                      isDense: true,
-                      filled: filled,
-                      fillColor: lightResults
-                          ? AppPostDetail.repliesBackgroundLight
-                          : filled
-                          ? _raisedFill(context)
-                          : null,
-                      prefixIcon: compact
-                          ? Padding(
-                              padding: EdgeInsetsDirectional.only(
-                                start: 14,
-                                end: widget.phoneExplore ? 4 : 6,
-                              ),
-                              child: Center(
-                                widthFactor: 1,
-                                child: DzIcon(
-                                  DzIcons.search,
-                                  size: 18,
-                                  strokeWidth: 2,
-                                  color: lightResults
-                                      ? AppPostDetail.mutedLight
-                                      : scheme.onSurfaceVariant,
+                          : theme.textTheme.bodyLarge,
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        hintStyle: widget.phoneExplore
+                            ? TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w400,
+                              )
+                            : null,
+                        isDense: true,
+                        filled: filled,
+                        fillColor: lightResults
+                            ? AppPostDetail.repliesBackgroundLight
+                            : filled
+                            ? _raisedFill(context)
+                            : null,
+                        prefixIcon: compact
+                            ? Padding(
+                                padding: EdgeInsetsDirectional.only(
+                                  start: 14,
+                                  end: widget.phoneExplore ? 4 : 6,
                                 ),
-                              ),
-                            )
-                          : Icon(
-                              Icons.search,
-                              size: AppIconSize.md,
-                              color: colors.secondaryOnRaised,
-                            ),
-                      prefixIconConstraints: BoxConstraints(
-                        minWidth: widget.phoneExplore
-                            ? 36
-                            : compact
-                            ? 38
-                            : AppSpacing.xxl,
-                        minHeight: compact ? 44 : AppSpacing.xxl,
-                      ),
-                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _text,
-                        builder: (context, value, _) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                style: compact
-                                    ? IconButton.styleFrom(
-                                        fixedSize: const Size(48, 44),
-                                        minimumSize: const Size(48, 44),
-                                        padding: EdgeInsets.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      )
-                                    : null,
-                                icon: compact
-                                    ? DzIcon(
-                                        DzIcons.close,
-                                        size: 16,
-                                        strokeWidth: 2.4,
-                                        color: lightResults
-                                            ? AppPalette.notificationReplyInk
-                                            : scheme.onSurface,
-                                      )
-                                    : const Icon(Icons.cancel, size: 20),
-                                constraints: BoxConstraints(
-                                  minWidth: compact
-                                      ? 48
-                                      : AppSpacing.minTapTarget,
-                                  minHeight: compact
-                                      ? 44
-                                      : AppSpacing.minTapTarget,
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: DzIcon(
+                                    DzIcons.search,
+                                    size: 18,
+                                    strokeWidth: 2,
+                                    color: lightResults
+                                        ? AppPostDetail.mutedLight
+                                        : scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                                onPressed: () {
-                                  _text.clear();
-                                  _active = -1;
-                                  cubit.textChanged('');
-                                  _focus.requestFocus();
-                                },
+                              )
+                            : Icon(
+                                Icons.search,
+                                size: AppIconSize.md,
+                                color: colors.secondaryOnRaised,
                               ),
-                      ),
-                      suffixIconConstraints: compact
-                          ? const BoxConstraints(minWidth: 48)
-                          : null,
-                      border: _pillBorder(
-                        filled ? Colors.transparent : scheme.outlineVariant,
-                        widget.touchPadding,
-                      ),
-                      enabledBorder: _pillBorder(
-                        filled ? Colors.transparent : scheme.outlineVariant,
-                        widget.touchPadding,
-                      ),
-                      focusedBorder: _pillBorder(
-                        scheme.primary,
-                        widget.touchPadding,
-                      ),
-                      contentPadding: EdgeInsets.symmetric(
-                        vertical: widget.phoneExplore ? 0 : AppSpacing.smd,
+                        prefixIconConstraints: BoxConstraints(
+                          minWidth: widget.phoneExplore
+                              ? 36
+                              : compact
+                              ? 38
+                              : AppSpacing.xxl,
+                          minHeight: compact ? 44 : AppSpacing.xxl,
+                        ),
+                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _text,
+                          builder: (context, value, _) => value.text.isEmpty
+                              ? const SizedBox.shrink()
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  style: compact
+                                      ? IconButton.styleFrom(
+                                          fixedSize: const Size(48, 44),
+                                          minimumSize: const Size(48, 44),
+                                          padding: EdgeInsets.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        )
+                                      : null,
+                                  icon: compact
+                                      ? DzIcon(
+                                          DzIcons.close,
+                                          size: 16,
+                                          strokeWidth: 2.4,
+                                          color: lightResults
+                                              ? AppPalette.notificationReplyInk
+                                              : scheme.onSurface,
+                                        )
+                                      : const Icon(Icons.cancel, size: 20),
+                                  constraints: BoxConstraints(
+                                    minWidth: compact
+                                        ? 48
+                                        : AppSpacing.minTapTarget,
+                                    minHeight: compact
+                                        ? 44
+                                        : AppSpacing.minTapTarget,
+                                  ),
+                                  onPressed: () {
+                                    _text.clear();
+                                    _active = -1;
+                                    cubit.textChanged('');
+                                    _focus.requestFocus();
+                                  },
+                                ),
+                        ),
+                        suffixIconConstraints: compact
+                            ? const BoxConstraints(minWidth: 48)
+                            : null,
+                        border: _pillBorder(
+                          filled ? Colors.transparent : scheme.outlineVariant,
+                          widget.touchPadding,
+                        ),
+                        enabledBorder: _pillBorder(
+                          filled ? Colors.transparent : scheme.outlineVariant,
+                          widget.touchPadding,
+                        ),
+                        focusedBorder: _pillBorder(
+                          scheme.primary,
+                          widget.touchPadding,
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          vertical: widget.phoneExplore ? 0 : AppSpacing.smd,
+                        ),
                       ),
                     ),
                   ),

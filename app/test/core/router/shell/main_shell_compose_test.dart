@@ -1,10 +1,12 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
+import 'package:dzeroth/core/widgets/shell/shell_shortcuts.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -77,6 +79,30 @@ void main() {
     await tester.tap(find.byTooltip('New post'));
     await tester.pumpAndSettle();
     expect(find.text('compose page'), findsOneWidget);
+  });
+
+  testWidgets('n opens compose from the keyboard', (tester) async {
+    await pump(tester, flags: {'posts'}, size: const Size(1280, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.pumpAndSettle();
+    expect(find.text('compose page'), findsOneWidget);
+  });
+
+  testWidgets('n does nothing when the posts flag is off', (tester) async {
+    await pump(tester, flags: {}, size: const Size(1280, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.pumpAndSettle();
+    expect(find.text('compose page'), findsNothing);
+    expect(find.text('home body'), findsOneWidget);
+  });
+
+  testWidgets('? lists the shortcuts with the rail pages', (tester) async {
+    await pump(tester, flags: {'posts'}, size: const Size(1280, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '?');
+    await tester.pumpAndSettle();
+    expect(find.text(kKeyboardShortcutsTitle), findsOneWidget);
+    expect(find.text('Go to Home'), findsOneWidget);
+    expect(find.text('New post'), findsWidgets);
   });
 
   testWidgets('hides it when the posts flag is off', (tester) async {
