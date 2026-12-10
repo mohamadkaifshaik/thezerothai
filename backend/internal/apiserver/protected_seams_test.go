@@ -3,6 +3,7 @@ package apiserver
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,15 +47,11 @@ func TestRequireProtectedSeams(t *testing.T) {
 	}
 }
 
-// The guard for L-5: apiserver.go still passes the protected set or audience to all eight seams and checks them.
+// The guard for L-5: build (apiserver.go and its *_wiring.go files) still passes the protected set or audience to all eight seams and checks them.
 // A source scan (no emulator), so a refactor that drops a site fails `make ci`, not only the integration suite.
 func TestProtectedSeamsAllWiredInBuild(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("apiserver.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
+	src := buildWiringSource(t)
 	for _, want := range []string{
 		"protectedAuthors := identity.NewProtectedSetLoader(",
 		"Protected: protectedAuthors,",
@@ -68,7 +65,7 @@ func TestProtectedSeamsAllWiredInBuild(t *testing.T) {
 		"requireProtectedSeams([]protectedSeam{",
 	} {
 		if !strings.Contains(src, want) {
-			t.Errorf("apiserver.go no longer contains %q", want)
+			t.Errorf("the build wiring no longer contains %q", want)
 		}
 	}
 }
@@ -108,15 +105,11 @@ func TestRequireAuthorStatusSeams(t *testing.T) {
 // fakeAuthorDir is a non-nil stand-in for the Directory; only its nil-ness matters to the check.
 type fakeAuthorDir struct{ identity.Directory }
 
-// The guard for F-03: apiserver.go still hands identity's Directory to SearchPosts and to the timeline and checks both at
+// The guard for F-03: build (apiserver.go and its *_wiring.go files) still hands identity's Directory to SearchPosts and to the timeline and checks both at
 // startup. A source scan (no emulator), so a refactor that drops it fails `make ci`.
 func TestAuthorStatusSeamWiredInBuild(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("apiserver.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
+	src := buildWiringSource(t)
 	for _, want := range []string{
 		"var searchAuthors search.AuthorDirectory = identitySvc.(identity.Directory)",
 		"requireAuthorStatusSeams([]protectedSeam{",
@@ -131,7 +124,27 @@ func TestAuthorStatusSeamWiredInBuild(t *testing.T) {
 		"Directory: engagementDir,",
 	} {
 		if !strings.Contains(src, want) {
-			t.Errorf("apiserver.go no longer contains %q", want)
+			t.Errorf("the build wiring no longer contains %q", want)
 		}
 	}
+}
+
+// buildWiringSource is the source of build: apiserver.go and every non-test *_wiring.go file it delegates to, joined.
+// The source-scan guards read it, so moving a wiring group out of apiserver.go keeps them meaningful.
+func buildWiringSource(t *testing.T) string {
+	t.Helper()
+	files, err := filepath.Glob("*_wiring.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sb strings.Builder
+	for _, f := range append([]string{"apiserver.go"}, files...) {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sb.Write(b)
+		sb.WriteByte('\n')
+	}
+	return sb.String()
 }

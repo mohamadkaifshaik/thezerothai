@@ -1,0 +1,97 @@
+package apiserver
+
+import (
+	"log/slog"
+	"time"
+
+	"github.com/dzeroth/dzeroth/backend/internal/engagement"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/media"
+	"github.com/dzeroth/dzeroth/backend/internal/messaging"
+	"github.com/dzeroth/dzeroth/backend/internal/notifications"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+	"github.com/dzeroth/dzeroth/backend/internal/realtime"
+	"github.com/dzeroth/dzeroth/backend/internal/search"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
+)
+
+// internal_routes_wiring.go registers the /internal/* routes: the Pub/Sub push endpoints (jobs, notifications fan-out,
+// realtime fan-out) and the Cloud Scheduler cron ticks with the sweeps that ride them. Every route here goes through
+// routeTable.internal, so the OIDC verifier always wraps it. Extracted from build (review 2026-12-09); the order of
+// registration and of the steps inside each tick is unchanged.
+
+// internalRouteDeps is what the internal routes read from the modules build has already wired.
+type internalRouteDeps struct {
+	lifecycle       *identity.Lifecycle
+	messagingRepo   *messaging.FirestoreRepo
+	engagementRepo  *engagement.FirestoreRepo
+	trendsRefresher *search.Refresher
+	mediaMod        *mediaModule
+	rankingsSvc     *rankings.Service
+	ob              *outbox.Outbox
+	postsRepo       *posts.FirestoreRepo
+	featureFlags    *flags.Registry
+	postsCache      *posts.Cache
+	postsSvc        posts.Service
+	billingMod      billingModule
+	notifFanout     *notifications.Fanout
+	realtimeHub     *realtime.Hub
+}
+
+func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Logger, d internalRouteDeps) {
+	lifecycle, messagingRepo, engagementRepo, trendsRefresher := d.lifecycle, d.messagingRepo, d.engagementRepo, d.trendsRefresher
+	mediaMod, rankingsSvc, ob, postsRepo, featureFlags := d.mediaMod, d.rankingsSvc, d.ob, d.postsRepo, d.featureFlags
+	postsCache, postsSvc, billingMod, notifFanout, realtimeHub := d.postsCache, d.postsSvc, d.billingMod, d.notifFanout, d.realtimeHub
+
+	routes.internal("/internal/", pubsubpush.PlaceholderHandler())
+	// The shared jobs topic's push endpoint and the daily-maintenance backstop. Never behind the
+	// account_lifecycle flag or DEGRADED_MODE (Q8, Q9): an accepted deletion must finish.
+	routes.internal("/internal/pubsub/jobs", lifecycle.JobsHandler())
+	// The same route also runs the trends refresh after the backstop, but its status is the
+	// backstop's alone. The poll vote sweep runs first, then trends, the media orphan sweep and, last, the ciphertext
+	// retention sweep (each of the last two takes only what is left). The
+	// standalone route is for dev (no Scheduler jobs there) and a later hourly job.
+	// The ciphertext sweep also rides the hourly trends-refresh tick (the one hourly job in dev AND prod), after the
+	// refresh and on its leftover time only, never changing the route's response (ciphertext_sweep.go).
+	ciphertextStep := ciphertextSweepStep{sweeper: messaging.RetentionSweep{Repo: messagingRepo}, limit: messaging.CiphertextSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now}
+	routes.internal("/internal/cron/daily-maintenance", dailyMaintenanceHandler(lifecycle.CronHandler(), stepChain{
+		pollVoteSweepStep{sweeper: engagementRepo, ttl: cfg.Composer.PollVoteTTLAfterClose, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
+		trendsRefresher,
+		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
+		ciphertextStep,
+	}, log, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/trends-refresh", withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, log))
+	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
+	// recovery. The kill switch (FEATURE_SCHEDULED_POSTS / FEATURE_POSTS globally off) and
+	// DEGRADED_MODE=readonly are checked inside the sweep, which then answers 204.
+	// The outbox sweep rides the same tick, after the publish sweep and never changing its status (outbox_wiring.go);
+	// /internal/cron/outbox-sweep runs it alone (dev has no Scheduler jobs).
+	outboxStep := outboxSweepStep{sweeper: ob, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
+	// The view rollup (F1 post views) rides the same tick last, under its own 15-minute gate (view_rollup_wiring.go);
+	// /internal/cron/view-rollup runs it alone. Skipped while FEATURE_POST_VIEWS is globally off or under DEGRADED_MODE=readonly.
+	viewRollupTick, viewRollupRoute := newViewRollups(postsRepo, func() bool { return featureFlags.GloballyOff(posts.ViewsFlagName) }, cfg.Degraded == config.DegradedReadonly, postsCache.DeletePost)
+	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandler(postsSvc.(posts.Sweeper), log, cfg.ProjectID), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
+	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
+	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
+	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep))
+	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
+	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then
+	// acknowledges and drops (never a 5xx, so a switched-off feature cannot fill the DLQ).
+	routes.internal("/internal/pubsub/notifications-fanout", notifFanout.Handler())
+	// The realtime socket and its fan-out push route are served only under REALTIME_WS=true (default off): no client uses
+	// them yet, and as built they lack cross-instance delivery, per-frame authz and rate limits (review 2026-12-09).
+	// While off the hub has no sockets, so messageNotifier's Broadcast is a no-op.
+	// Typing frames are dropped even when on: no realtime.TypingAuthorizer is installed until one can check that sender
+	// and peer share the conversation and neither blocks the other.
+	if cfg.RealtimeWS {
+		routes.internal("/internal/pubsub/realtime-fanout", realtimeHub.PubSubPushHandler())
+		routes.realtimeWS(realtimeHub, func(token string, now time.Time) (string, error) {
+			return messaging.VerifyRealtimeTicket(cfg.CursorHMACKey, token, now)
+		})
+	}
+}

@@ -6,12 +6,18 @@ package apiserver
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
+
+	firebase "firebase.google.com/go/v4"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpublish"
 )
 
 // maxTrackedAccountAges bounds the per-instance createdAt memo (about 40 bytes per entry plus the key).
@@ -162,4 +168,102 @@ func protectedAudience(authors identity.ProtectedAuthors) notifications.Audience
 		}
 		return set.CanSee(viewer, author, following), nil
 	})
+}
+
+// notificationsGraph is what notifications reads from graph: the social context of the fan-out and the list, and the
+// blocked-by lookup of an overflowed account. graph's service implements both.
+type notificationsGraph interface {
+	notifications.Social
+	notifications.BlockLookup
+}
+
+// notificationsDeps is what notifications reads from the modules build has already wired.
+type notificationsDeps struct {
+	notifRepo        *notifications.FirestoreRepo
+	identitySvc      identity.Service
+	fbApp            *firebase.App
+	identityCache    *identity.Cache
+	protectedAuthors *identity.ProtectedSetLoader
+	graphSvc         notificationsGraph
+	featureFlags     *flags.Registry
+	bo               buildOpts
+	notifSlot        *emitterSlot
+	identityRepo     *identity.FirestoreRepo
+}
+
+// notificationsModule is what build needs back: the actor ages the account-status adapter fills and the recipient cap
+// reads, the fan-out (its push route) and the NotificationService server.
+type notificationsModule struct {
+	actorAges  *accountAges
+	isNewActor func(uid string) bool
+	fanout     *notifications.Fanout
+	server     *notifications.Server
+	// audience is the fan-out's protected-author check, returned for build's L-5 seam check (requireProtectedSeams).
+	audience notifications.AudienceChecker
+}
+
+// wireNotifications builds the push sender, the fan-out, the emitter it binds into notifSlot and the
+// NotificationService server. Extracted from build (review 2026-12-09); the Firebase Messaging client and the Pub/Sub
+// publisher stay lazy (no I/O before ListenAndServe).
+func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps) (notificationsModule, error) {
+	notifRepo, identitySvc, fbApp, identityCache, protectedAuthors := d.notifRepo, d.identitySvc, d.fbApp, d.identityCache, d.protectedAuthors
+	graphSvc, featureFlags, bo, notifSlot, identityRepo := d.graphSvc, d.featureFlags, d.bo, d.notifSlot, d.identityRepo
+
+	var pushSender notifications.PushSender = notifications.LogSender{Log: log}
+	var tokenValidator notifications.TokenValidator = notifications.NopValidator{}
+	if cfg.NotificationsDelivery == "pubsub" {
+		fcm := notifications.NewFCMSender(fbApp)
+		pushSender, tokenValidator = fcm, fcm // one lazily created messaging client for sends and dry runs
+	}
+	// N-1: the per-actor recipient cap. "New account" is decided from actorAges without a read, which the account-status
+	// adapter fills on every authenticated request (graph Follow and post create evict the actor's cached profile just
+	// before they emit, so a cache peek at emit time would always miss), falling back to a profile cache peek. An
+	// unknown actor counts as established: the stricter tier is best effort, never a read.
+	actorAges := newAccountAges(cfg.Quota.NewAccountWindow)
+	isNewActor := func(uid string) bool {
+		if isNew, known := actorAges.IsNew(uid); known {
+			return isNew
+		}
+		p, ok := identityCache.GetProfile(uid)
+		return ok && !p.CreatedAt.IsZero() && time.Since(p.CreatedAt) < cfg.Quota.NewAccountWindow
+	}
+	recipientCap := notifications.NewRecipientCap(cfg.RateLimit.NotificationRecipientsPerActorPerDay, cfg.RateLimit.NotificationRecipientsPerNewActorPerDay, isNewActor)
+	notifAudience := protectedAudience(protectedAuthors)
+	// F6: push preferences (users/{uid}/settings/notifications), read by the fan-out through a 60 s instance cache and by
+	// Get/UpdateNotificationPrefs. Inert until FEATURE_NOTIFICATION_PREFS is on for a caller.
+	notifPrefs := notifications.NewPrefsStore(notifRepo, identitySvc.(identity.Directory))
+	notifFanout := notifications.NewFanout(notifications.FanoutDeps{
+		Repo: notifRepo, Directory: identitySvc.(identity.Directory), Social: graphSvc, Sender: pushSender,
+		Flags: featureFlags, Log: log, ProjectID: cfg.ProjectID, ReadOnly: cfg.Degraded == config.DegradedReadonly,
+		Audience:  notifAudience,
+		Prefs:     notifPrefs,
+		PushLimit: notifications.NewPushLimiter(int(cfg.RateLimit.NotificationPushesPerRecipientPerHour)),
+		// Separate per-recipient buckets so engagement bursts cannot starve direct social or DMs.
+		DirectPushLimit:  notifications.NewPushLimiter(int(cfg.RateLimit.NotificationDirectPushesPerRecipientPerHour)),
+		MessagePushLimit: notifications.NewPushLimiter(cfg.Messaging.PushesPerRecipientPerHour),
+	})
+	switch cfg.NotificationsDelivery {
+	case "inline":
+		inline := notifications.NewInlineEmitter(notifFanout, featureFlags, log).WithRecipientCap(recipientCap)
+		if bo.inlineNotifications != nil {
+			bo.inlineNotifications(inline)
+		}
+		notifSlot.em = inline
+	default:
+		notifPublisher, perr := pubsubpublish.New(cfg.ProjectID, cfg.NotificationsTopic)
+		if perr != nil {
+			return notificationsModule{}, fmt.Errorf("notifications publisher: %w", perr)
+		}
+		notifSlot.em = notifications.NewPubSubEmitter(notifPublisher, featureFlags, log).WithRecipientCap(recipientCap)
+	}
+	notifService := notifications.NewService(notifications.Deps{
+		Repo: notifRepo, Directory: identitySvc.(identity.Directory), Social: graphSvc, Seen: identityRepo, Validator: tokenValidator, CursorKey: cfg.CursorHMACKey,
+		Blocks: graphSvc, // F-04: read-time blocked-by check for a caller whose blockedBy overflowed
+		// Lane D PR 5 fix round 1: RegisterPushDevice refuses a session from before the account's session cut, read fresh
+		// (never the 60 s cache) unless device_sign_out is globally off, so a cut thief cannot re-register push inside
+		// the other instances' stale-cache window.
+		SessionCuts: freshSessionCuts{repo: identityRepo}, SessionCutOn: sessionCutEnforced(featureFlags),
+	})
+	notifServer := notifications.NewServer(notifService, featureFlags, notifications.WithPrefs(notifPrefs))
+	return notificationsModule{actorAges: actorAges, isNewActor: isNewActor, fanout: notifFanout, server: notifServer, audience: notifAudience}, nil
 }

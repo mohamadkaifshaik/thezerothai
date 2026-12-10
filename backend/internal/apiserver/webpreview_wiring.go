@@ -3,6 +3,8 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
@@ -10,6 +12,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
 	"github.com/dzeroth/dzeroth/backend/internal/webpreview"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
 
@@ -361,4 +364,48 @@ func (a webPreviewRankingsAdapter) GetPublicCreatorRank(ctx context.Context, han
 		CountryRank:  toScope(cr.CountryRank),
 		ActivePlan:   ap,
 	}, nil
+}
+
+// webPreviewDeps is what the public web previews read from the modules build has already wired.
+type webPreviewDeps struct {
+	beaconsSvc       beacons.Service
+	postsSvc         posts.Service
+	identitySvc      identity.Service
+	protectedAuthors *identity.ProtectedSetLoader
+	featureFlags     *flags.Registry
+	rankingsSvc      *rankings.Service
+}
+
+// registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /rankings/, /og/). Extracted from
+// build (review 2026-12-09); the routes are public, so each is listed in publicRoutes.
+func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger, d webPreviewDeps) {
+	beaconsSvc, postsSvc, identitySvc, protectedAuthors, featureFlags, rankingsSvc := d.beaconsSvc, d.postsSvc, d.identitySvc, d.protectedAuthors, d.featureFlags, d.rankingsSvc
+
+	// Public SSR web previews and dynamic Open Graph PNG cards for shared Plans, Posts/Videos, and Rankings.
+	// Protected by PreAuthIPMiddleware and fail-closed on FEATURE_WEB_PREVIEW, private accounts, community plans,
+	// and non-opted-in creators. Never emits UID or PublicID.
+	var publicBeacons beacons.PublicReader
+	if pr, ok := beaconsSvc.(beacons.PublicReader); ok {
+		publicBeacons = pr
+	}
+	webPreviewHandler := webpreview.NewHandler(webpreview.Deps{
+		Origin: cfg.PublicWebOrigin,
+		Plans:  webPreviewPlanAdapter{reader: publicBeacons},
+		Posts: webPreviewPostAdapter{
+			posts:          postsSvc,
+			directory:      identitySvc.(identity.Directory),
+			protected:      protectedAuthors,
+			plans:          publicBeacons,
+			flags:          featureFlags,
+			viewsThreshold: cfg.PostViewsPublicThreshold,
+		},
+		Rankings: webPreviewRankingsAdapter{svc: rankingsSvc},
+		Flags:    featureFlags,
+		Log:      log,
+		CacheTTL: 5 * time.Minute,
+	})
+	routes.public("/plans/", http.HandlerFunc(webPreviewHandler.ServePlan))
+	routes.public("/post/", http.HandlerFunc(webPreviewHandler.ServePost))
+	routes.public("/rankings/", http.HandlerFunc(webPreviewHandler.ServeRankings))
+	routes.public("/og/", http.HandlerFunc(webPreviewHandler.ServeOGImage))
 }
