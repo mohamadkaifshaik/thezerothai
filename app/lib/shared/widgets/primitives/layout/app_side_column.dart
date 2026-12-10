@@ -1,34 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../user/verified_badge.dart';
-import '../display/app_avatar.dart';
 import 'app_surface.dart';
-
-/// The signed-in user's card at the top of the [AppSideColumn].
-class AppSideProfile {
-  const AppSideProfile({
-    required this.displayName,
-    required this.handle,
-    required this.avatarUrl,
-    required this.onTap,
-    this.verified = false,
-    this.subscriptionVerified = false,
-  });
-
-  final String displayName;
-
-  /// Without the leading `@`.
-  final String handle;
-  final String avatarUrl;
-  final VoidCallback onTap;
-
-  /// The own profile's `verified` (a brand's tick).
-  final bool verified;
-
-  /// The own profile's `subscriptionVerified` (a subscriber's tick).
-  final bool subscriptionVerified;
-}
 
 /// One quick link in the [AppSideColumn]; only for destinations that exist.
 class AppSideLink {
@@ -43,16 +16,15 @@ class AppSideLink {
   final VoidCallback onTap;
 }
 
-/// The right-hand column of the desktop shell: the viewer's own [profile] card
-/// (omitted when null: nothing is fetched here), the [sections] a feature
-/// adds, and a list of [links]. Purely presentational: it reads no state and
+/// The right-hand column of the desktop shell: the [sections] a feature adds
+/// and a list of [links]. No account card: the rail's account chip is the
+/// viewer's own entry (roadmap P1-8). Purely presentational: it reads no state and
 /// makes no call; the caller passes what is already loaded. Scrolls when it
 /// does not fit.
 class AppSideColumn extends StatelessWidget {
   const AppSideColumn({
     super.key,
     this.header,
-    this.profile,
     this.sections = const [],
     required this.links,
   });
@@ -61,9 +33,7 @@ class AppSideColumn extends StatelessWidget {
   /// like the rest; its own gating is the caller's (null draws nothing).
   final Widget? header;
 
-  final AppSideProfile? profile;
-
-  /// Self-contained cards between the profile card and the links, top to
+  /// Self-contained cards between the header and the links, top to
   /// bottom ("You might like" today; W4 adds "Talked about today"). Each one owns
   /// its data, its gating and its bottom margin (the `AppSpacing.md` gap), and
   /// hides itself when it has nothing to show, so an empty section leaves no
@@ -73,7 +43,6 @@ class AppSideColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = profile;
     return SingleChildScrollView(
       primary: false,
       child: Column(
@@ -83,113 +52,9 @@ class AppSideColumn extends StatelessWidget {
             header!,
             const SizedBox(height: AppSpacing.md),
           ],
-          if (card != null) ...[
-            AppSideProfileCard(profile: card),
-            const SizedBox(height: AppSpacing.md),
-          ],
           ...sections,
           if (links.isNotEmpty) AppSideLinks(links: links),
         ],
-      ),
-    );
-  }
-}
-
-/// The signed-in user's card of the [AppSideColumn] and of the tablet
-/// context pane: avatar, name (with your own verified tick after it) and
-/// handle, opening [AppSideProfile.onTap]. Without a display name the tick
-/// follows the handle. A tap on the tick opens its sheet, not the profile.
-class AppSideProfileCard extends StatelessWidget {
-  const AppSideProfileCard({super.key, required this.profile});
-
-  final AppSideProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final name = profile.displayName.trim();
-    final handle = '@${profile.handle}';
-    final tick = verifiedKindOf(
-      brand: profile.verified,
-      subscriber: profile.subscriptionVerified,
-    );
-    // The card speaks one label: the tick's right after the name (the
-    // handle when there is no name), once.
-    final spokenTick = tick == null ? '' : ', ${tick.label}';
-    // The first line ellipsizes; the tick after it never does.
-    Widget withTick(Text line) => tick == null
-        ? line
-        : Row(
-            children: [
-              Flexible(child: line),
-              const SizedBox(width: AppSpacing.xs),
-              VerifiedBadge(kind: tick),
-            ],
-          );
-    final handleLine = Text(
-      handle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: colors.onSurfaceVariant,
-      ),
-    );
-    return AppSurface(
-      padding: EdgeInsets.zero,
-      child: Semantics(
-        button: true,
-        label: name.isEmpty
-            ? 'Your profile, $handle$spokenTick'
-            : 'Your profile, $name$spokenTick, $handle',
-        excludeSemantics: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            onTap: profile.onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppSpacing.minTapTarget,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    AppAvatar(
-                      url: profile.avatarUrl,
-                      radius: AppSpacing.lg,
-                      name: profile.displayName.isEmpty
-                          ? profile.handle
-                          : profile.displayName,
-                    ),
-                    const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (name.isNotEmpty)
-                            withTick(
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                            ),
-                          if (name.isEmpty)
-                            withTick(handleLine)
-                          else
-                            handleLine,
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

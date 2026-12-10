@@ -747,18 +747,6 @@ class MainShell extends StatelessWidget {
                   sidePaneLocation == AppRouter.listsPath)
                 const DiscoverListsCard(),
             ],
-            // Only what is already loaded: no profile, no card (nothing is fetched).
-            profile: ownHandle == null || ownHandle.isEmpty
-                ? null
-                : AppSideProfile(
-                    displayName: ownProfile?.displayName ?? '',
-                    handle: ownHandle,
-                    avatarUrl: ownProfile?.avatarThumbUrl ?? '',
-                    onTap: () => context.go(AppRouter.profilePath(ownHandle)),
-                    verified: ownProfile?.verified ?? false,
-                    subscriptionVerified:
-                        ownProfile?.subscriptionVerified ?? false,
-                  ),
             links: sideLinks,
           ),
         ),

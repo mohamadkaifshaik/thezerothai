@@ -4,6 +4,7 @@ import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_side_boxes.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
@@ -123,6 +124,48 @@ void main() {
     expect(findMessagesPane(), findsOneWidget);
     expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
     expect(tester.takeException(), isNull);
+    await done(tester);
+  });
+
+  // Roadmap P1-8 (W4): a group lends its boxes to the side column, as a
+  // one-to-one chat lends its peer's card, where the column sits beside the
+  // list (from 1,580 dp).
+  testWidgets('1600: the side column shows the group and its members', (
+    tester,
+  ) async {
+    final (rig, _) = await open(
+      tester,
+      location: AppRouter.groupPath(trip),
+      width: 1600,
+    );
+
+    final boxes = find.byType(GroupSideBoxes);
+    expect(boxes, findsOneWidget);
+    Finder inBoxes(String text) =>
+        find.descendant(of: boxes, matching: find.text(text));
+    expect(inBoxes('3 members'), findsOneWidget);
+    expect(inBoxes('You'), findsOneWidget);
+    expect(inBoxes('Ada'), findsOneWidget);
+    expect(inBoxes('Sam'), findsOneWidget);
+    expect(inBoxes('Admin'), findsOneWidget);
+    // Right of the conversation.
+    expect(
+      tester.getRect(boxes).left,
+      greaterThan(tester.getRect(find.byType(GroupThreadScreen)).right),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(inBoxes(kGroupInfoTitle));
+    await tester.pumpAndSettle();
+    expect(rig.stack.last, AppRouter.groupInfoPath(trip));
+    await done(tester);
+  });
+
+  testWidgets('1440: no side column beside the list, so no group boxes', (
+    tester,
+  ) async {
+    await open(tester, location: AppRouter.groupPath(trip), width: 1440);
+    expect(find.byType(GroupSideBoxes), findsNothing);
     await done(tester);
   });
 
