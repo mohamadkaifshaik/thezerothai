@@ -1,0 +1,366 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
+import '../../../posts/domain/post_text_rules.dart';
+import '../../../posts/presentation/composer/composer_screen.dart'
+    show kComposerInputCap;
+import '../../../posts/presentation/drafts/draft_problem_hint.dart';
+
+/// The counter shows from this many code points left (and for any draft with
+/// a problem, so 281 reads -1 in red).
+const kMessageCounterThreshold = 20;
+
+/// Whether Enter sends (and Shift+Enter adds a line): on the web and on
+/// desktop, where there is a hardware keyboard. On a phone Enter adds a line
+/// and the Send button sends.
+bool get messageEnterSends =>
+    kIsWeb ||
+    switch (defaultTargetPlatform) {
+      TargetPlatform.linux ||
+      TargetPlatform.macOS ||
+      TargetPlatform.windows => true,
+      TargetPlatform.android ||
+      TargetPlatform.iOS ||
+      TargetPlatform.fuchsia => false,
+    };
+
+/// The message field and Send button under every conversation, one-to-one
+/// and group alike: the white pill, the round Send button, the counter and
+/// problem hint near the limit, and the keyboard rules.
+///
+/// - Enter sends and Shift+Enter adds a line on the web and desktop
+///   ([messageEnterSends]); Ctrl+Enter or Cmd+Enter sends everywhere; an
+///   Enter that confirms an IME composition is left alone.
+/// - [onSubmit] null turns Send (and the Enter shortcut) off.
+/// - [header] goes above the field (error and notice lines).
+///
+/// The callers own the state: `MessageComposer` over the outbox's
+/// `MessageComposerCubit`, the group thread over its own controller.
+class MessageInputBar extends StatefulWidget {
+  const MessageInputBar({
+    super.key,
+    required this.controller,
+    required this.draft,
+    required this.onChanged,
+    required this.onSubmit,
+    this.hintText = 'Message',
+    this.enabled = true,
+    this.busy = false,
+    this.sendTooltip,
+    this.sendIcon,
+    this.header = const [],
+  });
+
+  /// Key of the text field.
+  static const fieldKey = ValueKey('message-field');
+
+  /// Key of the Send button.
+  static const sendKey = ValueKey('message-send');
+
+  final TextEditingController controller;
+
+  /// The reading of the field's text ([analyzePostDraft]): the counter and
+  /// the problem hint.
+  final PostDraft draft;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmit;
+  final String hintText;
+
+  /// False: the field is read-only (an encrypted group that cannot send yet).
+  final bool enabled;
+
+  /// A send is on its way: Send shows progress.
+  final bool busy;
+
+  /// The Send button's label and icon; default "Send message" and an arrow
+  /// (a group's edit says "Save edit" with a tick).
+  final String? sendTooltip;
+  final IconData? sendIcon;
+  final List<Widget> header;
+
+  @override
+  State<MessageInputBar> createState() => _MessageInputBarState();
+}
+
+class _MessageInputBarState extends State<MessageInputBar> {
+  final _focus = FocusNode(debugLabel: 'message composer');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    // Ctrl+Enter (Windows, Linux) or Cmd+Enter (macOS) sends on every
+    // platform, whatever plain Enter does there; with Send off it sends
+    // nothing.
+    if ((keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed) {
+      if (event is KeyDownEvent) widget.onSubmit?.call();
+      return KeyEventResult.handled;
+    }
+    if (!messageEnterSends) return KeyEventResult.ignored;
+    // Shift+Enter is a new line; so is Enter with any other modifier.
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    // Enter that confirms an IME composition belongs to the IME.
+    final composing = widget.controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) widget.onSubmit?.call();
+    // Swallow the repeat and the key-up too, so no line is added.
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final light = theme.brightness == Brightness.light;
+    final draft = widget.draft;
+    final showCounter =
+        draft.remaining <= kMessageCounterThreshold ||
+        draft.problem == PostDraftProblem.forbiddenCharacter ||
+        draft.problem == PostDraftProblem.tooManyLines;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    final height = wide ? AppMessagesLayout.composerWide : 44.0;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: light ? AppThread.canvas : colors.surface,
+        border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...widget.header,
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: _Pill(
+                    minHeight: height,
+                    child: Focus(
+                      onKeyEvent: _onKey,
+                      skipTraversal: true,
+                      canRequestFocus: false,
+                      child: TextField(
+                        key: MessageInputBar.fieldKey,
+                        controller: widget.controller,
+                        focusNode: _focus,
+                        enabled: widget.enabled,
+                        minLines: 1,
+                        maxLines: 5,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(kComposerInputCap),
+                        ],
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 15,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: widget.hintText,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
+                          hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                            color: light
+                                ? AppPostDetail.mutedLight
+                                : colors.onSurfaceVariant,
+                            fontSize: 15,
+                          ),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                        ),
+                        onChanged: widget.onChanged,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _SendButton(
+                  size: height,
+                  icon: widget.sendIcon ?? Icons.arrow_forward,
+                  tooltip: widget.sendTooltip ?? 'Send message',
+                  busy: widget.busy,
+                  onPressed: widget.busy ? null : widget.onSubmit,
+                ),
+              ],
+            ),
+          ),
+          if (showCounter)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.md,
+                end: AppSpacing.md,
+                bottom: AppSpacing.sm,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  DraftProblemHint(problem: draft.problem, noun: 'Messages'),
+                  CharacterCounter(remaining: draft.remaining),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A line above the field in the error colour, announced when it appears.
+class MessageInputErrorLine extends StatelessWidget {
+  const MessageInputErrorLine({
+    super.key,
+    required this.text,
+    this.announced = true,
+  });
+
+  final String text;
+
+  /// False when an enclosing live region announces this line with others.
+  final bool announced;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: announced ? true : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          0,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The field's white pill (dzeroth-mobile Chat): a hairline border, no
+/// shadow, at least [minHeight] tall; a longer message grows it.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.minHeight, required this.child});
+
+  final double minHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fill = theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHigh
+        : AppPalette.white;
+    return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      alignment: AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        color: fill,
+        border: Border.all(
+          color: theme.brightness == Brightness.light
+              ? AppFollowRequests.declineBorderLight
+              : theme.colorScheme.outlineVariant,
+          width: 1.5,
+        ),
+        borderRadius: BorderRadius.circular(minHeight / 2),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The circular Send action and its enabled and disabled colors.
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    required this.size,
+    required this.icon,
+    required this.tooltip,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final double size;
+  final IconData icon;
+  final String tooltip;
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final enabled = onPressed != null;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final button = IconButton.filled(
+      key: MessageInputBar.sendKey,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: light
+          ? IconButton.styleFrom(
+              backgroundColor: AppPalette.tealElectric,
+              foregroundColor: AppPalette.navy,
+              disabledBackgroundColor: AppPostDetail.ruleLight,
+              disabledForegroundColor: AppPostDetail.mutedLight,
+              minimumSize: Size.square(size),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            )
+          : enabled
+          ? IconButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              foregroundColor: colors.primaryFillLabel,
+            )
+          : null,
+      constraints: BoxConstraints.tightFor(width: size, height: size),
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(icon, size: 20),
+    );
+    if (light || !enabled) return button;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: const CircleBorder(),
+        gradient: colors.primaryFillGradient,
+        shadows: AppShadows.primaryGlow,
+      ),
+      child: button,
+    );
+  }
+}

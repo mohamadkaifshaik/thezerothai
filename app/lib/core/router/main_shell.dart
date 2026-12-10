@@ -647,6 +647,7 @@ class MainShell extends StatelessWidget {
                 key: ValueKey(messagesMaster),
                 folder: messagesMaster,
                 selectedId: split ? messagesThreadIdOf(location) : null,
+                selectedGroupId: split ? messagesGroupIdOf(location) : null,
                 split: split,
               )
             : null,

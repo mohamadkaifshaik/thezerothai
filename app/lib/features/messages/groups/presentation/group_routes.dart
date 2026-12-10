@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
+import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../graph/data/graph_repository.dart';
 import '../../../notifications/presentation/bloc/push_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../data/following_people_source.dart';
 import '../../domain/conversation_id.dart';
+import '../../presentation/thread_route_page.dart';
 import '../domain/group_chats.dart';
 import 'group_cubits.dart';
 import 'group_info_screen.dart';
@@ -20,28 +22,47 @@ import 'new_group_screen.dart';
 /// The group chat routes (root navigator, declared before `/messages/:id`):
 /// new group, one group, and its info page. The flag redirect lives in
 /// `AppRouter` (`messaging` and `groups`).
+///
+/// They are pages of the Messages split, as a one-to-one thread is
+/// ([ThreadRoutePage]): full screen on phones, inside the shell beside the
+/// inbox list from 840 dp, inside the desktop shell from 1200 dp.
 List<RouteBase> groupRootRoutes() => [
   GoRoute(
     path: AppRouter.groupNewPath,
-    builder: (context, state) => _NewGroupPage(key: state.pageKey),
+    pageBuilder: (context, state) => _splitPage(state, const _NewGroupPage()),
   ),
   GoRoute(
     path: AppRouter.groupThreadTemplate,
-    builder: (context, state) => _GroupPage(
-      key: state.pageKey,
-      groupId: state.pathParameters['id']!,
-      info: false,
+    pageBuilder: (context, state) => _splitPage(
+      state,
+      _GroupPage(groupId: state.pathParameters['id']!, info: false),
     ),
   ),
   GoRoute(
     path: AppRouter.groupInfoTemplate,
-    builder: (context, state) => _GroupPage(
-      key: state.pageKey,
-      groupId: state.pathParameters['id']!,
-      info: true,
+    pageBuilder: (context, state) => _splitPage(
+      state,
+      _GroupPage(groupId: state.pathParameters['id']!, info: true),
     ),
   ),
 ];
+
+/// [child] as a page of the Messages split, with the name, arguments and
+/// restoration id go_router gives its default pages.
+Page<void> _splitPage(GoRouterState state, Widget child) => ThreadPage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  arguments: <String, String>{
+    ...state.pathParameters,
+    ...state.uri.queryParameters,
+  },
+  restorationId: state.pageKey.value,
+  child: ThreadRoutePage(
+    location: state.matchedLocation,
+    folder: Folder.FOLDER_INBOX,
+    thread: child,
+  ),
+);
 
 String _ownUserId(BuildContext context) =>
     context.read<OnboardingBloc>().state.myUserId ?? '';
@@ -62,7 +83,7 @@ void _backTo(BuildContext context, String fallback) {
 }
 
 class _NewGroupPage extends StatelessWidget {
-  const _NewGroupPage({super.key});
+  const _NewGroupPage();
 
   @override
   Widget build(BuildContext context) => NewGroupScreen(
@@ -75,7 +96,7 @@ class _NewGroupPage extends StatelessWidget {
 }
 
 class _GroupPage extends StatelessWidget {
-  const _GroupPage({super.key, required this.groupId, required this.info});
+  const _GroupPage({required this.groupId, required this.info});
 
   final String groupId;
   final bool info;

@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../posts/domain/post_text_rules.dart';
+import '../../presentation/widgets/message_bubble.dart'
+    show kBubbleMaxWidthFraction;
+import '../../presentation/widgets/message_input_bar.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
@@ -12,7 +17,9 @@ import 'group_cubits.dart';
 /// kept for encrypted ones too so both behave alike).
 const Duration kGroupEditWindow = Duration(minutes: 15);
 
-/// `/messages/groups/<id>`: one group's thread with its composer.
+/// `/messages/groups/<id>`: one group's thread with the shared
+/// [MessageInputBar] (the same field, keys and Enter rules as a one-to-one
+/// chat; text read by [analyzePostDraft], as the server does).
 class GroupThreadScreen extends StatefulWidget {
   const GroupThreadScreen({
     super.key,
@@ -43,8 +50,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    final draft = analyzePostDraft(_controller.text);
+    if (!draft.canPost) return;
+    final text = draft.text;
     final editing = _editing;
     final ok = editing != null
         ? await cubit.edit(editing.id, text)
@@ -67,7 +75,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     final inWindow =
         widget.now().difference(item.message.createdAt.toDateTime()) <
         kGroupEditWindow;
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showAppSheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -177,6 +185,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
               final blocked =
                   thread.encrypted &&
                   (!thread.joined || !(thread.trust?.trusted ?? true));
+              final draft = analyzePostDraft(_controller.text);
               return Column(
                 children: [
                   if (thread.encrypted && !thread.joined)
@@ -188,82 +197,61 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: cubit.load,
-                      child: ListView.builder(
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => ListView.builder(
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          itemCount: thread.items.length,
+                          itemBuilder: (context, i) {
+                            final item =
+                                thread.items[thread.items.length - 1 - i];
+                            return _GroupItemView(
+                              item: item,
+                              group: thread.group,
+                              items: thread.items,
+                              ownUserId: widget.ownUserId,
+                              maxBubbleWidth:
+                                  constraints.maxWidth *
+                                  kBubbleMaxWidthFraction,
+                              onLongPress: () => _actions(context, cubit, item),
+                            );
+                          },
                         ),
-                        itemCount: thread.items.length,
-                        itemBuilder: (context, i) {
-                          final item =
-                              thread.items[thread.items.length - 1 - i];
-                          return _GroupItemView(
-                            item: item,
-                            group: thread.group,
-                            items: thread.items,
-                            ownUserId: widget.ownUserId,
-                            onLongPress: () => _actions(context, cubit, item),
-                          );
-                        },
                       ),
                     ),
                   ),
-                  if (_replyTo != null || _editing != null)
-                    _ComposerBanner(
-                      text: _editing != null
-                          ? 'Editing message'
-                          : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
-                      onClose: () => setState(() {
-                        _replyTo = null;
-                        if (_editing != null) _controller.clear();
-                        _editing = null;
-                      }),
-                    ),
                   SafeArea(
                     top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _controller,
-                              enabled: !blocked,
-                              minLines: 1,
-                              maxLines: 5,
-                              maxLength: 280,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: InputDecoration(
-                                hintText: thread.encrypted
-                                    ? 'Encrypted message'
-                                    : 'Message',
-                                counterText: '',
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                              ),
-                              onSubmitted: (_) => _submit(cubit),
-                            ),
+                    child: MessageInputBar(
+                      controller: _controller,
+                      draft: draft,
+                      enabled: !blocked,
+                      busy: state.sending,
+                      onChanged: (_) => setState(() {}),
+                      onSubmit: blocked || state.sending || !draft.canPost
+                          ? null
+                          : () => _submit(cubit),
+                      hintText: thread.encrypted
+                          ? 'Encrypted message'
+                          : 'Message',
+                      sendTooltip: _editing != null ? 'Save edit' : null,
+                      sendIcon: _editing != null ? Icons.check : null,
+                      header: [
+                        if (_replyTo != null || _editing != null)
+                          _ComposerBanner(
+                            text: _editing != null
+                                ? 'Editing message'
+                                : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
+                            onClose: () => setState(() {
+                              _replyTo = null;
+                              if (_editing != null) _controller.clear();
+                              _editing = null;
+                            }),
                           ),
-                          IconButton(
-                            icon: state.sending
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Icon(
-                                    _editing != null ? Icons.check : Icons.send,
-                                  ),
-                            tooltip: _editing != null ? 'Save' : 'Send',
-                            onPressed: blocked || state.sending
-                                ? null
-                                : () => _submit(cubit),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
@@ -320,6 +308,7 @@ class _GroupItemView extends StatelessWidget {
     required this.group,
     required this.items,
     required this.ownUserId,
+    required this.maxBubbleWidth,
     required this.onLongPress,
   });
 
@@ -327,6 +316,9 @@ class _GroupItemView extends StatelessWidget {
   final pb.Group group;
   final List<GroupThreadItem> items;
   final String ownUserId;
+
+  /// The row's share for a bubble ([kBubbleMaxWidthFraction] of the list).
+  final double maxBubbleWidth;
   final VoidCallback onLongPress;
 
   @override
@@ -367,9 +359,7 @@ class _GroupItemView extends StatelessWidget {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
-        ),
+        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
         child: GestureDetector(
           onLongPress: onLongPress,
           child: Semantics(

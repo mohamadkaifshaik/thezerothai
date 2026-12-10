@@ -73,6 +73,32 @@ void main() {
     }
   });
 
+  group('messagesGroupIdOf: the group pages are split pages too', () {
+    test('a group and its info page', () {
+      expect(messagesGroupIdOf(AppRouter.groupPath(id)), id);
+      expect(messagesGroupIdOf(AppRouter.groupInfoPath(id)), id);
+      expect(isMessagesThreadLocation(AppRouter.groupPath(id)), isTrue);
+      expect(isMessagesThreadLocation(AppRouter.groupInfoPath(id)), isTrue);
+      // Not a one-to-one conversation.
+      expect(messagesThreadIdOf(AppRouter.groupPath(id)), isNull);
+    });
+
+    test('New group is a split page with no group', () {
+      expect(messagesGroupIdOf(AppRouter.groupNewPath), isNull);
+      expect(isMessagesThreadLocation(AppRouter.groupNewPath), isTrue);
+    });
+
+    for (final location in [
+      '/messages/groups/$id/members',
+      '/messages/groups/$id/info/x',
+    ]) {
+      test('$location: no group', () {
+        expect(messagesGroupIdOf(location), isNull);
+        expect(isMessagesThreadLocation(location), isFalse);
+      });
+    }
+  });
+
   group('messagesSplitFolderOf', () {
     test('the Requests rows pass the Requests folder', () {
       expect(
