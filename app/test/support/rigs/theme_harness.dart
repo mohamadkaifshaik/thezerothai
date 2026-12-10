@@ -22,7 +22,7 @@ const kRedesignTextScales = <double>[1.0, 2.0];
 /// [forEachThemeAndWidth].
 final kRedesignHeights = <double, double>{360: 800, 834: 1194, 1440: 900};
 
-/// The widths (dp) the tablet-layout tests run at (tablet plan section 5.5):
+/// The widths (dp) the tablet-layout tests run at:
 /// band A (600, 744, 834) and band B (1024, 1194). Separate from
 /// [kMatrixWidths] so existing matrices do not multiply.
 const kTabletMatrixWidths = <double>[600, 744, 834, 1024, 1194];

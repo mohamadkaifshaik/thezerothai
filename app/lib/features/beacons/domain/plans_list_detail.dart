@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-/// Where the Plans list pane is shown in band B (tablet plan section 3, LD
-/// families): `/plans` (nothing selected) and `/plans/:id` (that plan
-/// selected). Null for every other location: `/plans/new`, `/plans/mine`,
-/// `/plans/:id/edit` and `/plans/:id/people` have their own layout.
+/// Where the Plans list pane is shown in band B: `/plans` (nothing selected)
+/// and `/plans/:id` (that plan selected). Null for every other location:
+/// `/plans/new`, `/plans/mine`, `/plans/:id/edit` and `/plans/:id/people` have
+/// their own layout.
 @immutable
 class PlansMasterMatch {
   const PlansMasterMatch({this.selectedId});

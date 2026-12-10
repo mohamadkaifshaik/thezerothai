@@ -94,7 +94,7 @@ abstract final class DesktopShellSlots {
 }
 
 /// Where a modal surface (dialog, menu, sheet turned dialog) opened on the
-/// tablet or desktop layout sits (tablet plan section 5.4; D1).
+/// tablet or desktop layout sits (D1).
 ///
 /// The tablet layout is a window of
 /// 600-1199 dp. There the modal goes on the root navigator, its barrier
@@ -310,7 +310,7 @@ class _TabletModalHostScope extends InheritedWidget {
 }
 
 /// Places the floating snack bars of the `Scaffold`s below it on the tablet
-/// and desktop layouts (tablet plan section 4.2; D1): at most
+/// and desktop layouts (D1): at most
 /// [AppSize.dialogMax] wide and centred over [content] (window coordinates),
 /// never over the rail. The tablet shell passes its content area, the
 /// desktop shell its feed column; [TabletRouteSnackBars] passes the window

@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fixtures/beacons_fixtures.dart';
 
-/// The plan a create or edit form would make, for its preview (tablet plan
-/// T8d, section 4.1 PlanCreate / PlanEdit).
+/// The plan a create or edit form would make, for its preview.
 void main() {
   group('beaconLiveStatus (the server liveStatus rule)', () {
     const cases = <(int, int), pb.BeaconStatus>{

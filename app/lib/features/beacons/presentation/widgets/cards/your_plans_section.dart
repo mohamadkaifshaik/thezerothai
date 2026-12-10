@@ -14,11 +14,10 @@ import '../../bloc/my_beacons_state.dart';
 import '../../bloc/plans_session.dart';
 import 'beacon_row.dart';
 
-/// "Your plans" at the top of `/plans` on the tablet layout (tablet plan
-/// section 4.1, Home = Plans list): the caller's next 2 plans (every role,
-/// upcoming) and See all (My plans). Inline in band A; on top of the list
-/// pane in band B. One widget, two placements, one hoisted cubit
-/// ([PlansSession.yourPlans]).
+/// "Your plans" at the top of `/plans` on the tablet layout: the caller's next
+/// 2 plans (every role, upcoming) and See all (My plans). Inline in band A; on
+/// top of the list pane in band B. One widget, two placements, one hoisted
+/// cubit ([PlansSession.yourPlans]).
 ///
 /// - Loading: the title and 2 skeleton rows.
 /// - Empty: nothing at all (no title, no gap).

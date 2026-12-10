@@ -161,7 +161,7 @@ class _PublishDialogState extends State<_PublishDialog> {
 }
 
 /// "Publish settings" at the top of the editor's library pane in band B of
-/// the tablet layout (tablet plan section 6, item 5): the audience (only
+/// the tablet layout: the audience (only
 /// Everyone until the new-features audience exists) and who can reply,
 /// with the publish dialog's rules: no reply control without
 /// `reply_audience` unless a pending publication must be resent, and a

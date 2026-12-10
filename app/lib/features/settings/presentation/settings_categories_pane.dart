@@ -1,9 +1,8 @@
 part of 'settings_screen.dart';
 
-/// The empty detail pane of the master-detail layout (>= 1200dp, no page
-/// chosen yet; on the tablet layout from 840dp, no category chosen). The
-/// tablet one adds the settings icon above the line ([showIcon], tablet plan
-/// section 3: "icon, one line").
+/// The empty detail pane of the master-detail layout (>= 1200dp, no page chosen
+/// yet; on the tablet layout from 840dp, no category chosen). The tablet one
+/// adds the settings icon above the line ([showIcon]).
 class SettingsDetailPlaceholder extends StatelessWidget {
   const SettingsDetailPlaceholder({super.key, this.showIcon = false});
 

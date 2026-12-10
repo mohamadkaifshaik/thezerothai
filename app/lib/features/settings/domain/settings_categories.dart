@@ -1,4 +1,4 @@
-/// The Settings categories of the tablet layout (tablet plan section 4.3).
+/// The Settings categories of the tablet layout.
 ///
 /// The URL is the source of truth: `/settings` is the categories list (band
 /// A) or the placeholder (band B), and the open category is the `c` query

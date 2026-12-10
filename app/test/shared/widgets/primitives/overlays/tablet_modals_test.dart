@@ -20,7 +20,7 @@ import '../../../../support/rigs/tablet_modal_harness.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 /// `showAppDialog`, `showAppMaterialDialog`, `showAppSheet` and the snack
-/// bars on the tablet layout (tablet plan sections 4.2 and 5.4): centred on
+/// bars on the tablet layout: centred on
 /// the content area beside the rail, the barrier over the whole window,
 /// no bottom sheets at 600-1199 dp; phones and either flag off exactly as
 /// before (ruling R-1). The desktop layout (>= 1200 dp, D1) is in

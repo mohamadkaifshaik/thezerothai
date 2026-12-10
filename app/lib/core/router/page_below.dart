@@ -47,14 +47,13 @@ bool isSettingsSidePage(String location) =>
     location == AppRouter.callsPath ||
     location == AppRouter.advertisePath;
 
-/// The presentation of a dialog that is a page of its own on the root
-/// navigator (`/premium`, `/messages/new`; tablet plan sections 4.1 and
-/// 5.4), for a [context] inside its route: centred on the content area
-/// beside the rail when the page under it draws one ([pageBelowDrawsRail]),
-/// on the window otherwise. From 1200 dp (D1) "the content area" is the
-/// desktop shell's feed column, placed by the page under it (the Settings
-/// master pane, or the side column). Null on phones, where
-/// the page keeps today's presentation.
+/// The presentation of a dialog that is a page of its own on the root navigator
+/// (`/premium`, `/messages/new`), for a [context] inside its route: centred on
+/// the content area beside the rail when the page under it draws one
+/// ([pageBelowDrawsRail]), on the window otherwise. From 1200 dp (D1) "the
+/// content area" is the desktop shell's feed column, placed by the page under
+/// it (the Settings master pane, or the side column). Null on phones, where the
+/// page keeps today's presentation.
 TabletModalHost? dialogPageHost(BuildContext context) {
   final band = ShellBand.of(MediaQuery.sizeOf(context).width);
   if (band == ShellBand.phone) return null;

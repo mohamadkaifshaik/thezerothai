@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fixtures/messaging_fixtures.dart';
 
-/// The location rules of Messages list–detail (tablet plan sections 3 and
-/// 5.3).
+/// The location rules of Messages list–detail.
 void main() {
   final id = hexId(0xc1);
 

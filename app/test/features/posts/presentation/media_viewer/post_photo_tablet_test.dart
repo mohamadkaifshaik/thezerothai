@@ -38,10 +38,10 @@ const _tabletFlags = {kFeaturePosts};
 
 const _modes = <String, Set<String>>{'tablet layout': _tabletFlags};
 
-/// The photo viewer on the tablet layout (tablet plan section 4.1, PostPhoto
-/// row; 5.4): the details pane from 840 dp, `min(380, 0.4 * W)` wide, and a
-/// side sheet for "Show post" in band A. Phones, desktop and either flag
-/// off keep today's 1000 dp / 380 pane and the pushed post.
+/// The photo viewer on the tablet layout: the details pane from 840 dp,
+/// `min(380, 0.4 * W)` wide, and a side sheet for "Show post" in band A.
+/// Phones, desktop and either flag off keep today's 1000 dp / 380 pane and the
+/// pushed post.
 void main() {
   late _Posts posts;
   late pb.PostView view;
