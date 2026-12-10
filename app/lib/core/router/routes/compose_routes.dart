@@ -16,6 +16,7 @@ import '../../../features/posts/presentation/scheduled/scheduled_posts_screen.da
 import '../../../features/search/presentation/explore_feed_viewer_screen.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../app_router.dart';
+import '../shell_framed_page.dart';
 
 /// The reply composer route; see [AppRouter.composeReplyRoute].
 GoRoute buildComposeReplyRoute() => GoRoute(
@@ -150,17 +151,31 @@ final _draftIdPattern = RegExp(r'^[0-9a-f]{16}$');
 /// Scheduled posts and drafts, full screen outside the shell so they can be
 /// pushed over the composer.
 List<RouteBase> draftRoutes() => [
-  // Full-screen, outside the shell, so it can be pushed over the composer.
+  // Root routes, so they can be pushed over the composer; on wide screens
+  // they draw the shell themselves when opened over a shell page
+  // (`ShellFramedPage`).
   GoRoute(
     path: AppRouter.scheduledPostsPath,
-    builder: (context, state) => const AuthGate(child: ScheduledPostsScreen()),
+    builder: (context, state) => AuthGate(
+      child: ShellFramedPage(
+        location: state.matchedLocation,
+        pageKey: state.pageKey,
+        child: const ScheduledPostsScreen(),
+      ),
+    ),
   ),
   GoRoute(
     path: AppRouter.draftsPath,
     builder: (context, state) => AuthGate(
-      child: DraftsScreen(
-        scheduledTab: state.uri.queryParameters['tab'] == 'scheduled',
-        pickMode: state.extra == true,
+      child: ShellFramedPage(
+        location: state.matchedLocation,
+        pageKey: state.pageKey,
+        // The composer's picker stays a full-screen page over it.
+        framed: state.extra != true,
+        child: DraftsScreen(
+          scheduledTab: state.uri.queryParameters['tab'] == 'scheduled',
+          pickMode: state.extra == true,
+        ),
       ),
     ),
   ),

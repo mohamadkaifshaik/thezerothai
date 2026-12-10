@@ -3,8 +3,12 @@ import 'package:go_router/go_router.dart';
 import '../../../features/articles/presentation/articles_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../app_router.dart';
+import '../shell_framed_page.dart';
 
-/// The article editor, preview, focus and reader routes.
+/// The article editor, preview, focus and reader routes. Root routes (the
+/// editor opens over the composer too); on wide screens they keep the rail
+/// ([ShellFramedPage]) except in focus mode. The editor keeps the whole
+/// desktop window for its library pane.
 List<RouteBase> articleRoutes() => [
   for (final suffix in [
     '',
@@ -16,10 +20,16 @@ List<RouteBase> articleRoutes() => [
     GoRoute(
       path: '${AppRouter.articlesPath}$suffix',
       builder: (context, state) => AuthGate(
-        child: ArticlesScreen(
-          articleId: state.pathParameters['id'],
-          preview: suffix.contains('/preview'),
-          focus: suffix.endsWith('/focus'),
+        child: ShellFramedPage(
+          location: state.matchedLocation,
+          pageKey: state.pageKey,
+          framed: !suffix.endsWith('/focus'),
+          framedOnDesktop: false,
+          child: ArticlesScreen(
+            articleId: state.pathParameters['id'],
+            preview: suffix.contains('/preview'),
+            focus: suffix.endsWith('/focus'),
+          ),
         ),
       ),
     ),
@@ -27,10 +37,15 @@ List<RouteBase> articleRoutes() => [
     GoRoute(
       path: '/articles/:id$suffix',
       builder: (context, state) => AuthGate(
-        child: ArticlesScreen(
-          articleId: state.pathParameters['id'],
-          reader: true,
-          focus: suffix.isNotEmpty,
+        child: ShellFramedPage(
+          location: state.matchedLocation,
+          pageKey: state.pageKey,
+          framed: suffix.isEmpty,
+          child: ArticlesScreen(
+            articleId: state.pathParameters['id'],
+            reader: true,
+            focus: suffix.isNotEmpty,
+          ),
         ),
       ),
     ),
