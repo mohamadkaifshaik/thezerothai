@@ -119,7 +119,12 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   replace it), inside the desktop shell from 1200 dp. The field, Send button, counter, problem hint and Enter rules
   moved into one `MessageInputBar` that both composers use; group text is checked with the same `analyzePostDraft`
   as the server's post grammar. Group message actions use `showAppSheet` (a dialog on wide screens).
-- [ ] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
+- [x] **P1-4** Desktop Messages split view: inbox + conversation side by side, peer details in the side column (W1).
+  From 840 dp at every width the conversation list is a pane beside the thread (or the "Select a conversation"
+  placeholder). The peer's side column stays beside them on windows that fit all four columns
+  (`ShellGeometry.desktopFourColumnsMin`, 1,580 dp); narrower desktops open the same peer card and actions from the
+  info button as a side sheet, as tablets do (`threadInfoAsSheetAt`). The old desktop "Select a conversation" side
+  card (`MessagesSideCard`) is deleted.
 - [ ] **P1-5** Rail on Drafts/Scheduled and the article editor. Deep-linked `/compose` opens the dialog over Home on
   wide screens (W2).
 - [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
@@ -162,3 +167,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-2: unused assets and dev dependency removed, release `debugPrint` routed through `logging` | #1224 |
 | 2026-12-10 | P1-7: Calls and Advertise hidden, Creator Studio placeholders removed, hashtags open search or stay plain | #1224 |
 | 2026-12-10 | P1-3: group chats in the shell and the Messages split, one shared message input bar | #1224 |
+| 2026-12-10 | P1-4: desktop Messages is list + conversation; peer column beside them from 1,580 dp | #1224 |

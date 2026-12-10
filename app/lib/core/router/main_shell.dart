@@ -21,7 +21,6 @@ import '../../features/messages/domain/messaging_feature_flag.dart';
 import '../../features/messages/presentation/bloc/conversations_session.dart';
 import '../../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../../features/messages/presentation/messages_list_detail.dart';
-import '../../features/messages/presentation/widgets/messages_side_card.dart';
 import '../../features/notifications/domain/notifications_feature_flag.dart';
 import '../../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../../features/notifications/presentation/widgets/follow_requests_card.dart'
@@ -497,16 +496,16 @@ class MainShell extends StatelessWidget {
         beaconsOn &&
         plansMatch != null &&
         context.read<PlansSession?>() != null;
-    // Messages is list-detail in band B too (T6), with the app's hoisted
-    // folders (`ConversationsSession`): on the shell's `/messages` and
-    // `/messages/requests` (read from the shell navigator's top page, as
-    // Plans) beside the route's placeholder, and in the split page beside the
-    // thread.
-    final messagesBandB =
-        plansBandB &&
+    // Messages is list-detail from 840dp, band B and desktop (T6, roadmap
+    // P1-4), with the app's hoisted folders (`ConversationsSession`): on the
+    // shell's `/messages` and `/messages/requests` (read from the shell
+    // navigator's top page, as Plans) beside the route's placeholder, and in
+    // the split page beside the thread.
+    final messagesListDetail =
+        (plansBandB || width >= AppBreakpoints.desktop) &&
         context.read<ConversationsSession?>() != null &&
         !featureNeedsUpdate(context, kFeatureMessaging);
-    final messagesMaster = !messagesBandB
+    final messagesMaster = !messagesListDetail
         ? null
         : split
         ? splitFolder
@@ -622,6 +621,9 @@ class MainShell extends StatelessWidget {
               ),
           ],
         ),
+        // The thread lends the peer's boxes to the side column; keep it
+        // beside the Messages list where the window fits both.
+        sideBesideMaster: messagesMaster != null,
         masterPane: masterDetail
             // The desktop mock: the categories beside the open one (Your
             // account when none is chosen) or its leaf page.
@@ -693,13 +695,6 @@ class MainShell extends StatelessWidget {
                   maintainState: true,
                   child: const FollowRequestsSideCard(),
                 ),
-              // The inbox beside nothing: "Select a conversation" (desktop
-              // Conversations; the tablet draws its detail placeholder).
-              if (messagesShellMasterFolder(
-                    _shellTopLocation(context) ?? location,
-                  ) !=
-                  null)
-                const MessagesSideCard(),
               // "Talked about today": the top 5 trends; draws nothing unless
               // `search` + `trends` are on and the shared list has rows.
               // Not beside Explore and its See all pages: they list the

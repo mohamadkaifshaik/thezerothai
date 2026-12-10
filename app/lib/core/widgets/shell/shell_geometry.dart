@@ -151,17 +151,31 @@ class ShellGeometry extends InheritedWidget {
   /// is left) and, without a master pane, the [side] column (24 + 350).
   /// [textDirection] decides which side is leading: the rail sits there.
   /// The rect spans the safe area's height.
+  /// The narrowest desktop window that fits a master pane and the side
+  /// column together: the extended rail, the 350 dp pane, a full 600 dp
+  /// column and the 24 + 350 dp side column (1,580 dp). Messages keeps the
+  /// peer's column beside its list from here; below it the list wins.
+  static const double desktopFourColumnsMin =
+      AppSize.railExtended +
+      AppSize.sideColumn +
+      AppSize.contentMax +
+      AppSpacing.lg +
+      AppSize.sideColumn;
+
   static Rect desktopColumnFor(
     Size window,
     EdgeInsets padding, {
     required bool master,
     required bool side,
+    bool sideBesideMaster = false,
     double railWidth = AppSize.railExtended,
     TextDirection textDirection = TextDirection.ltr,
   }) {
     final inner = math.max(0.0, window.width - padding.left - padding.right);
     final before = railWidth + (master ? AppSize.sideColumn : 0.0);
-    final after = !master && side ? AppSpacing.lg + AppSize.sideColumn : 0.0;
+    final after = side && (!master || sideBesideMaster)
+        ? AppSpacing.lg + AppSize.sideColumn
+        : 0.0;
     final column = (inner - before - after).clamp(0.0, AppSize.contentMax);
     // `MainAxisAlignment.center`: the free space is split on both ends.
     final lead = math.max(0.0, (inner - before - column - after) / 2);

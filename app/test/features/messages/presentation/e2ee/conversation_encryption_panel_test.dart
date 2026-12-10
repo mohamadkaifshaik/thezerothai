@@ -864,8 +864,10 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
     });
 
+    // A desktop window wide enough for the peer's column beside the list
+    // (roadmap P1-4); a narrower desktop opens the info sheet as the tablet.
     testWidgets('... desktop (menu and side box)', (tester) async {
-      await pumpThread(tester, 1300, flags: tablet);
+      await pumpThread(tester, 1600, flags: tablet);
       // The side box's action.
       expect(find.text(kEncryptionEntryLabel), findsOneWidget);
       await tester.tap(find.byTooltip(kConversationInfoLabel));

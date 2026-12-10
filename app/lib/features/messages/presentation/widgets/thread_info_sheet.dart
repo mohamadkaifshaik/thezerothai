@@ -21,7 +21,8 @@ enum ThreadInfoAction { viewProfile, encryption, timer, block, report, delete }
 
 /// The chat info side sheet of a conversation (tablet plan sections 4.1
 /// "Chat" and 4.2): it replaces the thread's info menu at 600-1199dp on the
-/// tablet layout. Phones and desktop keep the menu (ruling R-1).
+/// tablet layout, and on a desktop split page too narrow for the peer's side
+/// column (`threadInfoAsSheetAt`). Phones keep the menu (ruling R-1).
 ///
 /// - The peer's profile card: avatar, name, handle and View profile (when
 ///   the peer has a handle).
