@@ -54,6 +54,11 @@ func TestEncryptedGroup_CreateStoresCommitWelcomesAndPair(t *testing.T) {
 	if g.GetEncryption() != messagingv1.GroupEncryption_GROUP_ENCRYPTION_MLS || g.GetMlsGeneration() != 1 || g.GetMlsEpoch() != 1 {
 		t.Fatalf("group = %+v, want MLS at (1, 1)", g)
 	}
+	for _, m := range g.GetMembers() {
+		if want := map[string]int{alice: 2, bob: 1, gCarol: 1}[m.GetUser().GetUserId()]; len(m.GetDeviceIds()) != want {
+			t.Errorf("member %s device_ids = %v, want %d", m.GetUser().GetUserId(), m.GetDeviceIds(), want)
+		}
+	}
 	if c, ok := r.groups.commits[g.GetId()][0]; !ok || string(c.Data) != "commit-"+alice {
 		t.Errorf("commits = %+v, want the init commit built on epoch 0", r.groups.commits[g.GetId()])
 	}

@@ -260,6 +260,9 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 			snap = &commonv1.AuthorSnapshot{UserId: m, Handle: pd.Handle, DisplayName: pd.DisplayName, AvatarUrl: pd.AvatarThumbURL, Verified: pd.Verified}
 		}
 		member := &messagingv1.GroupMember{User: snap, Admin: g.isAdmin(m)}
+		if g.Enc == groupEncMLS {
+			member.DeviceIds = slices.Clone(g.Devices[m])
+		}
 		if at, ok := g.JoinedAt[m]; ok {
 			member.JoinedAt = timestamppb.New(at)
 		}

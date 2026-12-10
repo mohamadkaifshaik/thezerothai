@@ -5167,11 +5167,13 @@ class GroupMember extends $pb.GeneratedMessage {
     $0.AuthorSnapshot? user,
     $core.bool? admin,
     $1.Timestamp? joinedAt,
+    $core.Iterable<$core.String>? deviceIds,
   }) {
     final result = GroupMember._();
     if (user != null) result.user = user;
     if (admin != null) result.admin = admin;
     if (joinedAt != null) result.joinedAt = joinedAt;
+    if (deviceIds != null) result.deviceIds.addAll(deviceIds);
     return result;
   }
 
@@ -5194,6 +5196,7 @@ class GroupMember extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'admin')
     ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'joinedAt',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..pPS(4, _omitFieldNames ? '' : 'deviceIds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5249,6 +5252,12 @@ class GroupMember extends $pb.GeneratedMessage {
   void clearJoinedAt() => $_clearField(3);
   @$pb.TagNumber(3)
   $1.Timestamp ensureJoinedAt() => $_ensure(2);
+
+  /// MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
+  /// or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
+  /// member and is not pending removal means the group cannot be trusted.
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get deviceIds => $_getList(3);
 }
 
 class Group extends $pb.GeneratedMessage {

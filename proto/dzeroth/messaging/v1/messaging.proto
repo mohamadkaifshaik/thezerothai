@@ -1517,6 +1517,10 @@ message GroupMember {
   dzeroth.common.v1.AuthorSnapshot user = 1;
   bool admin = 2;
   google.protobuf.Timestamp joined_at = 3;
+  // MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
+  // or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
+  // member and is not pending removal means the group cannot be trusted.
+  repeated string device_ids = 4;
 }
 
 message Group {

@@ -4570,9 +4570,13 @@ func (x *GroupMlsChange) GetSenderDeviceId() string {
 type GroupMember struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Live profile (60 s). A member who deleted the account reads "Deleted account" with no user id.
-	User          *v1.AuthorSnapshot     `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	Admin         bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
-	JoinedAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
+	User     *v1.AuthorSnapshot     `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Admin    bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
+	JoinedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
+	// MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
+	// or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
+	// member and is not pending removal means the group cannot be trusted.
+	DeviceIds     []string `protobuf:"bytes,4,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4624,6 +4628,13 @@ func (x *GroupMember) GetAdmin() bool {
 func (x *GroupMember) GetJoinedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.JoinedAt
+	}
+	return nil
+}
+
+func (x *GroupMember) GetDeviceIds() []string {
+	if x != nil {
+		return x.DeviceIds
 	}
 	return nil
 }
@@ -7267,11 +7278,13 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x06commit\x18\x01 \x01(\fR\x06commit\x12\x18\n" +
 	"\awelcome\x18\x02 \x01(\fR\awelcome\x12,\n" +
 	"\x12welcome_device_ids\x18\x03 \x03(\tR\x10welcomeDeviceIds\x12(\n" +
-	"\x10sender_device_id\x18\x04 \x01(\tR\x0esenderDeviceId\"\x93\x01\n" +
+	"\x10sender_device_id\x18\x04 \x01(\tR\x0esenderDeviceId\"\xb2\x01\n" +
 	"\vGroupMember\x125\n" +
 	"\x04user\x18\x01 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x04user\x12\x14\n" +
 	"\x05admin\x18\x02 \x01(\bR\x05admin\x127\n" +
-	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\"\xec\x05\n" +
+	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12\x1d\n" +
+	"\n" +
+	"device_ids\x18\x04 \x03(\tR\tdeviceIds\"\xec\x05\n" +
 	"\x05Group\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +

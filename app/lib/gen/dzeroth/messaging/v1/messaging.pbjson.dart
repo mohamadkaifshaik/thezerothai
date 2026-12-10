@@ -1525,6 +1525,7 @@ const GroupMember$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'joinedAt'
     },
+    {'1': 'device_ids', '3': 4, '4': 3, '5': 9, '10': 'deviceIds'},
   ],
 };
 
@@ -1532,7 +1533,8 @@ const GroupMember$json = {
 final $typed_data.Uint8List groupMemberDescriptor = $convert.base64Decode(
     'CgtHcm91cE1lbWJlchI1CgR1c2VyGAEgASgLMiEuZHplcm90aC5jb21tb24udjEuQXV0aG9yU2'
     '5hcHNob3RSBHVzZXISFAoFYWRtaW4YAiABKAhSBWFkbWluEjcKCWpvaW5lZF9hdBgDIAEoCzIa'
-    'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCGpvaW5lZEF0');
+    'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCGpvaW5lZEF0Eh0KCmRldmljZV9pZHMYBCADKA'
+    'lSCWRldmljZUlkcw==');
 
 @$core.Deprecated('Use groupDescriptor instead')
 const Group$json = {
