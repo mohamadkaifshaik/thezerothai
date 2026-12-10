@@ -105,12 +105,11 @@ const _modes = <String, Set<String>>{'tablet layout': _tabletFlags};
 
 const _editPath = '/compose/articles/edit/draft';
 
-/// The article editor and library on the tablet layout (tablet plan section
-/// 4.1, Article row; 5.4; 6 item 5): the library beside the page from 840
-/// dp, `clamp(0.4 * W, 320, 400)` wide, with "Publish settings" on top of it
-/// in band B (and then not in the publish dialog). Phones, band A, desktop
-/// and either flag off keep today's 1200 dp / 350 library and the dialog's
-/// settings.
+/// The article editor and library on the tablet layout: the library beside
+/// the page from 840 dp, `clamp(0.4 * W, 320, 400)` wide, with "Publish
+/// settings" on top of it in band B (and then not in the publish dialog).
+/// Phones, band A, desktop and either flag off keep today's 1200 dp / 350
+/// library and the dialog's settings.
 void main() {
   Future<GoRouter> open(
     WidgetTester tester,
@@ -330,7 +329,7 @@ void main() {
     });
   });
 
-  group('publish settings placement (tablet plan section 6, item 5)', () {
+  group('publish settings placement', () {
     testWidgets('band B: in the pane, not in the dialog; the pane choice is '
         'published', (tester) async {
       final repo = _Repo();
@@ -598,7 +597,7 @@ void main() {
     });
   });
 
-  group('matrix (tablet plan section 5.5)', () {
+  group('matrix', () {
     for (final width in kTabletMatrixWidths) {
       for (final scale in <double>[1.0, 2.0]) {
         testWidgets('${width.toInt()} x$scale', (tester) async {

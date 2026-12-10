@@ -249,7 +249,7 @@ void main() {
     expect(AppNavRailDensity.of(500), AppNavRailDensity.folded);
     expect(AppNavRailDensity.of(499), AppNavRailDensity.compact);
     expect(AppNavRailDensity.of(390), AppNavRailDensity.compact);
-    // The stacks the thresholds were derived from (plan section 2.1).
+    // The stacks the thresholds were derived from.
     const full = 8 + 5 * 56 + 17 + 5 * 48 + 68 + 64;
     const folded = 8 + 5 * 56 + 17 + 48 + 68 + 64;
     expect(full, 677);
@@ -1050,7 +1050,7 @@ void main() {
     textScales: kMatrixTextScales,
   );
 
-  // Tablet plan section 5.5: no overflow and 48 dp targets in every cell.
+  // The tablet matrix: no overflow and 48 dp targets in every cell.
   forEachThemeAndWidth(
     'no overflow, pinned 80 dp, 48 dp targets',
     (tester, env) async {

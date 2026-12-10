@@ -553,7 +553,7 @@ void main() {
     });
   });
   // Tablet T6: the hoisted cubit is opened by every route visit and only
-  // made sure of by the list panes (tablet plan section 5.2).
+  // made sure of by the list panes.
   group('open and ensureLoaded (hoisted, T6)', () {
     test(
       'a new cubit has not started; open loads (cache, then one refresh)',

@@ -175,7 +175,7 @@ class _SettingsRows {
   /// `beacons` is on: the Notifications summary names Plans.
   final bool plansOn;
 
-  /// The rows of [category]'s page (tablet plan section 4.3), in order.
+  /// The rows of [category]'s page, in order.
   List<Widget> of(SettingsCategory category) => switch (category) {
     SettingsCategory.account => [
       ?email,

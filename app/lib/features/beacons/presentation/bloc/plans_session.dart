@@ -11,7 +11,7 @@ import 'my_beacons_cubit.dart';
 import 'pending_beacon_blocks.dart';
 
 /// The `/plans` list and its "Your plans" section, hoisted above both of
-/// their placements (tablet plan section 5.2): the band A list (the route
+/// their placements: the band A list (the route
 /// child) and the band B list pane (built by `MainShell`) are different
 /// widgets, so crossing 840dp would otherwise load the list again.
 ///
@@ -36,7 +36,7 @@ class PlansSession {
   }) : _repository = repository,
        _communities = communities;
 
-  /// The "Your plans" page size (tablet plan section 4.1: limit 2).
+  /// The "Your plans" page size (limit 2).
   static const yourPlansLimit = 2;
 
   final BeaconsRepository _repository;

@@ -20,12 +20,11 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
 
 /// The "Sign out?" dialog of [requestSignOut] (unsent posts on the device)
-/// opens from the root navigator's own context after an `await`. On the
-/// tablet layout it is still centred on the content area beside the rail
-/// (tablet plan section 5.4): the presentation is resolved at the button.
-/// On the desktop layout (>= 1200 dp, D1) it is centred on the shell's feed
-/// column. Phones and either flag off keep the window-centred dialog
-/// (ruling R-1).
+/// opens from the root navigator's own context after an `await`. On the tablet
+/// layout it is still centred on the content area beside the rail: the
+/// presentation is resolved at the button. On the desktop layout (>= 1200 dp,
+/// D1) it is centred on the shell's feed column. Phones and either flag off
+/// keep the window-centred dialog (ruling R-1).
 void main() {
   setUpAll(() => registerFallbackValue(const AuthSignOutRequested()));
 

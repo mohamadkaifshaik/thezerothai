@@ -27,9 +27,9 @@ import 'widgets/shared/plan_skeletons.dart';
 /// the designs' role pills and compact rows with the viewer's part in the
 /// eyebrow, "ORGANISING · COFFEE").
 ///
-/// In band B of the tablet layout a row opens the plan with `go` (tablet
-/// plan section 4.1, MyPlans): `/plans/:id` there is the list–detail with
-/// the all-plans list beside it. Everywhere else it is pushed, as before.
+/// In band B of the tablet layout a row opens the plan with `go`: `/plans/:id`
+/// there is the list–detail with the all-plans list beside it. Everywhere else
+/// it is pushed, as before.
 class MyBeaconsScreen extends StatefulWidget {
   const MyBeaconsScreen({super.key});
 
