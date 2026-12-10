@@ -7,6 +7,7 @@ import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import '../saved_copy.dart';
 
 const _buttonShadow = BoxShadow(
   color: AppShadows.navy10,
@@ -52,7 +53,7 @@ class SavedPhoneHeader extends StatelessWidget {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    'Saved',
+                    kSavedTitle,
                     style: TextStyle(
                       color: colors.onSurface,
                       fontFamily: AppFonts.body,
@@ -71,7 +72,7 @@ class SavedPhoneHeader extends StatelessWidget {
                     boxShadow: const [_buttonShadow],
                   ),
                   child: _SavedIconButton(
-                    label: 'Clear history',
+                    label: kClearHistoryLabel,
                     dimension: 44,
                     onPressed: onClear!,
                     icon: const DzIcon(DzIcons.trash, size: 20),

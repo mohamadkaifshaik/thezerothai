@@ -105,7 +105,7 @@ void main() {
             top('Settings and Privacy'),
           ];
           expect(order, orderedEquals([...order]..sort()));
-          // Tiles share rows (Lists beside Articles, History beside
+          // Tiles share rows (Lists beside Articles, Saved beside
           // Communities). Dividers: tiles | Profile group, then Profile group |
           // shell entries, each 1dp thick.
           double cell(String label) => tester
@@ -119,7 +119,7 @@ void main() {
               )
               .dy;
           expect(cell('Lists'), cell('Articles'));
-          expect(cell('History'), cell('Communities'));
+          expect(cell('Saved'), cell('Communities'));
           final dividers = find.descendant(
             of: find.byType(AppDrawer),
             matching: find.byType(Divider),

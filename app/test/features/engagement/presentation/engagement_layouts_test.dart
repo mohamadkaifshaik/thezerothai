@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -12,7 +13,6 @@ import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.d
 import 'package:dzeroth/features/engagement/presentation/bookmarks_screen.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,19 +102,18 @@ void main() {
     testWidgets('$name: Saved header fits the layout', (tester) async {
       await _open(tester, size);
       final phone = name == 'phone';
-      final header = find.byType(phone ? SavedPhoneHeader : AppBackHeader);
+      final header = find.byType(phone ? SavedPhoneHeader : AppTopBar);
       expect(
-        find.descendant(
-          of: header,
-          matching: find.text(phone ? 'Saved' : 'Bookmarks'),
-        ),
+        find.descendant(of: header, matching: find.text('Saved')),
         findsOneWidget,
       );
       expect(
         find.descendant(of: header, matching: find.text('@alice')),
         phone ? findsNothing : findsOneWidget,
       );
-      expect(find.byTooltip('Back'), findsOneWidget);
+      // A rail destination from 600 dp: Back only on the phone, which
+      // reaches the page from the drawer (P2-1, W5).
+      expect(find.byTooltip('Back'), phone ? findsOneWidget : findsNothing);
     });
   }
 

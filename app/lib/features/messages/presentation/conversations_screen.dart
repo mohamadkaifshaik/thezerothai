@@ -135,7 +135,7 @@ class ConversationsScreen extends StatelessWidget {
           onNewMessage: newMessage,
           canCompose: access == MessagingAccess.full,
         );
-        // The app's hoisted folders (tablet plan section 5.2): the same
+        // The app's hoisted folders: the same
         // cubit for this route, the band B list pane and the split page, so
         // crossing 840dp sends nothing. Without one (a screen test) the
         // screen owns its cubit, as before.
@@ -661,26 +661,46 @@ class _ConversationsViewState extends State<ConversationsList>
         child = const UserListSkeleton(semanticsLabel: 'Loading conversations');
       } else if (_isInbox) {
         final newMessage = widget.canCompose ? widget.onNewMessage : null;
-        child = AppEmptyView(
-          icon: Icons.mail_outline,
-          title: 'Welcome to your inbox',
-          subtitle: 'Start a conversation',
-          // "Start a conversation" was text only: the way to do it sits
-          // under it (the phone also has the floating button).
-          action: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (newMessage != null) ...[
-                AppPillButton(
-                  label: kNewMessageLabel,
-                  compact: true,
-                  onPressed: newMessage,
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              const MessagesEncryptionNote(textAlign: TextAlign.center),
-            ],
-          ),
+        // The action follows the view's own alignment: centred on phones,
+        // at the start on wider panes (roadmap P2-1, W7).
+        final centered =
+            MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+        final groupsOn = isFeatureEnabled(context, kFeatureGroups);
+        child = ValueListenableBuilder<int>(
+          valueListenable: _groupMatches,
+          builder: (context, groups, _) {
+            // With groups listed above, the inbox is not empty: only the
+            // one-to-one list is.
+            final hasGroups = groupsOn && groups > 0;
+            return AppEmptyView(
+              icon: Icons.mail_outline,
+              title: hasGroups
+                  ? 'No direct messages yet'
+                  : 'Welcome to your inbox',
+              subtitle: 'Start a conversation',
+              // "Start a conversation" was text only: the way to do it sits
+              // under it (the phone also has the floating button).
+              action: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: centered
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  if (newMessage != null) ...[
+                    AppPillButton(
+                      label: kNewMessageLabel,
+                      compact: true,
+                      onPressed: newMessage,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  MessagesEncryptionNote(
+                    textAlign: centered ? TextAlign.center : TextAlign.start,
+                  ),
+                ],
+              ),
+            );
+          },
         );
       } else {
         child = const AppEmptyView(

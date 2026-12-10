@@ -411,7 +411,12 @@ void main() {
                   )
                 : find.byType(AppTopBarAction),
           );
-          expect(actions, findsWidgets, reason: '${tab.name} has actions');
+          // Wide Home has no bell: Notifications is in the rail (P2-1, W9).
+          expect(
+            actions,
+            tab == _Tab.home && !phone ? findsNothing : findsWidgets,
+            reason: '${tab.name} actions',
+          );
           for (final a in actions.evaluate()) {
             final button = find.descendant(
               of: find.byWidget(a.widget),

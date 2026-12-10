@@ -165,12 +165,23 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     and post pages (plans near you), Profile (media), Rankings, Lists (discover), Communities and one-to-one and group
     chats each have their own boxes. Each card hides when it has nothing, so an empty column shows only search and
     the links. No filler copy is added.
-  - Follow-up (P2): with groups but no one-to-one chats, the inbox still shows "Welcome to your inbox" under the
-    group list.
+  - Follow-up (done in P2-1): with groups but no one-to-one chats, the inbox showed "Welcome to your inbox" under
+    the group list.
 
 ### P2: polish and hardening
-- [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7),
+- [x] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7),
   and reword the "tablet plan section N" comments (D3).
+  - [x] W5: the page is "Saved" everywhere (rail, drawer, header; `kSavedTitle` in `saved_copy.dart`). It already held
+    Bookmarks, History and Likes, and the phone already called it Saved. The bookmark icon fits the name. Wide
+    screens reach it from the rail, so its header has no Back, and it now offers Clear history as the phone does.
+  - [x] W9: no bell in the wide Home header. Notifications is in the rail with its unread badge; phones keep the bell.
+  - [x] W6: checked at 700 and 1000 dp. Both tablet bands draw the same rail (logo, five labelled primaries,
+    icon-only secondaries with tooltips) since P1-1. No change.
+  - [x] W7: the Messages empty state's New message button and note follow the view's alignment (start on wide,
+    centred on phones). Explore's empty states were already start-aligned. Also fixed: with groups but no
+    one-to-one chats, the inbox says "No direct messages yet" instead of "Welcome to your inbox".
+  - [ ] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
+    needs a careful pass of its own.
 - [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
 - [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
 - [ ] **P2-4** Check the web reload sign-in on dev (B5).
@@ -178,6 +189,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+- [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
 
 ## 7. Decisions needed from the owner
 
@@ -203,3 +215,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | #1227 |
 | 2026-12-10 | P1-6: one inbox control set at every width (filters cover groups), Plans audience chips on wide, phone-only area stub removed | #1228 |
 | 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | this PR |
+| 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | this PR |
