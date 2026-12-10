@@ -172,6 +172,10 @@ func (r *FirestoreRepo) stageChildCounter(b store.Batch, postID string, field fi
 	return r.stageMarkers(b, counterMarkers, []string{postID}, r.clock())
 }
 
+// SetClockForTest fixes the hot path's clock ([FirestoreRepo.clock]). It exists so tests in other packages can keep
+// every write of a test in one marker window, whatever the wall clock does; never use it in wiring.
+func (r *FirestoreRepo) SetClockForTest(now func() time.Time) { r.now = now }
+
 // clock is the hot path's time: the marker window is taken when the write is staged (the rollup's foldBefore grace
 // covers a commit that lands after that window closed).
 func (r *FirestoreRepo) clock() time.Time {

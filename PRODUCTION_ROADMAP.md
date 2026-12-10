@@ -212,6 +212,10 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+  - [x] B7: the hot-counter tests wrote their markers on the wall clock, so a run that crossed a 5-minute
+    `ViewWindow` boundary wrote two markers ("counter markers = 2"). Reproduced by moving the clock one window
+    mid-test. The like/repost/share and poll tests now pin the posts repo clock (`SetClockForTest`) and roll up from
+    that instant; 3 runs in the emulator pass.
 - [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
 
 ## 7. Decisions needed from the owner
