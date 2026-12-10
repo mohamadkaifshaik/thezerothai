@@ -19,9 +19,9 @@ import (
 
 const (
 	kindCommitGroup       = "commit_group"
-	kindListGroupCommits  = "list_group_commits"
-	kindListGroupWelcomes = "list_group_welcomes"
-	kindAckGroupWelcomes  = "ack_group_welcomes"
+	kindListGroupCommits  = "list_group_commits"  //nolint:gosec // G101: an RPC kind label, not a credential
+	kindListGroupWelcomes = "list_group_welcomes" //nolint:gosec // G101: an RPC kind label, not a credential
+	kindAckGroupWelcomes  = "ack_group_welcomes"  //nolint:gosec // G101: an RPC kind label, not a credential
 	groupCommitsPage      = 50
 	groupWelcomesPage     = 50
 )
@@ -85,7 +85,7 @@ func (s *service) ListGroupCommits(ctx context.Context, uid string, req *messagi
 	if _, err := s.memberGroup(ctx, uid, gid, false); err != nil {
 		return nil, err
 	}
-	after := int64(req.GetAfterEpoch())
+	after := int64(req.GetAfterEpoch()) //nolint:gosec // G115: at most 1<<62, checked above
 	if req.GetAfterGeneration() == 0 {
 		after = -1 // before the group existed: from the creation commit (built on epoch 0)
 	}

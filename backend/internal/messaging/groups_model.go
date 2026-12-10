@@ -130,7 +130,7 @@ func GroupMessageID(senderUID, groupID, key string) string {
 // groupEventID is the id of a system line written by a group change: unique per (actor, group, key, kind, index), so a
 // retried change with the same key rewrites the same line instead of adding one.
 func groupEventID(actorUID, groupID, key, kind string, i int) string {
-	return keyDigest(actorUID, opGroupEvent, groupID+"|"+key+"|"+kind+"|"+string(rune('a'+i)))
+	return keyDigest(actorUID, opGroupEvent, groupID+"|"+key+"|"+kind+"|"+string(rune('a'+i))) //nolint:gosec // G115: i is a line index below MaxGroupMembers
 }
 
 func (g GroupDoc) isMember(uid string) bool { return uid != "" && slices.Contains(g.Members, uid) }

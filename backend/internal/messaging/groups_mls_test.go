@@ -77,16 +77,16 @@ func TestEncryptedGroup_CreateStoresCommitWelcomesAndPair(t *testing.T) {
 	}
 	// A welcome to someone outside the group is refused, and so is a member left without a welcome.
 	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(gDan, 1))})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 	_, err = r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob, gCarol}, MlsInit: mlsChange(alice, devOf(bob, 1))})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
 func TestEncryptedGroup_SendNeedsCiphertextAtThePair(t *testing.T) {
 	r := encGroupRig(t)
 	gid := r.createEnc(t, bob).GetId()
 	_, err := r.svc.SendGroupMessage(verifiedCtx(), bob, &messagingv1.SendGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, Text: "plain"})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
 	_, err = r.svc.SendGroupMessage(verifiedCtx(), bob, encSendReq(gid, 7))
 	ae := wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_STALE_EPOCH)
 	if ae.Metadata["epoch"] != "1" {
@@ -109,7 +109,7 @@ func TestEncryptedGroup_SendNeedsCiphertextAtThePair(t *testing.T) {
 	}
 	// Edits travel inside the encryption; unsend deletes the ciphertext.
 	_, err = r.svc.EditGroupMessage(verifiedCtx(), bob, &messagingv1.EditGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, MessageId: resp.GetMessage().GetId(), Text: "x"})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
 	un, err := r.svc.UnsendGroupMessage(verifiedCtx(), bob, &messagingv1.UnsendGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, MessageId: resp.GetMessage().GetId()})
 	if err != nil || len(un.GetMessage().GetCiphertext()) != 0 || len(r.groups.msgs[gid][resp.GetMessage().GetId()].Ciphertext) != 0 {
 		t.Fatalf("unsend = %+v, %v; want the ciphertext gone", un, err)
@@ -132,10 +132,10 @@ func TestEncryptedGroup_AddRemoveLeaveAndCommit(t *testing.T) {
 
 	// An add needs the commit at the pair and a welcome for the new member.
 	_, err := r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol}})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol},
 		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 5})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_STALE_EPOCH)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_STALE_EPOCH)
 	add, err := r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: gid, MemberIds: []string{gCarol},
 		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
 	if err != nil || add.GetGroup().GetMlsEpoch() != 2 || add.GetGroup().GetMemberCount() != 3 {
@@ -180,16 +180,16 @@ func TestEncryptedGroup_AddRemoveLeaveAndCommit(t *testing.T) {
 	}
 	plain := r.create(t, bob).GetId()
 	_, err = r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: plain, MemberIds: []string{gCarol}, Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
 func TestEncryptedGroup_NeedsE2EEForEveryone(t *testing.T) {
 	r := newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On},
 		flags.Spec{Name: keys.FlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{alice: {}}})
 	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(bob, 1))})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
 	_, err = r.svc.CreateGroup(verifiedCtx(), bob, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "x", MemberIds: []string{alice}, MlsInit: mlsChange(bob, devOf(alice, 1))})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 }
 
 func TestSharesEncryptedGroup(t *testing.T) {

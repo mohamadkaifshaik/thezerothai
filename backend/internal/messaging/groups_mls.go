@@ -130,9 +130,10 @@ func validateGroupMLS(c *messagingv1.GroupMlsChange, gen, epoch uint64, init, ne
 	if gen != uint64(groupGen) {
 		return nil, apierr.Validation("mls_generation", "mls_generation must be 1 for a group")
 	}
-	if (init && epoch != 0) || (!init && (epoch < 1 || epoch > math.MaxInt64)) {
+	if epoch > math.MaxInt64 || (init && epoch != 0) || (!init && epoch < 1) {
 		return nil, apierr.Validation("mls_epoch", "mls_epoch is not valid for this request")
 	}
+	pair := int64(epoch) //nolint:gosec // G115: checked against math.MaxInt64 just above
 	if n := len(c.GetCommit()); n < 1 || n > MaxGroupCommitBytes {
 		return nil, apierr.Validation("commit", "commit must be 1-"+strconv.Itoa(MaxGroupCommitBytes)+" bytes")
 	}
@@ -152,7 +153,7 @@ func validateGroupMLS(c *messagingv1.GroupMlsChange, gen, epoch uint64, init, ne
 	if len(removed) > MaxGroupMembers*keys.MaxDevicesPerUser || !distinctDeviceIDs(removed) {
 		return nil, apierr.Validation("removed_device_ids", "removed_device_ids must be distinct, valid device ids")
 	}
-	return &groupMLS{Commit: c.GetCommit(), Welcome: w, DeviceIDs: ids, SenderDevice: c.GetSenderDeviceId(), Removed: removed, Epoch: int64(epoch)}, nil
+	return &groupMLS{Commit: c.GetCommit(), Welcome: w, DeviceIDs: ids, SenderDevice: c.GetSenderDeviceId(), Removed: removed, Epoch: pair}, nil
 }
 
 func distinctDeviceIDs(ids []string) bool {
@@ -308,8 +309,10 @@ func validateGroupCiphertext(req *messagingv1.SendGroupMessageRequest) (*encSend
 	if req.GetMlsGeneration() != uint64(groupGen) {
 		return nil, apierr.Validation("mls_generation", "mls_generation must be 1 for a group")
 	}
-	if e := req.GetMlsEpoch(); e < 1 || e > math.MaxInt64 {
+	e := req.GetMlsEpoch()
+	if e < 1 || e > math.MaxInt64 {
 		return nil, apierr.Validation("mls_epoch", "mls_epoch is not valid for this request")
 	}
-	return &encSend{Ciphertext: req.GetCiphertext(), Commitment: req.GetReportCommitment(), Gen: groupGen, Epoch: int64(req.GetMlsEpoch()), ControlMessage: req.GetControlMessage()}, nil
+	epoch := int64(e) //nolint:gosec // G115: checked against math.MaxInt64 just above
+	return &encSend{Ciphertext: req.GetCiphertext(), Commitment: req.GetReportCommitment(), Gen: groupGen, Epoch: epoch, ControlMessage: req.GetControlMessage()}, nil
 }

@@ -227,7 +227,7 @@ func clampPage(n int32, def, max int) int {
 // cache-first call); a member the directory does not list as active reads "Deleted account".
 func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, withMembers bool) (*messagingv1.Group, error) {
 	out := &messagingv1.Group{
-		Id: gid, Name: g.Name, MemberCount: int32(len(g.Members)), CallerIsAdmin: g.isAdmin(uid),
+		Id: gid, Name: g.Name, MemberCount: memberCount(g.Members), CallerIsAdmin: g.isAdmin(uid),
 		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.Unread[uid],
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
 	}
@@ -333,4 +333,9 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ADMIN_REVOKED
 	}
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
+}
+
+// memberCount is len(members) as the wire int32 (a group never passes MaxGroupMembers).
+func memberCount(members []string) int32 {
+	return int32(min(len(members), MaxGroupMembers)) //nolint:gosec // G115: at most MaxGroupMembers
 }

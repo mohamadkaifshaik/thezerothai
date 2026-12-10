@@ -102,7 +102,7 @@ func TestGroups_FlagsGateEveryRPC(t *testing.T) {
 		t.Errorf("feature = %q, want %q", ae.Metadata["feature"], GroupsFlagName)
 	}
 	_, err = r.svc.ListGroups(context.Background(), alice, &messagingv1.ListGroupsRequest{})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 
 	r = newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.Off}, flags.Spec{Name: GroupsFlagName, Mode: flags.On})
 	_, err = r.svc.ListGroups(context.Background(), alice, &messagingv1.ListGroupsRequest{})
@@ -179,11 +179,11 @@ func TestCreateGroup_RefusesPeopleTheCallerCannotMessage(t *testing.T) {
 	r := newGroupRig(t)
 	r.social.snaps[alice] = graph.Snapshot{BlockedBy: map[string]bool{gCarol: true}}
 	_, err := r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "n", MemberIds: []string{bob, gCarol}})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
 
 	r = newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{alice: {}}})
 	_, err = r.svc.CreateGroup(verifiedCtx(), alice, &messagingv1.CreateGroupRequest{IdempotencyKey: groupKey(), Name: "n", MemberIds: []string{bob}})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE)
 	if r.groups.writes != 0 {
 		t.Errorf("writes = %d, want none", r.groups.writes)
 	}
@@ -195,14 +195,14 @@ func TestGroups_NonMemberGetsOneNotFound(t *testing.T) {
 	unknown := "0123456789abcdef0123456789abcdef"
 	for _, gid := range []string{g.GetId(), unknown} {
 		_, err := r.svc.GetGroup(context.Background(), gCarol, &messagingv1.GetGroupRequest{GroupId: gid})
-		wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+		_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 		_, err = r.svc.SendGroupMessage(verifiedCtx(), gCarol, &messagingv1.SendGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, Text: "hi"})
-		wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+		_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 		_, err = r.svc.ListGroupMessages(context.Background(), gCarol, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
-		wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+		_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 	}
 	_, err := r.svc.GetGroup(context.Background(), alice, &messagingv1.GetGroupRequest{GroupId: "nope"})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
 func TestSendGroupMessage_UnreadPushesAndReplay(t *testing.T) {
@@ -247,7 +247,7 @@ func TestAddGroupMembers_AdminsOnlyCapAndHistory(t *testing.T) {
 	r.send(t, alice, g.GetId(), "before carol")
 
 	_, err := r.svc.AddGroupMembers(verifiedCtx(), bob, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: g.GetId(), MemberIds: []string{gCarol}})
-	wantReason(t, err, connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	_ = wantReason(t, err, connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 
 	r.now = r.now.Add(time.Minute)
 	resp, err := r.svc.AddGroupMembers(verifiedCtx(), alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: groupKey(), GroupId: g.GetId(), MemberIds: []string{gCarol, bob}})
@@ -282,14 +282,14 @@ func TestRemoveGroupMember_LeaveRemovePromoteAndDelete(t *testing.T) {
 	gid := g.GetId()
 
 	_, err := r.svc.RemoveGroupMember(verifiedCtx(), bob, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: groupKey(), GroupId: gid, UserId: gCarol})
-	wantReason(t, err, connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	_ = wantReason(t, err, connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 
 	resp, err := r.svc.RemoveGroupMember(verifiedCtx(), alice, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: groupKey(), GroupId: gid, UserId: gCarol})
 	if err != nil || resp.GetGroup().GetMemberCount() != 2 {
 		t.Fatalf("remove = %+v, %v", resp, err)
 	}
 	_, err = r.svc.GetGroup(context.Background(), gCarol, &messagingv1.GetGroupRequest{GroupId: gid})
-	wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 
 	// The only admin leaves: bob, the longest-standing member left, becomes admin.
 	left, err := r.svc.RemoveGroupMember(verifiedCtx(), alice, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: groupKey(), GroupId: gid, UserId: alice})
@@ -337,7 +337,7 @@ func TestGroupMessageControls_EditWindowUnsendAndOwnership(t *testing.T) {
 	m := r.send(t, alice, gid, "helo")
 
 	_, err := r.svc.EditGroupMessage(verifiedCtx(), bob, &messagingv1.EditGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, MessageId: m.GetId(), Text: "x"})
-	wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 
 	r.now = r.now.Add(time.Minute)
 	ed, err := r.svc.EditGroupMessage(verifiedCtx(), alice, &messagingv1.EditGroupMessageRequest{IdempotencyKey: groupKey(), GroupId: gid, MessageId: m.GetId(), Text: "hello"})
@@ -405,7 +405,7 @@ func TestListGroupMessages_SinceReturnsChangesAndHidesBlocked(t *testing.T) {
 	}
 
 	_, err = r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: "junk"})
-	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
 func TestRenameGroup_AnyMember(t *testing.T) {

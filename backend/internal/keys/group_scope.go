@@ -20,7 +20,8 @@ func ValidGroupID(gid string) bool {
 		return false
 	}
 	for _, r := range gid {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+		lower, upper, digit := r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9'
+		if !lower && !upper && !digit && r != '-' && r != '_' {
 			return false
 		}
 	}
