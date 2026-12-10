@@ -57,6 +57,7 @@ class ResponsiveScaffold extends StatefulWidget {
     this.drawer,
     this.accountChipBuilder,
     this.masterPane,
+    this.sideBesideMaster = false,
     this.showBottomBar = true,
     this.hideBottomBarOnScroll = true,
     this.moreHasOwnRows = true,
@@ -100,13 +101,18 @@ class ResponsiveScaffold extends StatefulWidget {
   /// Builds the account chip of the rail (`extended`: with the name block).
   final Widget Function(bool extended)? accountChipBuilder;
 
-  /// A list pane between the rail and the [body] (master-detail: Settings;
-  /// on the tablet layout Plans too).
-  /// Shown at desktop widths, where it takes the place of the [sideColumn],
-  /// and on the tablet layout from 840dp (band B), where it takes the place
-  /// of the context pane. Ignored on phones, in band A and in the legacy
-  /// layout below 1200dp.
+  /// A list pane between the rail and the [body] (master-detail: Settings,
+  /// Messages; on the tablet layout Plans too).
+  /// Shown at desktop widths, where it takes the place of the [sideColumn]
+  /// (unless [sideBesideMaster]), and on the tablet layout from 840dp
+  /// (band B), where it takes the place of the context pane. Ignored on
+  /// phones and in band A.
   final Widget? masterPane;
+
+  /// On the desktop, keep the [sideColumn] beside the [masterPane] when the
+  /// window fits both ([ShellGeometry.desktopFourColumnsMin]): Messages,
+  /// whose thread lends the peer's boxes to the column.
+  final bool sideBesideMaster;
 
   final bool showBottomBar;
   final bool hideBottomBarOnScroll;
@@ -509,7 +515,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   Widget _wide(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final master = widget.masterPane;
-    final side = master == null ? widget.sideColumn : null;
+    final side =
+        master == null ||
+            (widget.sideBesideMaster &&
+                MediaQuery.sizeOf(context).width >=
+                    ShellGeometry.desktopFourColumnsMin)
+        ? widget.sideColumn
+        : null;
     final compose = widget.onCompose;
     final accountChip = widget.accountChipBuilder?.call(true);
     final style = _RailStyle.of(context);
@@ -576,6 +588,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final slots = DesktopColumnSlots(
       master: master != null,
       side: side != null,
+      sideBesideMaster: master != null && side != null,
       railWidth: _railWidth,
     );
     _publish(slots);

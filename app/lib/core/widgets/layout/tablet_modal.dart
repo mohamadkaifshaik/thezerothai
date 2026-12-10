@@ -13,16 +13,21 @@ class DesktopColumnSlots {
   const DesktopColumnSlots({
     this.master = false,
     this.side = true,
+    this.sideBesideMaster = false,
     this.railWidth = AppSize.railExtended,
   });
 
-  /// The 350 dp list pane between the rail and the column (Settings). The
-  /// side column is not shown with it.
+  /// The 350 dp list pane between the rail and the column (Settings,
+  /// Messages).
   final bool master;
 
   /// The 24 + 350 dp side column after the column (when there is no
-  /// [master] pane).
+  /// [master] pane, or [sideBesideMaster]).
   final bool side;
+
+  /// The side column is drawn beside the [master] pane too (Messages on a
+  /// window of [ShellGeometry.desktopFourColumnsMin] or more).
+  final bool sideBesideMaster;
 
   /// The extended rail's laid-out width: [AppSize.railExtended], or more
   /// when its labels need it (large text).
@@ -38,6 +43,7 @@ class DesktopColumnSlots {
     padding,
     master: master,
     side: side,
+    sideBesideMaster: sideBesideMaster,
     railWidth: railWidth,
     textDirection: textDirection,
   );
@@ -47,10 +53,11 @@ class DesktopColumnSlots {
       other is DesktopColumnSlots &&
       other.master == master &&
       other.side == side &&
+      other.sideBesideMaster == sideBesideMaster &&
       other.railWidth == railWidth;
 
   @override
-  int get hashCode => Object.hash(master, side, railWidth);
+  int get hashCode => Object.hash(master, side, sideBesideMaster, railWidth);
 }
 
 /// The live panes of the desktop shell, kept per root navigator: the shell

@@ -115,12 +115,13 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('1440: the group is inside the desktop shell, as a one-to-one '
-      'thread is (no list beside it)', (tester) async {
+  testWidgets('1440: the group is inside the desktop shell beside the list, '
+      'as a one-to-one thread is', (tester) async {
     await open(tester, location: AppRouter.groupPath(trip), width: 1440);
 
     expect(shellAround(GroupThreadScreen), findsOneWidget);
-    expect(findMessagesPane(), findsNothing);
+    expect(findMessagesPane(), findsOneWidget);
+    expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
     expect(tester.takeException(), isNull);
     await done(tester);
   });

@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/thread_side_boxes.dart';
@@ -15,9 +16,11 @@ import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 
 // The desktop Chat mock: the conversation inside the shell with the peer's
-// side column (card, shared plans, the info menu's actions). Phone and tablet
-// keep their pages (the tablet its list beside the thread and the info
-// sheet), and the routes are the same at every width.
+// side column (card, shared plans, the info menu's actions), beside the
+// conversation list on a window that fits all four columns (roadmap P1-4,
+// `ShellGeometry.desktopFourColumnsMin`). A narrower desktop, the tablet and
+// the phone have no peer column (the info button opens the side sheet on the
+// first two), and the routes are the same at every width.
 
 class _MockBeacons extends Mock implements BeaconsRepository {}
 
@@ -25,6 +28,7 @@ const _sizes = <String, Size>{
   'phone': Size(390, 844),
   'tablet': Size(1024, 768),
   'desktop': Size(1440, 900),
+  'wide desktop': Size(1600, 900),
 };
 
 final _flags = {
@@ -89,9 +93,10 @@ void main() {
   final chat = AppRouter.messagePath(inboxId(0));
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
-    final desktop = size.width >= 1200;
+    final desktop = size.width >= ShellGeometry.desktopFourColumnsMin;
     group('$name (${size.width.toInt()} dp)', () {
-      testWidgets('Chat: the peer column beside the thread on desktop only', (
+      testWidgets('Chat: the peer column beside the thread on a wide desktop '
+          'only', (
         tester,
       ) async {
         await _open(tester, size, chat);
@@ -147,7 +152,7 @@ void main() {
   testWidgets('no shared plans: no box', (tester) async {
     await _open(
       tester,
-      _sizes['desktop']!,
+      _sizes['wide desktop']!,
       chat,
       beacons: _beacons(shared: false),
     );
@@ -161,7 +166,7 @@ void main() {
     final beacons = _beacons();
     await _open(
       tester,
-      _sizes['desktop']!,
+      _sizes['wide desktop']!,
       chat,
       flags: {...kMessagesTabletFlags, kFeatureBeacons},
       beacons: beacons,
@@ -185,7 +190,7 @@ void main() {
         pageToken: any(named: 'pageToken'),
       ),
     ).thenThrow(const UnknownApiException('nope'));
-    await _open(tester, _sizes['desktop']!, chat, beacons: beacons);
+    await _open(tester, _sizes['wide desktop']!, chat, beacons: beacons);
     expect(find.byType(ThreadSideBoxes), findsOneWidget);
     expect(find.text('Shared plan'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -194,7 +199,7 @@ void main() {
   testWidgets('View profile is a live button for a peer with a handle', (
     tester,
   ) async {
-    await _open(tester, _sizes['desktop']!, chat);
+    await _open(tester, _sizes['wide desktop']!, chat);
     final button = tester.widget<OutlinedButton>(
       find.ancestor(
         of: _inColumn(find.text('View profile')),
@@ -205,7 +210,7 @@ void main() {
   });
 
   testWidgets('Delete conversation asks first', (tester) async {
-    await _open(tester, _sizes['desktop']!, chat);
+    await _open(tester, _sizes['wide desktop']!, chat);
     await tester.tap(_inColumn(find.text('Delete conversation')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);

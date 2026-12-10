@@ -4,15 +4,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/router/main_shell.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../auth/presentation/widgets/auth_gate.dart';
 import 'bloc/conversations_session.dart';
 
-/// Whether the root thread routes (`/messages/:id`, `/messages/new/draft`)
-/// draw the Messages split page now (tablet plan section 5.3): the tablet
-/// layout in band B (840-1199dp), with the app's
-/// hoisted [ConversationsSession]. From 1200dp (desktop) the thread is inside
-/// the shell too, without a list (the Chat mock has the peer's side column
-/// instead: `ThreadSideBoxes`). Phones and band A keep
+/// Whether the root thread routes (`/messages/:id`, `/messages/new/draft`,
+/// the group pages) draw the Messages split page now (tablet plan section
+/// 5.3, roadmap P1-4): from 840dp (band B and desktop), with the app's
+/// hoisted [ConversationsSession], the thread sits beside the rail and the
+/// conversation list. On a desktop window that fits it
+/// ([ShellGeometry.desktopFourColumnsMin]) the peer's side column
+/// (`ThreadSideBoxes`) stays beside the thread too. Phones and band A keep
 /// today's full-screen thread.
 ///
 /// [listen] subscribes [context] to the flags (a build); off, it reads them
@@ -27,6 +29,16 @@ bool messagesSplitPageAt(BuildContext context, {bool listen = true}) {
     // No session in scope (a widget test without messaging): no split.
     return false;
   }
+}
+
+/// Whether a thread's info button opens the chat info side sheet
+/// (`ThreadInfoSheet`: the peer's card, then the actions) instead of the
+/// menu: on the tablet layout (600-1199dp), and in the desktop split page
+/// when the window is too narrow for the peer's side column beside the list.
+bool threadInfoAsSheetAt(BuildContext context) {
+  if (tabletLayoutAt(context)) return true;
+  return messagesSplitPageAt(context) &&
+      MediaQuery.sizeOf(context).width < ShellGeometry.desktopFourColumnsMin;
 }
 
 /// The page of the root thread routes, the same type at every width so that

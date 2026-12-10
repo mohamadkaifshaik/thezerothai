@@ -66,7 +66,8 @@ void main() {
     for (final MapEntry(key: mode, value: flags)
         in kMessagesFlagModes.entries) {
       for (final width in widths) {
-        final paned = width >= 840 && width < 1200;
+        // From 840 the list is a pane: band B and desktop (roadmap P1-4).
+        final paned = width >= 840;
         testWidgets('$mode at ${width.toInt()}: '
             '${paned ? 'list pane + placeholder' : 'the list page'}', (
           tester,
@@ -349,25 +350,36 @@ void main() {
       });
     }
 
-    testWidgets('desktop (1200): the thread is inside the shell with no '
-        'list beside it (the Chat mock has the peer column instead)', (
-      tester,
-    ) async {
-      await open(
+    for (final width in [1200.0, 1440.0]) {
+      testWidgets('desktop (${width.toInt()}): the thread is inside the shell '
+          'beside the list, its row selected; info opens the side sheet', (
         tester,
-        width: 1200,
-        location: AppRouter.messagePath(inboxId(0)),
-      );
-      expect(
-        find.ancestor(
-          of: find.byType(ThreadScreen),
-          matching: find.byType(MainShell),
-        ),
-        findsOneWidget,
-      );
-      expect(findMessagesPane(), findsNothing);
-      await done(tester);
-    });
+      ) async {
+        await open(
+          tester,
+          width: width,
+          location: AppRouter.messagePath(inboxId(0)),
+        );
+        expect(
+          find.ancestor(
+            of: find.byType(ThreadScreen),
+            matching: find.byType(MainShell),
+          ),
+          findsOneWidget,
+        );
+        expect(findMessagesPane(), findsOneWidget);
+        expect(
+          tester.getSemantics(inMessagesPane(conversationRow(inboxId(0)))),
+          isSemantics(isSelected: true, isButton: true, hasTapAction: true),
+        );
+        // No room for the peer's column: its card is in the info sheet.
+        await tester.tap(find.byTooltip(kConversationInfoLabel));
+        await tester.pumpAndSettle();
+        expect(find.byType(ThreadInfoSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await done(tester);
+      });
+    }
 
     testWidgets('without the session (no AppWidget) 1024 keeps the '
         'full-screen thread', (tester) async {
@@ -437,8 +449,8 @@ void main() {
       await done(tester);
     });
 
-    testWidgets('a thread 1199 -> 1200 -> 1199: the split page goes and comes '
-        'back, the thread kept', (tester) async {
+    testWidgets('a thread 1199 -> 1200 -> 1199: the split page stays, the '
+        'thread kept', (tester) async {
       await open(
         tester,
         width: 1199,
@@ -446,7 +458,8 @@ void main() {
       );
       final cubit = threadCubitOf(tester);
       await rig1200(tester);
-      expect(findMessagesPane(), findsNothing);
+      // The list stays beside the thread on the desktop too.
+      expect(findMessagesPane(), findsOneWidget);
       expect(threadCubitOf(tester), same(cubit));
       tester.view.physicalSize = const Size(1199, 900);
       await tester.pumpAndSettle();
@@ -538,8 +551,9 @@ void main() {
 
   group('the boundaries (section 5.5)', () {
     for (final width in kBoundaryWidths) {
-      final split = width >= 840 && width < 1200;
-      // From 1200 the thread is inside the shell, without a list.
+      // From 840 the thread is inside the shell beside the list (band B and
+      // desktop).
+      final split = width >= 840;
       final inShell = width >= 840;
       testWidgets('${width.toInt()}: a thread is '
           '${split
