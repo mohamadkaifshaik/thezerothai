@@ -1,9 +1,7 @@
 package media
 
 import (
-	"context"
-	"crypto/md5" //nolint:gosec // integrity check against the client-declared MD5 that verify already compared, not a security hash
-	"encoding/base64"
+	"context" //nolint:gosec // integrity check against the client-declared MD5 that verify already compared, not a security hash
 	"errors"
 	"fmt"
 	"time"
@@ -14,7 +12,6 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
 
 // GIF and video screening glue: the per-instance screening slots, the object read, the deadlines, the panic recover and
@@ -113,10 +110,10 @@ func (s *service) acquireSlot(ctx context.Context, slot chan struct{}) (release 
 	}
 }
 
-// gifSheet reads the whole private GIF, pre-scans it, and returns the JPEG contact sheet of its sampled frames. The
-// error is a *gifRefusal (the GIF is rejected, 0 Vision units) or an infrastructure error. The caller took a gifSlot (acquireSlot, before its claim);
-// release frees it as soon as the sheet is encoded or on any error.
-// 1 Class B read. A decoder panic is recovered into a refusal and reported to Error Reporting.
+// gifSheet builds the GIF's contact sheet through the SheetMaker. The error is a *gifRefusal (the GIF is rejected, 0 Vision
+// units), errGifContended, or an infrastructure error. The caller took a gifSlot (acquireSlot, before its claim); release
+// frees it as soon as the sheet is built or on any error. A sampler panic is recovered into a refusal and reported to
+// Error Reporting.
 func (s *service) gifSheet(ctx context.Context, d *Doc, gens verifiedGens, release func()) (sheet []byte, st gifStats, err error) {
 	defer release()
 	defer func() {
@@ -125,44 +122,12 @@ func (s *service) gifSheet(ctx context.Context, d *Doc, gens verifiedGens, relea
 			sheet, err = nil, refuseInvalid("panic")
 		}
 	}()
-
-	rctx, cancel := context.WithTimeout(ctx, gifReadTimeout)
-	data, err := s.Objects.UploadHead(rctx, d.UploadPath, d.Bytes, gens.full) // pinned: the exact generation verify approved
-	cancel()
-	if errors.Is(err, objstore.ErrGenerationChanged) {
-		logger.SetRequestField(ctx, fieldChangedAfterVerify, true)
-		return nil, st, refuseInvalid(fieldChangedAfterVerify)
-	}
-	if err != nil {
-		return nil, st, fmt.Errorf("media: read gif: %w", err)
-	}
-	// The bytes sampled must be the bytes verify approved. The read is pinned to the verified generation (and the signed PUT is
-	// create-only), so this MD5 comparison is defence in depth.
-	if sum := md5.Sum(data); int64(len(data)) != d.Bytes || base64.StdEncoding.EncodeToString(sum[:]) != d.FullMD5 { //nolint:gosec // see import
-		logger.SetRequestField(ctx, fieldChangedAfterVerify, true)
-		return nil, st, refuseInvalid(fieldChangedAfterVerify)
-	}
-	sc, err := scanGIF(data, s.gifLimits())
-	if err != nil {
-		return nil, st, err
-	}
-	st.frames = len(sc.frames)
-
-	dctx, dcancel := context.WithTimeout(ctx, durationOr(s.GifDecodeTimeout, defaultGifDecodeTimeout))
-	defer dcancel()
-	// The decode is contended when another screening held a slot when it started (the GIF's own slot is the one held here)
-	// or acquired one while it ran (starts moves on every acquisition).
-	othersAtStart := s.active.Load() - 1
-	startsAtStart := s.starts.Load()
-	began := time.Now() // wall time for the log only; the deadline is the context's
-	sheet, st.sampled, err = sampleGIF(dctx, data, sc)
-	st.decodeMS = time.Since(began).Milliseconds()
-	var ref *gifRefusal
-	if errors.As(err, &ref) && ref.why == "deadline" && (othersAtStart > 0 || s.starts.Load() != startsAtStart) {
+	res, err := s.sheets.MakeSheet(ctx, s.sheetRequest(SheetKindGIF, d, gens))
+	st = gifStats{frames: res.Frames, sampled: res.Sampled, decodeMS: res.DecodeMS}
+	if errors.Is(err, errGifContended) {
 		st.refused = "deadline_contended"
-		return nil, st, errGifContended
 	}
-	return sheet, st, err
+	return res.Sheet, st, err
 }
 
 // screenGIF is screen for a GIF (D11 step 6): the sheet by bytes and the thumbnail by URI, in parallel; the worse
