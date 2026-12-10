@@ -20,6 +20,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
 
 import '../../common/v1/common.pbjson.dart' as $2;
 import '../../posts/v1/posts.pbjson.dart' as $0;
+import '../../stories/v1/stories.pbjson.dart' as $3;
 
 @$core.Deprecated('Use shareChannelDescriptor instead')
 const ShareChannel$json = {
@@ -586,6 +587,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Mention': $0.Mention$json,
   '.dzeroth.posts.v1.CommunityRef': $0.CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': $0.BeaconPreview$json,
+  '.dzeroth.stories.v1.StorySummary': $3.StorySummary$json,
   '.dzeroth.engagement.v1.ListLikedPostsRequest': ListLikedPostsRequest$json,
   '.dzeroth.engagement.v1.ListLikedPostsResponse': ListLikedPostsResponse$json,
   '.dzeroth.engagement.v1.VotePollRequest': VotePollRequest$json,

@@ -20,6 +20,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
 
 import '../../common/v1/common.pbjson.dart' as $1;
 import '../../posts/v1/posts.pbjson.dart' as $2;
+import '../../stories/v1/stories.pbjson.dart' as $3;
 
 @$core.Deprecated('Use articleDescriptor instead')
 const Article$json = {
@@ -357,6 +358,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Mention': $2.Mention$json,
   '.dzeroth.posts.v1.CommunityRef': $2.CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': $2.BeaconPreview$json,
+  '.dzeroth.stories.v1.StorySummary': $3.StorySummary$json,
   '.dzeroth.articles.v1.ListArticlesRequest': ListArticlesRequest$json,
   '.dzeroth.articles.v1.ListArticlesResponse': ListArticlesResponse$json,
   '.dzeroth.articles.v1.SaveArticleRequest': SaveArticleRequest$json,

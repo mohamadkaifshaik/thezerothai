@@ -8,6 +8,7 @@ syntax = "proto3";
 package dzeroth.posts.v1;
 
 import "dzeroth/beacons/v1/beacons.proto";
+import "dzeroth/stories/v1/stories.proto";
 import "dzeroth/common/v1/common.proto";
 import "dzeroth/common/v1/options.proto";
 import "google/protobuf/timestamp.proto";
@@ -521,6 +522,13 @@ message Post {
   // For depth >= 2 replies under an external reply, the post_id of the top-level external reply; empty for root,
   // author-thread parts, and direct replies to the author thread.
   string top_reply_id = 30;
+  // The Full Story this post belongs to (dzeroth.stories.v1), as its lightweight summary: set only when the post has a
+  // story with at least one PUBLISHED node (published_node_count > 0), so a post nobody added context to, or whose
+  // context is still in review, renders nothing. Read for a whole page in one batch; never carries nodes (open them with
+  // dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row, on an embed, on a withheld row, and everywhere
+  // while FEATURE_FULL_STORY is globally off. Clients show the pill only when GetMe.enabled_features lists
+  // "full_story". Additive.
+  dzeroth.stories.v1.StorySummary story = 31;
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.

@@ -15,35 +15,35 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'articles.pb.dart' as $3;
+import 'articles.pb.dart' as $4;
 import 'articles.pbjson.dart';
 
 export 'articles.pb.dart';
 
 abstract class ArticleServiceBase extends $pb.GeneratedService {
-  $async.Future<$3.GetArticleResponse> getArticle(
-      $pb.ServerContext ctx, $3.GetArticleRequest request);
-  $async.Future<$3.ListArticlesResponse> listArticles(
-      $pb.ServerContext ctx, $3.ListArticlesRequest request);
-  $async.Future<$3.SaveArticleResponse> saveArticle(
-      $pb.ServerContext ctx, $3.SaveArticleRequest request);
-  $async.Future<$3.DeleteArticleResponse> deleteArticle(
-      $pb.ServerContext ctx, $3.DeleteArticleRequest request);
-  $async.Future<$3.PublishArticleResponse> publishArticle(
-      $pb.ServerContext ctx, $3.PublishArticleRequest request);
+  $async.Future<$4.GetArticleResponse> getArticle(
+      $pb.ServerContext ctx, $4.GetArticleRequest request);
+  $async.Future<$4.ListArticlesResponse> listArticles(
+      $pb.ServerContext ctx, $4.ListArticlesRequest request);
+  $async.Future<$4.SaveArticleResponse> saveArticle(
+      $pb.ServerContext ctx, $4.SaveArticleRequest request);
+  $async.Future<$4.DeleteArticleResponse> deleteArticle(
+      $pb.ServerContext ctx, $4.DeleteArticleRequest request);
+  $async.Future<$4.PublishArticleResponse> publishArticle(
+      $pb.ServerContext ctx, $4.PublishArticleRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'GetArticle':
-        return $3.GetArticleRequest();
+        return $4.GetArticleRequest();
       case 'ListArticles':
-        return $3.ListArticlesRequest();
+        return $4.ListArticlesRequest();
       case 'SaveArticle':
-        return $3.SaveArticleRequest();
+        return $4.SaveArticleRequest();
       case 'DeleteArticle':
-        return $3.DeleteArticleRequest();
+        return $4.DeleteArticleRequest();
       case 'PublishArticle':
-        return $3.PublishArticleRequest();
+        return $4.PublishArticleRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -53,15 +53,15 @@ abstract class ArticleServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'GetArticle':
-        return getArticle(ctx, request as $3.GetArticleRequest);
+        return getArticle(ctx, request as $4.GetArticleRequest);
       case 'ListArticles':
-        return listArticles(ctx, request as $3.ListArticlesRequest);
+        return listArticles(ctx, request as $4.ListArticlesRequest);
       case 'SaveArticle':
-        return saveArticle(ctx, request as $3.SaveArticleRequest);
+        return saveArticle(ctx, request as $4.SaveArticleRequest);
       case 'DeleteArticle':
-        return deleteArticle(ctx, request as $3.DeleteArticleRequest);
+        return deleteArticle(ctx, request as $4.DeleteArticleRequest);
       case 'PublishArticle':
-        return publishArticle(ctx, request as $3.PublishArticleRequest);
+        return publishArticle(ctx, request as $4.PublishArticleRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

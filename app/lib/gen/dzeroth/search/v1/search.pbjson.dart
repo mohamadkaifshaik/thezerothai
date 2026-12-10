@@ -23,6 +23,7 @@ import '../../communities/v1/communities.pbjson.dart' as $4;
 import '../../graph/v1/graph.pbjson.dart' as $0;
 import '../../lists/v1/lists.pbjson.dart' as $3;
 import '../../posts/v1/posts.pbjson.dart' as $1;
+import '../../stories/v1/stories.pbjson.dart' as $6;
 
 @$core.Deprecated('Use searchTabDescriptor instead')
 const SearchTab$json = {
@@ -537,6 +538,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Mention': $1.Mention$json,
   '.dzeroth.posts.v1.CommunityRef': $1.CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': $1.BeaconPreview$json,
+  '.dzeroth.stories.v1.StorySummary': $6.StorySummary$json,
   '.dzeroth.search.v1.GetTrendsRequest': GetTrendsRequest$json,
   '.dzeroth.search.v1.GetTrendsResponse': GetTrendsResponse$json,
   '.dzeroth.search.v1.Trend': Trend$json,

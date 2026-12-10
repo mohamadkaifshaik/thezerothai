@@ -15,35 +15,35 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'timeline.pb.dart' as $5;
+import 'timeline.pb.dart' as $6;
 import 'timeline.pbjson.dart';
 
 export 'timeline.pb.dart';
 
 abstract class TimelineServiceBase extends $pb.GeneratedService {
-  $async.Future<$5.GetHomeTimelineResponse> getHomeTimeline(
-      $pb.ServerContext ctx, $5.GetHomeTimelineRequest request);
-  $async.Future<$5.GetUserTimelineResponse> getUserTimeline(
-      $pb.ServerContext ctx, $5.GetUserTimelineRequest request);
-  $async.Future<$5.GetListTimelineResponse> getListTimeline(
-      $pb.ServerContext ctx, $5.GetListTimelineRequest request);
-  $async.Future<$5.GetCommunityTimelineResponse> getCommunityTimeline(
-      $pb.ServerContext ctx, $5.GetCommunityTimelineRequest request);
-  $async.Future<$5.SetHomeTabsResponse> setHomeTabs(
-      $pb.ServerContext ctx, $5.SetHomeTabsRequest request);
+  $async.Future<$6.GetHomeTimelineResponse> getHomeTimeline(
+      $pb.ServerContext ctx, $6.GetHomeTimelineRequest request);
+  $async.Future<$6.GetUserTimelineResponse> getUserTimeline(
+      $pb.ServerContext ctx, $6.GetUserTimelineRequest request);
+  $async.Future<$6.GetListTimelineResponse> getListTimeline(
+      $pb.ServerContext ctx, $6.GetListTimelineRequest request);
+  $async.Future<$6.GetCommunityTimelineResponse> getCommunityTimeline(
+      $pb.ServerContext ctx, $6.GetCommunityTimelineRequest request);
+  $async.Future<$6.SetHomeTabsResponse> setHomeTabs(
+      $pb.ServerContext ctx, $6.SetHomeTabsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'GetHomeTimeline':
-        return $5.GetHomeTimelineRequest();
+        return $6.GetHomeTimelineRequest();
       case 'GetUserTimeline':
-        return $5.GetUserTimelineRequest();
+        return $6.GetUserTimelineRequest();
       case 'GetListTimeline':
-        return $5.GetListTimelineRequest();
+        return $6.GetListTimelineRequest();
       case 'GetCommunityTimeline':
-        return $5.GetCommunityTimelineRequest();
+        return $6.GetCommunityTimelineRequest();
       case 'SetHomeTabs':
-        return $5.SetHomeTabsRequest();
+        return $6.SetHomeTabsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -53,16 +53,16 @@ abstract class TimelineServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'GetHomeTimeline':
-        return getHomeTimeline(ctx, request as $5.GetHomeTimelineRequest);
+        return getHomeTimeline(ctx, request as $6.GetHomeTimelineRequest);
       case 'GetUserTimeline':
-        return getUserTimeline(ctx, request as $5.GetUserTimelineRequest);
+        return getUserTimeline(ctx, request as $6.GetUserTimelineRequest);
       case 'GetListTimeline':
-        return getListTimeline(ctx, request as $5.GetListTimelineRequest);
+        return getListTimeline(ctx, request as $6.GetListTimelineRequest);
       case 'GetCommunityTimeline':
         return getCommunityTimeline(
-            ctx, request as $5.GetCommunityTimelineRequest);
+            ctx, request as $6.GetCommunityTimelineRequest);
       case 'SetHomeTabs':
-        return setHomeTabs(ctx, request as $5.SetHomeTabsRequest);
+        return setHomeTabs(ctx, request as $6.SetHomeTabsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

@@ -18,8 +18,9 @@ import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
 
-import '../../beacons/v1/beacons.pbenum.dart' as $2;
+import '../../beacons/v1/beacons.pbenum.dart' as $3;
 import '../../common/v1/common.pb.dart' as $1;
+import '../../stories/v1/stories.pb.dart' as $2;
 import 'posts.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -574,6 +575,7 @@ class Post extends $pb.GeneratedMessage {
     $core.int? threadIndex,
     $core.int? threadLength,
     $core.String? topReplyId,
+    $2.StorySummary? story,
   }) {
     final result = Post._();
     if (postId != null) result.postId = postId;
@@ -606,6 +608,7 @@ class Post extends $pb.GeneratedMessage {
     if (threadIndex != null) result.threadIndex = threadIndex;
     if (threadLength != null) result.threadLength = threadLength;
     if (topReplyId != null) result.topReplyId = topReplyId;
+    if (story != null) result.story = story;
     return result;
   }
 
@@ -665,6 +668,8 @@ class Post extends $pb.GeneratedMessage {
     ..aI(28, _omitFieldNames ? '' : 'threadIndex')
     ..aI(29, _omitFieldNames ? '' : 'threadLength')
     ..aOS(30, _omitFieldNames ? '' : 'topReplyId')
+    ..aOM<$2.StorySummary>(31, _omitFieldNames ? '' : 'story',
+        subBuilder: $2.StorySummary.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -993,6 +998,23 @@ class Post extends $pb.GeneratedMessage {
   $core.bool hasTopReplyId() => $_has(29);
   @$pb.TagNumber(30)
   void clearTopReplyId() => $_clearField(30);
+
+  /// The Full Story this post belongs to (dzeroth.stories.v1), as its lightweight summary: set only when the post has a
+  /// story with at least one PUBLISHED node (published_node_count > 0), so a post nobody added context to, or whose
+  /// context is still in review, renders nothing. Read for a whole page in one batch; never carries nodes (open them with
+  /// dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row, on an embed, on a withheld row, and everywhere
+  /// while FEATURE_FULL_STORY is globally off. Clients show the pill only when GetMe.enabled_features lists
+  /// "full_story". Additive.
+  @$pb.TagNumber(31)
+  $2.StorySummary get story => $_getN(30);
+  @$pb.TagNumber(31)
+  set story($2.StorySummary value) => $_setField(31, value);
+  @$pb.TagNumber(31)
+  $core.bool hasStory() => $_has(30);
+  @$pb.TagNumber(31)
+  void clearStory() => $_clearField(31);
+  @$pb.TagNumber(31)
+  $2.StorySummary ensureStory() => $_ensure(30);
 }
 
 /// Bounded summary only. The reader fetches the authorized body separately.
@@ -1192,9 +1214,9 @@ class BeaconPreview extends $pb.GeneratedMessage {
     $core.String? beaconId,
     $core.bool? unavailable,
     $core.String? title,
-    $2.BeaconActivity? activity,
+    $3.BeaconActivity? activity,
     $0.Timestamp? startAt,
-    $2.BeaconStatus? status,
+    $3.BeaconStatus? status,
     $core.String? communityId,
   }) {
     final result = BeaconPreview._();
@@ -1225,12 +1247,12 @@ class BeaconPreview extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'beaconId')
     ..aOB(2, _omitFieldNames ? '' : 'unavailable')
     ..aOS(3, _omitFieldNames ? '' : 'title')
-    ..aE<$2.BeaconActivity>(4, _omitFieldNames ? '' : 'activity',
-        enumValues: $2.BeaconActivity.values)
+    ..aE<$3.BeaconActivity>(4, _omitFieldNames ? '' : 'activity',
+        enumValues: $3.BeaconActivity.values)
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'startAt',
         subBuilder: $0.Timestamp.$_createMessage)
-    ..aE<$2.BeaconStatus>(6, _omitFieldNames ? '' : 'status',
-        enumValues: $2.BeaconStatus.values)
+    ..aE<$3.BeaconStatus>(6, _omitFieldNames ? '' : 'status',
+        enumValues: $3.BeaconStatus.values)
     ..aOS(7, _omitFieldNames ? '' : 'communityId')
     ..hasRequiredFields = false;
 
@@ -1286,9 +1308,9 @@ class BeaconPreview extends $pb.GeneratedMessage {
   void clearTitle() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $2.BeaconActivity get activity => $_getN(3);
+  $3.BeaconActivity get activity => $_getN(3);
   @$pb.TagNumber(4)
-  set activity($2.BeaconActivity value) => $_setField(4, value);
+  set activity($3.BeaconActivity value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasActivity() => $_has(3);
   @$pb.TagNumber(4)
@@ -1307,9 +1329,9 @@ class BeaconPreview extends $pb.GeneratedMessage {
 
   /// Live: OPEN, FULL, CANCELLED, or ENDED (derived from the clock).
   @$pb.TagNumber(6)
-  $2.BeaconStatus get status => $_getN(5);
+  $3.BeaconStatus get status => $_getN(5);
   @$pb.TagNumber(6)
-  set status($2.BeaconStatus value) => $_setField(6, value);
+  set status($3.BeaconStatus value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasStatus() => $_has(5);
   @$pb.TagNumber(6)

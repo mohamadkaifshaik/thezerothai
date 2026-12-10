@@ -1,0 +1,79 @@
+//
+//  Generated code. Do not modify.
+//  source: dzeroth/stories/v1/stories.proto
+//
+
+import "package:connectrpc/connect.dart" as connect;
+import "stories.pb.dart" as dzerothstoriesv1stories;
+
+/// Full Story: a shared, sourced three-act timeline (Before -> this post -> After) attached to posts that need context.
+/// Many posts of the same incident (re-uploads, cropped clips) point at one story, so the context is written once.
+/// Invisible by default. A post carries no story until someone adds context to it, and even then
+/// dzeroth.posts.v1.Post.story is set only once the story has at least one PUBLISHED node (published_node_count > 0).
+/// Feeds never read nodes: Post.story is the StorySummary, read for a whole page in one batch. Nodes are read only by
+/// GetStory, when the reader opens the Full Story sheet.
+/// Feature flag: FEATURE_FULL_STORY (wire name "full_story"), off by default in every environment. Every RPC answers
+/// FEATURE_DISABLED (feature=full_story) while it is off for the caller, before any read; Post.story is stripped from every
+/// surface while it is globally off (the kill switch). Clients show the pill, the sheet and the "Add Missing Context"
+/// row only when GetMe.enabled_features lists "full_story".
+/// Community review (the state machine, decided in one Firestore transaction per vote or report):
+/// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
+///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
+/// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75 becomes PUBLISHED,
+///   and the story's published_node_count goes up by one.
+/// - Dismissal: a PENDING node with no_context_needed_count >= 3 becomes REJECTED (trolls on harmless posts). REJECTED is
+///   final and is never returned by GetStory.
+/// - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
+///   story's published_node_count goes down by one, and the story becomes DISPUTED.
+/// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
+///   otherwise.
+abstract final class StoryService {
+  /// Fully-qualified name of the StoryService service.
+  static const name = 'dzeroth.stories.v1.StoryService';
+
+  /// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
+  /// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist. At most 100 nodes of
+  /// each status are returned.
+  static const getStory = connect.Spec(
+    '/$name/GetStory',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.GetStoryRequest.new,
+    dzerothstoriesv1stories.GetStoryResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to story_id when
+  /// set (an existing story of the same incident), else to a new story named title. The link and the node are written in
+  /// one transaction.
+  /// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
+  /// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
+  /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
+  /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
+  /// "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
+  /// original), "already_added" (the caller already has a node in this phase of this story) or "story_full" (100 nodes).
+  /// A replay of the same request with the same idempotency_key answers the node it created.
+  static const addStoryNode = connect.Spec(
+    '/$name/AddStoryNode',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.AddStoryNodeRequest.new,
+    dzerothstoriesv1stories.AddStoryNodeResponse.new,
+  );
+
+  /// Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
+  /// promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
+  /// REJECTED node; NOT_FOUND for an unknown node.
+  static const voteStoryNode = connect.Spec(
+    '/$name/VoteStoryNode',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.VoteStoryNodeRequest.new,
+    dzerothstoriesv1stories.VoteStoryNodeResponse.new,
+  );
+
+  /// Reports a node as wrong or abusive. One report per account per node (a repeat is a no-op). Applies the freeze rule.
+  static const reportStoryNode = connect.Spec(
+    '/$name/ReportStoryNode',
+    connect.StreamType.unary,
+    dzerothstoriesv1stories.ReportStoryNodeRequest.new,
+    dzerothstoriesv1stories.ReportStoryNodeResponse.new,
+  );
+}
