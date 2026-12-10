@@ -86,6 +86,19 @@ type Hub struct {
 	pub      Publisher
 	now      func() time.Time
 	log      *slog.Logger
+	// typing decides whether a typing frame from sender may reach peer in conversationID. Nil drops every typing
+	// frame: the socket's ticket proves who the sender is, not that sender and peer share the conversation.
+	typing TypingAuthorizer
+}
+
+// TypingAuthorizer reports whether sender may show a typing indicator to peer in conversationID: both must be
+// participants of that conversation and neither may block the other. It runs once per typing frame.
+type TypingAuthorizer func(ctx context.Context, sender, peer, conversationID string) bool
+
+// SetTypingAuthorizer installs the check typing frames must pass. Call it before serving; without it typing frames
+// are dropped.
+func (h *Hub) SetTypingAuthorizer(a TypingAuthorizer) {
+	h.typing = a
 }
 
 // NewHub creates a realtime Hub. pub may be nil for single-instance/local mode.
@@ -265,7 +278,8 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 							SentAtUnixMs: h.now().UTC().UnixMilli(),
 						})
 					case EventTyping:
-						if ev.PeerUID != "" && ev.ConversationID != "" {
+						if ev.PeerUID != "" && ev.ConversationID != "" && ev.PeerUID != uid &&
+							h.typing != nil && h.typing(r.Context(), uid, ev.PeerUID, ev.ConversationID) {
 							h.Broadcast(r.Context(), []string{ev.PeerUID}, Event{
 								Type:           EventTyping,
 								ConversationID: ev.ConversationID,
