@@ -449,14 +449,14 @@ void main() {
           const {'bookmarks'},
           const {'posts'},
           // `likes_list` opens the Likes tab by link, but the
-          // History entry itself still needs `bookmarks` and `posts`.
+          // Saved entry itself still needs `bookmarks` and `posts`.
           const {'likes_list'},
           const {'posts', 'likes_list'},
           const {'bookmarks', 'likes_list'},
         ]) {
           await pump(tester, profile: _alice, flags: flags);
           await openDrawer(tester);
-          expect(find.text('History'), findsNothing, reason: '$flags');
+          expect(find.text('Saved'), findsNothing, reason: '$flags');
           expect(find.text('Settings and Privacy'), findsOneWidget);
         }
       });
@@ -467,14 +467,14 @@ void main() {
         await openDrawer(tester);
 
         final y = [
-          for (final l in ['Profile', 'History', 'Settings and Privacy'])
+          for (final l in ['Profile', 'Saved', 'Settings and Privacy'])
             tester.getTopLeft(find.text(l)).dy,
         ];
         expect(y[1], lessThan(y[0]));
         expect(y[0], lessThan(y[2]));
         expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
 
-        await tester.tap(find.text('History'));
+        await tester.tap(find.text('Saved'));
         await tester.pumpAndSettle();
 
         expect(find.byType(AppDrawer), findsNothing);
@@ -551,7 +551,7 @@ void main() {
           'Lists',
           'Communities',
           'Plans',
-          'History',
+          'Saved',
           'Settings and Privacy',
         ];
         final found = <MapEntry<double, String>>[];
@@ -609,7 +609,7 @@ void main() {
             'Articles',
             'Lists',
             'Communities',
-            'History',
+            'Saved',
             'Profile',
             'Settings and Privacy',
           ],
@@ -693,7 +693,7 @@ void main() {
         'Articles': 'posts',
         'Lists': 'lists',
         'Communities': 'communities',
-        'History': 'bookmarks',
+        'Saved': 'bookmarks',
       };
 
       Finder tileFor(String label) => find
@@ -712,7 +712,7 @@ void main() {
         if (n >= 3) 'communities',
         if (n >= 4) 'bookmarks',
       };
-      final visible = ['Articles', 'Lists', 'Communities', 'History'];
+      final visible = ['Articles', 'Lists', 'Communities', 'Saved'];
 
       for (var n = 0; n <= 4; n++) {
         testWidgets('grid with $n tile(s) fits, no hole, no overflow', (
@@ -753,7 +753,7 @@ void main() {
             }
             if (n == 4) {
               final third = tileRect(tester, 'Communities');
-              final fourth = tileRect(tester, 'History');
+              final fourth = tileRect(tester, 'Saved');
               expect(fourth.top, third.top);
               expect(third.width, first.width);
             }
@@ -788,7 +788,7 @@ void main() {
           expect(tileColor(tester, 'Articles'), blue);
           expect(tileColor(tester, 'Lists'), teal);
           expect(tileColor(tester, 'Communities'), teal);
-          expect(tileColor(tester, 'History'), blue);
+          expect(tileColor(tester, 'Saved'), blue);
         }
       });
 
@@ -805,15 +805,15 @@ void main() {
 
       testWidgets('every tile keeps its own gate', (tester) async {
         for (final e in tileFlags.entries) {
-          // History needs posts and bookmarks; the others need one flag.
-          final flags = e.key == 'History' ? {'bookmarks', 'posts'} : {e.value};
+          // Saved needs posts and bookmarks; the others need one flag.
+          final flags = e.key == 'Saved' ? {'bookmarks', 'posts'} : {e.value};
           await pump(tester, profile: _alice, flags: flags);
           await openDrawer(tester);
           expect(find.text(e.key), findsOneWidget, reason: e.key);
           // Lists and Communities alone show only themselves.
           if (e.key == 'Lists' || e.key == 'Communities') {
             expect(find.text('Articles'), findsNothing, reason: e.key);
-            expect(find.text('History'), findsNothing, reason: e.key);
+            expect(find.text('Saved'), findsNothing, reason: e.key);
           }
         }
       });

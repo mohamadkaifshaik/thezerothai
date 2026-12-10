@@ -252,8 +252,13 @@ void main() {
       // The pinned tabs are built labels in the (scrolling) bar.
       expect(find.text('Friends', skipOffstage: false), findsOneWidget);
       expect(find.text('Mutuals', skipOffstage: false), findsOneWidget);
-      // The round 44 dp disc in the top bar, inside a 48 dp hit area.
+      // The round 44 dp disc in the phone's top bar, inside a 48 dp hit
+      // area. Wide layouts have Notifications in the rail instead (P2-1).
       final plus = find.byTooltip('Notifications');
+      if (env.size.width >= 600) {
+        expect(find.byType(HomeNotificationsButton), findsNothing);
+        return;
+      }
       expect(plus, findsOneWidget);
       expect(tester.getSize(plus), const Size.square(44));
       expect(
@@ -843,6 +848,8 @@ void main() {
         scale: env.textScale,
       );
       expect(tester.takeException(), isNull);
+      // The bell is the phone's (wide layouts: the rail's Notifications).
+      if (env.size.width >= 600) return;
       final plus = find.byTooltip('Notifications');
       expect(plus, findsOneWidget);
       expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));

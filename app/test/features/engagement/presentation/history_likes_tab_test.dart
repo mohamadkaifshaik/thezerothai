@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
@@ -39,7 +40,6 @@ import 'package:dzeroth/core/widgets/states/app_error_view.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
@@ -851,11 +851,11 @@ void main() {
         expect(rows(), findsWidgets);
         expect(tab('Bookmarks'), findsOneWidget);
         expect(tab('Likes'), findsOneWidget);
-        expect(find.text('Bookmarks'), findsWidgets);
+        expect(find.text('Saved'), findsWidgets);
         final header = tester
             .getSize(
               find.byType(
-                env.size.width < 600 ? SavedPhoneHeader : AppBackHeader,
+                env.size.width < 600 ? SavedPhoneHeader : AppTopBar,
               ),
             )
             .width;
@@ -1035,7 +1035,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(tabBar(), findsNothing);
         expect(
-          find.text(env.size.width < 600 ? 'Saved' : 'Bookmarks'),
+          find.text('Saved'),
           findsWidgets,
         );
         expect(rows(), findsWidgets);
@@ -1154,6 +1154,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('post 2'), findsOneWidget);
     });
+
+    // Roadmap P2-1 (W5): wide screens reach Saved from the rail, so its
+    // header has no Back, and it offers Clear history as the phone does.
+    for (final width in [600.0, 1024.0, 1440.0]) {
+      testWidgets('${width.toInt()}: Saved header, Clear history, no Back', (
+        tester,
+      ) async {
+        final view = postView(1, text: 'Recently opened');
+        await history.recordOpen(uid: 'me', postId: view.post.postId);
+        when(
+          () => posts.getPost(view.post.postId),
+        ).thenAnswer((_) async => view);
+        bookmarks.pages[''] = () => bookmarksPage([2]);
+        await open(tester, flags: allTabs, size: Size(width, 900));
+
+        expect(
+          find.descendant(
+            of: find.byType(AppTopBar),
+            matching: find.text('Saved'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('Back'), findsNothing);
+        await tester.tap(find.byTooltip('Clear history'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear'));
+        await tester.pumpAndSettle();
+        expect(await history.recentPostIds('me'), isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('flag off: no History tab in the bar', (tester) async {
       await open(tester, flags: _flagOff);

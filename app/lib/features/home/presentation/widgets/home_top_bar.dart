@@ -167,12 +167,12 @@ abstract final class HomeTopBar {
     required bool pinned,
   }) {
     final phone = _phone(context);
-    final showNotifications = isFeatureEnabled(context, kFeatureNotifications);
+    // No bell here: wide layouts have Notifications in the rail, with its
+    // own unread badge (roadmap P2-1, W9). The phone's header keeps it.
     return AppTopBar.sliver(
       title: phone ? phoneTitle : 'Home',
       centerTitle: phone,
       wordmark: phone,
-      actions: showNotifications ? const [HomeNotificationsButton()] : null,
     );
   }
 }

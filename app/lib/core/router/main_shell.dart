@@ -11,6 +11,7 @@ import '../../features/beacons/presentation/widgets/cards/happening_nearby_card.
 import '../../features/beacons/presentation/widgets/cards/upcoming_plans_card.dart';
 import '../../features/beacons/presentation/plans_list_detail.dart';
 import '../../features/engagement/domain/bookmarks_feature_flag.dart';
+import '../../features/engagement/presentation/saved_copy.dart';
 import '../../features/communities/domain/communities_feature_flag.dart';
 import '../../features/lists/domain/lists_feature_flag.dart';
 import '../../features/lists/presentation/widgets/discover_lists_card.dart';
@@ -67,7 +68,7 @@ import 'page_below.dart';
 /// ADR-0034: Home, Explore, Plans, Notifications and Messages (each behind
 /// its flag, except Plans: it is never turned off, and with `beacons` off its
 /// page shows the paused state) are the bottom bar and the first rail items;
-/// Lists, Communities, History, Profile and More follow on the rail and in the
+/// Lists, Communities, Saved, Profile and More follow on the rail and in the
 /// drawer (Profile also from the avatar); Settings and Sign out live in the
 /// avatar drawer (phones) and the account chip menu (wide screens), like X.
 /// Wired as a `ShellRoute` builder in
@@ -86,8 +87,7 @@ class MainShell extends StatelessWidget {
   final String location;
   final Widget child;
 
-  /// Non-null when this shell is the Messages split page (tablet plan section
-  /// 5.3): built by `ThreadRoutePage` inside the root thread route at
+  /// Non-null when this shell is the Messages split page: built by `ThreadRoutePage` inside the root thread route at
   /// 840-1199dp, not by the `ShellRoute`. [location] is then the thread's
   /// (`/messages/<id>`, `/messages/new/draft`), [child] the thread, and the
   /// list pane shows this folder with the open conversation selected.
@@ -101,7 +101,7 @@ class MainShell extends StatelessWidget {
 
   /// The whole location, query included (the `ShellRoute` passes
   /// `state.uri`); defaults to [location]. Settings' list pane reads its
-  /// category (`?c=`) from it (tablet plan section 4.3).
+  /// category (`?c=`) from it.
   final Uri? uri;
 
   /// The destinations, in display order (primaries first, then secondaries).
@@ -118,7 +118,7 @@ class MainShell extends StatelessWidget {
   }) {
     const secondary = AppNavGroup.secondary;
     // Home, Explore, Plans, Notifications, Messages are the primaries
-    // (ADR-0034); Lists, Communities, History, Profile, More follow as
+    // (ADR-0034); Lists, Communities, Saved, Profile, More follow as
     // secondary.
     const home = _Destination(
       _Tab.home,
@@ -237,7 +237,7 @@ class MainShell extends StatelessWidget {
           AppNavDestination(
             icon: Icons.bookmark_border,
             selectedIcon: Icons.bookmark,
-            label: 'History',
+            label: kSavedTitle,
             group: secondary,
           ),
         ),
@@ -617,7 +617,7 @@ class MainShell extends StatelessWidget {
           AppRouter.messagesPath,
         }.contains(_shellTopLocation(context) ?? location),
         moreHasOwnRows: moreHasOwnRows,
-        // A short tablet rail folds Lists, Communities, History and Profile
+        // A short tablet rail folds Lists, Communities, Saved and Profile
         // into More: they head its menu and open as from the rail.
         onMoreFolded: (anchor, folded) => AppMoreMenu.show(
           anchor,

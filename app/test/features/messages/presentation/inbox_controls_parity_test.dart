@@ -1,7 +1,9 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart' show kNewMessageLabel;
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_controls.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ void main() {
     Size size, {
     bool groups = true,
     bool search = false,
+    bool directChats = true,
   }) async {
     final chats = FakeGroupChats()
       ..groups.addAll([
@@ -36,7 +39,7 @@ void main() {
         aGroup(id: team, name: 'Team'),
       ]);
     final rig = MessagingFlowRig(
-      server: tabletServer(),
+      server: directChats ? tabletServer() : FakeMessagingServer(),
       flags: {
         ...kMessagesTabletFlags,
         if (groups) 'groups',
@@ -139,6 +142,40 @@ void main() {
         await tester.enterText(field(), 'Peer');
         await tester.pumpAndSettle();
         expect(searchMessages, findsOneWidget);
+        await done(tester);
+      });
+
+      // Roadmap P2-1 (W7): with groups listed, the inbox is not empty; and
+      // the New message button follows the empty view's alignment.
+      testWidgets('groups but no direct chats: "No direct messages yet"', (
+        tester,
+      ) async {
+        await open(tester, size, directChats: false);
+        expect(groupRow('Trip'), findsOneWidget);
+        expect(find.text('Welcome to your inbox'), findsNothing);
+        final title = find.text('No direct messages yet');
+        expect(title, findsOneWidget);
+        final button = find.widgetWithText(AppPillButton, kNewMessageLabel);
+        expect(button, findsOneWidget);
+        if (name == 'phone') {
+          expect(
+            tester.getCenter(button).dx,
+            moreOrLessEquals(tester.getCenter(title).dx, epsilon: 1),
+          );
+        } else {
+          expect(
+            tester.getTopLeft(button).dx,
+            moreOrLessEquals(tester.getTopLeft(title).dx, epsilon: 1),
+          );
+        }
+        await done(tester);
+      });
+
+      testWidgets('no chats and no groups: "Welcome to your inbox"', (
+        tester,
+      ) async {
+        await open(tester, size, groups: false, directChats: false);
+        expect(find.text('Welcome to your inbox'), findsOneWidget);
         await done(tester);
       });
 
