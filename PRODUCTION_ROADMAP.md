@@ -208,8 +208,13 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     Firebase starts (`app/emulator_session*.dart`), except on FlutterFire's own debug `localhost` reload path. Dev
     builds use no emulator, so the start-up check goes to the real project as it should.
   - [ ] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in.
-- [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
+- [x] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
+  - [x] Audited in the browser (no data, then API unreachable) and in code; notes in
+    `docs/audits/states-and-forms-audit-2026-12-10.md`. Every top screen has a loading, empty and error state, every
+    form checks its fields before sending, and follows, likes and replies are optimistic with rollback. No code change
+    needed. Two polish notes left as they are: Plans says "Try again" where other screens say "Retry", and Messages
+    shows the network error in both the Groups strip and the chat list.
 - [x] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
   - [x] B7: the hot-counter tests wrote their markers on the wall clock, so a run that crossed a 5-minute
@@ -262,4 +267,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-7: "tablet plan section N" citations removed from comments and test names | #1235 |
 | 2026-12-10 | P2-6 (part): B7 hot-counter tests pin their clock, so they no longer fail across a 5-minute window | #1236 |
 | 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | #1237 |
-| 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | this PR |
+| 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | #1238 |
+| 2026-12-10 | P2-5: states and forms audit, no gaps found | this PR |
