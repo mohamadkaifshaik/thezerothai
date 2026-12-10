@@ -293,5 +293,10 @@
       }
     ],
     "userId": "<uid:A>"
+  },
+  "stories": {
+    "nodes": [],
+    "stories": [],
+    "votes": []
   }
 }
