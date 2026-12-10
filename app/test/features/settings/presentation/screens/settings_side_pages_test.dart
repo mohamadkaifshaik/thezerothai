@@ -8,6 +8,7 @@ import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/settings_tablet_rig.dart';
+import '../../../../support/rigs/shells_harness.dart';
 
 // The desktop Settings mock lists Creator Studio, Calls and Advertise beside
 // the categories and opens them in the detail pane. Phone and tablet keep
@@ -28,6 +29,9 @@ const _desktopList = [
 ];
 
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   group('desktop (1440dp): the shells sit in the Settings master-detail', () {
     testWidgets('bare /settings lists them between Scheduled posts and About', (
       tester,

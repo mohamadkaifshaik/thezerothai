@@ -11,9 +11,15 @@ enum ShellKind { creatorStudio, premium, advertise, calls }
 
 /// Which shells exist at all (plan decision F1): a shell outside this set has
 /// no entry point and no route. A code decision, not a ramp decision; changing
-/// it is a one-line PR. Not `final` only so tests can narrow it (reset it in
+/// it is a one-line PR. Not `final` only so tests can change it (reset it in
 /// a `tearDown`); production code never assigns it.
-Set<ShellKind> kVisibleShells = Set.unmodifiable(ShellKind.values);
+///
+/// Calls and Advertise are left out until those features exist (owner
+/// decision Q2, PRODUCTION_ROADMAP.md): their pages only say "not yet".
+Set<ShellKind> kVisibleShells = Set.unmodifiable({
+  ShellKind.creatorStudio,
+  ShellKind.premium,
+});
 
 /// The type of [kShellPushExtra]. Deliberately not JSON-encodable: go_router
 /// stores an `extra` it cannot encode as `null` in the browser history entry,
@@ -59,8 +65,8 @@ class ShellEntry {
   final bool opensAsDialog;
 }
 
-/// Every shell in order: the rail More menu and the phone drawer list all four,
-/// in this order (the drawer after History, before Settings and Privacy). The
+/// Every shell in order: the rail More menu and the phone drawer list the
+/// visible ones ([kVisibleShells]) in this order (the drawer after History, before Settings and Privacy). The
 /// only place a shell's icon and label are named.
 const List<ShellEntry> kShellEntries = [
   ShellEntry(

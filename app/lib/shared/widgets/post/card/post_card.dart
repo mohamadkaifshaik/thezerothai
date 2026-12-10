@@ -259,8 +259,8 @@ class PostCard extends StatelessWidget {
   final void Function(Uri uri)? onOpenLink;
 
   /// Called with the tag body (no `#`) when a hashtag is tapped. Defaults to
-  /// opening `/search?q=%23tag` with the `search` flag on, else a
-  /// "coming soon" snackbar.
+  /// opening `/search?q=%23tag`. Hashtags are tappable only with the `search`
+  /// flag on; without it they are plain text.
   final void Function(String tag)? onHashtagTap;
 
   /// Called with the author's new relationship after Block/Unblock/Mute/

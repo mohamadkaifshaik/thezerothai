@@ -120,7 +120,11 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   wide screens (W2).
 - [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
   widgets into shared responsive widgets where they differ only in layout (W3).
-- [ ] **P1-7** Placeholders (B4), per Q2.
+- [x] **P1-7** Placeholders (B4), per Q2. `kVisibleShells` now ships `{creatorStudio, premium}`: Calls and Advertise
+  have no drawer, rail or settings entry and their paths are unknown routes, while their pages stay in the code for
+  when those features exist (tests turn them on with `useAllShells`). Creator Studio keeps the real numbers and
+  drops the "coming soon" Insights and Programs rows. Hashtags open search where search is on and are plain text
+  where it is off (no "Hashtags are coming soon" snackbar, no dead link).
 - [ ] **P1-8** Side column: drop the duplicate account card and give each page useful context (trends, who to follow,
   plan or profile details), with an honest empty state (W4).
 
@@ -152,3 +156,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P0-1: Plans freeze at 840-1199 px fixed (`pageLocationOf`) | #1224 |
 | 2026-12-10 | P1-1: one shell (legacy shell, `ui_shell`/`ui_tablet` client checks and their tests removed) | #1224 |
 | 2026-12-10 | P1-2: unused assets and dev dependency removed, release `debugPrint` routed through `logging` | #1224 |
+| 2026-12-10 | P1-7: Calls and Advertise hidden, Creator Studio placeholders removed, hashtags open search or stay plain | #1224 |

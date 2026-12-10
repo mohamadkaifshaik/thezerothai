@@ -59,6 +59,9 @@ _Reading _read(WidgetTester tester, Finder page) {
 /// targets"): a header per page title and group title, static rows read once,
 /// and the expected controls for each page.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   for (final width in kMatrixWidths) {
     final size = Size(width, 1400);
     final dp = '${width.toInt()}dp';
@@ -80,22 +83,22 @@ void main() {
           size.width >= AppBreakpoints.mobile
               ? 'Creator Studio Your account'
               : 'Creator Studio',
-          'Insights',
-          'Programs',
         ]),
       );
       expect(r.buttons, ['Back']);
       expect(r.tappable, ['Back']);
-      // Each "coming soon" row is spoken once, with its pill folded in.
-      for (final row in [
-        'Impressions, Coming soon',
-        'Engagements, Coming soon',
-        'Profile visits, Coming soon',
-        'Top posts, Coming soon',
-      ]) {
-        expect(find.bySemanticsLabel(row), findsOneWidget, reason: row);
-      }
-      expect(find.bySemanticsLabel('Coming soon'), findsNothing);
+      // No placeholder rows: nothing announces "coming soon".
+      // (On the desktop the Settings categories beside the page list every
+      // shell this test turns on, so look inside the page.)
+      expect(
+        find.descendant(
+          of: find.byType(CreatorStudioScreen),
+          matching: find.bySemanticsLabel(
+            RegExp('coming soon', caseSensitive: false),
+          ),
+        ),
+        findsNothing,
+      );
     });
 
     shellsTest('Advertise, $dp: header, Back and the off button', (

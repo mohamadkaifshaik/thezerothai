@@ -15,6 +15,9 @@ import '../../../support/rigs/theme_harness.dart';
 /// router. Complements the per-ticket tests (`shell_navigation_test`,
 /// `app_router_shells_test`), which run one width for the redirects.
 void main() {
+  // The build hides Calls and Advertise; these tests cover all four.
+  setUp(useAllShells);
+
   final labels = kShellEntries.map((e) => e.label).toList();
   final routes = {
     ShellKind.creatorStudio: (

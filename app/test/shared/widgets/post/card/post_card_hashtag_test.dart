@@ -101,12 +101,12 @@ void main() {
     expect(find.text('Hashtags are coming soon.'), findsNothing);
   });
 
-  testWidgets('search off: the old snackbar and no navigation', (tester) async {
+  testWidgets('search off: plain text, a tap does nothing', (tester) async {
     final router = await pumpCard(tester, flags: const {'posts'});
 
     await tester.tapOnText(find.textRange.ofSubstring('#Launch'));
     await tester.pump();
-    expect(find.text('Hashtags are coming soon.'), findsOneWidget);
+    expect(find.text('Hashtags are coming soon.'), findsNothing);
     expect(find.textContaining('search page'), findsNothing);
     expect(router.routerDelegate.currentConfiguration.uri.path, '/');
   });
@@ -122,11 +122,12 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('search off: the span keeps its "Hashtag" label', (tester) async {
+  testWidgets('search off: the span is plain text, not a link', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpCard(tester, flags: const {'posts'});
 
-    expect(find.semantics.byLabel(RegExp('Hashtag #Launch')), findsOneWidget);
+    expect(find.semantics.byLabel(RegExp('Hashtag #Launch')), findsNothing);
+    expect(find.semantics.byLabel(RegExp('Search #Launch')), findsNothing);
     handle.dispose();
   });
 

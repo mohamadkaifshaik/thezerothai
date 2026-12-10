@@ -44,12 +44,18 @@ const kShellsUser = AppUser(
 /// Both flags the shell entries need.
 const kShellFlags = {kFeatureShells};
 
-/// Narrows the visible shells for one test and restores all four afterwards.
+/// Sets the visible shells for one test and restores the build's set
+/// afterwards.
 void useVisibleShells(Set<ShellKind> kinds) {
   final before = kVisibleShells;
   kVisibleShells = kinds;
   addTearDown(() => kVisibleShells = before);
 }
+
+/// Makes all four shells visible for one test, Calls and Advertise included:
+/// the build hides those two, but their pages and routes still exist behind
+/// [kVisibleShells]. For `setUp`.
+void useAllShells() => useVisibleShells(ShellKind.values.toSet());
 
 /// The real [AppRouter] over mock blocs (the app's navigation and redirects,
 /// none of its repositories: the shells take none).
