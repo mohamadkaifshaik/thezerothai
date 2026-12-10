@@ -8,13 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
+	"connectrpc.com/connect"
+	keysv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1/keysv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/clientinfo"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
@@ -246,4 +252,60 @@ func (p keysPermission) SharesEncryptedConversation(ctx context.Context, callerU
 		return false, fmt.Errorf("keys: messaging shared conversation: %w", err)
 	}
 	return shared, nil
+}
+
+// keysDeps is what the KeyService reads from the modules build has already wired.
+type keysDeps struct {
+	keysRepo     *keys.FirestoreRepo
+	messagingSvc messaging.Service
+	identitySvc  identity.Service
+	featureFlags *flags.Registry
+	sharedCaps   ratelimit.SharedCounter
+	isNewActor   func(uid string) bool
+	notifRepo    *notifications.FirestoreRepo
+	floors       clientinfo.Floors
+	keyDevices   *lateKeyDevices
+}
+
+// registerKeys builds the keys module, binds messaging's late key-directory seam and mounts the KeyService.
+// Extracted from build (review 2026-12-09); the caps and dependencies are unchanged.
+func registerKeys(routes *routeTable, cfg config.Config, log *slog.Logger, d keysDeps) error {
+	keysRepo, messagingSvc, identitySvc, featureFlags, sharedCaps := d.keysRepo, d.messagingSvc, d.identitySvc, d.featureFlags, d.sharedCaps
+	isNewActor, notifRepo, floors, keyDevices := d.isNewActor, d.notifRepo, d.floors, d.keyDevices
+
+	// messaging.Permission). All six routes are mounted behind FEATURE_E2EE_DM (default off), so the interceptor chain
+	// covers them; the handler runs the flag class per RPC.
+	messagingPermission, ok := messagingSvc.(messaging.Permission)
+	if !ok {
+		return errors.New("messaging service does not implement Permission")
+	}
+	// ClaimKeyPackages is also capped per (caller, target) by the service itself (KEYS_CLAIMS_PER_TARGET_PER_DAY, limit_name
+	// keys_claims_per_target_daily): the interceptor cannot see the target.
+	keysClaimCap := ratelimit.NewDailyCap(cfg.RateLimit.KeysClaimsPerTargetPerDay).WithShared(sharedCaps, keys.LimitClaimsPerTargetDaily)
+	lookupCap := keysLookupCap(cfg.RateLimit.KeysDeviceLookupsPerDay, cfg.RateLimit.KeysNewAccountDeviceLookupsPerDay, isNewActor)
+	// A REMOTE removal with device_sign_out on for the remover writes the session cut through identity (keys.SessionCutter,
+	// the same identity.SessionCuts the cut interceptor reads), then revokes the account's refresh tokens (security audit H1,
+	// identity's revoke seam, reachable only through keys_wiring.go). With the cut done, it drops the account's push
+	// registrations through the notifications repository (keys.PushRegistrations; keys never imports notifications).
+	keysSessions, err := newIdentityKeysSessions(identitySvc, featureFlags, identity.SignInQuarantineMode(cfg.SignInQuarantineMode), log)
+	if err != nil {
+		return err
+	}
+	// The revoke is capped per (uid, cut) at keys.RevokesPerCutPerDay (3) and backed by a per-uid IST-day backstop
+	// (KEYS_SESSION_REVOKES_PER_DAY, default 50, 0 = backstop off; H1 review L6, fix round 2). Over either cap the removal
+	// succeeds, sweeps the device and is never replayed; the cut still guards our API, while pre-cut refresh tokens stay
+	// valid at Firebase until an operator runs the manual revoke follow-up (WARN keys_session_revoke_capped).
+	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, log, keys.WithClientFloor(floors))
+	if err != nil {
+		return err
+	}
+	keyDir, ok := keysMod.svc.(keys.DeviceDirectory)
+	if !ok {
+		return errors.New("keys service does not implement DeviceDirectory")
+	}
+	keyDevices.dir = keyDir
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return keysv1connect.NewKeyServiceHandler(keysMod.server, o...)
+	})
+	return nil
 }

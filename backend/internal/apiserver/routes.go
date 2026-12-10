@@ -8,7 +8,10 @@ import (
 
 	"github.com/dzeroth/dzeroth/backend/internal/billing"
 	"github.com/dzeroth/dzeroth/backend/internal/realtime"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/httpcors"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
 // Secure by default: every route this process serves is registered through a routeTable, and the table offers only
@@ -139,4 +142,35 @@ func apiRoot(protected http.Handler) http.Handler {
 	root.Handle("/", protected)
 	root.Handle("/api/", http.StripPrefix("/api", protected))
 	return root
+}
+
+// outerHandler wraps the route table in the layers every request crosses before any route: the pre-auth per-IP
+// flood limit, the raw body cap, the /api prefix mount and CORS. Extracted from build (review 2026-12-09).
+func outerHandler(cfg config.Config, routes *routeTable) http.Handler {
+	// M1: a coarse, pre-auth per-IP token bucket wraps the whole mux â€” /health,
+	// /internal/* and every module's Connect handler â€” as plain net/http middleware, so an unauthenticated
+	// flood is rejected before it costs any App Check / ID token JWT-verify CPU (that verification happens
+	// only once a request reaches a Connect handler's own interceptor chain inside mux, below this layer).
+	// This is a *different* Limiter instance from the one ratelimit.Interceptor uses above (rlIP): a
+	// request is never counted twice against the same bucket for the two layers.
+	//
+	// Hardening: http.MaxBytesHandler caps the raw request-body bytes read off the socket (before any
+	// decompression) for every route on mux, using the same limits.MaxRequestBytes as
+	// connect.WithReadMaxBytes above.
+	//
+	// Both wrap mux itself, *before* it is mounted twice below â€” so exemptPaths (healthPaths) and every
+	// route see the same normalized path regardless of whether the request arrived at "/health" directly or
+	// "/api/health" via Firebase Hosting's rewrite (http.StripPrefix runs first on that path, then this
+	// same wrapped handler runs against the already-stripped "/health").
+	preAuthIPLimiter := ratelimit.NewLimiter(cfg.RateLimit.PreAuthIPPerMinute, idleBucketTTL)
+	protectedMux := ratelimit.PreAuthIPMiddleware(preAuthIPLimiter, cfg.TrustedProxyHops, healthPaths)(
+		http.MaxBytesHandler(routes.mux, limits.MaxRequestBytes),
+	)
+
+	// B1: Firebase Hosting's `/api/**` rewrite (firebase.json) forwards the path unchanged, so every route
+	// above must also answer under that prefix: apiRoot (routes.go) mounts the same protected mux at "/" and,
+	// through http.StripPrefix, at "/api/", so this stays correct as new modules are added.
+	// M10: CORS is off unless cfg.CORSAllowedOrigins is non-empty (local dev by default, or an explicit
+	// CORS_ALLOWED_ORIGINS elsewhere) â€” see pkg/platform/httpcors's doc comment.
+	return httpcors.Wrap(cfg.CORSAllowedOrigins, apiRoot(protectedMux))
 }
