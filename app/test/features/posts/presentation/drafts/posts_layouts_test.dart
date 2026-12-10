@@ -155,26 +155,44 @@ void main() {
       matching: find.widgetWithText(AppPillButton, 'Post'),
     );
 
-    // The desktop /compose stays full screen (ruling R-1): the header Post.
-    for (final name in ['phone', 'desktop']) {
-      testWidgets('$name: Post sits in the header, above the editor', (
+    // The phone /compose is full screen: the header Post.
+    testWidgets('phone: Post sits in the header, above the editor', (
+      tester,
+    ) async {
+      final size = _sizes['phone']!;
+      final rig = ComposerTabletRig();
+      await rig.pump(
         tester,
-      ) async {
-        final size = _sizes[name]!;
-        final rig = ComposerTabletRig();
-        await rig.pump(
-          tester,
-          width: size.width,
-          height: size.height,
-          location: AppRouter.composePath,
-        );
-        expect(post(), findsOneWidget);
-        expect(
-          tester.getRect(post()).bottom,
-          lessThan(tester.getRect(find.byType(EditableText)).top),
-        );
-      });
-    }
+        width: size.width,
+        height: size.height,
+        location: AppRouter.composePath,
+      );
+      expect(post(), findsOneWidget);
+      expect(
+        tester.getRect(post()).bottom,
+        lessThan(tester.getRect(find.byType(EditableText)).top),
+      );
+    });
+
+    // A typed /compose on the desktop opens as the dialog over Home, so Post
+    // is in the dialog's footer, as on the tablet.
+    testWidgets('desktop: a typed /compose puts Post in the footer', (
+      tester,
+    ) async {
+      final size = _sizes['desktop']!;
+      final rig = ComposerTabletRig();
+      await rig.pump(
+        tester,
+        width: size.width,
+        height: size.height,
+        location: AppRouter.composePath,
+      );
+      expect(post(), findsOneWidget);
+      expect(
+        tester.getRect(post()).top,
+        greaterThan(tester.getRect(find.byType(EditableText)).bottom),
+      );
+    });
 
     testWidgets('tablet: Post sits in the footer, by the ring', (tester) async {
       final rig = ComposerTabletRig();
