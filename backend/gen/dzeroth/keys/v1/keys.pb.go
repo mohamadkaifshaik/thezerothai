@@ -706,7 +706,12 @@ type GetKeyDevicesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1-10; the caller's own id is allowed. A user reference: translated to and from the public id like every other
 	// user id on the wire (options.proto, user_ref).
-	UserIds       []string `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	UserIds []string `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// An encrypted group (messaging.v1 Group, 32 lower-case hex) the caller and every other user in user_ids are members
+	// of: the messaging permission is not asked and every registered device is returned, as for a shared encrypted
+	// conversation. Anyone in user_ids who is not a member of it (or a group the caller is not in, or that is not
+	// encrypted) => the one CANNOT_MESSAGE. Empty: the rules above.
+	GroupId       string `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -746,6 +751,13 @@ func (x *GetKeyDevicesRequest) GetUserIds() []string {
 		return x.UserIds
 	}
 	return nil
+}
+
+func (x *GetKeyDevicesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
 }
 
 type UserKeyDevices struct {
@@ -859,8 +871,11 @@ type ClaimKeyPackagesRequest struct {
 	// the caller, and then must be one of the caller's devices (an inactive one included). For another user it must be
 	// empty or a well-formed device id (else VALIDATION "exclude_device_id") and is ignored.
 	ExcludeDeviceId string `protobuf:"bytes,3,opt,name=exclude_device_id,json=excludeDeviceId,proto3" json:"exclude_device_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// An encrypted group both the caller and user_id are members of (as GetKeyDevicesRequest.group_id): the messaging
+	// permission is not asked. Not a member => the one CANNOT_MESSAGE.
+	GroupId       string `protobuf:"bytes,4,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClaimKeyPackagesRequest) Reset() {
@@ -910,6 +925,13 @@ func (x *ClaimKeyPackagesRequest) GetUserId() string {
 func (x *ClaimKeyPackagesRequest) GetExcludeDeviceId() string {
 	if x != nil {
 		return x.ExcludeDeviceId
+	}
+	return ""
+}
+
+func (x *ClaimKeyPackagesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
 	}
 	return ""
 }
@@ -1094,18 +1116,20 @@ const file_dzeroth_keys_v1_keys_proto_rawDesc = "" +
 	"\x17last_resort_key_package\x18\x04 \x01(\fR\x14lastResortKeyPackage\"o\n" +
 	"\x19UploadKeyPackagesResponse\x12*\n" +
 	"\x11key_package_count\x18\x01 \x01(\x05R\x0fkeyPackageCount\x12&\n" +
-	"\x0fhas_last_resort\x18\x02 \x01(\bR\rhasLastResort\"7\n" +
+	"\x0fhas_last_resort\x18\x02 \x01(\bR\rhasLastResort\"R\n" +
 	"\x14GetKeyDevicesRequest\x12\x1f\n" +
-	"\buser_ids\x18\x01 \x03(\tB\x04\xe8\xe0\x18\x01R\auserIds\"e\n" +
+	"\buser_ids\x18\x01 \x03(\tB\x04\xe8\xe0\x18\x01R\auserIds\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"e\n" +
 	"\x0eUserKeyDevices\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x124\n" +
 	"\adevices\x18\x02 \x03(\v2\x1a.dzeroth.keys.v1.KeyDeviceR\adevices\"N\n" +
 	"\x15GetKeyDevicesResponse\x125\n" +
-	"\x05users\x18\x01 \x03(\v2\x1f.dzeroth.keys.v1.UserKeyDevicesR\x05users\"\x8d\x01\n" +
+	"\x05users\x18\x01 \x03(\v2\x1f.dzeroth.keys.v1.UserKeyDevicesR\x05users\"\xa8\x01\n" +
 	"\x17ClaimKeyPackagesRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
 	"\auser_id\x18\x02 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12*\n" +
-	"\x11exclude_device_id\x18\x03 \x01(\tR\x0fexcludeDeviceId\"\xcc\x01\n" +
+	"\x11exclude_device_id\x18\x03 \x01(\tR\x0fexcludeDeviceId\x12\x19\n" +
+	"\bgroup_id\x18\x04 \x01(\tR\agroupId\"\xcc\x01\n" +
 	"\x11ClaimedKeyPackage\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x120\n" +
 	"\x14signature_public_key\x18\x02 \x01(\fR\x12signaturePublicKey\x12\x1f\n" +

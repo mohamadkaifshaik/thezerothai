@@ -225,9 +225,15 @@ func (r *FirestoreRepo) RewriteCommitsPage(ctx context.Context, uid, convID stri
 // order: every one goes), deleted in one batch. full is true when the page was full and more may follow. A delete of a
 // missing document is a no-op, so a repeat after a crash costs one query.
 func (r *FirestoreRepo) DeleteWelcomesPage(ctx context.Context, uid string) (int, bool, error) {
-	docs, err := r.welcomesCol(uid).Select().Limit(lifecyclePage).Documents(ctx).GetAll()
+	return r.deletePageOf(ctx, r.welcomesCol(uid), uid, "welcomes")
+}
+
+// deletePageOf deletes one page of at most lifecyclePage documents of col in one batch (Select, no order); full when
+// the page was full and more may follow. label names the collection in errors; uid is hashed out of them.
+func (r *FirestoreRepo) deletePageOf(ctx context.Context, col *firestore.CollectionRef, uid, label string) (int, bool, error) {
+	docs, err := col.Select().Limit(lifecyclePage).Documents(ctx).GetAll()
 	if err != nil {
-		return 0, false, redactErr(fmt.Errorf("messaging: list welcomes to delete: %w", err), uid)
+		return 0, false, redactErr(fmt.Errorf("messaging: list %s to delete: %w", label, err), uid)
 	}
 	if len(docs) == 0 {
 		return 0, false, nil
@@ -237,7 +243,7 @@ func (r *FirestoreRepo) DeleteWelcomesPage(ctx context.Context, uid string) (int
 		b.Delete(d.Ref)
 	}
 	if cerr := b.Commit(ctx); cerr != nil {
-		return 0, false, redactErr(fmt.Errorf("messaging: delete welcomes: %w", cerr), uid)
+		return 0, false, redactErr(fmt.Errorf("messaging: delete %s: %w", label, cerr), uid)
 	}
 	return len(docs), len(docs) == lifecyclePage, nil
 }

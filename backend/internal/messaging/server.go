@@ -153,3 +153,83 @@ func (s *Server) EditMessage(ctx context.Context, req *connect.Request[messaging
 func (s *Server) SetMessageTimer(ctx context.Context, req *connect.Request[messagingv1.SetMessageTimerRequest]) (*connect.Response[messagingv1.SetMessageTimerResponse], error) {
 	return call(ctx, s.floor, req, s.svc.SetMessageTimer)
 }
+
+// CreateGroup implements the RPC; the rules are Service.CreateGroup (groups_service.go, groups_read.go).
+func (s *Server) CreateGroup(ctx context.Context, req *connect.Request[messagingv1.CreateGroupRequest]) (*connect.Response[messagingv1.CreateGroupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.CreateGroup)
+}
+
+// GetGroup implements the RPC; the rules are Service.GetGroup (groups_service.go, groups_read.go).
+func (s *Server) GetGroup(ctx context.Context, req *connect.Request[messagingv1.GetGroupRequest]) (*connect.Response[messagingv1.GetGroupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.GetGroup)
+}
+
+// ListGroups implements the RPC; the rules are Service.ListGroups (groups_service.go, groups_read.go).
+func (s *Server) ListGroups(ctx context.Context, req *connect.Request[messagingv1.ListGroupsRequest]) (*connect.Response[messagingv1.ListGroupsResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListGroups)
+}
+
+// RenameGroup implements the RPC; the rules are Service.RenameGroup (groups_service.go, groups_read.go).
+func (s *Server) RenameGroup(ctx context.Context, req *connect.Request[messagingv1.RenameGroupRequest]) (*connect.Response[messagingv1.RenameGroupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.RenameGroup)
+}
+
+// AddGroupMembers implements the RPC; the rules are Service.AddGroupMembers (groups_service.go, groups_read.go).
+func (s *Server) AddGroupMembers(ctx context.Context, req *connect.Request[messagingv1.AddGroupMembersRequest]) (*connect.Response[messagingv1.AddGroupMembersResponse], error) {
+	return call(ctx, s.floor, req, s.svc.AddGroupMembers)
+}
+
+// RemoveGroupMember implements the RPC; the rules are Service.RemoveGroupMember (groups_service.go, groups_read.go).
+func (s *Server) RemoveGroupMember(ctx context.Context, req *connect.Request[messagingv1.RemoveGroupMemberRequest]) (*connect.Response[messagingv1.RemoveGroupMemberResponse], error) {
+	return call(ctx, s.floor, req, s.svc.RemoveGroupMember)
+}
+
+// SetGroupAdmin implements the RPC; the rules are Service.SetGroupAdmin (groups_service.go, groups_read.go).
+func (s *Server) SetGroupAdmin(ctx context.Context, req *connect.Request[messagingv1.SetGroupAdminRequest]) (*connect.Response[messagingv1.SetGroupAdminResponse], error) {
+	return call(ctx, s.floor, req, s.svc.SetGroupAdmin)
+}
+
+// SendGroupMessage implements the RPC; the rules are Service.SendGroupMessage (groups_service.go, groups_read.go).
+func (s *Server) SendGroupMessage(ctx context.Context, req *connect.Request[messagingv1.SendGroupMessageRequest]) (*connect.Response[messagingv1.SendGroupMessageResponse], error) {
+	return call(ctx, s.floor, req, s.svc.SendGroupMessage)
+}
+
+// ListGroupMessages implements the RPC; the rules are Service.ListGroupMessages (groups_service.go, groups_read.go).
+func (s *Server) ListGroupMessages(ctx context.Context, req *connect.Request[messagingv1.ListGroupMessagesRequest]) (*connect.Response[messagingv1.ListGroupMessagesResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListGroupMessages)
+}
+
+// MarkGroupRead implements the RPC; the rules are Service.MarkGroupRead (groups_service.go, groups_read.go).
+func (s *Server) MarkGroupRead(ctx context.Context, req *connect.Request[messagingv1.MarkGroupReadRequest]) (*connect.Response[messagingv1.MarkGroupReadResponse], error) {
+	return call(ctx, s.floor, req, s.svc.MarkGroupRead)
+}
+
+// EditGroupMessage implements the RPC; the rules are Service.EditGroupMessage (groups_service.go, groups_read.go).
+func (s *Server) EditGroupMessage(ctx context.Context, req *connect.Request[messagingv1.EditGroupMessageRequest]) (*connect.Response[messagingv1.EditGroupMessageResponse], error) {
+	return call(ctx, s.floor, req, s.svc.EditGroupMessage)
+}
+
+// UnsendGroupMessage implements the RPC; the rules are Service.UnsendGroupMessage (groups_service.go, groups_read.go).
+func (s *Server) UnsendGroupMessage(ctx context.Context, req *connect.Request[messagingv1.UnsendGroupMessageRequest]) (*connect.Response[messagingv1.UnsendGroupMessageResponse], error) {
+	return call(ctx, s.floor, req, s.svc.UnsendGroupMessage)
+}
+
+// CommitGroup implements the RPC; the rules are Service.CommitGroup (groups_sync.go).
+func (s *Server) CommitGroup(ctx context.Context, req *connect.Request[messagingv1.CommitGroupRequest]) (*connect.Response[messagingv1.CommitGroupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.CommitGroup)
+}
+
+// ListGroupCommits implements the RPC; the rules are Service.ListGroupCommits (groups_sync.go).
+func (s *Server) ListGroupCommits(ctx context.Context, req *connect.Request[messagingv1.ListGroupCommitsRequest]) (*connect.Response[messagingv1.ListGroupCommitsResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListGroupCommits)
+}
+
+// ListGroupWelcomes implements the RPC; the rules are Service.ListGroupWelcomes (groups_sync.go).
+func (s *Server) ListGroupWelcomes(ctx context.Context, req *connect.Request[messagingv1.ListGroupWelcomesRequest]) (*connect.Response[messagingv1.ListGroupWelcomesResponse], error) {
+	return call(ctx, s.floor, req, s.svc.ListGroupWelcomes)
+}
+
+// AckGroupWelcomes implements the RPC; the rules are Service.AckGroupWelcomes (groups_sync.go).
+func (s *Server) AckGroupWelcomes(ctx context.Context, req *connect.Request[messagingv1.AckGroupWelcomesRequest]) (*connect.Response[messagingv1.AckGroupWelcomesResponse], error) {
+	return call(ctx, s.floor, req, s.svc.AckGroupWelcomes)
+}

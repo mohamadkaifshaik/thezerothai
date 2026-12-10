@@ -235,13 +235,14 @@ const GetKeyDevicesRequest$json = {
   '1': 'GetKeyDevicesRequest',
   '2': [
     {'1': 'user_ids', '3': 1, '4': 3, '5': 9, '8': {}, '10': 'userIds'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
   ],
 };
 
 /// Descriptor for `GetKeyDevicesRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getKeyDevicesRequestDescriptor = $convert.base64Decode(
-    'ChRHZXRLZXlEZXZpY2VzUmVxdWVzdBIfCgh1c2VyX2lkcxgBIAMoCUIE6OAYAVIHdXNlcklkcw'
-    '==');
+    'ChRHZXRLZXlEZXZpY2VzUmVxdWVzdBIfCgh1c2VyX2lkcxgBIAMoCUIE6OAYAVIHdXNlcklkcx'
+    'IZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZA==');
 
 @$core.Deprecated('Use userKeyDevicesDescriptor instead')
 const UserKeyDevices$json = {
@@ -291,6 +292,7 @@ const ClaimKeyPackagesRequest$json = {
     {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
     {'1': 'user_id', '3': 2, '4': 1, '5': 9, '8': {}, '10': 'userId'},
     {'1': 'exclude_device_id', '3': 3, '4': 1, '5': 9, '10': 'excludeDeviceId'},
+    {'1': 'group_id', '3': 4, '4': 1, '5': 9, '10': 'groupId'},
   ],
 };
 
@@ -298,7 +300,8 @@ const ClaimKeyPackagesRequest$json = {
 final $typed_data.Uint8List claimKeyPackagesRequestDescriptor = $convert.base64Decode(
     'ChdDbGFpbUtleVBhY2thZ2VzUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW'
     '1wb3RlbmN5S2V5Eh0KB3VzZXJfaWQYAiABKAlCBOjgGAFSBnVzZXJJZBIqChFleGNsdWRlX2Rl'
-    'dmljZV9pZBgDIAEoCVIPZXhjbHVkZURldmljZUlk');
+    'dmljZV9pZBgDIAEoCVIPZXhjbHVkZURldmljZUlkEhkKCGdyb3VwX2lkGAQgASgJUgdncm91cE'
+    'lk');
 
 @$core.Deprecated('Use claimedKeyPackageDescriptor instead')
 const ClaimedKeyPackage$json = {

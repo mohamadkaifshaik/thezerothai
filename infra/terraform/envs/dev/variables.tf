@@ -1098,6 +1098,34 @@ variable "feature_explore_feed_percent" {
   }
 }
 
+variable "feature_groups" {
+  description = "FEATURE_GROUPS rollout mode for plaintext group chats (the MessagingService group RPCs; checked after messaging, never ramps ahead of it): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_groups)
+    error_message = "feature_groups must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_groups_allowlist" {
+  description = "FEATURE_GROUPS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_groups_percent" {
+  description = "FEATURE_GROUPS_PERCENT: 0-100, only meaningful when feature_groups = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_groups_percent >= 0 && var.feature_groups_percent <= 100 && floor(var.feature_groups_percent) == var.feature_groups_percent
+    error_message = "feature_groups_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_public_ids" {
   description = "FEATURE_PUBLIC_IDS rollout mode for opaque public user ids: off | allowlist | percent | on. Default off. For every caller the flag is on for, the API replaces Firebase uids with opaque public ids on the wire, in requests and responses. Any mode other than off also makes the API mint a public id for every account at signup and on its first GetMe, whether or not the flag is on for that account. Before leaving off, read the warnings on feature_public_ids_allowlist (backfill and app build) and feature_public_ids_percent (do not use percent). Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6 entries, no prod raise; the on mode needs a reviewed ceiling change first, and the deploy validators refuse it until then."
   type        = string

@@ -87,6 +87,7 @@ type uidScanWorld struct {
 	FBeacon, ABeacon, BBeaconPending, BBeaconJoin, SpareBeacon              string
 	K, KF, KJoin                                                            string
 	ConvA, ConvB                                                            string
+	Group, GroupMsgF                                                        string
 	Article, ArticleNew, ArticleSpare                                       string
 	SchedCancel, SchedPublish, SchedUpdate                                  string
 	ExportID, AreaID, Tag                                                   string
@@ -593,6 +594,69 @@ func uidScanCaseTable() map[string]uidScanCase {
 			}},
 		messagingv1connect.MessagingServiceSetMessageTimerProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.SetMessageTimerRequest{IdempotencyKey: uidScanKey("dmtimer"), ConversationId: w.ConvA, TtlSeconds: 0}
+		}},
+		messagingv1connect.MessagingServiceGetGroupProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.GetGroupRequest{GroupId: w.Group}
+		}},
+		messagingv1connect.MessagingServiceListGroupsProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.ListGroupsRequest{PageSize: 20}
+		}},
+		messagingv1connect.MessagingServiceListGroupMessagesProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.ListGroupMessagesRequest{GroupId: w.Group, PageSize: 20}
+		}},
+		messagingv1connect.MessagingServiceCreateGroupProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.CreateGroupRequest{IdempotencyKey: uidScanKey("grp"), Name: "Scan group two", MemberIds: []string{v.id(w.A)}}
+		}},
+		messagingv1connect.MessagingServiceRenameGroupProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.RenameGroupRequest{IdempotencyKey: uidScanKey("grpname"), GroupId: w.Group, Name: "Scan group renamed"}
+		}},
+		messagingv1connect.MessagingServiceAddGroupMembersProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true,
+			Why: "A is already a member: a success that writes nothing and answers the group",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.AddGroupMembersRequest{IdempotencyKey: uidScanKey("grpadd"), GroupId: w.Group, MemberIds: []string{v.id(w.A)}}
+			}},
+		messagingv1connect.MessagingServiceRemoveGroupMemberProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true,
+			Why: "S2 is not a member: a success that writes nothing and answers the group",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: uidScanKey("grprm"), GroupId: w.Group, UserId: v.id(w.S2)}
+			}},
+		messagingv1connect.MessagingServiceSetGroupAdminProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.SetGroupAdminRequest{IdempotencyKey: uidScanKey("grpadmin"), GroupId: w.Group, UserId: v.id(w.A), Admin: true}
+		}},
+		messagingv1connect.MessagingServiceSendGroupMessageProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.SendGroupMessageRequest{IdempotencyKey: uidScanKey("grpmsg"), GroupId: w.Group, Text: "scan group hello"}
+		}},
+		messagingv1connect.MessagingServiceEditGroupMessageProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "F's seeded message is edited while it is younger than the 15-minute edit window; a slow run answers LIMIT_REACHED edit_window",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.EditGroupMessageRequest{IdempotencyKey: uidScanKey("grpedit"), GroupId: w.Group, MessageId: w.GroupMsgF, Text: "F edited"}
+			}},
+		messagingv1connect.MessagingServiceUnsendGroupMessageProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.UnsendGroupMessageRequest{IdempotencyKey: uidScanKey("grpunsend"), GroupId: w.Group, MessageId: w.GroupMsgF}
+		}},
+		messagingv1connect.MessagingServiceCommitGroupProcedure: {Phase: uidScanWrite, Want: "error",
+			Why: "the seeded group is plaintext, so an MLS commit is refused; the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.CommitGroupRequest{IdempotencyKey: uidScanKey("grpcommit"), GroupId: w.Group, MlsGeneration: 1, MlsEpoch: 1,
+					Change: &messagingv1.GroupMlsChange{Commit: []byte("scan"), SenderDeviceId: uidScanKeyDevice}}
+			}},
+		messagingv1connect.MessagingServiceListGroupCommitsProcedure: {Phase: uidScanRead, Want: "any",
+			Why: "the seeded group is plaintext: an empty page or a refusal, both scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.ListGroupCommitsRequest{GroupId: w.Group}
+			}},
+		messagingv1connect.MessagingServiceListGroupWelcomesProcedure: {Phase: uidScanRead, Want: "error",
+			Why: "as ListWelcomes: the key device is registered in the write phase, so here it is VALIDATION device_id",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.ListGroupWelcomesRequest{DeviceId: uidScanKeyDevice}
+			}},
+		messagingv1connect.MessagingServiceAckGroupWelcomesProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "nothing to acknowledge for the scanner's device; a success (or a device refusal before registration) is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.AckGroupWelcomesRequest{IdempotencyKey: uidScanKey("grpack"), DeviceId: uidScanKeyDevice, Ids: []string{"0123456789abcdef0123456789abcdef"}}
+			}},
+		messagingv1connect.MessagingServiceMarkGroupReadProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.MarkGroupReadRequest{GroupId: w.Group}
 		}},
 
 		// ---- moderation ----

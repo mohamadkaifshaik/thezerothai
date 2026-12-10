@@ -748,9 +748,11 @@ class UploadKeyPackagesResponse extends $pb.GeneratedMessage {
 class GetKeyDevicesRequest extends $pb.GeneratedMessage {
   factory GetKeyDevicesRequest({
     $core.Iterable<$core.String>? userIds,
+    $core.String? groupId,
   }) {
     final result = GetKeyDevicesRequest._();
     if (userIds != null) result.userIds.addAll(userIds);
+    if (groupId != null) result.groupId = groupId;
     return result;
   }
 
@@ -769,6 +771,7 @@ class GetKeyDevicesRequest extends $pb.GeneratedMessage {
           const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.keys.v1'),
       createEmptyInstance: GetKeyDevicesRequest.$_createMessage)
     ..pPS(1, _omitFieldNames ? '' : 'userIds')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -798,6 +801,19 @@ class GetKeyDevicesRequest extends $pb.GeneratedMessage {
   /// user id on the wire (options.proto, user_ref).
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get userIds => $_getList(0);
+
+  /// An encrypted group (messaging.v1 Group, 32 lower-case hex) the caller and every other user in user_ids are members
+  /// of: the messaging permission is not asked and every registered device is returned, as for a shared encrypted
+  /// conversation. Anyone in user_ids who is not a member of it (or a group the caller is not in, or that is not
+  /// encrypted) => the one CANNOT_MESSAGE. Empty: the rules above.
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
 }
 
 class UserKeyDevices extends $pb.GeneratedMessage {
@@ -931,11 +947,13 @@ class ClaimKeyPackagesRequest extends $pb.GeneratedMessage {
     $core.String? idempotencyKey,
     $core.String? userId,
     $core.String? excludeDeviceId,
+    $core.String? groupId,
   }) {
     final result = ClaimKeyPackagesRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (userId != null) result.userId = userId;
     if (excludeDeviceId != null) result.excludeDeviceId = excludeDeviceId;
+    if (groupId != null) result.groupId = groupId;
     return result;
   }
 
@@ -956,6 +974,7 @@ class ClaimKeyPackagesRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
     ..aOS(2, _omitFieldNames ? '' : 'userId')
     ..aOS(3, _omitFieldNames ? '' : 'excludeDeviceId')
+    ..aOS(4, _omitFieldNames ? '' : 'groupId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1012,6 +1031,17 @@ class ClaimKeyPackagesRequest extends $pb.GeneratedMessage {
   $core.bool hasExcludeDeviceId() => $_has(2);
   @$pb.TagNumber(3)
   void clearExcludeDeviceId() => $_clearField(3);
+
+  /// An encrypted group both the caller and user_id are members of (as GetKeyDevicesRequest.group_id): the messaging
+  /// permission is not asked. Not a member => the one CANNOT_MESSAGE.
+  @$pb.TagNumber(4)
+  $core.String get groupId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set groupId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGroupId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGroupId() => $_clearField(4);
 }
 
 class ClaimedKeyPackage extends $pb.GeneratedMessage {

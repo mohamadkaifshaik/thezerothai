@@ -5064,6 +5064,3511 @@ class AckWelcomesResponse extends $pb.GeneratedMessage {
   static AckWelcomesResponse? _defaultInstance;
 }
 
+/// A commit with the welcome for the devices it adds.
+class GroupMlsChange extends $pb.GeneratedMessage {
+  factory GroupMlsChange({
+    $core.List<$core.int>? commit,
+    $core.List<$core.int>? welcome,
+    $core.Iterable<$core.String>? welcomeDeviceIds,
+    $core.String? senderDeviceId,
+  }) {
+    final result = GroupMlsChange._();
+    if (commit != null) result.commit = commit;
+    if (welcome != null) result.welcome = welcome;
+    if (welcomeDeviceIds != null)
+      result.welcomeDeviceIds.addAll(welcomeDeviceIds);
+    if (senderDeviceId != null) result.senderDeviceId = senderDeviceId;
+    return result;
+  }
+
+  GroupMlsChange._();
+
+  factory GroupMlsChange.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMlsChange()..mergeFromBuffer(data, registry);
+  factory GroupMlsChange.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMlsChange()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupMlsChange',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GroupMlsChange.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'commit', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'welcome', $pb.PbFieldType.OY)
+    ..pPS(3, _omitFieldNames ? '' : 'welcomeDeviceIds')
+    ..aOS(4, _omitFieldNames ? '' : 'senderDeviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMlsChange clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMlsChange copyWith(void Function(GroupMlsChange) updates) =>
+      super.copyWith((message) => updates(message as GroupMlsChange))
+          as GroupMlsChange;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupMlsChange() / GroupMlsChange.new instead')
+  static GroupMlsChange create() => GroupMlsChange._();
+  static $pb.GeneratedMessage $_createMessage() => GroupMlsChange._();
+  @$core.override
+  GroupMlsChange createEmptyInstance() => GroupMlsChange._();
+  @$core.pragma('dart2js:noInline')
+  static GroupMlsChange getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupMlsChange>(
+          GroupMlsChange.$_createMessage);
+  static GroupMlsChange? _defaultInstance;
+
+  /// 1-98304 bytes.
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get commit => $_getN(0);
+  @$pb.TagNumber(1)
+  set commit($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommit() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommit() => $_clearField(1);
+
+  /// Up to 131072 bytes; empty when the commit adds no device.
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get welcome => $_getN(1);
+  @$pb.TagNumber(2)
+  set welcome($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWelcome() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWelcome() => $_clearField(2);
+
+  /// 1-50 distinct device ids exactly when welcome is set: active devices of members (after the change).
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get welcomeDeviceIds => $_getList(2);
+
+  /// The caller's encryption device that built the commit (a registered device of the caller, else VALIDATION
+  /// "sender_device_id"). The server records which devices each member has in the group, so the devices of someone who
+  /// leaves are known.
+  @$pb.TagNumber(4)
+  $core.String get senderDeviceId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set senderDeviceId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSenderDeviceId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSenderDeviceId() => $_clearField(4);
+}
+
+class GroupMember extends $pb.GeneratedMessage {
+  factory GroupMember({
+    $0.AuthorSnapshot? user,
+    $core.bool? admin,
+    $1.Timestamp? joinedAt,
+  }) {
+    final result = GroupMember._();
+    if (user != null) result.user = user;
+    if (admin != null) result.admin = admin;
+    if (joinedAt != null) result.joinedAt = joinedAt;
+    return result;
+  }
+
+  GroupMember._();
+
+  factory GroupMember.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMember()..mergeFromBuffer(data, registry);
+  factory GroupMember.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMember()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupMember',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GroupMember.$_createMessage)
+    ..aOM<$0.AuthorSnapshot>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'admin')
+    ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'joinedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMember clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMember copyWith(void Function(GroupMember) updates) =>
+      super.copyWith((message) => updates(message as GroupMember))
+          as GroupMember;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupMember() / GroupMember.new instead')
+  static GroupMember create() => GroupMember._();
+  static $pb.GeneratedMessage $_createMessage() => GroupMember._();
+  @$core.override
+  GroupMember createEmptyInstance() => GroupMember._();
+  @$core.pragma('dart2js:noInline')
+  static GroupMember getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupMember>(
+          GroupMember.$_createMessage);
+  static GroupMember? _defaultInstance;
+
+  /// Live profile (60 s). A member who deleted the account reads "Deleted account" with no user id.
+  @$pb.TagNumber(1)
+  $0.AuthorSnapshot get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user($0.AuthorSnapshot value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.AuthorSnapshot ensureUser() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get admin => $_getBF(1);
+  @$pb.TagNumber(2)
+  set admin($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAdmin() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAdmin() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $1.Timestamp get joinedAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set joinedAt($1.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasJoinedAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearJoinedAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $1.Timestamp ensureJoinedAt() => $_ensure(2);
+}
+
+class Group extends $pb.GeneratedMessage {
+  factory Group({
+    $core.String? id,
+    $core.String? name,
+    $core.Iterable<GroupMember>? members,
+    $core.int? memberCount,
+    $core.bool? callerIsAdmin,
+    $core.String? lastSnippet,
+    $core.String? lastSenderId,
+    $1.Timestamp? lastMessageAt,
+    $fixnum.Int64? unreadCount,
+    $1.Timestamp? createdAt,
+    $1.Timestamp? updatedAt,
+    GroupEventKind? lastEvent,
+    GroupEncryption? encryption,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    $core.Iterable<$core.String>? pendingRemovalDeviceIds,
+  }) {
+    final result = Group._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (members != null) result.members.addAll(members);
+    if (memberCount != null) result.memberCount = memberCount;
+    if (callerIsAdmin != null) result.callerIsAdmin = callerIsAdmin;
+    if (lastSnippet != null) result.lastSnippet = lastSnippet;
+    if (lastSenderId != null) result.lastSenderId = lastSenderId;
+    if (lastMessageAt != null) result.lastMessageAt = lastMessageAt;
+    if (unreadCount != null) result.unreadCount = unreadCount;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (lastEvent != null) result.lastEvent = lastEvent;
+    if (encryption != null) result.encryption = encryption;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (pendingRemovalDeviceIds != null)
+      result.pendingRemovalDeviceIds.addAll(pendingRemovalDeviceIds);
+    return result;
+  }
+
+  Group._();
+
+  factory Group.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Group()..mergeFromBuffer(data, registry);
+  factory Group.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Group()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Group',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: Group.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..pPM<GroupMember>(3, _omitFieldNames ? '' : 'members',
+        subBuilder: GroupMember.$_createMessage)
+    ..aI(4, _omitFieldNames ? '' : 'memberCount')
+    ..aOB(5, _omitFieldNames ? '' : 'callerIsAdmin')
+    ..aOS(6, _omitFieldNames ? '' : 'lastSnippet')
+    ..aOS(7, _omitFieldNames ? '' : 'lastSenderId')
+    ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'lastMessageAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aInt64(9, _omitFieldNames ? '' : 'unreadCount')
+    ..aOM<$1.Timestamp>(10, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(11, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aE<GroupEventKind>(12, _omitFieldNames ? '' : 'lastEvent',
+        enumValues: GroupEventKind.values)
+    ..aE<GroupEncryption>(13, _omitFieldNames ? '' : 'encryption',
+        enumValues: GroupEncryption.values)
+    ..a<$fixnum.Int64>(
+        14, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        15, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPS(16, _omitFieldNames ? '' : 'pendingRemovalDeviceIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Group clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Group copyWith(void Function(Group) updates) =>
+      super.copyWith((message) => updates(message as Group)) as Group;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Group() / Group.new instead')
+  static Group create() => Group._();
+  static $pb.GeneratedMessage $_createMessage() => Group._();
+  @$core.override
+  Group createEmptyInstance() => Group._();
+  @$core.pragma('dart2js:noInline')
+  static Group getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Group>(Group.$_createMessage);
+  static Group? _defaultInstance;
+
+  /// 32 lower-case hex, opaque.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  /// Every member, admins first then by join time. Filled by GetGroup and every group write; ListGroups rows carry
+  /// member_count only.
+  @$pb.TagNumber(3)
+  $pb.PbList<GroupMember> get members => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $core.int get memberCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set memberCount($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMemberCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMemberCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get callerIsAdmin => $_getBF(4);
+  @$pb.TagNumber(5)
+  set callerIsAdmin($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCallerIsAdmin() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCallerIsAdmin() => $_clearField(5);
+
+  /// The newest message's preview: snippet ("" for a system line or an unsent message), sender and time.
+  @$pb.TagNumber(6)
+  $core.String get lastSnippet => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set lastSnippet($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLastSnippet() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLastSnippet() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get lastSenderId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set lastSenderId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLastSenderId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLastSenderId() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $1.Timestamp get lastMessageAt => $_getN(7);
+  @$pb.TagNumber(8)
+  set lastMessageAt($1.Timestamp value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasLastMessageAt() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLastMessageAt() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $1.Timestamp ensureLastMessageAt() => $_ensure(7);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get unreadCount => $_getI64(8);
+  @$pb.TagNumber(9)
+  set unreadCount($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasUnreadCount() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearUnreadCount() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $1.Timestamp get createdAt => $_getN(9);
+  @$pb.TagNumber(10)
+  set createdAt($1.Timestamp value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCreatedAt() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCreatedAt() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $1.Timestamp ensureCreatedAt() => $_ensure(9);
+
+  /// Last change of the group itself or its last message; ListGroups sort key.
+  @$pb.TagNumber(11)
+  $1.Timestamp get updatedAt => $_getN(10);
+  @$pb.TagNumber(11)
+  set updatedAt($1.Timestamp value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasUpdatedAt() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearUpdatedAt() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $1.Timestamp ensureUpdatedAt() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  GroupEventKind get lastEvent => $_getN(11);
+  @$pb.TagNumber(12)
+  set lastEvent(GroupEventKind value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasLastEvent() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearLastEvent() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  GroupEncryption get encryption => $_getN(12);
+  @$pb.TagNumber(13)
+  set encryption(GroupEncryption value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasEncryption() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearEncryption() => $_clearField(13);
+
+  /// MLS only: the current pair.
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get mlsGeneration => $_getI64(13);
+  @$pb.TagNumber(14)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasMlsGeneration() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearMlsGeneration() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $fixnum.Int64 get mlsEpoch => $_getI64(14);
+  @$pb.TagNumber(15)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasMlsEpoch() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearMlsEpoch() => $_clearField(15);
+
+  /// MLS only: devices of people who left that a commit must remove before anyone can send.
+  @$pb.TagNumber(16)
+  $pb.PbList<$core.String> get pendingRemovalDeviceIds => $_getList(15);
+}
+
+class GroupMessage extends $pb.GeneratedMessage {
+  factory GroupMessage({
+    $core.String? id,
+    $core.String? groupId,
+    $core.String? senderId,
+    $core.bool? fromSelf,
+    $core.String? text,
+    $1.Timestamp? createdAt,
+    $1.Timestamp? editedAt,
+    $core.bool? unsent,
+    GroupEventKind? event,
+    $core.Iterable<$core.String>? targetUserIds,
+    $core.String? eventText,
+    $1.Timestamp? updatedAt,
+    $core.List<$core.int>? ciphertext,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    $core.List<$core.int>? reportCommitment,
+    $core.bool? encrypted,
+    $core.bool? controlMessage,
+    $core.bool? ciphertextRemoved,
+  }) {
+    final result = GroupMessage._();
+    if (id != null) result.id = id;
+    if (groupId != null) result.groupId = groupId;
+    if (senderId != null) result.senderId = senderId;
+    if (fromSelf != null) result.fromSelf = fromSelf;
+    if (text != null) result.text = text;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (editedAt != null) result.editedAt = editedAt;
+    if (unsent != null) result.unsent = unsent;
+    if (event != null) result.event = event;
+    if (targetUserIds != null) result.targetUserIds.addAll(targetUserIds);
+    if (eventText != null) result.eventText = eventText;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (ciphertext != null) result.ciphertext = ciphertext;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (reportCommitment != null) result.reportCommitment = reportCommitment;
+    if (encrypted != null) result.encrypted = encrypted;
+    if (controlMessage != null) result.controlMessage = controlMessage;
+    if (ciphertextRemoved != null) result.ciphertextRemoved = ciphertextRemoved;
+    return result;
+  }
+
+  GroupMessage._();
+
+  factory GroupMessage.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMessage()..mergeFromBuffer(data, registry);
+  factory GroupMessage.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupMessage()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupMessage',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GroupMessage.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'senderId')
+    ..aOB(4, _omitFieldNames ? '' : 'fromSelf')
+    ..aOS(5, _omitFieldNames ? '' : 'text')
+    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'editedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOB(8, _omitFieldNames ? '' : 'unsent')
+    ..aE<GroupEventKind>(9, _omitFieldNames ? '' : 'event',
+        enumValues: GroupEventKind.values)
+    ..pPS(10, _omitFieldNames ? '' : 'targetUserIds')
+    ..aOS(11, _omitFieldNames ? '' : 'eventText')
+    ..aOM<$1.Timestamp>(12, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        13, _omitFieldNames ? '' : 'ciphertext', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(
+        14, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        15, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        16, _omitFieldNames ? '' : 'reportCommitment', $pb.PbFieldType.OY)
+    ..aOB(17, _omitFieldNames ? '' : 'encrypted')
+    ..aOB(18, _omitFieldNames ? '' : 'controlMessage')
+    ..aOB(19, _omitFieldNames ? '' : 'ciphertextRemoved')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMessage clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupMessage copyWith(void Function(GroupMessage) updates) =>
+      super.copyWith((message) => updates(message as GroupMessage))
+          as GroupMessage;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupMessage() / GroupMessage.new instead')
+  static GroupMessage create() => GroupMessage._();
+  static $pb.GeneratedMessage $_createMessage() => GroupMessage._();
+  @$core.override
+  GroupMessage createEmptyInstance() => GroupMessage._();
+  @$core.pragma('dart2js:noInline')
+  static GroupMessage getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupMessage>(
+          GroupMessage.$_createMessage);
+  static GroupMessage? _defaultInstance;
+
+  /// 32 lower-case hex.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// The sender ("" for a sender who deleted the account).
+  @$pb.TagNumber(3)
+  $core.String get senderId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set senderId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSenderId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSenderId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get fromSelf => $_getBF(3);
+  @$pb.TagNumber(4)
+  set fromSelf($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFromSelf() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFromSelf() => $_clearField(4);
+
+  /// NFC, the post grammar. Empty for a system line and an unsent message.
+  @$pb.TagNumber(5)
+  $core.String get text => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set text($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearText() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $1.Timestamp get createdAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set createdAt($1.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCreatedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCreatedAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+
+  /// Set once the sender edited it.
+  @$pb.TagNumber(7)
+  $1.Timestamp get editedAt => $_getN(6);
+  @$pb.TagNumber(7)
+  set editedAt($1.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEditedAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEditedAt() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $1.Timestamp ensureEditedAt() => $_ensure(6);
+
+  /// True once the sender unsent it.
+  @$pb.TagNumber(8)
+  $core.bool get unsent => $_getBF(7);
+  @$pb.TagNumber(8)
+  set unsent($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasUnsent() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearUnsent() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  GroupEventKind get event => $_getN(8);
+  @$pb.TagNumber(9)
+  set event(GroupEventKind value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEvent() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEvent() => $_clearField(9);
+
+  /// The people a system line is about (added, removed, made admin); empty for TEXT, CREATED and RENAMED.
+  @$pb.TagNumber(10)
+  $pb.PbList<$core.String> get targetUserIds => $_getList(9);
+
+  /// RENAMED: the new name.
+  @$pb.TagNumber(11)
+  $core.String get eventText => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set eventText($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasEventText() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearEventText() => $_clearField(11);
+
+  /// Last change (send, edit, unsend): the since order.
+  @$pb.TagNumber(12)
+  $1.Timestamp get updatedAt => $_getN(11);
+  @$pb.TagNumber(12)
+  set updatedAt($1.Timestamp value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasUpdatedAt() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearUpdatedAt() => $_clearField(12);
+  @$pb.TagNumber(12)
+  $1.Timestamp ensureUpdatedAt() => $_ensure(11);
+
+  /// Encrypted groups: the MLS application message (empty once unsent or expired), the pair it was built in and the
+  /// sender's report commitment.
+  @$pb.TagNumber(13)
+  $core.List<$core.int> get ciphertext => $_getN(12);
+  @$pb.TagNumber(13)
+  set ciphertext($core.List<$core.int> value) => $_setBytes(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasCiphertext() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearCiphertext() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get mlsGeneration => $_getI64(13);
+  @$pb.TagNumber(14)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasMlsGeneration() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearMlsGeneration() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $fixnum.Int64 get mlsEpoch => $_getI64(14);
+  @$pb.TagNumber(15)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasMlsEpoch() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearMlsEpoch() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.List<$core.int> get reportCommitment => $_getN(15);
+  @$pb.TagNumber(16)
+  set reportCommitment($core.List<$core.int> value) => $_setBytes(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasReportCommitment() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearReportCommitment() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.bool get encrypted => $_getBF(16);
+  @$pb.TagNumber(17)
+  set encrypted($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasEncrypted() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearEncrypted() => $_clearField(17);
+
+  /// An encrypted control payload (edit, delete, receipt): no preview, no unread, no push.
+  @$pb.TagNumber(18)
+  $core.bool get controlMessage => $_getBF(17);
+  @$pb.TagNumber(18)
+  set controlMessage($core.bool value) => $_setBool(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasControlMessage() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearControlMessage() => $_clearField(18);
+
+  /// True once the server deleted the ciphertext of an encrypted message 30 days after it was sent (the retention sweep):
+  /// a device that had not decrypted it by then never will.
+  @$pb.TagNumber(19)
+  $core.bool get ciphertextRemoved => $_getBF(18);
+  @$pb.TagNumber(19)
+  set ciphertextRemoved($core.bool value) => $_setBool(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasCiphertextRemoved() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearCiphertextRemoved() => $_clearField(19);
+}
+
+class CreateGroupRequest extends $pb.GeneratedMessage {
+  factory CreateGroupRequest({
+    $core.String? idempotencyKey,
+    $core.String? name,
+    $core.Iterable<$core.String>? memberIds,
+    GroupMlsChange? mlsInit,
+  }) {
+    final result = CreateGroupRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (name != null) result.name = name;
+    if (memberIds != null) result.memberIds.addAll(memberIds);
+    if (mlsInit != null) result.mlsInit = mlsInit;
+    return result;
+  }
+
+  CreateGroupRequest._();
+
+  factory CreateGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateGroupRequest()..mergeFromBuffer(data, registry);
+  factory CreateGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateGroupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..pPS(3, _omitFieldNames ? '' : 'memberIds')
+    ..aOM<GroupMlsChange>(4, _omitFieldNames ? '' : 'mlsInit',
+        subBuilder: GroupMlsChange.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateGroupRequest copyWith(void Function(CreateGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as CreateGroupRequest))
+          as CreateGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CreateGroupRequest() / CreateGroupRequest.new instead')
+  static CreateGroupRequest create() => CreateGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CreateGroupRequest._();
+  @$core.override
+  CreateGroupRequest createEmptyInstance() => CreateGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateGroupRequest>(
+          CreateGroupRequest.$_createMessage);
+  static CreateGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get memberIds => $_getList(2);
+
+  /// Starts the group encrypted at (1, 1): the commit that adds the members' devices to the MLS group the caller's
+  /// device created (epoch 0), and its welcome. Needs FEATURE_E2EE_DM on for the caller and every member
+  /// (CANNOT_MESSAGE otherwise). The MLS group id the client uses is the group id (GroupID: the first 32 hex characters
+  /// of SHA-256(caller uid || "|CreateGroup|" || idempotency_key)).
+  @$pb.TagNumber(4)
+  GroupMlsChange get mlsInit => $_getN(3);
+  @$pb.TagNumber(4)
+  set mlsInit(GroupMlsChange value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMlsInit() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMlsInit() => $_clearField(4);
+  @$pb.TagNumber(4)
+  GroupMlsChange ensureMlsInit() => $_ensure(3);
+}
+
+class CreateGroupResponse extends $pb.GeneratedMessage {
+  factory CreateGroupResponse({
+    Group? group,
+  }) {
+    final result = CreateGroupResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  CreateGroupResponse._();
+
+  factory CreateGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateGroupResponse()..mergeFromBuffer(data, registry);
+  factory CreateGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateGroupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateGroupResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateGroupResponse copyWith(void Function(CreateGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as CreateGroupResponse))
+          as CreateGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use CreateGroupResponse() / CreateGroupResponse.new instead')
+  static CreateGroupResponse create() => CreateGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CreateGroupResponse._();
+  @$core.override
+  CreateGroupResponse createEmptyInstance() => CreateGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CreateGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateGroupResponse>(
+          CreateGroupResponse.$_createMessage);
+  static CreateGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class GetGroupRequest extends $pb.GeneratedMessage {
+  factory GetGroupRequest({
+    $core.String? groupId,
+  }) {
+    final result = GetGroupRequest._();
+    if (groupId != null) result.groupId = groupId;
+    return result;
+  }
+
+  GetGroupRequest._();
+
+  factory GetGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetGroupRequest()..mergeFromBuffer(data, registry);
+  factory GetGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetGroupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GetGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetGroupRequest copyWith(void Function(GetGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as GetGroupRequest))
+          as GetGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetGroupRequest() / GetGroupRequest.new instead')
+  static GetGroupRequest create() => GetGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetGroupRequest._();
+  @$core.override
+  GetGroupRequest createEmptyInstance() => GetGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetGroupRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetGroupRequest>(
+          GetGroupRequest.$_createMessage);
+  static GetGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+}
+
+class GetGroupResponse extends $pb.GeneratedMessage {
+  factory GetGroupResponse({
+    Group? group,
+  }) {
+    final result = GetGroupResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  GetGroupResponse._();
+
+  factory GetGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetGroupResponse()..mergeFromBuffer(data, registry);
+  factory GetGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetGroupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GetGroupResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetGroupResponse copyWith(void Function(GetGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as GetGroupResponse))
+          as GetGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetGroupResponse() / GetGroupResponse.new instead')
+  static GetGroupResponse create() => GetGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetGroupResponse._();
+  @$core.override
+  GetGroupResponse createEmptyInstance() => GetGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetGroupResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetGroupResponse>(
+          GetGroupResponse.$_createMessage);
+  static GetGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class ListGroupsRequest extends $pb.GeneratedMessage {
+  factory ListGroupsRequest({
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListGroupsRequest._();
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListGroupsRequest._();
+
+  factory ListGroupsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupsRequest()..mergeFromBuffer(data, registry);
+  factory ListGroupsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupsRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupsRequest copyWith(void Function(ListGroupsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListGroupsRequest))
+          as ListGroupsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListGroupsRequest() / ListGroupsRequest.new instead')
+  static ListGroupsRequest create() => ListGroupsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupsRequest._();
+  @$core.override
+  ListGroupsRequest createEmptyInstance() => ListGroupsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListGroupsRequest>(
+          ListGroupsRequest.$_createMessage);
+  static ListGroupsRequest? _defaultInstance;
+
+  /// 0 => 20; max 50 (clamped).
+  @$pb.TagNumber(1)
+  $core.int get pageSize => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set pageSize($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPageSize() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPageSize() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageToken() => $_clearField(2);
+}
+
+class ListGroupsResponse extends $pb.GeneratedMessage {
+  factory ListGroupsResponse({
+    $core.Iterable<Group>? groups,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListGroupsResponse._();
+    if (groups != null) result.groups.addAll(groups);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListGroupsResponse._();
+
+  factory ListGroupsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupsResponse()..mergeFromBuffer(data, registry);
+  factory ListGroupsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupsResponse.$_createMessage)
+    ..pPM<Group>(1, _omitFieldNames ? '' : 'groups',
+        subBuilder: Group.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupsResponse copyWith(void Function(ListGroupsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListGroupsResponse))
+          as ListGroupsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListGroupsResponse() / ListGroupsResponse.new instead')
+  static ListGroupsResponse create() => ListGroupsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupsResponse._();
+  @$core.override
+  ListGroupsResponse createEmptyInstance() => ListGroupsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupsResponse>(
+          ListGroupsResponse.$_createMessage);
+  static ListGroupsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Group> get groups => $_getList(0);
+
+  /// "" => no more.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class RenameGroupRequest extends $pb.GeneratedMessage {
+  factory RenameGroupRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? name,
+  }) {
+    final result = RenameGroupRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  RenameGroupRequest._();
+
+  factory RenameGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameGroupRequest()..mergeFromBuffer(data, registry);
+  factory RenameGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameGroupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RenameGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameGroupRequest copyWith(void Function(RenameGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as RenameGroupRequest))
+          as RenameGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RenameGroupRequest() / RenameGroupRequest.new instead')
+  static RenameGroupRequest create() => RenameGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RenameGroupRequest._();
+  @$core.override
+  RenameGroupRequest createEmptyInstance() => RenameGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RenameGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameGroupRequest>(
+          RenameGroupRequest.$_createMessage);
+  static RenameGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+}
+
+class RenameGroupResponse extends $pb.GeneratedMessage {
+  factory RenameGroupResponse({
+    Group? group,
+  }) {
+    final result = RenameGroupResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  RenameGroupResponse._();
+
+  factory RenameGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameGroupResponse()..mergeFromBuffer(data, registry);
+  factory RenameGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RenameGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RenameGroupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RenameGroupResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RenameGroupResponse copyWith(void Function(RenameGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as RenameGroupResponse))
+          as RenameGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RenameGroupResponse() / RenameGroupResponse.new instead')
+  static RenameGroupResponse create() => RenameGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RenameGroupResponse._();
+  @$core.override
+  RenameGroupResponse createEmptyInstance() => RenameGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RenameGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RenameGroupResponse>(
+          RenameGroupResponse.$_createMessage);
+  static RenameGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class AddGroupMembersRequest extends $pb.GeneratedMessage {
+  factory AddGroupMembersRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.Iterable<$core.String>? memberIds,
+    GroupMlsChange? mls,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+  }) {
+    final result = AddGroupMembersRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (memberIds != null) result.memberIds.addAll(memberIds);
+    if (mls != null) result.mls = mls;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    return result;
+  }
+
+  AddGroupMembersRequest._();
+
+  factory AddGroupMembersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddGroupMembersRequest()..mergeFromBuffer(data, registry);
+  factory AddGroupMembersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddGroupMembersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddGroupMembersRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: AddGroupMembersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..pPS(3, _omitFieldNames ? '' : 'memberIds')
+    ..aOM<GroupMlsChange>(4, _omitFieldNames ? '' : 'mls',
+        subBuilder: GroupMlsChange.$_createMessage)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        6, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddGroupMembersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddGroupMembersRequest copyWith(
+          void Function(AddGroupMembersRequest) updates) =>
+      super.copyWith((message) => updates(message as AddGroupMembersRequest))
+          as AddGroupMembersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AddGroupMembersRequest() / AddGroupMembersRequest.new instead')
+  static AddGroupMembersRequest create() => AddGroupMembersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AddGroupMembersRequest._();
+  @$core.override
+  AddGroupMembersRequest createEmptyInstance() => AddGroupMembersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AddGroupMembersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AddGroupMembersRequest>(
+          AddGroupMembersRequest.$_createMessage);
+  static AddGroupMembersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get memberIds => $_getList(2);
+
+  /// Encrypted groups only (required there, refused otherwise): the commit adding the new members' devices, built on
+  /// (mls_generation, mls_epoch), and its welcome.
+  @$pb.TagNumber(4)
+  GroupMlsChange get mls => $_getN(3);
+  @$pb.TagNumber(4)
+  set mls(GroupMlsChange value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMls() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMls() => $_clearField(4);
+  @$pb.TagNumber(4)
+  GroupMlsChange ensureMls() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get mlsGeneration => $_getI64(4);
+  @$pb.TagNumber(5)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMlsGeneration() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMlsGeneration() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get mlsEpoch => $_getI64(5);
+  @$pb.TagNumber(6)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMlsEpoch() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMlsEpoch() => $_clearField(6);
+}
+
+class AddGroupMembersResponse extends $pb.GeneratedMessage {
+  factory AddGroupMembersResponse({
+    Group? group,
+  }) {
+    final result = AddGroupMembersResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  AddGroupMembersResponse._();
+
+  factory AddGroupMembersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddGroupMembersResponse()..mergeFromBuffer(data, registry);
+  factory AddGroupMembersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddGroupMembersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddGroupMembersResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: AddGroupMembersResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddGroupMembersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddGroupMembersResponse copyWith(
+          void Function(AddGroupMembersResponse) updates) =>
+      super.copyWith((message) => updates(message as AddGroupMembersResponse))
+          as AddGroupMembersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AddGroupMembersResponse() / AddGroupMembersResponse.new instead')
+  static AddGroupMembersResponse create() => AddGroupMembersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AddGroupMembersResponse._();
+  @$core.override
+  AddGroupMembersResponse createEmptyInstance() => AddGroupMembersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AddGroupMembersResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AddGroupMembersResponse>(
+          AddGroupMembersResponse.$_createMessage);
+  static AddGroupMembersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class RemoveGroupMemberRequest extends $pb.GeneratedMessage {
+  factory RemoveGroupMemberRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? userId,
+    GroupMlsChange? mls,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+  }) {
+    final result = RemoveGroupMemberRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (userId != null) result.userId = userId;
+    if (mls != null) result.mls = mls;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    return result;
+  }
+
+  RemoveGroupMemberRequest._();
+
+  factory RemoveGroupMemberRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveGroupMemberRequest()..mergeFromBuffer(data, registry);
+  factory RemoveGroupMemberRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveGroupMemberRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveGroupMemberRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RemoveGroupMemberRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'userId')
+    ..aOM<GroupMlsChange>(4, _omitFieldNames ? '' : 'mls',
+        subBuilder: GroupMlsChange.$_createMessage)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        6, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveGroupMemberRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveGroupMemberRequest copyWith(
+          void Function(RemoveGroupMemberRequest) updates) =>
+      super.copyWith((message) => updates(message as RemoveGroupMemberRequest))
+          as RemoveGroupMemberRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveGroupMemberRequest() / RemoveGroupMemberRequest.new instead')
+  static RemoveGroupMemberRequest create() => RemoveGroupMemberRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RemoveGroupMemberRequest._();
+  @$core.override
+  RemoveGroupMemberRequest createEmptyInstance() =>
+      RemoveGroupMemberRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveGroupMemberRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveGroupMemberRequest>(
+          RemoveGroupMemberRequest.$_createMessage);
+  static RemoveGroupMemberRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// The member to remove; the caller's own id leaves the group.
+  @$pb.TagNumber(3)
+  $core.String get userId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set userId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUserId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUserId() => $_clearField(3);
+
+  /// Encrypted groups, an admin removing someone else (required there): the commit removing that member's devices, built
+  /// on (mls_generation, mls_epoch). Never with a leave.
+  @$pb.TagNumber(4)
+  GroupMlsChange get mls => $_getN(3);
+  @$pb.TagNumber(4)
+  set mls(GroupMlsChange value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMls() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMls() => $_clearField(4);
+  @$pb.TagNumber(4)
+  GroupMlsChange ensureMls() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get mlsGeneration => $_getI64(4);
+  @$pb.TagNumber(5)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMlsGeneration() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMlsGeneration() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get mlsEpoch => $_getI64(5);
+  @$pb.TagNumber(6)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMlsEpoch() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMlsEpoch() => $_clearField(6);
+}
+
+class RemoveGroupMemberResponse extends $pb.GeneratedMessage {
+  factory RemoveGroupMemberResponse({
+    Group? group,
+  }) {
+    final result = RemoveGroupMemberResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  RemoveGroupMemberResponse._();
+
+  factory RemoveGroupMemberResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveGroupMemberResponse()..mergeFromBuffer(data, registry);
+  factory RemoveGroupMemberResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoveGroupMemberResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoveGroupMemberResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RemoveGroupMemberResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveGroupMemberResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoveGroupMemberResponse copyWith(
+          void Function(RemoveGroupMemberResponse) updates) =>
+      super.copyWith((message) => updates(message as RemoveGroupMemberResponse))
+          as RemoveGroupMemberResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RemoveGroupMemberResponse() / RemoveGroupMemberResponse.new instead')
+  static RemoveGroupMemberResponse create() => RemoveGroupMemberResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RemoveGroupMemberResponse._();
+  @$core.override
+  RemoveGroupMemberResponse createEmptyInstance() =>
+      RemoveGroupMemberResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RemoveGroupMemberResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoveGroupMemberResponse>(
+          RemoveGroupMemberResponse.$_createMessage);
+  static RemoveGroupMemberResponse? _defaultInstance;
+
+  /// The group after the call; unset when the caller left.
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class SetGroupAdminRequest extends $pb.GeneratedMessage {
+  factory SetGroupAdminRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? userId,
+    $core.bool? admin,
+  }) {
+    final result = SetGroupAdminRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (userId != null) result.userId = userId;
+    if (admin != null) result.admin = admin;
+    return result;
+  }
+
+  SetGroupAdminRequest._();
+
+  factory SetGroupAdminRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetGroupAdminRequest()..mergeFromBuffer(data, registry);
+  factory SetGroupAdminRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetGroupAdminRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetGroupAdminRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SetGroupAdminRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'userId')
+    ..aOB(4, _omitFieldNames ? '' : 'admin')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetGroupAdminRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetGroupAdminRequest copyWith(void Function(SetGroupAdminRequest) updates) =>
+      super.copyWith((message) => updates(message as SetGroupAdminRequest))
+          as SetGroupAdminRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetGroupAdminRequest() / SetGroupAdminRequest.new instead')
+  static SetGroupAdminRequest create() => SetGroupAdminRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetGroupAdminRequest._();
+  @$core.override
+  SetGroupAdminRequest createEmptyInstance() => SetGroupAdminRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetGroupAdminRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetGroupAdminRequest>(
+          SetGroupAdminRequest.$_createMessage);
+  static SetGroupAdminRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get userId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set userId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUserId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUserId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get admin => $_getBF(3);
+  @$pb.TagNumber(4)
+  set admin($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAdmin() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAdmin() => $_clearField(4);
+}
+
+class SetGroupAdminResponse extends $pb.GeneratedMessage {
+  factory SetGroupAdminResponse({
+    Group? group,
+  }) {
+    final result = SetGroupAdminResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  SetGroupAdminResponse._();
+
+  factory SetGroupAdminResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetGroupAdminResponse()..mergeFromBuffer(data, registry);
+  factory SetGroupAdminResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetGroupAdminResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetGroupAdminResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SetGroupAdminResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetGroupAdminResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetGroupAdminResponse copyWith(
+          void Function(SetGroupAdminResponse) updates) =>
+      super.copyWith((message) => updates(message as SetGroupAdminResponse))
+          as SetGroupAdminResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetGroupAdminResponse() / SetGroupAdminResponse.new instead')
+  static SetGroupAdminResponse create() => SetGroupAdminResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetGroupAdminResponse._();
+  @$core.override
+  SetGroupAdminResponse createEmptyInstance() => SetGroupAdminResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetGroupAdminResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetGroupAdminResponse>(
+          SetGroupAdminResponse.$_createMessage);
+  static SetGroupAdminResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class SendGroupMessageRequest extends $pb.GeneratedMessage {
+  factory SendGroupMessageRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? text,
+    $core.List<$core.int>? ciphertext,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    $core.List<$core.int>? reportCommitment,
+    $core.bool? controlMessage,
+  }) {
+    final result = SendGroupMessageRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (text != null) result.text = text;
+    if (ciphertext != null) result.ciphertext = ciphertext;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (reportCommitment != null) result.reportCommitment = reportCommitment;
+    if (controlMessage != null) result.controlMessage = controlMessage;
+    return result;
+  }
+
+  SendGroupMessageRequest._();
+
+  factory SendGroupMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendGroupMessageRequest()..mergeFromBuffer(data, registry);
+  factory SendGroupMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendGroupMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SendGroupMessageRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SendGroupMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'ciphertext', $pb.PbFieldType.OY)
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        6, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'reportCommitment', $pb.PbFieldType.OY)
+    ..aOB(8, _omitFieldNames ? '' : 'controlMessage')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendGroupMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendGroupMessageRequest copyWith(
+          void Function(SendGroupMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as SendGroupMessageRequest))
+          as SendGroupMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SendGroupMessageRequest() / SendGroupMessageRequest.new instead')
+  static SendGroupMessageRequest create() => SendGroupMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SendGroupMessageRequest._();
+  @$core.override
+  SendGroupMessageRequest createEmptyInstance() => SendGroupMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SendGroupMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SendGroupMessageRequest>(
+          SendGroupMessageRequest.$_createMessage);
+  static SendGroupMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// Plaintext groups: the post grammar (NFC, <= 280 code points, <= 10 lines).
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  /// Encrypted groups: the MLS application message (1-8192 bytes) built at the group's current pair, and exactly 32
+  /// bytes of report commitment (as SendMessage).
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get ciphertext => $_getN(3);
+  @$pb.TagNumber(4)
+  set ciphertext($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCiphertext() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCiphertext() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get mlsGeneration => $_getI64(4);
+  @$pb.TagNumber(5)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMlsGeneration() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMlsGeneration() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get mlsEpoch => $_getI64(5);
+  @$pb.TagNumber(6)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMlsEpoch() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMlsEpoch() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get reportCommitment => $_getN(6);
+  @$pb.TagNumber(7)
+  set reportCommitment($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasReportCommitment() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearReportCommitment() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get controlMessage => $_getBF(7);
+  @$pb.TagNumber(8)
+  set controlMessage($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasControlMessage() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearControlMessage() => $_clearField(8);
+}
+
+class SendGroupMessageResponse extends $pb.GeneratedMessage {
+  factory SendGroupMessageResponse({
+    GroupMessage? message,
+  }) {
+    final result = SendGroupMessageResponse._();
+    if (message != null) result.message = message;
+    return result;
+  }
+
+  SendGroupMessageResponse._();
+
+  factory SendGroupMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendGroupMessageResponse()..mergeFromBuffer(data, registry);
+  factory SendGroupMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendGroupMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SendGroupMessageResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: SendGroupMessageResponse.$_createMessage)
+    ..aOM<GroupMessage>(1, _omitFieldNames ? '' : 'message',
+        subBuilder: GroupMessage.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendGroupMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendGroupMessageResponse copyWith(
+          void Function(SendGroupMessageResponse) updates) =>
+      super.copyWith((message) => updates(message as SendGroupMessageResponse))
+          as SendGroupMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SendGroupMessageResponse() / SendGroupMessageResponse.new instead')
+  static SendGroupMessageResponse create() => SendGroupMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SendGroupMessageResponse._();
+  @$core.override
+  SendGroupMessageResponse createEmptyInstance() =>
+      SendGroupMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SendGroupMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SendGroupMessageResponse>(
+          SendGroupMessageResponse.$_createMessage);
+  static SendGroupMessageResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  GroupMessage get message => $_getN(0);
+  @$pb.TagNumber(1)
+  set message(GroupMessage value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessage() => $_clearField(1);
+  @$pb.TagNumber(1)
+  GroupMessage ensureMessage() => $_ensure(0);
+}
+
+class ListGroupMessagesRequest extends $pb.GeneratedMessage {
+  factory ListGroupMessagesRequest({
+    $core.String? groupId,
+    $core.int? pageSize,
+    $core.String? pageToken,
+    $core.String? sinceToken,
+  }) {
+    final result = ListGroupMessagesRequest._();
+    if (groupId != null) result.groupId = groupId;
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    if (sinceToken != null) result.sinceToken = sinceToken;
+    return result;
+  }
+
+  ListGroupMessagesRequest._();
+
+  factory ListGroupMessagesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupMessagesRequest()..mergeFromBuffer(data, registry);
+  factory ListGroupMessagesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupMessagesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupMessagesRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupMessagesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..aI(2, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..aOS(4, _omitFieldNames ? '' : 'sinceToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupMessagesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupMessagesRequest copyWith(
+          void Function(ListGroupMessagesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListGroupMessagesRequest))
+          as ListGroupMessagesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupMessagesRequest() / ListGroupMessagesRequest.new instead')
+  static ListGroupMessagesRequest create() => ListGroupMessagesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupMessagesRequest._();
+  @$core.override
+  ListGroupMessagesRequest createEmptyInstance() =>
+      ListGroupMessagesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupMessagesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupMessagesRequest>(
+          ListGroupMessagesRequest.$_createMessage);
+  static ListGroupMessagesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+
+  /// 0 => 30; max 50 (clamped).
+  @$pb.TagNumber(2)
+  $core.int get pageSize => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set pageSize($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageSize() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get pageToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pageToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageToken() => $_clearField(3);
+
+  /// From a previous response: only what changed after it.
+  @$pb.TagNumber(4)
+  $core.String get sinceToken => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set sinceToken($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSinceToken() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSinceToken() => $_clearField(4);
+}
+
+class ListGroupMessagesResponse extends $pb.GeneratedMessage {
+  factory ListGroupMessagesResponse({
+    $core.Iterable<GroupMessage>? messages,
+    $core.String? nextPageToken,
+    $core.String? sinceToken,
+    Group? group,
+  }) {
+    final result = ListGroupMessagesResponse._();
+    if (messages != null) result.messages.addAll(messages);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    if (sinceToken != null) result.sinceToken = sinceToken;
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  ListGroupMessagesResponse._();
+
+  factory ListGroupMessagesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupMessagesResponse()..mergeFromBuffer(data, registry);
+  factory ListGroupMessagesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupMessagesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupMessagesResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupMessagesResponse.$_createMessage)
+    ..pPM<GroupMessage>(1, _omitFieldNames ? '' : 'messages',
+        subBuilder: GroupMessage.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..aOS(3, _omitFieldNames ? '' : 'sinceToken')
+    ..aOM<Group>(4, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupMessagesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupMessagesResponse copyWith(
+          void Function(ListGroupMessagesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListGroupMessagesResponse))
+          as ListGroupMessagesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupMessagesResponse() / ListGroupMessagesResponse.new instead')
+  static ListGroupMessagesResponse create() => ListGroupMessagesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListGroupMessagesResponse._();
+  @$core.override
+  ListGroupMessagesResponse createEmptyInstance() =>
+      ListGroupMessagesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupMessagesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupMessagesResponse>(
+          ListGroupMessagesResponse.$_createMessage);
+  static ListGroupMessagesResponse? _defaultInstance;
+
+  /// Newest first for a page; oldest change first for a since request.
+  @$pb.TagNumber(1)
+  $pb.PbList<GroupMessage> get messages => $_getList(0);
+
+  /// "" => no older messages (never set on a since response).
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+
+  /// Pass back as since_token to get later changes.
+  @$pb.TagNumber(3)
+  $core.String get sinceToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set sinceToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSinceToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSinceToken() => $_clearField(3);
+
+  /// The group, on a first page only (no page_token, no since_token).
+  @$pb.TagNumber(4)
+  Group get group => $_getN(3);
+  @$pb.TagNumber(4)
+  set group(Group value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGroup() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGroup() => $_clearField(4);
+  @$pb.TagNumber(4)
+  Group ensureGroup() => $_ensure(3);
+}
+
+class MarkGroupReadRequest extends $pb.GeneratedMessage {
+  factory MarkGroupReadRequest({
+    $core.String? groupId,
+  }) {
+    final result = MarkGroupReadRequest._();
+    if (groupId != null) result.groupId = groupId;
+    return result;
+  }
+
+  MarkGroupReadRequest._();
+
+  factory MarkGroupReadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkGroupReadRequest()..mergeFromBuffer(data, registry);
+  factory MarkGroupReadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkGroupReadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkGroupReadRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MarkGroupReadRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkGroupReadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkGroupReadRequest copyWith(void Function(MarkGroupReadRequest) updates) =>
+      super.copyWith((message) => updates(message as MarkGroupReadRequest))
+          as MarkGroupReadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkGroupReadRequest() / MarkGroupReadRequest.new instead')
+  static MarkGroupReadRequest create() => MarkGroupReadRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarkGroupReadRequest._();
+  @$core.override
+  MarkGroupReadRequest createEmptyInstance() => MarkGroupReadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarkGroupReadRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkGroupReadRequest>(
+          MarkGroupReadRequest.$_createMessage);
+  static MarkGroupReadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+}
+
+class MarkGroupReadResponse extends $pb.GeneratedMessage {
+  factory MarkGroupReadResponse() => MarkGroupReadResponse._();
+
+  MarkGroupReadResponse._();
+
+  factory MarkGroupReadResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkGroupReadResponse()..mergeFromBuffer(data, registry);
+  factory MarkGroupReadResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarkGroupReadResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MarkGroupReadResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MarkGroupReadResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkGroupReadResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarkGroupReadResponse copyWith(
+          void Function(MarkGroupReadResponse) updates) =>
+      super.copyWith((message) => updates(message as MarkGroupReadResponse))
+          as MarkGroupReadResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MarkGroupReadResponse() / MarkGroupReadResponse.new instead')
+  static MarkGroupReadResponse create() => MarkGroupReadResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MarkGroupReadResponse._();
+  @$core.override
+  MarkGroupReadResponse createEmptyInstance() => MarkGroupReadResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarkGroupReadResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarkGroupReadResponse>(
+          MarkGroupReadResponse.$_createMessage);
+  static MarkGroupReadResponse? _defaultInstance;
+}
+
+class EditGroupMessageRequest extends $pb.GeneratedMessage {
+  factory EditGroupMessageRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? messageId,
+    $core.String? text,
+  }) {
+    final result = EditGroupMessageRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (messageId != null) result.messageId = messageId;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  EditGroupMessageRequest._();
+
+  factory EditGroupMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditGroupMessageRequest()..mergeFromBuffer(data, registry);
+  factory EditGroupMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditGroupMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditGroupMessageRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: EditGroupMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..aOS(4, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditGroupMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditGroupMessageRequest copyWith(
+          void Function(EditGroupMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as EditGroupMessageRequest))
+          as EditGroupMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EditGroupMessageRequest() / EditGroupMessageRequest.new instead')
+  static EditGroupMessageRequest create() => EditGroupMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EditGroupMessageRequest._();
+  @$core.override
+  EditGroupMessageRequest createEmptyInstance() => EditGroupMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EditGroupMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditGroupMessageRequest>(
+          EditGroupMessageRequest.$_createMessage);
+  static EditGroupMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get text => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set text($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasText() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearText() => $_clearField(4);
+}
+
+class EditGroupMessageResponse extends $pb.GeneratedMessage {
+  factory EditGroupMessageResponse({
+    GroupMessage? message,
+  }) {
+    final result = EditGroupMessageResponse._();
+    if (message != null) result.message = message;
+    return result;
+  }
+
+  EditGroupMessageResponse._();
+
+  factory EditGroupMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditGroupMessageResponse()..mergeFromBuffer(data, registry);
+  factory EditGroupMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EditGroupMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EditGroupMessageResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: EditGroupMessageResponse.$_createMessage)
+    ..aOM<GroupMessage>(1, _omitFieldNames ? '' : 'message',
+        subBuilder: GroupMessage.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditGroupMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EditGroupMessageResponse copyWith(
+          void Function(EditGroupMessageResponse) updates) =>
+      super.copyWith((message) => updates(message as EditGroupMessageResponse))
+          as EditGroupMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EditGroupMessageResponse() / EditGroupMessageResponse.new instead')
+  static EditGroupMessageResponse create() => EditGroupMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EditGroupMessageResponse._();
+  @$core.override
+  EditGroupMessageResponse createEmptyInstance() =>
+      EditGroupMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EditGroupMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EditGroupMessageResponse>(
+          EditGroupMessageResponse.$_createMessage);
+  static EditGroupMessageResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  GroupMessage get message => $_getN(0);
+  @$pb.TagNumber(1)
+  set message(GroupMessage value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessage() => $_clearField(1);
+  @$pb.TagNumber(1)
+  GroupMessage ensureMessage() => $_ensure(0);
+}
+
+class UnsendGroupMessageRequest extends $pb.GeneratedMessage {
+  factory UnsendGroupMessageRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? messageId,
+  }) {
+    final result = UnsendGroupMessageRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (messageId != null) result.messageId = messageId;
+    return result;
+  }
+
+  UnsendGroupMessageRequest._();
+
+  factory UnsendGroupMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UnsendGroupMessageRequest()..mergeFromBuffer(data, registry);
+  factory UnsendGroupMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UnsendGroupMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UnsendGroupMessageRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UnsendGroupMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UnsendGroupMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UnsendGroupMessageRequest copyWith(
+          void Function(UnsendGroupMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as UnsendGroupMessageRequest))
+          as UnsendGroupMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UnsendGroupMessageRequest() / UnsendGroupMessageRequest.new instead')
+  static UnsendGroupMessageRequest create() => UnsendGroupMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UnsendGroupMessageRequest._();
+  @$core.override
+  UnsendGroupMessageRequest createEmptyInstance() =>
+      UnsendGroupMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UnsendGroupMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UnsendGroupMessageRequest>(
+          UnsendGroupMessageRequest.$_createMessage);
+  static UnsendGroupMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+}
+
+class UnsendGroupMessageResponse extends $pb.GeneratedMessage {
+  factory UnsendGroupMessageResponse({
+    GroupMessage? message,
+  }) {
+    final result = UnsendGroupMessageResponse._();
+    if (message != null) result.message = message;
+    return result;
+  }
+
+  UnsendGroupMessageResponse._();
+
+  factory UnsendGroupMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UnsendGroupMessageResponse()..mergeFromBuffer(data, registry);
+  factory UnsendGroupMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UnsendGroupMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UnsendGroupMessageResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UnsendGroupMessageResponse.$_createMessage)
+    ..aOM<GroupMessage>(1, _omitFieldNames ? '' : 'message',
+        subBuilder: GroupMessage.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UnsendGroupMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UnsendGroupMessageResponse copyWith(
+          void Function(UnsendGroupMessageResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as UnsendGroupMessageResponse))
+          as UnsendGroupMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UnsendGroupMessageResponse() / UnsendGroupMessageResponse.new instead')
+  static UnsendGroupMessageResponse create() => UnsendGroupMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UnsendGroupMessageResponse._();
+  @$core.override
+  UnsendGroupMessageResponse createEmptyInstance() =>
+      UnsendGroupMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UnsendGroupMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UnsendGroupMessageResponse>(
+          UnsendGroupMessageResponse.$_createMessage);
+  static UnsendGroupMessageResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  GroupMessage get message => $_getN(0);
+  @$pb.TagNumber(1)
+  set message(GroupMessage value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessage() => $_clearField(1);
+  @$pb.TagNumber(1)
+  GroupMessage ensureMessage() => $_ensure(0);
+}
+
+class CommitGroupRequest extends $pb.GeneratedMessage {
+  factory CommitGroupRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    GroupMlsChange? change,
+    $core.Iterable<$core.String>? removedDeviceIds,
+  }) {
+    final result = CommitGroupRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (change != null) result.change = change;
+    if (removedDeviceIds != null)
+      result.removedDeviceIds.addAll(removedDeviceIds);
+    return result;
+  }
+
+  CommitGroupRequest._();
+
+  factory CommitGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommitGroupRequest()..mergeFromBuffer(data, registry);
+  factory CommitGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommitGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommitGroupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CommitGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOM<GroupMlsChange>(5, _omitFieldNames ? '' : 'change',
+        subBuilder: GroupMlsChange.$_createMessage)
+    ..pPS(6, _omitFieldNames ? '' : 'removedDeviceIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommitGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommitGroupRequest copyWith(void Function(CommitGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as CommitGroupRequest))
+          as CommitGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CommitGroupRequest() / CommitGroupRequest.new instead')
+  static CommitGroupRequest create() => CommitGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CommitGroupRequest._();
+  @$core.override
+  CommitGroupRequest createEmptyInstance() => CommitGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CommitGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CommitGroupRequest>(
+          CommitGroupRequest.$_createMessage);
+  static CommitGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// The pair the commit is built on (the current pair).
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get mlsGeneration => $_getI64(2);
+  @$pb.TagNumber(3)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMlsGeneration() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMlsGeneration() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get mlsEpoch => $_getI64(3);
+  @$pb.TagNumber(4)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMlsEpoch() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMlsEpoch() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  GroupMlsChange get change => $_getN(4);
+  @$pb.TagNumber(5)
+  set change(GroupMlsChange value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasChange() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearChange() => $_clearField(5);
+  @$pb.TagNumber(5)
+  GroupMlsChange ensureChange() => $_ensure(4);
+
+  /// Devices this commit removes. Pending removals named here are cleared.
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get removedDeviceIds => $_getList(5);
+}
+
+class CommitGroupResponse extends $pb.GeneratedMessage {
+  factory CommitGroupResponse({
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+  }) {
+    final result = CommitGroupResponse._();
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    return result;
+  }
+
+  CommitGroupResponse._();
+
+  factory CommitGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommitGroupResponse()..mergeFromBuffer(data, registry);
+  factory CommitGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CommitGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CommitGroupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CommitGroupResponse.$_createMessage)
+    ..a<$fixnum.Int64>(
+        1, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommitGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CommitGroupResponse copyWith(void Function(CommitGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as CommitGroupResponse))
+          as CommitGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use CommitGroupResponse() / CommitGroupResponse.new instead')
+  static CommitGroupResponse create() => CommitGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CommitGroupResponse._();
+  @$core.override
+  CommitGroupResponse createEmptyInstance() => CommitGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CommitGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CommitGroupResponse>(
+          CommitGroupResponse.$_createMessage);
+  static CommitGroupResponse? _defaultInstance;
+
+  /// The new current pair (or, for a replay, the current pair then).
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get mlsGeneration => $_getI64(0);
+  @$pb.TagNumber(1)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMlsGeneration() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMlsGeneration() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get mlsEpoch => $_getI64(1);
+  @$pb.TagNumber(2)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMlsEpoch() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMlsEpoch() => $_clearField(2);
+}
+
+/// One stored group commit. Apply in the order returned.
+class GroupCommit extends $pb.GeneratedMessage {
+  factory GroupCommit({
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    $core.List<$core.int>? commit,
+    $core.String? senderId,
+    $1.Timestamp? createdAt,
+  }) {
+    final result = GroupCommit._();
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (commit != null) result.commit = commit;
+    if (senderId != null) result.senderId = senderId;
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  GroupCommit._();
+
+  factory GroupCommit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupCommit()..mergeFromBuffer(data, registry);
+  factory GroupCommit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupCommit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupCommit',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GroupCommit.$_createMessage)
+    ..a<$fixnum.Int64>(
+        1, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'commit', $pb.PbFieldType.OY)
+    ..aOS(4, _omitFieldNames ? '' : 'senderId')
+    ..aOM<$1.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupCommit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupCommit copyWith(void Function(GroupCommit) updates) =>
+      super.copyWith((message) => updates(message as GroupCommit))
+          as GroupCommit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupCommit() / GroupCommit.new instead')
+  static GroupCommit create() => GroupCommit._();
+  static $pb.GeneratedMessage $_createMessage() => GroupCommit._();
+  @$core.override
+  GroupCommit createEmptyInstance() => GroupCommit._();
+  @$core.pragma('dart2js:noInline')
+  static GroupCommit getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupCommit>(
+          GroupCommit.$_createMessage);
+  static GroupCommit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get mlsGeneration => $_getI64(0);
+  @$pb.TagNumber(1)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMlsGeneration() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMlsGeneration() => $_clearField(1);
+
+  /// The epoch the commit was built on; applying it moves the group to mls_epoch + 1.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get mlsEpoch => $_getI64(1);
+  @$pb.TagNumber(2)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMlsEpoch() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMlsEpoch() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get commit => $_getN(2);
+  @$pb.TagNumber(3)
+  set commit($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCommit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCommit() => $_clearField(3);
+
+  /// "" for a sender who deleted the account.
+  @$pb.TagNumber(4)
+  $core.String get senderId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set senderId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSenderId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSenderId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $1.Timestamp get createdAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set createdAt($1.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCreatedAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCreatedAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $1.Timestamp ensureCreatedAt() => $_ensure(4);
+}
+
+class ListGroupCommitsRequest extends $pb.GeneratedMessage {
+  factory ListGroupCommitsRequest({
+    $core.String? groupId,
+    $fixnum.Int64? afterGeneration,
+    $fixnum.Int64? afterEpoch,
+  }) {
+    final result = ListGroupCommitsRequest._();
+    if (groupId != null) result.groupId = groupId;
+    if (afterGeneration != null) result.afterGeneration = afterGeneration;
+    if (afterEpoch != null) result.afterEpoch = afterEpoch;
+    return result;
+  }
+
+  ListGroupCommitsRequest._();
+
+  factory ListGroupCommitsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupCommitsRequest()..mergeFromBuffer(data, registry);
+  factory ListGroupCommitsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupCommitsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupCommitsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupCommitsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'groupId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'afterGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'afterEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupCommitsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupCommitsRequest copyWith(
+          void Function(ListGroupCommitsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListGroupCommitsRequest))
+          as ListGroupCommitsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupCommitsRequest() / ListGroupCommitsRequest.new instead')
+  static ListGroupCommitsRequest create() => ListGroupCommitsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupCommitsRequest._();
+  @$core.override
+  ListGroupCommitsRequest createEmptyInstance() => ListGroupCommitsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupCommitsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupCommitsRequest>(
+          ListGroupCommitsRequest.$_createMessage);
+  static ListGroupCommitsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get groupId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set groupId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroupId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroupId() => $_clearField(1);
+
+  /// Commits built on a pair after this one.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get afterGeneration => $_getI64(1);
+  @$pb.TagNumber(2)
+  set afterGeneration($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfterGeneration() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfterGeneration() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get afterEpoch => $_getI64(2);
+  @$pb.TagNumber(3)
+  set afterEpoch($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAfterEpoch() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAfterEpoch() => $_clearField(3);
+}
+
+class ListGroupCommitsResponse extends $pb.GeneratedMessage {
+  factory ListGroupCommitsResponse({
+    $core.Iterable<GroupCommit>? commits,
+    $core.bool? hasMore,
+  }) {
+    final result = ListGroupCommitsResponse._();
+    if (commits != null) result.commits.addAll(commits);
+    if (hasMore != null) result.hasMore = hasMore;
+    return result;
+  }
+
+  ListGroupCommitsResponse._();
+
+  factory ListGroupCommitsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupCommitsResponse()..mergeFromBuffer(data, registry);
+  factory ListGroupCommitsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupCommitsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupCommitsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupCommitsResponse.$_createMessage)
+    ..pPM<GroupCommit>(1, _omitFieldNames ? '' : 'commits',
+        subBuilder: GroupCommit.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'hasMore')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupCommitsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupCommitsResponse copyWith(
+          void Function(ListGroupCommitsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListGroupCommitsResponse))
+          as ListGroupCommitsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupCommitsResponse() / ListGroupCommitsResponse.new instead')
+  static ListGroupCommitsResponse create() => ListGroupCommitsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupCommitsResponse._();
+  @$core.override
+  ListGroupCommitsResponse createEmptyInstance() =>
+      ListGroupCommitsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupCommitsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupCommitsResponse>(
+          ListGroupCommitsResponse.$_createMessage);
+  static ListGroupCommitsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<GroupCommit> get commits => $_getList(0);
+
+  /// True when more commits follow the last one returned.
+  @$pb.TagNumber(2)
+  $core.bool get hasMore => $_getBF(1);
+  @$pb.TagNumber(2)
+  set hasMore($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHasMore() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHasMore() => $_clearField(2);
+}
+
+class GroupWelcome extends $pb.GeneratedMessage {
+  factory GroupWelcome({
+    $core.String? id,
+    $core.String? groupId,
+    $fixnum.Int64? mlsGeneration,
+    $fixnum.Int64? mlsEpoch,
+    $core.List<$core.int>? welcome,
+    $1.Timestamp? createdAt,
+  }) {
+    final result = GroupWelcome._();
+    if (id != null) result.id = id;
+    if (groupId != null) result.groupId = groupId;
+    if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
+    if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
+    if (welcome != null) result.welcome = welcome;
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  GroupWelcome._();
+
+  factory GroupWelcome.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupWelcome()..mergeFromBuffer(data, registry);
+  factory GroupWelcome.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GroupWelcome()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GroupWelcome',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GroupWelcome.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'mlsGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'welcome', $pb.PbFieldType.OY)
+    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupWelcome clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GroupWelcome copyWith(void Function(GroupWelcome) updates) =>
+      super.copyWith((message) => updates(message as GroupWelcome))
+          as GroupWelcome;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GroupWelcome() / GroupWelcome.new instead')
+  static GroupWelcome create() => GroupWelcome._();
+  static $pb.GeneratedMessage $_createMessage() => GroupWelcome._();
+  @$core.override
+  GroupWelcome createEmptyInstance() => GroupWelcome._();
+  @$core.pragma('dart2js:noInline')
+  static GroupWelcome getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GroupWelcome>(
+          GroupWelcome.$_createMessage);
+  static GroupWelcome? _defaultInstance;
+
+  /// 32 lower-case hex; acknowledge with AckGroupWelcomes.
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// The pair the commit was built on: the device joins at (mls_generation, mls_epoch + 1).
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get mlsGeneration => $_getI64(2);
+  @$pb.TagNumber(3)
+  set mlsGeneration($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMlsGeneration() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMlsGeneration() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get mlsEpoch => $_getI64(3);
+  @$pb.TagNumber(4)
+  set mlsEpoch($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMlsEpoch() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMlsEpoch() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get welcome => $_getN(4);
+  @$pb.TagNumber(5)
+  set welcome($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasWelcome() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearWelcome() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $1.Timestamp get createdAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set createdAt($1.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCreatedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCreatedAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+}
+
+class ListGroupWelcomesRequest extends $pb.GeneratedMessage {
+  factory ListGroupWelcomesRequest({
+    $core.String? deviceId,
+  }) {
+    final result = ListGroupWelcomesRequest._();
+    if (deviceId != null) result.deviceId = deviceId;
+    return result;
+  }
+
+  ListGroupWelcomesRequest._();
+
+  factory ListGroupWelcomesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupWelcomesRequest()..mergeFromBuffer(data, registry);
+  factory ListGroupWelcomesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupWelcomesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupWelcomesRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupWelcomesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupWelcomesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupWelcomesRequest copyWith(
+          void Function(ListGroupWelcomesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListGroupWelcomesRequest))
+          as ListGroupWelcomesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupWelcomesRequest() / ListGroupWelcomesRequest.new instead')
+  static ListGroupWelcomesRequest create() => ListGroupWelcomesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListGroupWelcomesRequest._();
+  @$core.override
+  ListGroupWelcomesRequest createEmptyInstance() =>
+      ListGroupWelcomesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupWelcomesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupWelcomesRequest>(
+          ListGroupWelcomesRequest.$_createMessage);
+  static ListGroupWelcomesRequest? _defaultInstance;
+
+  /// One of the caller's registered encryption devices.
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+}
+
+class ListGroupWelcomesResponse extends $pb.GeneratedMessage {
+  factory ListGroupWelcomesResponse({
+    $core.Iterable<GroupWelcome>? welcomes,
+  }) {
+    final result = ListGroupWelcomesResponse._();
+    if (welcomes != null) result.welcomes.addAll(welcomes);
+    return result;
+  }
+
+  ListGroupWelcomesResponse._();
+
+  factory ListGroupWelcomesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupWelcomesResponse()..mergeFromBuffer(data, registry);
+  factory ListGroupWelcomesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListGroupWelcomesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListGroupWelcomesResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ListGroupWelcomesResponse.$_createMessage)
+    ..pPM<GroupWelcome>(1, _omitFieldNames ? '' : 'welcomes',
+        subBuilder: GroupWelcome.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupWelcomesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListGroupWelcomesResponse copyWith(
+          void Function(ListGroupWelcomesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListGroupWelcomesResponse))
+          as ListGroupWelcomesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListGroupWelcomesResponse() / ListGroupWelcomesResponse.new instead')
+  static ListGroupWelcomesResponse create() => ListGroupWelcomesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListGroupWelcomesResponse._();
+  @$core.override
+  ListGroupWelcomesResponse createEmptyInstance() =>
+      ListGroupWelcomesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListGroupWelcomesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListGroupWelcomesResponse>(
+          ListGroupWelcomesResponse.$_createMessage);
+  static ListGroupWelcomesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<GroupWelcome> get welcomes => $_getList(0);
+}
+
+class AckGroupWelcomesRequest extends $pb.GeneratedMessage {
+  factory AckGroupWelcomesRequest({
+    $core.String? idempotencyKey,
+    $core.String? deviceId,
+    $core.Iterable<$core.String>? ids,
+  }) {
+    final result = AckGroupWelcomesRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (ids != null) result.ids.addAll(ids);
+    return result;
+  }
+
+  AckGroupWelcomesRequest._();
+
+  factory AckGroupWelcomesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AckGroupWelcomesRequest()..mergeFromBuffer(data, registry);
+  factory AckGroupWelcomesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AckGroupWelcomesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AckGroupWelcomesRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: AckGroupWelcomesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceId')
+    ..pPS(3, _omitFieldNames ? '' : 'ids')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AckGroupWelcomesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AckGroupWelcomesRequest copyWith(
+          void Function(AckGroupWelcomesRequest) updates) =>
+      super.copyWith((message) => updates(message as AckGroupWelcomesRequest))
+          as AckGroupWelcomesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AckGroupWelcomesRequest() / AckGroupWelcomesRequest.new instead')
+  static AckGroupWelcomesRequest create() => AckGroupWelcomesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AckGroupWelcomesRequest._();
+  @$core.override
+  AckGroupWelcomesRequest createEmptyInstance() => AckGroupWelcomesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AckGroupWelcomesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AckGroupWelcomesRequest>(
+          AckGroupWelcomesRequest.$_createMessage);
+  static AckGroupWelcomesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get deviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceId() => $_clearField(2);
+
+  /// 1-50 welcome ids.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get ids => $_getList(2);
+}
+
+class AckGroupWelcomesResponse extends $pb.GeneratedMessage {
+  factory AckGroupWelcomesResponse() => AckGroupWelcomesResponse._();
+
+  AckGroupWelcomesResponse._();
+
+  factory AckGroupWelcomesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AckGroupWelcomesResponse()..mergeFromBuffer(data, registry);
+  factory AckGroupWelcomesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AckGroupWelcomesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AckGroupWelcomesResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: AckGroupWelcomesResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AckGroupWelcomesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AckGroupWelcomesResponse copyWith(
+          void Function(AckGroupWelcomesResponse) updates) =>
+      super.copyWith((message) => updates(message as AckGroupWelcomesResponse))
+          as AckGroupWelcomesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AckGroupWelcomesResponse() / AckGroupWelcomesResponse.new instead')
+  static AckGroupWelcomesResponse create() => AckGroupWelcomesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AckGroupWelcomesResponse._();
+  @$core.override
+  AckGroupWelcomesResponse createEmptyInstance() =>
+      AckGroupWelcomesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AckGroupWelcomesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AckGroupWelcomesResponse>(
+          AckGroupWelcomesResponse.$_createMessage);
+  static AckGroupWelcomesResponse? _defaultInstance;
+}
+
 class MessagingServiceApi {
   final $pb.RpcClient _client;
 
@@ -5551,6 +9056,116 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, SetMessageTimerRequest request) =>
       _client.invoke<SetMessageTimerResponse>(ctx, 'MessagingService',
           'SetMessageTimer', request, SetMessageTimerResponse());
+
+  /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+  /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+  /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+  $async.Future<CreateGroupResponse> createGroup(
+          $pb.ClientContext? ctx, CreateGroupRequest request) =>
+      _client.invoke<CreateGroupResponse>(ctx, 'MessagingService',
+          'CreateGroup', request, CreateGroupResponse());
+
+  /// One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+  $async.Future<GetGroupResponse> getGroup(
+          $pb.ClientContext? ctx, GetGroupRequest request) =>
+      _client.invoke<GetGroupResponse>(
+          ctx, 'MessagingService', 'GetGroup', request, GetGroupResponse());
+
+  /// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+  $async.Future<ListGroupsResponse> listGroups(
+          $pb.ClientContext? ctx, ListGroupsRequest request) =>
+      _client.invoke<ListGroupsResponse>(
+          ctx, 'MessagingService', 'ListGroups', request, ListGroupsResponse());
+
+  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  $async.Future<RenameGroupResponse> renameGroup(
+          $pb.ClientContext? ctx, RenameGroupRequest request) =>
+      _client.invoke<RenameGroupResponse>(ctx, 'MessagingService',
+          'RenameGroup', request, RenameGroupResponse());
+
+  /// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+  /// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+  $async.Future<AddGroupMembersResponse> addGroupMembers(
+          $pb.ClientContext? ctx, AddGroupMembersRequest request) =>
+      _client.invoke<AddGroupMembersResponse>(ctx, 'MessagingService',
+          'AddGroupMembers', request, AddGroupMembersResponse());
+
+  /// Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+  /// the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+  $async.Future<RemoveGroupMemberResponse> removeGroupMember(
+          $pb.ClientContext? ctx, RemoveGroupMemberRequest request) =>
+      _client.invoke<RemoveGroupMemberResponse>(ctx, 'MessagingService',
+          'RemoveGroupMember', request, RemoveGroupMemberResponse());
+
+  /// Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+  /// metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+  $async.Future<SetGroupAdminResponse> setGroupAdmin(
+          $pb.ClientContext? ctx, SetGroupAdminRequest request) =>
+      _client.invoke<SetGroupAdminResponse>(ctx, 'MessagingService',
+          'SetGroupAdmin', request, SetGroupAdminResponse());
+
+  /// Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+  /// "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+  /// grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+  /// ("messages_daily").
+  $async.Future<SendGroupMessageResponse> sendGroupMessage(
+          $pb.ClientContext? ctx, SendGroupMessageRequest request) =>
+      _client.invoke<SendGroupMessageResponse>(ctx, 'MessagingService',
+          'SendGroupMessage', request, SendGroupMessageResponse());
+
+  /// A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+  /// first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+  /// after the caller joined. Rate limit: the messaging read bucket.
+  $async.Future<ListGroupMessagesResponse> listGroupMessages(
+          $pb.ClientContext? ctx, ListGroupMessagesRequest request) =>
+      _client.invoke<ListGroupMessagesResponse>(ctx, 'MessagingService',
+          'ListGroupMessages', request, ListGroupMessagesResponse());
+
+  /// Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+  $async.Future<MarkGroupReadResponse> markGroupRead(
+          $pb.ClientContext? ctx, MarkGroupReadRequest request) =>
+      _client.invoke<MarkGroupReadResponse>(ctx, 'MessagingService',
+          'MarkGroupRead', request, MarkGroupReadResponse());
+
+  /// Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+  /// metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+  $async.Future<EditGroupMessageResponse> editGroupMessage(
+          $pb.ClientContext? ctx, EditGroupMessageRequest request) =>
+      _client.invoke<EditGroupMessageResponse>(ctx, 'MessagingService',
+          'EditGroupMessage', request, EditGroupMessageResponse());
+
+  /// Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+  /// Rate limit: "messages_mutation_daily".
+  $async.Future<UnsendGroupMessageResponse> unsendGroupMessage(
+          $pb.ClientContext? ctx, UnsendGroupMessageRequest request) =>
+      _client.invoke<UnsendGroupMessageResponse>(ctx, 'MessagingService',
+          'UnsendGroupMessage', request, UnsendGroupMessageResponse());
+
+  /// Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+  /// for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+  /// "messages_commits_daily".
+  $async.Future<CommitGroupResponse> commitGroup(
+          $pb.ClientContext? ctx, CommitGroupRequest request) =>
+      _client.invoke<CommitGroupResponse>(ctx, 'MessagingService',
+          'CommitGroup', request, CommitGroupResponse());
+
+  /// The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+  $async.Future<ListGroupCommitsResponse> listGroupCommits(
+          $pb.ClientContext? ctx, ListGroupCommitsRequest request) =>
+      _client.invoke<ListGroupCommitsResponse>(ctx, 'MessagingService',
+          'ListGroupCommits', request, ListGroupCommitsResponse());
+
+  /// The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+  $async.Future<ListGroupWelcomesResponse> listGroupWelcomes(
+          $pb.ClientContext? ctx, ListGroupWelcomesRequest request) =>
+      _client.invoke<ListGroupWelcomesResponse>(ctx, 'MessagingService',
+          'ListGroupWelcomes', request, ListGroupWelcomesResponse());
+
+  /// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+  $async.Future<AckGroupWelcomesResponse> ackGroupWelcomes(
+          $pb.ClientContext? ctx, AckGroupWelcomesRequest request) =>
+      _client.invoke<AckGroupWelcomesResponse>(ctx, 'MessagingService',
+          'AckGroupWelcomes', request, AckGroupWelcomesResponse());
 }
 
 const $core.bool _omitFieldNames =

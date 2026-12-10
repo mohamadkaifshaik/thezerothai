@@ -702,4 +702,306 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+  /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+  /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.CreateGroupResponse> createGroup(
+    dzerothmessagingv1messaging.CreateGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.createGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.GetGroupResponse> getGroup(
+    dzerothmessagingv1messaging.GetGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.getGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.ListGroupsResponse> listGroups(
+    dzerothmessagingv1messaging.ListGroupsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listGroups,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.RenameGroupResponse> renameGroup(
+    dzerothmessagingv1messaging.RenameGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.renameGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+  /// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.AddGroupMembersResponse> addGroupMembers(
+    dzerothmessagingv1messaging.AddGroupMembersRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.addGroupMembers,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+  /// the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.RemoveGroupMemberResponse> removeGroupMember(
+    dzerothmessagingv1messaging.RemoveGroupMemberRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.removeGroupMember,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+  /// metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.SetGroupAdminResponse> setGroupAdmin(
+    dzerothmessagingv1messaging.SetGroupAdminRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.setGroupAdmin,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+  /// "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+  /// grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+  /// ("messages_daily").
+  Future<dzerothmessagingv1messaging.SendGroupMessageResponse> sendGroupMessage(
+    dzerothmessagingv1messaging.SendGroupMessageRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.sendGroupMessage,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+  /// first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+  /// after the caller joined. Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.ListGroupMessagesResponse> listGroupMessages(
+    dzerothmessagingv1messaging.ListGroupMessagesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listGroupMessages,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+  Future<dzerothmessagingv1messaging.MarkGroupReadResponse> markGroupRead(
+    dzerothmessagingv1messaging.MarkGroupReadRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.markGroupRead,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+  /// metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.EditGroupMessageResponse> editGroupMessage(
+    dzerothmessagingv1messaging.EditGroupMessageRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.editGroupMessage,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+  /// Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.UnsendGroupMessageResponse> unsendGroupMessage(
+    dzerothmessagingv1messaging.UnsendGroupMessageRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.unsendGroupMessage,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+  /// for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+  /// "messages_commits_daily".
+  Future<dzerothmessagingv1messaging.CommitGroupResponse> commitGroup(
+    dzerothmessagingv1messaging.CommitGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.commitGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+  Future<dzerothmessagingv1messaging.ListGroupCommitsResponse> listGroupCommits(
+    dzerothmessagingv1messaging.ListGroupCommitsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listGroupCommits,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+  Future<dzerothmessagingv1messaging.ListGroupWelcomesResponse> listGroupWelcomes(
+    dzerothmessagingv1messaging.ListGroupWelcomesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.listGroupWelcomes,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+  Future<dzerothmessagingv1messaging.AckGroupWelcomesResponse> ackGroupWelcomes(
+    dzerothmessagingv1messaging.AckGroupWelcomesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.ackGroupWelcomes,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

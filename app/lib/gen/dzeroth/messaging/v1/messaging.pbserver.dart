@@ -57,6 +57,38 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.EditMessageRequest request);
   $async.Future<$4.SetMessageTimerResponse> setMessageTimer(
       $pb.ServerContext ctx, $4.SetMessageTimerRequest request);
+  $async.Future<$4.CreateGroupResponse> createGroup(
+      $pb.ServerContext ctx, $4.CreateGroupRequest request);
+  $async.Future<$4.GetGroupResponse> getGroup(
+      $pb.ServerContext ctx, $4.GetGroupRequest request);
+  $async.Future<$4.ListGroupsResponse> listGroups(
+      $pb.ServerContext ctx, $4.ListGroupsRequest request);
+  $async.Future<$4.RenameGroupResponse> renameGroup(
+      $pb.ServerContext ctx, $4.RenameGroupRequest request);
+  $async.Future<$4.AddGroupMembersResponse> addGroupMembers(
+      $pb.ServerContext ctx, $4.AddGroupMembersRequest request);
+  $async.Future<$4.RemoveGroupMemberResponse> removeGroupMember(
+      $pb.ServerContext ctx, $4.RemoveGroupMemberRequest request);
+  $async.Future<$4.SetGroupAdminResponse> setGroupAdmin(
+      $pb.ServerContext ctx, $4.SetGroupAdminRequest request);
+  $async.Future<$4.SendGroupMessageResponse> sendGroupMessage(
+      $pb.ServerContext ctx, $4.SendGroupMessageRequest request);
+  $async.Future<$4.ListGroupMessagesResponse> listGroupMessages(
+      $pb.ServerContext ctx, $4.ListGroupMessagesRequest request);
+  $async.Future<$4.MarkGroupReadResponse> markGroupRead(
+      $pb.ServerContext ctx, $4.MarkGroupReadRequest request);
+  $async.Future<$4.EditGroupMessageResponse> editGroupMessage(
+      $pb.ServerContext ctx, $4.EditGroupMessageRequest request);
+  $async.Future<$4.UnsendGroupMessageResponse> unsendGroupMessage(
+      $pb.ServerContext ctx, $4.UnsendGroupMessageRequest request);
+  $async.Future<$4.CommitGroupResponse> commitGroup(
+      $pb.ServerContext ctx, $4.CommitGroupRequest request);
+  $async.Future<$4.ListGroupCommitsResponse> listGroupCommits(
+      $pb.ServerContext ctx, $4.ListGroupCommitsRequest request);
+  $async.Future<$4.ListGroupWelcomesResponse> listGroupWelcomes(
+      $pb.ServerContext ctx, $4.ListGroupWelcomesRequest request);
+  $async.Future<$4.AckGroupWelcomesResponse> ackGroupWelcomes(
+      $pb.ServerContext ctx, $4.AckGroupWelcomesRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -96,6 +128,38 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $4.EditMessageRequest();
       case 'SetMessageTimer':
         return $4.SetMessageTimerRequest();
+      case 'CreateGroup':
+        return $4.CreateGroupRequest();
+      case 'GetGroup':
+        return $4.GetGroupRequest();
+      case 'ListGroups':
+        return $4.ListGroupsRequest();
+      case 'RenameGroup':
+        return $4.RenameGroupRequest();
+      case 'AddGroupMembers':
+        return $4.AddGroupMembersRequest();
+      case 'RemoveGroupMember':
+        return $4.RemoveGroupMemberRequest();
+      case 'SetGroupAdmin':
+        return $4.SetGroupAdminRequest();
+      case 'SendGroupMessage':
+        return $4.SendGroupMessageRequest();
+      case 'ListGroupMessages':
+        return $4.ListGroupMessagesRequest();
+      case 'MarkGroupRead':
+        return $4.MarkGroupReadRequest();
+      case 'EditGroupMessage':
+        return $4.EditGroupMessageRequest();
+      case 'UnsendGroupMessage':
+        return $4.UnsendGroupMessageRequest();
+      case 'CommitGroup':
+        return $4.CommitGroupRequest();
+      case 'ListGroupCommits':
+        return $4.ListGroupCommitsRequest();
+      case 'ListGroupWelcomes':
+        return $4.ListGroupWelcomesRequest();
+      case 'AckGroupWelcomes':
+        return $4.AckGroupWelcomesRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -147,6 +211,38 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return editMessage(ctx, request as $4.EditMessageRequest);
       case 'SetMessageTimer':
         return setMessageTimer(ctx, request as $4.SetMessageTimerRequest);
+      case 'CreateGroup':
+        return createGroup(ctx, request as $4.CreateGroupRequest);
+      case 'GetGroup':
+        return getGroup(ctx, request as $4.GetGroupRequest);
+      case 'ListGroups':
+        return listGroups(ctx, request as $4.ListGroupsRequest);
+      case 'RenameGroup':
+        return renameGroup(ctx, request as $4.RenameGroupRequest);
+      case 'AddGroupMembers':
+        return addGroupMembers(ctx, request as $4.AddGroupMembersRequest);
+      case 'RemoveGroupMember':
+        return removeGroupMember(ctx, request as $4.RemoveGroupMemberRequest);
+      case 'SetGroupAdmin':
+        return setGroupAdmin(ctx, request as $4.SetGroupAdminRequest);
+      case 'SendGroupMessage':
+        return sendGroupMessage(ctx, request as $4.SendGroupMessageRequest);
+      case 'ListGroupMessages':
+        return listGroupMessages(ctx, request as $4.ListGroupMessagesRequest);
+      case 'MarkGroupRead':
+        return markGroupRead(ctx, request as $4.MarkGroupReadRequest);
+      case 'EditGroupMessage':
+        return editGroupMessage(ctx, request as $4.EditGroupMessageRequest);
+      case 'UnsendGroupMessage':
+        return unsendGroupMessage(ctx, request as $4.UnsendGroupMessageRequest);
+      case 'CommitGroup':
+        return commitGroup(ctx, request as $4.CommitGroupRequest);
+      case 'ListGroupCommits':
+        return listGroupCommits(ctx, request as $4.ListGroupCommitsRequest);
+      case 'ListGroupWelcomes':
+        return listGroupWelcomes(ctx, request as $4.ListGroupWelcomesRequest);
+      case 'AckGroupWelcomes':
+        return ackGroupWelcomes(ctx, request as $4.AckGroupWelcomesRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

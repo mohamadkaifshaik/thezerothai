@@ -302,6 +302,11 @@ message GetKeyDevicesRequest {
   // 1-10; the caller's own id is allowed. A user reference: translated to and from the public id like every other
   // user id on the wire (options.proto, user_ref).
   repeated string user_ids = 1 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // An encrypted group (messaging.v1 Group, 32 lower-case hex) the caller and every other user in user_ids are members
+  // of: the messaging permission is not asked and every registered device is returned, as for a shared encrypted
+  // conversation. Anyone in user_ids who is not a member of it (or a group the caller is not in, or that is not
+  // encrypted) => the one CANNOT_MESSAGE. Empty: the rules above.
+  string group_id = 2;
 }
 
 message UserKeyDevices {
@@ -327,6 +332,9 @@ message ClaimKeyPackagesRequest {
   // the caller, and then must be one of the caller's devices (an inactive one included). For another user it must be
   // empty or a well-formed device id (else VALIDATION "exclude_device_id") and is ignored.
   string exclude_device_id = 3;
+  // An encrypted group both the caller and user_id are members of (as GetKeyDevicesRequest.group_id): the messaging
+  // permission is not asked. Not a member => the one CANNOT_MESSAGE.
+  string group_id = 4;
 }
 
 message ClaimedKeyPackage {

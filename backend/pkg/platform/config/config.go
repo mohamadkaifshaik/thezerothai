@@ -387,6 +387,9 @@ type Config struct {
 	// Explore grid feed, per caller, after FEATURE_SEARCH. FEATURE_EXPLORE_FEED[_ALLOWLIST|_PERCENT], default off in every
 	// environment; it never ramps ahead of FEATURE_SEARCH.
 	FeatureExploreFeed flags.Spec
+	// FeatureGroups is the flag (wire name `groups`) gating plaintext group chats (the MessagingService group RPCs), checked
+	// after FEATURE_MESSAGING. FEATURE_GROUPS[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureGroups flags.Spec
 	// FeaturePublicIDs is the flag (wire name `public_ids`) for the opaque public user id ("u" + 26 base32 characters)
 	// that replaces the Firebase uid on the wire. FEATURE_PUBLIC_IDS[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Not globally off (on or any rollout): identity mints an id for every account at signup and lazily on
@@ -1385,6 +1388,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1571,6 +1578,7 @@ func Load() (Config, error) {
 		FeatureTrendingMedia:         featureTrendingMedia,
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,
+		FeatureGroups:                featureGroups,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,

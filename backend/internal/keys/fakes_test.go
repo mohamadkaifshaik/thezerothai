@@ -351,6 +351,14 @@ type fakePermission struct {
 	shares      map[string]bool
 	sharesErr   error
 	sharesCalls []string
+	// groups maps "groupID/target" to "both are members of that encrypted group".
+	groups map[string]bool
+}
+
+func (p *fakePermission) SharesEncryptedGroup(_ context.Context, _, targetUID, groupID string) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.groups[groupID+"/"+targetUID], nil
 }
 
 func (p *fakePermission) CanMessage(_ context.Context, _, targetUID string) error {

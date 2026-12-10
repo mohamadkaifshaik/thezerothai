@@ -184,6 +184,9 @@ func (s *Server) GetKeyDevices(ctx context.Context, req *connect.Request[keysv1.
 	}
 	defer cancel()
 	userIDs := req.Msg.GetUserIds()
+	if ctx, err = scopeGroup(ctx, req.Msg.GetGroupId()); err != nil {
+		return nil, err
+	}
 	byUser, err := s.svc.GetDevices(ctx, uid, userIDs)
 	if err != nil {
 		return nil, err
@@ -204,6 +207,9 @@ func (s *Server) ClaimKeyPackages(ctx context.Context, req *connect.Request[keys
 		return nil, err
 	}
 	defer cancel()
+	if ctx, err = scopeGroup(ctx, m.GetGroupId()); err != nil {
+		return nil, err
+	}
 	got, convID, err := s.svc.Claim(ctx, uid, m.GetUserId(), m.GetExcludeDeviceId())
 	if err != nil {
 		return nil, err
@@ -243,4 +249,12 @@ func ts(t time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(t)
+}
+
+// scopeGroup validates a request's group_id and scopes ctx to it (keys.WithGroup); "" is the one-to-one rules.
+func scopeGroup(ctx context.Context, gid string) (context.Context, error) {
+	if gid != "" && !ValidGroupID(gid) {
+		return ctx, invalid(ctx, "group_id", "group_id is not valid")
+	}
+	return WithGroup(ctx, gid), nil
 }

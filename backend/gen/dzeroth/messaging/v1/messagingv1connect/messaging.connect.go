@@ -6,8 +6,9 @@
 // (encryption NONE) or end-to-end encrypted with MLS (encryption MLS; see "End-to-end encryption" below).
 // Owner module: backend/internal/messaging. Collections owned: conversations/{convId}, its messages/{msgId} and
 // commits/{generation_epoch} subcollections, and the per-user entries users/{uid}/dmInbox/{convId},
-// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}. Only messaging.Service reads or writes
-// them; firestore.rules stay deny-all to clients.
+// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}, and the plaintext group chats groups/{groupId}
+// with its groupMessages/{msgId} subcollection ("Group chats" below). Only messaging.Service reads or writes them;
+// firestore.rules stay deny-all to clients.
 //
 // Who can message whom (founder decision F2): mutual follows land in the recipient's Inbox; everyone else
 // lands in the recipient's Message requests (folder REQUESTS) until the recipient accepts or replies. Muted senders
@@ -339,6 +340,54 @@ const (
 	// MessagingServiceSetMessageTimerProcedure is the fully-qualified name of the MessagingService's
 	// SetMessageTimer RPC.
 	MessagingServiceSetMessageTimerProcedure = "/dzeroth.messaging.v1.MessagingService/SetMessageTimer"
+	// MessagingServiceCreateGroupProcedure is the fully-qualified name of the MessagingService's
+	// CreateGroup RPC.
+	MessagingServiceCreateGroupProcedure = "/dzeroth.messaging.v1.MessagingService/CreateGroup"
+	// MessagingServiceGetGroupProcedure is the fully-qualified name of the MessagingService's GetGroup
+	// RPC.
+	MessagingServiceGetGroupProcedure = "/dzeroth.messaging.v1.MessagingService/GetGroup"
+	// MessagingServiceListGroupsProcedure is the fully-qualified name of the MessagingService's
+	// ListGroups RPC.
+	MessagingServiceListGroupsProcedure = "/dzeroth.messaging.v1.MessagingService/ListGroups"
+	// MessagingServiceRenameGroupProcedure is the fully-qualified name of the MessagingService's
+	// RenameGroup RPC.
+	MessagingServiceRenameGroupProcedure = "/dzeroth.messaging.v1.MessagingService/RenameGroup"
+	// MessagingServiceAddGroupMembersProcedure is the fully-qualified name of the MessagingService's
+	// AddGroupMembers RPC.
+	MessagingServiceAddGroupMembersProcedure = "/dzeroth.messaging.v1.MessagingService/AddGroupMembers"
+	// MessagingServiceRemoveGroupMemberProcedure is the fully-qualified name of the MessagingService's
+	// RemoveGroupMember RPC.
+	MessagingServiceRemoveGroupMemberProcedure = "/dzeroth.messaging.v1.MessagingService/RemoveGroupMember"
+	// MessagingServiceSetGroupAdminProcedure is the fully-qualified name of the MessagingService's
+	// SetGroupAdmin RPC.
+	MessagingServiceSetGroupAdminProcedure = "/dzeroth.messaging.v1.MessagingService/SetGroupAdmin"
+	// MessagingServiceSendGroupMessageProcedure is the fully-qualified name of the MessagingService's
+	// SendGroupMessage RPC.
+	MessagingServiceSendGroupMessageProcedure = "/dzeroth.messaging.v1.MessagingService/SendGroupMessage"
+	// MessagingServiceListGroupMessagesProcedure is the fully-qualified name of the MessagingService's
+	// ListGroupMessages RPC.
+	MessagingServiceListGroupMessagesProcedure = "/dzeroth.messaging.v1.MessagingService/ListGroupMessages"
+	// MessagingServiceMarkGroupReadProcedure is the fully-qualified name of the MessagingService's
+	// MarkGroupRead RPC.
+	MessagingServiceMarkGroupReadProcedure = "/dzeroth.messaging.v1.MessagingService/MarkGroupRead"
+	// MessagingServiceEditGroupMessageProcedure is the fully-qualified name of the MessagingService's
+	// EditGroupMessage RPC.
+	MessagingServiceEditGroupMessageProcedure = "/dzeroth.messaging.v1.MessagingService/EditGroupMessage"
+	// MessagingServiceUnsendGroupMessageProcedure is the fully-qualified name of the MessagingService's
+	// UnsendGroupMessage RPC.
+	MessagingServiceUnsendGroupMessageProcedure = "/dzeroth.messaging.v1.MessagingService/UnsendGroupMessage"
+	// MessagingServiceCommitGroupProcedure is the fully-qualified name of the MessagingService's
+	// CommitGroup RPC.
+	MessagingServiceCommitGroupProcedure = "/dzeroth.messaging.v1.MessagingService/CommitGroup"
+	// MessagingServiceListGroupCommitsProcedure is the fully-qualified name of the MessagingService's
+	// ListGroupCommits RPC.
+	MessagingServiceListGroupCommitsProcedure = "/dzeroth.messaging.v1.MessagingService/ListGroupCommits"
+	// MessagingServiceListGroupWelcomesProcedure is the fully-qualified name of the MessagingService's
+	// ListGroupWelcomes RPC.
+	MessagingServiceListGroupWelcomesProcedure = "/dzeroth.messaging.v1.MessagingService/ListGroupWelcomes"
+	// MessagingServiceAckGroupWelcomesProcedure is the fully-qualified name of the MessagingService's
+	// AckGroupWelcomes RPC.
+	MessagingServiceAckGroupWelcomesProcedure = "/dzeroth.messaging.v1.MessagingService/AckGroupWelcomes"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -753,6 +802,52 @@ type MessagingServiceClient interface {
 	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
 	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
 	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
+	// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+	// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+	// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
+	// One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
+	// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
+	// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
+	// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+	// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+	AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error)
+	// Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+	// the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+	RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error)
+	// Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+	// metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+	SetGroupAdmin(context.Context, *connect.Request[v1.SetGroupAdminRequest]) (*connect.Response[v1.SetGroupAdminResponse], error)
+	// Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+	// "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+	// grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+	// ("messages_daily").
+	SendGroupMessage(context.Context, *connect.Request[v1.SendGroupMessageRequest]) (*connect.Response[v1.SendGroupMessageResponse], error)
+	// A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+	// first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+	// after the caller joined. Rate limit: the messaging read bucket.
+	ListGroupMessages(context.Context, *connect.Request[v1.ListGroupMessagesRequest]) (*connect.Response[v1.ListGroupMessagesResponse], error)
+	// Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+	MarkGroupRead(context.Context, *connect.Request[v1.MarkGroupReadRequest]) (*connect.Response[v1.MarkGroupReadResponse], error)
+	// Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+	// metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+	EditGroupMessage(context.Context, *connect.Request[v1.EditGroupMessageRequest]) (*connect.Response[v1.EditGroupMessageResponse], error)
+	// Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+	// Rate limit: "messages_mutation_daily".
+	UnsendGroupMessage(context.Context, *connect.Request[v1.UnsendGroupMessageRequest]) (*connect.Response[v1.UnsendGroupMessageResponse], error)
+	// Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+	// for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+	// "messages_commits_daily".
+	CommitGroup(context.Context, *connect.Request[v1.CommitGroupRequest]) (*connect.Response[v1.CommitGroupResponse], error)
+	// The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+	ListGroupCommits(context.Context, *connect.Request[v1.ListGroupCommitsRequest]) (*connect.Response[v1.ListGroupCommitsResponse], error)
+	// The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+	ListGroupWelcomes(context.Context, *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error)
+	// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+	AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -882,6 +977,107 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
 			connect.WithClientOptions(opts...),
 		),
+		createGroup: connect.NewClient[v1.CreateGroupRequest, v1.CreateGroupResponse](
+			httpClient,
+			baseURL+MessagingServiceCreateGroupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("CreateGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		getGroup: connect.NewClient[v1.GetGroupRequest, v1.GetGroupResponse](
+			httpClient,
+			baseURL+MessagingServiceGetGroupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("GetGroup")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listGroups: connect.NewClient[v1.ListGroupsRequest, v1.ListGroupsResponse](
+			httpClient,
+			baseURL+MessagingServiceListGroupsProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListGroups")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		renameGroup: connect.NewClient[v1.RenameGroupRequest, v1.RenameGroupResponse](
+			httpClient,
+			baseURL+MessagingServiceRenameGroupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("RenameGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		addGroupMembers: connect.NewClient[v1.AddGroupMembersRequest, v1.AddGroupMembersResponse](
+			httpClient,
+			baseURL+MessagingServiceAddGroupMembersProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("AddGroupMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		removeGroupMember: connect.NewClient[v1.RemoveGroupMemberRequest, v1.RemoveGroupMemberResponse](
+			httpClient,
+			baseURL+MessagingServiceRemoveGroupMemberProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("RemoveGroupMember")),
+			connect.WithClientOptions(opts...),
+		),
+		setGroupAdmin: connect.NewClient[v1.SetGroupAdminRequest, v1.SetGroupAdminResponse](
+			httpClient,
+			baseURL+MessagingServiceSetGroupAdminProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("SetGroupAdmin")),
+			connect.WithClientOptions(opts...),
+		),
+		sendGroupMessage: connect.NewClient[v1.SendGroupMessageRequest, v1.SendGroupMessageResponse](
+			httpClient,
+			baseURL+MessagingServiceSendGroupMessageProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("SendGroupMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		listGroupMessages: connect.NewClient[v1.ListGroupMessagesRequest, v1.ListGroupMessagesResponse](
+			httpClient,
+			baseURL+MessagingServiceListGroupMessagesProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListGroupMessages")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		markGroupRead: connect.NewClient[v1.MarkGroupReadRequest, v1.MarkGroupReadResponse](
+			httpClient,
+			baseURL+MessagingServiceMarkGroupReadProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("MarkGroupRead")),
+			connect.WithClientOptions(opts...),
+		),
+		editGroupMessage: connect.NewClient[v1.EditGroupMessageRequest, v1.EditGroupMessageResponse](
+			httpClient,
+			baseURL+MessagingServiceEditGroupMessageProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("EditGroupMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		unsendGroupMessage: connect.NewClient[v1.UnsendGroupMessageRequest, v1.UnsendGroupMessageResponse](
+			httpClient,
+			baseURL+MessagingServiceUnsendGroupMessageProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("UnsendGroupMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		commitGroup: connect.NewClient[v1.CommitGroupRequest, v1.CommitGroupResponse](
+			httpClient,
+			baseURL+MessagingServiceCommitGroupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("CommitGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		listGroupCommits: connect.NewClient[v1.ListGroupCommitsRequest, v1.ListGroupCommitsResponse](
+			httpClient,
+			baseURL+MessagingServiceListGroupCommitsProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListGroupCommits")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listGroupWelcomes: connect.NewClient[v1.ListGroupWelcomesRequest, v1.ListGroupWelcomesResponse](
+			httpClient,
+			baseURL+MessagingServiceListGroupWelcomesProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("ListGroupWelcomes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		ackGroupWelcomes: connect.NewClient[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse](
+			httpClient,
+			baseURL+MessagingServiceAckGroupWelcomesProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("AckGroupWelcomes")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -905,6 +1101,22 @@ type messagingServiceClient struct {
 	createRealtimeTicket    *connect.Client[v1.CreateRealtimeTicketRequest, v1.CreateRealtimeTicketResponse]
 	editMessage             *connect.Client[v1.EditMessageRequest, v1.EditMessageResponse]
 	setMessageTimer         *connect.Client[v1.SetMessageTimerRequest, v1.SetMessageTimerResponse]
+	createGroup             *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
+	getGroup                *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
+	listGroups              *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
+	renameGroup             *connect.Client[v1.RenameGroupRequest, v1.RenameGroupResponse]
+	addGroupMembers         *connect.Client[v1.AddGroupMembersRequest, v1.AddGroupMembersResponse]
+	removeGroupMember       *connect.Client[v1.RemoveGroupMemberRequest, v1.RemoveGroupMemberResponse]
+	setGroupAdmin           *connect.Client[v1.SetGroupAdminRequest, v1.SetGroupAdminResponse]
+	sendGroupMessage        *connect.Client[v1.SendGroupMessageRequest, v1.SendGroupMessageResponse]
+	listGroupMessages       *connect.Client[v1.ListGroupMessagesRequest, v1.ListGroupMessagesResponse]
+	markGroupRead           *connect.Client[v1.MarkGroupReadRequest, v1.MarkGroupReadResponse]
+	editGroupMessage        *connect.Client[v1.EditGroupMessageRequest, v1.EditGroupMessageResponse]
+	unsendGroupMessage      *connect.Client[v1.UnsendGroupMessageRequest, v1.UnsendGroupMessageResponse]
+	commitGroup             *connect.Client[v1.CommitGroupRequest, v1.CommitGroupResponse]
+	listGroupCommits        *connect.Client[v1.ListGroupCommitsRequest, v1.ListGroupCommitsResponse]
+	listGroupWelcomes       *connect.Client[v1.ListGroupWelcomesRequest, v1.ListGroupWelcomesResponse]
+	ackGroupWelcomes        *connect.Client[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -995,6 +1207,86 @@ func (c *messagingServiceClient) EditMessage(ctx context.Context, req *connect.R
 // SetMessageTimer calls dzeroth.messaging.v1.MessagingService.SetMessageTimer.
 func (c *messagingServiceClient) SetMessageTimer(ctx context.Context, req *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
 	return c.setMessageTimer.CallUnary(ctx, req)
+}
+
+// CreateGroup calls dzeroth.messaging.v1.MessagingService.CreateGroup.
+func (c *messagingServiceClient) CreateGroup(ctx context.Context, req *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error) {
+	return c.createGroup.CallUnary(ctx, req)
+}
+
+// GetGroup calls dzeroth.messaging.v1.MessagingService.GetGroup.
+func (c *messagingServiceClient) GetGroup(ctx context.Context, req *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error) {
+	return c.getGroup.CallUnary(ctx, req)
+}
+
+// ListGroups calls dzeroth.messaging.v1.MessagingService.ListGroups.
+func (c *messagingServiceClient) ListGroups(ctx context.Context, req *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error) {
+	return c.listGroups.CallUnary(ctx, req)
+}
+
+// RenameGroup calls dzeroth.messaging.v1.MessagingService.RenameGroup.
+func (c *messagingServiceClient) RenameGroup(ctx context.Context, req *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error) {
+	return c.renameGroup.CallUnary(ctx, req)
+}
+
+// AddGroupMembers calls dzeroth.messaging.v1.MessagingService.AddGroupMembers.
+func (c *messagingServiceClient) AddGroupMembers(ctx context.Context, req *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error) {
+	return c.addGroupMembers.CallUnary(ctx, req)
+}
+
+// RemoveGroupMember calls dzeroth.messaging.v1.MessagingService.RemoveGroupMember.
+func (c *messagingServiceClient) RemoveGroupMember(ctx context.Context, req *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error) {
+	return c.removeGroupMember.CallUnary(ctx, req)
+}
+
+// SetGroupAdmin calls dzeroth.messaging.v1.MessagingService.SetGroupAdmin.
+func (c *messagingServiceClient) SetGroupAdmin(ctx context.Context, req *connect.Request[v1.SetGroupAdminRequest]) (*connect.Response[v1.SetGroupAdminResponse], error) {
+	return c.setGroupAdmin.CallUnary(ctx, req)
+}
+
+// SendGroupMessage calls dzeroth.messaging.v1.MessagingService.SendGroupMessage.
+func (c *messagingServiceClient) SendGroupMessage(ctx context.Context, req *connect.Request[v1.SendGroupMessageRequest]) (*connect.Response[v1.SendGroupMessageResponse], error) {
+	return c.sendGroupMessage.CallUnary(ctx, req)
+}
+
+// ListGroupMessages calls dzeroth.messaging.v1.MessagingService.ListGroupMessages.
+func (c *messagingServiceClient) ListGroupMessages(ctx context.Context, req *connect.Request[v1.ListGroupMessagesRequest]) (*connect.Response[v1.ListGroupMessagesResponse], error) {
+	return c.listGroupMessages.CallUnary(ctx, req)
+}
+
+// MarkGroupRead calls dzeroth.messaging.v1.MessagingService.MarkGroupRead.
+func (c *messagingServiceClient) MarkGroupRead(ctx context.Context, req *connect.Request[v1.MarkGroupReadRequest]) (*connect.Response[v1.MarkGroupReadResponse], error) {
+	return c.markGroupRead.CallUnary(ctx, req)
+}
+
+// EditGroupMessage calls dzeroth.messaging.v1.MessagingService.EditGroupMessage.
+func (c *messagingServiceClient) EditGroupMessage(ctx context.Context, req *connect.Request[v1.EditGroupMessageRequest]) (*connect.Response[v1.EditGroupMessageResponse], error) {
+	return c.editGroupMessage.CallUnary(ctx, req)
+}
+
+// UnsendGroupMessage calls dzeroth.messaging.v1.MessagingService.UnsendGroupMessage.
+func (c *messagingServiceClient) UnsendGroupMessage(ctx context.Context, req *connect.Request[v1.UnsendGroupMessageRequest]) (*connect.Response[v1.UnsendGroupMessageResponse], error) {
+	return c.unsendGroupMessage.CallUnary(ctx, req)
+}
+
+// CommitGroup calls dzeroth.messaging.v1.MessagingService.CommitGroup.
+func (c *messagingServiceClient) CommitGroup(ctx context.Context, req *connect.Request[v1.CommitGroupRequest]) (*connect.Response[v1.CommitGroupResponse], error) {
+	return c.commitGroup.CallUnary(ctx, req)
+}
+
+// ListGroupCommits calls dzeroth.messaging.v1.MessagingService.ListGroupCommits.
+func (c *messagingServiceClient) ListGroupCommits(ctx context.Context, req *connect.Request[v1.ListGroupCommitsRequest]) (*connect.Response[v1.ListGroupCommitsResponse], error) {
+	return c.listGroupCommits.CallUnary(ctx, req)
+}
+
+// ListGroupWelcomes calls dzeroth.messaging.v1.MessagingService.ListGroupWelcomes.
+func (c *messagingServiceClient) ListGroupWelcomes(ctx context.Context, req *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error) {
+	return c.listGroupWelcomes.CallUnary(ctx, req)
+}
+
+// AckGroupWelcomes calls dzeroth.messaging.v1.MessagingService.AckGroupWelcomes.
+func (c *messagingServiceClient) AckGroupWelcomes(ctx context.Context, req *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error) {
+	return c.ackGroupWelcomes.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1410,6 +1702,52 @@ type MessagingServiceHandler interface {
 	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
 	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
 	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
+	// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+	// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+	// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
+	// One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
+	// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
+	// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
+	// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+	// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+	AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error)
+	// Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+	// the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+	RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error)
+	// Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+	// metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+	SetGroupAdmin(context.Context, *connect.Request[v1.SetGroupAdminRequest]) (*connect.Response[v1.SetGroupAdminResponse], error)
+	// Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+	// "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+	// grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+	// ("messages_daily").
+	SendGroupMessage(context.Context, *connect.Request[v1.SendGroupMessageRequest]) (*connect.Response[v1.SendGroupMessageResponse], error)
+	// A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+	// first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+	// after the caller joined. Rate limit: the messaging read bucket.
+	ListGroupMessages(context.Context, *connect.Request[v1.ListGroupMessagesRequest]) (*connect.Response[v1.ListGroupMessagesResponse], error)
+	// Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+	MarkGroupRead(context.Context, *connect.Request[v1.MarkGroupReadRequest]) (*connect.Response[v1.MarkGroupReadResponse], error)
+	// Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+	// metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+	EditGroupMessage(context.Context, *connect.Request[v1.EditGroupMessageRequest]) (*connect.Response[v1.EditGroupMessageResponse], error)
+	// Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+	// Rate limit: "messages_mutation_daily".
+	UnsendGroupMessage(context.Context, *connect.Request[v1.UnsendGroupMessageRequest]) (*connect.Response[v1.UnsendGroupMessageResponse], error)
+	// Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+	// for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+	// "messages_commits_daily".
+	CommitGroup(context.Context, *connect.Request[v1.CommitGroupRequest]) (*connect.Response[v1.CommitGroupResponse], error)
+	// The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+	ListGroupCommits(context.Context, *connect.Request[v1.ListGroupCommitsRequest]) (*connect.Response[v1.ListGroupCommitsResponse], error)
+	// The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+	ListGroupWelcomes(context.Context, *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error)
+	// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+	AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1535,6 +1873,107 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceCreateGroupHandler := connect.NewUnaryHandler(
+		MessagingServiceCreateGroupProcedure,
+		svc.CreateGroup,
+		connect.WithSchema(messagingServiceMethods.ByName("CreateGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceGetGroupHandler := connect.NewUnaryHandler(
+		MessagingServiceGetGroupProcedure,
+		svc.GetGroup,
+		connect.WithSchema(messagingServiceMethods.ByName("GetGroup")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListGroupsHandler := connect.NewUnaryHandler(
+		MessagingServiceListGroupsProcedure,
+		svc.ListGroups,
+		connect.WithSchema(messagingServiceMethods.ByName("ListGroups")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceRenameGroupHandler := connect.NewUnaryHandler(
+		MessagingServiceRenameGroupProcedure,
+		svc.RenameGroup,
+		connect.WithSchema(messagingServiceMethods.ByName("RenameGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceAddGroupMembersHandler := connect.NewUnaryHandler(
+		MessagingServiceAddGroupMembersProcedure,
+		svc.AddGroupMembers,
+		connect.WithSchema(messagingServiceMethods.ByName("AddGroupMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceRemoveGroupMemberHandler := connect.NewUnaryHandler(
+		MessagingServiceRemoveGroupMemberProcedure,
+		svc.RemoveGroupMember,
+		connect.WithSchema(messagingServiceMethods.ByName("RemoveGroupMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceSetGroupAdminHandler := connect.NewUnaryHandler(
+		MessagingServiceSetGroupAdminProcedure,
+		svc.SetGroupAdmin,
+		connect.WithSchema(messagingServiceMethods.ByName("SetGroupAdmin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceSendGroupMessageHandler := connect.NewUnaryHandler(
+		MessagingServiceSendGroupMessageProcedure,
+		svc.SendGroupMessage,
+		connect.WithSchema(messagingServiceMethods.ByName("SendGroupMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListGroupMessagesHandler := connect.NewUnaryHandler(
+		MessagingServiceListGroupMessagesProcedure,
+		svc.ListGroupMessages,
+		connect.WithSchema(messagingServiceMethods.ByName("ListGroupMessages")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceMarkGroupReadHandler := connect.NewUnaryHandler(
+		MessagingServiceMarkGroupReadProcedure,
+		svc.MarkGroupRead,
+		connect.WithSchema(messagingServiceMethods.ByName("MarkGroupRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceEditGroupMessageHandler := connect.NewUnaryHandler(
+		MessagingServiceEditGroupMessageProcedure,
+		svc.EditGroupMessage,
+		connect.WithSchema(messagingServiceMethods.ByName("EditGroupMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceUnsendGroupMessageHandler := connect.NewUnaryHandler(
+		MessagingServiceUnsendGroupMessageProcedure,
+		svc.UnsendGroupMessage,
+		connect.WithSchema(messagingServiceMethods.ByName("UnsendGroupMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceCommitGroupHandler := connect.NewUnaryHandler(
+		MessagingServiceCommitGroupProcedure,
+		svc.CommitGroup,
+		connect.WithSchema(messagingServiceMethods.ByName("CommitGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListGroupCommitsHandler := connect.NewUnaryHandler(
+		MessagingServiceListGroupCommitsProcedure,
+		svc.ListGroupCommits,
+		connect.WithSchema(messagingServiceMethods.ByName("ListGroupCommits")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceListGroupWelcomesHandler := connect.NewUnaryHandler(
+		MessagingServiceListGroupWelcomesProcedure,
+		svc.ListGroupWelcomes,
+		connect.WithSchema(messagingServiceMethods.ByName("ListGroupWelcomes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceAckGroupWelcomesHandler := connect.NewUnaryHandler(
+		MessagingServiceAckGroupWelcomesProcedure,
+		svc.AckGroupWelcomes,
+		connect.WithSchema(messagingServiceMethods.ByName("AckGroupWelcomes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -1573,6 +2012,38 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceEditMessageHandler.ServeHTTP(w, r)
 		case MessagingServiceSetMessageTimerProcedure:
 			messagingServiceSetMessageTimerHandler.ServeHTTP(w, r)
+		case MessagingServiceCreateGroupProcedure:
+			messagingServiceCreateGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceGetGroupProcedure:
+			messagingServiceGetGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceListGroupsProcedure:
+			messagingServiceListGroupsHandler.ServeHTTP(w, r)
+		case MessagingServiceRenameGroupProcedure:
+			messagingServiceRenameGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceAddGroupMembersProcedure:
+			messagingServiceAddGroupMembersHandler.ServeHTTP(w, r)
+		case MessagingServiceRemoveGroupMemberProcedure:
+			messagingServiceRemoveGroupMemberHandler.ServeHTTP(w, r)
+		case MessagingServiceSetGroupAdminProcedure:
+			messagingServiceSetGroupAdminHandler.ServeHTTP(w, r)
+		case MessagingServiceSendGroupMessageProcedure:
+			messagingServiceSendGroupMessageHandler.ServeHTTP(w, r)
+		case MessagingServiceListGroupMessagesProcedure:
+			messagingServiceListGroupMessagesHandler.ServeHTTP(w, r)
+		case MessagingServiceMarkGroupReadProcedure:
+			messagingServiceMarkGroupReadHandler.ServeHTTP(w, r)
+		case MessagingServiceEditGroupMessageProcedure:
+			messagingServiceEditGroupMessageHandler.ServeHTTP(w, r)
+		case MessagingServiceUnsendGroupMessageProcedure:
+			messagingServiceUnsendGroupMessageHandler.ServeHTTP(w, r)
+		case MessagingServiceCommitGroupProcedure:
+			messagingServiceCommitGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceListGroupCommitsProcedure:
+			messagingServiceListGroupCommitsHandler.ServeHTTP(w, r)
+		case MessagingServiceListGroupWelcomesProcedure:
+			messagingServiceListGroupWelcomesHandler.ServeHTTP(w, r)
+		case MessagingServiceAckGroupWelcomesProcedure:
+			messagingServiceAckGroupWelcomesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1652,4 +2123,68 @@ func (UnimplementedMessagingServiceHandler) EditMessage(context.Context, *connec
 
 func (UnimplementedMessagingServiceHandler) SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.SetMessageTimer is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CreateGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.GetGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListGroups is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.RenameGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.AddGroupMembers is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.RemoveGroupMember is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) SetGroupAdmin(context.Context, *connect.Request[v1.SetGroupAdminRequest]) (*connect.Response[v1.SetGroupAdminResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.SetGroupAdmin is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) SendGroupMessage(context.Context, *connect.Request[v1.SendGroupMessageRequest]) (*connect.Response[v1.SendGroupMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.SendGroupMessage is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListGroupMessages(context.Context, *connect.Request[v1.ListGroupMessagesRequest]) (*connect.Response[v1.ListGroupMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListGroupMessages is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) MarkGroupRead(context.Context, *connect.Request[v1.MarkGroupReadRequest]) (*connect.Response[v1.MarkGroupReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.MarkGroupRead is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) EditGroupMessage(context.Context, *connect.Request[v1.EditGroupMessageRequest]) (*connect.Response[v1.EditGroupMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.EditGroupMessage is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) UnsendGroupMessage(context.Context, *connect.Request[v1.UnsendGroupMessageRequest]) (*connect.Response[v1.UnsendGroupMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.UnsendGroupMessage is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) CommitGroup(context.Context, *connect.Request[v1.CommitGroupRequest]) (*connect.Response[v1.CommitGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CommitGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListGroupCommits(context.Context, *connect.Request[v1.ListGroupCommitsRequest]) (*connect.Response[v1.ListGroupCommitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListGroupCommits is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) ListGroupWelcomes(context.Context, *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.ListGroupWelcomes is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.AckGroupWelcomes is not implemented"))
 }

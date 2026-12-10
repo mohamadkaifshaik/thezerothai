@@ -53,7 +53,9 @@ type Limits struct {
 // Deps are the collaborators of the service. Repo, Social and Profiles are required for ListConversations and SendMessage; Events and Badge may
 // be nil (no push, no badge cache yet).
 type Deps struct {
-	Repo   Repo
+	Repo Repo
+	// Groups stores plaintext group chats (groups_repo.go); nil makes every group RPC an internal error.
+	Groups GroupRepo
 	Social Social
 	// TxSocial reads the recipient's graph inside the send transaction and TxProfiles the recipient's users doc inside the
 	// transaction of a send that creates a conversation; both are required for SendMessage.
@@ -142,6 +144,12 @@ func New(fc FlagChecker, d Deps) Service {
 // guard is the flag gate of every method, run before any Firestore access. Disabled is FAILED_PRECONDITION +
 // FEATURE_DISABLED with metadata feature=messaging, before any read. A nil checker is off for everyone.
 func (s *service) guard(ctx context.Context, uid string, class flagClass) error {
+	return s.guardClassFlag(ctx, uid, class, FlagName)
+}
+
+// guardClassFlag is guard for another flag name (FEATURE_GROUPS after FEATURE_MESSAGING): the same classes and answer, with
+// metadata feature = name.
+func (s *service) guardClassFlag(ctx context.Context, uid string, class flagClass, name string) error {
 	enabled := func(uid, name string) bool {
 		if s.flags == nil {
 			return false
@@ -151,14 +159,14 @@ func (s *service) guard(ctx context.Context, uid string, class flagClass) error 
 		}
 		return s.flags.Enabled(uid, name)
 	}
-	err := flags.Guard(ctx, enabled, uid, FlagName)
+	err := flags.Guard(ctx, enabled, uid, name)
 	if err == nil {
 		return nil
 	}
-	logger.SetRequestField(ctx, "feature", FlagName)
+	logger.SetRequestField(ctx, "feature", name)
 	var ae *apierr.Error
 	if errors.As(err, &ae) {
-		return ae.WithMeta("feature", FlagName)
+		return ae.WithMeta("feature", name)
 	}
 	return err
 }
