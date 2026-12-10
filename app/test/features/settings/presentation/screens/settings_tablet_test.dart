@@ -96,7 +96,7 @@ const _flatLabels = [
   'SESSION',
 ];
 
-/// The tablet categories list (plan section 4.3 order), Sign out last.
+/// The tablet categories list, in order, Sign out last.
 const _categoryList = [
   'Your account',
   'Privacy & safety',
@@ -220,7 +220,7 @@ void main() {
     registerFallbackValue(const AuthSignOutRequested());
   });
 
-  group('widths (plan section 2.3)', () {
+  group('widths', () {
     for (final MapEntry(key: mode, value: flags)
         in kSettingsFlagModes.entries) {
       for (final width in _widths) {
@@ -299,7 +299,7 @@ void main() {
     }
   });
 
-  group('band B geometry (plan section 3, code LD)', () {
+  group('band B geometry', () {
     for (final (width, list, detail) in const [
       (840.0, 320.0, 439.0),
       (1024.0, 377.0, 566.0),
@@ -938,7 +938,7 @@ void main() {
     },
   );
 
-  group('tablet matrix cells (plan section 5.5, 20 cells)', () {
+  group('tablet matrix cells (20 cells)', () {
     for (final brightness in Brightness.values) {
       for (final width in kTabletMatrixWidths) {
         for (final scale in kTabletTextScales) {

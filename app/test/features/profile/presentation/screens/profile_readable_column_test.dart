@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/profile_tablet_rig.dart';
 
-/// T8e: the Profile's tab bar in the readable column (tablet plan sections
-/// 2.2, 3 and 6.3). The tabs sit in the 680 column (`readableInset`). The
-/// bar is the Notifications-style (Dz) bar: its hairline is its own bottom
-/// border, under the column, with no bleed across the rest of the pane.
+/// T8e: the Profile's tab bar in the readable column. The tabs sit in the 680
+/// column (`readableInset`). The bar is the Notifications-style (Dz) bar: its
+/// hairline is its own bottom border, under the column, with no bleed across
+/// the rest of the pane.
 void main() {
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 

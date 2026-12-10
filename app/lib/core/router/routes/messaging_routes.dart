@@ -22,7 +22,7 @@ List<RouteBase> messagingRootRoutes() => [
     path: AppRouter.messageNewPath,
     pageBuilder: (context, state) => RecipientPickerPage(key: state.pageKey),
   ),
-  // The two thread routes stay root (tablet plan section 5.3): full
+  // The two thread routes stay root: full
   // screen below 840dp and on desktop, the split page (rail, list,
   // thread) at 840-1199dp on the tablet layout. `ThreadRoutePage` keeps
   // the `AuthGate` outermost and the thread's state across 840dp.

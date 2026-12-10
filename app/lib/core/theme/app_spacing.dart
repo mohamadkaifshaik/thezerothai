@@ -290,8 +290,7 @@ abstract final class AppBreakpoints {
   static const double mobile = 600;
 
   /// The Material 3 *expanded* boundary inside the tablet range: 600-839 is
-  /// band A (one fluid column), 840-1199 band B (two panes). Tablet plan
-  /// section 1.
+  /// band A (one fluid column), 840-1199 band B (two panes).
   static const double expanded = 840;
 
   /// Desktop from: the persistent left sidebar and wide multi-pane layouts
@@ -510,7 +509,7 @@ abstract final class AppSize {
   /// Boundary width of outline buttons and chips (component themes).
   static const double componentBorder = 1.5;
 
-  // The tablet layout, 600-1199 dp (tablet plan section 1).
+  // The tablet layout, 600-1199 dp.
 
   /// Width of the pinned `AppNavRail` (plus the leading safe-area inset).
   static const double railCompact = 80;
@@ -531,8 +530,7 @@ abstract final class AppSize {
   static const double dialogMax = 560;
   static const double composerDialogMax = 600;
 
-  /// Tallest the composer dialogs grow: `min(85 % of H, this)` (tablet plan
-  /// section 4.1, Composer row).
+  /// Tallest the composer dialogs grow: `min(85 % of H, this)`.
   static const double composerDialogMaxHeight = 720;
 
   /// The desktop reply dialog (desktop ReplyComposer mock, dz.css `.scrim`
@@ -547,7 +545,7 @@ abstract final class AppSize {
   static const double counterRing = 24;
 
   /// Width range of a confirm or alert dialog on the tablet layout ("D
-  /// 280-400", tablet plan section 4.2).
+  /// 280-400").
   static const double alertDialogMin = 280;
   static const double alertDialogMax = 400;
 

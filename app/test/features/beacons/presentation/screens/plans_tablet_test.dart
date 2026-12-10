@@ -43,8 +43,7 @@ Rect _primary(WidgetTester tester) =>
 Finder _back(Finder scope) =>
     find.descendant(of: scope, matching: find.byTooltip('Back'));
 
-/// Plans list–detail on the tablet layout (tablet plan T5: section 3 code LD,
-/// section 4.1 Home/PlanDetail/PlanPeople/MyPlans rows, section 5.2).
+/// Plans list–detail on the tablet layout.
 void main() {
   // Off the tablet layout (`ui_shell` + `ui_tablet`, 600-1199) nothing new
   // appears and nothing new is sent: no list pane, no "Your plans", no
@@ -495,7 +494,7 @@ void main() {
     });
   });
 
-  // Tablet plan section 5.2: the list cubit is hoisted, so the list pane
+  // The list cubit is hoisted, so the list pane
   // appearing or going away at 840 sends nothing; the selection is the URL.
   group('across 839 <-> 840', () {
     testWidgets('/plans: the list moves into the pane and back; one load, '
@@ -722,7 +721,7 @@ void main() {
     });
   });
 
-  group('tablet matrix cells (plan section 5.5, 20 cells)', () {
+  group('tablet matrix cells (20 cells)', () {
     for (final brightness in Brightness.values) {
       for (final width in kTabletMatrixWidths) {
         for (final scale in kTabletTextScales) {

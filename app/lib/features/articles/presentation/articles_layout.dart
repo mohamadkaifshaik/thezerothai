@@ -104,7 +104,7 @@ extension _ArticlesLayout on _ArticlesScreenState {
   /// elsewhere). There the library sits at the leading edge and the page at
   /// the trailing edge of the window, so each pads by its side's inset (a
   /// landscape phone's notch), and the library is the list pane of
-  /// `C = W - insets` (tablet plan section 3).
+  /// `C = W - insets`.
   Widget _withLibrary(
     BoxConstraints constraints,
     Widget page, {

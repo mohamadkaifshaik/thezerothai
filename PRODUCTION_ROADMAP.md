@@ -180,7 +180,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - [x] W7: the Messages empty state's New message button and note follow the view's alignment (start on wide,
     centred on phones). Explore's empty states were already start-aligned. Also fixed: with groups but no
     one-to-one chats, the inbox says "No direct messages yet" instead of "Welcome to your inbox".
-  - [ ] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
+  - [x] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
     needs a careful pass of its own.
 - [x] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
   - [x] Shell keys (`ShellShortcuts` in `core/widgets/shell/shell_shortcuts.dart`): `n` a new post (only where the
@@ -212,11 +212,18 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+  - [x] B7: the hot-counter tests wrote their markers on the wall clock, so a run that crossed a 5-minute
+    `ViewWindow` boundary wrote two markers ("counter markers = 2"). Reproduced by moving the clock one window
+    mid-test. The like/repost/share and poll tests now pin the posts repo clock (`SetClockForTest`) and roll up from
+    that instant; 3 runs in the emulator pass.
   - [x] Client security pass and web bundle size report: `docs/audits/web-client-hardening-2026-12-10.md`. Storage,
     logs and crash reports already met the bar. Hosting now also sends `Strict-Transport-Security` and a
     `Permissions-Policy` that turns off unused browser features. First load is about 7.2 MB gzipped (`main.dart.js`
     3.3 MB, CanvasKit 2.1 MB, fonts 1.3 MB); deferred loading is the main follow-up.
-- [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+- [x] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+  - [x] About 125 citations in 85 files (lib and tests), including "plan section N" and test group names. Where a
+    citation carried content (for example "limit 2", or the Settings "up" rule) the content stays and only the
+    section number goes. Paragraphs are rewrapped only where a line changed; no code changed.
 
 ## 7. Decisions needed from the owner
 
@@ -245,4 +252,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
 | 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
 | 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
-| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | this PR |
+| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | #1234 |
+| 2026-12-10 | P2-7: "tablet plan section N" citations removed from comments and test names | #1235 |
+| 2026-12-10 | P2-6 (part): B7 hot-counter tests pin their clock, so they no longer fail across a 5-minute window | #1236 |
+| 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | this PR |

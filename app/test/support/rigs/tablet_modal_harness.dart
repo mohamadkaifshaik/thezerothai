@@ -11,11 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Dialogs, sheets and snack bars on the tablet layout (tablet plan section
-/// 5.4): a window of a given size and safe area, the `ui_shell` /
-/// `ui_tablet` flags from a mocked `OnboardingBloc` above the app (so routes
-/// on the root navigator see them too), and a trigger either on a shell page
-/// (inside `ResponsiveScaffold`, with the rail) or on a full-screen route.
+/// Dialogs, sheets and snack bars on the tablet layout: a window of a given
+/// size and safe area, the `ui_shell` / `ui_tablet` flags from a mocked
+/// `OnboardingBloc` above the app (so routes on the root navigator see them
+/// too), and a trigger either on a shell page (inside `ResponsiveScaffold`,
+/// with the rail) or on a full-screen route.
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
