@@ -31,7 +31,7 @@ class _ProbeCubit extends Cubit<int> {
   _ProbeCubit() : super(0);
 }
 
-/// Tablet plan section 5.2, the T1 proof: a page of the `ShellRoute` keeps its
+/// The T1 proof: a page of the `ShellRoute` keeps its
 /// state (scroll offset, a `TextField` value, its page-scoped cubit) when the
 /// window crosses a layout boundary, because go_router gives the shell's
 /// `Navigator` a `GlobalKey` and `ResponsiveScaffold` re-parents it instead of

@@ -775,7 +775,7 @@ void main() {
     }
   });
 
-  group('date and time pickers (T2 deferred them here; plan section 5.4)', () {
+  group('date and time pickers (T2 deferred them here)', () {
     for (final w in <double>[599, 600, 744, 1024, 1199, 1200, 1440]) {
       final tablet = _tabletWidth(w);
       // D1: the desktop layout centres them on the shell's feed column.
@@ -1080,7 +1080,7 @@ void main() {
     }
   });
 
-  group('tablet matrix (plan section 5.5)', () {
+  group('tablet matrix', () {
     for (final (name, location) in [
       ('PlanCreate', AppRouter.planNewPath),
       ('PlanEdit', AppRouter.planEditPath(kBeaconIdA)),

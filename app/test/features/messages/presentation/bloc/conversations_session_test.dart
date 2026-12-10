@@ -11,7 +11,7 @@ import '../../../../support/fixtures/messaging_fixtures.dart';
 
 class _MockMessaging extends Mock implements MessagingRepository {}
 
-/// The hoisted inbox and Requests folders (tablet plan section 5.2): lazy,
+/// The hoisted inbox and Requests folders: lazy,
 /// one per folder, per account, dropped when Messages turns `hidden`.
 void main() {
   late _MockMessaging repo;

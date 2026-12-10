@@ -11,7 +11,7 @@ import '../../domain/messaging_feature_gate.dart';
 import 'conversations_cubit.dart';
 
 /// The inbox and the Requests folder, hoisted above every placement of the
-/// list (tablet plan section 5.2): the `/messages` route child, the band B
+/// list: the `/messages` route child, the band B
 /// list pane built by `MainShell`, and the list pane of the Messages split
 /// page (a root route, beside the `ShellRoute`). They are different widgets,
 /// so without this crossing 840dp or switching conversations in the split

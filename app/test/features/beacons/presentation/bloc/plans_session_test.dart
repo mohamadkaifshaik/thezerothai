@@ -13,7 +13,7 @@ import '../../../../support/fakes/fake_beacons_server.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
 
-/// Tablet plan section 5.2: the Plans list cubit (and the "Your plans" one)
+/// The Plans list cubit (and the "Your plans" one)
 /// hoisted above both placements (the band A list and the band B list
 /// pane), created lazily, rebuilt when the flags it captured change, and
 /// dropped on a sign-out, an account switch or `beacons` turning off.

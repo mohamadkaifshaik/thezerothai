@@ -7,7 +7,7 @@ import '../../../../support/rigs/lists_tablet_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart'
     show openDialogRect, tabletContentRect;
 
-// Menus and dialogs on the tablet layout (plan section 4.2): the List's
+// Menus and dialogs on the tablet layout: the List's
 // overflow menu stays anchored, and the Remove confirm and the List editor
 // are dialogs on the content area.
 

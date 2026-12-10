@@ -10,9 +10,9 @@ import 'my_beacons_state.dart';
 /// role change starts a fresh page; load-more appends; a stale answer is
 /// dropped.
 ///
-/// With [pageSize] 2 it is the "Your plans" section of `/plans` on the
-/// tablet layout (tablet plan section 4.1: the caller's next plans, every
-/// role, upcoming; one extra list call, limit 2).
+/// With [pageSize] 2 it is the "Your plans" section of `/plans` on the tablet
+/// layout (the caller's next plans, every role, upcoming; one extra list call,
+/// limit 2).
 class MyBeaconsCubit extends Cubit<MyBeaconsState> {
   MyBeaconsCubit({required BeaconsRepository repository, int pageSize = 20})
     : _repository = repository,

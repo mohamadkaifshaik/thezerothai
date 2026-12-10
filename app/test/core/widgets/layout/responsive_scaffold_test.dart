@@ -1860,7 +1860,7 @@ void main() {
       ]);
     });
 
-    // Tablet plan section 5.5: 5 widths x 2 scales x 2 themes, portrait,
+    // The tablet matrix: 5 widths x 2 scales x 2 themes, portrait,
     // then the landscape heights (R2 and R3 included).
     forEachThemeAndWidth(
       'no overflow; regions sum to W; 48 dp compose target',

@@ -1,9 +1,8 @@
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 
-/// Messages list–detail on the tablet layout from 840dp (band B; tablet plan
-/// section 3, the LD families table): which folder the list pane shows
-/// beside a shell page, and which conversation a thread location opens.
-/// Pure Dart; no widgets.
+/// Messages list–detail on the tablet layout from 840dp (band B): which folder
+/// the list pane shows beside a shell page, and which conversation a thread
+/// location opens. Pure Dart; no widgets.
 
 const _messages = '/messages';
 const _requests = '/messages/requests';
@@ -71,9 +70,8 @@ String? messagesThreadIdOf(String location) {
 }
 
 /// The master folder a thread route was opened with: the Requests rows pass
-/// [Folder.FOLDER_REQUESTS] as the route `extra` (tablet plan section 5.3,
-/// step 2); every other way in (inbox, notification, picker, deep link,
-/// reload: no extra) shows the inbox.
+/// [Folder.FOLDER_REQUESTS] as the route `extra`; every other way in (inbox,
+/// notification, picker, deep link, reload: no extra) shows the inbox.
 Folder messagesSplitFolderOf(Object? extra) => extra == Folder.FOLDER_REQUESTS
     ? Folder.FOLDER_REQUESTS
     : Folder.FOLDER_INBOX;

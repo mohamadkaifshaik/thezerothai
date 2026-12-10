@@ -492,8 +492,8 @@ class MainShell extends StatelessWidget {
         tabletLayout && ShellBand.of(width) == ShellBand.expanded;
     // The top page of the shell's own navigator decides, not the shell's
     // base route: My plans, New plan, a plan's People or Edit (or a profile)
-    // pushed over `/plans` or `/plans/:id` have no list pane beside them
-    // (plan section 3), and popping back to the plan brings it back. A root
+    // pushed over `/plans` or `/plans/:id` have no list pane beside them,
+    // and popping back to the plan brings it back. A root
     // page over the shell (a dialog page, the composer) changes nothing.
     // The split page is a root route: the shell navigator under it belongs
     // to another page, so neither its top page nor Plans decide anything here.

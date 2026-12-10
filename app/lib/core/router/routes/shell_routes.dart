@@ -324,8 +324,8 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
     ),
     GoRoute(
       path: AppRouter.settingsPath,
-      // `?c=<category>` opens a category on the tablet layout (tablet
-      // plan section 4.3); every other layout ignores it.
+      // `?c=<category>` opens a category on the tablet layout; every other
+      // layout ignores it.
       builder: (context, state) => AuthGate(
         child: SettingsScreen(
           categoryId: state.uri.queryParameters[kSettingsCategoryParam],

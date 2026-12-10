@@ -122,7 +122,7 @@ void main() {
   });
 
   // Tablet T5: the "Your plans" section of `/plans` is this cubit with a
-  // page of 2 (tablet plan section 4.1: "one extra list call, limit 2").
+  // page of 2 (one extra list call, limit 2).
   group('Your plans (pageSize 2)', () {
     void answer(BeaconsPage page) {
       when(

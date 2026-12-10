@@ -11,11 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
-/// T8e: CommunityMembers' reading column (tablet plan section 4.1: F in band
-/// A, P in band B). The members are at most 680 and centred in the primary
-/// pane, while the header's divider spans the pane; a primary pane of 680
-/// or less is filled. (The Members / Banned tabs are a moderator's; the tab
-/// bar's hairline is covered by `app_main_column_test`.)
+/// T8e: CommunityMembers' reading column (F in band A, P in band B). The
+/// members are at most 680 and centred in the primary pane, while the header's
+/// divider spans the pane; a primary pane of 680 or less is filled. (The
+/// Members / Banned tabs are a moderator's; the tab bar's hairline is covered
+/// by `app_main_column_test`.)
 void main() {
   Rect column(WidgetTester tester) => tester.getRect(
     find.descendant(

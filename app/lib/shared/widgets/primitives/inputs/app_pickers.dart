@@ -13,7 +13,7 @@ import '../../../../core/widgets/layout/tablet_modal.dart';
 /// On the tablet layout (600-1199 dp) it is the
 /// same `DatePickerDialog` on the root navigator, its barrier over the whole
 /// window (rail included), centred on the content area like every other
-/// dialog there (tablet plan section 5.4; [TabletModalHost]). [host] is as
+/// dialog there ([TabletModalHost]). [host] is as
 /// for `showAppDialog`.
 Future<DateTime?> showAppDatePicker({
   required BuildContext context,

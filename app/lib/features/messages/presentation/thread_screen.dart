@@ -996,8 +996,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );
     // The tablet layout (600-1199dp) and the desktop split page without the
-    // peer's side column have the chat info side sheet in place of the menu
-    // (tablet plan section 4.2, roadmap P1-4).
+    // peer's side column have the chat info side sheet in place of the menu.
     final infoSheet = threadInfoAsSheetAt(context);
     _lendSideColumn(
       cubit,

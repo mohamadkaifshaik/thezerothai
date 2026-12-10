@@ -8,11 +8,10 @@ import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../auth/presentation/widgets/auth_gate.dart';
 import 'bloc/conversations_session.dart';
 
-/// Whether the root thread routes (`/messages/:id`, `/messages/new/draft`,
-/// the group pages) draw the Messages split page now (tablet plan section
-/// 5.3, roadmap P1-4): from 840dp (band B and desktop), with the app's
-/// hoisted [ConversationsSession], the thread sits beside the rail and the
-/// conversation list. On a desktop window that fits it
+/// Whether the root thread routes (`/messages/:id`, `/messages/new/draft`, the
+/// group pages) draw the Messages split page now: from 840dp (band B and
+/// desktop), with the app's hoisted [ConversationsSession], the thread sits
+/// beside the rail and the conversation list. On a desktop window that fits it
 /// ([ShellGeometry.desktopFourColumnsMin]) the peer's side column
 /// (`ThreadSideBoxes`) stays beside the thread too. Phones and band A keep
 /// today's full-screen thread.
@@ -43,8 +42,7 @@ bool threadInfoAsSheetAt(BuildContext context) {
 
 /// The page of the root thread routes, the same type at every width so that
 /// a resize across 840dp updates the route instead of replacing it
-/// (`Page.canUpdate` compares the type and the key; tablet plan section
-/// 5.3, step 4).
+/// (`Page.canUpdate` compares the type and the key).
 ///
 /// Its route is the `MaterialPage` route (`MaterialRouteTransitionMixin`),
 /// so below 840dp and on desktop the transition, its duration, the page
@@ -118,10 +116,9 @@ class _ThreadPageRoute<T> extends PageRoute<T>
   String get debugLabel => '${super.debugLabel}(${_page.name})';
 }
 
-/// The child of the root thread routes (tablet plan section 5.2, "Thread
-/// across 839↔840"): today's thread below 840dp, the Messages split page at
-/// 840-1199dp (`MainShell` with the conversation list beside the thread) and
-/// the thread inside the desktop shell from 1200dp.
+/// The child of the root thread routes: today's thread below 840dp, the
+/// Messages split page at 840-1199dp (`MainShell` with the conversation list
+/// beside the thread) and the thread inside the desktop shell from 1200dp.
 ///
 /// It owns one `GlobalKey` and puts it on the [thread] in both branches, so a
 /// resize across 840dp re-parents the thread (its cubits, scroll position,

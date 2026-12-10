@@ -20,7 +20,7 @@ import '../domain/premium_plans.dart';
 /// With billing configured, the body shows account status and server-gated
 /// billing actions. Otherwise it retains the informational coming-soon cards.
 ///
-/// On the tablet layout ([host], tablet plan section 4.1 "Premium") the card
+/// On the tablet layout ([host]) the card
 /// is `min(600, C - 48)` wide and centred on the content area beside the
 /// rail; the barrier still covers the whole window, rail included.
 class PremiumDialog extends StatelessWidget {

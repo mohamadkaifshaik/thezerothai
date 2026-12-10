@@ -10,8 +10,7 @@ import '../../domain/profile_extras_rules.dart';
 import '../bloc/edit_profile_cubit.dart';
 import 'profile_header.dart';
 
-/// The preview dialog's title (tablet plan section 4.1, EditProfile: *hdr→D*
-/// "How others see you").
+/// The preview dialog's title.
 const kEditProfilePreviewTitle = 'How others see you';
 
 /// The line under the title while the form has edits that are not saved.

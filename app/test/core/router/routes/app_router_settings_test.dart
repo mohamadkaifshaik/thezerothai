@@ -37,10 +37,10 @@ class _NoThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// `/settings?c=<category>` through the real [AppRouter] (tablet plan
-/// section 4.3): the query is not a deep-link target, so a cold open lands
-/// Home through the redirects and `/settings` then shows the categories (A)
-/// or the placeholder (B); a typed URL in a ready session keeps `c`.
+/// `/settings?c=<category>` through the real [AppRouter]: the query is not a
+/// deep-link target, so a cold open lands Home through the redirects and
+/// `/settings` then shows the categories (A) or the placeholder (B); a typed
+/// URL in a ready session keeps `c`.
 void main() {
   const user = AppUser(
     uid: 'uid-1',

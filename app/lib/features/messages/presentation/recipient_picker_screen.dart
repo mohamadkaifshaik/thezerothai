@@ -86,7 +86,7 @@ class RecipientPickerPage extends Page<void> {
 /// The frame of the picker: [Dialog.fullscreen] under 600 dp, a 600 dp card
 /// above (as the Premium dialog). The content is [RecipientPicker].
 ///
-/// On the tablet layout ([host], tablet plan section 4.1 "RecipientPicker")
+/// On the tablet layout ([host])
 /// the card is `min(600, C - 48)` wide and `min(H - 48, 640)` tall, centred
 /// on the content area beside the rail; the barrier covers the whole
 /// window, rail included.

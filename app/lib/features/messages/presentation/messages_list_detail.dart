@@ -13,8 +13,7 @@ import 'bloc/conversations_session.dart';
 import 'conversations_screen.dart';
 import 'widgets/messaging_access_builder.dart';
 
-/// Messages list–detail on the tablet layout from 840dp (band B; tablet plan
-/// sections 3 and 5.3).
+/// Messages list–detail on the tablet layout from 840dp (band B).
 ///
 /// - On the shell's `/messages` and `/messages/requests`, `MainShell` shows a
 ///   [ConversationsListPane] of that folder beside the page and publishes it
@@ -222,7 +221,7 @@ class ConversationsListPane extends StatelessWidget {
 }
 
 /// The band B detail of `/messages` and `/messages/requests` when no
-/// conversation is open (tablet plan sections 3 and 6.8): icon, "Select a
+/// conversation is open: icon, "Select a
 /// conversation" and, for a caller who may send, New message.
 class ConversationsDetailPlaceholder extends StatelessWidget {
   const ConversationsDetailPlaceholder({super.key, this.onNewMessage});
@@ -265,7 +264,7 @@ class ConversationsDetailPlaceholder extends StatelessWidget {
   }
 }
 
-/// The placeholder's line (tablet plan sections 3 and 6.8).
+/// The placeholder's line.
 const kSelectAConversation = 'Select a conversation';
 
 /// The placeholder's action, as the inbox's header action is named.

@@ -10,10 +10,9 @@ import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
 import '../../../../support/helpers/geometry.dart';
 
-/// T8e: PlanDetail's reading column (tablet plan sections 3 and 4.1
-/// "PlanDetail": F in band A, the LD detail in band B). The plan is at most
-/// 680 and centred in its pane or detail; a detail narrower than 680 is
-/// filled. Phones and desktop keep the 600 column.
+/// T8e: PlanDetail's reading column (F in band A, the LD detail in band B). The
+/// plan is at most 680 and centred in its pane or detail; a detail narrower
+/// than 680 is filled. Phones and desktop keep the 600 column.
 void main() {
   Rect column(WidgetTester tester) => tester.getRect(
     find.descendant(
