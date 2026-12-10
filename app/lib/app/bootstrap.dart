@@ -85,6 +85,7 @@ import '../core/session/user_ids.dart' show MyUserId;
 import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
+import '../features/stories/data/stories_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
@@ -825,6 +826,14 @@ Future<void> bootstrap() async {
     onUnexpectedError: reportUnexpectedError,
   );
   final rankingsRepository = ApiRankingsRepository(apiClient);
+  // Full Story (`full_story`): the per-install id the push registration
+  // uses is also the vote's device token; the server only keeps a hash of it.
+  final storiesRepository = ApiStoriesRepository(
+    apiClient,
+    deviceToken: () => notificationsRepository.deviceId(
+      () => const Uuid().v4().replaceAll('-', ''),
+    ),
+  );
   runApp(
     AppWidget(
       publicIdTransition: publicIdTransition,
@@ -870,6 +879,7 @@ Future<void> bootstrap() async {
       bookmarksRepository: bookmarksRepository,
       searchRepository: searchRepository,
       rankingsRepository: rankingsRepository,
+      storiesRepository: storiesRepository,
       exploreFeedRepository: RpcExploreFeedRepository(
         apiClient: apiClient,
         rateLimitHold: searchHold,

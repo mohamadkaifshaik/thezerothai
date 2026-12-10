@@ -1,0 +1,546 @@
+import 'dart:math' as math;
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
+import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
+    show launchPostLink;
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../data/stories_repository.dart';
+import '../../domain/story_labels.dart';
+import '../bloc/full_story_cubit.dart';
+import 'add_context_sheet.dart';
+import 'full_story_pill.dart';
+
+/// Opens [postId]'s Full Story: the Timeline (BEFORE / this post / AFTER)
+/// and Pending Review, where people rate new notes, with "+ Add Missing
+/// Context" at the bottom. [summary] is what the feed already knows; the
+/// sheet loads the rest.
+Future<void> showFullStorySheet(
+  BuildContext context, {
+  required StoriesRepository repository,
+  required String postId,
+  required pb.StorySummary summary,
+}) => showAppSheet<void>(
+  context: context,
+  semanticLabel: 'Full story',
+  builder: (_) => BlocProvider(
+    create: (_) => FullStoryCubit(
+      repository: repository,
+      storyId: summary.storyId,
+      initial: summary,
+    )..load(),
+    child: FullStorySheet(repository: repository, postId: postId),
+  ),
+);
+
+class FullStorySheet extends StatelessWidget {
+  const FullStorySheet({
+    super.key,
+    required this.repository,
+    required this.postId,
+  });
+
+  final StoriesRepository repository;
+  final String postId;
+
+  Future<void> _add(BuildContext context) async {
+    final cubit = context.read<FullStoryCubit>();
+    final tabs = DefaultTabController.maybeOf(context);
+    final r = await showAddContextSheet(
+      context,
+      repository: repository,
+      postId: postId,
+      story: cubit.state.summary,
+    );
+    if (r == null) return;
+    cubit.added(r);
+    tabs?.animateTo(1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final height = math.min(MediaQuery.sizeOf(context).height * 0.62, 560.0);
+    return BlocConsumer<FullStoryCubit, FullStoryState>(
+      listenWhen: (a, b) => b.message != null && a.message != b.message,
+      listener: (context, state) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(state.message!)));
+        context.read<FullStoryCubit>().messageShown();
+      },
+      builder: (context, state) {
+        final summary = state.summary ?? pb.StorySummary();
+        final labels = StoryActLabels.of(summary.storyType);
+        return DefaultTabController(
+          length: 2,
+          child: Builder(
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: _Header(summary: summary),
+                ),
+                TabBar(
+                  tabs: [
+                    const Tab(text: 'Timeline'),
+                    Tab(
+                      text: state.pending.isEmpty
+                          ? 'Pending Review'
+                          : 'Pending Review (${state.pending.length})',
+                    ),
+                  ],
+                ),
+                SizedBox(
+                  height: height,
+                  child: switch (state.status) {
+                    FullStoryStatus.loading => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    FullStoryStatus.failed => _Failed(
+                      featureOff: state.featureOff,
+                      onRetry: context.read<FullStoryCubit>().load,
+                    ),
+                    FullStoryStatus.ready => TabBarView(
+                      children: [
+                        _Timeline(state: state, labels: labels),
+                        _Pending(state: state, labels: labels),
+                      ],
+                    ),
+                  },
+                ),
+                if (!state.featureOff)
+                  Material(
+                    color: theme.colorScheme.surface,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                        ),
+                        child: FilledButton.icon(
+                          key: const ValueKey('full-story-add'),
+                          onPressed: postId.isEmpty
+                              ? null
+                              : () => _add(context),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Missing Context'),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.summary});
+
+  final pb.StorySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = storyPillTone(summary.status);
+    final c = storyToneColors(context, tone);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: c.bg,
+            shape: const StadiumBorder(),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: 2,
+            ),
+            child: Text(
+              storyPillLabel(summary),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.fg,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          summary.title.isEmpty ? 'Full Story' : summary.title,
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+      ],
+    );
+  }
+}
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.featureOff, required this.onRetry});
+
+  final bool featureOff;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            featureOff
+                ? "Full Story isn't available right now."
+                : "Couldn't load the full story.",
+            textAlign: TextAlign.center,
+          ),
+          if (!featureOff) ...[
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _ActLabel extends StatelessWidget {
+  const _ActLabel(this.text, {this.highlight = false});
+
+  final String text;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = highlight
+        ? storyToneColors(context, StoryPillTone.verified).fg
+        : theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            letterSpacing: 1.2,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.state, required this.labels});
+
+  final FullStoryState state;
+  final StoryActLabels labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (state.published.isEmpty) {
+      return const _Empty(
+        'Nothing is on the timeline yet. Notes join it once enough people '
+        'rate them helpful in Pending Review.',
+      );
+    }
+    final here = storyToneColors(context, StoryPillTone.verified);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      children: [
+        _ActLabel(labels.before),
+        if (state.before.isEmpty)
+          const _Quiet('No context before this yet.')
+        else
+          for (final n in state.before) _NodeCard(node: n, pending: false),
+        _ActLabel(labels.here, highlight: true),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: here.bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.smd),
+            child: Row(
+              children: [
+                Icon(Icons.place_outlined, size: 18, color: here.fg),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'The post you came from',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: here.fg),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        _ActLabel(labels.after),
+        if (state.after.isEmpty)
+          const _Quiet('No context after this yet.')
+        else
+          for (final n in state.after) _NodeCard(node: n, pending: false),
+      ],
+    );
+  }
+}
+
+class _Pending extends StatelessWidget {
+  const _Pending({required this.state, required this.labels});
+
+  final FullStoryState state;
+  final StoryActLabels labels;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.pending.isEmpty) {
+      return const _Empty(
+        'No notes are waiting for review. Add missing context below.',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      children: [
+        for (final n in state.pending)
+          _NodeCard(node: n, pending: true, phaseLabel: labels.phase(n.phase)),
+      ],
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    ),
+  );
+}
+
+class _Quiet extends StatelessWidget {
+  const _Quiet(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+}
+
+class _NodeCard extends StatelessWidget {
+  const _NodeCard({required this.node, required this.pending, this.phaseLabel});
+
+  final pb.StoryNode node;
+  final bool pending;
+  final String? phaseLabel;
+
+  Future<void> _openSource(BuildContext context) async {
+    final uri = Uri.tryParse(node.sourceUrl);
+    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!await launchPostLink(uri)) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cubit = context.read<FullStoryCubit>();
+    final held =
+        node.status == StoryNodeStatus.STORY_NODE_STATUS_FLAGGED_FOR_REVIEW;
+    final canReport = !node.authoredByViewer && !node.reportedByViewer;
+    return Card(
+      key: ValueKey('story-node-${node.nodeId}'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.smd,
+          AppSpacing.smd,
+          AppSpacing.xs,
+          AppSpacing.smd,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (phaseLabel != null)
+                  Text(
+                    phaseLabel!,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                if (held) ...[
+                  if (phaseLabel != null) const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Held for review',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: storyToneColors(
+                        context,
+                        StoryPillTone.developing,
+                      ).fg,
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                if (canReport)
+                  IconButton(
+                    tooltip: 'Report this note',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.outlined_flag, size: 18),
+                    onPressed: () => cubit.report(node.nodeId),
+                  )
+                else if (node.reportedByViewer)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: Text('Reported', style: theme.textTheme.labelSmall),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Text(node.summary, style: theme.textTheme.bodyMedium),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ActionChip(
+              key: ValueKey('story-source-${node.nodeId}'),
+              avatar: const Icon(Icons.link, size: 16),
+              label: Text(sourceChipLabel(node)),
+              tooltip: node.sourceUrl,
+              onPressed: () => _openSource(context),
+            ),
+            if (pending) ...[
+              const SizedBox(height: AppSpacing.sm),
+              if (node.authoredByViewer)
+                Text(
+                  'Your note. Others rate it.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                )
+              else if (!held)
+                _VoteRow(node: node),
+            ] else if (node.helpfulCount > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${node.helpfulCount} rated helpful',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VoteRow extends StatelessWidget {
+  const _VoteRow({required this.node});
+
+  final pb.StoryNode node;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<FullStoryCubit>();
+    Widget button(StoryVote v, String label, int count, IconData icon) {
+      final selected = node.viewerVote == v;
+      final text = Text('$label · $count');
+      final key = ValueKey('vote-${v.name}-${node.nodeId}');
+      void tap() => cubit.vote(node.nodeId, v);
+      return Semantics(
+        selected: selected,
+        child: selected
+            ? FilledButton.tonalIcon(
+                key: key,
+                onPressed: tap,
+                icon: Icon(icon, size: 16),
+                label: text,
+              )
+            : OutlinedButton.icon(
+                key: key,
+                onPressed: tap,
+                icon: Icon(icon, size: 16),
+                label: text,
+              ),
+      );
+    }
+
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        button(
+          StoryVote.STORY_VOTE_HELPFUL,
+          'Helpful',
+          node.helpfulCount,
+          Icons.thumb_up_alt_outlined,
+        ),
+        button(
+          StoryVote.STORY_VOTE_UNHELPFUL,
+          'Not Helpful',
+          node.unhelpfulCount,
+          Icons.thumb_down_alt_outlined,
+        ),
+        button(
+          StoryVote.STORY_VOTE_NO_CONTEXT_NEEDED,
+          'No Context Needed',
+          node.noContextNeededCount,
+          Icons.do_not_disturb_alt_outlined,
+        ),
+      ],
+    );
+  }
+}

@@ -90,6 +90,7 @@ import '../features/search/data/recent_searches_store.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
 import '../features/rankings/presentation/bloc/rankings_cubit.dart';
+import '../features/stories/data/stories_repository.dart';
 import '../features/search/domain/explore_feed.dart';
 import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
@@ -158,6 +159,7 @@ class AppWidget extends StatefulWidget {
     required this.bookmarksRepository,
     this.searchRepository,
     this.rankingsRepository,
+    this.storiesRepository,
     this.exploreFeedRepository,
     this.pollRepository,
     required this.likesRepository,
@@ -241,6 +243,9 @@ class AppWidget extends StatefulWidget {
   /// Search (`FEATURE_SEARCH`); null in tests that do not search.
   final SearchRepository? searchRepository;
   final RankingsRepository? rankingsRepository;
+
+  /// Full Story (`full_story`); null in tests that do not show stories.
+  final StoriesRepository? storiesRepository;
 
   /// The Explore grid's feed; null in tests and shells that do not show it.
   final ExploreFeedRepository? exploreFeedRepository;
@@ -1307,6 +1312,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         if (widget.rankingsRepository != null)
           RepositoryProvider<RankingsRepository>.value(
             value: widget.rankingsRepository!,
+          ),
+        if (widget.storiesRepository != null)
+          RepositoryProvider<StoriesRepository>.value(
+            value: widget.storiesRepository!,
           ),
         if (widget.exploreFeedRepository != null)
           RepositoryProvider<ExploreFeedRepository>.value(

@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/stories/data/stories_repository.dart';
+import 'package:dzeroth/features/stories/presentation/bloc/full_story_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_stories_repository.dart';
+
+void main() {
+  late FakeStoriesRepository repo;
+  late FullStoryCubit cubit;
+
+  setUp(() async {
+    repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: storySummary(),
+        published: [
+          storyNode(
+            'p1',
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+            helpful: 6,
+          ),
+          storyNode(
+            'p2',
+            phase: StoryPhase.STORY_PHASE_AFTER,
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+          ),
+        ],
+        pending: [storyNode('n1', helpful: 2)],
+      ),
+    );
+    cubit = FullStoryCubit(repository: repo, storyId: 's1');
+    await cubit.load();
+  });
+
+  tearDown(() => cubit.close());
+
+  test('load splits the acts', () {
+    expect(cubit.state.status, FullStoryStatus.ready);
+    expect(cubit.state.before.map((n) => n.nodeId), ['p1']);
+    expect(cubit.state.after.map((n) => n.nodeId), ['p2']);
+    expect(cubit.state.pending.single.nodeId, 'n1');
+  });
+
+  test('a vote shows at once and the server answer replaces it', () async {
+    repo.voteGate = Completer<void>();
+    final f = cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    final shown = cubit.state.pending.single;
+    expect(shown.viewerVote, StoryVote.STORY_VOTE_HELPFUL);
+    expect(shown.helpfulCount, 3);
+    repo.voteGate!.complete();
+    await f;
+    expect(cubit.state.pending.single.helpfulCount, 3);
+    expect(repo.votes, [('n1', StoryVote.STORY_VOTE_HELPFUL)]);
+  });
+
+  test('a refused vote is rolled back with the server message', () async {
+    repo.voteError = const ProfileRequiredException(
+      'Your account needs to be at least 7 days old to rate notes.',
+    );
+    await cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    final n = cubit.state.pending.single;
+    expect(n.viewerVote, StoryVote.STORY_VOTE_UNSPECIFIED);
+    expect(n.helpfulCount, 2);
+    expect(cubit.state.message, contains('7 days'));
+    cubit.messageShown();
+    expect(cubit.state.message, isNull);
+  });
+
+  test('changing a vote moves one count to the other', () {
+    final n = storyNode('x', helpful: 4)
+      ..viewerVote = StoryVote.STORY_VOTE_HELPFUL;
+    final m = applyLocalVote(n, StoryVote.STORY_VOTE_NO_CONTEXT_NEEDED);
+    expect(m.helpfulCount, 3);
+    expect(m.noContextNeededCount, 1);
+    expect(n.helpfulCount, 4, reason: 'the original is untouched');
+  });
+
+  test('the same vote twice sends once', () async {
+    await cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    await cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    expect(repo.votes, hasLength(1));
+  });
+
+  test('a report marks the node and rolls back when refused', () async {
+    await cubit.report('p1');
+    expect(cubit.state.published.first.reportedByViewer, isTrue);
+    repo.reportError = const ProfileRequiredException('Not yet.');
+    await cubit.report('p2');
+    expect(cubit.state.published.last.reportedByViewer, isFalse);
+    expect(cubit.state.message, 'Not yet.');
+  });
+
+  test('an added node waits in Pending Review', () async {
+    final r = await repo.addNode(
+      postId: 'post1',
+      storyId: 's1',
+      phase: StoryPhase.STORY_PHASE_AFTER,
+      summary: 'Officials confirmed it the next day.',
+      sourceUrl: 'https://example.org/b',
+    );
+    cubit.added(r);
+    expect(cubit.state.pending.first.nodeId, 'new');
+    expect(cubit.state.pending, hasLength(2));
+  });
+
+  test('a story turned off for the account says so', () async {
+    final off = _OffRepo(repo.detail);
+    final c = FullStoryCubit(repository: off, storyId: 's1');
+    await c.load();
+    expect(c.state.status, FullStoryStatus.failed);
+    expect(c.state.featureOff, isTrue);
+    await c.close();
+  });
+}
+
+class _OffRepo extends FakeStoriesRepository {
+  _OffRepo(StoryDetail d) : super(detail: d);
+
+  @override
+  Future<StoryDetail> getStory(String storyId) async =>
+      throw const FeatureDisabledException('off');
+}

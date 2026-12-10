@@ -1,0 +1,152 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/network/app_exception.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../data/stories_repository.dart';
+import '../../domain/story_labels.dart';
+
+/// The words of the snackbar offered before sharing or reposting a post
+/// whose story is still developing.
+const kStoryStillDevelopingPrompt =
+    'Context is still developing. Read Full Story first?';
+
+/// Before an outside link of a post with a scam warning opens: one dialog
+/// that shows the story's published context and its source. Resolves to true
+/// only when the user still chooses to open [uri]. Loading the context never
+/// blocks the choice: when it fails the dialog still warns.
+Future<bool> confirmScamLink(
+  BuildContext context, {
+  required StoriesRepository? repository,
+  required pb.StorySummary summary,
+  required Uri uri,
+}) async {
+  final open = await showAppDialog<bool>(
+    context: context,
+    destructive: true,
+    builder: (_) =>
+        ScamLinkDialog(repository: repository, summary: summary, uri: uri),
+  );
+  return open ?? false;
+}
+
+class ScamLinkDialog extends StatefulWidget {
+  const ScamLinkDialog({
+    super.key,
+    required this.repository,
+    required this.summary,
+    required this.uri,
+  });
+
+  final StoriesRepository? repository;
+  final pb.StorySummary summary;
+  final Uri uri;
+
+  @override
+  State<ScamLinkDialog> createState() => _ScamLinkDialogState();
+}
+
+class _ScamLinkDialogState extends State<ScamLinkDialog> {
+  late final Future<StoryDetail?> _detail = _load();
+
+  Future<StoryDetail?> _load() async {
+    final repo = widget.repository;
+    if (repo == null || widget.summary.storyId.isEmpty) return null;
+    try {
+      return await repo.getStory(widget.summary.storyId);
+    } on AppException {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final navigator = Navigator.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return AppDialog(
+      eyebrow: '⚠ Scam / Fake Promo',
+      title: 'Read before you open this link',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'People flagged this post as a scam or a fake promotion. '
+            'The link goes to ${widget.uri.host}.',
+          ),
+          const SizedBox(height: AppSpacing.smd),
+          FutureBuilder<StoryDetail?>(
+            future: _detail,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const LinearProgressIndicator();
+              }
+              final nodes = snap.data?.published ?? const <pb.StoryNode>[];
+              if (nodes.isEmpty) {
+                return Text('No published context yet.', style: muted);
+              }
+              final n = nodes.last;
+              return Column(
+                key: const ValueKey('scam-dialog-context'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(n.summary),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text('Source: ${sourceChipLabel(n)}', style: muted),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+      actions: [
+        AppPillButton(
+          key: const ValueKey('scam-dialog-open'),
+          label: 'Open anyway',
+          variant: AppButtonVariant.outline,
+          onPressed: () => navigator.pop(true),
+        ),
+        AppPillButton(
+          key: const ValueKey('scam-dialog-back'),
+          label: 'Go back',
+          variant: AppButtonVariant.primary,
+          autofocus: true,
+          onPressed: () => navigator.pop(false),
+        ),
+      ],
+    );
+  }
+}
+
+/// Offers to read the full story before a post whose story is still
+/// developing is shared or reposted. The share goes on either way; the
+/// snackbar only offers the sheet.
+void offerFullStoryBeforeShare(
+  BuildContext context, {
+  required pb.StorySummary summary,
+  required VoidCallback onRead,
+}) {
+  if (!FullStoryShareGuard.applies(summary)) return;
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        key: const ValueKey('story-developing-snackbar'),
+        content: const Text(kStoryStillDevelopingPrompt),
+        action: SnackBarAction(label: 'Read', onPressed: onRead),
+      ),
+    );
+}
+
+abstract final class FullStoryShareGuard {
+  /// The post has a visible story that may still change.
+  static bool applies(pb.StorySummary s) =>
+      s.storyId.isNotEmpty &&
+      s.publishedNodeCount > 0 &&
+      storyStillDeveloping(s);
+}

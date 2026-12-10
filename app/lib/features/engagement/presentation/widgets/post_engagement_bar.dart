@@ -86,7 +86,12 @@ class PostEngagementBar extends StatelessWidget {
     this.showFocalSummary = false,
     this.postDetailReferenceStyle = false,
     this.shareUrl,
+    this.onBeforeShare,
   });
+
+  /// Runs when Share or Repost is tapped, before its menu opens. The post
+  /// card passes the Full Story nudge here; it never stops the share.
+  final VoidCallback? onBeforeShare;
 
   /// The link Share copies and shares; null is the post's own link. The
   /// article reader passes the article's link. "Send in a message" always
@@ -231,46 +236,53 @@ class PostEngagementBar extends StatelessWidget {
                 : null,
             onLike: () =>
                 cubit.setLiked(target, liked: !current.liked, shown: shown),
-            onRepostFrom: (anchor) =>
+            onRepostFrom: (anchor) {
+              onBeforeShare?.call();
+              unawaited(
                 _repost(context, cubit, target, current, shown, anchor),
+              );
+            },
             onBookmark: onBookmark,
             onShareAt: shareLinks == null
                 ? null
-                : (anchor) => unawaited(
-                    showPostShareMenu(
-                      context,
-                      url: shareUrl ?? shareLinks.postUrl(target),
-                      nativeShare: shareLinks.nativeShare,
-                      anchor: anchor,
-                      // Called only after the link was copied or the
-                      // share sheet reported a completed share.
-                      onShared: shareCountOn
-                          ? (choice) => unawaited(
-                              cubit.recordShare(
-                                target,
-                                choice == PostShareChoice.copyLink
-                                    ? ShareChannel.SHARE_CHANNEL_COPY_LINK
-                                    : ShareChannel.SHARE_CHANNEL_SHARE_SHEET,
-                                shown: current,
-                              ),
-                            )
-                          : null,
-                      onSendInMessage: canSendInMessage
-                          ? () {
-                              if (!context.mounted) return;
-                              unawaited(
-                                showSharePostPicker(
-                                  context,
-                                  target: SharePostTarget(
-                                    postId: target,
-                                    url: shareLinks.postUrl(target),
-                                  ),
+                : (anchor) {
+                    onBeforeShare?.call();
+                    unawaited(
+                      showPostShareMenu(
+                        context,
+                        url: shareUrl ?? shareLinks.postUrl(target),
+                        nativeShare: shareLinks.nativeShare,
+                        anchor: anchor,
+                        // Called only after the link was copied or the
+                        // share sheet reported a completed share.
+                        onShared: shareCountOn
+                            ? (choice) => unawaited(
+                                cubit.recordShare(
+                                  target,
+                                  choice == PostShareChoice.copyLink
+                                      ? ShareChannel.SHARE_CHANNEL_COPY_LINK
+                                      : ShareChannel.SHARE_CHANNEL_SHARE_SHEET,
+                                  shown: current,
                                 ),
-                              );
-                            }
-                          : null,
-                    ),
-                  ),
+                              )
+                            : null,
+                        onSendInMessage: canSendInMessage
+                            ? () {
+                                if (!context.mounted) return;
+                                unawaited(
+                                  showSharePostPicker(
+                                    context,
+                                    target: SharePostTarget(
+                                      postId: target,
+                                      url: shareLinks.postUrl(target),
+                                    ),
+                                  ),
+                                );
+                              }
+                            : null,
+                      ),
+                    );
+                  },
           ),
         );
         // Bookmarks: the icon exists only with the `bookmarks`

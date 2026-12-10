@@ -44,11 +44,19 @@ import '../../../../features/search/domain/search_feature_flags.dart';
 import '../../../../features/search/domain/search_query.dart';
 import '../../../../features/search/domain/search_routes.dart';
 import '../../../../features/search/domain/search_results_tab.dart';
+import '../../../../features/stories/data/stories_repository.dart';
+import '../../../../features/stories/domain/stories_feature_flag.dart';
+import '../../../../features/stories/domain/story_labels.dart';
+import '../../../../features/stories/presentation/widgets/add_context_sheet.dart';
+import '../../../../features/stories/presentation/widgets/full_story_pill.dart';
+import '../../../../features/stories/presentation/widgets/full_story_sheet.dart';
+import '../../../../features/stories/presentation/widgets/story_guards.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
+import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as st;
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 import '../../../format/relative_time.dart';
 import '../../primitives/display/app_avatar.dart';
@@ -77,6 +85,7 @@ part 'post_card_author.dart';
 part 'post_card_layout.dart';
 part 'post_card_menu.dart';
 part 'post_card_repost.dart';
+part 'post_card_story.dart';
 part 'post_rich_text.dart';
 
 /// One post in any list (Home, profile tabs, detail): author row, relative
@@ -376,6 +385,7 @@ class PostCard extends StatelessWidget {
                 onRelationshipChanged: onRelationshipChanged,
                 pinControl: pinControl,
                 moderationControl: moderationControl,
+                onAddContext: _addContextAction(context),
                 longPressOnly: true,
               ),
             ),
@@ -435,6 +445,7 @@ class PostCard extends StatelessWidget {
                 pinControl: pinControl,
                 moderationControl: moderationControl,
                 onRelationshipChanged: onRelationshipChanged,
+                onAddContext: _addContextAction(context),
               ),
       );
     }
@@ -754,6 +765,7 @@ class PostCard extends StatelessWidget {
           pinControl: pinControl,
           moderationControl: moderationControl,
           onRelationshipChanged: onRelationshipChanged,
+          onAddContext: _addContextAction(context),
         ),
       ],
     );
@@ -832,6 +844,7 @@ class PostCard extends StatelessWidget {
             onHashtagTap: onHashtagTap ?? (tag) => _openHashtag(context, tag),
           ),
         ),
+      ?_storyPill(context),
       for (final link in links)
         Padding(
           padding: EdgeInsets.only(top: replyReferenceStyle ? 8 : 10),
@@ -945,6 +958,7 @@ class PostCard extends StatelessWidget {
         : engagementEnabled
         ? PostEngagementBar(
             view: view,
+            onBeforeShare: _beforeShare(context),
             showReply: showReply,
             bookmarkEnabled: bookmarkEnabled,
             onReply: onReply,

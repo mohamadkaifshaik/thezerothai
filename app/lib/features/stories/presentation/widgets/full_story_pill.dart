@@ -1,0 +1,106 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import '../../domain/story_labels.dart';
+
+/// The text and fill colours of a [StoryPillTone] in the current brightness:
+/// teal for verified, amber for developing, red for a scam warning.
+({Color fg, Color bg}) storyToneColors(BuildContext context, StoryPillTone t) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (t) {
+    StoryPillTone.verified => (
+      fg: dark ? AppPalette.tealElectric : AppPalette.tealText,
+      bg: AppPalette.teal.withValues(alpha: dark ? 0.18 : 0.12),
+    ),
+    StoryPillTone.developing => (
+      fg: dark ? AppPalette.amberOnDark : AppPalette.amberOnLight,
+      bg: dark
+          ? AppPalette.amberOnDark.withValues(alpha: 0.16)
+          : AppPalette.warningSurfaceLight,
+    ),
+    StoryPillTone.scam => (
+      fg: dark ? AppPalette.dangerOnDark : AppPalette.danger,
+      bg: dark
+          ? AppPalette.dangerOnDark.withValues(alpha: 0.16)
+          : AppPalette.dangerSurfaceLight,
+    ),
+  };
+}
+
+/// The "Full Story" pill under a post's text. It shows only once the story
+/// has a published node, or carries a scam warning (the server sends the
+/// summary only then); a tap opens the timeline sheet.
+class FullStoryPill extends StatelessWidget {
+  const FullStoryPill({super.key, required this.summary, required this.onTap});
+
+  final pb.StorySummary summary;
+  final VoidCallback onTap;
+
+  /// Whether a post with [s] shows the pill at all.
+  static bool visibleFor(pb.StorySummary s) =>
+      s.storyId.isNotEmpty && (s.publishedNodeCount > 0 || storyIsScam(s));
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = storyPillTone(summary.status);
+    final c = storyToneColors(context, tone);
+    final label = storyPillLabel(summary);
+    final icon = switch (tone) {
+      StoryPillTone.verified => Icons.verified_outlined,
+      StoryPillTone.developing => Icons.timelapse,
+      StoryPillTone.scam => null,
+    };
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Semantics(
+        button: true,
+        label: '$label. Opens the full story.',
+        excludeSemantics: true,
+        child: Material(
+          color: c.bg,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('full-story-pill'),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTapTarget - 12,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smd,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 16, color: c.fg),
+                      const SizedBox(width: AppSpacing.xs),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: c.fg,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(Icons.chevron_right, size: 16, color: c.fg),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

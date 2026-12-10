@@ -59,6 +59,8 @@ extension _PostCardOps on PostCard {
   }
 
   Future<void> _openLink(BuildContext context, Uri uri) async {
+    if (!await _passScamGuard(context, uri)) return;
+    if (!context.mounted) return;
     final handler = onOpenLink;
     if (handler != null) {
       handler(uri);
