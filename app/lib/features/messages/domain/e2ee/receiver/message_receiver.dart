@@ -23,7 +23,6 @@ import 'deferred_record.dart';
 import '../pipeline/e2ee_types.dart';
 import '../sender/message_content_codec.dart';
 import 'mls_control_processor.dart';
-import '../sender/mls_envelope.dart';
 import '../pipeline/pipeline_support.dart' show deviceGenerationOf;
 import 'receive_record.dart';
 import '../sync/sync_budget.dart';

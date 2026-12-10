@@ -6,8 +6,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
 
-/// Maximum allowed disappearing-message TTL (30 days, matching server retention).
-const int kMaxDisappearingTtlSeconds = 30 * 24 * 60 * 60;
+/// Maximum allowed disappearing-message TTL (90 days, the longest timer offered).
+const int kMaxDisappearingTtlSeconds = 90 * 24 * 60 * 60;
 
 /// Setting key prefix for out-of-order DELETE control messages whose target
 /// message has not yet been decrypted/stored.
@@ -301,6 +301,16 @@ abstract final class MlsControlProcessor {
         rejectedReason: 'author_mismatch',
       );
     }
+    // The sender offers an edit for 15 minutes; a later one (a changed
+    // client, a long delay in flight) is not applied. Five minutes of slack
+    // for clocks and queues.
+    if (createdAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
+      return const ControlApplyResult(
+        applied: false,
+        controlKind: StoredMessageControlKind.edit,
+        rejectedReason: 'edit_window',
+      );
+    }
     final rawBytes = target.content;
     if (rawBytes == null) {
       return const ControlApplyResult(
@@ -347,4 +357,118 @@ abstract final class MlsControlProcessor {
       controlKind: StoredMessageControlKind.edit,
     );
   }
+}
+
+/// The oldest message an edit still applies to: the 15-minute edit window
+/// plus five minutes of slack.
+const int kMaxEditAgeMicros = 20 * 60 * 1000000;
+
+/// Applies MLS control payloads (`DELETE`, `EDIT`, `RECEIPT`, `TTL_UPDATE`)
+/// and disappearing-message expiration metadata before persisting [row] in [tx].
+/// Shared by the receiver (every decrypted row) and the sender (the own row
+/// the server just accepted), so an own control applies on this device too.
+Future<void> putMessageApplyingControls(
+  SecureVault vault,
+  VaultTx tx,
+  String conversationId,
+  StoredMessage row,
+) async {
+  final raw = row.content;
+  if (row.state != StoredMessageState.visible ||
+      row.kind != StoredMessageKind.message ||
+      raw == null ||
+      row.check == StoredMessageCheck.undecodable) {
+    await tx.putMessage(row);
+    return;
+  }
+  pb.MessageContent parsed;
+  try {
+    parsed = pb.MessageContent.fromBuffer(raw);
+  } catch (_) {
+    await tx.putMessage(row);
+    return;
+  }
+  if (isControlEnvelope(parsed)) {
+    final controlKind = controlKindForEnvelope(parsed);
+    await MlsControlProcessor.apply(
+      vault: vault,
+      tx: tx,
+      conversationId: conversationId,
+      messageId: row.messageId,
+      createdAtMicros: row.createdAtMicros,
+      senderMine: row.mine,
+      content: parsed,
+    );
+    await tx.putMessage(
+      StoredMessage(
+        conversationId: row.conversationId,
+        messageId: row.messageId,
+        createdAtMicros: row.createdAtMicros,
+        mine: row.mine,
+        state: row.state,
+        generation: row.generation,
+        epoch: row.epoch,
+        content: row.content,
+        check: row.check,
+        kind: row.kind,
+        senderDeviceId: row.senderDeviceId,
+        controlKind: controlKind,
+      ),
+    );
+    return;
+  }
+  final pendingDelete =
+      await MlsControlProcessor.consumePendingDeleteIfAuthorized(
+        vault: vault,
+        conversationId: conversationId,
+        messageId: row.messageId,
+        messageMine: row.mine,
+      );
+  if (pendingDelete) {
+    await tx.putMessage(
+      StoredMessage(
+        conversationId: row.conversationId,
+        messageId: row.messageId,
+        createdAtMicros: row.createdAtMicros,
+        mine: row.mine,
+        state: StoredMessageState.removed,
+        generation: row.generation,
+        epoch: row.epoch,
+        content: null,
+        kind: row.kind,
+        senderDeviceId: row.senderDeviceId,
+      ),
+    );
+    return;
+  }
+  final expiresAtMicros = resolveExpiresAtMicros(
+    parsed,
+    createdAtMicros: row.createdAtMicros,
+  );
+  if (expiresAtMicros == null && row.expiresAtMicros == null) {
+    await tx.putMessage(row);
+    return;
+  }
+  await tx.putMessage(
+    StoredMessage(
+      conversationId: row.conversationId,
+      messageId: row.messageId,
+      createdAtMicros: row.createdAtMicros,
+      mine: row.mine,
+      state: row.state,
+      generation: row.generation,
+      epoch: row.epoch,
+      content: row.content,
+      check: row.check,
+      kind: row.kind,
+      senderDeviceId: row.senderDeviceId,
+      deletedForMe: row.deletedForMe,
+      editedAtMicros: row.editedAtMicros,
+      expiresAtMicros: expiresAtMicros ?? row.expiresAtMicros,
+      deliveryState: row.deliveryState,
+      deliveredAtMicros: row.deliveredAtMicros,
+      seenAtMicros: row.seenAtMicros,
+      controlKind: row.controlKind,
+    ),
+  );
 }

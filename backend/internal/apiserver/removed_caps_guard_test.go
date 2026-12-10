@@ -36,6 +36,7 @@ var expectedDailyCaps = map[string][]string{
 	"messages_mark_read_daily": {messagingv1connect.MessagingServiceMarkConversationReadProcedure},
 	"messages_mutation_daily": {
 		messagingv1connect.MessagingServiceAcceptMessageRequestProcedure, messagingv1connect.MessagingServiceDeleteConversationProcedure,
+		messagingv1connect.MessagingServiceEditMessageProcedure, messagingv1connect.MessagingServiceSetMessageTimerProcedure,
 	},
 	// CommitConversation (E2EE, MESSAGES_COMMITS_PER_DAY): every call, a reset included. Its per-(caller, conversation) cap
 	// "messages_commits_per_conversation_daily" and its reset cap "messages_resets_daily" are drawn on by the messaging

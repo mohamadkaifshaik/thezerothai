@@ -11,6 +11,15 @@ import '../domain/conversation_id.dart';
 /// Messages kept per conversation ("the last 200 messages per conversation in drift per uid").
 const kMessagesPerConversation = 200;
 
+/// State-table key prefix of a message hidden on this device ("Delete for
+/// me"): `hide:<conversationId>:<messageId>`, ids only.
+const kHiddenMessageStatePrefix = 'hide:';
+
+/// Whether [m] is a plaintext message whose disappearing time has passed at
+/// [now]: it is no longer shown or kept, whatever the server last sent.
+bool messageDisappeared(pb.Message m, DateTime now) =>
+    m.hasExpiresAt() && !m.expiresAt.toDateTime().isAfter(now);
+
 /// The cached conversations of one folder, newest activity first.
 class ConversationsSnapshot {
   const ConversationsSnapshot({
@@ -527,8 +536,63 @@ class MessagingStore {
     });
   }
 
+  // --- message controls ----------------------------------------------------
+
+  String _hiddenKey(String conversationId, String messageId) =>
+      '$kHiddenMessageStatePrefix$conversationId:$messageId';
+
+  /// Delete-for-me of one cached message: a marker row (ids only) that
+  /// [readThread] honours, so a refresh that brings the message back never
+  /// shows it again. Dropped when the session ended, like every cache write.
+  Future<void> hideMessage(
+    String conversationId,
+    String messageId, {
+    required int session,
+  }) => _tx(session, () async {
+    await _db
+        .into(_db.messagingStateEntries)
+        .insert(
+          MessagingStateEntriesCompanion.insert(
+            stateKey: _hiddenKey(conversationId, messageId),
+            updatedAt: DateTime.now(),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await (_db.delete(_db.messageEntries)..where(
+          (t) =>
+              t.conversationId.equals(conversationId) &
+              t.messageId.equals(messageId),
+        ))
+        .go();
+  });
+
+  Future<Set<String>> _hiddenIds(String conversationId) async {
+    final prefix = '$kHiddenMessageStatePrefix$conversationId:';
+    final rows = await (_db.select(
+      _db.messagingStateEntries,
+    )..where((t) => t.stateKey.like('$prefix%'))).get();
+    return {for (final r in rows) r.stateKey.substring(prefix.length)};
+  }
+
+  /// Writes the disappearing-messages timer onto the cached header of
+  /// [conversationId] (no row: nothing to update).
+  Future<void> setConversationTimer(
+    String conversationId,
+    int ttlSeconds, {
+    required int session,
+  }) => _tx(session, () async {
+    final cached = await conversation(conversationId);
+    if (cached == null) return;
+    await _putConversation(
+      cached.deepCopy()..messageTtlSeconds = Int64(ttlSeconds),
+    );
+  });
+
   // --- threads -------------------------------------------------------------
 
+  /// The cached thread, newest first, without the messages hidden for me and
+  /// without those whose disappearing time ([pb.Message.expiresAt]) passed:
+  /// those rows are deleted from the cache as they are read.
   Future<ThreadSnapshot> readThread(String conversationId) async {
     final rows =
         await (_db.select(_db.messageEntries)
@@ -536,19 +600,27 @@ class MessagingStore {
               ..orderBy([(t) => OrderingTerm.desc(t.sortKey)]))
             .get();
     final messages = <pb.Message>[];
-    final undecodable = <String>[];
+    final dropped = <String>[];
+    final hidden = await _hiddenIds(conversationId);
+    final now = DateTime.now().toUtc();
     for (final row in rows) {
+      if (hidden.contains(row.messageId)) continue;
       try {
-        messages.add(pb.Message.fromBuffer(row.payload));
+        final m = pb.Message.fromBuffer(row.payload);
+        if (messageDisappeared(m, now)) {
+          dropped.add(row.messageId);
+          continue;
+        }
+        messages.add(m);
       } catch (_) {
-        undecodable.add(row.messageId);
+        dropped.add(row.messageId);
       }
     }
-    if (undecodable.isNotEmpty) {
+    if (dropped.isNotEmpty) {
       await (_db.delete(_db.messageEntries)..where(
             (t) =>
                 t.conversationId.equals(conversationId) &
-                t.messageId.isIn(undecodable),
+                t.messageId.isIn(dropped),
           ))
           .go();
     }

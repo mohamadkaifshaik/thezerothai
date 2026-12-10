@@ -491,6 +491,63 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     ].take(limit).toList();
   }
 
+  // ----- message controls -----
+  /// Every control call as `(kind, conversationId, messageId-or-ttl, text)`.
+  final List<(String, String, String, String)> controlCalls = [];
+
+  /// What every control call answers.
+  MessageControlResult controlResult = MessageControlResult.done;
+
+  /// The timer [disappearingTimer] answers, per conversation.
+  final Map<String, int> timers = {};
+
+  @override
+  Future<MessageControlResult> editMessage(
+    String conversationId,
+    String messageId,
+    String text,
+  ) async {
+    calls.add('editMessage');
+    controlCalls.add(('edit', conversationId, messageId, text));
+    return controlResult;
+  }
+
+  @override
+  Future<MessageControlResult> deleteForEveryone(
+    String conversationId,
+    String messageId,
+  ) async {
+    calls.add('deleteForEveryone');
+    controlCalls.add(('deleteForEveryone', conversationId, messageId, ''));
+    return controlResult;
+  }
+
+  @override
+  Future<bool> deleteForMe(String conversationId, String messageId) async {
+    calls.add('deleteForMe');
+    controlCalls.add(('deleteForMe', conversationId, messageId, ''));
+    return true;
+  }
+
+  @override
+  Future<int> disappearingTimer(String conversationId) async {
+    calls.add('disappearingTimer');
+    return timers[conversationId] ?? 0;
+  }
+
+  @override
+  Future<MessageControlResult> setDisappearingTimer(
+    String conversationId,
+    int ttlSeconds,
+  ) async {
+    calls.add('setDisappearingTimer');
+    controlCalls.add(('timer', conversationId, '$ttlSeconds', ''));
+    if (controlResult == MessageControlResult.done) {
+      timers[conversationId] = ttlSeconds;
+    }
+    return controlResult;
+  }
+
   @override
   Future<Uint8List?> reportPayload(
     String conversationId,

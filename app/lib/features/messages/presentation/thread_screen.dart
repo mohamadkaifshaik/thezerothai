@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +43,8 @@ import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
+import '../data/messaging_store.dart' show messageDisappeared;
+import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_search.dart';
 import '../domain/messaging_feature_flag.dart'
@@ -85,7 +88,7 @@ import 'widgets/thread_push_scope.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
-
+part 'thread_message_actions.dart';
 part 'thread_screen_builders.dart';
 part 'thread_screen_widgets.dart';
 
@@ -328,7 +331,7 @@ class ThreadScreen extends StatelessWidget {
   }
 }
 
-enum _MenuAction { viewProfile, encryption, block, report, delete }
+enum _MenuAction { viewProfile, encryption, timer, block, report, delete }
 
 /// How the thread names the peer in its copy: the display name, else the
 /// `@handle`, else '' (the copy's own fallback applies).
@@ -345,6 +348,15 @@ bool _showEncryptionEntry(ThreadState state) {
   return state.encrypted &&
       security != null &&
       security.state != ConversationEncryptionState.pendingRequest;
+}
+
+/// The Disappearing messages entry: a chat the caller can write to; an
+/// encrypted one only with the port (the timer goes inside the encryption).
+bool _showTimerEntry(ThreadCubit cubit, ThreadState state) {
+  final conversation = state.conversation;
+  if (conversation == null || !conversation.canReply) return false;
+  if (state.encrypted || cubit.isMls) return cubit.port != null;
+  return true;
 }
 
 /// Hands the thread cubit the read port when the screen's access opens up
@@ -570,6 +582,12 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                   icon: Icons.lock_outline,
                   label: kEncryptionEntryLabel,
                   onTap: enabled ? () => run(_MenuAction.encryption) : null,
+                ),
+              if (_showTimerEntry(cubit, state))
+                ThreadSideAction(
+                  icon: Icons.timer_outlined,
+                  label: kMessageTimerTitle,
+                  onTap: enabled ? () => run(_MenuAction.timer) : null,
                 ),
               if (graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked)
                 ThreadSideAction(
@@ -850,6 +868,8 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
             entryChanges: cubit.stream.map((s) => s.entries),
           ),
         );
+      case _MenuAction.timer:
+        await _chooseMessageTimer(cubit, cubit.state);
       case _MenuAction.block:
         await _block(cubit, conversation.peer);
       case _MenuAction.report:

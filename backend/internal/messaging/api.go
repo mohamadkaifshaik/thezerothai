@@ -94,6 +94,11 @@ type Service interface {
 	TombstoneOwnMessage(ctx context.Context, uid string, req *messagingv1.TombstoneOwnMessageRequest) (*messagingv1.TombstoneOwnMessageResponse, error)
 	// CreateRealtimeTicket mints a short-lived HMAC-signed ticket for authenticating /ws/messaging.
 	CreateRealtimeTicket(ctx context.Context, uid string, req *messagingv1.CreateRealtimeTicketRequest) (*messagingv1.CreateRealtimeTicketResponse, error)
+	// EditMessage edits a plaintext message the caller sent, within EditWindow (service_message_controls.go): "messaging"
+	// on for the caller, a verified email.
+	EditMessage(ctx context.Context, uid string, req *messagingv1.EditMessageRequest) (*messagingv1.EditMessageResponse, error)
+	// SetMessageTimer sets a plaintext conversation's disappearing-messages timer: the gates of EditMessage.
+	SetMessageTimer(ctx context.Context, uid string, req *messagingv1.SetMessageTimerRequest) (*messagingv1.SetMessageTimerResponse, error)
 }
 
 // Permission is the messaging send rules as a yes/no question for another module (the key directory,

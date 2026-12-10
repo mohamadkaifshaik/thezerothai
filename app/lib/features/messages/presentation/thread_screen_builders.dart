@@ -41,10 +41,12 @@ extension _ThreadViewBuilders on _ThreadViewState {
                   showReport: reportsEnabled,
                   canReport: widget.onReport != null && peer.userId.isNotEmpty,
                   showEncryption: _showEncryptionEntry(state),
+                  showTimer: _showTimerEntry(cubit, state),
                   onSelected: (action) => _onMenu(action, cubit, conversation),
                 )
               : _InfoMenu(
                   showEncryption: _showEncryptionEntry(state),
+                  showTimer: _showTimerEntry(cubit, state),
                   enabled: !state.deleting && !state.accepting && !_blocking,
                   canBlock:
                       graphEnabled &&
@@ -218,7 +220,12 @@ extension _ThreadViewBuilders on _ThreadViewState {
   }) {
     final items = state.encrypted && !placeholders
         ? _encryptedItems(state)
-        : buildThreadItems(state.messages);
+        : buildThreadItems([
+            // A disappearing message leaves the screen when its time is up,
+            // before the next read drops it from the cache.
+            for (final m in state.messages)
+              if (placeholders || !messageDisappeared(m, _now)) m,
+          ]);
     final conversation = state.conversation;
     final peer = conversation?.peer;
     // The thread's own copy keeps its bare '@' when there is no handle.
@@ -318,11 +325,25 @@ extension _ThreadViewBuilders on _ThreadViewState {
                                     conversation != null &&
                                     canReportMessage(item.message)
                                 ? (anchor) => unawaited(
-                                    _messageMenu(
+                                    _plainMessageMenu(
                                       anchor,
                                       cubit,
+                                      state,
                                       conversation,
                                       item.message,
+                                      canReport: true,
+                                    ),
+                                  )
+                                : null,
+                            onActions: !placeholders && conversation != null
+                                ? (anchor) => unawaited(
+                                    _plainMessageMenu(
+                                      anchor,
+                                      cubit,
+                                      state,
+                                      conversation,
+                                      item.message,
+                                      canReport: false,
                                     ),
                                   )
                                 : null,
@@ -360,11 +381,25 @@ extension _ThreadViewBuilders on _ThreadViewState {
                                         EncryptedMessageState.visible &&
                                     isConversationId(item.message.id)
                                 ? (anchor) => unawaited(
-                                    _encryptedMessageMenu(
+                                    _encryptedMenu(
                                       anchor,
                                       cubit,
+                                      state,
                                       conversation,
                                       item.message,
+                                      canReport: true,
+                                    ),
+                                  )
+                                : null,
+                            onActions: conversation != null
+                                ? (anchor) => unawaited(
+                                    _encryptedMenu(
+                                      anchor,
+                                      cubit,
+                                      state,
+                                      conversation,
+                                      item.message,
+                                      canReport: false,
                                     ),
                                   )
                                 : null,
@@ -696,62 +731,5 @@ extension _ThreadViewBuilders on _ThreadViewState {
     if (state.mls) return RequestNote.encrypted;
     if (!cubit.hasPort || state.knownPlain) return RequestNote.notEncrypted;
     return RequestNote.none;
-  }
-
-  /// A long press on a peer's bubble: a one-item menu "Report message" at the
-  /// press point, then the shared report sheet.
-  Future<bool> _chooseReport(Rect anchor) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final choice = await showMenu<bool>(
-      context: context,
-      position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
-      items: const [
-        PopupMenuItem(
-          value: true,
-          child: AppMenuItemRow(
-            icon: Icons.flag_outlined,
-            label: kReportMessageLabel,
-          ),
-        ),
-      ],
-    );
-    return choice == true && mounted;
-  }
-
-  /// The same menu for a decrypted peer message; the payload is read only
-  /// after "Report message" is chosen.
-  Future<void> _encryptedMessageMenu(
-    Rect anchor,
-    ThreadCubit cubit,
-    pb.Conversation conversation,
-    DecryptedMessage message,
-  ) async {
-    if (!await _chooseReport(anchor)) return;
-    // The helper already checked `mounted`; repeated for the analyzer.
-    if (!mounted) return;
-    await reportEncryptedMessage(
-      context,
-      conversationId: cubit.conversationId,
-      message: message,
-      peerHandle: conversation.peer.handle,
-    );
-  }
-
-  Future<void> _messageMenu(
-    Rect anchor,
-    ThreadCubit cubit,
-    pb.Conversation conversation,
-    pb.Message message,
-  ) async {
-    if (!await _chooseReport(anchor)) return;
-    // The helper already checked `mounted`; repeated for the analyzer.
-    if (!mounted) return;
-    await reportPeerMessage(
-      context,
-      conversationId: cubit.conversationId,
-      message: message,
-      peerHandle: conversation.peer.handle,
-    );
   }
 }

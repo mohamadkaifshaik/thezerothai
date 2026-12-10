@@ -13,12 +13,17 @@ import '../../conversation_id.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';
 import 'encrypted_messaging.dart';
-import '../group_starter/group_starter.dart' show InitDiscard, StartOutcome, StartResult;
+import '../group_starter/group_starter.dart'
+    show InitDiscard, StartOutcome, StartResult;
 import '../membership/membership_rules.dart' show codeParties;
 import '../sender/message_content_codec.dart';
+import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../receiver/mls_control_processor.dart' show kMaxDisappearingTtlSeconds;
+import '../sender/mls_envelope.dart';
 import 'pipeline_support.dart' show kServerRequestDeadline;
 import '../conversation/thread_view.dart';
 
+part 'encrypted_messaging_controls.dart';
 part 'encrypted_messaging_reads.dart';
 part 'encrypted_messaging_threads.dart';
 
@@ -804,7 +809,9 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       return [
         if (init != null) entryOfOutgoing(init, state),
         for (final r in rows)
-          if (r.localId != init?.localId) entryOfOutgoing(r, state),
+          // Message controls (an edit, a delete, a timer) show no bubble.
+          if (r.localId != init?.localId && !isControlContent(r.content))
+            entryOfOutgoing(r, state),
       ];
     } on Object catch (e, s) {
       // A closed vault (StateError) or a vault whose cipher cannot run (an
@@ -891,6 +898,46 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   }) {
     _checkVault();
     return _search(query, conversationId: conversationId, limit: limit);
+  }
+
+  @override
+  Future<MessageControlResult> editMessage(
+    String conversationId,
+    String messageId,
+    String text,
+  ) {
+    _checkVault();
+    return _editMessage(conversationId, messageId, text);
+  }
+
+  @override
+  Future<MessageControlResult> deleteForEveryone(
+    String conversationId,
+    String messageId,
+  ) {
+    _checkVault();
+    return _deleteForEveryone(conversationId, messageId);
+  }
+
+  @override
+  Future<bool> deleteForMe(String conversationId, String messageId) {
+    _checkVault();
+    return _deleteForMe(conversationId, messageId);
+  }
+
+  @override
+  Future<int> disappearingTimer(String conversationId) {
+    _checkVault();
+    return _disappearingTimer(conversationId);
+  }
+
+  @override
+  Future<MessageControlResult> setDisappearingTimer(
+    String conversationId,
+    int ttlSeconds,
+  ) {
+    _checkVault();
+    return _setDisappearingTimer(conversationId, ttlSeconds);
   }
 
   @override

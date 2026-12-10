@@ -11,6 +11,10 @@ const kMessagingLimitRequestUnanswered = 'request_unanswered';
 /// New conversations started today (per IST day).
 const kMessagingLimitDmNewDaily = 'dm_new_daily';
 
+/// LIMIT_REACHED meta `limit` of EditMessage once the 15-minute edit window
+/// has passed.
+const kMessagingLimitEditWindow = 'edit_window';
+
 /// What Messages offers the caller: everything, the clean-up subset
 /// (list, read, mark-read, delete, report, block; no sending), or nothing.
 enum MessagingAccess { full, readOnly, hidden }

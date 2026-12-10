@@ -143,3 +143,13 @@ func (s *Server) TombstoneOwnMessage(ctx context.Context, req *connect.Request[m
 func (s *Server) CreateRealtimeTicket(ctx context.Context, req *connect.Request[messagingv1.CreateRealtimeTicketRequest]) (*connect.Response[messagingv1.CreateRealtimeTicketResponse], error) {
 	return call(ctx, s.floor, req, s.svc.CreateRealtimeTicket)
 }
+
+// EditMessage implements the RPC; the rules are Service.EditMessage.
+func (s *Server) EditMessage(ctx context.Context, req *connect.Request[messagingv1.EditMessageRequest]) (*connect.Response[messagingv1.EditMessageResponse], error) {
+	return call(ctx, s.floor, req, s.svc.EditMessage)
+}
+
+// SetMessageTimer implements the RPC; the rules are Service.SetMessageTimer.
+func (s *Server) SetMessageTimer(ctx context.Context, req *connect.Request[messagingv1.SetMessageTimerRequest]) (*connect.Response[messagingv1.SetMessageTimerResponse], error) {
+	return call(ctx, s.floor, req, s.svc.SetMessageTimer)
+}

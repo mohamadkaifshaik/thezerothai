@@ -664,11 +664,44 @@ service MessagingService {
   // Tombstones a message previously sent by the authenticated caller ("Delete for Everyone" server-side ciphertext
   // purge). Blanks ciphertext and report_commitment, sets state = REMOVED and ct_removed = true, bumps conversation
   // revision, and emits a silent TypeMessageSync nudge so offline devices never download the deleted ciphertext.
+  // Works for plaintext messages too (unsend): the text and any shared post id are deleted the same way. The message then
+  // reads unsent = true, and each participant preview pointing at it reads "Message deleted".
   rpc TombstoneOwnMessage(TombstoneOwnMessageRequest) returns (TombstoneOwnMessageResponse);
 
   // Mints a short-lived, single-use opaque ticket for authenticating the /ws/messaging real-time WebSocket stream
   // without passing Firebase ID tokens in query strings.
   rpc CreateRealtimeTicket(CreateRealtimeTicketRequest) returns (CreateRealtimeTicketResponse);
+
+  // Edits the text of a plaintext message the caller sent (message controls). Encrypted conversations edit inside the
+  // encryption instead (MessageContent.edit, sent as a control message): the server never sees that text.
+  // Flag: "messaging" on for the caller (FEATURE_DISABLED before any lookup); a verified email, as for SendMessage.
+  // Validation before any read: idempotency_key (format only: the edit is idempotent by state), conversation_id and
+  // message_id (32 lower-case hex), text (the post grammar, as SendMessage; VALIDATION "text").
+  // Refusals, in this order, inside one transaction: an unknown conversation, a non-participant, an unknown message and a
+  // message the caller did not send are the one NOT_FOUND; a conversation whose peer is gone => CANNOT_MESSAGE; an
+  // encrypted message (or conversation) => FAILED_PRECONDITION + ENCRYPTION_REQUIRED; a message that is not VISIBLE, that
+  // has disappeared, whose text was purged, or that is older than MESSAGES_EDIT_WINDOW (15 minutes after created_at)
+  // => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "edit_window". The same text again is a success that
+  // writes nothing. request_hash keeps the original send's digest, so a retried SendMessage still replays.
+  // Writes (an accepted edit): the message (text, editedAt), the conversation (rev + 1, which retires every since token
+  // of the thread so both sides reload it, and updatedAt) and the preview of each participant entry whose last message
+  // it is. A silent sync nudge goes to both participants; no push, no unread change.
+  // Cost: 2 reads + at most 2 entry reads; at most 4 writes. Rate limit: the messaging per-minute default and the
+  // shared "messages_mutation_daily" cap.
+  rpc EditMessage(EditMessageRequest) returns (EditMessageResponse);
+
+  // Sets the disappearing-messages timer of a plaintext conversation (message controls). Every message sent after it
+  // carries expires_at = created_at + ttl_seconds; once that passes the message is hidden from ListMessages at once and
+  // its text is deleted by the daily sweep (the record stays, as for a takedown). Messages sent before the change keep
+  // their own expiry. Encrypted conversations set their timer inside the encryption (MessageContent.ttl_update), so this
+  // RPC refuses them with FAILED_PRECONDITION + ENCRYPTION_REQUIRED.
+  // ttl_seconds: 0 (off), 86400 (24 hours), 604800 (7 days) or 7776000 (90 days); anything else => VALIDATION
+  // "ttl_seconds". Either participant may set it; the same value again writes nothing.
+  // Flag, validation of idempotency_key and conversation_id, verified email, NOT_FOUND and CANNOT_MESSAGE as EditMessage.
+  // Writes: the conversation (msgTtl, msgTtlBy, updatedAt); a silent sync nudge to both participants. The peer sees the
+  // new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
+  // Cost: 1 read, at most 1 write. Rate limit as EditMessage.
+  rpc SetMessageTimer(SetMessageTimerRequest) returns (SetMessageTimerResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -761,6 +794,10 @@ message Conversation {
   // behind on ListMessages; the authoritative current pair is ListConversationCommits (or a STALE_EPOCH answer).
   uint64 mls_generation = 13;
   uint64 mls_epoch = 14;
+  // The disappearing-messages timer of a plaintext conversation in seconds (SetMessageTimer), 0 when off. Set where
+  // encryption is set (a SendMessage response, a ListMessages first or older page); always 0 for an encrypted
+  // conversation, whose timer lives inside the encryption.
+  int64 message_ttl_seconds = 15;
 }
 
 // The last message of a conversation as shown in the list.
@@ -828,6 +865,16 @@ message Message {
   // A device that still holds the text locally keeps showing it; otherwise show "This message is no longer stored".
   // Never true for an encrypted message (see ciphertext_removed). Absent on older servers: read as false.
   bool text_removed = 14;
+  // When the sender last edited this plaintext message (EditMessage); unset when never edited. Render "Edited".
+  // Encrypted edits travel inside the encryption (MessageContent.edit) and never set it.
+  google.protobuf.Timestamp edited_at = 15;
+  // When this plaintext message disappears (the conversation's timer when it was sent; SetMessageTimer); unset when it
+  // never does. A client hides the message once this time has passed, even from a cached copy. ListMessages no longer
+  // returns it after that time.
+  google.protobuf.Timestamp expires_at = 16;
+  // True when the sender deleted this message for everyone (TombstoneOwnMessage), as opposed to a moderator takedown;
+  // state is then REMOVED. Render "This message was deleted" ("You deleted this message" when from_self).
+  bool unsent = 17;
 }
 
 // What a device encrypts as the plaintext of one encrypted message (Message.ciphertext). Never sent to the server in
@@ -974,6 +1021,31 @@ message SendMessageRequest {
   // Optional coarse disappearing-message TTL hint in seconds (encrypted sends only, clamped to [60s, 30d]). When set,
   // server sets ciphertext expiration to min(now + ttl_seconds, now + 30d) so undelivered ciphertexts expire promptly.
   int64 ttl_seconds = 12;
+}
+
+message EditMessageRequest {
+  string idempotency_key = 1;
+  string conversation_id = 2;
+  string message_id = 3;
+  // The new text: the post grammar (NFC, <= 280 code points, <= 10 lines).
+  string text = 4;
+}
+
+message EditMessageResponse {
+  // The message as stored after the edit (edited_at set).
+  Message message = 1;
+}
+
+message SetMessageTimerRequest {
+  string idempotency_key = 1;
+  string conversation_id = 2;
+  // 0, 86400, 604800 or 7776000.
+  int64 ttl_seconds = 3;
+}
+
+message SetMessageTimerResponse {
+  // The conversation's timer after the call.
+  int64 ttl_seconds = 1;
 }
 
 message TombstoneOwnMessageRequest {

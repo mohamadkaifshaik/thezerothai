@@ -209,8 +209,10 @@ void main() {
         expect(sheet(), findsNothing);
         expect(
           find.byWidgetPredicate((w) => w is PopupMenuItem),
-          findsNWidgets(3),
+          // Disappearing messages, Block, Report, Delete conversation.
+          findsNWidgets(4),
         );
+        expect(find.text('Disappearing messages'), findsOneWidget);
         expect(find.text('Block @sam'), findsOneWidget);
         expect(find.text('View profile'), findsNothing);
       });

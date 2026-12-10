@@ -30,6 +30,7 @@ extension _Send on EncryptedSender {
       _reportIfBug(e, s, 'send.confirmStored');
     }
     if (!stored) return _stop(id, SendBlock.unavailable);
+    final hints = _hintsOf(row.content);
     var tries = _unknown.contains(row.localId) ? 1 : 2;
     _sentFor.putIfAbsent(id, () => {}).add(row.localId);
     while (true) {
@@ -48,6 +49,8 @@ extension _Send on EncryptedSender {
               ciphertext: row.ciphertext,
               pair: MlsPair(row.generation, row.epoch),
               reportCommitment: row.reportCommitment,
+              controlMessage: hints.control,
+              ttlSeconds: hints.ttlSeconds,
             )
             .whenComplete(count);
       } on StaleEpochException {
@@ -109,7 +112,12 @@ extension _Send on EncryptedSender {
             !await v.hasMessage(id, messageId);
         await v.transaction((tx) async {
           if (keep) {
-            await tx.putMessage(
+            // A control row (edit, delete, timer) applies here as it does
+            // on the peer's devices; a text row is stored as it is.
+            await putMessageApplyingControls(
+              v,
+              tx,
+              id,
               StoredMessage(
                 conversationId: id,
                 messageId: messageId,
@@ -150,6 +158,7 @@ extension _Send on EncryptedSender {
     String localId,
     AppException error,
   ) async {
+    var dropped = false;
     try {
       await _session.runWrite((v) async {
         op.check(v);
@@ -160,6 +169,14 @@ extension _Send on EncryptedSender {
         }
         final row = await _rowOf(v, id, key);
         if (row == null || row.stage != OutboxStage.encrypted) return;
+        // A refused control row (an edit, a delete, a timer) is dropped:
+        // it shows no bubble to retry or discard, and a failed head row
+        // would hold every later message of the conversation.
+        if (_hintsOf(row.content).control) {
+          dropped = true;
+          await v.transaction((tx) => tx.deleteOutbox(key));
+          return;
+        }
         await v.transaction(
           (tx) => tx.putOutbox(
             _copy(
@@ -177,6 +194,10 @@ extension _Send on EncryptedSender {
       return _stop(id, SendBlock.unavailable);
     }
     _onChanged(id);
+    if (dropped) {
+      _forget(localId);
+      return _Next.again;
+    }
     return _stop(id);
   }
 
@@ -254,5 +275,18 @@ extension _Send on EncryptedSender {
     _forget(row.localId);
     _onChanged(id);
     return capped ? _stop(id, SendBlock.notSynced) : _Next.again;
+  }
+}
+
+/// The server hints of a row's plain content: whether it is a control
+/// message, and its disappearing timer. Content that does not decode (it
+/// was written by this device, so never in practice) sends no hint.
+({bool control, int ttlSeconds}) _hintsOf(Uint8List content) {
+  try {
+    final c = pb.MessageContent.fromBuffer(content);
+    final control = isControlEnvelope(c);
+    return (control: control, ttlSeconds: control ? 0 : c.ttlSeconds.toInt());
+  } on Object {
+    return (control: false, ttlSeconds: 0);
   }
 }

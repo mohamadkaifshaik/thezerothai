@@ -247,6 +247,13 @@ const Conversation$json = {
     },
     {'1': 'mls_generation', '3': 13, '4': 1, '5': 4, '10': 'mlsGeneration'},
     {'1': 'mls_epoch', '3': 14, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {
+      '1': 'message_ttl_seconds',
+      '3': 15,
+      '4': 1,
+      '5': 3,
+      '10': 'messageTtlSeconds'
+    },
   ],
 };
 
@@ -264,7 +271,8 @@ final $typed_data.Uint8List conversationDescriptor = $convert.base64Decode(
     'sgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKcGVlclJlYWRBdBJMCgplbmNyeXB0'
     'aW9uGAwgASgOMiwuZHplcm90aC5tZXNzYWdpbmcudjEuQ29udmVyc2F0aW9uRW5jcnlwdGlvbl'
     'IKZW5jcnlwdGlvbhIlCg5tbHNfZ2VuZXJhdGlvbhgNIAEoBFINbWxzR2VuZXJhdGlvbhIbCglt'
-    'bHNfZXBvY2gYDiABKARSCG1sc0Vwb2No');
+    'bHNfZXBvY2gYDiABKARSCG1sc0Vwb2NoEi4KE21lc3NhZ2VfdHRsX3NlY29uZHMYDyABKANSEW'
+    '1lc3NhZ2VUdGxTZWNvbmRz');
 
 @$core.Deprecated('Use messagePreviewDescriptor instead')
 const MessagePreview$json = {
@@ -351,6 +359,23 @@ const Message$json = {
       '10': 'ciphertextRemoved'
     },
     {'1': 'text_removed', '3': 14, '4': 1, '5': 8, '10': 'textRemoved'},
+    {
+      '1': 'edited_at',
+      '3': 15,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'editedAt'
+    },
+    {
+      '1': 'expires_at',
+      '3': 16,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+    {'1': 'unsent', '3': 17, '4': 1, '5': 8, '10': 'unsent'},
   ],
   '9': [
     {'1': 7, '2': 8},
@@ -368,7 +393,10 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'bWxzX2dlbmVyYXRpb24YCiABKARSDW1sc0dlbmVyYXRpb24SGwoJbWxzX2Vwb2NoGAsgASgEUg'
     'htbHNFcG9jaBIrChFyZXBvcnRfY29tbWl0bWVudBgMIAEoDFIQcmVwb3J0Q29tbWl0bWVudBIt'
     'ChJjaXBoZXJ0ZXh0X3JlbW92ZWQYDSABKAhSEWNpcGhlcnRleHRSZW1vdmVkEiEKDHRleHRfcm'
-    'Vtb3ZlZBgOIAEoCFILdGV4dFJlbW92ZWRKBAgHEAg=');
+    'Vtb3ZlZBgOIAEoCFILdGV4dFJlbW92ZWQSNwoJZWRpdGVkX2F0GA8gASgLMhouZ29vZ2xlLnBy'
+    'b3RvYnVmLlRpbWVzdGFtcFIIZWRpdGVkQXQSOQoKZXhwaXJlc19hdBgQIAEoCzIaLmdvb2dsZS'
+    '5wcm90b2J1Zi5UaW1lc3RhbXBSCWV4cGlyZXNBdBIWCgZ1bnNlbnQYESABKAhSBnVuc2VudEoE'
+    'CAcQCA==');
 
 @$core.Deprecated('Use messageContentDescriptor instead')
 const MessageContent$json = {
@@ -630,6 +658,73 @@ final $typed_data.Uint8List sendMessageRequestDescriptor = $convert.base64Decode
     '1lc3NhZ2luZy52MS5NbHNJbml0UgdtbHNJbml0EicKD2NvbnRyb2xfbWVzc2FnZRgLIAEoCFIO'
     'Y29udHJvbE1lc3NhZ2USHwoLdHRsX3NlY29uZHMYDCABKANSCnR0bFNlY29uZHNCCAoGdGFyZ2'
     'V0');
+
+@$core.Deprecated('Use editMessageRequestDescriptor instead')
+const EditMessageRequest$json = {
+  '1': 'EditMessageRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'conversation_id', '3': 2, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'message_id', '3': 3, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'text', '3': 4, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `EditMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List editMessageRequestDescriptor = $convert.base64Decode(
+    'ChJFZGl0TWVzc2FnZVJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
+    '5jeUtleRInCg9jb252ZXJzYXRpb25faWQYAiABKAlSDmNvbnZlcnNhdGlvbklkEh0KCm1lc3Nh'
+    'Z2VfaWQYAyABKAlSCW1lc3NhZ2VJZBISCgR0ZXh0GAQgASgJUgR0ZXh0');
+
+@$core.Deprecated('Use editMessageResponseDescriptor instead')
+const EditMessageResponse$json = {
+  '1': 'EditMessageResponse',
+  '2': [
+    {
+      '1': 'message',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Message',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `EditMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List editMessageResponseDescriptor = $convert.base64Decode(
+    'ChNFZGl0TWVzc2FnZVJlc3BvbnNlEjcKB21lc3NhZ2UYASABKAsyHS5kemVyb3RoLm1lc3NhZ2'
+    'luZy52MS5NZXNzYWdlUgdtZXNzYWdl');
+
+@$core.Deprecated('Use setMessageTimerRequestDescriptor instead')
+const SetMessageTimerRequest$json = {
+  '1': 'SetMessageTimerRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'conversation_id', '3': 2, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'ttl_seconds', '3': 3, '4': 1, '5': 3, '10': 'ttlSeconds'},
+  ],
+};
+
+/// Descriptor for `SetMessageTimerRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMessageTimerRequestDescriptor = $convert.base64Decode(
+    'ChZTZXRNZXNzYWdlVGltZXJSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaWRlbX'
+    'BvdGVuY3lLZXkSJwoPY29udmVyc2F0aW9uX2lkGAIgASgJUg5jb252ZXJzYXRpb25JZBIfCgt0'
+    'dGxfc2Vjb25kcxgDIAEoA1IKdHRsU2Vjb25kcw==');
+
+@$core.Deprecated('Use setMessageTimerResponseDescriptor instead')
+const SetMessageTimerResponse$json = {
+  '1': 'SetMessageTimerResponse',
+  '2': [
+    {'1': 'ttl_seconds', '3': 1, '4': 1, '5': 3, '10': 'ttlSeconds'},
+  ],
+};
+
+/// Descriptor for `SetMessageTimerResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMessageTimerResponseDescriptor =
+    $convert.base64Decode(
+        'ChdTZXRNZXNzYWdlVGltZXJSZXNwb25zZRIfCgt0dGxfc2Vjb25kcxgBIAEoA1IKdHRsU2Vjb2'
+        '5kcw==');
 
 @$core.Deprecated('Use tombstoneOwnMessageRequestDescriptor instead')
 const TombstoneOwnMessageRequest$json = {
@@ -1437,6 +1532,16 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.CreateRealtimeTicketRequest',
       '3': '.dzeroth.messaging.v1.CreateRealtimeTicketResponse'
     },
+    {
+      '1': 'EditMessage',
+      '2': '.dzeroth.messaging.v1.EditMessageRequest',
+      '3': '.dzeroth.messaging.v1.EditMessageResponse'
+    },
+    {
+      '1': 'SetMessageTimer',
+      '2': '.dzeroth.messaging.v1.SetMessageTimerRequest',
+      '3': '.dzeroth.messaging.v1.SetMessageTimerResponse'
+    },
   ],
 };
 
@@ -1512,6 +1617,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       CreateRealtimeTicketRequest$json,
   '.dzeroth.messaging.v1.CreateRealtimeTicketResponse':
       CreateRealtimeTicketResponse$json,
+  '.dzeroth.messaging.v1.EditMessageRequest': EditMessageRequest$json,
+  '.dzeroth.messaging.v1.EditMessageResponse': EditMessageResponse$json,
+  '.dzeroth.messaging.v1.SetMessageTimerRequest': SetMessageTimerRequest$json,
+  '.dzeroth.messaging.v1.SetMessageTimerResponse': SetMessageTimerResponse$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1551,4 +1660,8 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'dWVzdBoxLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlRvbWJzdG9uZU93bk1lc3NhZ2VSZXNwb25zZR'
     'J9ChRDcmVhdGVSZWFsdGltZVRpY2tldBIxLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNyZWF0ZVJl'
     'YWx0aW1lVGlja2V0UmVxdWVzdBoyLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNyZWF0ZVJlYWx0aW'
-    '1lVGlja2V0UmVzcG9uc2U=');
+    '1lVGlja2V0UmVzcG9uc2USYgoLRWRpdE1lc3NhZ2USKC5kemVyb3RoLm1lc3NhZ2luZy52MS5F'
+    'ZGl0TWVzc2FnZVJlcXVlc3QaKS5kemVyb3RoLm1lc3NhZ2luZy52MS5FZGl0TWVzc2FnZVJlc3'
+    'BvbnNlEm4KD1NldE1lc3NhZ2VUaW1lchIsLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlNldE1lc3Nh'
+    'Z2VUaW1lclJlcXVlc3QaLS5kemVyb3RoLm1lc3NhZ2luZy52MS5TZXRNZXNzYWdlVGltZXJSZX'
+    'Nwb25zZQ==');

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -289,6 +290,10 @@ class ThreadCubit extends Cubit<ThreadState> {
 
   /// Encrypted messaging is present for this thread (a port was given).
   bool get hasPort => _port != null;
+
+  /// The encrypted port this thread reads (message controls of an encrypted
+  /// conversation go through it); null when there is none.
+  EncryptedMessaging? get port => _port;
 
   /// The screen opened with no visible port (access `hidden`, for example at
   /// cold start before the sign-in step) and the access now allows one: take
@@ -859,6 +864,110 @@ class ThreadCubit extends Cubit<ThreadState> {
     } on Object catch (_, stack) {
       // `_apply` reaches the encrypted port (`_reevaluate`): a fixed step.
       onUnexpectedError?.call(StateError('noteSent'), stack);
+    }
+  }
+
+  // ----- message controls (plaintext thread) -----
+
+  /// Re-reads the cached thread after a message control changed it.
+  Future<void> _reloadCached(String step) async {
+    if (isClosed) return;
+    try {
+      final snapshot = await _repository.cachedThread(conversationId);
+      if (isClosed) return;
+      _apply(snapshot, open: false);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError(step), stack);
+    }
+  }
+
+  /// Edits the caller's own [message] to [text]. Null on success (the thread
+  /// shows the new text), else the failure to tell the user about.
+  Future<AppException?> editMessage(pb.Message message, String text) async {
+    if (isClosed) return null;
+    try {
+      await _repository.editMessage(
+        idempotencyKey: _uuid.v4(),
+        conversationId: conversationId,
+        messageId: message.id,
+        text: text,
+      );
+    } on AppException catch (error, stack) {
+      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+      return error;
+    }
+    await _reloadCached('editMessage');
+    return null;
+  }
+
+  /// "Delete for everyone" of the caller's own [message]. Null on success.
+  Future<AppException?> unsendMessage(pb.Message message) async {
+    if (isClosed) return null;
+    try {
+      await _repository.unsendMessage(
+        idempotencyKey: _uuid.v4(),
+        message: message,
+      );
+    } on AppException catch (error, stack) {
+      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+      return error;
+    }
+    await _reloadCached('unsendMessage');
+    return null;
+  }
+
+  /// "Delete for me": [message] is hidden on this device. No network call.
+  Future<void> hideMessageForMe(pb.Message message) async {
+    if (isClosed) return;
+    try {
+      await _repository.hideMessageForMe(
+        conversationId: conversationId,
+        messageId: message.id,
+      );
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('hideMessageForMe'), stack);
+      return;
+    }
+    if (isClosed) return;
+    // Gone from the screen at once, also when it is held back above.
+    emit(
+      state.copyWith(
+        messages: [
+          for (final m in state.messages)
+            if (m.id != message.id) m,
+        ],
+      ),
+    );
+    _latest = [
+      for (final m in _latest)
+        if (m.id != message.id) m,
+    ];
+  }
+
+  /// Sets this plaintext conversation's disappearing-messages timer
+  /// ([kMessageTimerChoices]). Null on success (the header carries the new
+  /// value), else the failure to tell the user about.
+  Future<AppException?> setMessageTimer(int ttlSeconds) async {
+    if (isClosed) return null;
+    try {
+      final ttl = await _repository.setMessageTimer(
+        idempotencyKey: _uuid.v4(),
+        conversationId: conversationId,
+        ttlSeconds: ttlSeconds,
+      );
+      if (isClosed) return null;
+      final header = state.conversation;
+      if (header != null) {
+        emit(
+          state.copyWith(
+            conversation: header.deepCopy()..messageTtlSeconds = Int64(ttl),
+          ),
+        );
+      }
+      return null;
+    } on AppException catch (error, stack) {
+      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
+      return error;
     }
   }
 

@@ -6,10 +6,13 @@ import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/data/message_outbox.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
 import 'package:dzeroth/features/messages/data/timer_thread_poller.dart';
+import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart'
+    show kMessagingLimitEditWindow;
 import 'package:dzeroth/features/messages/domain/thread_poller.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/report_conversation.dart';
@@ -88,6 +91,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const Duration());
+    registerFallbackValue(pb.Message());
     registerFallbackValue(ReportTargetType.REPORT_TARGET_TYPE_POST);
     registerFallbackValue(ReportReason.REPORT_REASON_SPAM);
   });
@@ -1842,13 +1846,16 @@ void main() {
       expect(find.text(kReportMessageLabel), findsNothing);
     });
 
-    testWidgets('with reports off: no menu on a bubble and no Report item', (
-      tester,
-    ) async {
+    testWidgets('with reports off: the message menu has no Report item, nor '
+        'the info menu', (tester) async {
       await openMixed(tester, features: const {'messaging', 'graph'});
 
       await longPressPeer(tester);
       expect(find.text(kReportMessageLabel), findsNothing);
+      // The message controls are there without reports.
+      expect(find.text(kMessageDeleteForMeLabel), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
       await openMenu(tester);
       expect(find.textContaining('Report'), findsNothing);
@@ -2026,20 +2033,24 @@ void main() {
             (w.decoration as BoxDecoration).border != null,
       );
 
+      Finder peerRing() =>
+          find.ancestor(of: bubble(peerMessageId), matching: ring());
+
       Future<void> tabToPeerBubble(WidgetTester tester) async {
-        for (var i = 0; i < 40 && ring().evaluate().isEmpty; i++) {
+        for (var i = 0; i < 40 && peerRing().evaluate().isEmpty; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
         }
-        expect(ring(), findsOneWidget, reason: 'Tab reaches the bubble');
+        expect(peerRing(), findsOneWidget, reason: 'Tab reaches the bubble');
       }
 
-      testWidgets('only the peer\'s visible message is a tab stop, with a '
+      testWidgets('every message is a tab stop (message options), with a '
           'visible ring', (tester) async {
         await openMixed(tester);
 
-        // The caller's own message and the tombstone are not reportable.
-        expect(find.byType(FocusableActionDetector), findsOneWidget);
+        // The caller's own message, the peer's and the tombstone all have
+        // the message menu (at least "Delete for me").
+        expect(find.byType(FocusableActionDetector), findsNWidgets(3));
         expect(ring(), findsNothing);
 
         await tabToPeerBubble(tester);
@@ -2094,16 +2105,14 @@ void main() {
         });
       }
 
-      testWidgets('with reports off the bubble is not a tab stop and the '
-          'keys do nothing', (tester) async {
+      testWidgets('with reports off the keys open the message menu with no '
+          'Report item', (tester) async {
         await openMixed(tester, features: const {'messaging', 'graph'});
 
-        expect(find.byType(FocusableActionDetector), findsNothing);
-        for (var i = 0; i < 10; i++) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        }
+        await tabToPeerBubble(tester);
         await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
         await tester.pumpAndSettle();
+        expect(find.text(kMessageDeleteForMeLabel), findsOneWidget);
         expect(find.text(kReportMessageLabel), findsNothing);
       });
     });
@@ -2134,6 +2143,209 @@ void main() {
       final odd = msg(7).deepCopy()..id = 'ABC';
       expect(() => messageReportTargetId(kThreadId, odd), throwsArgumentError);
       expect(canReportMessage(msg(7)), isTrue);
+    });
+  });
+
+  group('message controls (plaintext)', () {
+    // Own message 3 (5 s ago), peer message 2 (10 s ago); "now" is one minute
+    // after kMsgBase, inside the 15-minute edit window.
+    final own = msg(
+      3,
+      conversationId: kThreadId,
+      secondsAgo: 5,
+      fromSelf: true,
+      text: 'my text',
+    );
+    final peer = msg(
+      2,
+      conversationId: kThreadId,
+      secondsAgo: 10,
+      text: 'their text',
+    );
+    Finder bubble(String id) => find.byKey(ValueKey('bubble-$id'));
+
+    Future<void> openControls(WidgetTester tester) async {
+      current = snap([own, peer]);
+      await open(tester);
+    }
+
+    testWidgets('an own message offers copy, edit, delete for everyone and '
+        'delete for me; a peer message no edit nor delete for everyone', (
+      tester,
+    ) async {
+      await openControls(tester);
+
+      await tester.longPress(bubble(own.id));
+      await tester.pumpAndSettle();
+      expect(find.text(kMessageCopyLabel), findsOneWidget);
+      expect(find.text(kMessageEditLabel), findsOneWidget);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsOneWidget);
+      expect(find.text(kMessageDeleteForMeLabel), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(bubble(peer.id));
+      await tester.pumpAndSettle();
+      expect(find.text(kMessageEditLabel), findsNothing);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsNothing);
+      expect(find.text(kMessageDeleteForMeLabel), findsOneWidget);
+      expect(find.text(kReportMessageLabel), findsOneWidget);
+    });
+
+    testWidgets('edit sends the new text and the thread shows it edited', (
+      tester,
+    ) async {
+      await openControls(tester);
+      final edited = own.deepCopy()
+        ..text = 'fixed text'
+        ..editedAt = own.createdAt;
+      when(
+        () => repo.editMessage(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          conversationId: kThreadId,
+          messageId: own.id,
+          text: 'fixed text',
+        ),
+      ).thenAnswer((_) async {
+        current = snap([edited, peer]);
+        return edited;
+      });
+
+      await tester.longPress(bubble(own.id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageEditLabel));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('message-edit-field')),
+        'fixed text',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('fixed text'), findsOneWidget);
+      expect(find.text(kMessageEditedLabel), findsOneWidget);
+    });
+
+    testWidgets('a refused edit (the window passed) says so', (tester) async {
+      await openControls(tester);
+      when(
+        () => repo.editMessage(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          conversationId: any(named: 'conversationId'),
+          messageId: any(named: 'messageId'),
+          text: any(named: 'text'),
+        ),
+      ).thenThrow(
+        const LimitReachedException('x', quota: kMessagingLimitEditWindow),
+      );
+
+      await tester.longPress(bubble(own.id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageEditLabel));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('message-edit-field')),
+        'late',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("This message can't be edited anymore."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('delete for everyone asks, then shows the tombstone', (
+      tester,
+    ) async {
+      await openControls(tester);
+      final gone = own.deepCopy()
+        ..text = ''
+        ..state = MessageState.MESSAGE_STATE_REMOVED
+        ..unsent = true;
+      when(
+        () => repo.unsendMessage(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          message: any(named: 'message'),
+        ),
+      ).thenAnswer((_) async {
+        current = snap([gone, peer]);
+      });
+
+      await tester.longPress(bubble(own.id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageDeleteForEveryoneLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete for everyone?'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('my text'), findsNothing);
+      expect(find.text(kMessageUnsentOwnText), findsOneWidget);
+    });
+
+    testWidgets('delete for me hides the message on this device only', (
+      tester,
+    ) async {
+      await openControls(tester);
+      when(
+        () => repo.hideMessageForMe(
+          conversationId: kThreadId,
+          messageId: peer.id,
+        ),
+      ).thenAnswer((_) async {});
+
+      await tester.longPress(bubble(peer.id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageDeleteForMeLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('their text'), findsNothing);
+      expect(find.text('my text'), findsOneWidget);
+      verify(
+        () => repo.hideMessageForMe(
+          conversationId: kThreadId,
+          messageId: peer.id,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('a disappeared message is not drawn', (tester) async {
+      final expired = peer.deepCopy()
+        ..expiresAt = own.createdAt; // before "now"
+      current = snap([own, expired]);
+      await open(tester);
+
+      expect(find.text('their text'), findsNothing);
+      expect(find.text('my text'), findsOneWidget);
+    });
+
+    testWidgets('the info menu sets the disappearing timer', (tester) async {
+      await openControls(tester);
+      when(
+        () => repo.setMessageTimer(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          conversationId: kThreadId,
+          ttlSeconds: 86400,
+        ),
+      ).thenAnswer((_) async => 86400);
+
+      await openMenu(tester);
+      await tester.tap(find.text(kMessageTimerTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('message-timer-86400')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(messageTimerSummary(86400)), findsOneWidget);
+      expect(
+        cubitOf(tester).state.conversation!.messageTtlSeconds.toInt(),
+        86400,
+      );
     });
   });
 }

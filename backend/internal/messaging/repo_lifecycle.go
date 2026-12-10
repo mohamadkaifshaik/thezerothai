@@ -374,7 +374,8 @@ type ExportMsg struct {
 	SharedPostID string
 	// Encrypted is true for an end-to-end encrypted message (it has an mlsGen): the export shows no content for it.
 	Encrypted bool
-	// TextRemoved is true for a plaintext message whose text the plaintext purge deleted (MsgDoc.TextRemoved).
+	// TextRemoved is true for a plaintext message whose text the plaintext purge deleted (MsgDoc.TextRemoved), or that has
+	// disappeared (its disappearing time passed, swept or not): the export carries no text for it either.
 	TextRemoved bool
 }
 
@@ -433,7 +434,7 @@ func (r *FirestoreRepo) ExportMessages(ctx context.Context, uid, convID string, 
 		if derr := d.DataTo(&m); derr != nil {
 			return nil, redactErr(fmt.Errorf("messaging: decode message %s: %w", d.Ref.ID, derr), uid, convID, d.Ref.ID)
 		}
-		out = append(out, ExportMsg{ID: d.Ref.ID, FromSelf: m.SenderID == uid, Text: m.Text, State: m.State, CreatedAt: m.CreatedAt.UTC(), SharedPostID: m.SharedPostID, Encrypted: m.MlsGen >= 1, TextRemoved: m.TextRemoved && m.MlsGen < 1})
+		out = append(out, ExportMsg{ID: d.Ref.ID, FromSelf: m.SenderID == uid, Text: m.Text, State: m.State, CreatedAt: m.CreatedAt.UTC(), SharedPostID: m.SharedPostID, Encrypted: m.MlsGen >= 1, TextRemoved: (m.TextRemoved || m.disappearedAt(time.Now())) && m.MlsGen < 1})
 	}
 	return out, nil
 }

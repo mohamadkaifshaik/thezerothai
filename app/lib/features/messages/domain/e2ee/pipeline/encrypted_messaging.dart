@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../../core/network/app_exception.dart';
-import '../../../../../gen/dzeroth/common/v1/common.pb.dart' show AuthorSnapshot;
+import '../../../../../gen/dzeroth/common/v1/common.pb.dart'
+    show AuthorSnapshot;
 import '../sender/message_content_codec.dart';
 
 /// Which thread: an existing conversation, or a first message to a person (draft thread).
@@ -364,6 +365,14 @@ final class ResetRefusedException implements Exception {
   final ResetRefusal reason;
 }
 
+/// What a message control of the port (an edit, a delete for everyone, a
+/// timer change) answered. `done`: saved on this device and on its way (it
+/// goes out like a message, and applies on every device of the chat once
+/// delivered). `tooLate`: the 15-minute edit window has passed.
+/// `unavailable`: not possible now (no ready vault, the message is not the
+/// caller's or not delivered yet, the chat cannot be written to).
+enum MessageControlResult { done, tooLate, unavailable }
+
 abstract interface class EncryptedMessaging {
   // ----- this device -----
   /// R17: true once this device, after a confirmed registration, was missing from two consecutive successful
@@ -447,6 +456,39 @@ abstract interface class EncryptedMessaging {
   /// not on, RateLimitedException at a daily cap (reset, commit or claim), the server's typed AppException for any
   /// other server refusal, and ResetRefusedException(notAccepted | peerHasNoDevice) for the two refusals above.
   Future<void> resetConversation(String conversationId);
+
+  // ----- message controls -----
+  /// Edits the caller's own delivered message [messageId] to [text], for 15 minutes after it was sent. Sent inside
+  /// the encryption as an edit control (the server sees a control message only); every device of the chat replaces
+  /// the text and marks it edited. Never throws; ArgumentError only for a text over the content limit.
+  Future<MessageControlResult> editMessage(
+    String conversationId,
+    String messageId,
+    String text,
+  );
+
+  /// Deletes the caller's own delivered message [messageId] for everyone: a delete control inside the encryption,
+  /// then the server's copy is tombstoned (TombstoneOwnMessage) so a device that has not fetched it yet never reads
+  /// it. Never throws.
+  Future<MessageControlResult> deleteForEveryone(
+    String conversationId,
+    String messageId,
+  );
+
+  /// Deletes [messageId] from this device only (its text is wiped; the row is kept so a re-sync never brings it
+  /// back). No network call. False when there is no such message or no ready vault. Never throws.
+  Future<bool> deleteForMe(String conversationId, String messageId);
+
+  /// The conversation's disappearing-messages timer in seconds (0 = off), as this device last applied it.
+  Future<int> disappearingTimer(String conversationId);
+
+  /// Sets the disappearing-messages timer: a timer control inside the encryption, applied on every device of the
+  /// chat (with a system line). New messages then carry it and are wiped on each device when it runs out. Never
+  /// throws.
+  Future<MessageControlResult> setDisappearingTimer(
+    String conversationId,
+    int ttlSeconds,
+  );
 
   // ----- security code (R4) -----
   Future<SecurityCode> securityCode(String conversationId);

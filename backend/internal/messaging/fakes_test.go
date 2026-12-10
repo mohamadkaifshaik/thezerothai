@@ -215,6 +215,8 @@ func (f *fakeRepo) TombstoneOwnMessage(_ context.Context, p TombstoneOwnParams) 
 		msgs[i].Ciphertext = nil
 		msgs[i].Commitment = nil
 		msgs[i].CtRemoved = true
+		msgs[i].Unsent = true
+		msgs[i].DisappearDue = time.Time{}
 		f.msgs[p.ConvID] = msgs
 		conv.Rev++
 		conv.UpdatedAt = notBefore(wireTime(p.Now), conv.UpdatedAt.Add(time.Microsecond))
@@ -472,6 +474,7 @@ func (f *fakeRepo) Send(ctx context.Context, p SendParams) (SendResult, error) {
 	}
 	if res.Msg.CreatedAt.IsZero() {
 		res.Msg = newMsgDoc(p, wireTime(p.Now))
+		applyDisappear(&res.Msg, conv)
 	}
 	if res.Conv.State == "" {
 		res.Conv = ConvDoc{Kind: kindDirect, Participants: sortedPair(p.UID, p.PeerUID), State: stateAccepted}
@@ -938,4 +941,62 @@ func (f *fakeTxProfiles) ProfileInTx(_ context.Context, _ *firestore.Transaction
 // themselves (L-8). A context without claims is refused with EMAIL_NOT_VERIFIED.
 func verifiedCtx() context.Context {
 	return authn.WithClaims(context.Background(), authn.Claims{SignInProvider: authn.SignInProviderGoogle})
+}
+
+// EditMessage is the EditMessage transaction over the fake's maps, with the shared decision (decideEdit).
+func (f *fakeRepo) EditMessage(_ context.Context, p EditParams) (EditResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	conv, ok := f.convs[p.ConvID]
+	if !ok {
+		return EditResult{}, ErrNotFound
+	}
+	msgs := f.msgs[p.ConvID]
+	idx := -1
+	for i := range msgs {
+		if msgs[i].ID == p.MsgID {
+			idx = i
+		}
+	}
+	var msg MsgDoc
+	if idx >= 0 {
+		msg = msgs[idx].MsgDoc
+	}
+	changed, err := decideEdit(conv, msg, idx >= 0, p.UID, p.Text, p.Now)
+	if err != nil {
+		return EditResult{}, err
+	}
+	if !changed {
+		return EditResult{Conv: conv, Msg: msg}, nil
+	}
+	msg.Text, msg.EditedAt = p.Text, wireTime(p.Now)
+	msgs[idx].MsgDoc = msg
+	f.msgs[p.ConvID] = msgs
+	conv.Rev++
+	conv.UpdatedAt = notBefore(wireTime(p.Now), conv.UpdatedAt.Add(time.Microsecond))
+	f.convs[p.ConvID] = conv
+	f.writes++
+	return EditResult{Conv: conv, Msg: msg, Changed: true}, nil
+}
+
+// SetMessageTimer is the SetMessageTimer transaction over the fake's maps, with the shared decision (decideTimer).
+func (f *fakeRepo) SetMessageTimer(_ context.Context, p TimerParams) (TimerResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	conv, ok := f.convs[p.ConvID]
+	if !ok {
+		return TimerResult{}, ErrNotFound
+	}
+	changed, err := decideTimer(conv, p.UID, p.TTL)
+	if err != nil {
+		return TimerResult{}, err
+	}
+	if !changed {
+		return TimerResult{Conv: conv}, nil
+	}
+	conv.MsgTTL, conv.MsgTTLBy = p.TTL, p.UID
+	conv.UpdatedAt = notBefore(wireTime(p.Now), conv.UpdatedAt.Add(time.Microsecond))
+	f.convs[p.ConvID] = conv
+	f.writes++
+	return TimerResult{Conv: conv, Changed: true}, nil
 }

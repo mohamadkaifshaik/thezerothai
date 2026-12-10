@@ -30,6 +30,7 @@ import '../membership/membership_upkeep.dart';
 import '../receiver/message_receiver.dart';
 import '../membership/removal_queue_runner.dart';
 import '../sync/sync_budget.dart';
+import '../sync/expiration_sweeper.dart';
 import '../sync/sync_coordinator.dart';
 
 part 'e2ee_pipeline_notes.dart';
@@ -316,6 +317,10 @@ class E2eePipeline {
   VaultSession get session => _session;
   DeviceKeysService get deviceKeys => _deviceKeys;
   MessagingRepository get messaging => _messaging;
+
+  /// The device clock this pipeline was built with (message controls: the
+  /// edit window).
+  DateTime now() => _now();
 
   /// The AUTHENTICATED uid now (the `currentUid` this pipeline was built
   /// with); the port binds a no-vault send to it (branch audit L1).

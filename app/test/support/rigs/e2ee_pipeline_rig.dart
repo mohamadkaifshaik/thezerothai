@@ -745,6 +745,8 @@ class RigSend {
     required this.commitment,
     this.recipientUserId,
     this.mlsInit,
+    this.controlMessage = false,
+    this.ttlSeconds = 0,
   });
 
   final String key;
@@ -758,6 +760,12 @@ class RigSend {
 
   /// The serialized `MlsInit` of a send that starts encryption.
   final Uint8List? mlsInit;
+
+  /// The control-message hint (an edit, a delete, a timer).
+  final bool controlMessage;
+
+  /// The disappearing-timer hint.
+  final int ttlSeconds;
 
   /// Byte for byte the same request.
   bool same(RigSend other) =>
@@ -1059,6 +1067,8 @@ class RigMessaging implements MessagingRepository {
     required MlsPair pair,
     required Uint8List reportCommitment,
     Uint8List? mlsInit,
+    bool controlMessage = false,
+    int ttlSeconds = 0,
   }) async {
     await _server._enter('sendEncrypted');
     final send = RigSend(
@@ -1069,6 +1079,8 @@ class RigMessaging implements MessagingRepository {
       commitment: Uint8List.fromList(reportCommitment),
       recipientUserId: recipientUserId,
       mlsInit: mlsInit == null ? null : Uint8List.fromList(mlsInit),
+      controlMessage: controlMessage,
+      ttlSeconds: ttlSeconds,
     );
     _server.sends.add(send);
     await _server.beforeSend?.call(send);
