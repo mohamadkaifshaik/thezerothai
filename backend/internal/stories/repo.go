@@ -409,43 +409,30 @@ func (r *firestoreRepo) stageClaims(b *store.FirestoreTxBatch, in voteInput, st 
 // dismissal, atomically, so two concurrent votes can never both promote a node or both claim one device or network
 // (Firestore retries the loser on the fresh state).
 func (r *firestoreRepo) vote(ctx context.Context, in voteInput) (voteResult, error) {
-	var out voteResult
-	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-		st, err := r.readVoteState(tx, in)
-		if err != nil {
-			return err
-		}
-		res, changed, err := decideVote(in, st)
-		if err != nil {
-			return err
-		}
-		out = res
-		if !changed {
-			return nil
-		}
-		b := store.NewFirestoreTxBatch(tx)
-		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
-		b.Set(r.nodeRef(in.NodeID), res.Node)
-		if res.Transition == transitionPromoted {
-			b.Set(r.storyRef(st.Story.ID), res.Story)
-		}
-		if res.Mine.Weight > 0 {
-			r.stageClaims(b, in, st)
-		}
-		return b.Err()
-	})
-	return out, err
+	return r.earnedTx(ctx, in, decideVote, transitionPromoted, func(m *voteDoc) int64 { return m.Weight })
 }
 
 // report is ReportStoryNode's one transaction: the earned-vote rule and the freeze rule, atomically.
 func (r *firestoreRepo) report(ctx context.Context, in voteInput) (voteResult, error) {
+	return r.earnedTx(ctx, in, decideReport, transitionFrozen, func(m *voteDoc) int64 { return m.ReportWeight })
+}
+
+// earnedTx runs one earned vote or report: read the state, decide, then write the viewer's vote, the node, the story
+// when the decision moved it ([storyMove]) and the device and network claims when the act counted ([weight] > 0).
+func (r *firestoreRepo) earnedTx(
+	ctx context.Context,
+	in voteInput,
+	decide func(voteInput, voteState) (voteResult, bool, error),
+	storyMove transition,
+	weight func(*voteDoc) int64,
+) (voteResult, error) {
 	var out voteResult
 	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		st, err := r.readVoteState(tx, in)
 		if err != nil {
 			return err
 		}
-		res, changed, err := decideReport(in, st)
+		res, changed, err := decide(in, st)
 		if err != nil {
 			return err
 		}
@@ -456,10 +443,10 @@ func (r *firestoreRepo) report(ctx context.Context, in voteInput) (voteResult, e
 		b := store.NewFirestoreTxBatch(tx)
 		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
 		b.Set(r.nodeRef(in.NodeID), res.Node)
-		if res.Transition == transitionFrozen {
+		if res.Transition == storyMove {
 			b.Set(r.storyRef(st.Story.ID), res.Story)
 		}
-		if res.Mine.ReportWeight > 0 {
+		if weight(res.Mine) > 0 {
 			r.stageClaims(b, in, st)
 		}
 		return b.Err()

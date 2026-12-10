@@ -95,7 +95,7 @@ func validateSourceURL(raw string) (string, error) {
 		return bad("source link must name a public website")
 	}
 	for _, r := range host {
-		if !(r == '.' || r == '-' || unicode.IsLetter(r) || unicode.IsDigit(r)) {
+		if r != '.' && r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
 			return bad("source link must name a website")
 		}
 	}

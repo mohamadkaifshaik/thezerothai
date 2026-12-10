@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -104,8 +105,11 @@ func TestRedirectResolver(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/hop/"):
-			var n int
-			fmt.Sscanf(strings.TrimPrefix(r.URL.Path, "/hop/"), "%d", &n)
+			n, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/hop/"))
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			if n == 0 {
 				w.WriteHeader(http.StatusOK)
 				return

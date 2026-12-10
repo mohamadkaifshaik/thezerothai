@@ -177,7 +177,8 @@ func TestDeviceAndNetworkDedup(t *testing.T) {
 
 func TestVoteHasherSaltsPerNode(t *testing.T) {
 	h := NewVoteHasher([]byte("k"), 0)
-	if h.device("n1", "tok") == h.device("n2", "tok") || h.device("n1", "tok") != h.device("n1", "tok") {
+	first, again := h.device("n1", "tok"), h.device("n1", "tok")
+	if first == h.device("n2", "tok") || first != again {
 		t.Fatal("device hash must be stable per node and differ across nodes")
 	}
 	if NewVoteHasher([]byte("other"), 0).device("n1", "tok") == h.device("n1", "tok") {
