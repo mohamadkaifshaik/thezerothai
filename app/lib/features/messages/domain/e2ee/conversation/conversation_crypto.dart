@@ -23,8 +23,7 @@ import 'join_baselines.dart';
 import '../device/device_key_history.dart';
 import 'known_conversations.dart';
 import '../membership/membership_rules.dart';
-import '../pipeline/pipeline_support.dart'
-    show deviceGenerationOf, nextIstDayStart;
+import '../pipeline/pipeline_support.dart' show deviceGenerationOf, nextIstDayStart;
 import '../sync/sync_budget.dart';
 
 // The service's private steps, one concern per part (private extensions on

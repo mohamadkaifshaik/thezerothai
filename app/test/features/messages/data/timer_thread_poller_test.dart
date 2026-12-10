@@ -97,35 +97,38 @@ void main() {
     });
   });
 
-  test('adaptive burst schedule: 4 s (0-30 s), 10 s (30-90 s), 30 s (90-180 s), 60 s (180-300 s), then stops at 5 min', () {
-    fakeAsync((async) {
-      final h = _Harness(async)..poller.start();
-      h.elapse(const Duration(minutes: 10));
-      final secs = h.pulls.map((d) => d.inSeconds).toList();
-      expect(secs, [
-        4,
-        8,
-        12,
-        16,
-        20,
-        24,
-        28,
-        32,
-        42,
-        52,
-        62,
-        72,
-        82,
-        92,
-        122,
-        152,
-        182,
-        242,
-      ]);
-      expect(h.poller.isRunning, isFalse);
-      h.poller.dispose();
-    });
-  });
+  test(
+    'adaptive burst schedule: 4 s (0-30 s), 10 s (30-90 s), 30 s (90-180 s), 60 s (180-300 s), then stops at 5 min',
+    () {
+      fakeAsync((async) {
+        final h = _Harness(async)..poller.start();
+        h.elapse(const Duration(minutes: 10));
+        final secs = h.pulls.map((d) => d.inSeconds).toList();
+        expect(secs, [
+          4,
+          8,
+          12,
+          16,
+          20,
+          24,
+          28,
+          32,
+          42,
+          52,
+          62,
+          72,
+          82,
+          92,
+          122,
+          152,
+          182,
+          242,
+        ]);
+        expect(h.poller.isRunning, isFalse);
+        h.poller.dispose();
+      });
+    },
+  );
 
   test('a new message resets to burst cadence (4 s) and defers the stop', () {
     fakeAsync((async) {

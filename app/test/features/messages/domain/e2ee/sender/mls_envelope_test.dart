@@ -96,7 +96,10 @@ void main() {
         reportKey: reportKey,
         ttlSeconds: 60,
       );
-      expect(resolveExpiresAtMicros(msg, createdAtMicros: 1000000), 61000000);
+      expect(
+        resolveExpiresAtMicros(msg, createdAtMicros: 1000000),
+        61000000,
+      );
     });
   });
 }
