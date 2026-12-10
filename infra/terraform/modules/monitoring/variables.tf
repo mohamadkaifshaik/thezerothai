@@ -69,3 +69,9 @@ variable "run_5xx_per_10min" {
   type        = number
   default     = 5
 }
+
+variable "media_screen_429_per_10min" {
+  description = "media-screen 429 responses (every instance busy) in 10 minutes above which the saturation alert fires."
+  type        = number
+  default     = 10
+}

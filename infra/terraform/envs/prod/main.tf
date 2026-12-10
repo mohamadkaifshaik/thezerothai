@@ -14,6 +14,9 @@ locals {
   # Also used as the pubsub/scheduler OIDC audience so all three agree
   # byte-for-byte without any module depending on cloud_run_api's output.
   api_url = "https://${local.service_name}-${data.google_project.this.number}.${var.region}.run.app"
+
+  # Same deterministic form for the private media-screen service: the API's MEDIA_SCREEN_URL and its ID token audience.
+  media_screen_url = "https://media-screen-${data.google_project.this.number}.${var.region}.run.app"
 }
 
 data "google_project" "this" {
@@ -368,6 +371,10 @@ locals {
     # Kill switch of the media orphan sweep (last step of daily-maintenance): off = nothing (default) | mark = phase 1 and
     # restores only, never a claim or delete | delete = both phases. Must match config.Load's accepted values.
     { name = "MEDIA_ORPHAN_SWEEP", value = var.media_orphan_sweep },
+    # Where GIF and video contact sheets are built: local = in the API (default) | remote = the private media-screen
+    # service below (module.media_screen). Must match config.Load's accepted values.
+    { name = "MEDIA_SCREEN_MODE", value = var.media_screen_mode },
+    { name = "MEDIA_SCREEN_URL", value = var.media_screen_mode == "remote" ? local.media_screen_url : "" },
     { name = "SUGGESTIONS_SAMPLE_FOLLOWEES", value = "30" },
     { name = "SUGGESTIONS_EDGE_LIMIT", value = "20" },
     { name = "SUGGESTIONS_HYDRATE_MAX", value = "10" },
@@ -536,6 +543,22 @@ module "cloud_run_api" {
   )
 
   depends_on = [module.project_services, module.secrets]
+}
+
+// Private Cloud Run service that builds GIF and video contact sheets for the API, so ffmpeg never runs on the API's
+// CPU. Scales to zero; it costs nothing until MEDIA_SCREEN_MODE is remote and media is uploaded.
+module "media_screen" {
+  source                          = "../../modules/cloud-run-media-screen"
+  project_id                      = var.project_id
+  env                             = local.env
+  region                          = var.region
+  image                           = var.image
+  upload_bucket_name              = module.media_buckets.upload_bucket_name
+  api_service_account_email       = module.iam.runtime_service_account_email
+  ci_deploy_service_account_email = module.iam.ci_deploy_service_account_email
+  labels                          = merge(local.labels, { module = "cloud-run-media-screen" })
+
+  depends_on = [module.project_services]
 }
 
 // Google creates the Pub/Sub service agent lazily; force it into existence before granting it roles

@@ -1,7 +1,7 @@
 // One dashboard (5 charts from free-tier-budget §5), one uptime check, and a
 // small handful of alert policies. Free at Stage 0 volumes, with approved exceptions: the auth-admin log-based metric +
 // alert policy (~$0.40/month), and the prod ops alerts for dead-lettered messages, failing Scheduler jobs and the
-// daily-maintenance heartbeat (founder-approved 2026-11-04). Pending the owner's cost approval: the session-revoke failure
+// daily-maintenance heartbeat (founder-approved 2026-11-04), and the media-screen saturation alert (KK, 2026-12-10). Pending the owner's cost approval: the session-revoke failure
 // alert (prod) and the E2EE epoch order fallback alert (dev and prod), sections 10 and 11. Each billable resource carries
 // a cost-approved marker.
 
@@ -241,6 +241,38 @@ resource "google_monitoring_alert_policy" "run_5xx_rate" {
       filter          = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" metric.label.\"response_code_class\"=\"5xx\""
       comparison      = "COMPARISON_GT"
       threshold_value = var.run_5xx_per_10min
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  alert_strategy {
+    auto_close = "1800s"
+  }
+}
+
+// 2b. media-screen turning work away: Cloud Run answers 429 when every instance (max 3, one clip each) is busy, and the
+// app then sees MEDIA_NOT_READY and retries. A few are normal at a burst; a steady stream means the cap is too low.
+// Its 5xx are already in alert 2, which counts every service in the project.
+resource "google_monitoring_alert_policy" "media_screen_saturated" { # cost-approved: KK 2026-12-10 (media-screen plan)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "media-screen 429 > ${var.media_screen_429_per_10min} in 10 min (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "429 responses, 10 min sum, media-screen"
+    condition_threshold {
+      filter          = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.label.\"service_name\"=\"media-screen\" metric.label.\"response_code\"=\"429\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.media_screen_429_per_10min
       duration        = "0s"
 
       aggregations {

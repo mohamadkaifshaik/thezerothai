@@ -2205,3 +2205,14 @@ variable "billing_dev_plus_uids" {
   type        = string
   default     = ""
 }
+
+variable "media_screen_mode" {
+  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API (default) | remote = the private media-screen Cloud Run service. Switch to remote only after a media-screen revision is deployed."
+  type        = string
+  default     = "local"
+
+  validation {
+    condition     = contains(["local", "remote"], var.media_screen_mode)
+    error_message = "media_screen_mode must be one of: local, remote (backend/pkg/platform/config/modes.go)."
+  }
+}
