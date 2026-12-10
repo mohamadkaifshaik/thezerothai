@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
@@ -12,6 +13,7 @@ import '../../presentation/widgets/message_input_bar.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
+import 'group_side_boxes.dart';
 
 /// The edit window of a group message (the server's, for plaintext groups;
 /// kept for encrypted ones too so both behave alike).
@@ -40,11 +42,15 @@ class GroupThreadScreen extends StatefulWidget {
 
 class _GroupThreadScreenState extends State<GroupThreadScreen> {
   final _controller = TextEditingController();
+
+  /// The group's boxes in the desktop shell's side column ([GroupSideBoxes]).
+  final _sideColumn = ShellSideColumnLease();
   GroupThreadItem? _replyTo;
   GroupThreadItem? _editing;
 
   @override
   void dispose() {
+    _sideColumn.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -125,8 +131,29 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     }
   }
 
+  void _lendSideColumn(GroupThreadCubit cubit) {
+    _sideColumn.set(
+      context,
+      active: shellSideColumnBeside(context),
+      builder: (_) => BlocBuilder<GroupThreadCubit, GroupThreadState>(
+        bloc: cubit,
+        builder: (context, state) {
+          final thread = state.thread;
+          if (thread == null) return const SizedBox.shrink();
+          return GroupSideBoxes(
+            group: thread.group,
+            encrypted: thread.encrypted,
+            ownUserId: widget.ownUserId,
+            onOpenInfo: widget.onOpenInfo,
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    _lendSideColumn(context.read<GroupThreadCubit>());
     return BlocConsumer<GroupThreadCubit, GroupThreadState>(
       listenWhen: (a, b) => b.notice != null && a.notice != b.notice,
       listener: (context, state) {

@@ -690,16 +690,17 @@ void main() {
       });
     }
 
-    testWidgets('the profile card opens the own profile', (tester) async {
+    // Roadmap P1-8 (W4): the rail's account chip is the viewer's entry; the
+    // column no longer repeats it as a card.
+    testWidgets('no account card in the column', (tester) async {
       await pump(tester, width: 1280);
-      await tester.tap(
+      expect(
         find.descendant(
           of: find.byType(AppSideColumn),
           matching: find.text('@alice'),
         ),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-      expect(find.text('profile body'), findsOneWidget);
     });
 
     testWidgets('no loaded profile: no card, nothing fetched', (tester) async {
@@ -745,17 +746,15 @@ void main() {
     Finder inColumn(Finder finder) =>
         find.descendant(of: find.byType(AppSideColumn), matching: finder);
 
-    testWidgets('1200dp, new shell, both flags: the card sits between the '
-        'profile card and the quick links', (tester) async {
+    testWidgets('1200dp, new shell, both flags: the card sits above the '
+        'quick links', (tester) async {
       await pump(tester, width: 1200, flags: flags, suggestions: cubit);
 
       expect(inColumn(find.text('You might like')), findsOneWidget);
       expect(inColumn(find.byType(UserListRow)), findsNWidgets(3));
       expect(find.text('Who to follow'), findsNothing);
-      final profile = tester.getTopLeft(inColumn(find.text('@alice'))).dy;
       final card = tester.getTopLeft(inColumn(find.text('You might like'))).dy;
       final link = tester.getTopLeft(inColumn(find.text('Settings'))).dy;
-      expect(profile, lessThan(card));
       expect(card, lessThan(link));
       expect(repo.calls, 1);
       expect(tester.takeException(), isNull);

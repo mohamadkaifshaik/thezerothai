@@ -143,8 +143,19 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   when those features exist (tests turn them on with `useAllShells`). Creator Studio keeps the real numbers and
   drops the "coming soon" Insights and Programs rows. Hashtags open search where search is on and are plain text
   where it is off (no "Hashtags are coming soon" snackbar, no dead link).
-- [ ] **P1-8** Side column: drop the duplicate account card and give each page useful context (trends, who to follow,
+- [x] **P1-8** Side column: drop the duplicate account card and give each page useful context (trends, who to follow,
   plan or profile details), with an honest empty state (W4).
+  - [x] The account card is gone from the column (`AppSideProfile`, `AppSideProfileCard` deleted). The rail's account
+    chip already shows the name, handle and your own tick.
+  - [x] Group chats lend their boxes, as one-to-one chats do (`GroupSideBoxes`): the group's name, size and
+    encryption, the first 8 members (admins marked, you as "You") and Group info. They show where the column sits
+    beside the Messages list (from 1,580 dp).
+  - [x] Context per page, checked: Home (nearby, trends, You might like), Notifications (follow requests), Explore
+    and post pages (plans near you), Profile (media), Rankings, Lists (discover), Communities and one-to-one and group
+    chats each have their own boxes. Each card hides when it has nothing, so an empty column shows only search and
+    the links. No filler copy is added.
+  - Follow-up (P2): with groups but no one-to-one chats, the inbox still shows "Welcome to your inbox" under the
+    group list.
 
 ### P2: polish and hardening
 - [ ] **P2-1** Navigation naming and icons (W5, W9), rail consistency (W6), alignment in wide empty states (W7),
@@ -179,3 +190,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-4: desktop Messages is list + conversation; peer column beside them from 1,580 dp | #1225 |
 | 2026-12-10 | P1-5 (part): Drafts, Scheduled and articles keep the rail on wide screens | #1226 |
 | 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | this PR |
+| 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | this PR |
