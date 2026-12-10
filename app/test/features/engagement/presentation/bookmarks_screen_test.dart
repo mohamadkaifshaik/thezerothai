@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -23,7 +24,6 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/engagement/v1/engagement.pb.dart' as eng;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/post/card/post_card.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/saved_phone.dart';
@@ -722,15 +722,12 @@ void main() {
 
               expect(tester.takeException(), isNull);
               expect(rows(), findsWidgets);
-              expect(
-                find.text(width < 600 ? 'Saved' : 'Bookmarks'),
-                findsWidgets,
-              );
+              expect(find.text('Saved'), findsWidgets);
               expect(filledBookmark(), findsWidgets);
               // The column is capped on wide screens.
               final header = tester
                   .getSize(
-                    find.byType(width < 600 ? SavedPhoneHeader : AppBackHeader),
+                    find.byType(width < 600 ? SavedPhoneHeader : AppTopBar),
                   )
                   .width;
               expect(header, lessThanOrEqualTo(AppLayout.mainColumnMaxWidth));

@@ -9,8 +9,8 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/post/card/post_list_skeleton.dart';
-import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
@@ -32,6 +32,7 @@ import 'engagement_error_messages.dart';
 import 'likes_tab.dart';
 import 'widgets/history_post_list.dart';
 import 'opened_posts_tab.dart';
+import 'saved_copy.dart';
 import 'widgets/saved_phone.dart';
 
 /// Empty list: a heading and one line of guidance (our own wording).
@@ -66,9 +67,10 @@ enum HistoryTab {
   };
 }
 
-/// `/bookmarks`: the caller's bookmarks, likes and opened posts. The phone
-/// shows compact rows under "Saved"; wider layouts show live post cards under
-/// "Bookmarks". The drawer, rail and bookmark toast all lead here.
+/// `/bookmarks`: the caller's bookmarks, likes and opened posts, named
+/// "Saved" everywhere (rail, drawer, header). The phone shows compact rows;
+/// wider layouts show live post cards. The drawer, rail and bookmark toast all
+/// lead here.
 ///
 /// - The route needs only the `posts` flag: listing and removing work while
 ///   `bookmarks` is not globally off (D5), so the bookmark icon is always
@@ -282,11 +284,21 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                       : () => _clearHistory(historyUid),
                 )
               else
-                AppBackHeader(
-                  title: 'Bookmarks',
+                // A rail destination on wide screens: no Back (roadmap
+                // P2-1), the same name and actions as the phone's header.
+                AppTopBar.of(
+                  context,
+                  title: kSavedTitle,
                   // The viewer's own @handle, from the session (0 RPCs).
                   subtitle: handle.isEmpty ? null : '@$handle',
-                  onBack: _back,
+                  actions: [
+                    if (historyUid != null)
+                      AppTopBarAction(
+                        icon: Icons.delete_sweep_outlined,
+                        tooltip: kClearHistoryLabel,
+                        onPressed: () => _clearHistory(historyUid),
+                      ),
+                  ],
                 ),
               if (phone && offered.length > 1)
                 SavedPhoneTabs(

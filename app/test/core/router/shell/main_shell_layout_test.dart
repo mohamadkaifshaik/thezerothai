@@ -385,7 +385,7 @@ void main() {
     });
 
     testWidgets('the drawer carries the secondaries: Profile, Lists, '
-        'Communities, History', (tester) async {
+        'Communities, Saved', (tester) async {
       await pump(
         tester,
         flags: const {'posts', 'lists', 'communities', 'bookmarks'},
@@ -394,7 +394,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final drawer = find.byType(AppDrawer);
-      for (final label in ['Profile', 'Lists', 'Communities', 'History']) {
+      for (final label in ['Profile', 'Lists', 'Communities', 'Saved']) {
         expect(
           find.descendant(of: drawer, matching: find.text(label)),
           findsOneWidget,
@@ -1225,7 +1225,7 @@ void main() {
                   .destinations
                   .map((d) => d.label)
                   .toList();
-        expect(labels, ['Home', 'Plans', 'Rankings', 'History', 'Profile', 'More']);
+        expect(labels, ['Home', 'Plans', 'Rankings', 'Saved', 'Profile', 'More']);
 
         await tester.tap(byNavIcon(Icons.bookmark_border));
         await tester.pumpAndSettle();
@@ -1335,7 +1335,7 @@ void main() {
 
     for (final width in [834.0, 1440.0]) {
       testWidgets('${width.toInt()}dp: the rail lists the primaries, then '
-          'Notifications, Lists, Communities, History, Profile, More', (
+          'Notifications, Lists, Communities, Saved, Profile, More', (
         tester,
       ) async {
         await pump(
@@ -1362,7 +1362,7 @@ void main() {
           'Notifications',
           'Lists',
           'Communities',
-          'History',
+          'Saved',
           'Profile',
           'More',
         ]);
@@ -1517,7 +1517,7 @@ void main() {
           'Notifications',
           'Lists',
           'Communities',
-          'History',
+          'Saved',
           'Profile',
           'More',
         ]);
@@ -1731,7 +1731,7 @@ void main() {
         'Messages',
         'Lists',
         'Communities',
-        'History',
+        'Saved',
         'Profile',
         'More',
       ]) {
@@ -1767,7 +1767,7 @@ void main() {
         'Notifications',
         'Lists',
         'Communities',
-        'History',
+        'Saved',
         'Profile',
         'More',
       ]);
@@ -1880,7 +1880,7 @@ void main() {
     });
 
     group('R2 (1024 x 640): More absorbs the secondaries', () {
-      testWidgets('the menu lists Lists, Communities, History and Profile '
+      testWidgets('the menu lists Lists, Communities, Saved and Profile '
           'above Articles; a row opens its page', (tester) async {
         await pump(tester, width: 1024, height: 640, flags: allFlags);
 
@@ -1898,7 +1898,7 @@ void main() {
           'Notifications',
           'Lists',
           'Communities',
-          'History',
+          'Saved',
           'Profile',
           'Articles',
         ];
@@ -1932,7 +1932,7 @@ void main() {
             matching: find.byType(AppMenuItemRow),
           ),
         );
-        expect(row('History').selected, isTrue);
+        expect(row('Saved').selected, isTrue);
         for (final label in ['Lists', 'Communities', 'Profile', 'Articles']) {
           expect(row(label).selected, isNull, reason: label);
         }

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../features/engagement/domain/bookmarks_feature_flag.dart';
+import '../../../features/engagement/presentation/saved_copy.dart';
 import '../../../features/graph/data/graph_repository.dart';
 import '../../../features/graph/domain/follow_requests_entry.dart';
 import '../../../features/graph/domain/graph_list_extra.dart';
@@ -76,7 +77,7 @@ class AppDrawer extends StatelessWidget {
           isFeatureEnabled(context, kFeaturePosts))
         _DrawerTile(
           icon: Icons.bookmark_border,
-          label: 'History',
+          label: kSavedTitle,
           onTap: () => _go(context, () => context.go(AppRouter.bookmarksPath)),
         ),
     ];
