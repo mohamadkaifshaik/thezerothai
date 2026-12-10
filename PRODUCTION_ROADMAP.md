@@ -3,7 +3,7 @@
 Living plan for taking Dzeroth to production grade on phone, tablet and desktop/web. Each task is ticked off here, with
 its pull request, as it lands.
 
-- **Status:** Phase 1 (audit) done 2026-12-10. Phases 2 to 6 wait for the owner to approve this plan.
+- **Status:** Phase 1 (audit) done 2026-12-10. The owner approved the plan on 2026-12-10, with one shell (Q1) and placeholders hidden (Q2). Work is now under way in P0 to P2 order.
 - **Audited at:** `main` @ `8844f67`.
 - **Method:** I read the code. I also ran the real app (Flutter web profile build + Go API + Firebase emulators, every
   feature flag on, two seeded accounts) and took screenshots of 18 screens at 390, 820, 1024 and 1440 px. Then I
@@ -91,8 +91,14 @@ Each item is one focused PR. Each PR runs `flutter analyze`, the affected `flutt
 the backend is touched, `make test-int`. Each item is checked in the running web app at 390, 820, 1024 and 1440 px.
 
 ### P0: blockers
-- [ ] **P0-1** Fix the band-B Plans freeze (B1), with a widget test that pumps the shell at 1024 px and navigates
-  Plans → Explore.
+- [x] **P0-1** Fix the band-B Plans freeze (B1). **Root cause:** `GoRouterState.of` (go_router 18.1.5, still in
+  18.2.0) loops forever when it is called from a page that go_router has already removed. It walks up to the
+  enclosing navigator, and `Navigator.maybeOf(navigator.context)` returns that same navigator again. At 840-1199 px,
+  leaving `/plans` turns off the list pane, so the outgoing Plans page rebuilds into the full list during its exit
+  transition and mounts a new `ShellFab`, which asked `GoRouterState.of` for its location. **Fix:** a new
+  `pageLocationOf` (`core/router/page_location.dart`) returns null for an inactive route. `ShellFab` and
+  `ShellSideColumn` now use it. Regression tests are in `app_router_plans_test.dart` (they hung before the fix). I
+  checked the fix in the browser at 1024 px (Plans → Rankings and Plans → Explore).
 
 ### P1: structure and parity
 - [ ] **P1-1** One shell: remove the legacy shell and the `ui_tablet` flag (D1, D2, D3). Q1 approved.
@@ -123,7 +129,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 - **Q1. Retire the legacy shell?** **Decided 2026-12-10 by KK: yes, one shell.** The new shell becomes the only layout at every width, and
   `FEATURE_UI_SHELL`/`FEATURE_UI_TABLET` are removed after the app ships. Cost: anyone still on `ui_shell=off` sees
   the new navigation on their next app update.
-- **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** Recommended: hide the entries until
+- **Q2. Placeholder pages (Calls, Advertise, Creator Studio earnings, hashtags).** **Decided 2026-12-10 by KK: hide them.** Recommended: hide the entries until
   the features exist (keep the code behind `shells`), and make hashtags open a search for the tag instead of a
   snackbar.
 
@@ -131,4 +137,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 
 | Date | Change | PR |
 |---|---|---|
-| 2026-12-10 | Phase 1 audit and this roadmap | this PR |
+| 2026-12-10 | Phase 1 audit and this roadmap | #1224 |
+| 2026-12-10 | P0-1: Plans freeze at 840-1199 px fixed (`pageLocationOf`) | #1224 |

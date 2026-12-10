@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../icons/dz_icon_data.dart';
+import '../../router/page_location.dart';
 import '../../theme/app_theme.dart';
 
 /// The phone shell's floating button for one page: Home's New post, Plans'
@@ -205,15 +205,8 @@ class _ShellFabState extends State<ShellFab> {
     );
   }
 
-  /// The location of this page's route; null when it is not a go_router
-  /// page (a dialog's own navigator).
-  static String? _locationOf(BuildContext context) {
-    try {
-      return GoRouterState.of(context).matchedLocation;
-    } on GoError {
-      return null;
-    }
-  }
+  /// The location of this page's route ([pageLocationOf]).
+  static String? _locationOf(BuildContext context) => pageLocationOf(context);
 
   @override
   Widget build(BuildContext context) => widget.child;

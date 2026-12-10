@@ -78,6 +78,8 @@ void main() {
     registerFallbackValue(HomeTabKind.community);
   });
 
+  late AppRouter lastRouter;
+
   Future<(String, FakeBeaconsServer)> openAt(
     WidgetTester tester,
     Set<String> flags,
@@ -137,6 +139,7 @@ void main() {
     final session = hoisted ? PlansSession(repository: beacons) : null;
     if (session != null) addTearDown(session.dispose);
     final appRouter = AppRouter(authBloc: auth, onboardingBloc: onboarding);
+    lastRouter = appRouter;
     appRouter.router.go(location);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -358,6 +361,31 @@ void main() {
       expect(beacons.mineLimits, [2]);
       expect(beacons.calls.where((c) => c == 'get'), hasLength(1));
     });
+
+    // Leaving `/plans` for another destination drops the list pane while
+    // the outgoing Plans page is still mounted; this used to spin the build
+    // forever (the web app froze at 840-1199dp).
+    for (final target in ['/home', '/plans/mine']) {
+      testWidgets('/plans then $target: the pane goes, no freeze', (
+        tester,
+      ) async {
+        await openAt(
+          tester,
+          tablet,
+          '/plans',
+          size: const Size(1024, 900),
+          hoisted: true,
+        );
+        expect(find.byType(PlansListPane), findsOneWidget);
+        lastRouter.router.go(target);
+        await tester.pumpAndSettle();
+        expect(find.byType(PlansListPane), findsNothing);
+        expect(
+          lastRouter.router.routeInformationProvider.value.uri.path,
+          target,
+        );
+      });
+    }
 
     testWidgets('/plans: the pane and the placeholder', (tester) async {
       final (_, beacons) = await openAt(
