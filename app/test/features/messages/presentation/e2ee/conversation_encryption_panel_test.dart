@@ -27,7 +27,7 @@ const _id = 'c1';
 const _digits =
     '11111222223333344444555556666677777888889999900000'
     '1234567890';
-const _plain = {'messaging', 'graph', 'reports', 'ui_shell', kFeatureE2eeDm};
+const _plain = {'messaging', 'graph', 'reports', kFeatureE2eeDm};
 
 /// A port whose `securityCode` answers wait for a gate (the answer is read
 /// when the call is made, as the real port reads the vault).
@@ -830,7 +830,7 @@ void main() {
       return port;
     }
 
-    final tablet = {..._plain, 'ui_tablet'};
+    final tablet = {..._plain};
 
     testWidgets('the Encryption entry exists in an encrypted thread on phone '
         '(menu)', (tester) async {

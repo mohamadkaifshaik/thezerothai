@@ -6,25 +6,22 @@ import 'package:flutter/services.dart';
 import '../../../../core/router/page_below.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_geometry.dart';
-import '../../../../core/widgets/layout/tablet_layout.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 
 /// How a composer route (`/compose`, `/compose/reply/:id`) draws its editor
 /// now (tablet plan section 4.1, Composer and ReplyComposer rows; 5.4).
 enum ComposerPresentation {
-  /// The editor fills the window: phones, desktop for `/compose` (ruling
-  /// R-1), every layout with a tablet flag off below the reply's
-  /// [kLegacyReplyDialogFrom], and a cold start on the tablet layout.
+  /// The editor fills the window: phones, a cold start (a deep link) on the
+  /// tablet and desktop layouts, and desktop `/compose` with nothing below.
   fullScreen,
 
-  /// The tablet layout (`ui_shell` + `ui_tablet`, 600-1199 dp) with a page
+  /// The tablet layout (600-1199 dp) with a page
   /// under the route: D 600, centred on the content area beside the rail
   /// (or on the window over a full-screen page), scrim over everything.
   tabletDialog,
 
-  /// The reply route's dialog outside the tablet layout from
-  /// [kLegacyReplyDialogFrom]: today's 600 x 85 % `Dialog`, unchanged
-  /// (ruling R-1).
+  /// The reply route's dialog on the desktop layout (>= 1200 dp): 600 wide,
+  /// hung under the top of the window (ruling R-1).
   legacyDialog,
 
   /// New-post compose on the desktop (>= 1200 dp) with a page under the
@@ -35,29 +32,23 @@ enum ComposerPresentation {
   desktopDialog,
 }
 
-/// The reply route's dialog threshold outside the tablet layout (today's
-/// literal; on the tablet layout it is `AppBreakpoints.mobile`, F7).
-const double kLegacyReplyDialogFrom = 700;
-
 /// The presentation for a window [width] wide (a pure rule).
 ///
-/// [tabletLayout]: both tablet flags are on. [hasPageBelow]: the route is
-/// not the first page (the cold-start rule: a typed URL, a reload, a
-/// restored history or a deep link has nothing under it, so it is full
-/// screen even on the tablet layout). [reply]: the reply route, which keeps
-/// its legacy dialog from 700 dp outside the tablet layout.
+/// [hasPageBelow]: the route is not the first page (the cold-start rule: a
+/// typed URL, a reload, a restored history or a deep link has nothing under
+/// it, so it is full screen even on the tablet layout). [reply]: the reply
+/// route, which keeps its dialog on the desktop even on a cold start.
 ComposerPresentation composerPresentationFor({
   required double width,
-  required bool tabletLayout,
   required bool hasPageBelow,
   required bool reply,
 }) {
-  if (tabletLayout && ShellBand.of(width).isTablet) {
+  if (ShellBand.of(width).isTablet) {
     return hasPageBelow
         ? ComposerPresentation.tabletDialog
         : ComposerPresentation.fullScreen;
   }
-  if (reply && width >= kLegacyReplyDialogFrom) {
+  if (reply && width >= AppBreakpoints.desktop) {
     return ComposerPresentation.legacyDialog;
   }
   if (!reply && hasPageBelow && width >= AppBreakpoints.desktop) {
@@ -109,7 +100,6 @@ class _ComposerPageRoute<T> extends PageRoute<T>
   bool _dialogIn(BuildContext context) {
     final presentation = composerPresentationFor(
       width: MediaQuery.sizeOf(context).width,
-      tabletLayout: tabletFlagsOn(context, listen: false),
       hasPageBelow: !isFirst,
       reply: false,
     );
@@ -182,8 +172,7 @@ class _ComposerPageRoute<T> extends PageRoute<T>
 ///
 /// It owns one `GlobalKey` and puts it on the [editor] in every branch
 /// (tablet plan section 5.2, "Composer and reply editors"), so a resize or a
-/// rotation across 600 or 1200 dp (or 700 for the legacy reply dialog)
-/// re-parents the editor: its cubits, its text field and what was typed
+/// rotation across 600 or 1200 dp re-parents the editor: its cubits, its text field and what was typed
 /// survive. [pageKey] is the route's page key (`GoRouterState.pageKey`),
 /// used to find the page under it.
 class ComposerRouteFrame extends StatefulWidget {
@@ -198,8 +187,7 @@ class ComposerRouteFrame extends StatefulWidget {
 
   final LocalKey pageKey;
 
-  /// The reply route ([ComposerPresentation.legacyDialog] from 700 dp off the
-  /// tablet layout).
+  /// The reply route ([ComposerPresentation.legacyDialog] on the desktop).
   final bool reply;
 
   /// Names the tablet dialog ("New post", "Reply").
@@ -222,7 +210,6 @@ class _ComposerRouteFrameState extends State<ComposerRouteFrame> {
   Widget build(BuildContext context) {
     final presentation = composerPresentationFor(
       width: MediaQuery.sizeOf(context).width,
-      tabletLayout: tabletFlagsOn(context),
       hasPageBelow: !(ModalRoute.of(context)?.isFirst ?? true),
       reply: widget.reply,
     );

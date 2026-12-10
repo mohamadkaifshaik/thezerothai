@@ -84,7 +84,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.17.1
   freezed: ^4.0.3
-  json_serializable: ^6.15.2
   drift_dev: ^2.35.3
   bloc_test: ^10.0.1
   mocktail: ^1.0.5

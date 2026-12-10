@@ -220,13 +220,12 @@ void main() {
     registerFallbackValue(const AuthSignOutRequested());
   });
 
-  group('flag modes x widths (plan section 2.3)', () {
+  group('widths (plan section 2.3)', () {
     for (final MapEntry(key: mode, value: flags)
         in kSettingsFlagModes.entries) {
       for (final width in _widths) {
-        final tablet =
-            mode.startsWith('ui_shell') && width >= 600 && width < 1200;
-        final desktopSplit = width >= 1200 && mode.startsWith('ui_shell');
+        final tablet = width >= 600 && width < 1200;
+        final desktopSplit = width >= 1200;
         testWidgets('$mode at ${width.toInt()}dp', (tester) async {
           final rig = SettingsTabletRig();
           await rig.pump(tester, width: width, height: 1600, flags: flags);
@@ -548,9 +547,7 @@ void main() {
           tester,
           width: width,
           location: '/settings?c=account',
-          flags: kSettingsFlagModes['ui_shell + ui_tablet']!
-              .where((f) => f.startsWith('ui_'))
-              .toSet(),
+          flags: const <String>{},
           email: null,
         );
 
@@ -883,21 +880,15 @@ void main() {
   group(
     'leaves typed with nothing to pop (real Blocked and Change handle)',
     () {
-      // Only the tablet layout gains an up button / a category exit; phones,
-      // desktop and the legacy 600-1199 layout keep today's: no back arrow on
-      // the first page, and Cancel goes to /settings.
+      // Only the tablet layout gains an up button / a category exit; phones
+      // and desktop keep today's: no back arrow on the first page, and Cancel
+      // goes to /settings.
       final cases = <(String, double, Set<String>, bool)>[
-        ('phone, both flags', 390, kSettingsTabletFlags, false),
-        ('tablet A, both flags', 700, kSettingsTabletFlags, true),
-        ('tablet B, both flags', 1024, kSettingsTabletFlags, true),
-        (
-          '600-1199, ui_shell only',
-          834,
-          kSettingsFlagModes['ui_shell only']!,
-          true,
-        ),
-        ('600-1199, neither', 834, kSettingsFlagModes['neither']!, false),
-        ('desktop, both flags', 1200, kSettingsTabletFlags, false),
+        ('phone', 390, kSettingsTabletFlags, false),
+        ('tablet A', 700, kSettingsTabletFlags, true),
+        ('tablet B', 1024, kSettingsTabletFlags, true),
+        ('tablet at 834', 834, kSettingsTabletFlags, true),
+        ('desktop', 1200, kSettingsTabletFlags, false),
       ];
       for (final (name, width, flags, tablet) in cases) {
         testWidgets(

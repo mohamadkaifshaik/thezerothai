@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -43,7 +42,7 @@ const kShellsUser = AppUser(
 );
 
 /// Both flags the shell entries need.
-const kShellFlags = {kFeatureShells, kFeatureUiShell};
+const kShellFlags = {kFeatureShells};
 
 /// Narrows the visible shells for one test and restores all four afterwards.
 void useVisibleShells(Set<ShellKind> kinds) {

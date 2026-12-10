@@ -227,7 +227,8 @@ void main() {
         matching: find.byType(AppAvatar),
       );
       final heroRect = tester.getRect(hero);
-      expect(tester.getRect(avatar).size, const Size.square(42));
+      // The Home feed's rows (the shell's reference style).
+      expect(tester.getRect(avatar).size, const Size.square(40));
       expect(tester.getTopLeft(avatar).dy, greaterThan(heroRect.bottom));
       final card = tester.widget<PostCard>(
         find.descendant(of: first, matching: find.byType(PostCard)),

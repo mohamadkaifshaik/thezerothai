@@ -864,40 +864,6 @@ void main() {
       }
     }
 
-    testWidgets('ui_shell off at 834: the window centre, as today', (
-      tester,
-    ) async {
-      final rig = PlansTabletRig();
-      await rig.pump(
-        tester,
-        location: AppRouter.planNewPath,
-        width: 834,
-        height: 1100,
-        flags: kPlansFlagModes['neither']!,
-        realForms: true,
-      );
-      await _openCustomWhen(tester);
-      await _tapInForm(tester, find.byUiTooltip('Pick a date'));
-      expect(openDialogRect(tester).center.dx, closeTo(417, 1));
-    });
-
-    testWidgets('ui_shell off at 1200: the window centre, as today', (
-      tester,
-    ) async {
-      final rig = PlansTabletRig();
-      await rig.pump(
-        tester,
-        location: AppRouter.planNewPath,
-        width: 1200,
-        height: 1100,
-        flags: kPlansFlagModes['neither']!,
-        realForms: true,
-      );
-      await _openCustomWhen(tester);
-      await _tapInForm(tester, find.byUiTooltip('Pick a date'));
-      expect(openDialogRect(tester).center.dx, closeTo(600, 1));
-    });
-
     testWidgets('a date picked in the content-area dialog reaches the form', (
       tester,
     ) async {

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
-import '../../../core/feature_flags/ui_shell_feature_flag.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/home_retap_signal.dart';
@@ -39,7 +38,7 @@ import '../../../core/session/user_ids.dart';
 /// resume and a 60 s foreground auto-refresh bring new posts behind an
 /// "N new posts" pill. With the posts flag off the Phase 0 placeholder stays.
 ///
-/// With `lists` and `ui_shell` both on, the tab bar also carries the user's
+/// With `lists` on, the tab bar also carries the user's
 /// pinned Lists: Following first and fixed, then the
 /// pinned tabs, then "+" for Manage pinned. With either off Home is the one
 /// Following feed and makes no Lists call.
@@ -54,9 +53,7 @@ class HomeScreen extends StatelessWidget {
     final viewerUserId = context.select(
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
-    final tabbed =
-        isFeatureEnabled(context, kFeatureLists) &&
-        isFeatureEnabled(context, kFeatureUiShell);
+    final tabbed = isFeatureEnabled(context, kFeatureLists);
     if (!tabbed) {
       return Scaffold(
         body: _FollowingFeed(
@@ -118,9 +115,7 @@ class _FollowingFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sideColumnHasIt =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop &&
-        isFeatureEnabled(context, kFeatureUiShell);
-    final referenceStyle = isFeatureEnabled(context, kFeatureUiShell);
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     return BlocProvider<TimelineCubit>(
       create: (context) {
         GraphRepository? graphRepo;
@@ -179,7 +174,7 @@ class _FollowingFeed extends StatelessWidget {
               ? null
               : const PageStorageKey('home-following'),
           retapSignal: context.read<HomeRetapSignal?>(),
-          homeReferenceStyle: referenceStyle,
+          homeReferenceStyle: true,
           // Under the two header rows (top bar + tab bar).
           newPostsPillTop: HomeTopBar.belowHeaders(context),
           headerSlivers: [
@@ -187,7 +182,7 @@ class _FollowingFeed extends StatelessWidget {
               ...HomeTopBar.slivers(
                 context,
                 phoneTitle: 'Posts',
-                // Pinned timelines exist only with the tabs (lists + ui_shell).
+                // Pinned timelines exist only with the tabs (lists).
                 pinned: showPinnedControl,
                 tabBar: tabBar,
               ),
@@ -204,15 +199,13 @@ class _FollowingFeed extends StatelessWidget {
             // "Who to follow": draws nothing unless `follow_suggestions` +
             // `graph` are on and the shared list has rows. The desktop side
             // column carries it ("You might like"), so it is not repeated
-            // there (new shell). The sliver stays so the ones after it keep their place.
+            // there. The sliver stays so the ones after it keep their place.
             SliverToBoxAdapter(
               child: sideColumnHasIt
                   ? const SizedBox.shrink()
                   : WhoToFollowCard(
-                      margin: referenceStyle
-                          ? const EdgeInsets.fromLTRB(16, 14, 16, 6)
-                          : const EdgeInsets.all(AppSpacing.md),
-                      homeReferenceStyle: referenceStyle,
+                      margin: EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      homeReferenceStyle: true,
                     ),
             ),
           ],

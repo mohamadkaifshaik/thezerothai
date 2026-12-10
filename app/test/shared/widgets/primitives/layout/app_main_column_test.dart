@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/layout/responsive_scaffold.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
@@ -27,7 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
-const _tabletFlags = {kFeatureUiShell, kFeatureUiTablet};
+const _tabletFlags = <String>{};
 
 const _bodyKey = ValueKey('readable-body');
 
@@ -148,8 +147,6 @@ Future<void> _pump(
       profile: identity.Profile(userId: 'u1', handle: 'alice'),
     ),
   );
-  final tablet =
-      flags.contains(kFeatureUiShell) && flags.contains(kFeatureUiTablet);
   final page = _page(
     form: form,
     title: title,
@@ -161,9 +158,6 @@ Future<void> _pump(
       : ResponsiveScaffold(
           selectedIndex: 0,
           onDestinationSelected: (_) {},
-          layout: tablet ? ShellLayout.tablet : ShellLayout.legacy,
-          redesignedRail: true,
-          floatingBar: true,
           destinations: const [
             AppNavDestination(
               icon: Icons.home_outlined,
@@ -690,7 +684,7 @@ void main() {
 
   group('outside the tablet layout: today\'s 600 column between hairlines', () {
     for (final width in [360.0, 599.0, 1200.0, 1440.0]) {
-      testWidgets('${width.toInt()} with both flags on', (tester) async {
+      testWidgets('${width.toInt()}', (tester) async {
         await _pump(tester, width: width);
         final body = _body(tester);
         if (width < 600) {
@@ -718,27 +712,13 @@ void main() {
       });
     }
 
-    for (final (width, flags) in <(double, Set<String>)>[
-      (1024, {kFeatureUiTablet}),
-      (1024, <String>{}),
-    ]) {
-      testWidgets('${width.toInt()} with $flags: the legacy 600 column', (
-        tester,
-      ) async {
-        await _pump(tester, width: width, flags: flags);
-        expect(_body(tester).width, AppLayout.mainColumnMaxWidth);
-        expect(_columnDecoration(tester).border, isNotNull);
-      });
-    }
-
     for (final (width, pane, flags) in <(double, _Pane, Set<String>)>[
       (360, _Pane.root, _tabletFlags),
       (599, _Pane.primary, _tabletFlags),
       (1200, _Pane.primary, _tabletFlags),
       (1440, _Pane.root, _tabletFlags),
-      (839, _Pane.root, {kFeatureUiTablet}),
     ]) {
-      testWidgets('${width.toInt()} ${pane.name} with $flags: the form '
+      testWidgets('${width.toInt()} ${pane.name}: the form '
           'header: Cancel and the action where they were', (tester) async {
         await _pump(tester, width: width, pane: pane, flags: flags, form: true);
         final body = _body(tester);
@@ -753,12 +733,6 @@ void main() {
       });
     }
 
-    testWidgets('a full-screen root page with the flags off at 839: 600', (
-      tester,
-    ) async {
-      await _pump(tester, width: 839, pane: _Pane.root, flags: const {});
-      expect(_body(tester).width, AppLayout.mainColumnMaxWidth);
-    });
   });
 
   testWidgets('the column keeps its state across 599, 600, 839, 840, 1199 '

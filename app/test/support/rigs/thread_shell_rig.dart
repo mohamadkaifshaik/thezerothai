@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -69,8 +68,6 @@ const kThreadShellFlags = <String>{
   kFeaturePosts,
   kPostsSubFeatureReplies,
   kFeatureEngagement,
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
 /// The author of [selfThread]: the mocks' "Mohamad".

@@ -472,7 +472,7 @@ void main() {
 
       await open(
         tester,
-        features: const {'messaging', 'ui_shell'},
+        features: const {'messaging'},
         size: const Size(1200, 800),
         onNewMessage: () => taps++,
       );
@@ -484,26 +484,6 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('wide, ui_shell off: the legacy plain icon button', (
-      tester,
-    ) async {
-      stub(cached: [conv('a', snippet: 'one')]);
-      var taps = 0;
-
-      await open(
-        tester,
-        size: const Size(1200, 800),
-        onNewMessage: () => taps++,
-      );
-
-      expect(find.byType(AppIconButton), findsNothing);
-      expect(
-        find.widgetWithIcon(IconButton, Icons.mail_outline),
-        findsOneWidget,
-      );
-      await tester.tap(find.byTooltip('New message'));
-      expect(taps, 1);
-    });
   });
 
   group('states', () {

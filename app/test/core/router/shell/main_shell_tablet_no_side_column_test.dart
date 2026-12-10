@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
@@ -142,10 +141,10 @@ void main() {
     // Both sides of every boundary, plus a phone and the iPad landscape.
     final widths = {360.0, ...kBoundaryWidths, 1024.0}.toList()..sort();
     final base = {...kContextPaneFlags}
-      ..removeAll({kFeatureUiShell, kFeatureUiTablet});
+      ..removeAll(<String>{});
     for (final MapEntry(key: mode, value: modeFlags)
         in kTabletFlagModes.entries) {
-      final tablet = modeFlags.contains(kFeatureUiShell);
+      final tablet = true;
       for (final width in widths) {
         final tabletBand =
             width >= AppBreakpoints.mobile && width < AppBreakpoints.desktop;
@@ -162,7 +161,7 @@ void main() {
           // legacy NavigationRail, the centred 600 dp column.
           if (width < AppBreakpoints.mobile) {
             // Phones: the bar, no rail of either kind, nothing fetched.
-            expect(find.byType(AppBottomBar), findsOneWidget);
+            expect(find.byType(AppFloatingBottomBar), findsOneWidget);
             expect(find.byType(NavigationRail), findsNothing);
             expect(find.byType(AppNavRail), findsNothing);
             expect(find.byType(AppSideColumn), findsNothing);
@@ -266,7 +265,7 @@ void main() {
       'graph off': {...kContextPaneFlags}..remove('graph'),
       'follow_suggestions off': {...kContextPaneFlags}
         ..remove('follow_suggestions'),
-      'every section flag off': const {kFeatureUiShell, kFeatureUiTablet},
+      'every section flag off': const <String>{},
     };
     for (final entry in modes.entries) {
       for (final profile in [true, false]) {

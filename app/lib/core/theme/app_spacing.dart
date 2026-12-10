@@ -142,7 +142,7 @@ abstract final class AppReplyPage {
 /// defines them ([AppGradients]). The ADR's accessibility corrections
 /// override the design tokens where they conflict (teal text on light is
 /// [AppPalette.tealText]; borders reach 3:1; danger text on dark is
-/// [AppPalette.dangerOnDark]). Sizes are dp; the legacy chrome sizes below
+/// [AppPalette.dangerOnDark]). Sizes are dp; the sizes below
 /// were measured on x.com and migrate section by section.
 abstract final class AppSpacing {
   static const double xs = 4;

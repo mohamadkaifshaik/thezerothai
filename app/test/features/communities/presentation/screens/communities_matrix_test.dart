@@ -284,7 +284,6 @@ void main() {
         'graph',
         'reports',
         'lists',
-        'ui_shell',
       },
     }) => pumpThemed(
       tester,

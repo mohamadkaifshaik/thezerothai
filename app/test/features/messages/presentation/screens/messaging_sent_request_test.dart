@@ -14,7 +14,7 @@ import '../../../../support/fixtures/thread_test_support.dart';
 /// note goes when an Inbox refresh brings the accept. Real router, real
 /// repository, store and cubits; only the wire is faked.
 void main() {
-  const noMessaging = {'graph', 'reports', 'ui_shell'};
+  const noMessaging = {'graph', 'reports'};
 
   /// Awaits [work] (a drift call) by pumping the test zone (not `runAsync`).
   Future<void> pumped(WidgetTester tester, Future<void> work) async {

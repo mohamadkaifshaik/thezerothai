@@ -12,20 +12,15 @@ import '../shell/shell_geometry.dart';
 import 'tablet_modal.dart';
 
 export '../shell/app_nav_destination.dart';
-export '../shell/shell_geometry.dart' show ShellLayout;
 
 /// Adaptive shell used by every top-level, authenticated screen:
 ///
-/// - `< 600dp` (phone): a [AppBottomBar] (icons only; with [floatingBar] the
-///   [AppFloatingBottomBar] pill over the body), the avatar [drawer]
+/// - `< 600dp` (phone): the [AppFloatingBottomBar] (icons only) floating over the
+///   body as a pill, the avatar [drawer]
 ///   (opened from the screen's top bar through an [AppShellScope]) and the
 ///   page's floating button ([fab]), which drops to the corner while the bar
 ///   is scrolled away.
-/// - `600-1199dp` (tablet), [ShellLayout.legacy]: an icon-only
-///   `NavigationRail` with a round compose button on top and the avatar at
-///   the bottom; the content is capped at 600dp and the cluster is centred.
-/// - `600-1199dp`, [ShellLayout.tablet] (`ui_shell` + `ui_tablet`): the
-///   [AppNavRail] pinned to the leading edge and the [body] filling the rest
+/// - `600-1199dp` (tablet): the [AppNavRail] pinned to the leading edge and the [body] filling the rest
 ///   of the width as one pane, with no outer `SafeArea`: the rail pads itself
 ///   by the leading, top and bottom insets; the pane ends at the trailing
 ///   inset (a strip in the page colour fills it) and gets the top and bottom
@@ -59,24 +54,14 @@ class ResponsiveScaffold extends StatefulWidget {
     this.onCompose,
     this.fab,
     this.extendBodyUnderStatusBar = false,
-    this.redesignedRail = false,
     this.drawer,
     this.accountChipBuilder,
     this.masterPane,
-    this.floatingBar = false,
     this.showBottomBar = true,
     this.hideBottomBarOnScroll = true,
-    this.layout = ShellLayout.legacy,
     this.moreHasOwnRows = true,
     this.onMoreFolded,
   });
-
-  /// The composition at 600-1199dp. [ShellLayout.tablet] only with
-  /// `ui_shell` and `ui_tablet` both on; phones ignore it. On desktop the
-  /// composition is the same in both, but [ShellLayout.tablet] centres
-  /// modals and snack bars on the feed column and groups the focus
-  /// traversal by pane (D1).
-  final ShellLayout layout;
 
   /// Tablet layout only: whether the More destination (the one with
   /// `onActivate`) has rows of its own. See [AppNavRail.moreHasOwnRows].
@@ -109,14 +94,6 @@ class ResponsiveScaffold extends StatefulWidget {
   /// page); every other page keeps the inset taken here. Ignored from 600dp.
   final bool extendBodyUnderStatusBar;
 
-  /// Whether the rail (600dp and up) takes the redesigned style (`ui_shell`):
-  /// the `selectedIndicator` pill behind the filled selected glyph, w800
-  /// selected and w600 `text2` unselected labels, and the gradient compose
-  /// controls with their glow. Off: the legacy rail, unchanged. Style only:
-  /// the rail's composition (widths, order, compose and chip placement) is
-  /// the same in both.
-  final bool redesignedRail;
-
   /// The avatar drawer of the narrow layout.
   final Widget? drawer;
 
@@ -131,10 +108,6 @@ class ResponsiveScaffold extends StatefulWidget {
   /// layout below 1200dp.
   final Widget? masterPane;
 
-  /// Whether the narrow layout uses the redesigned chrome (`ui_shell`): the
-  /// [AppFloatingBottomBar] over the body and the gradient compose button.
-  /// Off: the legacy docked [AppBottomBar].
-  final bool floatingBar;
   final bool showBottomBar;
   final bool hideBottomBarOnScroll;
 
@@ -204,15 +177,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
         final width = constraints.maxWidth;
         if (width < AppBreakpoints.mobile) return _narrow(context);
         final isDesktop = width >= AppBreakpoints.desktop;
-        if (!isDesktop && widget.layout == ShellLayout.tablet) {
-          return _tablet(context, constraints.biggest);
-        }
-        return _wide(context, isDesktop: isDesktop);
+        if (!isDesktop) return _tablet(context, constraints.biggest);
+        return _wide(context);
       },
     );
   }
 
-  /// The tablet shell (600-1199dp, [ShellLayout.tablet]): the pinned rail,
+  /// The tablet shell (600-1199dp): the pinned rail,
   /// then the body as one pane over the rest of the width.
   Widget _tablet(BuildContext context, Size window) {
     final media = MediaQuery.of(context);
@@ -334,46 +305,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final selected = widget.selectedIndex == null
         ? -1
         : bar.indexOf(widget.selectedIndex!);
-    if (widget.floatingBar) {
-      return _withShellScope(_narrowFloating(context, bar, selected));
-    }
-    final scaffold = Scaffold(
-      key: _scaffoldKey,
-      drawer: widget.drawer,
-      body: SafeArea(
-        top: !widget.extendBodyUnderStatusBar,
-        bottom: false,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: _onScrollNotification,
-          child: widget.body,
-        ),
-      ),
-      floatingActionButton: widget.fab == null
-          ? null
-          : FloatingActionButton(
-              tooltip: widget.fab!.tooltip,
-              onPressed: widget.fab!.onPressed,
-              child: Icon(widget.fab!.icon),
-            ),
-      bottomNavigationBar: !widget.showBottomBar
-          ? null
-          : AnimatedSize(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _showMobileNavigation
-                  ? AppBottomBar(
-                      destinations: [
-                        for (final i in bar) widget.destinations[i],
-                      ],
-                      selectedIndex: selected < 0 ? null : selected,
-                      onSelected: (index) =>
-                          widget.onDestinationSelected(bar[index]),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-    );
-    return _withShellScope(scaffold);
+    return _withShellScope(_narrowFloating(context, bar, selected));
   }
 
   Widget _withShellScope(Widget scaffold) {
@@ -384,7 +316,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     );
   }
 
-  /// The redesigned phone chrome: the bar floats over the body, so the body
+  /// The phone chrome: the bar floats over the body, so the body
   /// extends behind it and gets the bar's height as bottom padding (in
   /// `padding` and `viewPadding`, so scrollables, safe areas and the compose
   /// buttons of nested scaffolds all end above the pill). The padding stays
@@ -457,8 +389,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                       opacity: hidden ? 0 : 1,
                       duration: duration,
                       curve: Curves.easeOutCubic,
-                      child: AppBottomBar(
-                        floating: true,
+                      child: AppFloatingBottomBar(
                         destinations: [
                           for (final i in bar) widget.destinations[i],
                         ],
@@ -572,22 +503,17 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     });
   }
 
-  Widget _wide(BuildContext context, {required bool isDesktop}) {
+  /// The desktop layout (>= 1200 dp, D1). Modals and snack bars centre on
+  /// the feed column, and Tab moves through the rail, the master pane, the
+  /// column and the side column in turn.
+  Widget _wide(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final master = isDesktop ? widget.masterPane : null;
+    final master = widget.masterPane;
     final side = master == null ? widget.sideColumn : null;
     final compose = widget.onCompose;
-    final accountChip = widget.accountChipBuilder?.call(isDesktop);
-    // `ui_shell` only; null keeps the theme's legacy rail as it is.
-    final style = widget.redesignedRail ? _RailStyle.of(context) : null;
-    // The desktop layout (D1): both flags (`layout` is tablet) at >= 1200 dp.
-    // Modals and snack bars centre on the feed column, and Tab moves through
-    // the rail, the master pane, the column and the side column in turn.
-    // Elsewhere (desktop with either flag off, the legacy 600-1199 dp
-    // layout) the tree is today's.
-    final desktop = isDesktop && widget.layout == ShellLayout.tablet;
-    Widget group(Widget child) =>
-        desktop ? FocusTraversalGroup(child: child) : child;
+    final accountChip = widget.accountChipBuilder?.call(true);
+    final style = _RailStyle.of(context);
+    Widget group(Widget child) => FocusTraversalGroup(child: child);
     final scaffold = Scaffold(
       body: SafeArea(
         child: Row(
@@ -596,8 +522,8 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
           children: [
             _WidthProbe(
               key: const ValueKey('desktop-rail'),
-              onWidth: desktop ? _onRailWidth : null,
-              child: group(_wideRail(isDesktop, style, compose, accountChip)),
+              onWidth: _onRailWidth,
+              child: group(_wideRail(style, compose, accountChip)),
             ),
             if (master != null)
               SizedBox(
@@ -629,7 +555,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                 ),
               ),
             ),
-            if (isDesktop && side != null)
+            if (side != null)
               Padding(
                 key: const ValueKey('desktop-side-column'),
                 padding: const EdgeInsets.only(left: AppSpacing.lg),
@@ -647,7 +573,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
         ),
       ),
     );
-    if (!desktop) return scaffold;
     final slots = DesktopColumnSlots(
       master: master != null,
       side: side != null,
@@ -656,13 +581,6 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     _publish(slots);
     // A modal opened from anywhere in the shell (the rail's account menu
     // included) centres on the column, and so do the shell's snack bars.
-    //
-    // Note: these wrappers and the focus groups above exist only on this
-    // path, so a runtime flip of `ui_shell` or `ui_tablet` while on desktop
-    // reparents the rail, the panes and the page, and they lose their state
-    // (scroll offsets, focus). The flags are server-driven and change on a
-    // session refresh, not mid-use; the flags-off tree is deliberately left
-    // as it was (ruling R-1).
     return TabletModalScope(
       host: TabletModalHost(overShell: true, desktop: slots),
       followShell: false,
@@ -678,21 +596,20 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   }
 
   Widget _wideRail(
-    bool isDesktop,
-    _RailStyle? style,
+    _RailStyle style,
     VoidCallback? compose,
     Widget? accountChip,
   ) {
     return NavigationRail(
-      extended: isDesktop,
+      extended: true,
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: _selectOnRail,
-      indicatorShape: style?.indicatorShape,
-      indicatorColor: style?.indicatorColor,
-      selectedIconTheme: style?.selectedIconTheme,
-      unselectedIconTheme: style?.unselectedIconTheme,
-      selectedLabelTextStyle: style?.selectedLabelTextStyle,
-      unselectedLabelTextStyle: style?.unselectedLabelTextStyle,
+      indicatorShape: style.indicatorShape,
+      indicatorColor: style.indicatorColor,
+      selectedIconTheme: style.selectedIconTheme,
+      unselectedIconTheme: style.unselectedIconTheme,
+      selectedLabelTextStyle: style.selectedLabelTextStyle,
+      unselectedLabelTextStyle: style.unselectedLabelTextStyle,
       // X's order: the items, then the Post control right below them,
       // then (pushed to the bottom) the account chip.
       trailing: Expanded(
@@ -702,12 +619,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
             if (compose != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: switch ((isDesktop, style != null)) {
-                  (true, false) => _PostPill(onPressed: compose),
-                  (false, false) => _ComposeCircle(onPressed: compose),
-                  (true, true) => _GradientPostPill(onPressed: compose),
-                  (false, true) => _GradientComposeCircle(onPressed: compose),
-                },
+                child: _GradientPostPill(onPressed: compose),
               ),
             const Spacer(),
             if (accountChip != null)
@@ -754,7 +666,6 @@ class _RenderWidthProbe extends RenderProxyBox {
   set onWidth(ValueChanged<double>? value) {
     if (value == _onWidth) return;
     _onWidth = value;
-    // A listener that arrives (the flags turn on) learns the width now.
     markNeedsLayout();
   }
 
@@ -765,62 +676,7 @@ class _RenderWidthProbe extends RenderProxyBox {
   }
 }
 
-/// The "Post" pill of the extended rail: the strong inverse pill, 233 x 52dp.
-class _PostPill extends StatelessWidget {
-  const _PostPill({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: _ResponsiveScaffoldState._composeTooltip,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          // The themed FilledButton has an infinite minimum width (forms); a
-          // fixed pill needs both set.
-          minimumSize: const Size(
-            AppSize.railPostWidth,
-            AppSize.railPostHeight,
-          ),
-          fixedSize: const Size(AppSize.railPostWidth, AppSize.railPostHeight),
-          textStyle: Theme.of(context).textTheme.titleMedium,
-        ),
-        child: const Text('Post'),
-      ),
-    );
-  }
-}
-
-/// The round compose button of the icon-only rail: the strong pill as a
-/// 52dp circle.
-class _ComposeCircle extends StatelessWidget {
-  const _ComposeCircle({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: _ResponsiveScaffoldState._composeTooltip,
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          fixedSize: const Size.square(AppSize.railPostHeight),
-          minimumSize: const Size.square(AppSize.railPostHeight),
-          padding: EdgeInsets.zero,
-          shape: const CircleBorder(),
-        ),
-        child: const Icon(Icons.edit_outlined),
-      ),
-    );
-  }
-}
-
-/// The redesigned rail look (`ui_shell`, PR 3.5), set on the
-/// `NavigationRail` itself so the theme (and with it the legacy rail) stays
-/// as it is. The selected item is marked three ways: the pill, the filled
+/// The desktop rail look, set on the `NavigationRail` itself. The selected item is marked three ways: the pill, the filled
 /// glyph and the w800 label, never by colour alone.
 class _RailStyle {
   const _RailStyle({
@@ -870,7 +726,7 @@ class _RailStyle {
   final TextStyle? unselectedLabelTextStyle;
 }
 
-/// The "Post" pill of the extended rail under `ui_shell`: the primary
+/// The "Post" pill of the extended rail: the primary
 /// button (the brand gradient, a navy label and the glow), 233dp wide and
 /// 52dp tall; it grows taller with the text scale, never wider.
 class _GradientPostPill extends StatelessWidget {
@@ -894,7 +750,7 @@ class _GradientPostPill extends StatelessWidget {
   }
 }
 
-/// The round compose button of the icon-only rail under `ui_shell`: a 52dp
+/// The round compose button of the icon-only rail: a 52dp
 /// circle with the brand gradient, a navy glyph and the glow.
 class _GradientComposeCircle extends StatelessWidget {
   const _GradientComposeCircle({required this.onPressed});

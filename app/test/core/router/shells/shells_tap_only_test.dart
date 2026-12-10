@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
@@ -404,7 +403,7 @@ void main() {
   });
 
   test('the harness flags are the two the entries need', () {
-    expect(kShellFlags, {kFeatureShells, kFeatureUiShell});
+    expect(kShellFlags, {kFeatureShells});
     expect(kShellEntries.where((e) => e.opensAsDialog), hasLength(1));
   });
 }

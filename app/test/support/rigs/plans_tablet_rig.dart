@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/share/share_links.dart';
@@ -60,18 +59,12 @@ class _MemoryThemeStore implements ThemeModeStore {
 /// Plans (`beacons`) and the tablet shell's two flags.
 const kPlansTabletFlags = <String>{
   kFeatureBeacons,
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
-/// The flag modes the tablet shell distinguishes (tablet plan section 2.3),
-/// each with `beacons` on: only `ui_shell` + `ui_tablet` draws the tablet
-/// layout, so only that mode may show "Your plans" and the list pane.
+/// The flag sets the tablet tests run under, by name. One shell since
+/// `ui_shell` and `ui_tablet` were retired: the width alone picks the layout.
 const kPlansFlagModes = <String, Set<String>>{
-  'neither': {kFeatureBeacons},
-  'ui_shell only': {kFeatureBeacons, kFeatureUiShell},
-  'ui_tablet only': {kFeatureBeacons, kFeatureUiTablet},
-  'ui_shell + ui_tablet': kPlansTabletFlags,
+  'tablet layout': kPlansTabletFlags,
 };
 
 /// The public plans of the rig, in list order.

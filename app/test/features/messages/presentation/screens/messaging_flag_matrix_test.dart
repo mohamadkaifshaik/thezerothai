@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -50,14 +49,13 @@ import '../../../../support/fixtures/thread_test_support.dart';
 void main() {
   const peerBubble = ValueKey('bubble-00000000000000000000000000000002');
   final combos = <Set<String>>[
-    for (var bits = 0; bits < 32; bits++)
+    for (var bits = 0; bits < 16; bits++)
       {
         'graph',
         if (bits & 1 != 0) kFeatureMessaging,
-        if (bits & 2 != 0) kFeatureUiShell,
-        if (bits & 4 != 0) kPickerSearchFlag,
-        if (bits & 8 != 0) kFeatureReports,
-        if (bits & 16 != 0) kFeatureNotifications,
+        if (bits & 2 != 0) kPickerSearchFlag,
+        if (bits & 4 != 0) kFeatureReports,
+        if (bits & 8 != 0) kFeatureNotifications,
       },
   ];
 
@@ -70,12 +68,11 @@ void main() {
 
   for (final flags in combos) {
     final messaging = flags.contains(kFeatureMessaging);
-    final uiShell = flags.contains(kFeatureUiShell);
     final search = flags.contains(kPickerSearchFlag);
     final reports = flags.contains(kFeatureReports);
     final notifications = flags.contains(kFeatureNotifications);
     final name =
-        'messaging=$messaging ui_shell=$uiShell search=$search '
+        'messaging=$messaging search=$search '
         'reports=$reports notifications=$notifications';
 
     testWidgets(name, (tester) async {
@@ -109,11 +106,11 @@ void main() {
       expect(rig.path, AppRouter.messagesPath);
       expect(find.byType(ConversationsScreen), findsOneWidget);
       expect(find.text('hello from sam'), findsOneWidget);
-      // The Messages destination: selected (filled) in the new shell only.
+      // The Messages destination, selected (filled).
       expect(
         byNavIcon(Icons.mail),
-        uiShell ? findsOneWidget : findsNothing,
-        reason: 'Messages destination needs messaging + ui_shell',
+        findsOneWidget,
+        reason: 'the Messages destination needs messaging',
       );
 
       // --- a conversation (never inside the shell) -------------------------
@@ -321,10 +318,10 @@ void main() {
   }
 
   // Messaging off for this caller only (the third mode). The reports
-  // flag still decides the report actions; ui_shell never adds the bar entry.
+  // flag still decides the report actions; nothing adds the bar entry.
   for (final reports in [false, true]) {
-    for (final uiShell in [false, true]) {
-      testWidgets("messaging=readOnly ui_shell=$uiShell reports=$reports", (
+    {
+      testWidgets("messaging=readOnly reports=$reports", (
         tester,
       ) async {
         final server = MessagingFlowRig.serverWithConversation();
@@ -332,7 +329,6 @@ void main() {
           server: server,
           flags: {
             "graph",
-            if (uiShell) kFeatureUiShell,
             if (reports) kFeatureReports,
           },
         );

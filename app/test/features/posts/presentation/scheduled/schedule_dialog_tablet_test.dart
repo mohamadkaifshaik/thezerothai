@@ -1,4 +1,3 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/scheduled/schedule_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,22 +27,19 @@ void main() {
     ('Time', TimePickerDialog),
   ]) {
     group('the $row row', () {
-      for (final (width, inShell, flags) in [
-        (360.0, true, kTabletFlags),
-        (1024.0, true, kTabletFlags),
-        (1024.0, false, kTabletFlags),
+      for (final (width, inShell) in [
+        (360.0, true),
+        (1024.0, true),
+        (1024.0, false),
         // D1: the desktop layout, on the shell's feed column.
-        (1440.0, true, kTabletFlags),
-        (1440.0, false, kTabletFlags),
-        // Desktop with `ui_tablet` off: the window, as before.
-        (1440.0, true, {kFeatureUiShell}),
+        (1440.0, true),
+        (1440.0, false),
       ]) {
         final tablet = width >= 600 && width < 1200;
-        final layout = flags.length == kTabletFlags.length;
-        final onContent = tablet && inShell && layout;
-        final onColumn = width >= 1200 && inShell && layout;
+        final onContent = tablet && inShell;
+        final onColumn = width >= 1200 && inShell;
         testWidgets('${width.toInt()}${inShell ? '' : ', full-screen page'}'
-            '${layout ? '' : ', ui_tablet off'}: centred on the '
+            ': centred on the '
             '${onContent
                 ? 'content area'
                 : onColumn
@@ -54,7 +50,6 @@ void main() {
             width: width,
             height: 1000,
             inShell: inShell,
-            flags: flags,
             trigger: trigger,
           );
           await tester.tap(find.text('open'));

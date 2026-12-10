@@ -100,14 +100,6 @@ final _cases =
         cold: true,
         expected: ComposerPresentation.fullScreen,
       ),
-      (
-        name: '900 with no tablet flags',
-        width: 900,
-        height: 768,
-        flags: kComposerFlagModes['neither']!,
-        cold: false,
-        expected: ComposerPresentation.legacyDialog,
-      ),
     ];
 
 Future<ComposerTabletRig> _open(
@@ -346,15 +338,15 @@ void main() {
     );
   });
 
-  testWidgets('the legacy dialog adds no window inset to its footer', (
+  testWidgets('the desktop dialog adds no window inset to its footer', (
     tester,
   ) async {
     final rig = ComposerTabletRig();
     await rig.pump(
       tester,
-      width: 900,
-      height: 768,
-      flags: kComposerFlagModes['neither']!,
+      width: 1440,
+      height: 900,
+      flags: kComposerTabletFlags,
       padding: const EdgeInsets.only(top: 24, bottom: 34),
     );
     await rig.push(tester, AppRouter.composeReplyPath(rig.parent.post.postId));

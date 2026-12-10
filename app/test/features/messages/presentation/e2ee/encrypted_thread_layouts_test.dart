@@ -51,7 +51,7 @@ void main() {
     );
     final rig = MessagingFlowRig(
       server: server,
-      flags: {'messaging', 'graph', 'reports', 'ui_shell', kFeatureE2eeDm},
+      flags: {'messaging', 'graph', 'reports', kFeatureE2eeDm},
     );
     await rig.pump(
       tester,
@@ -121,7 +121,7 @@ void main() {
       );
       final rig = MessagingFlowRig(
         server: server,
-        flags: {'messaging', 'graph', 'reports', 'ui_shell', kFeatureE2eeDm},
+        flags: {'messaging', 'graph', 'reports', kFeatureE2eeDm},
       );
       await rig.pump(
         tester,

@@ -31,7 +31,7 @@ void main() {
     double textScale = 1,
     // Null: the default decision (the band and the tablet flags).
     bool? tabletLayout,
-    Set<String> flags = const {kFeatureE2eeDm, 'ui_shell', 'ui_tablet'},
+    Set<String> flags = const {kFeatureE2eeDm},
   }) async {
     final port = FakeEncryptedMessaging();
     addTearDown(port.dispose);
@@ -121,7 +121,7 @@ void main() {
   }
 
   for (final width in [700.0, 1000.0]) {
-    testWidgets('$width dp with the tablet flags and no override: the side '
+    testWidgets('$width dp with no override: the side '
         'sheet', (tester) async {
       await open(tester, width);
       expect(find.byType(BottomSheet), findsNothing);
@@ -131,12 +131,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('$width dp without ui_shell and no override: the bottom '
-        'sheet', (tester) async {
-      await open(tester, width, flags: const {kFeatureE2eeDm});
-      expect(find.byType(BottomSheet), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   }
 
   testWidgets('1300 dp: a dialog no wider than 560, the grid at most 360', (

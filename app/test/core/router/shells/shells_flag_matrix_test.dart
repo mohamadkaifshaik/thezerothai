@@ -1,8 +1,6 @@
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
-import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
 import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
@@ -50,12 +48,12 @@ void main() {
     final dp = '${width.toInt()}dp';
 
     group('shells off, $dp', () {
-      for (final uiShell in [true, false]) {
-        final flags = {if (uiShell) kFeatureUiShell};
+      {
+        final flags = <String>{};
 
-        shellsTest('no entry anywhere (ui_shell $uiShell)', (tester) async {
+        shellsTest('no entry anywhere', (tester) async {
           await pumpShellsApp(tester, flags: flags, size: size);
-          if (width < 600 && uiShell) {
+          if (width < 600) {
             await openDrawer(tester);
             expect(find.byType(AppDrawer), findsOneWidget);
           }
@@ -64,7 +62,7 @@ void main() {
 
         for (final entry in routes.entries) {
           final (path, page) = entry.value;
-          shellsTest('$path redirects to /home (ui_shell $uiShell)', (
+          shellsTest('$path redirects to /home', (
             tester,
           ) async {
             final app = await pumpShellsApp(
@@ -84,14 +82,6 @@ void main() {
           });
         }
       }
-    });
-
-    group('ui_shell off, shells on, $dp', () {
-      shellsTest('no entry at all', (tester) async {
-        await pumpShellsApp(tester, flags: {kFeatureShells}, size: size);
-        expect(find.byType(AppDrawer), findsNothing);
-        expectNoEntries(width);
-      });
     });
 
     group('one visible kind, $dp', () {

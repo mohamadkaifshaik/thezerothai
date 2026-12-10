@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -55,7 +54,7 @@ void main() {
   final ready = OnboardingState(
     status: OnboardingStatus.ready,
     profile: identity.Profile(userId: 'uid-1', handle: 'me'),
-    enabledFeatures: const {'graph', kFeatureUiShell, kFeatureUiTablet},
+    enabledFeatures: const {'graph'},
   );
 
   late _MockAuthBloc auth;

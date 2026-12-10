@@ -4,7 +4,6 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
@@ -79,8 +78,6 @@ const kListsTabletFlags = <String>{
   'graph',
   'follow_suggestions',
   'reports',
-  kFeatureUiShell,
-  kFeatureUiTablet,
 };
 
 /// The signed-in viewer.

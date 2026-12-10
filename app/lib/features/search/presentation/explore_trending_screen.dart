@@ -17,7 +17,7 @@ import 'widgets/trends/trends_status_views.dart';
 /// to [kExploreTrendsMaxRows]) in the same ranked rows. Reads the shared
 /// [TrendsCubit], so it costs no call of its own. Loading, failed (with Retry)
 /// and empty states. A row pushes the hashtag's search results, so Back
-/// returns here. The route needs `search`, `trends` and `ui_shell`.
+/// returns here. The route needs `search` and `trends`.
 class ExploreTrendingScreen extends StatelessWidget {
   const ExploreTrendingScreen({super.key});
 

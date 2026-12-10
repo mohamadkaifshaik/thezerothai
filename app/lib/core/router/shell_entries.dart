@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../feature_flags/feature_flags.dart';
-import '../feature_flags/ui_shell_feature_flag.dart';
 import 'app_router.dart';
 import '../feature_flags/shells_feature_flag.dart';
 
@@ -92,12 +91,11 @@ const List<ShellEntry> kShellEntries = [
 ];
 
 /// The entries to offer the caller: the visible shells ([kVisibleShells]),
-/// only when `shells` **and** `ui_shell` are both on (plan decision F6).
-/// Empty otherwise. Rebuilds the caller when a flag changes; 0 RPCs.
+/// only when `shells` is on. Empty otherwise. Rebuilds the caller when a
+/// flag changes; 0 RPCs.
 List<ShellEntry> shellEntriesFor(BuildContext context) {
   final shells = isFeatureEnabled(context, kFeatureShells);
-  final newShell = isFeatureEnabled(context, kFeatureUiShell);
-  if (!shells || !newShell) return const [];
+  if (!shells) return const [];
   return [
     for (final entry in kShellEntries)
       if (kVisibleShells.contains(entry.kind)) entry,

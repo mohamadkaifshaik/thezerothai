@@ -62,9 +62,8 @@ class _NoThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// `/plans...` on the real router. With `beacons` off: the new shell keeps
-/// `/plans` (paused) and sends the routes under it there; the legacy chrome
-/// sends all of them Home. `/plans/new` is Create, not a plan called "new".
+/// `/plans...` on the real router. With `beacons` off the shell keeps
+/// `/plans` (paused) and sends the routes under it there. `/plans/new` is Create, not a plan called "new".
 void main() {
   const user = AppUser(
     uid: 'uid-1',
@@ -194,7 +193,6 @@ void main() {
   ) async {
     for (final location in everyPlansRoute) {
       final (path, beacons) = await openAt(tester, const {
-        'ui_shell',
       }, location);
       expect(path, AppRouter.plansPath, reason: location);
       expect(find.byType(BeaconsScreen), findsOneWidget, reason: location);
@@ -228,7 +226,7 @@ void main() {
     addTearDown(getMe.close);
     final (path, beacons) = await openAt(
       tester,
-      const {'beacons', 'ui_shell'},
+      const {'beacons'},
       '/plans/$kBeaconIdA',
       flagChanges: getMe.stream,
     );
@@ -237,7 +235,7 @@ void main() {
     expect(beacons.calls, ['get']);
 
     // A fresh GetMe without `beacons`.
-    getMe.add(const {'ui_shell'});
+    getMe.add(const <String>{});
     await tester.pumpAndSettle();
 
     expect(find.byType(BeaconScreen), findsNothing);
@@ -249,23 +247,10 @@ void main() {
     expect(GoRouter.of(context).state.uri.path, AppRouter.plansPath);
   });
 
-  testWidgets('beacons off, legacy chrome (ui_shell off): every route still '
-      'redirects Home, no RPC', (tester) async {
-    for (final location in everyPlansRoute) {
-      final (path, beacons) = await openAt(tester, const {}, location);
-      expect(path, AppRouter.homePath, reason: location);
-      expect(find.byType(BeaconsScreen), findsNothing);
-      expect(find.byType(BeaconScreen), findsNothing);
-      expect(find.text('Plans are paused'), findsNothing);
-      expect(beacons.calls, isEmpty, reason: location);
-    }
-  });
-
-  testWidgets('beacons on, new shell: no route redirects', (tester) async {
+  testWidgets('beacons on: no route redirects', (tester) async {
     for (final location in everyPlansRoute) {
       final (path, _) = await openAt(tester, const {
         'beacons',
-        'ui_shell',
       }, location);
       expect(path, location);
       expect(find.text('Plans are paused'), findsNothing, reason: location);
@@ -343,7 +328,7 @@ void main() {
   // real router's shell puts the Plans list beside `/plans` and `/plans/:id`
   // only (cold deep links included), with the app-level list.
   group('tablet layout, band B (1024)', () {
-    const tablet = {'beacons', 'ui_shell', 'ui_tablet'};
+    const tablet = {'beacons'};
 
     testWidgets('a cold /plans/<id>: the list pane beside the plan; one list '
         'and one "Your plans" call', (tester) async {

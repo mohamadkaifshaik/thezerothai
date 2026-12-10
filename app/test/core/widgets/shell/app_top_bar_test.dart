@@ -1,5 +1,4 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_shell_scope.dart';
 import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
@@ -30,14 +29,14 @@ void main() {
     onboarding = _MockOnboardingBloc();
   });
 
-  /// Seeds the flags: `ui_shell` on is the redesign, off the legacy chrome.
-  void seed({required bool uiShell}) {
+  /// Seeds the signed-in profile the avatar reads.
+  void seed() {
     whenListen(
       onboarding,
       const Stream<OnboardingState>.empty(),
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
-        enabledFeatures: {if (uiShell) kFeatureUiShell},
+        enabledFeatures: <String>{},
         profile: identity.Profile(userId: 'u1', handle: 'alice'),
       ),
     );
@@ -46,13 +45,12 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     required _BarBuilder bar,
-    required bool uiShell,
     VoidCallback? openDrawer,
     Size size = const Size(360, 800),
     Brightness brightness = Brightness.light,
     double textScale = 1,
   }) {
-    seed(uiShell: uiShell);
+    seed();
     final page = Builder(builder: (context) => Scaffold(appBar: bar(context)));
     return pumpThemed(
       tester,
@@ -72,11 +70,10 @@ void main() {
   Future<void> pumpSliver(
     WidgetTester tester, {
     required Widget sliver,
-    required bool uiShell,
     double textScale = 1,
     Size size = const Size(360, 800),
   }) {
-    seed(uiShell: uiShell);
+    seed();
     return pumpThemed(
       tester,
       BlocProvider<OnboardingBloc>.value(
@@ -106,13 +103,12 @@ void main() {
   Finder inBar(Finder matching) =>
       find.descendant(of: find.byType(AppTopBar), matching: matching);
 
-  group('AppTopBar (ui_shell on)', () {
+  group('AppTopBar', () {
     testWidgets('is a 53dp row with the title at text scale 1.0', (
       tester,
     ) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
       );
 
@@ -126,7 +122,6 @@ void main() {
     ) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
       );
 
@@ -139,7 +134,6 @@ void main() {
       var opened = 0;
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
         openDrawer: () => opened++,
       );
@@ -163,7 +157,6 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
         openDrawer: () {},
       );
@@ -183,7 +176,6 @@ void main() {
         'a scope (the rail has the account chip)', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
         openDrawer: () {},
         size: const Size(1200, 800),
@@ -199,7 +191,6 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
       );
 
@@ -223,7 +214,6 @@ void main() {
     testWidgets('shows a secondary subtitle line', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) =>
             AppTopBar.of(context, title: 'Alice', subtitle: '1,767 posts'),
       );
@@ -239,7 +229,6 @@ void main() {
           '(${brightness.name})', (tester) async {
         await pump(
           tester,
-          uiShell: true,
           bar: (context) => AppTopBar.of(context, title: 'Notifications'),
           brightness: brightness,
         );
@@ -266,7 +255,6 @@ void main() {
         'scaled down', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Notifications'),
         openDrawer: () {},
         textScale: 2,
@@ -298,7 +286,6 @@ void main() {
     ) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) =>
             AppTopBar.of(context, title: 'Alice', subtitle: '1,767 posts'),
         textScale: 2,
@@ -315,7 +302,7 @@ void main() {
     });
 
     testWidgets('the body starts under the grown bar', (tester) async {
-      seed(uiShell: true);
+      seed();
       await pumpThemed(
         tester,
         BlocProvider<OnboardingBloc>.value(
@@ -340,7 +327,6 @@ void main() {
         '(use AppTopBar.of)', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (_) => const AppTopBar(title: 'Alice', subtitle: '1,767 posts'),
         textScale: 2,
       );
@@ -360,7 +346,7 @@ void main() {
 
     testWidgets('the sliver overrides only the text scaler: the paddings '
         'are those inside the app bar', (tester) async {
-      seed(uiShell: true);
+      seed();
       await tester.pumpWidget(
         MaterialApp(
           theme: appLightTheme,
@@ -394,7 +380,6 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Home', wordmark: true),
         openDrawer: () {},
       );
@@ -421,7 +406,6 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, wordmark: true),
       );
 
@@ -440,7 +424,6 @@ void main() {
     testWidgets('wordmark fits at 360dp and text scale 2.0', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(context, title: 'Home', wordmark: true),
         openDrawer: () {},
         textScale: 2,
@@ -464,7 +447,6 @@ void main() {
     testWidgets('two AppTopBarActions keep an 8dp gap', (tester) async {
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(
           context,
           title: 'Messages',
@@ -494,7 +476,6 @@ void main() {
       var pressed = 0;
       await pump(
         tester,
-        uiShell: true,
         bar: (context) => AppTopBar.of(
           context,
           title: 'Messages',
@@ -532,7 +513,6 @@ void main() {
         (tester, env) async {
           await pump(
             tester,
-            uiShell: true,
             bar: (context) => AppTopBar.of(
               context,
               title: 'A rather long page title that must ellipsize',
@@ -608,7 +588,6 @@ void main() {
       (tester, env) async {
         await pump(
           tester,
-          uiShell: true,
           bar: (context) =>
               AppTopBar.of(context, title: 'Home', wordmark: true),
           openDrawer: () {},
@@ -627,159 +606,11 @@ void main() {
     );
   });
 
-  group('AppTopBar (ui_shell off, legacy chrome unchanged)', () {
-    testWidgets('is a 53dp row with the title', (tester) async {
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (_) => const AppTopBar(title: 'Home'),
-      );
-
-      expectSize(tester, find.byType(AppTopBar), height: AppSize.headerRow);
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.byType(AppAvatar), findsNothing);
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('title is the page title style and a semantics header', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (_) => const AppTopBar(title: 'Notifications'),
-      );
-
-      final style = tester.widget<Text>(find.text('Notifications')).style!;
-      final token = appLightTheme.textTheme.titleLarge!;
-      expect(style.fontSize, token.fontSize);
-      expect(style.fontWeight, token.fontWeight);
-      expect(style.fontFamily, token.fontFamily);
-      expect(style.height, token.height);
-      expect(
-        tester.getSemantics(find.text('Notifications')),
-        isSemantics(label: 'Notifications', isHeader: true),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the surface stays the page colour at 92 % alpha, with the '
-        'bottom hairline', (tester) async {
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (_) => const AppTopBar(title: 'Home'),
-        brightness: Brightness.dark,
-      );
-
-      final decoration = surfaceOf(tester);
-      expect(decoration.color!.a, closeTo(0.92, 0.005));
-      expect(
-        decoration.color!.withValues(alpha: 1),
-        appDarkTheme.colorScheme.surface,
-      );
-      expect(
-        (decoration.border! as Border).bottom.color,
-        appDarkTheme.colorScheme.outlineVariant,
-      );
-    });
-
-    testWidgets('AppTopBar.of stays 53dp at text scale 2.0 and scales the '
-        'title block down to fit', (tester) async {
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (context) =>
-            AppTopBar.of(context, title: 'Alice', subtitle: '1,767 posts'),
-        textScale: 2,
-      );
-
-      expectSize(
-        tester,
-        find.byType(AppTopBar),
-        height: AppSize.headerRow,
-        tolerance: 0,
-      );
-      expect(inBar(find.byType(FittedBox)), findsOneWidget);
-      expectNoOverflow(tester);
-    });
-
-    testWidgets('wordmark is ignored: the title is drawn', (tester) async {
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (context) => AppTopBar.of(context, title: 'Home', wordmark: true),
-      );
-
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('DZEROTH'), findsNothing);
-      // Not centred by the wordmark either.
-      expect(tester.getRect(find.text('Home')).left, AppSpacing.md);
-    });
-
-    testWidgets('AppTopBarAction is the plain icon button', (tester) async {
-      var pressed = 0;
-      await pump(
-        tester,
-        uiShell: false,
-        bar: (_) => AppTopBar(
-          title: 'Messages',
-          actions: [
-            AppTopBarAction(
-              icon: Icons.mail_outline,
-              tooltip: 'New message',
-              onPressed: () => pressed++,
-            ),
-          ],
-        ),
-      );
-
-      expect(find.byType(AppIconButton), findsNothing);
-      final button = tester.widget<IconButton>(find.byType(IconButton));
-      expect(button.tooltip, 'New message');
-      expect(button.style, isNull);
-      expect(
-        tester.getRect(find.byIcon(Icons.mail_outline)).left,
-        greaterThan(tester.getRect(find.text('Messages')).right),
-      );
-      await tester.tap(find.byTooltip('New message'));
-      expect(pressed, 1);
-    });
-
-    forEachThemeAndWidth(
-      'does not overflow at any width, theme or text scale',
-      (tester, env) async {
-        await pump(
-          tester,
-          uiShell: false,
-          bar: (_) => const AppTopBar(
-            title: 'A rather long page title that must ellipsize',
-            subtitle: 'and a long subtitle line as well',
-          ),
-          size: env.size,
-          brightness: env.brightness,
-          textScale: env.textScale,
-        );
-
-        expectNoOverflow(tester);
-        expectSize(
-          tester,
-          find.byType(AppTopBar),
-          height: AppSize.headerRow,
-          tolerance: 0,
-        );
-      },
-      textScales: kMatrixTextScalesLarge,
-    );
-  });
-
   group('AppTopBar.sliver', () {
-    testWidgets('ui_shell on: a floating, snapping 53dp sliver app bar at '
+    testWidgets('a floating, snapping 53dp sliver app bar at '
         '88 % alpha', (tester) async {
       await pumpSliver(
         tester,
-        uiShell: true,
         sliver: AppTopBar.sliver(title: 'Notifications'),
       );
 
@@ -796,12 +627,11 @@ void main() {
       expect(find.byType(AppAvatar), findsOneWidget);
     });
 
-    testWidgets('ui_shell on: grows at text scale 2.0 for a title alone', (
+    testWidgets('grows at text scale 2.0 for a title alone', (
       tester,
     ) async {
       await pumpSliver(
         tester,
-        uiShell: true,
         sliver: AppTopBar.sliver(title: 'Notifications'),
         textScale: 2,
       );
@@ -823,10 +653,9 @@ void main() {
       expectNoOverflow(tester);
     });
 
-    testWidgets('ui_shell on: grows further with a subtitle', (tester) async {
+    testWidgets('grows further with a subtitle', (tester) async {
       await pumpSliver(
         tester,
-        uiShell: true,
         sliver: AppTopBar.sliver(title: 'Alice', subtitle: '1,767 posts'),
         textScale: 2,
       );
@@ -836,11 +665,10 @@ void main() {
       expectNoOverflow(tester);
     });
 
-    testWidgets('ui_shell on: the wordmark replaces the title', (tester) async {
+    testWidgets('the wordmark replaces the title', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpSliver(
         tester,
-        uiShell: true,
         sliver: AppTopBar.sliver(title: 'Home', wordmark: true),
       );
 
@@ -853,35 +681,5 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('ui_shell off: 53dp at 92 % alpha, fixed for a title alone '
-        'at 2.0, no wordmark', (tester) async {
-      await pumpSliver(
-        tester,
-        uiShell: false,
-        sliver: AppTopBar.sliver(title: 'Home', wordmark: true),
-        textScale: 2,
-      );
-
-      final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-      expect(bar.floating, isTrue);
-      expect(bar.snap, isTrue);
-      expect(bar.toolbarHeight, AppSize.headerRow);
-      expect(bar.backgroundColor!.a, closeTo(0.92, 0.005));
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('DZEROTH'), findsNothing);
-    });
-
-    testWidgets('ui_shell off: a subtitle still grows the row with the text '
-        'scale', (tester) async {
-      await pumpSliver(
-        tester,
-        uiShell: false,
-        sliver: AppTopBar.sliver(title: 'Alice', subtitle: '1,767 posts'),
-        textScale: 1.3,
-      );
-
-      final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-      expect(bar.toolbarHeight, closeTo(AppSize.headerRow * 1.3, 0.001));
-    });
   });
 }

@@ -10,16 +10,13 @@ import '../../icons/dz_icons.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart'
     show PaneWideSliver;
-import '../../feature_flags/feature_flags.dart';
-import '../../feature_flags/ui_shell_feature_flag.dart';
 import '../../theme/app_theme.dart';
 import 'app_shell_scope.dart';
 import '../states/app_tap_area.dart';
 
 /// The look of an [AppTopBar].
 ///
-/// * [classic]: the bar every screen has today (the `ui_shell` flag decides
-///   between its redesigned and legacy forms).
+/// * [classic]: the bar every screen has today.
 /// * [screen]: the Dz screen header (Plans, Messages, Explore...): the
 ///   canvas's `height: 60px; padding: 8px` rendered content-box, so a 76 dp
 ///   row ([AppSize.dzHeaderRow]) over a 1 dp hairline, the 40 dp account
@@ -41,7 +38,7 @@ enum AppTopBarStyle { classic, screen, back, notifications }
 /// [AppShellScope]); on wide layouts the navigation rail carries the account
 /// chip, and the bar shows just the title.
 ///
-/// With the `ui_shell` flag on (the redesign, ADR-0034):
+/// The look (ADR-0034):
 ///
 /// * the surface is the page colour at 88 % alpha, so content scrolls faintly
 ///   under it (decision D4 of the W0 plan: no blur; a blur is costly on the
@@ -51,18 +48,14 @@ enum AppTopBarStyle { classic, screen, back, notifications }
 ///   `BuildContext`, so build it with [AppTopBar.of], which measures the
 ///   height from the ambient text scale. The sliver measures it itself;
 /// * [wordmark] replaces the title with the "DZEROTH" wordmark (Home).
-///
-/// With `ui_shell` off the legacy bar is drawn unchanged: 53dp, 92 % alpha,
-/// the title block scaled down to fit a fixed row.
+
 ///
 /// Use [AppTopBar.of] as a `Scaffold.appBar`, or [AppTopBar.sliver] at the
 /// top of a `CustomScrollView` (floating and snapping, like the Home feed).
-/// [AppTopBar.new] is the fixed 53dp bar: with `ui_shell` on it cannot grow,
-/// so a title block taller than the row overflows (a layout error in debug
+/// [AppTopBar.new] is the fixed 53dp bar: it cannot grow, so a title block
+/// taller than the row overflows (a layout error in debug
 /// and tests). Use [AppTopBar.of] wherever the text scale can exceed 1.0.
-///
-/// Every variant reads the `ui_shell` flag from an [OnboardingBloc], which
-/// must be provided above the bar; without one the build throws.
+
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
     super.key,
@@ -109,8 +102,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// The bar sized for the text scale of [context]: the row is [heightOf],
   /// so a large text scale grows the bar instead of shrinking the title.
-  /// Call it in `build` (it reads `MediaQuery` and the `ui_shell` flag, so
-  /// the caller rebuilds when either changes).
+  /// Call it in `build` (it reads `MediaQuery`, so the caller rebuilds when
+  /// the text scale changes).
   static AppTopBar of(
     BuildContext context, {
     Key? key,
@@ -151,8 +144,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   );
 
   /// The row height at the text scale of [context]:
-  /// `max(headerRow, textScaler.scale(line heights) + padding)`. Always
-  /// [AppSize.headerRow] with `ui_shell` off (the legacy bar is fixed).
+  /// `max(headerRow, textScaler.scale(line heights) + padding)`.
   static double heightOf(
     BuildContext context, {
     bool title = true,
@@ -175,12 +167,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         (line + _verticalPadding * 4 + _dzRowPadding * 2).ceilToDouble(),
       );
       return row + _dzHeaderBorder(style);
-    }
-    if (!isFeatureEnabled(context, kFeatureUiShell)) {
-      return math.max(
-        AppSize.headerRow,
-        (titleWidgetHeight ?? 0).ceilToDouble(),
-      );
     }
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -229,11 +215,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// Centers the title independently of the leading and trailing controls.
   final bool centerTitle;
 
-  /// With `ui_shell` on, draws the centred "DZEROTH" wordmark instead of the
+  /// Draws the centred "DZEROTH" wordmark instead of the
   /// [title] (Home). The [title] stays the accessible name of the header;
   /// pass no [title] when the screen has a heading of its own, and the
-  /// wordmark is then left out of the semantics tree. Ignored with
-  /// `ui_shell` off.
+  /// wordmark is then left out of the semantics tree.
   final bool wordmark;
 
   /// A pushed screen's header (the PostDetail and PostThread designs): a
@@ -305,35 +290,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       );
     }
-    if (!isFeatureEnabled(context, kFeatureUiShell)) {
-      return PreferredSize(
-        preferredSize: const Size.fromHeight(AppSize.headerRow),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surface.withValues(alpha: _legacyAlpha),
-            border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: SizedBox(
-              height: AppSize.headerRow,
-              // The legacy bar has a fixed height: at a large text scale
-              // the title block scales down to fit instead of overflowing.
-              child: _BarRow(
-                title: title,
-                subtitle: subtitle,
-                actions: actions,
-                showAccountAvatar: showAccountAvatar,
-                centerTitle: centerTitle,
-                onBack: onBack,
-                titleWidget: titleWidget,
-                fitText: true,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
     return PreferredSize(
       preferredSize: preferredSize,
       child: DecoratedBox(
@@ -354,7 +310,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               wordmark: wordmark,
               onBack: onBack,
               titleWidget: titleWidget,
-              redesign: true,
             ),
           ),
         ),
@@ -363,9 +318,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Surface alpha with `ui_shell` on, and the legacy one.
+/// Surface alpha of the bar.
 const double _alpha = 0.88;
-const double _legacyAlpha = 0.92;
 
 /// Space kept above and below the title block when the bar grows.
 const double _verticalPadding = AppSpacing.xs;
@@ -463,68 +417,39 @@ class _SliverTopBar extends StatelessWidget implements PaneWideSliver {
         ),
       );
     }
-    if (isFeatureEnabled(context, kFeatureUiShell)) {
-      return SliverAppBar(
-        floating: true,
-        snap: true,
-        automaticallyImplyLeading: false,
-        // The row marks its own title as the header: the app bar's wrapper
-        // would merge the avatar button and the actions into it.
-        excludeHeaderSemantics: true,
-        // Grows with the text scale, for a title alone too.
-        toolbarHeight: AppTopBar.heightOf(
-          context,
-          title: title != null,
-          subtitle: subtitle != null,
-          wordmark: wordmark,
-          titleWidgetHeight: titleWidget == null ? null : titleWidgetHeight,
-        ),
-        titleSpacing: 0,
-        backgroundColor: colors.surface.withValues(alpha: _alpha),
-        // Material's `AppBar` caps the text scale of its title at 1.34; the
-        // row has grown to fit, so give the title the ambient scale back.
-        // Only the scaler is overridden: the paddings stay those the app
-        // bar's own safe area has already consumed.
-        title: _AmbientTextScale(
-          textScaler: MediaQuery.textScalerOf(context),
-          child: _BarRow(
-            title: title,
-            subtitle: subtitle,
-            actions: actions,
-            showAccountAvatar: showAccountAvatar,
-            centerTitle: centerTitle,
-            wordmark: wordmark,
-            onBack: onBack,
-            titleWidget: titleWidget,
-            redesign: true,
-          ),
-        ),
-      );
-    }
-    // Legacy: a title plus a subtitle needs more than 53dp at 1.3x; a title
-    // alone fits in 53dp.
-    var height = subtitle == null
-        ? AppSize.headerRow
-        : MediaQuery.textScalerOf(context).scale(AppSize.headerRow);
-    if (titleWidget != null && titleWidgetHeight != null) {
-      height = math.max(height, titleWidgetHeight!.ceilToDouble());
-    }
     return SliverAppBar(
       floating: true,
       snap: true,
       automaticallyImplyLeading: false,
+      // The row marks its own title as the header: the app bar's wrapper
+      // would merge the avatar button and the actions into it.
       excludeHeaderSemantics: true,
-      toolbarHeight: height < AppSize.headerRow ? AppSize.headerRow : height,
+      // Grows with the text scale, for a title alone too.
+      toolbarHeight: AppTopBar.heightOf(
+        context,
+        title: title != null,
+        subtitle: subtitle != null,
+        wordmark: wordmark,
+        titleWidgetHeight: titleWidget == null ? null : titleWidgetHeight,
+      ),
       titleSpacing: 0,
-      backgroundColor: colors.surface.withValues(alpha: _legacyAlpha),
-      title: _BarRow(
-        title: title,
-        subtitle: subtitle,
-        actions: actions,
-        showAccountAvatar: showAccountAvatar,
-        centerTitle: centerTitle,
-        onBack: onBack,
-        titleWidget: titleWidget,
+      backgroundColor: colors.surface.withValues(alpha: _alpha),
+      // Material's `AppBar` caps the text scale of its title at 1.34; the
+      // row has grown to fit, so give the title the ambient scale back.
+      // Only the scaler is overridden: the paddings stay those the app
+      // bar's own safe area has already consumed.
+      title: _AmbientTextScale(
+        textScaler: MediaQuery.textScalerOf(context),
+        child: _BarRow(
+          title: title,
+          subtitle: subtitle,
+          actions: actions,
+          showAccountAvatar: showAccountAvatar,
+          centerTitle: centerTitle,
+          wordmark: wordmark,
+          onBack: onBack,
+          titleWidget: titleWidget,
+        ),
       ),
     );
   }
@@ -552,9 +477,7 @@ class _BarRow extends StatelessWidget {
     this.actions,
     this.showAccountAvatar = true,
     this.centerTitle = false,
-    this.fitText = false,
     this.wordmark = false,
-    this.redesign = false,
     this.onBack,
     this.titleWidget,
   });
@@ -571,14 +494,8 @@ class _BarRow extends StatelessWidget {
   final bool showAccountAvatar;
   final bool centerTitle;
 
-  /// Legacy only: scale the title block down to the row height.
-  final bool fitText;
-
-  /// Redesign only: the wordmark instead of the title.
+  /// The wordmark instead of the title.
   final bool wordmark;
-
-  /// `ui_shell` is on.
-  final bool redesign;
 
   @override
   Widget build(BuildContext context) {
@@ -587,10 +504,10 @@ class _BarRow extends StatelessWidget {
     final scope = AppShellScope.maybeOf(context);
     final showAvatar =
         onBack == null && showAccountAvatar && narrow && scope != null;
-    final showWordmark = redesign && wordmark;
+    final showWordmark = wordmark;
     final centered = centerTitle || showWordmark;
-    Widget titleBlock(double? width) {
-      final block = Column(
+    Widget titleBlock() {
+      return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -622,12 +539,6 @@ class _BarRow extends StatelessWidget {
             ),
         ],
       );
-      if (width == null) return block;
-      return FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: SizedBox(width: width, child: block),
-      );
     }
 
     final leading = onBack != null
@@ -654,12 +565,12 @@ class _BarRow extends StatelessWidget {
           if (showAvatar) const SizedBox(width: AppSpacing.sm),
           Expanded(child: Center(child: titleWidget)),
           ...?actions,
-          SizedBox(width: redesign ? AppSpacing.sm : AppSpacing.xs),
+          const SizedBox(width: AppSpacing.sm),
         ],
       );
     }
     // Raised actions are discs: they need more air from the screen edge.
-    final endGap = SizedBox(width: redesign ? AppSpacing.sm : AppSpacing.xs);
+    const endGap = SizedBox(width: AppSpacing.sm);
     final trailing = Row(
       mainAxisSize: MainAxisSize.min,
       children: [...?actions, endGap],
@@ -670,14 +581,7 @@ class _BarRow extends StatelessWidget {
           Expanded(
             child: Align(alignment: Alignment.centerLeft, child: leading),
           ),
-          Expanded(
-            flex: 2,
-            child: LayoutBuilder(
-              builder: (context, constraints) => Center(
-                child: titleBlock(fitText ? constraints.maxWidth : null),
-              ),
-            ),
-          ),
+          Expanded(flex: 2, child: Center(child: titleBlock())),
           Expanded(
             child: Align(alignment: Alignment.centerRight, child: trailing),
           ),
@@ -688,13 +592,7 @@ class _BarRow extends StatelessWidget {
       children: [
         leading,
         if (showAvatar) const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: fitText
-              ? LayoutBuilder(
-                  builder: (context, box) => titleBlock(box.maxWidth),
-                )
-              : titleBlock(null),
-        ),
+        Expanded(child: titleBlock()),
         ...?actions,
         endGap,
       ],
@@ -888,11 +786,7 @@ class _Wordmark extends StatelessWidget {
   }
 }
 
-/// A trailing action of the top bar: a raised [AppIconButton] with `ui_shell`
-/// on, the plain icon button of the legacy bar with it off.
-///
-/// It reads the flag from an [OnboardingBloc], which must be provided above
-/// it; without one the build throws.
+/// A trailing action of the top bar: a raised [AppIconButton].
 class AppTopBarAction extends StatelessWidget {
   const AppTopBarAction({
     super.key,
@@ -909,14 +803,12 @@ class AppTopBarAction extends StatelessWidget {
   Widget build(BuildContext context) {
     // Each action keeps AppSpacing.sm from the one before it, so neighbours
     // never touch (the end gap of the bar is separate).
-    final Widget button = isFeatureEnabled(context, kFeatureUiShell)
-        ? AppIconButton(
-            icon: icon,
-            tooltip: tooltip,
-            onPressed: onPressed,
-            raised: true,
-          )
-        : IconButton(tooltip: tooltip, onPressed: onPressed, icon: Icon(icon));
+    final Widget button = AppIconButton(
+      icon: icon,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      raised: true,
+    );
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
       child: button,
@@ -926,7 +818,7 @@ class AppTopBarAction extends StatelessWidget {
 
 /// The 36dp avatar in a 48dp tap target; opens the drawer. Public so other
 /// header rows (the Explore search row) can lead with it on narrow layouts;
-/// it needs an [AppShellScope] above it (so it exists with `ui_shell` only).
+/// it needs an [AppShellScope] above it.
 class AppAvatarButton extends StatelessWidget {
   const AppAvatarButton({super.key, this.size = avatarSize, this.monogram});
 

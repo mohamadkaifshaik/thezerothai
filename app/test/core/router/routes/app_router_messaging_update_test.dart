@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/feature_flags/feature_flags.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
@@ -155,7 +154,7 @@ void main() {
     (tester) async {
       final (path, repo) = await openAt(
         tester,
-        flags: const {kFeatureUiShell},
+        flags: const <String>{},
         needingUpdate: update,
       );
 
@@ -182,7 +181,7 @@ void main() {
     testWidgets('the deep link $link lands on the prompt', (tester) async {
       final (path, repo) = await openAt(
         tester,
-        flags: const {kFeatureUiShell},
+        flags: const <String>{},
         needingUpdate: update,
         location: link,
       );
@@ -200,7 +199,7 @@ void main() {
     ) async {
       await openAt(
         tester,
-        flags: const {kFeatureUiShell},
+        flags: const <String>{},
         needingUpdate: update,
         width: width,
       );
@@ -216,7 +215,7 @@ void main() {
   ) async {
     final (path, _) = await openAt(
       tester,
-      flags: const {kFeatureUiShell},
+      flags: const <String>{},
       location: AppRouter.messageRequestsPath,
     );
 
@@ -233,7 +232,7 @@ void main() {
     final header = threadConv();
     final (_, repo) = await openAt(
       tester,
-      flags: const {kFeatureUiShell, 'messaging'},
+      flags: const {'messaging'},
       location: AppRouter.messagePath(kThreadId),
       states: states,
       stub: (repo) {
@@ -265,7 +264,7 @@ void main() {
       OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'uid-1', handle: 'me'),
-        enabledFeatures: const {kFeatureUiShell},
+        enabledFeatures: const <String>{},
         featuresNeedingUpdate: const {'messaging'},
       ),
     );

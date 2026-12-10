@@ -184,7 +184,7 @@ void main() {
       kFeatureDrafts,
     }, AppRouter.scheduledPostsPath);
     expect(path(r), AppRouter.settingsPath);
-    expect(find.byType(SettingsList), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('/compose?draft=<id> opens the saved draft', (tester) async {
@@ -271,10 +271,18 @@ void main() {
   /// place; Back from the list without a choice returns to the same one.
   Future<void> composerToDraftsAndBack(WidgetTester tester, Size size) async {
     final r = await start(tester, on, AppRouter.settingsPath, size: size);
-    expect(find.byType(SettingsList), findsOneWidget);
+    // A Settings page of the shell is underneath (the desktop shows the
+    // master-detail pair).
+    expect(
+      r.router.routeInformationProvider.value.uri.path,
+      startsWith(AppRouter.settingsPath),
+    );
     unawaited(r.router.push(AppRouter.composePath));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'in progress');
+    await tester.enterText(find.descendant(
+        of: find.byType(ComposerScreen),
+        matching: find.byType(TextField),
+      ), 'in progress');
     await tester.pump();
 
     await tester.tap(find.widgetWithText(TextButton, 'Drafts'));

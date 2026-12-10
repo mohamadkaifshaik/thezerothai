@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -805,34 +804,6 @@ void main() {
         expect(name.style?.fontWeight, FontWeight.w800, reason: '$w');
       }
     });
-
-    for (final MapEntry(key: mode, value: shell)
-        in kCommunitiesFlagModes.entries) {
-      if (shell.contains(kFeatureUiShell) && shell.contains(kFeatureUiTablet)) {
-        continue;
-      }
-      testWidgets('community_member_search on, $mode at 1024: the field '
-          'inline above the tabs, no pane, one search', (tester) async {
-        final rig = CommunitiesTabletRig();
-        rig.server.viewerRole = pb.CommunityRole.COMMUNITY_ROLE_MODERATOR;
-        await rig.pump(
-          tester,
-          location: _membersPath,
-          width: 1024,
-          flags: {...shell, kFeatureCommunityMemberSearch},
-        );
-        expect(tester.takeException(), isNull);
-        final field = inCommunitiesPage(_field(kSearchMembersHint));
-        expect(field, findsOneWidget);
-        expect(
-          tester.getRect(field).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
-        );
-        await _type(tester, kSearchMembersHint, 'mem');
-        expect(rig.server.count('search:'), 1);
-        expect(find.text('Member 1'), findsOneWidget);
-      });
-    }
 
     testWidgets('the search fields keep their spoken name once there is '
         'text', (tester) async {

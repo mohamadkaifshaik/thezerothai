@@ -32,16 +32,14 @@ enum ShellBand {
   bool get isTablet => this == ShellBand.medium || this == ShellBand.expanded;
 }
 
-/// Which composition `ResponsiveScaffold` draws at 600-1199 dp.
+/// Whether a geometry is measured inside the shell at 600-1199 dp.
 enum ShellLayout {
-  /// Today's composition: the `NavigationRail` and the capped column,
-  /// centred inside one outer `SafeArea` (styled by `redesignedRail` under
-  /// `ui_shell`). Every layout with `ui_shell` or `ui_tablet` off.
-  legacy,
+  /// Outside the shell (a root page, a dialog on the window): the whole
+  /// window is the content.
+  window,
 
-  /// The tablet shell (`ui_shell` and `ui_tablet` both on): the `AppNavRail`
-  /// pinned to the leading edge and the panes filling the rest, each pane
-  /// taking its own safe-area insets (tablet plan section 2).
+  /// The tablet shell: the `AppNavRail` pinned to the leading edge and the
+  /// panes filling the rest, each pane taking its own safe-area insets.
   tablet,
 }
 
@@ -50,7 +48,7 @@ enum ShellLayout {
 /// Only the tablet layout at 600-1199 dp is modelled ([tablet] true): the
 /// rail is [AppSize.railCompact] plus the leading safe-area inset and the
 /// content is the rest of the width minus the trailing inset (the
-/// `C = W - 80 - insets` of plan section 3). Phones, desktop and the legacy
+/// `C = W - 80 - insets` of plan section 3). Phones, desktop and the window
 /// layout report the whole window as [content] and a zero [railWidth]:
 /// callers keep today's behaviour there (dialogs centred on the window).
 ///
@@ -184,8 +182,8 @@ class ShellGeometry extends InheritedWidget {
   /// The reading column of [context] follows the tablet layout's rule
   /// (tablet plan sections 2.2 and 3): a pane of the tablet shell, or a
   /// full-screen root page (a thread in band A, Drafts, Scheduled, the
-  /// article reader) while both tablet flags are on at 600-1199 dp. Phones,
-  /// desktop and the legacy layout: false. Registers [context]'s
+  /// article reader) at 600-1199 dp. Phones, desktop and a geometry
+  /// outside the shell ([ShellLayout.window]): false. Registers [context]'s
   /// dependencies (call it in a build).
   static bool readableTabletAt(BuildContext context) {
     final shell = maybeOf(context);

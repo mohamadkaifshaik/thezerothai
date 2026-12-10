@@ -3,17 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/router/main_shell.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
-import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../auth/presentation/widgets/auth_gate.dart';
 import 'bloc/conversations_session.dart';
 
 /// Whether the root thread routes (`/messages/:id`, `/messages/new/draft`)
 /// draw the Messages split page now (tablet plan section 5.3): the tablet
-/// layout (`ui_shell` + `ui_tablet`) in band B (840-1199dp), with the app's
+/// layout in band B (840-1199dp), with the app's
 /// hoisted [ConversationsSession]. From 1200dp (desktop) the thread is inside
 /// the shell too, without a list (the Chat mock has the peer's side column
-/// instead: `ThreadSideBoxes`). Phones, band A and either flag off keep
+/// instead: `ThreadSideBoxes`). Phones and band A keep
 /// today's full-screen thread.
 ///
 /// [listen] subscribes [context] to the flags (a build); off, it reads them
@@ -22,7 +21,6 @@ bool messagesSplitPageAt(BuildContext context, {bool listen = true}) {
   final width = MediaQuery.sizeOf(context).width;
   final band = ShellBand.of(width);
   if (band != ShellBand.expanded && band != ShellBand.desktop) return false;
-  if (!tabletFlagsOn(context, listen: listen)) return false;
   try {
     return context.read<ConversationsSession?>() != null;
   } on ProviderNotFoundException {

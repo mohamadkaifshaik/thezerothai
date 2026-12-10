@@ -1,5 +1,4 @@
 import 'package:dzeroth/app/session_wiring.dart' show UnexpectedErrorReporter;
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/join_note_sheet.dart';
 import 'package:dzeroth/features/engagement/presentation/widgets/repost_sheet.dart';
@@ -206,35 +205,6 @@ void main() {
           }
         });
       }
-    }
-  }
-  // Desktop with ui_shell off: the same bottom sheet as before.
-  for (final site in _sites) {
-    for (final flags in [
-      {kFeatureUiTablet},
-      <String>{},
-    ]) {
-      testWidgets('${site.name} at 1440 dp with only $flags is a bottom '
-          'sheet', (tester) async {
-        await pumpTabletModalHost(
-          tester,
-          width: 1440,
-          height: 1194,
-          flags: flags,
-          wrap: providers,
-          trigger: (context) => TextButton(
-            onPressed: () => site.open(context),
-            child: const Text('open'),
-          ),
-        );
-
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-
-        expect(find.text(site.marker), findsOneWidget);
-        expect(find.byType(BottomSheet), findsOneWidget);
-        expect(find.byType(Dialog), findsNothing);
-      });
     }
   }
 }

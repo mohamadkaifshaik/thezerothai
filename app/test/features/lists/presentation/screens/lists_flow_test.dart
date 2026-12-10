@@ -138,7 +138,7 @@ void main() {
       initialState: OnboardingState(
         status: OnboardingStatus.ready,
         profile: identity.Profile(userId: 'me', handle: 'me'),
-        enabledFeatures: const {'posts', 'lists', 'ui_shell', 'graph'},
+        enabledFeatures: const {'posts', 'lists', 'graph'},
       ),
     );
     timeline = MockTimelineRepository();

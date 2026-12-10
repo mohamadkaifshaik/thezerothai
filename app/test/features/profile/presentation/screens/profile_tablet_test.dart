@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/graph/presentation/graph_list_screen.dart';
@@ -21,7 +20,7 @@ import '../../../../support/rigs/theme_harness.dart';
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200];
 
 bool _tabletFlags(Set<String> flags) =>
-    flags.contains(kFeatureUiShell) && flags.contains(kFeatureUiTablet);
+    true;
 
 /// The labels of the page's tab bar, and the selected one.
 (List<String>, String) _tabs(WidgetTester tester) {
@@ -36,13 +35,13 @@ const _allTabs = ['Posts', 'Reposts', 'Media', 'Articles'];
 /// context-pane section with no inline copy) is not drawn at any width: the
 /// page's own Media tab is where the images are.
 void main() {
-  group('Profile: flag modes x widths', () {
+  group('Profile: widths', () {
     for (final MapEntry(key: mode, value: flags) in kProfileFlagModes.entries) {
       for (final w in _widths) {
         // Desktop with the new shell: the side column carries the Media grid
         // (the desktop Profile mock), lent by the page. Tablet has no pane.
         final sideMedia =
-            flags.contains(kFeatureUiShell) && w >= AppBreakpoints.desktop;
+            true && w >= AppBreakpoints.desktop;
         testWidgets(
           '$mode at $w: tabs in the page, no pane, '
           '${sideMedia ? 'Media strip in the side column' : 'no Media strip'}',

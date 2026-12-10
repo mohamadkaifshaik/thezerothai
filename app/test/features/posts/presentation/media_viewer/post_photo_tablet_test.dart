@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dzeroth/core/feature_flags/ui_shell_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -35,14 +34,9 @@ class _Posts extends Mock implements PostsRepository {}
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
-const _tabletFlags = {kFeaturePosts, kFeatureUiShell, kFeatureUiTablet};
+const _tabletFlags = {kFeaturePosts};
 
-const _modes = <String, Set<String>>{
-  'neither': {kFeaturePosts},
-  'ui_shell only': {kFeaturePosts, kFeatureUiShell},
-  'ui_tablet only': {kFeaturePosts, kFeatureUiTablet},
-  'ui_shell + ui_tablet': _tabletFlags,
-};
+const _modes = <String, Set<String>>{'tablet layout': _tabletFlags};
 
 /// The photo viewer on the tablet layout (tablet plan section 4.1, PostPhoto
 /// row; 5.4): the details pane from 840 dp, `min(380, 0.4 * W)` wide, and a
@@ -188,7 +182,7 @@ void main() {
     }
   });
 
-  group('by width and flag mode', () {
+  group('by width', () {
     for (final MapEntry(key: mode, value: flags) in _modes.entries) {
       for (final width in <double>[
         390,
@@ -205,8 +199,7 @@ void main() {
         1200,
         1440,
       ]) {
-        final tabletMode = mode.startsWith('ui_shell');
-        final tablet = tabletMode && width >= 600 && width < 1200;
+        final tablet = width >= 600 && width < 1200;
         final wide = tablet ? width >= 840 : width >= 1000;
         final paneWidth = tablet ? math.min(380.0, width * .4) : 380.0;
         // A phone (screen 37) keeps View post in its More options menu.

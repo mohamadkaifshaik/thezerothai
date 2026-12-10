@@ -49,7 +49,6 @@ Widget _inShell(Widget screen, {required bool floating}) => ResponsiveScaffold(
   selectedIndex: null,
   onDestinationSelected: (_) {},
   destinations: _shellDestinations,
-  floatingBar: floating,
   body: screen,
 );
 
@@ -75,7 +74,7 @@ Rect _pillRect(WidgetTester tester) => tester.getRect(
 double _barOpacity(WidgetTester tester) => tester
     .widget<AnimatedOpacity>(
       find.ancestor(
-        of: find.byType(AppBottomBar),
+        of: find.byType(AppFloatingBottomBar),
         matching: find.byType(AnimatedOpacity),
       ),
     )
@@ -310,7 +309,7 @@ void main() {
       );
     });
 
-    testWidgets('ui_shell on: Log out ends above the pill and takes the '
+    testWidgets('Log out ends above the pill and takes the '
         'tap', (tester) async {
       final height = await shortHeight(tester);
       _setView(tester, height);
@@ -327,28 +326,5 @@ void main() {
       verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
     });
 
-    testWidgets('ui_shell off: the docked bar; the list is unchanged', (
-      tester,
-    ) async {
-      final height = await shortHeight(tester);
-      _setView(tester, height);
-      await tester.pumpWidget(wrap(floatingBar: false));
-      await tester.pumpAndSettle();
-      final before = tester.getRect(signOut());
-      await _jumpToEnd(tester, signOut());
-
-      expect(find.byType(AppFloatingBottomBar), findsNothing);
-      final barTop = tester.getRect(find.byType(AppBottomBar)).top;
-      expect(barTop, height - 56);
-      // The list keeps its 24 dp bottom padding (the phone list adds its
-      // side padding): the docked bar takes the inset.
-      final list = tester.widget<ListView>(
-        find.ancestor(of: signOut(), matching: find.byType(ListView)),
-      );
-      expect((list.padding! as EdgeInsets).bottom, 24);
-      final after = tester.getRect(signOut());
-      expect(after.bottom, lessThanOrEqualTo(barTop));
-      expect(after.bottom, lessThanOrEqualTo(before.bottom));
-    });
   });
 }

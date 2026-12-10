@@ -58,7 +58,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final snack = tester.getRect(find.byType(SnackBar));
-      final bar = tester.getRect(find.byType(AppBottomBar));
+      final bar = tester.getRect(find.byType(AppFloatingBottomBar));
       // At the bottom edge, over the bar, not above it.
       expect(snack.bottom, 900);
       expect(snack.overlaps(bar), isTrue);
@@ -86,7 +86,7 @@ void main() {
     final snack = tester.getRect(find.byType(SnackBar));
     // The box carries the margin; its text stays above the safe area.
     expect(tester.getRect(find.text('Bookmarked')).bottom, lessThan(900 - 34));
-    expect(snack.overlaps(tester.getRect(find.byType(AppBottomBar))), isTrue);
+    expect(snack.overlaps(tester.getRect(find.byType(AppFloatingBottomBar))), isTrue);
   });
 
   testWidgets('a right swipe dismisses a snack bar; a down swipe does not', (
@@ -123,7 +123,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Copy link'), findsOneWidget);
-    expect(find.byType(AppBottomBar).hitTestable(), findsNothing);
+    expect(find.byType(AppFloatingBottomBar).hitTestable(), findsNothing);
   });
 
   testWidgets('a sheet with the default Material options is over the bar', (
@@ -141,6 +141,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('sheet body'), findsOneWidget);
-    expect(find.byType(AppBottomBar).hitTestable(), findsNothing);
+    expect(find.byType(AppFloatingBottomBar).hitTestable(), findsNothing);
   });
 }

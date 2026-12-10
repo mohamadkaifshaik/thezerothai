@@ -27,8 +27,8 @@ class _NoThemeStore implements ThemeModeStore {
   Future<void> write(String value) async {}
 }
 
-/// `/explore` on the real router: a destination of the new shell,
-/// reachable only with `search` and `ui_shell`, else Home.
+/// `/explore` on the real router: a destination of the shell, reachable
+/// only with `search`, else Home.
 void main() {
   const user = AppUser(
     uid: 'uid-1',
@@ -84,10 +84,8 @@ void main() {
   }
 
   final cases = <String, ({Set<String> flags, bool stays})>{
-    'search + ui_shell': (flags: {'search', 'ui_shell'}, stays: true),
-    'search only (legacy chrome)': (flags: {'search'}, stays: false),
-    'ui_shell only': (flags: {'ui_shell'}, stays: false),
-    'neither': (flags: <String>{}, stays: false),
+    'search on': (flags: {'search'}, stays: true),
+    'search off': (flags: <String>{}, stays: false),
   };
 
   for (final entry in cases.entries) {
@@ -108,7 +106,6 @@ void main() {
   ) async {
     final path = await openAt(tester, {
       'search',
-      'ui_shell',
       'trends',
       'media',
     }, path: '/explore/media');
