@@ -46,6 +46,7 @@ import '../theme/app_theme.dart';
 import '../widgets/states/app_account_chip.dart';
 import '../../features/settings/domain/settings_categories.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../widgets/shell/shell_shortcuts.dart';
 import '../widgets/shell/app_drawer.dart';
 import '../widgets/shell/explore_retap_signal.dart';
 import '../widgets/shell/home_retap_signal.dart';
@@ -605,194 +606,215 @@ class MainShell extends StatelessWidget {
         onTap: () => launchPrivacyPolicy(context),
       ),
     ];
-    return ContextPaneSlotsHost(
-      child: ResponsiveScaffold(
-        hideBottomBarOnScroll: !pinnedCommunitySelected,
-        showBottomBar: const {
-          AppRouter.homePath,
-          AppRouter.explorePath,
-          AppRouter.plansPath,
-          AppRouter.plansMinePath,
-          AppRouter.rankingsPath,
-          AppRouter.messagesPath,
-        }.contains(_shellTopLocation(context) ?? location),
-        moreHasOwnRows: moreHasOwnRows,
-        // A short tablet rail folds Lists, Communities, History and Profile
-        // into More: they head its menu and open as from the rail.
-        onMoreFolded: (anchor, folded) => AppMoreMenu.show(
-          anchor,
-          entries: shellEntries,
-          folded: [
-            for (final i in folded)
-              AppMoreMenuFoldedRow(
-                icon: tabs[i].destination.icon,
-                label: tabs[i].destination.label,
-                selected: tabs[i].tab == selected,
-                onSelected: () => select(i),
-              ),
-          ],
-        ),
-        // The thread lends the peer's boxes to the side column; keep it
-        // beside the Messages list where the window fits both.
-        sideBesideMaster: messagesMaster != null,
-        masterPane: masterDetail
-            // The desktop mock: the categories beside the open one (Your
-            // account when none is chosen) or its leaf page.
-            ? SettingsCategoriesPane(
-                selected: onSidePage
-                    ? null
-                    : settingsCategoryForUri(uri ?? Uri.parse(location)) ??
-                          (location == AppRouter.settingsPath
-                              ? SettingsCategory.account
-                              : null),
-                sidePages: shellEntries,
-                selectedSidePage: onSidePage ? location : null,
-              )
-            : settingsListDetail
-            ? SettingsCategoriesPane(
-                selected: settingsCategoryForUri(uri ?? Uri.parse(location)),
-              )
-            : plansListDetail
-            ? PlansListPane(selectedId: plansMatch.selectedId)
-            : messagesMaster != null
-            ? ConversationsListPane(
-                // The folder decides the list; a new folder is a new list.
-                key: ValueKey(messagesMaster),
-                folder: messagesMaster,
-                selectedId: split ? messagesThreadIdOf(location) : null,
-                selectedGroupId: split ? messagesGroupIdOf(location) : null,
-                split: split,
-              )
-            : null,
-        selectedIndex: selectedIndex == null || selectedIndex < 0
-            ? null
-            : selectedIndex,
-        onCompose: canCompose ? openCompose : null,
-        fab: _fabAt(context, canCompose: canCompose, openCompose: openCompose),
-        // A community's page draws its cover, and a profile its hero, under the
-        // status bar on a phone
-        // (while the account banner is up, the banner needs the inset).
-        extendBodyUnderStatusBar:
-            (isCommunityPageAt(location) ||
-                isProfilePageAt(_shellTopLocation(context) ?? location)) &&
-            !refreshFailed,
-        drawer: const AppDrawer(),
-        accountChipBuilder: (extended) => AppAccountChip(extended: extended),
-        sideColumn: ShellSideColumnView(
-          location: sidePaneLocation,
-          links: sideLinks,
-          header: searchPill,
-          fallback: AppSideColumn(
-            header: searchPill,
-            // "You might like": `graph` and
-            // `follow_suggestions` all on. The card draws nothing until the shared
-            // list has rows, so the column is unchanged otherwise.
-            sections: [
-              // The desktop "Happening nearby" hero, first in the column on
-              // Home, Drafts, Plans and My plans; draws nothing without an answer.
-              if (happeningNearbyOnLocation(sidePaneLocation))
-                const HappeningNearbyCard(),
-              // F16 (R8): on Notifications, the follow-requests card (its own
-              // `ListFollowRequests(3)`), above the trends. The page's inline
-              // row steps aside under the same rule (`followRequestsCardBeside`).
-              // A page pushed over Notifications (a profile) hides the card but
-              // keeps it mounted, so coming back asks nothing again.
-              if (location == AppRouter.notificationsPath &&
-                  followRequestsCardAllowed(context))
-                Visibility(
-                  visible:
-                      (_shellTopLocation(context) ?? location) ==
-                      AppRouter.notificationsPath,
-                  maintainState: true,
-                  child: const FollowRequestsSideCard(),
+    return ShellShortcuts(
+      onNewPost: canCompose ? openCompose : null,
+      onSearchElsewhere: exploreEntry
+          ? () => context.go(AppRouter.explorePath)
+          : null,
+      goShortcuts: [
+        for (final (i, d) in tabs.indexed)
+          if (_goKeys[d.tab] case final key?)
+            ShellGoShortcut(
+              key: key,
+              label: d.destination.label,
+              onGo: () => select(i),
+            ),
+      ],
+      child: ContextPaneSlotsHost(
+        child: ResponsiveScaffold(
+          hideBottomBarOnScroll: !pinnedCommunitySelected,
+          showBottomBar: const {
+            AppRouter.homePath,
+            AppRouter.explorePath,
+            AppRouter.plansPath,
+            AppRouter.plansMinePath,
+            AppRouter.rankingsPath,
+            AppRouter.messagesPath,
+          }.contains(_shellTopLocation(context) ?? location),
+          moreHasOwnRows: moreHasOwnRows,
+          // A short tablet rail folds Lists, Communities, History and Profile
+          // into More: they head its menu and open as from the rail.
+          onMoreFolded: (anchor, folded) => AppMoreMenu.show(
+            anchor,
+            entries: shellEntries,
+            folded: [
+              for (final i in folded)
+                AppMoreMenuFoldedRow(
+                  icon: tabs[i].destination.icon,
+                  label: tabs[i].destination.label,
+                  selected: tabs[i].tab == selected,
+                  onSelected: () => select(i),
                 ),
-              // "Talked about today": the top 5 trends; draws nothing unless
-              // `search` + `trends` are on and the shared list has rows.
-              // Not beside Explore and its See all pages: they list the
-              // trends themselves.
-              if (exploreEntry &&
-                  !sidePaneLocation.startsWith(AppRouter.explorePath))
-                const WhatsHappeningCard(),
-              // The profile's latest images (the desktop Profile mock's Media
-              // grid): the page lends the strip over its own Media tab feed,
-              // through a slot. Only on a profile, with `posts` and
-              // `profile_tabs` on.
-              if (isFeatureEnabled(context, kFeaturePosts) &&
-                  isFeatureEnabled(context, kFeatureProfileTabs) &&
-                  _isProfileHomeLocation(sidePaneLocation))
-                ContextPaneSlot(
-                  location: sidePaneLocation,
-                  placeholder: const ProfileMediaStripPlaceholder(),
-                ),
-              if (sidePaneLocation == AppRouter.rankingsPath)
-                const ContextPaneSlot(location: AppRouter.rankingsPath),
-              if (isFollowSuggestionsEnabled(context))
-                const WhoToFollowCard(
-                  title: 'You might like',
-                  homeReferenceStyle: true,
-                  allowExpand: true,
-                  margin: EdgeInsets.only(bottom: AppSpacing.md),
-                ),
-              // The desktop mocks' "Plans near you" (Explore, Post detail, My
-              // plans): the public plans of the hoisted `/plans` list,
-              // with `beacons` on.
-              if (isFeatureEnabled(context, kFeatureBeacons) &&
-                  _showsUpcomingPlans(sidePaneLocation))
-                if (context.read<PlansSession?>() case final session?)
-                  UpcomingPlansCard(session: session),
-              // The desktop Lists mock's "Discover new Lists", with `lists`
-              // and `list_follows` on (the shell checks both).
-              if (isFeatureEnabled(context, kFeatureLists) &&
-                  isFeatureEnabled(context, kFeatureListFollows) &&
-                  sidePaneLocation == AppRouter.listsPath)
-                const DiscoverListsCard(),
             ],
-            links: sideLinks,
           ),
-        ),
-        destinations: destinations,
-        onDestinationSelected: select,
-        // A failed GetMe behind a cached profile: a non-blocking Retry over
-        // every destination, never a hard stop (offline warm start).
-        // The tablet pane keeps the top inset (no outer SafeArea): while the
-        // banner shows it sits below the inset and the page under it does not
-        // pad by the inset again. Elsewhere the inset is already taken (0).
-        body: Builder(
-          builder: (pane) {
-            final inset = refreshFailed ? MediaQuery.paddingOf(pane).top : 0.0;
-            return Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: inset),
-                  child: const AccountRefreshBanner(),
-                ),
-                Expanded(
-                  child: MediaQuery.removePadding(
-                    context: pane,
-                    removeTop: inset > 0,
-                    // Present at every width and in every mode, so the tree
-                    // around the shell navigator keeps its shape at 840.
-                    child: PlansMasterScope(
-                      shown: plansListDetail,
-                      selectedId: plansListDetail
-                          ? plansMatch.selectedId
-                          : null,
-                      child: ConversationsMasterScope(
-                        shown: messagesMaster != null && !split,
-                        child:
-                            masterDetail && location == AppRouter.settingsPath
-                            ? SettingsDesktopDetail(
-                                categoryId: (uri ?? Uri.parse(location))
-                                    .queryParameters[kSettingsCategoryParam],
-                              )
-                            : child,
+          // The thread lends the peer's boxes to the side column; keep it
+          // beside the Messages list where the window fits both.
+          sideBesideMaster: messagesMaster != null,
+          masterPane: masterDetail
+              // The desktop mock: the categories beside the open one (Your
+              // account when none is chosen) or its leaf page.
+              ? SettingsCategoriesPane(
+                  selected: onSidePage
+                      ? null
+                      : settingsCategoryForUri(uri ?? Uri.parse(location)) ??
+                            (location == AppRouter.settingsPath
+                                ? SettingsCategory.account
+                                : null),
+                  sidePages: shellEntries,
+                  selectedSidePage: onSidePage ? location : null,
+                )
+              : settingsListDetail
+              ? SettingsCategoriesPane(
+                  selected: settingsCategoryForUri(uri ?? Uri.parse(location)),
+                )
+              : plansListDetail
+              ? PlansListPane(selectedId: plansMatch.selectedId)
+              : messagesMaster != null
+              ? ConversationsListPane(
+                  // The folder decides the list; a new folder is a new list.
+                  key: ValueKey(messagesMaster),
+                  folder: messagesMaster,
+                  selectedId: split ? messagesThreadIdOf(location) : null,
+                  selectedGroupId: split ? messagesGroupIdOf(location) : null,
+                  split: split,
+                )
+              : null,
+          selectedIndex: selectedIndex == null || selectedIndex < 0
+              ? null
+              : selectedIndex,
+          onCompose: canCompose ? openCompose : null,
+          fab: _fabAt(
+            context,
+            canCompose: canCompose,
+            openCompose: openCompose,
+          ),
+          // A community's page draws its cover, and a profile its hero, under the
+          // status bar on a phone
+          // (while the account banner is up, the banner needs the inset).
+          extendBodyUnderStatusBar:
+              (isCommunityPageAt(location) ||
+                  isProfilePageAt(_shellTopLocation(context) ?? location)) &&
+              !refreshFailed,
+          drawer: const AppDrawer(),
+          accountChipBuilder: (extended) => AppAccountChip(extended: extended),
+          sideColumn: ShellSideColumnView(
+            location: sidePaneLocation,
+            links: sideLinks,
+            header: searchPill,
+            fallback: AppSideColumn(
+              header: searchPill,
+              // "You might like": `graph` and
+              // `follow_suggestions` all on. The card draws nothing until the shared
+              // list has rows, so the column is unchanged otherwise.
+              sections: [
+                // The desktop "Happening nearby" hero, first in the column on
+                // Home, Drafts, Plans and My plans; draws nothing without an answer.
+                if (happeningNearbyOnLocation(sidePaneLocation))
+                  const HappeningNearbyCard(),
+                // F16 (R8): on Notifications, the follow-requests card (its own
+                // `ListFollowRequests(3)`), above the trends. The page's inline
+                // row steps aside under the same rule (`followRequestsCardBeside`).
+                // A page pushed over Notifications (a profile) hides the card but
+                // keeps it mounted, so coming back asks nothing again.
+                if (location == AppRouter.notificationsPath &&
+                    followRequestsCardAllowed(context))
+                  Visibility(
+                    visible:
+                        (_shellTopLocation(context) ?? location) ==
+                        AppRouter.notificationsPath,
+                    maintainState: true,
+                    child: const FollowRequestsSideCard(),
+                  ),
+                // "Talked about today": the top 5 trends; draws nothing unless
+                // `search` + `trends` are on and the shared list has rows.
+                // Not beside Explore and its See all pages: they list the
+                // trends themselves.
+                if (exploreEntry &&
+                    !sidePaneLocation.startsWith(AppRouter.explorePath))
+                  const WhatsHappeningCard(),
+                // The profile's latest images (the desktop Profile mock's Media
+                // grid): the page lends the strip over its own Media tab feed,
+                // through a slot. Only on a profile, with `posts` and
+                // `profile_tabs` on.
+                if (isFeatureEnabled(context, kFeaturePosts) &&
+                    isFeatureEnabled(context, kFeatureProfileTabs) &&
+                    _isProfileHomeLocation(sidePaneLocation))
+                  ContextPaneSlot(
+                    location: sidePaneLocation,
+                    placeholder: const ProfileMediaStripPlaceholder(),
+                  ),
+                if (sidePaneLocation == AppRouter.rankingsPath)
+                  const ContextPaneSlot(location: AppRouter.rankingsPath),
+                if (isFollowSuggestionsEnabled(context))
+                  const WhoToFollowCard(
+                    title: 'You might like',
+                    homeReferenceStyle: true,
+                    allowExpand: true,
+                    margin: EdgeInsets.only(bottom: AppSpacing.md),
+                  ),
+                // The desktop mocks' "Plans near you" (Explore, Post detail, My
+                // plans): the public plans of the hoisted `/plans` list,
+                // with `beacons` on.
+                if (isFeatureEnabled(context, kFeatureBeacons) &&
+                    _showsUpcomingPlans(sidePaneLocation))
+                  if (context.read<PlansSession?>() case final session?)
+                    UpcomingPlansCard(session: session),
+                // The desktop Lists mock's "Discover new Lists", with `lists`
+                // and `list_follows` on (the shell checks both).
+                if (isFeatureEnabled(context, kFeatureLists) &&
+                    isFeatureEnabled(context, kFeatureListFollows) &&
+                    sidePaneLocation == AppRouter.listsPath)
+                  const DiscoverListsCard(),
+              ],
+              links: sideLinks,
+            ),
+          ),
+          destinations: destinations,
+          onDestinationSelected: select,
+          // A failed GetMe behind a cached profile: a non-blocking Retry over
+          // every destination, never a hard stop (offline warm start).
+          // The tablet pane keeps the top inset (no outer SafeArea): while the
+          // banner shows it sits below the inset and the page under it does not
+          // pad by the inset again. Elsewhere the inset is already taken (0).
+          body: Builder(
+            builder: (pane) {
+              final inset = refreshFailed
+                  ? MediaQuery.paddingOf(pane).top
+                  : 0.0;
+              return Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: inset),
+                    child: const AccountRefreshBanner(),
+                  ),
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: pane,
+                      removeTop: inset > 0,
+                      // Present at every width and in every mode, so the tree
+                      // around the shell navigator keeps its shape at 840.
+                      child: PlansMasterScope(
+                        shown: plansListDetail,
+                        selectedId: plansListDetail
+                            ? plansMatch.selectedId
+                            : null,
+                        child: ConversationsMasterScope(
+                          shown: messagesMaster != null && !split,
+                          child:
+                              masterDetail && location == AppRouter.settingsPath
+                              ? SettingsDesktopDetail(
+                                  categoryId: (uri ?? Uri.parse(location))
+                                      .queryParameters[kSettingsCategoryParam],
+                                )
+                              : child,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -867,6 +889,20 @@ bool _isProfileHomeLocation(String location) {
     _ => false,
   };
 }
+
+/// The second key of each page's `g` shortcut ([ShellShortcuts]).
+const _goKeys = <_Tab, String>{
+  _Tab.home: 'h',
+  _Tab.explore: 'e',
+  _Tab.plans: 'p',
+  _Tab.rankings: 'r',
+  _Tab.messages: 'm',
+  _Tab.notifications: 'n',
+  _Tab.lists: 'l',
+  _Tab.communities: 'c',
+  _Tab.bookmarks: 's',
+  _Tab.profile: 'u',
+};
 
 enum _Tab {
   home,

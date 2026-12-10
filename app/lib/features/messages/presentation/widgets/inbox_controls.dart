@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/shell/shell_shortcuts.dart';
 import 'message_search_panel.dart' show kMessageSearchHint;
 
 enum InboxFilter {
@@ -60,41 +61,44 @@ class InboxControls extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: controller,
-            onChanged: onQueryChanged,
-            textInputAction: TextInputAction.search,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 15,
-              color: ink,
-            ),
-            decoration: InputDecoration(
-              hintText: 'Search people and groups',
-              hintStyle: TextStyle(color: muted),
-              isDense: true,
-              filled: true,
-              fillColor: surface,
-              constraints: const BoxConstraints(minHeight: 46),
-              contentPadding: const EdgeInsets.symmetric(vertical: 12.5),
-              prefixIconConstraints: const BoxConstraints.tightFor(width: 40),
-              prefixIcon: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: DzIcon(DzIcons.search, size: 18, color: muted),
-                ),
+          // The shell's `/` shortcut focuses the field on screen.
+          ShellSearchTarget(
+            child: TextField(
+              controller: controller,
+              onChanged: onQueryChanged,
+              textInputAction: TextInputAction.search,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontSize: 15,
+                color: ink,
               ),
-              suffixIcon: searchMessages == null
-                  ? null
-                  : IconButton(
-                      tooltip: kMessageSearchHint,
-                      onPressed: searchMessages,
-                      icon: const Icon(Icons.manage_search),
-                    ),
-              border: border,
-              enabledBorder: border,
-              focusedBorder: border.copyWith(
-                borderSide: BorderSide(color: colors.primary),
+              decoration: InputDecoration(
+                hintText: 'Search people and groups',
+                hintStyle: TextStyle(color: muted),
+                isDense: true,
+                filled: true,
+                fillColor: surface,
+                constraints: const BoxConstraints(minHeight: 46),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12.5),
+                prefixIconConstraints: const BoxConstraints.tightFor(width: 40),
+                prefixIcon: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: DzIcon(DzIcons.search, size: 18, color: muted),
+                  ),
+                ),
+                suffixIcon: searchMessages == null
+                    ? null
+                    : IconButton(
+                        tooltip: kMessageSearchHint,
+                        onPressed: searchMessages,
+                        icon: const Icon(Icons.manage_search),
+                      ),
+                border: border,
+                enabledBorder: border,
+                focusedBorder: border.copyWith(
+                  borderSide: BorderSide(color: colors.primary),
+                ),
               ),
             ),
           ),
