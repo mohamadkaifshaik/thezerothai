@@ -137,9 +137,9 @@ func TestMessageControls_NeedTheFlagForTheCaller(t *testing.T) {
 		r.reg = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.Allowlist, Allowlist: map[string]struct{}{bob: {}}})
 	})
 	_, err := r.svc.EditMessage(verifiedCtx(), alice, editReq("x"))
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 	_, err = r.svc.SetMessageTimer(verifiedCtx(), alice, &messagingv1.SetMessageTimerRequest{IdempotencyKey: "timer-key-000001", ConversationId: aliceBobConv, TtlSeconds: 86400})
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED)
 }
 
 func timerReq(ttl int64) *messagingv1.SetMessageTimerRequest {
@@ -177,11 +177,11 @@ func TestSetMessageTimer_Refusals(t *testing.T) {
 		t.Errorf("field = %q", ae.Metadata["field"])
 	}
 	_, err = r.svc.SetMessageTimer(verifiedCtx(), ctlStranger, timerReq(86400))
-	wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	_ = wantReason(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 
 	enc := ctlRig(t, time.Minute, func(c *ConvDoc, _ *MsgDoc) { c.Encryption, c.MlsGen, c.MlsEpoch = encMLS, 1, 1 })
 	_, err = enc.svc.SetMessageTimer(verifiedCtx(), alice, timerReq(86400))
-	wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
+	_ = wantReason(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_ENCRYPTION_REQUIRED)
 }
 
 func TestDisappearingMessages_StampedOnSendAndHiddenWhenDue(t *testing.T) {
