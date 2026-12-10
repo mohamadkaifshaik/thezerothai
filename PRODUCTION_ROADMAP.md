@@ -216,6 +216,10 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     `ViewWindow` boundary wrote two markers ("counter markers = 2"). Reproduced by moving the clock one window
     mid-test. The like/repost/share and poll tests now pin the posts repo clock (`SetClockForTest`) and roll up from
     that instant; 3 runs in the emulator pass.
+  - [x] Client security pass and web bundle size report: `docs/audits/web-client-hardening-2026-12-10.md`. Storage,
+    logs and crash reports already met the bar. Hosting now also sends `Strict-Transport-Security` and a
+    `Permissions-Policy` that turns off unused browser features. First load is about 7.2 MB gzipped (`main.dart.js`
+    3.3 MB, CanvasKit 2.1 MB, fonts 1.3 MB); deferred loading is the main follow-up.
 - [x] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
   - [x] About 125 citations in 85 files (lib and tests), including "plan section N" and test group names. Where a
     citation carried content (for example "limit 2", or the Settings "up" rule) the content stays and only the
@@ -250,3 +254,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
 | 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | #1234 |
 | 2026-12-10 | P2-7: "tablet plan section N" citations removed from comments and test names | #1235 |
+| 2026-12-10 | P2-6 (part): B7 hot-counter tests pin their clock, so they no longer fail across a 5-minute window | #1236 |
+| 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | this PR |
