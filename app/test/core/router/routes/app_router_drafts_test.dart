@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/router/app_router.dart';
+import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
+import 'package:dzeroth/core/router/main_shell.dart';
+import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
@@ -158,6 +161,81 @@ void main() {
     expect(path(r), '/drafts');
     expect(find.byType(DraftsScreen), findsOneWidget);
     expect(find.text('saved earlier'), findsOneWidget);
+  });
+
+  group('the rail stays around Drafts on wide screens (roadmap P1-5)', () {
+    Finder shellAroundDrafts() => find.ancestor(
+      of: find.byType(DraftsScreen),
+      matching: find.byType(MainShell),
+    );
+    // A shell page that needs no repository of its own here.
+    const over = AppRouter.creatorStudioPath;
+    const flags = {...on, kFeatureShells};
+
+    for (final size in const [
+      Size(834, 1112),
+      Size(1024, 768),
+      Size(1440, 900),
+    ]) {
+      testWidgets('${size.width.toInt()}: opened over a shell page, Drafts '
+          'is inside the shell; Back returns', (tester) async {
+        final r = await start(tester, flags, over, size: size);
+        unawaited(r.router.push(AppRouter.draftsPath));
+        await tester.pumpAndSettle();
+        expect(find.byType(DraftsScreen), findsOneWidget);
+        expect(shellAroundDrafts(), findsOneWidget);
+        // The tablet rail or the desktop one.
+        expect(
+          find.byWidgetPredicate((w) => w is AppNavRail || w is NavigationRail),
+          findsOneWidget,
+        );
+        // No destination is selected: Drafts is none of them.
+        final rail = find.byType(AppNavRail);
+        if (rail.evaluate().isNotEmpty) {
+          expect(tester.widget<AppNavRail>(rail).selectedIndex, isNull);
+        }
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(path(r), over);
+      });
+    }
+
+    testWidgets('a cold link at 1024 has the shell too', (tester) async {
+      await start(
+        tester,
+        on,
+        AppRouter.draftsPath,
+        size: const Size(1024, 768),
+      );
+      expect(shellAroundDrafts(), findsOneWidget);
+    });
+
+    testWidgets('390: a full-screen page, as before', (tester) async {
+      final r = await start(tester, flags, over);
+      unawaited(r.router.push(AppRouter.draftsPath));
+      await tester.pumpAndSettle();
+      expect(find.byType(DraftsScreen), findsOneWidget);
+      expect(shellAroundDrafts(), findsNothing);
+    });
+
+    testWidgets("the composer's picker stays full screen over it", (
+      tester,
+    ) async {
+      final r = await start(
+        tester,
+        flags,
+        over,
+        size: const Size(1024, 768),
+      );
+      unawaited(r.router.push(AppRouter.composePath));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DraftsScreen), findsOneWidget);
+      expect(shellAroundDrafts(), findsNothing);
+    });
   });
 
   testWidgets('/scheduled is an alias for the Scheduled tab', (tester) async {

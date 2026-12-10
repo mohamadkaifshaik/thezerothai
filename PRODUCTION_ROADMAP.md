@@ -127,6 +127,12 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   card (`MessagesSideCard`) is deleted.
 - [ ] **P1-5** Rail on Drafts/Scheduled and the article editor. Deep-linked `/compose` opens the dialog over Home on
   wide screens (W2).
+  - [x] Drafts, Scheduled and the article reader keep the shell from 600 dp (`ShellFramedPage`: a root route that
+    draws `MainShell` around itself when opened over a shell page or from a link; the composer's draft picker and
+    pages opened over the composer stay full screen, so a rail tap never strands a draft). The article editor
+    keeps the rail on the tablet layout; from 1200 dp it keeps the whole window for its library pane. Focus mode
+    stays full screen. No rail destination is selected on these pages.
+  - [ ] Deep-linked `/compose` as a dialog over Home.
 - [ ] **P1-6** Parity: one inbox control set, Plans scope toggle, post detail counts at every width. Fold `*_phone.dart`
   widgets into shared responsive widgets where they differ only in layout (W3).
 - [x] **P1-7** Placeholders (B4), per Q2. `kVisibleShells` now ships `{creatorStudio, premium}`: Calls and Advertise
@@ -168,3 +174,4 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-7: Calls and Advertise hidden, Creator Studio placeholders removed, hashtags open search or stay plain | #1224 |
 | 2026-12-10 | P1-3: group chats in the shell and the Messages split, one shared message input bar | #1224 |
 | 2026-12-10 | P1-4: desktop Messages is list + conversation; peer column beside them from 1,580 dp | #1224 |
+| 2026-12-10 | P1-5 (part): Drafts, Scheduled and articles keep the rail on wide screens | #1225 |
