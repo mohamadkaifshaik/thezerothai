@@ -623,6 +623,9 @@ func (s *service) permit(ctx context.Context, op, uid, target string) error {
 	if s.perm == nil {
 		return cannotMessage(ctx)
 	}
+	if gid := groupOf(ctx); gid != "" {
+		return s.permitGroup(ctx, op, uid, target, gid)
+	}
 	err := s.perm.CanMessage(ctx, uid, target)
 	if err == nil {
 		return nil
@@ -827,8 +830,8 @@ func (s *service) Claim(ctx context.Context, uid, targetUID, excludeDeviceID str
 		if err := s.permit(ctx, "claim", uid, targetUID); err != nil {
 			return nil, "", err
 		}
-		if s.convID != nil {
-			convID = s.convID(uid, targetUID)
+		if s.convID != nil && groupOf(ctx) == "" {
+			convID = s.convID(uid, targetUID) // a group claim adds a device to the group: no conversation
 		}
 		if !s.targetOn(targetUID) {
 			logger.SetRequestField(ctx, fieldOutcome, outcomeDone)

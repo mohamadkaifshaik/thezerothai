@@ -4,8 +4,9 @@ syntax = "proto3";
 // (encryption NONE) or end-to-end encrypted with MLS (encryption MLS; see "End-to-end encryption" below).
 // Owner module: backend/internal/messaging. Collections owned: conversations/{convId}, its messages/{msgId} and
 // commits/{generation_epoch} subcollections, and the per-user entries users/{uid}/dmInbox/{convId},
-// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}. Only messaging.Service reads or writes
-// them; firestore.rules stay deny-all to clients.
+// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}, and the plaintext group chats groups/{groupId}
+// with its groupMessages/{msgId} subcollection ("Group chats" below). Only messaging.Service reads or writes them;
+// firestore.rules stay deny-all to clients.
 //
 // Who can message whom (founder decision F2): mutual follows land in the recipient's Inbox; everyone else
 // lands in the recipient's Message requests (folder REQUESTS) until the recipient accepts or replies. Muted senders
@@ -702,6 +703,104 @@ service MessagingService {
   // new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
   // Cost: 1 read, at most 1 write. Rate limit as EditMessage.
   rpc SetMessageTimer(SetMessageTimerRequest) returns (SetMessageTimerResponse);
+
+  // ---- Group chats (plaintext, FEATURE_GROUPS) ----
+  // A group is a plaintext conversation of 2 to GROUP_MAX_MEMBERS (32) people, stored apart from the 1:1 conversations:
+  // groups/{groupId} and its messages/{msgId} subcollection. The server holds the text (no end-to-end encryption yet).
+  // Flags: "messaging" AND "groups" (FEATURE_GROUPS, default off). CreateGroup, AddGroupMembers, SendGroupMessage and
+  // RenameGroup need both on for the caller; every other group RPC needs both only not globally off, so a member
+  // dropped from an allowlist can still read, leave and clean up. Off => FAILED_PRECONDITION + FEATURE_DISABLED with
+  // metadata["feature"] = the off flag, before any lookup.
+  // Ids: group_id and message ids are 32 lower-case hex (VALIDATION "group_id" / "message_id" otherwise, before any read).
+  // An unknown group and a group the caller is not a member of answer one byte-identical NOT_FOUND.
+  // Who can be added: a person the adder could message today (MessagingService rules: not blocked either way, active,
+  // their "who can message me" setting allows the adder) and who has group chats on. Anyone else => FAILED_PRECONDITION
+  // + CANNOT_MESSAGE (which person is not said). A group never exceeds 32 members: LIMIT_REACHED,
+  // metadata["limit"] = "group_members".
+  // Admins: the creator starts as the only admin. Admins add and remove members and make others admins; any member
+  // renames the group, sends, and leaves. When the last admin leaves, the longest-standing member becomes admin. When
+  // the last member leaves, the group is deleted with its messages.
+  // New members see only the messages sent after they joined. System lines (GroupMessage.event) record creation,
+  // renames, joins, removals, leaves and admin changes in the thread.
+  // Verified email: every group write, as for SendMessage.
+  //
+  // End-to-end encryption (GroupEncryption MLS): a group whose creator sends mls_init is encrypted for good, like an
+  // encrypted DM. It is one MLS group whose members are the encryption devices of every member; the server stores
+  // ciphertext, commits and welcomes and orders commits by (mls_generation, mls_epoch) exactly as CommitConversation
+  // does, and never reads content. In an encrypted group:
+  // - SendGroupMessage carries ciphertext built at the group's current pair (else STALE_EPOCH with the pair); text is
+  //   refused with ENCRYPTION_REQUIRED. EditGroupMessage is refused with ENCRYPTION_REQUIRED (edits travel inside the
+  //   encryption as control messages); UnsendGroupMessage deletes the ciphertext.
+  // - AddGroupMembers must carry the commit that adds the new members' devices, built on the current pair, and its
+  //   welcome; it moves the group to epoch + 1. An admin's RemoveGroupMember must carry the commit that removes the
+  //   member's devices (no welcome). A member who leaves (or deletes the account) cannot remove their own devices: their
+  //   registered device ids become pending_removal_device_ids, and every encrypted send is refused (STALE_EPOCH,
+  //   metadata["membership"] = "pending") until a member's CommitGroup declares them removed.
+  // - Any member's device may commit (CommitGroup): to add a new device of a member, to remove stale devices, or to
+  //   update keys. Welcome device ids must be active devices of current members.
+  // - Clients must check that the MLS group's members are exactly the devices of Group.members (the server is not
+  //   trusted for membership) and warn otherwise.
+  // - Size limits: commit 1-98304 bytes, welcome up to 131072 bytes for 1-50 devices (split a larger add into several
+  //   commits).
+  // Members of the same encrypted group may look up and claim each other's device keys (keys.v1 GetKeyDevices and
+  // ClaimKeyPackages with group_id) even when they could not message each other.
+
+  // Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+  // name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+  // idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  // One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  rpc RenameGroup(RenameGroupRequest) returns (RenameGroupResponse);
+  // Adds 1-31 people (admins only, else PERMISSION_DENIED).
+  // Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+  rpc AddGroupMembers(AddGroupMembersRequest) returns (AddGroupMembersResponse);
+  // Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+  // the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse);
+  // Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+  // metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+  rpc SetGroupAdmin(SetGroupAdminRequest) returns (SetGroupAdminResponse);
+  // Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+  // "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+  // grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+  // ("messages_daily").
+  rpc SendGroupMessage(SendGroupMessageRequest) returns (SendGroupMessageResponse);
+  // A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+  // first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+  // after the caller joined. Rate limit: the messaging read bucket.
+  rpc ListGroupMessages(ListGroupMessagesRequest) returns (ListGroupMessagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+  rpc MarkGroupRead(MarkGroupReadRequest) returns (MarkGroupReadResponse);
+  // Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+  // metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+  rpc EditGroupMessage(EditGroupMessageRequest) returns (EditGroupMessageResponse);
+  // Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+  // Rate limit: "messages_mutation_daily".
+  rpc UnsendGroupMessage(UnsendGroupMessageRequest) returns (UnsendGroupMessageResponse);
+  // Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+  // for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+  // "messages_commits_daily".
+  rpc CommitGroup(CommitGroupRequest) returns (CommitGroupResponse);
+  // The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+  rpc ListGroupCommits(ListGroupCommitsRequest) returns (ListGroupCommitsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+  rpc ListGroupWelcomes(ListGroupWelcomesRequest) returns (ListGroupWelcomesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+  rpc AckGroupWelcomes(AckGroupWelcomesRequest) returns (AckGroupWelcomesResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1375,3 +1474,335 @@ message AckWelcomesRequest {
 }
 
 message AckWelcomesResponse {}
+
+// ---- Group chats ----
+
+// What a group system line records. TEXT is an ordinary message.
+enum GroupEventKind {
+  GROUP_EVENT_KIND_UNSPECIFIED = 0;
+  GROUP_EVENT_KIND_TEXT = 1;
+  GROUP_EVENT_KIND_CREATED = 2;
+  GROUP_EVENT_KIND_RENAMED = 3;
+  GROUP_EVENT_KIND_MEMBERS_ADDED = 4;
+  GROUP_EVENT_KIND_MEMBER_REMOVED = 5;
+  GROUP_EVENT_KIND_MEMBER_LEFT = 6;
+  GROUP_EVENT_KIND_ADMIN_GRANTED = 7;
+  GROUP_EVENT_KIND_ADMIN_REVOKED = 8;
+}
+
+enum GroupEncryption {
+  GROUP_ENCRYPTION_UNSPECIFIED = 0;
+  // Plaintext: the server holds the text.
+  GROUP_ENCRYPTION_NONE = 1;
+  // End-to-end encrypted with MLS.
+  GROUP_ENCRYPTION_MLS = 2;
+}
+
+// A commit with the welcome for the devices it adds.
+message GroupMlsChange {
+  // 1-98304 bytes.
+  bytes commit = 1;
+  // Up to 131072 bytes; empty when the commit adds no device.
+  bytes welcome = 2;
+  // 1-50 distinct device ids exactly when welcome is set: active devices of members (after the change).
+  repeated string welcome_device_ids = 3;
+  // The caller's encryption device that built the commit (a registered device of the caller, else VALIDATION
+  // "sender_device_id"). The server records which devices each member has in the group, so the devices of someone who
+  // leaves are known.
+  string sender_device_id = 4;
+}
+
+message GroupMember {
+  // Live profile (60 s). A member who deleted the account reads "Deleted account" with no user id.
+  dzeroth.common.v1.AuthorSnapshot user = 1;
+  bool admin = 2;
+  google.protobuf.Timestamp joined_at = 3;
+  // MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
+  // or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
+  // member and is not pending removal means the group cannot be trusted.
+  repeated string device_ids = 4;
+}
+
+message Group {
+  // 32 lower-case hex, opaque.
+  string id = 1;
+  string name = 2;
+  // Every member, admins first then by join time. Filled by GetGroup and every group write; ListGroups rows carry
+  // member_count only.
+  repeated GroupMember members = 3;
+  int32 member_count = 4;
+  bool caller_is_admin = 5;
+  // The newest message's preview: snippet ("" for a system line or an unsent message), sender and time.
+  string last_snippet = 6;
+  string last_sender_id = 7 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  google.protobuf.Timestamp last_message_at = 8;
+  int64 unread_count = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // Last change of the group itself or its last message; ListGroups sort key.
+  google.protobuf.Timestamp updated_at = 11;
+  GroupEventKind last_event = 12;
+  GroupEncryption encryption = 13;
+  // MLS only: the current pair.
+  uint64 mls_generation = 14;
+  uint64 mls_epoch = 15;
+  // MLS only: devices of people who left that a commit must remove before anyone can send.
+  repeated string pending_removal_device_ids = 16;
+}
+
+message GroupMessage {
+  // 32 lower-case hex.
+  string id = 1;
+  string group_id = 2;
+  // The sender ("" for a sender who deleted the account).
+  string sender_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  bool from_self = 4;
+  // NFC, the post grammar. Empty for a system line and an unsent message.
+  string text = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Set once the sender edited it.
+  google.protobuf.Timestamp edited_at = 7;
+  // True once the sender unsent it.
+  bool unsent = 8;
+  GroupEventKind event = 9;
+  // The people a system line is about (added, removed, made admin); empty for TEXT, CREATED and RENAMED.
+  repeated string target_user_ids = 10 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // RENAMED: the new name.
+  string event_text = 11;
+  // Last change (send, edit, unsend): the since order.
+  google.protobuf.Timestamp updated_at = 12;
+  // Encrypted groups: the MLS application message (empty once unsent or expired), the pair it was built in and the
+  // sender's report commitment.
+  bytes ciphertext = 13;
+  uint64 mls_generation = 14;
+  uint64 mls_epoch = 15;
+  bytes report_commitment = 16;
+  bool encrypted = 17;
+  // An encrypted control payload (edit, delete, receipt): no preview, no unread, no push.
+  bool control_message = 18;
+  // True once the server deleted the ciphertext of an encrypted message 30 days after it was sent (the retention sweep):
+  // a device that had not decrypted it by then never will.
+  bool ciphertext_removed = 19;
+}
+
+message CreateGroupRequest {
+  string idempotency_key = 1;
+  string name = 2;
+  repeated string member_ids = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // Starts the group encrypted at (1, 1): the commit that adds the members' devices to the MLS group the caller's
+  // device created (epoch 0), and its welcome. Needs FEATURE_E2EE_DM on for the caller and every member
+  // (CANNOT_MESSAGE otherwise). The MLS group id the client uses is the group id (GroupID: the first 32 hex characters
+  // of SHA-256(caller uid || "|CreateGroup|" || idempotency_key)).
+  GroupMlsChange mls_init = 4;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+}
+
+message GetGroupRequest {
+  string group_id = 1;
+}
+
+message GetGroupResponse {
+  Group group = 1;
+}
+
+message ListGroupsRequest {
+  // 0 => 20; max 50 (clamped).
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListGroupsResponse {
+  repeated Group groups = 1;
+  // "" => no more.
+  string next_page_token = 2;
+}
+
+message RenameGroupRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  string name = 3;
+}
+
+message RenameGroupResponse {
+  Group group = 1;
+}
+
+message AddGroupMembersRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  repeated string member_ids = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // Encrypted groups only (required there, refused otherwise): the commit adding the new members' devices, built on
+  // (mls_generation, mls_epoch), and its welcome.
+  GroupMlsChange mls = 4;
+  uint64 mls_generation = 5;
+  uint64 mls_epoch = 6;
+}
+
+message AddGroupMembersResponse {
+  Group group = 1;
+}
+
+message RemoveGroupMemberRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  // The member to remove; the caller's own id leaves the group.
+  string user_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  // Encrypted groups, an admin removing someone else (required there): the commit removing that member's devices, built
+  // on (mls_generation, mls_epoch). Never with a leave.
+  GroupMlsChange mls = 4;
+  uint64 mls_generation = 5;
+  uint64 mls_epoch = 6;
+}
+
+message RemoveGroupMemberResponse {
+  // The group after the call; unset when the caller left.
+  Group group = 1;
+}
+
+message SetGroupAdminRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  string user_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  bool admin = 4;
+}
+
+message SetGroupAdminResponse {
+  Group group = 1;
+}
+
+message SendGroupMessageRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  // Plaintext groups: the post grammar (NFC, <= 280 code points, <= 10 lines).
+  string text = 3;
+  // Encrypted groups: the MLS application message (1-8192 bytes) built at the group's current pair, and exactly 32
+  // bytes of report commitment (as SendMessage).
+  bytes ciphertext = 4;
+  uint64 mls_generation = 5;
+  uint64 mls_epoch = 6;
+  bytes report_commitment = 7;
+  bool control_message = 8;
+}
+
+message SendGroupMessageResponse {
+  GroupMessage message = 1;
+}
+
+message ListGroupMessagesRequest {
+  string group_id = 1;
+  // 0 => 30; max 50 (clamped).
+  int32 page_size = 2;
+  string page_token = 3;
+  // From a previous response: only what changed after it.
+  string since_token = 4;
+}
+
+message ListGroupMessagesResponse {
+  // Newest first for a page; oldest change first for a since request.
+  repeated GroupMessage messages = 1;
+  // "" => no older messages (never set on a since response).
+  string next_page_token = 2;
+  // Pass back as since_token to get later changes.
+  string since_token = 3;
+  // The group, on a first page only (no page_token, no since_token).
+  Group group = 4;
+}
+
+message MarkGroupReadRequest {
+  string group_id = 1;
+}
+
+message MarkGroupReadResponse {}
+
+message EditGroupMessageRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  string message_id = 3;
+  string text = 4;
+}
+
+message EditGroupMessageResponse {
+  GroupMessage message = 1;
+}
+
+message UnsendGroupMessageRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  string message_id = 3;
+}
+
+message UnsendGroupMessageResponse {
+  GroupMessage message = 1;
+}
+
+message CommitGroupRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  // The pair the commit is built on (the current pair).
+  uint64 mls_generation = 3;
+  uint64 mls_epoch = 4;
+  GroupMlsChange change = 5;
+  // Devices this commit removes. Pending removals named here are cleared.
+  repeated string removed_device_ids = 6;
+}
+
+message CommitGroupResponse {
+  // The new current pair (or, for a replay, the current pair then).
+  uint64 mls_generation = 1;
+  uint64 mls_epoch = 2;
+}
+
+// One stored group commit. Apply in the order returned.
+message GroupCommit {
+  uint64 mls_generation = 1;
+  // The epoch the commit was built on; applying it moves the group to mls_epoch + 1.
+  uint64 mls_epoch = 2;
+  bytes commit = 3;
+  // "" for a sender who deleted the account.
+  string sender_id = 4 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ListGroupCommitsRequest {
+  string group_id = 1;
+  // Commits built on a pair after this one.
+  uint64 after_generation = 2;
+  uint64 after_epoch = 3;
+}
+
+message ListGroupCommitsResponse {
+  repeated GroupCommit commits = 1;
+  // True when more commits follow the last one returned.
+  bool has_more = 2;
+}
+
+message GroupWelcome {
+  // 32 lower-case hex; acknowledge with AckGroupWelcomes.
+  string id = 1;
+  string group_id = 2;
+  // The pair the commit was built on: the device joins at (mls_generation, mls_epoch + 1).
+  uint64 mls_generation = 3;
+  uint64 mls_epoch = 4;
+  bytes welcome = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListGroupWelcomesRequest {
+  // One of the caller's registered encryption devices.
+  string device_id = 1;
+}
+
+message ListGroupWelcomesResponse {
+  repeated GroupWelcome welcomes = 1;
+}
+
+message AckGroupWelcomesRequest {
+  string idempotency_key = 1;
+  string device_id = 2;
+  // 1-50 welcome ids.
+  repeated string ids = 3;
+}
+
+message AckGroupWelcomesResponse {}

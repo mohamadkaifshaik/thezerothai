@@ -222,6 +222,22 @@ func (p keysPermission) CanMessage(ctx context.Context, callerUID, targetUID str
 	return fmt.Errorf("keys: messaging permission: %w", err)
 }
 
+// SharesEncryptedGroup forwards messaging's group rule (keys.GroupPermission): a messaging Permission without it
+// shares no group.
+func (p keysPermission) SharesEncryptedGroup(ctx context.Context, callerUID, targetUID, groupID string) (bool, error) {
+	gp, ok := p.m.(messaging.GroupPermission)
+	if !ok {
+		return false, nil
+	}
+	shared, err := gp.SharesEncryptedGroup(ctx, callerUID, targetUID, groupID)
+	if err != nil {
+		return false, fmt.Errorf("keys: messaging shared group: %w", err)
+	}
+	return shared, nil
+}
+
+var _ keys.GroupPermission = keysPermission{}
+
 // SharesEncryptedConversation (true only for an accepted MLS conversation) forwards unchanged; a failure is wrapped (messaging already hashed the uids and the
 // conversation id out of its text), and is never turned into false.
 func (p keysPermission) SharesEncryptedConversation(ctx context.Context, callerUID, targetUID string) (bool, error) {

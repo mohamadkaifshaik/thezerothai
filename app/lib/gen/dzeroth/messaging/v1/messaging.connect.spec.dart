@@ -532,4 +532,151 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.SetMessageTimerRequest.new,
     dzerothmessagingv1messaging.SetMessageTimerResponse.new,
   );
+
+  /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
+  /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
+  /// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
+  static const createGroup = connect.Spec(
+    '/$name/CreateGroup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.CreateGroupRequest.new,
+    dzerothmessagingv1messaging.CreateGroupResponse.new,
+  );
+
+  /// One group with its members (live profiles, 60 s). Rate limit: the messaging read bucket.
+  static const getGroup = connect.Spec(
+    '/$name/GetGroup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.GetGroupRequest.new,
+    dzerothmessagingv1messaging.GetGroupResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
+  static const listGroups = connect.Spec(
+    '/$name/ListGroups',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListGroupsRequest.new,
+    dzerothmessagingv1messaging.ListGroupsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  static const renameGroup = connect.Spec(
+    '/$name/RenameGroup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.RenameGroupRequest.new,
+    dzerothmessagingv1messaging.RenameGroupResponse.new,
+  );
+
+  /// Adds 1-31 people (admins only, else PERMISSION_DENIED).
+  /// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
+  static const addGroupMembers = connect.Spec(
+    '/$name/AddGroupMembers',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.AddGroupMembersRequest.new,
+    dzerothmessagingv1messaging.AddGroupMembersResponse.new,
+  );
+
+  /// Removes a member (admins only) or, with user_id = the caller, leaves the group (anyone). A person no longer in
+  /// the group is a success that writes nothing. Rate limit: "messages_mutation_daily".
+  static const removeGroupMember = connect.Spec(
+    '/$name/RemoveGroupMember',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.RemoveGroupMemberRequest.new,
+    dzerothmessagingv1messaging.RemoveGroupMemberResponse.new,
+  );
+
+  /// Makes a member an admin or takes it away (admins only). The last admin cannot drop themselves (LIMIT_REACHED,
+  /// metadata["limit"] = "group_admins"): make someone else admin first, or leave. Rate limit: "messages_mutation_daily".
+  static const setGroupAdmin = connect.Spec(
+    '/$name/SetGroupAdmin',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.SetGroupAdminRequest.new,
+    dzerothmessagingv1messaging.SetGroupAdminResponse.new,
+  );
+
+  /// Sends a text message to the group. The message id is the first 32 hex characters of SHA-256(sender uid ||
+  /// "|SendGroupMessage|" || group_id || "|" || idempotency_key): a retry returns the stored message. text: the post
+  /// grammar. Every other member's unread count grows by one and gets a push. Rate limit: as SendMessage
+  /// ("messages_daily").
+  static const sendGroupMessage = connect.Spec(
+    '/$name/SendGroupMessage',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.SendGroupMessageRequest.new,
+    dzerothmessagingv1messaging.SendGroupMessageResponse.new,
+  );
+
+  /// A page of the group's messages, newest first (page_token), or what changed since a since_token (oldest change
+  /// first: new, edited and unsent messages). Messages from people the caller blocked are left out. Only messages sent
+  /// after the caller joined. Rate limit: the messaging read bucket.
+  static const listGroupMessages = connect.Spec(
+    '/$name/ListGroupMessages',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListGroupMessagesRequest.new,
+    dzerothmessagingv1messaging.ListGroupMessagesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Clears the caller's unread count of the group. Rate limit: "messages_mark_read_daily".
+  static const markGroupRead = connect.Spec(
+    '/$name/MarkGroupRead',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.MarkGroupReadRequest.new,
+    dzerothmessagingv1messaging.MarkGroupReadResponse.new,
+  );
+
+  /// Edits a text message the caller sent, within MESSAGES_EDIT_WINDOW (15 minutes); later => LIMIT_REACHED,
+  /// metadata["limit"] = "edit_window". Rate limit: "messages_mutation_daily".
+  static const editGroupMessage = connect.Spec(
+    '/$name/EditGroupMessage',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.EditGroupMessageRequest.new,
+    dzerothmessagingv1messaging.EditGroupMessageResponse.new,
+  );
+
+  /// Unsends (deletes for everyone) a message the caller sent: its text is deleted and members see "Message unsent".
+  /// Rate limit: "messages_mutation_daily".
+  static const unsendGroupMessage = connect.Spec(
+    '/$name/UnsendGroupMessage',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.UnsendGroupMessageRequest.new,
+    dzerothmessagingv1messaging.UnsendGroupMessageResponse.new,
+  );
+
+  /// Stores a commit to an encrypted group built on its current pair (STALE_EPOCH otherwise), with an optional welcome
+  /// for new devices of current members, and clears the pending removals it declares. Any member. Rate limit:
+  /// "messages_commits_daily".
+  static const commitGroup = connect.Spec(
+    '/$name/CommitGroup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.CommitGroupRequest.new,
+    dzerothmessagingv1messaging.CommitGroupResponse.new,
+  );
+
+  /// The commits of an encrypted group after a pair, oldest first, 50 per page. Members only. Rate limit: the sync bucket.
+  static const listGroupCommits = connect.Spec(
+    '/$name/ListGroupCommits',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListGroupCommitsRequest.new,
+    dzerothmessagingv1messaging.ListGroupCommitsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// The pending group welcomes of one of the caller's devices, oldest first, at most 50. Rate limit: the sync bucket.
+  static const listGroupWelcomes = connect.Spec(
+    '/$name/ListGroupWelcomes',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.ListGroupWelcomesRequest.new,
+    dzerothmessagingv1messaging.ListGroupWelcomesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
+  static const ackGroupWelcomes = connect.Spec(
+    '/$name/AckGroupWelcomes',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.AckGroupWelcomesRequest.new,
+    dzerothmessagingv1messaging.AckGroupWelcomesResponse.new,
+  );
 }

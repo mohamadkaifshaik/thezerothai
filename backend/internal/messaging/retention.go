@@ -11,6 +11,7 @@ package messaging
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -74,19 +75,19 @@ var _ CiphertextSweeper = (*FirestoreRepo)(nil)
 // A query error (FAILED_PRECONDITION when the index is not deployed) is returned as is; an update error other than the
 // skips above is returned after the page's other updates finished (the counts are still right). Errors name no ids.
 func (r *FirestoreRepo) SweepCiphertext(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
-	return r.sweepPage(ctx, now, limit, "ctExpireAt", "ciphertext", ciphertextRemoval, r.hooks.ciphertextSweepRead)
+	return r.sweepPage(ctx, messagesCollection, now, limit, "ctExpireAt", "ciphertext", ciphertextRemoval, r.hooks.ciphertextSweepRead)
 }
 
-// sweepPage is one retention page over the messages collection group: up to limit documents whose timestamp field is
+// sweepPage is one retention page over a messages collection group (messages or groupMessages): up to limit documents whose timestamp field is
 // at or before now, oldest first, each updated with removal() under its read update time (a document changed or gone
 // since the query is skipped). afterRead, when set, runs once after the query. label names the sweep in errors.
-func (r *FirestoreRepo) sweepPage(ctx context.Context, now time.Time, limit int, field, label string,
+func (r *FirestoreRepo) sweepPage(ctx context.Context, group string, now time.Time, limit int, field, label string,
 	removal func() []firestore.Update, afterRead func()) (CiphertextSweepResult, error) {
 	var res CiphertextSweepResult
 	if limit <= 0 { // Limit(0) would mean no limit
 		return res, nil
 	}
-	docs, err := r.client.CollectionGroup(messagesCollection).Where(field, "<=", now).OrderBy(field, firestore.Asc).
+	docs, err := r.client.CollectionGroup(group).Where(field, "<=", now).OrderBy(field, firestore.Asc).
 		Select(field).Limit(limit).Documents(ctx).GetAll()
 	if err != nil {
 		return res, fmt.Errorf("messaging: %s sweep query: %w", label, err)
@@ -162,18 +163,24 @@ var _ CiphertextSweeper = RetentionSweep{}
 func (s RetentionSweep) SweepCiphertext(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
 	ct, cerr := s.Repo.SweepCiphertext(ctx, now, limit)
 	dis, derr := s.Repo.SweepDisappeared(ctx, now, limit)
+	grp, gerr := s.Repo.SweepGroupCiphertext(ctx, now, limit)
 	out := ct
-	out.Due += dis.Due
-	out.Swept += dis.Swept
-	out.Skipped += dis.Skipped
-	out.More = ct.More || dis.More
-	if out.OldestDue.IsZero() || (!dis.OldestDue.IsZero() && dis.OldestDue.Before(out.OldestDue)) {
-		out.OldestDue = dis.OldestDue
+	for _, b := range []CiphertextSweepResult{dis, grp} {
+		out.Due += b.Due
+		out.Swept += b.Swept
+		out.Skipped += b.Skipped
+		out.More = out.More || b.More
+		if out.OldestDue.IsZero() || (!b.OldestDue.IsZero() && b.OldestDue.Before(out.OldestDue)) {
+			out.OldestDue = b.OldestDue
+		}
 	}
-	if cerr != nil {
-		return out, cerr
-	}
-	return out, derr
+	return out, errors.Join(cerr, derr, gerr)
+}
+
+// SweepGroupCiphertext is SweepCiphertext for encrypted group messages: `groupMessages WHERE ctExpireAt <= now ORDER BY
+// ctExpireAt` (COLLECTION_GROUP ascending index on groupMessages.ctExpireAt), the same removal and skip rules.
+func (r *FirestoreRepo) SweepGroupCiphertext(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
+	return r.sweepPage(ctx, groupMsgCollection, now, limit, "ctExpireAt", "group ciphertext", ciphertextRemoval, nil)
 }
 
 // disappearRemoval is what SweepDisappeared writes on a plaintext message past its disappearing time: the text, the
@@ -192,5 +199,5 @@ func disappearRemoval() []firestore.Update {
 // Update per hit with disappearRemoval under a LastUpdateTime precondition equal to the snapshot's, counting a document
 // changed or deleted since the query as Skipped, exactly as SweepCiphertext does.
 func (r *FirestoreRepo) SweepDisappeared(ctx context.Context, now time.Time, limit int) (CiphertextSweepResult, error) {
-	return r.sweepPage(ctx, now, limit, "disappearDue", "disappearing", disappearRemoval, nil)
+	return r.sweepPage(ctx, messagesCollection, now, limit, "disappearDue", "disappearing", disappearRemoval, nil)
 }

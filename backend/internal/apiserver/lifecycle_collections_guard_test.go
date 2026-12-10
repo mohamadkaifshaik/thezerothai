@@ -175,6 +175,22 @@ var lifecycleCollections = []collectionRow{
 	// exported: opaque MLS protocol records the user cannot read. Seeded proof: account_lifecycle_messaging_e2ee_integration_test.go.
 	{Name: "commits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records the user cannot read, not exported; when the messages section holds an encrypted message it notes that encrypted messages can only be read on the user's devices", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); E2EE DM design 2026-11-18, plan 3 Tasks 4 and 8 (owner-approved right-to-delete path), ADR pending"},
 	{Name: "dmWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes encrypted to the user's devices, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); E2EE DM design 2026-11-18, plan 3 Tasks 4 and 8 (owner-approved right-to-delete path), ADR pending"},
+	// Plaintext group chats (FEATURE_GROUPS, 2026-12): groups/{gid} {name, members[], admins[], joinedAt and unread keyed by
+	// member uid, createdBy, last.senderId} and its groupMessages/{msgId} {senderId, text, targets[] naming members}. The
+	// `messaging` step's groups phase (messaging/groups_eraser.go, after the welcomes) blanks the user's messages (senderId =
+	// DeletedUID, text deleted) and replaces their uid by DeletedUID in system lines' targets, then removes them from the
+	// group (members, admins, joinedAt, unread; createdBy and last.senderId become DeletedUID) and writes a "left" line by
+	// DeletedUID; a group they are alone in is deleted with its messages. The `messages` section exports each group's
+	// name and join time with the user's own messages. Seeded proof: messaging/groups_integration_test.go.
+	{Name: "groups", Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
+	{Name: "groupMessages", Sub: true, Disposition: erasedByStep, Step: "messaging", Section: "messages", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, plaintext first (owner decision)"},
+	// Encrypted groups (groups_mls.go): groupCommits/{pair} {data, senderId} under the group, groupWelcomeData/{id} {data}
+	// under the group, and users/{uid}/groupWelcomes/{device+group} pointers. Commits and welcome data go with the group
+	// tree; the step deletes the user's own groupWelcomes; a commit's senderId of an erased user is opaque protocol
+	// history kept with the group until its 30-day expiry. Opaque MLS records the user cannot read: not exported.
+	{Name: "groupCommits", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS commit records of a group, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
+	{Name: "groupWelcomeData", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "opaque MLS Welcomes of a group, expiring after 30 days, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
+	{Name: "groupWelcomes", Sub: true, Disposition: erasedByStep, Step: "messaging", ExportNote: "pointers to opaque MLS Welcomes for the user's devices, not exported", Owner: "messaging", Cite: "ADR-0027 D8 (the messaging step); group chats design 2026-12-10, end-to-end encrypted groups (owner decision)"},
 	// Lists/{listId} (ownerId, memberIds[] holding other users' uids). Deleting users/{uid} removes none of it. The
 	// `lists` step (lists.Eraser, BeforeIdentity after messaging) deletes the user's own lists and then removes the uid from every other
 	// list that names it (memberIds array-contains, ArrayRemove, LastUpdateTime precondition), so the sweep finds no ownerId or memberIds

@@ -88,6 +88,14 @@ type Permission interface {
 	SharesEncryptedConversation(ctx context.Context, callerUID, targetUID string) (bool, error)
 }
 
+// GroupPermission is an optional extension of Permission (the composition root's adapter implements it): with a
+// request's group_id set, it replaces CanMessage as the permission check of GetKeyDevices and ClaimKeyPackages. True
+// means caller and target are both current members of that end-to-end encrypted group; false, nil (or a Permission
+// without this method) is the same CANNOT_MESSAGE as a CanMessage refusal; any error is a failure to decide.
+type GroupPermission interface {
+	SharesEncryptedGroup(ctx context.Context, callerUID, targetUID, groupID string) (bool, error)
+}
+
 // DeviceDirectory is the server-internal device lookup another module uses through the composition root (messaging: the
 // welcome-device check of mls_init, and later ListWelcomes / AckWelcomes). It is NOT an RPC and runs without any check:
 // no permission (Permission.CanMessage), no FEATURE_E2EE_DM gate for the caller or the target, and nothing on the request

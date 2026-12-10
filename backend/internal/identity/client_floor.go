@@ -14,7 +14,7 @@ import (
 // only on the thread screen, so it goes with messaging. The RPC itself stays a beacons RPC and is not floor-gated.
 var messagingFamily = []string{
 	MessagingFlag, "e2ee_dm", "e2ee_required", "claim_live", "dm_share_check", "dm_post_share",
-	"message_search", "read_receipts", "dm_suggestions", "dm_policy", "chat_shared_plans",
+	"message_search", "read_receipts", "dm_suggestions", "dm_policy", "chat_shared_plans", "groups",
 }
 
 // featureMessagingUpdate is the name GetMe.features_needing_update carries for messaging.

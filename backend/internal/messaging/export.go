@@ -74,7 +74,8 @@ func NewExporter(src ExportSource, handles HandleSource, social Social) Exporter
 	return &exporter{src: src, handles: handles, social: social}
 }
 
-// ExportUser implements Exporter: {"conversations":[...]} streamed to w, conversations newest first (by creation), each
+// ExportUser implements Exporter: {"conversations":[...]} streamed to w, then ,"groups":[...] when the user is in a group
+// chat (groups_export.go), conversations newest first (by creation), each
 // with its messages newest first, followed by ,"note":"..." only when at least one exported message is encrypted (an
 // export without one is byte-identical to the section before encrypted messages existed). Own messages carry their full
 // text; received ones only a time and "received" (F5, the peer's words are the peer's data); an encrypted message only its
@@ -116,13 +117,19 @@ func (x *exporter) ExportUser(ctx context.Context, uid string, w io.Writer) erro
 		}
 		anyEncrypted = anyEncrypted || encrypted
 	}
-	tail := "]}\n"
+	if _, err := io.WriteString(w, "]"); err != nil {
+		return fmt.Errorf("messaging: write messages export: %w", err)
+	}
+	if err := x.writeGroups(ctx, uid, w, enc); err != nil {
+		return err
+	}
+	tail := "}\n"
 	if anyEncrypted {
 		note, err := json.Marshal(exportNote)
 		if err != nil {
 			return fmt.Errorf("messaging: encode messages export note: %w", err)
 		}
-		tail = `],"note":` + string(note) + "}\n"
+		tail = `,"note":` + string(note) + "}\n"
 	}
 	if _, err := io.WriteString(w, tail); err != nil {
 		return fmt.Errorf("messaging: write messages export: %w", err)

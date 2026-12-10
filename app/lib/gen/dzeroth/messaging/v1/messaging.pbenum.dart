@@ -298,5 +298,73 @@ class EpochMessageOrder extends $pb.ProtobufEnum {
   const EpochMessageOrder._(super.value, super.name);
 }
 
+/// What a group system line records. TEXT is an ordinary message.
+class GroupEventKind extends $pb.ProtobufEnum {
+  static const GroupEventKind GROUP_EVENT_KIND_UNSPECIFIED =
+      GroupEventKind._(0, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_UNSPECIFIED');
+  static const GroupEventKind GROUP_EVENT_KIND_TEXT =
+      GroupEventKind._(1, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_TEXT');
+  static const GroupEventKind GROUP_EVENT_KIND_CREATED =
+      GroupEventKind._(2, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_CREATED');
+  static const GroupEventKind GROUP_EVENT_KIND_RENAMED =
+      GroupEventKind._(3, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_RENAMED');
+  static const GroupEventKind GROUP_EVENT_KIND_MEMBERS_ADDED = GroupEventKind._(
+      4, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_MEMBERS_ADDED');
+  static const GroupEventKind GROUP_EVENT_KIND_MEMBER_REMOVED =
+      GroupEventKind._(
+          5, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_MEMBER_REMOVED');
+  static const GroupEventKind GROUP_EVENT_KIND_MEMBER_LEFT =
+      GroupEventKind._(6, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_MEMBER_LEFT');
+  static const GroupEventKind GROUP_EVENT_KIND_ADMIN_GRANTED = GroupEventKind._(
+      7, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_ADMIN_GRANTED');
+  static const GroupEventKind GROUP_EVENT_KIND_ADMIN_REVOKED = GroupEventKind._(
+      8, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_ADMIN_REVOKED');
+
+  static const $core.List<GroupEventKind> values = <GroupEventKind>[
+    GROUP_EVENT_KIND_UNSPECIFIED,
+    GROUP_EVENT_KIND_TEXT,
+    GROUP_EVENT_KIND_CREATED,
+    GROUP_EVENT_KIND_RENAMED,
+    GROUP_EVENT_KIND_MEMBERS_ADDED,
+    GROUP_EVENT_KIND_MEMBER_REMOVED,
+    GROUP_EVENT_KIND_MEMBER_LEFT,
+    GROUP_EVENT_KIND_ADMIN_GRANTED,
+    GROUP_EVENT_KIND_ADMIN_REVOKED,
+  ];
+
+  static final $core.List<GroupEventKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
+  static GroupEventKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const GroupEventKind._(super.value, super.name);
+}
+
+class GroupEncryption extends $pb.ProtobufEnum {
+  static const GroupEncryption GROUP_ENCRYPTION_UNSPECIFIED = GroupEncryption._(
+      0, _omitEnumNames ? '' : 'GROUP_ENCRYPTION_UNSPECIFIED');
+
+  /// Plaintext: the server holds the text.
+  static const GroupEncryption GROUP_ENCRYPTION_NONE =
+      GroupEncryption._(1, _omitEnumNames ? '' : 'GROUP_ENCRYPTION_NONE');
+
+  /// End-to-end encrypted with MLS.
+  static const GroupEncryption GROUP_ENCRYPTION_MLS =
+      GroupEncryption._(2, _omitEnumNames ? '' : 'GROUP_ENCRYPTION_MLS');
+
+  static const $core.List<GroupEncryption> values = <GroupEncryption>[
+    GROUP_ENCRYPTION_UNSPECIFIED,
+    GROUP_ENCRYPTION_NONE,
+    GROUP_ENCRYPTION_MLS,
+  ];
+
+  static final $core.List<GroupEncryption?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static GroupEncryption? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const GroupEncryption._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

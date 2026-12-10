@@ -8,8 +8,9 @@
 // (encryption NONE) or end-to-end encrypted with MLS (encryption MLS; see "End-to-end encryption" below).
 // Owner module: backend/internal/messaging. Collections owned: conversations/{convId}, its messages/{msgId} and
 // commits/{generation_epoch} subcollections, and the per-user entries users/{uid}/dmInbox/{convId},
-// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}. Only messaging.Service reads or writes
-// them; firestore.rules stay deny-all to clients.
+// users/{uid}/dmRequests/{convId} and users/{uid}/dmWelcomes/{welcomeId}, and the plaintext group chats groups/{groupId}
+// with its groupMessages/{msgId} subcollection ("Group chats" below). Only messaging.Service reads or writes them;
+// firestore.rules stay deny-all to clients.
 //
 // Who can message whom (founder decision F2): mutual follows land in the recipient's Inbox; everyone else
 // lands in the recipient's Message requests (folder REQUESTS) until the recipient accepts or replies. Muted senders
@@ -759,6 +760,125 @@ func (x EpochMessageOrder) Number() protoreflect.EnumNumber {
 // Deprecated: Use EpochMessageOrder.Descriptor instead.
 func (EpochMessageOrder) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{8}
+}
+
+// What a group system line records. TEXT is an ordinary message.
+type GroupEventKind int32
+
+const (
+	GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED    GroupEventKind = 0
+	GroupEventKind_GROUP_EVENT_KIND_TEXT           GroupEventKind = 1
+	GroupEventKind_GROUP_EVENT_KIND_CREATED        GroupEventKind = 2
+	GroupEventKind_GROUP_EVENT_KIND_RENAMED        GroupEventKind = 3
+	GroupEventKind_GROUP_EVENT_KIND_MEMBERS_ADDED  GroupEventKind = 4
+	GroupEventKind_GROUP_EVENT_KIND_MEMBER_REMOVED GroupEventKind = 5
+	GroupEventKind_GROUP_EVENT_KIND_MEMBER_LEFT    GroupEventKind = 6
+	GroupEventKind_GROUP_EVENT_KIND_ADMIN_GRANTED  GroupEventKind = 7
+	GroupEventKind_GROUP_EVENT_KIND_ADMIN_REVOKED  GroupEventKind = 8
+)
+
+// Enum value maps for GroupEventKind.
+var (
+	GroupEventKind_name = map[int32]string{
+		0: "GROUP_EVENT_KIND_UNSPECIFIED",
+		1: "GROUP_EVENT_KIND_TEXT",
+		2: "GROUP_EVENT_KIND_CREATED",
+		3: "GROUP_EVENT_KIND_RENAMED",
+		4: "GROUP_EVENT_KIND_MEMBERS_ADDED",
+		5: "GROUP_EVENT_KIND_MEMBER_REMOVED",
+		6: "GROUP_EVENT_KIND_MEMBER_LEFT",
+		7: "GROUP_EVENT_KIND_ADMIN_GRANTED",
+		8: "GROUP_EVENT_KIND_ADMIN_REVOKED",
+	}
+	GroupEventKind_value = map[string]int32{
+		"GROUP_EVENT_KIND_UNSPECIFIED":    0,
+		"GROUP_EVENT_KIND_TEXT":           1,
+		"GROUP_EVENT_KIND_CREATED":        2,
+		"GROUP_EVENT_KIND_RENAMED":        3,
+		"GROUP_EVENT_KIND_MEMBERS_ADDED":  4,
+		"GROUP_EVENT_KIND_MEMBER_REMOVED": 5,
+		"GROUP_EVENT_KIND_MEMBER_LEFT":    6,
+		"GROUP_EVENT_KIND_ADMIN_GRANTED":  7,
+		"GROUP_EVENT_KIND_ADMIN_REVOKED":  8,
+	}
+)
+
+func (x GroupEventKind) Enum() *GroupEventKind {
+	p := new(GroupEventKind)
+	*p = x
+	return p
+}
+
+func (x GroupEventKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GroupEventKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_messaging_v1_messaging_proto_enumTypes[9].Descriptor()
+}
+
+func (GroupEventKind) Type() protoreflect.EnumType {
+	return &file_dzeroth_messaging_v1_messaging_proto_enumTypes[9]
+}
+
+func (x GroupEventKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GroupEventKind.Descriptor instead.
+func (GroupEventKind) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{9}
+}
+
+type GroupEncryption int32
+
+const (
+	GroupEncryption_GROUP_ENCRYPTION_UNSPECIFIED GroupEncryption = 0
+	// Plaintext: the server holds the text.
+	GroupEncryption_GROUP_ENCRYPTION_NONE GroupEncryption = 1
+	// End-to-end encrypted with MLS.
+	GroupEncryption_GROUP_ENCRYPTION_MLS GroupEncryption = 2
+)
+
+// Enum value maps for GroupEncryption.
+var (
+	GroupEncryption_name = map[int32]string{
+		0: "GROUP_ENCRYPTION_UNSPECIFIED",
+		1: "GROUP_ENCRYPTION_NONE",
+		2: "GROUP_ENCRYPTION_MLS",
+	}
+	GroupEncryption_value = map[string]int32{
+		"GROUP_ENCRYPTION_UNSPECIFIED": 0,
+		"GROUP_ENCRYPTION_NONE":        1,
+		"GROUP_ENCRYPTION_MLS":         2,
+	}
+)
+
+func (x GroupEncryption) Enum() *GroupEncryption {
+	p := new(GroupEncryption)
+	*p = x
+	return p
+}
+
+func (x GroupEncryption) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GroupEncryption) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_messaging_v1_messaging_proto_enumTypes[10].Descriptor()
+}
+
+func (GroupEncryption) Type() protoreflect.EnumType {
+	return &file_dzeroth_messaging_v1_messaging_proto_enumTypes[10]
+}
+
+func (x GroupEncryption) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GroupEncryption.Descriptor instead.
+func (GroupEncryption) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{10}
 }
 
 type Conversation struct {
@@ -4372,6 +4492,2502 @@ func (*AckWelcomesResponse) Descriptor() ([]byte, []int) {
 	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{50}
 }
 
+// A commit with the welcome for the devices it adds.
+type GroupMlsChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1-98304 bytes.
+	Commit []byte `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
+	// Up to 131072 bytes; empty when the commit adds no device.
+	Welcome []byte `protobuf:"bytes,2,opt,name=welcome,proto3" json:"welcome,omitempty"`
+	// 1-50 distinct device ids exactly when welcome is set: active devices of members (after the change).
+	WelcomeDeviceIds []string `protobuf:"bytes,3,rep,name=welcome_device_ids,json=welcomeDeviceIds,proto3" json:"welcome_device_ids,omitempty"`
+	// The caller's encryption device that built the commit (a registered device of the caller, else VALIDATION
+	// "sender_device_id"). The server records which devices each member has in the group, so the devices of someone who
+	// leaves are known.
+	SenderDeviceId string `protobuf:"bytes,4,opt,name=sender_device_id,json=senderDeviceId,proto3" json:"sender_device_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GroupMlsChange) Reset() {
+	*x = GroupMlsChange{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupMlsChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupMlsChange) ProtoMessage() {}
+
+func (x *GroupMlsChange) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupMlsChange.ProtoReflect.Descriptor instead.
+func (*GroupMlsChange) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *GroupMlsChange) GetCommit() []byte {
+	if x != nil {
+		return x.Commit
+	}
+	return nil
+}
+
+func (x *GroupMlsChange) GetWelcome() []byte {
+	if x != nil {
+		return x.Welcome
+	}
+	return nil
+}
+
+func (x *GroupMlsChange) GetWelcomeDeviceIds() []string {
+	if x != nil {
+		return x.WelcomeDeviceIds
+	}
+	return nil
+}
+
+func (x *GroupMlsChange) GetSenderDeviceId() string {
+	if x != nil {
+		return x.SenderDeviceId
+	}
+	return ""
+}
+
+type GroupMember struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Live profile (60 s). A member who deleted the account reads "Deleted account" with no user id.
+	User     *v1.AuthorSnapshot     `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Admin    bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
+	JoinedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
+	// MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
+	// or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
+	// member and is not pending removal means the group cannot be trusted.
+	DeviceIds     []string `protobuf:"bytes,4,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupMember) Reset() {
+	*x = GroupMember{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupMember) ProtoMessage() {}
+
+func (x *GroupMember) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupMember.ProtoReflect.Descriptor instead.
+func (*GroupMember) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *GroupMember) GetUser() *v1.AuthorSnapshot {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *GroupMember) GetAdmin() bool {
+	if x != nil {
+		return x.Admin
+	}
+	return false
+}
+
+func (x *GroupMember) GetJoinedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.JoinedAt
+	}
+	return nil
+}
+
+func (x *GroupMember) GetDeviceIds() []string {
+	if x != nil {
+		return x.DeviceIds
+	}
+	return nil
+}
+
+type Group struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32 lower-case hex, opaque.
+	Id   string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Every member, admins first then by join time. Filled by GetGroup and every group write; ListGroups rows carry
+	// member_count only.
+	Members       []*GroupMember `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
+	MemberCount   int32          `protobuf:"varint,4,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
+	CallerIsAdmin bool           `protobuf:"varint,5,opt,name=caller_is_admin,json=callerIsAdmin,proto3" json:"caller_is_admin,omitempty"`
+	// The newest message's preview: snippet ("" for a system line or an unsent message), sender and time.
+	LastSnippet   string                 `protobuf:"bytes,6,opt,name=last_snippet,json=lastSnippet,proto3" json:"last_snippet,omitempty"`
+	LastSenderId  string                 `protobuf:"bytes,7,opt,name=last_sender_id,json=lastSenderId,proto3" json:"last_sender_id,omitempty"`
+	LastMessageAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_message_at,json=lastMessageAt,proto3" json:"last_message_at,omitempty"`
+	UnreadCount   int64                  `protobuf:"varint,9,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Last change of the group itself or its last message; ListGroups sort key.
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	LastEvent  GroupEventKind         `protobuf:"varint,12,opt,name=last_event,json=lastEvent,proto3,enum=dzeroth.messaging.v1.GroupEventKind" json:"last_event,omitempty"`
+	Encryption GroupEncryption        `protobuf:"varint,13,opt,name=encryption,proto3,enum=dzeroth.messaging.v1.GroupEncryption" json:"encryption,omitempty"`
+	// MLS only: the current pair.
+	MlsGeneration uint64 `protobuf:"varint,14,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64 `protobuf:"varint,15,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	// MLS only: devices of people who left that a commit must remove before anyone can send.
+	PendingRemovalDeviceIds []string `protobuf:"bytes,16,rep,name=pending_removal_device_ids,json=pendingRemovalDeviceIds,proto3" json:"pending_removal_device_ids,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *Group) Reset() {
+	*x = Group{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Group) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Group) ProtoMessage() {}
+
+func (x *Group) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Group.ProtoReflect.Descriptor instead.
+func (*Group) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *Group) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Group) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Group) GetMembers() []*GroupMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *Group) GetMemberCount() int32 {
+	if x != nil {
+		return x.MemberCount
+	}
+	return 0
+}
+
+func (x *Group) GetCallerIsAdmin() bool {
+	if x != nil {
+		return x.CallerIsAdmin
+	}
+	return false
+}
+
+func (x *Group) GetLastSnippet() string {
+	if x != nil {
+		return x.LastSnippet
+	}
+	return ""
+}
+
+func (x *Group) GetLastSenderId() string {
+	if x != nil {
+		return x.LastSenderId
+	}
+	return ""
+}
+
+func (x *Group) GetLastMessageAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastMessageAt
+	}
+	return nil
+}
+
+func (x *Group) GetUnreadCount() int64 {
+	if x != nil {
+		return x.UnreadCount
+	}
+	return 0
+}
+
+func (x *Group) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Group) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *Group) GetLastEvent() GroupEventKind {
+	if x != nil {
+		return x.LastEvent
+	}
+	return GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
+}
+
+func (x *Group) GetEncryption() GroupEncryption {
+	if x != nil {
+		return x.Encryption
+	}
+	return GroupEncryption_GROUP_ENCRYPTION_UNSPECIFIED
+}
+
+func (x *Group) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *Group) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *Group) GetPendingRemovalDeviceIds() []string {
+	if x != nil {
+		return x.PendingRemovalDeviceIds
+	}
+	return nil
+}
+
+type GroupMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32 lower-case hex.
+	Id      string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupId string `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The sender ("" for a sender who deleted the account).
+	SenderId string `protobuf:"bytes,3,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
+	FromSelf bool   `protobuf:"varint,4,opt,name=from_self,json=fromSelf,proto3" json:"from_self,omitempty"`
+	// NFC, the post grammar. Empty for a system line and an unsent message.
+	Text      string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Set once the sender edited it.
+	EditedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=edited_at,json=editedAt,proto3" json:"edited_at,omitempty"`
+	// True once the sender unsent it.
+	Unsent bool           `protobuf:"varint,8,opt,name=unsent,proto3" json:"unsent,omitempty"`
+	Event  GroupEventKind `protobuf:"varint,9,opt,name=event,proto3,enum=dzeroth.messaging.v1.GroupEventKind" json:"event,omitempty"`
+	// The people a system line is about (added, removed, made admin); empty for TEXT, CREATED and RENAMED.
+	TargetUserIds []string `protobuf:"bytes,10,rep,name=target_user_ids,json=targetUserIds,proto3" json:"target_user_ids,omitempty"`
+	// RENAMED: the new name.
+	EventText string `protobuf:"bytes,11,opt,name=event_text,json=eventText,proto3" json:"event_text,omitempty"`
+	// Last change (send, edit, unsend): the since order.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Encrypted groups: the MLS application message (empty once unsent or expired), the pair it was built in and the
+	// sender's report commitment.
+	Ciphertext       []byte `protobuf:"bytes,13,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	MlsGeneration    uint64 `protobuf:"varint,14,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch         uint64 `protobuf:"varint,15,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	ReportCommitment []byte `protobuf:"bytes,16,opt,name=report_commitment,json=reportCommitment,proto3" json:"report_commitment,omitempty"`
+	Encrypted        bool   `protobuf:"varint,17,opt,name=encrypted,proto3" json:"encrypted,omitempty"`
+	// An encrypted control payload (edit, delete, receipt): no preview, no unread, no push.
+	ControlMessage bool `protobuf:"varint,18,opt,name=control_message,json=controlMessage,proto3" json:"control_message,omitempty"`
+	// True once the server deleted the ciphertext of an encrypted message 30 days after it was sent (the retention sweep):
+	// a device that had not decrypted it by then never will.
+	CiphertextRemoved bool `protobuf:"varint,19,opt,name=ciphertext_removed,json=ciphertextRemoved,proto3" json:"ciphertext_removed,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GroupMessage) Reset() {
+	*x = GroupMessage{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupMessage) ProtoMessage() {}
+
+func (x *GroupMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupMessage.ProtoReflect.Descriptor instead.
+func (*GroupMessage) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *GroupMessage) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GroupMessage) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *GroupMessage) GetSenderId() string {
+	if x != nil {
+		return x.SenderId
+	}
+	return ""
+}
+
+func (x *GroupMessage) GetFromSelf() bool {
+	if x != nil {
+		return x.FromSelf
+	}
+	return false
+}
+
+func (x *GroupMessage) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *GroupMessage) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetEditedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EditedAt
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetUnsent() bool {
+	if x != nil {
+		return x.Unsent
+	}
+	return false
+}
+
+func (x *GroupMessage) GetEvent() GroupEventKind {
+	if x != nil {
+		return x.Event
+	}
+	return GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
+}
+
+func (x *GroupMessage) GetTargetUserIds() []string {
+	if x != nil {
+		return x.TargetUserIds
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetEventText() string {
+	if x != nil {
+		return x.EventText
+	}
+	return ""
+}
+
+func (x *GroupMessage) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetCiphertext() []byte {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *GroupMessage) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *GroupMessage) GetReportCommitment() []byte {
+	if x != nil {
+		return x.ReportCommitment
+	}
+	return nil
+}
+
+func (x *GroupMessage) GetEncrypted() bool {
+	if x != nil {
+		return x.Encrypted
+	}
+	return false
+}
+
+func (x *GroupMessage) GetControlMessage() bool {
+	if x != nil {
+		return x.ControlMessage
+	}
+	return false
+}
+
+func (x *GroupMessage) GetCiphertextRemoved() bool {
+	if x != nil {
+		return x.CiphertextRemoved
+	}
+	return false
+}
+
+type CreateGroupRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	MemberIds      []string               `protobuf:"bytes,3,rep,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
+	// Starts the group encrypted at (1, 1): the commit that adds the members' devices to the MLS group the caller's
+	// device created (epoch 0), and its welcome. Needs FEATURE_E2EE_DM on for the caller and every member
+	// (CANNOT_MESSAGE otherwise). The MLS group id the client uses is the group id (GroupID: the first 32 hex characters
+	// of SHA-256(caller uid || "|CreateGroup|" || idempotency_key)).
+	MlsInit       *GroupMlsChange `protobuf:"bytes,4,opt,name=mls_init,json=mlsInit,proto3" json:"mls_init,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateGroupRequest) Reset() {
+	*x = CreateGroupRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateGroupRequest) ProtoMessage() {}
+
+func (x *CreateGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateGroupRequest.ProtoReflect.Descriptor instead.
+func (*CreateGroupRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *CreateGroupRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *CreateGroupRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateGroupRequest) GetMemberIds() []string {
+	if x != nil {
+		return x.MemberIds
+	}
+	return nil
+}
+
+func (x *CreateGroupRequest) GetMlsInit() *GroupMlsChange {
+	if x != nil {
+		return x.MlsInit
+	}
+	return nil
+}
+
+type CreateGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateGroupResponse) Reset() {
+	*x = CreateGroupResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateGroupResponse) ProtoMessage() {}
+
+func (x *CreateGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateGroupResponse.ProtoReflect.Descriptor instead.
+func (*CreateGroupResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *CreateGroupResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type GetGroupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGroupRequest) Reset() {
+	*x = GetGroupRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGroupRequest) ProtoMessage() {}
+
+func (x *GetGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGroupRequest.ProtoReflect.Descriptor instead.
+func (*GetGroupRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetGroupRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+type GetGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGroupResponse) Reset() {
+	*x = GetGroupResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGroupResponse) ProtoMessage() {}
+
+func (x *GetGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGroupResponse.ProtoReflect.Descriptor instead.
+func (*GetGroupResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *GetGroupResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type ListGroupsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 => 20; max 50 (clamped).
+	PageSize      int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupsRequest) Reset() {
+	*x = ListGroupsRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupsRequest) ProtoMessage() {}
+
+func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupsRequest.ProtoReflect.Descriptor instead.
+func (*ListGroupsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ListGroupsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListGroupsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListGroupsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Groups []*Group               `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	// "" => no more.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupsResponse) Reset() {
+	*x = ListGroupsResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupsResponse) ProtoMessage() {}
+
+func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupsResponse.ProtoReflect.Descriptor instead.
+func (*ListGroupsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ListGroupsResponse) GetGroups() []*Group {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+func (x *ListGroupsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type RenameGroupRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RenameGroupRequest) Reset() {
+	*x = RenameGroupRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameGroupRequest) ProtoMessage() {}
+
+func (x *RenameGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameGroupRequest.ProtoReflect.Descriptor instead.
+func (*RenameGroupRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *RenameGroupRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *RenameGroupRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *RenameGroupRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type RenameGroupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenameGroupResponse) Reset() {
+	*x = RenameGroupResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameGroupResponse) ProtoMessage() {}
+
+func (x *RenameGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameGroupResponse.ProtoReflect.Descriptor instead.
+func (*RenameGroupResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *RenameGroupResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type AddGroupMembersRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MemberIds      []string               `protobuf:"bytes,3,rep,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
+	// Encrypted groups only (required there, refused otherwise): the commit adding the new members' devices, built on
+	// (mls_generation, mls_epoch), and its welcome.
+	Mls           *GroupMlsChange `protobuf:"bytes,4,opt,name=mls,proto3" json:"mls,omitempty"`
+	MlsGeneration uint64          `protobuf:"varint,5,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64          `protobuf:"varint,6,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddGroupMembersRequest) Reset() {
+	*x = AddGroupMembersRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddGroupMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddGroupMembersRequest) ProtoMessage() {}
+
+func (x *AddGroupMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddGroupMembersRequest.ProtoReflect.Descriptor instead.
+func (*AddGroupMembersRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *AddGroupMembersRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *AddGroupMembersRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *AddGroupMembersRequest) GetMemberIds() []string {
+	if x != nil {
+		return x.MemberIds
+	}
+	return nil
+}
+
+func (x *AddGroupMembersRequest) GetMls() *GroupMlsChange {
+	if x != nil {
+		return x.Mls
+	}
+	return nil
+}
+
+func (x *AddGroupMembersRequest) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *AddGroupMembersRequest) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+type AddGroupMembersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddGroupMembersResponse) Reset() {
+	*x = AddGroupMembersResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddGroupMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddGroupMembersResponse) ProtoMessage() {}
+
+func (x *AddGroupMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddGroupMembersResponse.ProtoReflect.Descriptor instead.
+func (*AddGroupMembersResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *AddGroupMembersResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type RemoveGroupMemberRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The member to remove; the caller's own id leaves the group.
+	UserId string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Encrypted groups, an admin removing someone else (required there): the commit removing that member's devices, built
+	// on (mls_generation, mls_epoch). Never with a leave.
+	Mls           *GroupMlsChange `protobuf:"bytes,4,opt,name=mls,proto3" json:"mls,omitempty"`
+	MlsGeneration uint64          `protobuf:"varint,5,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64          `protobuf:"varint,6,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveGroupMemberRequest) Reset() {
+	*x = RemoveGroupMemberRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveGroupMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveGroupMemberRequest) ProtoMessage() {}
+
+func (x *RemoveGroupMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveGroupMemberRequest.ProtoReflect.Descriptor instead.
+func (*RemoveGroupMemberRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *RemoveGroupMemberRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *RemoveGroupMemberRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *RemoveGroupMemberRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *RemoveGroupMemberRequest) GetMls() *GroupMlsChange {
+	if x != nil {
+		return x.Mls
+	}
+	return nil
+}
+
+func (x *RemoveGroupMemberRequest) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *RemoveGroupMemberRequest) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+type RemoveGroupMemberResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The group after the call; unset when the caller left.
+	Group         *Group `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveGroupMemberResponse) Reset() {
+	*x = RemoveGroupMemberResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveGroupMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveGroupMemberResponse) ProtoMessage() {}
+
+func (x *RemoveGroupMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveGroupMemberResponse.ProtoReflect.Descriptor instead.
+func (*RemoveGroupMemberResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *RemoveGroupMemberResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type SetGroupAdminRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	UserId         string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Admin          bool                   `protobuf:"varint,4,opt,name=admin,proto3" json:"admin,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetGroupAdminRequest) Reset() {
+	*x = SetGroupAdminRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGroupAdminRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGroupAdminRequest) ProtoMessage() {}
+
+func (x *SetGroupAdminRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGroupAdminRequest.ProtoReflect.Descriptor instead.
+func (*SetGroupAdminRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *SetGroupAdminRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SetGroupAdminRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *SetGroupAdminRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *SetGroupAdminRequest) GetAdmin() bool {
+	if x != nil {
+		return x.Admin
+	}
+	return false
+}
+
+type SetGroupAdminResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetGroupAdminResponse) Reset() {
+	*x = SetGroupAdminResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetGroupAdminResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetGroupAdminResponse) ProtoMessage() {}
+
+func (x *SetGroupAdminResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetGroupAdminResponse.ProtoReflect.Descriptor instead.
+func (*SetGroupAdminResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *SetGroupAdminResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type SendGroupMessageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Plaintext groups: the post grammar (NFC, <= 280 code points, <= 10 lines).
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// Encrypted groups: the MLS application message (1-8192 bytes) built at the group's current pair, and exactly 32
+	// bytes of report commitment (as SendMessage).
+	Ciphertext       []byte `protobuf:"bytes,4,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	MlsGeneration    uint64 `protobuf:"varint,5,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch         uint64 `protobuf:"varint,6,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	ReportCommitment []byte `protobuf:"bytes,7,opt,name=report_commitment,json=reportCommitment,proto3" json:"report_commitment,omitempty"`
+	ControlMessage   bool   `protobuf:"varint,8,opt,name=control_message,json=controlMessage,proto3" json:"control_message,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SendGroupMessageRequest) Reset() {
+	*x = SendGroupMessageRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendGroupMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendGroupMessageRequest) ProtoMessage() {}
+
+func (x *SendGroupMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendGroupMessageRequest.ProtoReflect.Descriptor instead.
+func (*SendGroupMessageRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *SendGroupMessageRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SendGroupMessageRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *SendGroupMessageRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *SendGroupMessageRequest) GetCiphertext() []byte {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return nil
+}
+
+func (x *SendGroupMessageRequest) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *SendGroupMessageRequest) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *SendGroupMessageRequest) GetReportCommitment() []byte {
+	if x != nil {
+		return x.ReportCommitment
+	}
+	return nil
+}
+
+func (x *SendGroupMessageRequest) GetControlMessage() bool {
+	if x != nil {
+		return x.ControlMessage
+	}
+	return false
+}
+
+type SendGroupMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *GroupMessage          `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendGroupMessageResponse) Reset() {
+	*x = SendGroupMessageResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendGroupMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendGroupMessageResponse) ProtoMessage() {}
+
+func (x *SendGroupMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendGroupMessageResponse.ProtoReflect.Descriptor instead.
+func (*SendGroupMessageResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *SendGroupMessageResponse) GetMessage() *GroupMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+type ListGroupMessagesRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	GroupId string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// 0 => 30; max 50 (clamped).
+	PageSize  int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// From a previous response: only what changed after it.
+	SinceToken    string `protobuf:"bytes,4,opt,name=since_token,json=sinceToken,proto3" json:"since_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupMessagesRequest) Reset() {
+	*x = ListGroupMessagesRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupMessagesRequest) ProtoMessage() {}
+
+func (x *ListGroupMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupMessagesRequest.ProtoReflect.Descriptor instead.
+func (*ListGroupMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ListGroupMessagesRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *ListGroupMessagesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListGroupMessagesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListGroupMessagesRequest) GetSinceToken() string {
+	if x != nil {
+		return x.SinceToken
+	}
+	return ""
+}
+
+type ListGroupMessagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first for a page; oldest change first for a since request.
+	Messages []*GroupMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	// "" => no older messages (never set on a since response).
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// Pass back as since_token to get later changes.
+	SinceToken string `protobuf:"bytes,3,opt,name=since_token,json=sinceToken,proto3" json:"since_token,omitempty"`
+	// The group, on a first page only (no page_token, no since_token).
+	Group         *Group `protobuf:"bytes,4,opt,name=group,proto3" json:"group,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupMessagesResponse) Reset() {
+	*x = ListGroupMessagesResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupMessagesResponse) ProtoMessage() {}
+
+func (x *ListGroupMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupMessagesResponse.ProtoReflect.Descriptor instead.
+func (*ListGroupMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *ListGroupMessagesResponse) GetMessages() []*GroupMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *ListGroupMessagesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListGroupMessagesResponse) GetSinceToken() string {
+	if x != nil {
+		return x.SinceToken
+	}
+	return ""
+}
+
+func (x *ListGroupMessagesResponse) GetGroup() *Group {
+	if x != nil {
+		return x.Group
+	}
+	return nil
+}
+
+type MarkGroupReadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkGroupReadRequest) Reset() {
+	*x = MarkGroupReadRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkGroupReadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkGroupReadRequest) ProtoMessage() {}
+
+func (x *MarkGroupReadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkGroupReadRequest.ProtoReflect.Descriptor instead.
+func (*MarkGroupReadRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *MarkGroupReadRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+type MarkGroupReadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkGroupReadResponse) Reset() {
+	*x = MarkGroupReadResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkGroupReadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkGroupReadResponse) ProtoMessage() {}
+
+func (x *MarkGroupReadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkGroupReadResponse.ProtoReflect.Descriptor instead.
+func (*MarkGroupReadResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{74}
+}
+
+type EditGroupMessageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MessageId      string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Text           string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *EditGroupMessageRequest) Reset() {
+	*x = EditGroupMessageRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditGroupMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditGroupMessageRequest) ProtoMessage() {}
+
+func (x *EditGroupMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditGroupMessageRequest.ProtoReflect.Descriptor instead.
+func (*EditGroupMessageRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *EditGroupMessageRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *EditGroupMessageRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *EditGroupMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *EditGroupMessageRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type EditGroupMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *GroupMessage          `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EditGroupMessageResponse) Reset() {
+	*x = EditGroupMessageResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditGroupMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditGroupMessageResponse) ProtoMessage() {}
+
+func (x *EditGroupMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditGroupMessageResponse.ProtoReflect.Descriptor instead.
+func (*EditGroupMessageResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *EditGroupMessageResponse) GetMessage() *GroupMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+type UnsendGroupMessageRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	MessageId      string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UnsendGroupMessageRequest) Reset() {
+	*x = UnsendGroupMessageRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnsendGroupMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnsendGroupMessageRequest) ProtoMessage() {}
+
+func (x *UnsendGroupMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnsendGroupMessageRequest.ProtoReflect.Descriptor instead.
+func (*UnsendGroupMessageRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *UnsendGroupMessageRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *UnsendGroupMessageRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *UnsendGroupMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+type UnsendGroupMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *GroupMessage          `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnsendGroupMessageResponse) Reset() {
+	*x = UnsendGroupMessageResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnsendGroupMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnsendGroupMessageResponse) ProtoMessage() {}
+
+func (x *UnsendGroupMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnsendGroupMessageResponse.ProtoReflect.Descriptor instead.
+func (*UnsendGroupMessageResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *UnsendGroupMessageResponse) GetMessage() *GroupMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+type CommitGroupRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	GroupId        string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The pair the commit is built on (the current pair).
+	MlsGeneration uint64          `protobuf:"varint,3,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64          `protobuf:"varint,4,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	Change        *GroupMlsChange `protobuf:"bytes,5,opt,name=change,proto3" json:"change,omitempty"`
+	// Devices this commit removes. Pending removals named here are cleared.
+	RemovedDeviceIds []string `protobuf:"bytes,6,rep,name=removed_device_ids,json=removedDeviceIds,proto3" json:"removed_device_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CommitGroupRequest) Reset() {
+	*x = CommitGroupRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommitGroupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommitGroupRequest) ProtoMessage() {}
+
+func (x *CommitGroupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommitGroupRequest.ProtoReflect.Descriptor instead.
+func (*CommitGroupRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *CommitGroupRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *CommitGroupRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *CommitGroupRequest) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *CommitGroupRequest) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *CommitGroupRequest) GetChange() *GroupMlsChange {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *CommitGroupRequest) GetRemovedDeviceIds() []string {
+	if x != nil {
+		return x.RemovedDeviceIds
+	}
+	return nil
+}
+
+type CommitGroupResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new current pair (or, for a replay, the current pair then).
+	MlsGeneration uint64 `protobuf:"varint,1,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64 `protobuf:"varint,2,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CommitGroupResponse) Reset() {
+	*x = CommitGroupResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommitGroupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommitGroupResponse) ProtoMessage() {}
+
+func (x *CommitGroupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommitGroupResponse.ProtoReflect.Descriptor instead.
+func (*CommitGroupResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *CommitGroupResponse) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *CommitGroupResponse) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+// One stored group commit. Apply in the order returned.
+type GroupCommit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MlsGeneration uint64                 `protobuf:"varint,1,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	// The epoch the commit was built on; applying it moves the group to mls_epoch + 1.
+	MlsEpoch uint64 `protobuf:"varint,2,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	Commit   []byte `protobuf:"bytes,3,opt,name=commit,proto3" json:"commit,omitempty"`
+	// "" for a sender who deleted the account.
+	SenderId      string                 `protobuf:"bytes,4,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupCommit) Reset() {
+	*x = GroupCommit{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupCommit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupCommit) ProtoMessage() {}
+
+func (x *GroupCommit) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupCommit.ProtoReflect.Descriptor instead.
+func (*GroupCommit) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *GroupCommit) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *GroupCommit) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *GroupCommit) GetCommit() []byte {
+	if x != nil {
+		return x.Commit
+	}
+	return nil
+}
+
+func (x *GroupCommit) GetSenderId() string {
+	if x != nil {
+		return x.SenderId
+	}
+	return ""
+}
+
+func (x *GroupCommit) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListGroupCommitsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	GroupId string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Commits built on a pair after this one.
+	AfterGeneration uint64 `protobuf:"varint,2,opt,name=after_generation,json=afterGeneration,proto3" json:"after_generation,omitempty"`
+	AfterEpoch      uint64 `protobuf:"varint,3,opt,name=after_epoch,json=afterEpoch,proto3" json:"after_epoch,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListGroupCommitsRequest) Reset() {
+	*x = ListGroupCommitsRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupCommitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupCommitsRequest) ProtoMessage() {}
+
+func (x *ListGroupCommitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupCommitsRequest.ProtoReflect.Descriptor instead.
+func (*ListGroupCommitsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *ListGroupCommitsRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *ListGroupCommitsRequest) GetAfterGeneration() uint64 {
+	if x != nil {
+		return x.AfterGeneration
+	}
+	return 0
+}
+
+func (x *ListGroupCommitsRequest) GetAfterEpoch() uint64 {
+	if x != nil {
+		return x.AfterEpoch
+	}
+	return 0
+}
+
+type ListGroupCommitsResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Commits []*GroupCommit         `protobuf:"bytes,1,rep,name=commits,proto3" json:"commits,omitempty"`
+	// True when more commits follow the last one returned.
+	HasMore       bool `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupCommitsResponse) Reset() {
+	*x = ListGroupCommitsResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupCommitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupCommitsResponse) ProtoMessage() {}
+
+func (x *ListGroupCommitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupCommitsResponse.ProtoReflect.Descriptor instead.
+func (*ListGroupCommitsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *ListGroupCommitsResponse) GetCommits() []*GroupCommit {
+	if x != nil {
+		return x.Commits
+	}
+	return nil
+}
+
+func (x *ListGroupCommitsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+type GroupWelcome struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32 lower-case hex; acknowledge with AckGroupWelcomes.
+	Id      string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupId string `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// The pair the commit was built on: the device joins at (mls_generation, mls_epoch + 1).
+	MlsGeneration uint64                 `protobuf:"varint,3,opt,name=mls_generation,json=mlsGeneration,proto3" json:"mls_generation,omitempty"`
+	MlsEpoch      uint64                 `protobuf:"varint,4,opt,name=mls_epoch,json=mlsEpoch,proto3" json:"mls_epoch,omitempty"`
+	Welcome       []byte                 `protobuf:"bytes,5,opt,name=welcome,proto3" json:"welcome,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupWelcome) Reset() {
+	*x = GroupWelcome{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupWelcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupWelcome) ProtoMessage() {}
+
+func (x *GroupWelcome) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupWelcome.ProtoReflect.Descriptor instead.
+func (*GroupWelcome) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *GroupWelcome) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GroupWelcome) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *GroupWelcome) GetMlsGeneration() uint64 {
+	if x != nil {
+		return x.MlsGeneration
+	}
+	return 0
+}
+
+func (x *GroupWelcome) GetMlsEpoch() uint64 {
+	if x != nil {
+		return x.MlsEpoch
+	}
+	return 0
+}
+
+func (x *GroupWelcome) GetWelcome() []byte {
+	if x != nil {
+		return x.Welcome
+	}
+	return nil
+}
+
+func (x *GroupWelcome) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListGroupWelcomesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One of the caller's registered encryption devices.
+	DeviceId      string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupWelcomesRequest) Reset() {
+	*x = ListGroupWelcomesRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupWelcomesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupWelcomesRequest) ProtoMessage() {}
+
+func (x *ListGroupWelcomesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupWelcomesRequest.ProtoReflect.Descriptor instead.
+func (*ListGroupWelcomesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *ListGroupWelcomesRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+type ListGroupWelcomesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Welcomes      []*GroupWelcome        `protobuf:"bytes,1,rep,name=welcomes,proto3" json:"welcomes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGroupWelcomesResponse) Reset() {
+	*x = ListGroupWelcomesResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGroupWelcomesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGroupWelcomesResponse) ProtoMessage() {}
+
+func (x *ListGroupWelcomesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGroupWelcomesResponse.ProtoReflect.Descriptor instead.
+func (*ListGroupWelcomesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *ListGroupWelcomesResponse) GetWelcomes() []*GroupWelcome {
+	if x != nil {
+		return x.Welcomes
+	}
+	return nil
+}
+
+type AckGroupWelcomesRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	DeviceId       string                 `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// 1-50 welcome ids.
+	Ids           []string `protobuf:"bytes,3,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AckGroupWelcomesRequest) Reset() {
+	*x = AckGroupWelcomesRequest{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AckGroupWelcomesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AckGroupWelcomesRequest) ProtoMessage() {}
+
+func (x *AckGroupWelcomesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AckGroupWelcomesRequest.ProtoReflect.Descriptor instead.
+func (*AckGroupWelcomesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *AckGroupWelcomesRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *AckGroupWelcomesRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *AckGroupWelcomesRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type AckGroupWelcomesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AckGroupWelcomesResponse) Reset() {
+	*x = AckGroupWelcomesResponse{}
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AckGroupWelcomesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AckGroupWelcomesResponse) ProtoMessage() {}
+
+func (x *AckGroupWelcomesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_messaging_v1_messaging_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AckGroupWelcomesResponse.ProtoReflect.Descriptor instead.
+func (*AckGroupWelcomesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP(), []int{88}
+}
+
 var File_dzeroth_messaging_v1_messaging_proto protoreflect.FileDescriptor
 
 const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
@@ -4657,7 +7273,204 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x10\n" +
 	"\x03ids\x18\x03 \x03(\tR\x03ids\"\x15\n" +
-	"\x13AckWelcomesResponse*S\n" +
+	"\x13AckWelcomesResponse\"\x9a\x01\n" +
+	"\x0eGroupMlsChange\x12\x16\n" +
+	"\x06commit\x18\x01 \x01(\fR\x06commit\x12\x18\n" +
+	"\awelcome\x18\x02 \x01(\fR\awelcome\x12,\n" +
+	"\x12welcome_device_ids\x18\x03 \x03(\tR\x10welcomeDeviceIds\x12(\n" +
+	"\x10sender_device_id\x18\x04 \x01(\tR\x0esenderDeviceId\"\xb2\x01\n" +
+	"\vGroupMember\x125\n" +
+	"\x04user\x18\x01 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x04user\x12\x14\n" +
+	"\x05admin\x18\x02 \x01(\bR\x05admin\x127\n" +
+	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12\x1d\n" +
+	"\n" +
+	"device_ids\x18\x04 \x03(\tR\tdeviceIds\"\xec\x05\n" +
+	"\x05Group\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
+	"\amembers\x18\x03 \x03(\v2!.dzeroth.messaging.v1.GroupMemberR\amembers\x12!\n" +
+	"\fmember_count\x18\x04 \x01(\x05R\vmemberCount\x12&\n" +
+	"\x0fcaller_is_admin\x18\x05 \x01(\bR\rcallerIsAdmin\x12!\n" +
+	"\flast_snippet\x18\x06 \x01(\tR\vlastSnippet\x12*\n" +
+	"\x0elast_sender_id\x18\a \x01(\tB\x04\xe8\xe0\x18\x01R\flastSenderId\x12B\n" +
+	"\x0flast_message_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\rlastMessageAt\x12!\n" +
+	"\funread_count\x18\t \x01(\x03R\vunreadCount\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12C\n" +
+	"\n" +
+	"last_event\x18\f \x01(\x0e2$.dzeroth.messaging.v1.GroupEventKindR\tlastEvent\x12E\n" +
+	"\n" +
+	"encryption\x18\r \x01(\x0e2%.dzeroth.messaging.v1.GroupEncryptionR\n" +
+	"encryption\x12%\n" +
+	"\x0emls_generation\x18\x0e \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x0f \x01(\x04R\bmlsEpoch\x12;\n" +
+	"\x1apending_removal_device_ids\x18\x10 \x03(\tR\x17pendingRemovalDeviceIds\"\xe4\x05\n" +
+	"\fGroupMessage\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12!\n" +
+	"\tsender_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x01R\bsenderId\x12\x1b\n" +
+	"\tfrom_self\x18\x04 \x01(\bR\bfromSelf\x12\x12\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\tedited_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\x12\x16\n" +
+	"\x06unsent\x18\b \x01(\bR\x06unsent\x12:\n" +
+	"\x05event\x18\t \x01(\x0e2$.dzeroth.messaging.v1.GroupEventKindR\x05event\x12,\n" +
+	"\x0ftarget_user_ids\x18\n" +
+	" \x03(\tB\x04\xe8\xe0\x18\x01R\rtargetUserIds\x12\x1d\n" +
+	"\n" +
+	"event_text\x18\v \x01(\tR\teventText\x129\n" +
+	"\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\r \x01(\fR\n" +
+	"ciphertext\x12%\n" +
+	"\x0emls_generation\x18\x0e \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x0f \x01(\x04R\bmlsEpoch\x12+\n" +
+	"\x11report_commitment\x18\x10 \x01(\fR\x10reportCommitment\x12\x1c\n" +
+	"\tencrypted\x18\x11 \x01(\bR\tencrypted\x12'\n" +
+	"\x0fcontrol_message\x18\x12 \x01(\bR\x0econtrolMessage\x12-\n" +
+	"\x12ciphertext_removed\x18\x13 \x01(\bR\x11ciphertextRemoved\"\xb7\x01\n" +
+	"\x12CreateGroupRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
+	"\n" +
+	"member_ids\x18\x03 \x03(\tB\x04\xe8\xe0\x18\x01R\tmemberIds\x12?\n" +
+	"\bmls_init\x18\x04 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\amlsInit\"H\n" +
+	"\x13CreateGroupResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\",\n" +
+	"\x0fGetGroupRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"E\n" +
+	"\x10GetGroupResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"O\n" +
+	"\x11ListGroupsRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"q\n" +
+	"\x12ListGroupsResponse\x123\n" +
+	"\x06groups\x18\x01 \x03(\v2\x1b.dzeroth.messaging.v1.GroupR\x06groups\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"l\n" +
+	"\x12RenameGroupRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"H\n" +
+	"\x13RenameGroupResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\xfd\x01\n" +
+	"\x16AddGroupMembersRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12#\n" +
+	"\n" +
+	"member_ids\x18\x03 \x03(\tB\x04\xe8\xe0\x18\x01R\tmemberIds\x126\n" +
+	"\x03mls\x18\x04 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\x03mls\x12%\n" +
+	"\x0emls_generation\x18\x05 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x06 \x01(\x04R\bmlsEpoch\"L\n" +
+	"\x17AddGroupMembersResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\xf9\x01\n" +
+	"\x18RemoveGroupMemberRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
+	"\auser_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x126\n" +
+	"\x03mls\x18\x04 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\x03mls\x12%\n" +
+	"\x0emls_generation\x18\x05 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x06 \x01(\x04R\bmlsEpoch\"N\n" +
+	"\x19RemoveGroupMemberResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\x8f\x01\n" +
+	"\x14SetGroupAdminRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
+	"\auser_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x14\n" +
+	"\x05admin\x18\x04 \x01(\bR\x05admin\"J\n" +
+	"\x15SetGroupAdminResponse\x121\n" +
+	"\x05group\x18\x01 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"\xab\x02\n" +
+	"\x17SendGroupMessageRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\x04 \x01(\fR\n" +
+	"ciphertext\x12%\n" +
+	"\x0emls_generation\x18\x05 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x06 \x01(\x04R\bmlsEpoch\x12+\n" +
+	"\x11report_commitment\x18\a \x01(\fR\x10reportCommitment\x12'\n" +
+	"\x0fcontrol_message\x18\b \x01(\bR\x0econtrolMessage\"X\n" +
+	"\x18SendGroupMessageResponse\x12<\n" +
+	"\amessage\x18\x01 \x01(\v2\".dzeroth.messaging.v1.GroupMessageR\amessage\"\x92\x01\n" +
+	"\x18ListGroupMessagesRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\x12\x1f\n" +
+	"\vsince_token\x18\x04 \x01(\tR\n" +
+	"sinceToken\"\xd7\x01\n" +
+	"\x19ListGroupMessagesResponse\x12>\n" +
+	"\bmessages\x18\x01 \x03(\v2\".dzeroth.messaging.v1.GroupMessageR\bmessages\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
+	"\vsince_token\x18\x03 \x01(\tR\n" +
+	"sinceToken\x121\n" +
+	"\x05group\x18\x04 \x01(\v2\x1b.dzeroth.messaging.v1.GroupR\x05group\"1\n" +
+	"\x14MarkGroupReadRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"\x17\n" +
+	"\x15MarkGroupReadResponse\"\x90\x01\n" +
+	"\x17EditGroupMessageRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"X\n" +
+	"\x18EditGroupMessageResponse\x12<\n" +
+	"\amessage\x18\x01 \x01(\v2\".dzeroth.messaging.v1.GroupMessageR\amessage\"~\n" +
+	"\x19UnsendGroupMessageRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\"Z\n" +
+	"\x1aUnsendGroupMessageResponse\x12<\n" +
+	"\amessage\x18\x01 \x01(\v2\".dzeroth.messaging.v1.GroupMessageR\amessage\"\x88\x02\n" +
+	"\x12CommitGroupRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12%\n" +
+	"\x0emls_generation\x18\x03 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x04 \x01(\x04R\bmlsEpoch\x12<\n" +
+	"\x06change\x18\x05 \x01(\v2$.dzeroth.messaging.v1.GroupMlsChangeR\x06change\x12,\n" +
+	"\x12removed_device_ids\x18\x06 \x03(\tR\x10removedDeviceIds\"Y\n" +
+	"\x13CommitGroupResponse\x12%\n" +
+	"\x0emls_generation\x18\x01 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x02 \x01(\x04R\bmlsEpoch\"\xc7\x01\n" +
+	"\vGroupCommit\x12%\n" +
+	"\x0emls_generation\x18\x01 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x02 \x01(\x04R\bmlsEpoch\x12\x16\n" +
+	"\x06commit\x18\x03 \x01(\fR\x06commit\x12!\n" +
+	"\tsender_id\x18\x04 \x01(\tB\x04\xe8\xe0\x18\x01R\bsenderId\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x80\x01\n" +
+	"\x17ListGroupCommitsRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12)\n" +
+	"\x10after_generation\x18\x02 \x01(\x04R\x0fafterGeneration\x12\x1f\n" +
+	"\vafter_epoch\x18\x03 \x01(\x04R\n" +
+	"afterEpoch\"r\n" +
+	"\x18ListGroupCommitsResponse\x12;\n" +
+	"\acommits\x18\x01 \x03(\v2!.dzeroth.messaging.v1.GroupCommitR\acommits\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\xd2\x01\n" +
+	"\fGroupWelcome\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12%\n" +
+	"\x0emls_generation\x18\x03 \x01(\x04R\rmlsGeneration\x12\x1b\n" +
+	"\tmls_epoch\x18\x04 \x01(\x04R\bmlsEpoch\x12\x18\n" +
+	"\awelcome\x18\x05 \x01(\fR\awelcome\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"7\n" +
+	"\x18ListGroupWelcomesRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"[\n" +
+	"\x19ListGroupWelcomesResponse\x12>\n" +
+	"\bwelcomes\x18\x01 \x03(\v2\".dzeroth.messaging.v1.GroupWelcomeR\bwelcomes\"q\n" +
+	"\x17AckGroupWelcomesRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
+	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x10\n" +
+	"\x03ids\x18\x03 \x03(\tR\x03ids\"\x1a\n" +
+	"\x18AckGroupWelcomesResponse*S\n" +
 	"\x10ConversationKind\x12!\n" +
 	"\x1dCONVERSATION_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CONVERSATION_KIND_DIRECT\x10\x01*x\n" +
@@ -4699,7 +7512,21 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"*MESSAGE_SUGGESTION_REASON_COMMUNITY_MEMBER\x10\x04*\\\n" +
 	"\x11EpochMessageOrder\x12#\n" +
 	"\x1fEPOCH_MESSAGE_ORDER_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x012\xfa\x10\n" +
+	"\x1eEPOCH_MESSAGE_ORDER_CREATED_AT\x10\x01*\xbc\x02\n" +
+	"\x0eGroupEventKind\x12 \n" +
+	"\x1cGROUP_EVENT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15GROUP_EVENT_KIND_TEXT\x10\x01\x12\x1c\n" +
+	"\x18GROUP_EVENT_KIND_CREATED\x10\x02\x12\x1c\n" +
+	"\x18GROUP_EVENT_KIND_RENAMED\x10\x03\x12\"\n" +
+	"\x1eGROUP_EVENT_KIND_MEMBERS_ADDED\x10\x04\x12#\n" +
+	"\x1fGROUP_EVENT_KIND_MEMBER_REMOVED\x10\x05\x12 \n" +
+	"\x1cGROUP_EVENT_KIND_MEMBER_LEFT\x10\x06\x12\"\n" +
+	"\x1eGROUP_EVENT_KIND_ADMIN_GRANTED\x10\a\x12\"\n" +
+	"\x1eGROUP_EVENT_KIND_ADMIN_REVOKED\x10\b*h\n" +
+	"\x0fGroupEncryption\x12 \n" +
+	"\x1cGROUP_ENCRYPTION_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15GROUP_ENCRYPTION_NONE\x10\x01\x12\x18\n" +
+	"\x14GROUP_ENCRYPTION_MLS\x10\x022\xe6\x1e\n" +
 	"\x10MessagingService\x12b\n" +
 	"\vSendMessage\x12(.dzeroth.messaging.v1.SendMessageRequest\x1a).dzeroth.messaging.v1.SendMessageResponse\x12p\n" +
 	"\x0eCheckPostShare\x12+.dzeroth.messaging.v1.CheckPostShareRequest\x1a,.dzeroth.messaging.v1.CheckPostShareResponse\"\x03\x90\x02\x01\x12y\n" +
@@ -4718,7 +7545,24 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x13TombstoneOwnMessage\x120.dzeroth.messaging.v1.TombstoneOwnMessageRequest\x1a1.dzeroth.messaging.v1.TombstoneOwnMessageResponse\x12}\n" +
 	"\x14CreateRealtimeTicket\x121.dzeroth.messaging.v1.CreateRealtimeTicketRequest\x1a2.dzeroth.messaging.v1.CreateRealtimeTicketResponse\x12b\n" +
 	"\vEditMessage\x12(.dzeroth.messaging.v1.EditMessageRequest\x1a).dzeroth.messaging.v1.EditMessageResponse\x12n\n" +
-	"\x0fSetMessageTimer\x12,.dzeroth.messaging.v1.SetMessageTimerRequest\x1a-.dzeroth.messaging.v1.SetMessageTimerResponseBIZGgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1;messagingv1b\x06proto3"
+	"\x0fSetMessageTimer\x12,.dzeroth.messaging.v1.SetMessageTimerRequest\x1a-.dzeroth.messaging.v1.SetMessageTimerResponse\x12b\n" +
+	"\vCreateGroup\x12(.dzeroth.messaging.v1.CreateGroupRequest\x1a).dzeroth.messaging.v1.CreateGroupResponse\x12^\n" +
+	"\bGetGroup\x12%.dzeroth.messaging.v1.GetGroupRequest\x1a&.dzeroth.messaging.v1.GetGroupResponse\"\x03\x90\x02\x01\x12d\n" +
+	"\n" +
+	"ListGroups\x12'.dzeroth.messaging.v1.ListGroupsRequest\x1a(.dzeroth.messaging.v1.ListGroupsResponse\"\x03\x90\x02\x01\x12b\n" +
+	"\vRenameGroup\x12(.dzeroth.messaging.v1.RenameGroupRequest\x1a).dzeroth.messaging.v1.RenameGroupResponse\x12n\n" +
+	"\x0fAddGroupMembers\x12,.dzeroth.messaging.v1.AddGroupMembersRequest\x1a-.dzeroth.messaging.v1.AddGroupMembersResponse\x12t\n" +
+	"\x11RemoveGroupMember\x12..dzeroth.messaging.v1.RemoveGroupMemberRequest\x1a/.dzeroth.messaging.v1.RemoveGroupMemberResponse\x12h\n" +
+	"\rSetGroupAdmin\x12*.dzeroth.messaging.v1.SetGroupAdminRequest\x1a+.dzeroth.messaging.v1.SetGroupAdminResponse\x12q\n" +
+	"\x10SendGroupMessage\x12-.dzeroth.messaging.v1.SendGroupMessageRequest\x1a..dzeroth.messaging.v1.SendGroupMessageResponse\x12y\n" +
+	"\x11ListGroupMessages\x12..dzeroth.messaging.v1.ListGroupMessagesRequest\x1a/.dzeroth.messaging.v1.ListGroupMessagesResponse\"\x03\x90\x02\x01\x12h\n" +
+	"\rMarkGroupRead\x12*.dzeroth.messaging.v1.MarkGroupReadRequest\x1a+.dzeroth.messaging.v1.MarkGroupReadResponse\x12q\n" +
+	"\x10EditGroupMessage\x12-.dzeroth.messaging.v1.EditGroupMessageRequest\x1a..dzeroth.messaging.v1.EditGroupMessageResponse\x12w\n" +
+	"\x12UnsendGroupMessage\x12/.dzeroth.messaging.v1.UnsendGroupMessageRequest\x1a0.dzeroth.messaging.v1.UnsendGroupMessageResponse\x12b\n" +
+	"\vCommitGroup\x12(.dzeroth.messaging.v1.CommitGroupRequest\x1a).dzeroth.messaging.v1.CommitGroupResponse\x12v\n" +
+	"\x10ListGroupCommits\x12-.dzeroth.messaging.v1.ListGroupCommitsRequest\x1a..dzeroth.messaging.v1.ListGroupCommitsResponse\"\x03\x90\x02\x01\x12y\n" +
+	"\x11ListGroupWelcomes\x12..dzeroth.messaging.v1.ListGroupWelcomesRequest\x1a/.dzeroth.messaging.v1.ListGroupWelcomesResponse\"\x03\x90\x02\x01\x12q\n" +
+	"\x10AckGroupWelcomes\x12-.dzeroth.messaging.v1.AckGroupWelcomesRequest\x1a..dzeroth.messaging.v1.AckGroupWelcomesResponseBIZGgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1;messagingv1b\x06proto3"
 
 var (
 	file_dzeroth_messaging_v1_messaging_proto_rawDescOnce sync.Once
@@ -4732,8 +7576,8 @@ func file_dzeroth_messaging_v1_messaging_proto_rawDescGZIP() []byte {
 	return file_dzeroth_messaging_v1_messaging_proto_rawDescData
 }
 
-var file_dzeroth_messaging_v1_messaging_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_dzeroth_messaging_v1_messaging_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_dzeroth_messaging_v1_messaging_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_dzeroth_messaging_v1_messaging_proto_msgTypes = make([]protoimpl.MessageInfo, 89)
 var file_dzeroth_messaging_v1_messaging_proto_goTypes = []any{
 	(ConversationKind)(0),                   // 0: dzeroth.messaging.v1.ConversationKind
 	(ConversationState)(0),                  // 1: dzeroth.messaging.v1.ConversationState
@@ -4744,149 +7588,253 @@ var file_dzeroth_messaging_v1_messaging_proto_goTypes = []any{
 	(MessageReceiptKind)(0),                 // 6: dzeroth.messaging.v1.MessageReceiptKind
 	(MessageSuggestionReason)(0),            // 7: dzeroth.messaging.v1.MessageSuggestionReason
 	(EpochMessageOrder)(0),                  // 8: dzeroth.messaging.v1.EpochMessageOrder
-	(*Conversation)(nil),                    // 9: dzeroth.messaging.v1.Conversation
-	(*MessagePreview)(nil),                  // 10: dzeroth.messaging.v1.MessagePreview
-	(*Message)(nil),                         // 11: dzeroth.messaging.v1.Message
-	(*MessageContent)(nil),                  // 12: dzeroth.messaging.v1.MessageContent
-	(*MessageReceipt)(nil),                  // 13: dzeroth.messaging.v1.MessageReceipt
-	(*MessageTtlUpdate)(nil),                // 14: dzeroth.messaging.v1.MessageTtlUpdate
-	(*MessageMedia)(nil),                    // 15: dzeroth.messaging.v1.MessageMedia
-	(*MessageReaction)(nil),                 // 16: dzeroth.messaging.v1.MessageReaction
-	(*MessageEdit)(nil),                     // 17: dzeroth.messaging.v1.MessageEdit
-	(*MessageDelete)(nil),                   // 18: dzeroth.messaging.v1.MessageDelete
-	(*SendMessageRequest)(nil),              // 19: dzeroth.messaging.v1.SendMessageRequest
-	(*EditMessageRequest)(nil),              // 20: dzeroth.messaging.v1.EditMessageRequest
-	(*EditMessageResponse)(nil),             // 21: dzeroth.messaging.v1.EditMessageResponse
-	(*SetMessageTimerRequest)(nil),          // 22: dzeroth.messaging.v1.SetMessageTimerRequest
-	(*SetMessageTimerResponse)(nil),         // 23: dzeroth.messaging.v1.SetMessageTimerResponse
-	(*TombstoneOwnMessageRequest)(nil),      // 24: dzeroth.messaging.v1.TombstoneOwnMessageRequest
-	(*TombstoneOwnMessageResponse)(nil),     // 25: dzeroth.messaging.v1.TombstoneOwnMessageResponse
-	(*CreateRealtimeTicketRequest)(nil),     // 26: dzeroth.messaging.v1.CreateRealtimeTicketRequest
-	(*CreateRealtimeTicketResponse)(nil),    // 27: dzeroth.messaging.v1.CreateRealtimeTicketResponse
-	(*MlsInit)(nil),                         // 28: dzeroth.messaging.v1.MlsInit
-	(*SendMessageResponse)(nil),             // 29: dzeroth.messaging.v1.SendMessageResponse
-	(*CheckPostShareRequest)(nil),           // 30: dzeroth.messaging.v1.CheckPostShareRequest
-	(*CheckPostShareResponse)(nil),          // 31: dzeroth.messaging.v1.CheckPostShareResponse
-	(*ListConversationsRequest)(nil),        // 32: dzeroth.messaging.v1.ListConversationsRequest
-	(*ListConversationsResponse)(nil),       // 33: dzeroth.messaging.v1.ListConversationsResponse
-	(*ListMessagesRequest)(nil),             // 34: dzeroth.messaging.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),            // 35: dzeroth.messaging.v1.ListMessagesResponse
-	(*MarkConversationReadRequest)(nil),     // 36: dzeroth.messaging.v1.MarkConversationReadRequest
-	(*MarkConversationReadResponse)(nil),    // 37: dzeroth.messaging.v1.MarkConversationReadResponse
-	(*AcceptMessageRequestRequest)(nil),     // 38: dzeroth.messaging.v1.AcceptMessageRequestRequest
-	(*AcceptMessageRequestResponse)(nil),    // 39: dzeroth.messaging.v1.AcceptMessageRequestResponse
-	(*DeleteConversationRequest)(nil),       // 40: dzeroth.messaging.v1.DeleteConversationRequest
-	(*DeleteConversationResponse)(nil),      // 41: dzeroth.messaging.v1.DeleteConversationResponse
-	(*ListMessageSuggestionsRequest)(nil),   // 42: dzeroth.messaging.v1.ListMessageSuggestionsRequest
-	(*MessageSuggestion)(nil),               // 43: dzeroth.messaging.v1.MessageSuggestion
-	(*ListMessageSuggestionsResponse)(nil),  // 44: dzeroth.messaging.v1.ListMessageSuggestionsResponse
-	(*CommitConversationRequest)(nil),       // 45: dzeroth.messaging.v1.CommitConversationRequest
-	(*CommitConversationResponse)(nil),      // 46: dzeroth.messaging.v1.CommitConversationResponse
-	(*ConversationCommit)(nil),              // 47: dzeroth.messaging.v1.ConversationCommit
-	(*ListConversationCommitsRequest)(nil),  // 48: dzeroth.messaging.v1.ListConversationCommitsRequest
-	(*ListConversationCommitsResponse)(nil), // 49: dzeroth.messaging.v1.ListConversationCommitsResponse
-	(*ListEpochMessagesRequest)(nil),        // 50: dzeroth.messaging.v1.ListEpochMessagesRequest
-	(*ListEpochMessagesResponse)(nil),       // 51: dzeroth.messaging.v1.ListEpochMessagesResponse
-	(*ListMessageTombstonesRequest)(nil),    // 52: dzeroth.messaging.v1.ListMessageTombstonesRequest
-	(*MessageTombstone)(nil),                // 53: dzeroth.messaging.v1.MessageTombstone
-	(*ListMessageTombstonesResponse)(nil),   // 54: dzeroth.messaging.v1.ListMessageTombstonesResponse
-	(*Welcome)(nil),                         // 55: dzeroth.messaging.v1.Welcome
-	(*ListWelcomesRequest)(nil),             // 56: dzeroth.messaging.v1.ListWelcomesRequest
-	(*ListWelcomesResponse)(nil),            // 57: dzeroth.messaging.v1.ListWelcomesResponse
-	(*AckWelcomesRequest)(nil),              // 58: dzeroth.messaging.v1.AckWelcomesRequest
-	(*AckWelcomesResponse)(nil),             // 59: dzeroth.messaging.v1.AckWelcomesResponse
-	(*v1.AuthorSnapshot)(nil),               // 60: dzeroth.common.v1.AuthorSnapshot
-	(*timestamppb.Timestamp)(nil),           // 61: google.protobuf.Timestamp
-	(*v11.EmbeddedPost)(nil),                // 62: dzeroth.posts.v1.EmbeddedPost
-	(v12.BeaconActivity)(0),                 // 63: dzeroth.beacons.v1.BeaconActivity
+	(GroupEventKind)(0),                     // 9: dzeroth.messaging.v1.GroupEventKind
+	(GroupEncryption)(0),                    // 10: dzeroth.messaging.v1.GroupEncryption
+	(*Conversation)(nil),                    // 11: dzeroth.messaging.v1.Conversation
+	(*MessagePreview)(nil),                  // 12: dzeroth.messaging.v1.MessagePreview
+	(*Message)(nil),                         // 13: dzeroth.messaging.v1.Message
+	(*MessageContent)(nil),                  // 14: dzeroth.messaging.v1.MessageContent
+	(*MessageReceipt)(nil),                  // 15: dzeroth.messaging.v1.MessageReceipt
+	(*MessageTtlUpdate)(nil),                // 16: dzeroth.messaging.v1.MessageTtlUpdate
+	(*MessageMedia)(nil),                    // 17: dzeroth.messaging.v1.MessageMedia
+	(*MessageReaction)(nil),                 // 18: dzeroth.messaging.v1.MessageReaction
+	(*MessageEdit)(nil),                     // 19: dzeroth.messaging.v1.MessageEdit
+	(*MessageDelete)(nil),                   // 20: dzeroth.messaging.v1.MessageDelete
+	(*SendMessageRequest)(nil),              // 21: dzeroth.messaging.v1.SendMessageRequest
+	(*EditMessageRequest)(nil),              // 22: dzeroth.messaging.v1.EditMessageRequest
+	(*EditMessageResponse)(nil),             // 23: dzeroth.messaging.v1.EditMessageResponse
+	(*SetMessageTimerRequest)(nil),          // 24: dzeroth.messaging.v1.SetMessageTimerRequest
+	(*SetMessageTimerResponse)(nil),         // 25: dzeroth.messaging.v1.SetMessageTimerResponse
+	(*TombstoneOwnMessageRequest)(nil),      // 26: dzeroth.messaging.v1.TombstoneOwnMessageRequest
+	(*TombstoneOwnMessageResponse)(nil),     // 27: dzeroth.messaging.v1.TombstoneOwnMessageResponse
+	(*CreateRealtimeTicketRequest)(nil),     // 28: dzeroth.messaging.v1.CreateRealtimeTicketRequest
+	(*CreateRealtimeTicketResponse)(nil),    // 29: dzeroth.messaging.v1.CreateRealtimeTicketResponse
+	(*MlsInit)(nil),                         // 30: dzeroth.messaging.v1.MlsInit
+	(*SendMessageResponse)(nil),             // 31: dzeroth.messaging.v1.SendMessageResponse
+	(*CheckPostShareRequest)(nil),           // 32: dzeroth.messaging.v1.CheckPostShareRequest
+	(*CheckPostShareResponse)(nil),          // 33: dzeroth.messaging.v1.CheckPostShareResponse
+	(*ListConversationsRequest)(nil),        // 34: dzeroth.messaging.v1.ListConversationsRequest
+	(*ListConversationsResponse)(nil),       // 35: dzeroth.messaging.v1.ListConversationsResponse
+	(*ListMessagesRequest)(nil),             // 36: dzeroth.messaging.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),            // 37: dzeroth.messaging.v1.ListMessagesResponse
+	(*MarkConversationReadRequest)(nil),     // 38: dzeroth.messaging.v1.MarkConversationReadRequest
+	(*MarkConversationReadResponse)(nil),    // 39: dzeroth.messaging.v1.MarkConversationReadResponse
+	(*AcceptMessageRequestRequest)(nil),     // 40: dzeroth.messaging.v1.AcceptMessageRequestRequest
+	(*AcceptMessageRequestResponse)(nil),    // 41: dzeroth.messaging.v1.AcceptMessageRequestResponse
+	(*DeleteConversationRequest)(nil),       // 42: dzeroth.messaging.v1.DeleteConversationRequest
+	(*DeleteConversationResponse)(nil),      // 43: dzeroth.messaging.v1.DeleteConversationResponse
+	(*ListMessageSuggestionsRequest)(nil),   // 44: dzeroth.messaging.v1.ListMessageSuggestionsRequest
+	(*MessageSuggestion)(nil),               // 45: dzeroth.messaging.v1.MessageSuggestion
+	(*ListMessageSuggestionsResponse)(nil),  // 46: dzeroth.messaging.v1.ListMessageSuggestionsResponse
+	(*CommitConversationRequest)(nil),       // 47: dzeroth.messaging.v1.CommitConversationRequest
+	(*CommitConversationResponse)(nil),      // 48: dzeroth.messaging.v1.CommitConversationResponse
+	(*ConversationCommit)(nil),              // 49: dzeroth.messaging.v1.ConversationCommit
+	(*ListConversationCommitsRequest)(nil),  // 50: dzeroth.messaging.v1.ListConversationCommitsRequest
+	(*ListConversationCommitsResponse)(nil), // 51: dzeroth.messaging.v1.ListConversationCommitsResponse
+	(*ListEpochMessagesRequest)(nil),        // 52: dzeroth.messaging.v1.ListEpochMessagesRequest
+	(*ListEpochMessagesResponse)(nil),       // 53: dzeroth.messaging.v1.ListEpochMessagesResponse
+	(*ListMessageTombstonesRequest)(nil),    // 54: dzeroth.messaging.v1.ListMessageTombstonesRequest
+	(*MessageTombstone)(nil),                // 55: dzeroth.messaging.v1.MessageTombstone
+	(*ListMessageTombstonesResponse)(nil),   // 56: dzeroth.messaging.v1.ListMessageTombstonesResponse
+	(*Welcome)(nil),                         // 57: dzeroth.messaging.v1.Welcome
+	(*ListWelcomesRequest)(nil),             // 58: dzeroth.messaging.v1.ListWelcomesRequest
+	(*ListWelcomesResponse)(nil),            // 59: dzeroth.messaging.v1.ListWelcomesResponse
+	(*AckWelcomesRequest)(nil),              // 60: dzeroth.messaging.v1.AckWelcomesRequest
+	(*AckWelcomesResponse)(nil),             // 61: dzeroth.messaging.v1.AckWelcomesResponse
+	(*GroupMlsChange)(nil),                  // 62: dzeroth.messaging.v1.GroupMlsChange
+	(*GroupMember)(nil),                     // 63: dzeroth.messaging.v1.GroupMember
+	(*Group)(nil),                           // 64: dzeroth.messaging.v1.Group
+	(*GroupMessage)(nil),                    // 65: dzeroth.messaging.v1.GroupMessage
+	(*CreateGroupRequest)(nil),              // 66: dzeroth.messaging.v1.CreateGroupRequest
+	(*CreateGroupResponse)(nil),             // 67: dzeroth.messaging.v1.CreateGroupResponse
+	(*GetGroupRequest)(nil),                 // 68: dzeroth.messaging.v1.GetGroupRequest
+	(*GetGroupResponse)(nil),                // 69: dzeroth.messaging.v1.GetGroupResponse
+	(*ListGroupsRequest)(nil),               // 70: dzeroth.messaging.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),              // 71: dzeroth.messaging.v1.ListGroupsResponse
+	(*RenameGroupRequest)(nil),              // 72: dzeroth.messaging.v1.RenameGroupRequest
+	(*RenameGroupResponse)(nil),             // 73: dzeroth.messaging.v1.RenameGroupResponse
+	(*AddGroupMembersRequest)(nil),          // 74: dzeroth.messaging.v1.AddGroupMembersRequest
+	(*AddGroupMembersResponse)(nil),         // 75: dzeroth.messaging.v1.AddGroupMembersResponse
+	(*RemoveGroupMemberRequest)(nil),        // 76: dzeroth.messaging.v1.RemoveGroupMemberRequest
+	(*RemoveGroupMemberResponse)(nil),       // 77: dzeroth.messaging.v1.RemoveGroupMemberResponse
+	(*SetGroupAdminRequest)(nil),            // 78: dzeroth.messaging.v1.SetGroupAdminRequest
+	(*SetGroupAdminResponse)(nil),           // 79: dzeroth.messaging.v1.SetGroupAdminResponse
+	(*SendGroupMessageRequest)(nil),         // 80: dzeroth.messaging.v1.SendGroupMessageRequest
+	(*SendGroupMessageResponse)(nil),        // 81: dzeroth.messaging.v1.SendGroupMessageResponse
+	(*ListGroupMessagesRequest)(nil),        // 82: dzeroth.messaging.v1.ListGroupMessagesRequest
+	(*ListGroupMessagesResponse)(nil),       // 83: dzeroth.messaging.v1.ListGroupMessagesResponse
+	(*MarkGroupReadRequest)(nil),            // 84: dzeroth.messaging.v1.MarkGroupReadRequest
+	(*MarkGroupReadResponse)(nil),           // 85: dzeroth.messaging.v1.MarkGroupReadResponse
+	(*EditGroupMessageRequest)(nil),         // 86: dzeroth.messaging.v1.EditGroupMessageRequest
+	(*EditGroupMessageResponse)(nil),        // 87: dzeroth.messaging.v1.EditGroupMessageResponse
+	(*UnsendGroupMessageRequest)(nil),       // 88: dzeroth.messaging.v1.UnsendGroupMessageRequest
+	(*UnsendGroupMessageResponse)(nil),      // 89: dzeroth.messaging.v1.UnsendGroupMessageResponse
+	(*CommitGroupRequest)(nil),              // 90: dzeroth.messaging.v1.CommitGroupRequest
+	(*CommitGroupResponse)(nil),             // 91: dzeroth.messaging.v1.CommitGroupResponse
+	(*GroupCommit)(nil),                     // 92: dzeroth.messaging.v1.GroupCommit
+	(*ListGroupCommitsRequest)(nil),         // 93: dzeroth.messaging.v1.ListGroupCommitsRequest
+	(*ListGroupCommitsResponse)(nil),        // 94: dzeroth.messaging.v1.ListGroupCommitsResponse
+	(*GroupWelcome)(nil),                    // 95: dzeroth.messaging.v1.GroupWelcome
+	(*ListGroupWelcomesRequest)(nil),        // 96: dzeroth.messaging.v1.ListGroupWelcomesRequest
+	(*ListGroupWelcomesResponse)(nil),       // 97: dzeroth.messaging.v1.ListGroupWelcomesResponse
+	(*AckGroupWelcomesRequest)(nil),         // 98: dzeroth.messaging.v1.AckGroupWelcomesRequest
+	(*AckGroupWelcomesResponse)(nil),        // 99: dzeroth.messaging.v1.AckGroupWelcomesResponse
+	(*v1.AuthorSnapshot)(nil),               // 100: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),           // 101: google.protobuf.Timestamp
+	(*v11.EmbeddedPost)(nil),                // 102: dzeroth.posts.v1.EmbeddedPost
+	(v12.BeaconActivity)(0),                 // 103: dzeroth.beacons.v1.BeaconActivity
 }
 var file_dzeroth_messaging_v1_messaging_proto_depIdxs = []int32{
-	0,  // 0: dzeroth.messaging.v1.Conversation.kind:type_name -> dzeroth.messaging.v1.ConversationKind
-	60, // 1: dzeroth.messaging.v1.Conversation.peer:type_name -> dzeroth.common.v1.AuthorSnapshot
-	1,  // 2: dzeroth.messaging.v1.Conversation.state:type_name -> dzeroth.messaging.v1.ConversationState
-	2,  // 3: dzeroth.messaging.v1.Conversation.folder:type_name -> dzeroth.messaging.v1.Folder
-	10, // 4: dzeroth.messaging.v1.Conversation.last_message:type_name -> dzeroth.messaging.v1.MessagePreview
-	61, // 5: dzeroth.messaging.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
-	61, // 6: dzeroth.messaging.v1.Conversation.peer_read_at:type_name -> google.protobuf.Timestamp
-	3,  // 7: dzeroth.messaging.v1.Conversation.encryption:type_name -> dzeroth.messaging.v1.ConversationEncryption
-	4,  // 8: dzeroth.messaging.v1.MessagePreview.state:type_name -> dzeroth.messaging.v1.MessageState
-	61, // 9: dzeroth.messaging.v1.MessagePreview.created_at:type_name -> google.protobuf.Timestamp
-	4,  // 10: dzeroth.messaging.v1.Message.state:type_name -> dzeroth.messaging.v1.MessageState
-	61, // 11: dzeroth.messaging.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	62, // 12: dzeroth.messaging.v1.Message.shared_post:type_name -> dzeroth.posts.v1.EmbeddedPost
-	61, // 13: dzeroth.messaging.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
-	61, // 14: dzeroth.messaging.v1.Message.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 15: dzeroth.messaging.v1.MessageContent.reaction:type_name -> dzeroth.messaging.v1.MessageReaction
-	17, // 16: dzeroth.messaging.v1.MessageContent.edit:type_name -> dzeroth.messaging.v1.MessageEdit
-	18, // 17: dzeroth.messaging.v1.MessageContent.delete:type_name -> dzeroth.messaging.v1.MessageDelete
-	5,  // 18: dzeroth.messaging.v1.MessageContent.type:type_name -> dzeroth.messaging.v1.MessageContentType
-	13, // 19: dzeroth.messaging.v1.MessageContent.receipt:type_name -> dzeroth.messaging.v1.MessageReceipt
-	14, // 20: dzeroth.messaging.v1.MessageContent.ttl_update:type_name -> dzeroth.messaging.v1.MessageTtlUpdate
-	15, // 21: dzeroth.messaging.v1.MessageContent.media:type_name -> dzeroth.messaging.v1.MessageMedia
-	6,  // 22: dzeroth.messaging.v1.MessageReceipt.kind:type_name -> dzeroth.messaging.v1.MessageReceiptKind
-	28, // 23: dzeroth.messaging.v1.SendMessageRequest.mls_init:type_name -> dzeroth.messaging.v1.MlsInit
-	11, // 24: dzeroth.messaging.v1.EditMessageResponse.message:type_name -> dzeroth.messaging.v1.Message
-	11, // 25: dzeroth.messaging.v1.SendMessageResponse.message:type_name -> dzeroth.messaging.v1.Message
-	9,  // 26: dzeroth.messaging.v1.SendMessageResponse.conversation:type_name -> dzeroth.messaging.v1.Conversation
-	2,  // 27: dzeroth.messaging.v1.ListConversationsRequest.folder:type_name -> dzeroth.messaging.v1.Folder
-	9,  // 28: dzeroth.messaging.v1.ListConversationsResponse.conversations:type_name -> dzeroth.messaging.v1.Conversation
-	11, // 29: dzeroth.messaging.v1.ListMessagesResponse.messages:type_name -> dzeroth.messaging.v1.Message
-	9,  // 30: dzeroth.messaging.v1.ListMessagesResponse.conversation:type_name -> dzeroth.messaging.v1.Conversation
-	60, // 31: dzeroth.messaging.v1.MessageSuggestion.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	7,  // 32: dzeroth.messaging.v1.MessageSuggestion.reason:type_name -> dzeroth.messaging.v1.MessageSuggestionReason
-	63, // 33: dzeroth.messaging.v1.MessageSuggestion.plan_activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	43, // 34: dzeroth.messaging.v1.ListMessageSuggestionsResponse.suggestions:type_name -> dzeroth.messaging.v1.MessageSuggestion
-	61, // 35: dzeroth.messaging.v1.ConversationCommit.created_at:type_name -> google.protobuf.Timestamp
-	47, // 36: dzeroth.messaging.v1.ListConversationCommitsResponse.commits:type_name -> dzeroth.messaging.v1.ConversationCommit
-	8,  // 37: dzeroth.messaging.v1.ListEpochMessagesRequest.order:type_name -> dzeroth.messaging.v1.EpochMessageOrder
-	11, // 38: dzeroth.messaging.v1.ListEpochMessagesResponse.messages:type_name -> dzeroth.messaging.v1.Message
-	61, // 39: dzeroth.messaging.v1.ListEpochMessagesResponse.cleared_at:type_name -> google.protobuf.Timestamp
-	8,  // 40: dzeroth.messaging.v1.ListEpochMessagesResponse.order:type_name -> dzeroth.messaging.v1.EpochMessageOrder
-	4,  // 41: dzeroth.messaging.v1.MessageTombstone.state:type_name -> dzeroth.messaging.v1.MessageState
-	53, // 42: dzeroth.messaging.v1.ListMessageTombstonesResponse.tombstones:type_name -> dzeroth.messaging.v1.MessageTombstone
-	61, // 43: dzeroth.messaging.v1.Welcome.created_at:type_name -> google.protobuf.Timestamp
-	55, // 44: dzeroth.messaging.v1.ListWelcomesResponse.welcomes:type_name -> dzeroth.messaging.v1.Welcome
-	19, // 45: dzeroth.messaging.v1.MessagingService.SendMessage:input_type -> dzeroth.messaging.v1.SendMessageRequest
-	30, // 46: dzeroth.messaging.v1.MessagingService.CheckPostShare:input_type -> dzeroth.messaging.v1.CheckPostShareRequest
-	32, // 47: dzeroth.messaging.v1.MessagingService.ListConversations:input_type -> dzeroth.messaging.v1.ListConversationsRequest
-	34, // 48: dzeroth.messaging.v1.MessagingService.ListMessages:input_type -> dzeroth.messaging.v1.ListMessagesRequest
-	36, // 49: dzeroth.messaging.v1.MessagingService.MarkConversationRead:input_type -> dzeroth.messaging.v1.MarkConversationReadRequest
-	38, // 50: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:input_type -> dzeroth.messaging.v1.AcceptMessageRequestRequest
-	40, // 51: dzeroth.messaging.v1.MessagingService.DeleteConversation:input_type -> dzeroth.messaging.v1.DeleteConversationRequest
-	42, // 52: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:input_type -> dzeroth.messaging.v1.ListMessageSuggestionsRequest
-	45, // 53: dzeroth.messaging.v1.MessagingService.CommitConversation:input_type -> dzeroth.messaging.v1.CommitConversationRequest
-	48, // 54: dzeroth.messaging.v1.MessagingService.ListConversationCommits:input_type -> dzeroth.messaging.v1.ListConversationCommitsRequest
-	50, // 55: dzeroth.messaging.v1.MessagingService.ListEpochMessages:input_type -> dzeroth.messaging.v1.ListEpochMessagesRequest
-	56, // 56: dzeroth.messaging.v1.MessagingService.ListWelcomes:input_type -> dzeroth.messaging.v1.ListWelcomesRequest
-	58, // 57: dzeroth.messaging.v1.MessagingService.AckWelcomes:input_type -> dzeroth.messaging.v1.AckWelcomesRequest
-	52, // 58: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:input_type -> dzeroth.messaging.v1.ListMessageTombstonesRequest
-	24, // 59: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:input_type -> dzeroth.messaging.v1.TombstoneOwnMessageRequest
-	26, // 60: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:input_type -> dzeroth.messaging.v1.CreateRealtimeTicketRequest
-	20, // 61: dzeroth.messaging.v1.MessagingService.EditMessage:input_type -> dzeroth.messaging.v1.EditMessageRequest
-	22, // 62: dzeroth.messaging.v1.MessagingService.SetMessageTimer:input_type -> dzeroth.messaging.v1.SetMessageTimerRequest
-	29, // 63: dzeroth.messaging.v1.MessagingService.SendMessage:output_type -> dzeroth.messaging.v1.SendMessageResponse
-	31, // 64: dzeroth.messaging.v1.MessagingService.CheckPostShare:output_type -> dzeroth.messaging.v1.CheckPostShareResponse
-	33, // 65: dzeroth.messaging.v1.MessagingService.ListConversations:output_type -> dzeroth.messaging.v1.ListConversationsResponse
-	35, // 66: dzeroth.messaging.v1.MessagingService.ListMessages:output_type -> dzeroth.messaging.v1.ListMessagesResponse
-	37, // 67: dzeroth.messaging.v1.MessagingService.MarkConversationRead:output_type -> dzeroth.messaging.v1.MarkConversationReadResponse
-	39, // 68: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:output_type -> dzeroth.messaging.v1.AcceptMessageRequestResponse
-	41, // 69: dzeroth.messaging.v1.MessagingService.DeleteConversation:output_type -> dzeroth.messaging.v1.DeleteConversationResponse
-	44, // 70: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:output_type -> dzeroth.messaging.v1.ListMessageSuggestionsResponse
-	46, // 71: dzeroth.messaging.v1.MessagingService.CommitConversation:output_type -> dzeroth.messaging.v1.CommitConversationResponse
-	49, // 72: dzeroth.messaging.v1.MessagingService.ListConversationCommits:output_type -> dzeroth.messaging.v1.ListConversationCommitsResponse
-	51, // 73: dzeroth.messaging.v1.MessagingService.ListEpochMessages:output_type -> dzeroth.messaging.v1.ListEpochMessagesResponse
-	57, // 74: dzeroth.messaging.v1.MessagingService.ListWelcomes:output_type -> dzeroth.messaging.v1.ListWelcomesResponse
-	59, // 75: dzeroth.messaging.v1.MessagingService.AckWelcomes:output_type -> dzeroth.messaging.v1.AckWelcomesResponse
-	54, // 76: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:output_type -> dzeroth.messaging.v1.ListMessageTombstonesResponse
-	25, // 77: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:output_type -> dzeroth.messaging.v1.TombstoneOwnMessageResponse
-	27, // 78: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:output_type -> dzeroth.messaging.v1.CreateRealtimeTicketResponse
-	21, // 79: dzeroth.messaging.v1.MessagingService.EditMessage:output_type -> dzeroth.messaging.v1.EditMessageResponse
-	23, // 80: dzeroth.messaging.v1.MessagingService.SetMessageTimer:output_type -> dzeroth.messaging.v1.SetMessageTimerResponse
-	63, // [63:81] is the sub-list for method output_type
-	45, // [45:63] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	0,   // 0: dzeroth.messaging.v1.Conversation.kind:type_name -> dzeroth.messaging.v1.ConversationKind
+	100, // 1: dzeroth.messaging.v1.Conversation.peer:type_name -> dzeroth.common.v1.AuthorSnapshot
+	1,   // 2: dzeroth.messaging.v1.Conversation.state:type_name -> dzeroth.messaging.v1.ConversationState
+	2,   // 3: dzeroth.messaging.v1.Conversation.folder:type_name -> dzeroth.messaging.v1.Folder
+	12,  // 4: dzeroth.messaging.v1.Conversation.last_message:type_name -> dzeroth.messaging.v1.MessagePreview
+	101, // 5: dzeroth.messaging.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
+	101, // 6: dzeroth.messaging.v1.Conversation.peer_read_at:type_name -> google.protobuf.Timestamp
+	3,   // 7: dzeroth.messaging.v1.Conversation.encryption:type_name -> dzeroth.messaging.v1.ConversationEncryption
+	4,   // 8: dzeroth.messaging.v1.MessagePreview.state:type_name -> dzeroth.messaging.v1.MessageState
+	101, // 9: dzeroth.messaging.v1.MessagePreview.created_at:type_name -> google.protobuf.Timestamp
+	4,   // 10: dzeroth.messaging.v1.Message.state:type_name -> dzeroth.messaging.v1.MessageState
+	101, // 11: dzeroth.messaging.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	102, // 12: dzeroth.messaging.v1.Message.shared_post:type_name -> dzeroth.posts.v1.EmbeddedPost
+	101, // 13: dzeroth.messaging.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	101, // 14: dzeroth.messaging.v1.Message.expires_at:type_name -> google.protobuf.Timestamp
+	18,  // 15: dzeroth.messaging.v1.MessageContent.reaction:type_name -> dzeroth.messaging.v1.MessageReaction
+	19,  // 16: dzeroth.messaging.v1.MessageContent.edit:type_name -> dzeroth.messaging.v1.MessageEdit
+	20,  // 17: dzeroth.messaging.v1.MessageContent.delete:type_name -> dzeroth.messaging.v1.MessageDelete
+	5,   // 18: dzeroth.messaging.v1.MessageContent.type:type_name -> dzeroth.messaging.v1.MessageContentType
+	15,  // 19: dzeroth.messaging.v1.MessageContent.receipt:type_name -> dzeroth.messaging.v1.MessageReceipt
+	16,  // 20: dzeroth.messaging.v1.MessageContent.ttl_update:type_name -> dzeroth.messaging.v1.MessageTtlUpdate
+	17,  // 21: dzeroth.messaging.v1.MessageContent.media:type_name -> dzeroth.messaging.v1.MessageMedia
+	6,   // 22: dzeroth.messaging.v1.MessageReceipt.kind:type_name -> dzeroth.messaging.v1.MessageReceiptKind
+	30,  // 23: dzeroth.messaging.v1.SendMessageRequest.mls_init:type_name -> dzeroth.messaging.v1.MlsInit
+	13,  // 24: dzeroth.messaging.v1.EditMessageResponse.message:type_name -> dzeroth.messaging.v1.Message
+	13,  // 25: dzeroth.messaging.v1.SendMessageResponse.message:type_name -> dzeroth.messaging.v1.Message
+	11,  // 26: dzeroth.messaging.v1.SendMessageResponse.conversation:type_name -> dzeroth.messaging.v1.Conversation
+	2,   // 27: dzeroth.messaging.v1.ListConversationsRequest.folder:type_name -> dzeroth.messaging.v1.Folder
+	11,  // 28: dzeroth.messaging.v1.ListConversationsResponse.conversations:type_name -> dzeroth.messaging.v1.Conversation
+	13,  // 29: dzeroth.messaging.v1.ListMessagesResponse.messages:type_name -> dzeroth.messaging.v1.Message
+	11,  // 30: dzeroth.messaging.v1.ListMessagesResponse.conversation:type_name -> dzeroth.messaging.v1.Conversation
+	100, // 31: dzeroth.messaging.v1.MessageSuggestion.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	7,   // 32: dzeroth.messaging.v1.MessageSuggestion.reason:type_name -> dzeroth.messaging.v1.MessageSuggestionReason
+	103, // 33: dzeroth.messaging.v1.MessageSuggestion.plan_activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	45,  // 34: dzeroth.messaging.v1.ListMessageSuggestionsResponse.suggestions:type_name -> dzeroth.messaging.v1.MessageSuggestion
+	101, // 35: dzeroth.messaging.v1.ConversationCommit.created_at:type_name -> google.protobuf.Timestamp
+	49,  // 36: dzeroth.messaging.v1.ListConversationCommitsResponse.commits:type_name -> dzeroth.messaging.v1.ConversationCommit
+	8,   // 37: dzeroth.messaging.v1.ListEpochMessagesRequest.order:type_name -> dzeroth.messaging.v1.EpochMessageOrder
+	13,  // 38: dzeroth.messaging.v1.ListEpochMessagesResponse.messages:type_name -> dzeroth.messaging.v1.Message
+	101, // 39: dzeroth.messaging.v1.ListEpochMessagesResponse.cleared_at:type_name -> google.protobuf.Timestamp
+	8,   // 40: dzeroth.messaging.v1.ListEpochMessagesResponse.order:type_name -> dzeroth.messaging.v1.EpochMessageOrder
+	4,   // 41: dzeroth.messaging.v1.MessageTombstone.state:type_name -> dzeroth.messaging.v1.MessageState
+	55,  // 42: dzeroth.messaging.v1.ListMessageTombstonesResponse.tombstones:type_name -> dzeroth.messaging.v1.MessageTombstone
+	101, // 43: dzeroth.messaging.v1.Welcome.created_at:type_name -> google.protobuf.Timestamp
+	57,  // 44: dzeroth.messaging.v1.ListWelcomesResponse.welcomes:type_name -> dzeroth.messaging.v1.Welcome
+	100, // 45: dzeroth.messaging.v1.GroupMember.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	101, // 46: dzeroth.messaging.v1.GroupMember.joined_at:type_name -> google.protobuf.Timestamp
+	63,  // 47: dzeroth.messaging.v1.Group.members:type_name -> dzeroth.messaging.v1.GroupMember
+	101, // 48: dzeroth.messaging.v1.Group.last_message_at:type_name -> google.protobuf.Timestamp
+	101, // 49: dzeroth.messaging.v1.Group.created_at:type_name -> google.protobuf.Timestamp
+	101, // 50: dzeroth.messaging.v1.Group.updated_at:type_name -> google.protobuf.Timestamp
+	9,   // 51: dzeroth.messaging.v1.Group.last_event:type_name -> dzeroth.messaging.v1.GroupEventKind
+	10,  // 52: dzeroth.messaging.v1.Group.encryption:type_name -> dzeroth.messaging.v1.GroupEncryption
+	101, // 53: dzeroth.messaging.v1.GroupMessage.created_at:type_name -> google.protobuf.Timestamp
+	101, // 54: dzeroth.messaging.v1.GroupMessage.edited_at:type_name -> google.protobuf.Timestamp
+	9,   // 55: dzeroth.messaging.v1.GroupMessage.event:type_name -> dzeroth.messaging.v1.GroupEventKind
+	101, // 56: dzeroth.messaging.v1.GroupMessage.updated_at:type_name -> google.protobuf.Timestamp
+	62,  // 57: dzeroth.messaging.v1.CreateGroupRequest.mls_init:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	64,  // 58: dzeroth.messaging.v1.CreateGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	64,  // 59: dzeroth.messaging.v1.GetGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	64,  // 60: dzeroth.messaging.v1.ListGroupsResponse.groups:type_name -> dzeroth.messaging.v1.Group
+	64,  // 61: dzeroth.messaging.v1.RenameGroupResponse.group:type_name -> dzeroth.messaging.v1.Group
+	62,  // 62: dzeroth.messaging.v1.AddGroupMembersRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	64,  // 63: dzeroth.messaging.v1.AddGroupMembersResponse.group:type_name -> dzeroth.messaging.v1.Group
+	62,  // 64: dzeroth.messaging.v1.RemoveGroupMemberRequest.mls:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	64,  // 65: dzeroth.messaging.v1.RemoveGroupMemberResponse.group:type_name -> dzeroth.messaging.v1.Group
+	64,  // 66: dzeroth.messaging.v1.SetGroupAdminResponse.group:type_name -> dzeroth.messaging.v1.Group
+	65,  // 67: dzeroth.messaging.v1.SendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	65,  // 68: dzeroth.messaging.v1.ListGroupMessagesResponse.messages:type_name -> dzeroth.messaging.v1.GroupMessage
+	64,  // 69: dzeroth.messaging.v1.ListGroupMessagesResponse.group:type_name -> dzeroth.messaging.v1.Group
+	65,  // 70: dzeroth.messaging.v1.EditGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	65,  // 71: dzeroth.messaging.v1.UnsendGroupMessageResponse.message:type_name -> dzeroth.messaging.v1.GroupMessage
+	62,  // 72: dzeroth.messaging.v1.CommitGroupRequest.change:type_name -> dzeroth.messaging.v1.GroupMlsChange
+	101, // 73: dzeroth.messaging.v1.GroupCommit.created_at:type_name -> google.protobuf.Timestamp
+	92,  // 74: dzeroth.messaging.v1.ListGroupCommitsResponse.commits:type_name -> dzeroth.messaging.v1.GroupCommit
+	101, // 75: dzeroth.messaging.v1.GroupWelcome.created_at:type_name -> google.protobuf.Timestamp
+	95,  // 76: dzeroth.messaging.v1.ListGroupWelcomesResponse.welcomes:type_name -> dzeroth.messaging.v1.GroupWelcome
+	21,  // 77: dzeroth.messaging.v1.MessagingService.SendMessage:input_type -> dzeroth.messaging.v1.SendMessageRequest
+	32,  // 78: dzeroth.messaging.v1.MessagingService.CheckPostShare:input_type -> dzeroth.messaging.v1.CheckPostShareRequest
+	34,  // 79: dzeroth.messaging.v1.MessagingService.ListConversations:input_type -> dzeroth.messaging.v1.ListConversationsRequest
+	36,  // 80: dzeroth.messaging.v1.MessagingService.ListMessages:input_type -> dzeroth.messaging.v1.ListMessagesRequest
+	38,  // 81: dzeroth.messaging.v1.MessagingService.MarkConversationRead:input_type -> dzeroth.messaging.v1.MarkConversationReadRequest
+	40,  // 82: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:input_type -> dzeroth.messaging.v1.AcceptMessageRequestRequest
+	42,  // 83: dzeroth.messaging.v1.MessagingService.DeleteConversation:input_type -> dzeroth.messaging.v1.DeleteConversationRequest
+	44,  // 84: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:input_type -> dzeroth.messaging.v1.ListMessageSuggestionsRequest
+	47,  // 85: dzeroth.messaging.v1.MessagingService.CommitConversation:input_type -> dzeroth.messaging.v1.CommitConversationRequest
+	50,  // 86: dzeroth.messaging.v1.MessagingService.ListConversationCommits:input_type -> dzeroth.messaging.v1.ListConversationCommitsRequest
+	52,  // 87: dzeroth.messaging.v1.MessagingService.ListEpochMessages:input_type -> dzeroth.messaging.v1.ListEpochMessagesRequest
+	58,  // 88: dzeroth.messaging.v1.MessagingService.ListWelcomes:input_type -> dzeroth.messaging.v1.ListWelcomesRequest
+	60,  // 89: dzeroth.messaging.v1.MessagingService.AckWelcomes:input_type -> dzeroth.messaging.v1.AckWelcomesRequest
+	54,  // 90: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:input_type -> dzeroth.messaging.v1.ListMessageTombstonesRequest
+	26,  // 91: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:input_type -> dzeroth.messaging.v1.TombstoneOwnMessageRequest
+	28,  // 92: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:input_type -> dzeroth.messaging.v1.CreateRealtimeTicketRequest
+	22,  // 93: dzeroth.messaging.v1.MessagingService.EditMessage:input_type -> dzeroth.messaging.v1.EditMessageRequest
+	24,  // 94: dzeroth.messaging.v1.MessagingService.SetMessageTimer:input_type -> dzeroth.messaging.v1.SetMessageTimerRequest
+	66,  // 95: dzeroth.messaging.v1.MessagingService.CreateGroup:input_type -> dzeroth.messaging.v1.CreateGroupRequest
+	68,  // 96: dzeroth.messaging.v1.MessagingService.GetGroup:input_type -> dzeroth.messaging.v1.GetGroupRequest
+	70,  // 97: dzeroth.messaging.v1.MessagingService.ListGroups:input_type -> dzeroth.messaging.v1.ListGroupsRequest
+	72,  // 98: dzeroth.messaging.v1.MessagingService.RenameGroup:input_type -> dzeroth.messaging.v1.RenameGroupRequest
+	74,  // 99: dzeroth.messaging.v1.MessagingService.AddGroupMembers:input_type -> dzeroth.messaging.v1.AddGroupMembersRequest
+	76,  // 100: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:input_type -> dzeroth.messaging.v1.RemoveGroupMemberRequest
+	78,  // 101: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:input_type -> dzeroth.messaging.v1.SetGroupAdminRequest
+	80,  // 102: dzeroth.messaging.v1.MessagingService.SendGroupMessage:input_type -> dzeroth.messaging.v1.SendGroupMessageRequest
+	82,  // 103: dzeroth.messaging.v1.MessagingService.ListGroupMessages:input_type -> dzeroth.messaging.v1.ListGroupMessagesRequest
+	84,  // 104: dzeroth.messaging.v1.MessagingService.MarkGroupRead:input_type -> dzeroth.messaging.v1.MarkGroupReadRequest
+	86,  // 105: dzeroth.messaging.v1.MessagingService.EditGroupMessage:input_type -> dzeroth.messaging.v1.EditGroupMessageRequest
+	88,  // 106: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:input_type -> dzeroth.messaging.v1.UnsendGroupMessageRequest
+	90,  // 107: dzeroth.messaging.v1.MessagingService.CommitGroup:input_type -> dzeroth.messaging.v1.CommitGroupRequest
+	93,  // 108: dzeroth.messaging.v1.MessagingService.ListGroupCommits:input_type -> dzeroth.messaging.v1.ListGroupCommitsRequest
+	96,  // 109: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:input_type -> dzeroth.messaging.v1.ListGroupWelcomesRequest
+	98,  // 110: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:input_type -> dzeroth.messaging.v1.AckGroupWelcomesRequest
+	31,  // 111: dzeroth.messaging.v1.MessagingService.SendMessage:output_type -> dzeroth.messaging.v1.SendMessageResponse
+	33,  // 112: dzeroth.messaging.v1.MessagingService.CheckPostShare:output_type -> dzeroth.messaging.v1.CheckPostShareResponse
+	35,  // 113: dzeroth.messaging.v1.MessagingService.ListConversations:output_type -> dzeroth.messaging.v1.ListConversationsResponse
+	37,  // 114: dzeroth.messaging.v1.MessagingService.ListMessages:output_type -> dzeroth.messaging.v1.ListMessagesResponse
+	39,  // 115: dzeroth.messaging.v1.MessagingService.MarkConversationRead:output_type -> dzeroth.messaging.v1.MarkConversationReadResponse
+	41,  // 116: dzeroth.messaging.v1.MessagingService.AcceptMessageRequest:output_type -> dzeroth.messaging.v1.AcceptMessageRequestResponse
+	43,  // 117: dzeroth.messaging.v1.MessagingService.DeleteConversation:output_type -> dzeroth.messaging.v1.DeleteConversationResponse
+	46,  // 118: dzeroth.messaging.v1.MessagingService.ListMessageSuggestions:output_type -> dzeroth.messaging.v1.ListMessageSuggestionsResponse
+	48,  // 119: dzeroth.messaging.v1.MessagingService.CommitConversation:output_type -> dzeroth.messaging.v1.CommitConversationResponse
+	51,  // 120: dzeroth.messaging.v1.MessagingService.ListConversationCommits:output_type -> dzeroth.messaging.v1.ListConversationCommitsResponse
+	53,  // 121: dzeroth.messaging.v1.MessagingService.ListEpochMessages:output_type -> dzeroth.messaging.v1.ListEpochMessagesResponse
+	59,  // 122: dzeroth.messaging.v1.MessagingService.ListWelcomes:output_type -> dzeroth.messaging.v1.ListWelcomesResponse
+	61,  // 123: dzeroth.messaging.v1.MessagingService.AckWelcomes:output_type -> dzeroth.messaging.v1.AckWelcomesResponse
+	56,  // 124: dzeroth.messaging.v1.MessagingService.ListMessageTombstones:output_type -> dzeroth.messaging.v1.ListMessageTombstonesResponse
+	27,  // 125: dzeroth.messaging.v1.MessagingService.TombstoneOwnMessage:output_type -> dzeroth.messaging.v1.TombstoneOwnMessageResponse
+	29,  // 126: dzeroth.messaging.v1.MessagingService.CreateRealtimeTicket:output_type -> dzeroth.messaging.v1.CreateRealtimeTicketResponse
+	23,  // 127: dzeroth.messaging.v1.MessagingService.EditMessage:output_type -> dzeroth.messaging.v1.EditMessageResponse
+	25,  // 128: dzeroth.messaging.v1.MessagingService.SetMessageTimer:output_type -> dzeroth.messaging.v1.SetMessageTimerResponse
+	67,  // 129: dzeroth.messaging.v1.MessagingService.CreateGroup:output_type -> dzeroth.messaging.v1.CreateGroupResponse
+	69,  // 130: dzeroth.messaging.v1.MessagingService.GetGroup:output_type -> dzeroth.messaging.v1.GetGroupResponse
+	71,  // 131: dzeroth.messaging.v1.MessagingService.ListGroups:output_type -> dzeroth.messaging.v1.ListGroupsResponse
+	73,  // 132: dzeroth.messaging.v1.MessagingService.RenameGroup:output_type -> dzeroth.messaging.v1.RenameGroupResponse
+	75,  // 133: dzeroth.messaging.v1.MessagingService.AddGroupMembers:output_type -> dzeroth.messaging.v1.AddGroupMembersResponse
+	77,  // 134: dzeroth.messaging.v1.MessagingService.RemoveGroupMember:output_type -> dzeroth.messaging.v1.RemoveGroupMemberResponse
+	79,  // 135: dzeroth.messaging.v1.MessagingService.SetGroupAdmin:output_type -> dzeroth.messaging.v1.SetGroupAdminResponse
+	81,  // 136: dzeroth.messaging.v1.MessagingService.SendGroupMessage:output_type -> dzeroth.messaging.v1.SendGroupMessageResponse
+	83,  // 137: dzeroth.messaging.v1.MessagingService.ListGroupMessages:output_type -> dzeroth.messaging.v1.ListGroupMessagesResponse
+	85,  // 138: dzeroth.messaging.v1.MessagingService.MarkGroupRead:output_type -> dzeroth.messaging.v1.MarkGroupReadResponse
+	87,  // 139: dzeroth.messaging.v1.MessagingService.EditGroupMessage:output_type -> dzeroth.messaging.v1.EditGroupMessageResponse
+	89,  // 140: dzeroth.messaging.v1.MessagingService.UnsendGroupMessage:output_type -> dzeroth.messaging.v1.UnsendGroupMessageResponse
+	91,  // 141: dzeroth.messaging.v1.MessagingService.CommitGroup:output_type -> dzeroth.messaging.v1.CommitGroupResponse
+	94,  // 142: dzeroth.messaging.v1.MessagingService.ListGroupCommits:output_type -> dzeroth.messaging.v1.ListGroupCommitsResponse
+	97,  // 143: dzeroth.messaging.v1.MessagingService.ListGroupWelcomes:output_type -> dzeroth.messaging.v1.ListGroupWelcomesResponse
+	99,  // 144: dzeroth.messaging.v1.MessagingService.AckGroupWelcomes:output_type -> dzeroth.messaging.v1.AckGroupWelcomesResponse
+	111, // [111:145] is the sub-list for method output_type
+	77,  // [77:111] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_messaging_v1_messaging_proto_init() }
@@ -4903,8 +7851,8 @@ func file_dzeroth_messaging_v1_messaging_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_messaging_v1_messaging_proto_rawDesc), len(file_dzeroth_messaging_v1_messaging_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   51,
+			NumEnums:      11,
+			NumMessages:   89,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

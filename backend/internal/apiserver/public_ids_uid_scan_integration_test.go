@@ -376,6 +376,14 @@ func (r *uidScanRig) seed() {
 		Target: &messagingv1.SendMessageRequest_RecipientUserId{RecipientUserId: A.Pub}, Text: "F says hi"}))
 	uidScanOK(r, "F messages A", sm, err)
 
+	// Group chat: F creates a group with A; F, then A, write in it (A's message is the group's last).
+	cg, err := r.msg.CreateGroup(ctx, authed(r.tok[F], &messagingv1.CreateGroupRequest{IdempotencyKey: uidScanKey("sgrp"), Name: "Scan group", MemberIds: []string{A.Pub}}))
+	w.Group = uidScanOK(r, "F creates a group with A", cg, err).GetGroup().GetId()
+	gm, err := r.msg.SendGroupMessage(ctx, authed(r.tok[F], &messagingv1.SendGroupMessageRequest{IdempotencyKey: uidScanKey("sgm"), GroupId: w.Group, Text: "F in the group"}))
+	w.GroupMsgF = uidScanOK(r, "F writes in the group", gm, err).GetMessage().GetId()
+	gm, err = r.msg.SendGroupMessage(ctx, authed(r.tok[A], &messagingv1.SendGroupMessageRequest{IdempotencyKey: uidScanKey("sgm"), GroupId: w.Group, Text: "A in the group"}))
+	uidScanOK(r, "A writes in the group", gm, err)
+
 	// Scheduled posts and article drafts (F's own).
 	sched := func(step string) string {
 		resp, err := e.posts.SchedulePost(ctx, authed(r.tok[F], &postsv1.SchedulePostRequest{IdempotencyKey: uidScanKey("ssched"), Text: "scheduled " + step, PublishAt: timestamppb.New(time.Now().Add(2 * time.Hour))}))

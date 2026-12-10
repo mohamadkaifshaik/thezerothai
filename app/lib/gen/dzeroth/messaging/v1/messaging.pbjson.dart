@@ -173,6 +173,46 @@ final $typed_data.Uint8List epochMessageOrderDescriptor = $convert.base64Decode(
     'ChFFcG9jaE1lc3NhZ2VPcmRlchIjCh9FUE9DSF9NRVNTQUdFX09SREVSX1VOU1BFQ0lGSUVEEA'
     'ASIgoeRVBPQ0hfTUVTU0FHRV9PUkRFUl9DUkVBVEVEX0FUEAE=');
 
+@$core.Deprecated('Use groupEventKindDescriptor instead')
+const GroupEventKind$json = {
+  '1': 'GroupEventKind',
+  '2': [
+    {'1': 'GROUP_EVENT_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'GROUP_EVENT_KIND_TEXT', '2': 1},
+    {'1': 'GROUP_EVENT_KIND_CREATED', '2': 2},
+    {'1': 'GROUP_EVENT_KIND_RENAMED', '2': 3},
+    {'1': 'GROUP_EVENT_KIND_MEMBERS_ADDED', '2': 4},
+    {'1': 'GROUP_EVENT_KIND_MEMBER_REMOVED', '2': 5},
+    {'1': 'GROUP_EVENT_KIND_MEMBER_LEFT', '2': 6},
+    {'1': 'GROUP_EVENT_KIND_ADMIN_GRANTED', '2': 7},
+    {'1': 'GROUP_EVENT_KIND_ADMIN_REVOKED', '2': 8},
+  ],
+};
+
+/// Descriptor for `GroupEventKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List groupEventKindDescriptor = $convert.base64Decode(
+    'Cg5Hcm91cEV2ZW50S2luZBIgChxHUk9VUF9FVkVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVR1'
+    'JPVVBfRVZFTlRfS0lORF9URVhUEAESHAoYR1JPVVBfRVZFTlRfS0lORF9DUkVBVEVEEAISHAoY'
+    'R1JPVVBfRVZFTlRfS0lORF9SRU5BTUVEEAMSIgoeR1JPVVBfRVZFTlRfS0lORF9NRU1CRVJTX0'
+    'FEREVEEAQSIwofR1JPVVBfRVZFTlRfS0lORF9NRU1CRVJfUkVNT1ZFRBAFEiAKHEdST1VQX0VW'
+    'RU5UX0tJTkRfTUVNQkVSX0xFRlQQBhIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX0dSQU5URU'
+    'QQBxIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX1JFVk9LRUQQCA==');
+
+@$core.Deprecated('Use groupEncryptionDescriptor instead')
+const GroupEncryption$json = {
+  '1': 'GroupEncryption',
+  '2': [
+    {'1': 'GROUP_ENCRYPTION_UNSPECIFIED', '2': 0},
+    {'1': 'GROUP_ENCRYPTION_NONE', '2': 1},
+    {'1': 'GROUP_ENCRYPTION_MLS', '2': 2},
+  ],
+};
+
+/// Descriptor for `GroupEncryption`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List groupEncryptionDescriptor = $convert.base64Decode(
+    'Cg9Hcm91cEVuY3J5cHRpb24SIAocR1JPVVBfRU5DUllQVElPTl9VTlNQRUNJRklFRBAAEhkKFU'
+    'dST1VQX0VOQ1JZUFRJT05fTk9ORRABEhgKFEdST1VQX0VOQ1JZUFRJT05fTUxTEAI=');
+
 @$core.Deprecated('Use conversationDescriptor instead')
 const Conversation$json = {
   '1': 'Conversation',
@@ -1441,6 +1481,925 @@ const AckWelcomesResponse$json = {
 final $typed_data.Uint8List ackWelcomesResponseDescriptor =
     $convert.base64Decode('ChNBY2tXZWxjb21lc1Jlc3BvbnNl');
 
+@$core.Deprecated('Use groupMlsChangeDescriptor instead')
+const GroupMlsChange$json = {
+  '1': 'GroupMlsChange',
+  '2': [
+    {'1': 'commit', '3': 1, '4': 1, '5': 12, '10': 'commit'},
+    {'1': 'welcome', '3': 2, '4': 1, '5': 12, '10': 'welcome'},
+    {
+      '1': 'welcome_device_ids',
+      '3': 3,
+      '4': 3,
+      '5': 9,
+      '10': 'welcomeDeviceIds'
+    },
+    {'1': 'sender_device_id', '3': 4, '4': 1, '5': 9, '10': 'senderDeviceId'},
+  ],
+};
+
+/// Descriptor for `GroupMlsChange`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupMlsChangeDescriptor = $convert.base64Decode(
+    'Cg5Hcm91cE1sc0NoYW5nZRIWCgZjb21taXQYASABKAxSBmNvbW1pdBIYCgd3ZWxjb21lGAIgAS'
+    'gMUgd3ZWxjb21lEiwKEndlbGNvbWVfZGV2aWNlX2lkcxgDIAMoCVIQd2VsY29tZURldmljZUlk'
+    'cxIoChBzZW5kZXJfZGV2aWNlX2lkGAQgASgJUg5zZW5kZXJEZXZpY2VJZA==');
+
+@$core.Deprecated('Use groupMemberDescriptor instead')
+const GroupMember$json = {
+  '1': 'GroupMember',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'user'
+    },
+    {'1': 'admin', '3': 2, '4': 1, '5': 8, '10': 'admin'},
+    {
+      '1': 'joined_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'joinedAt'
+    },
+    {'1': 'device_ids', '3': 4, '4': 3, '5': 9, '10': 'deviceIds'},
+  ],
+};
+
+/// Descriptor for `GroupMember`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupMemberDescriptor = $convert.base64Decode(
+    'CgtHcm91cE1lbWJlchI1CgR1c2VyGAEgASgLMiEuZHplcm90aC5jb21tb24udjEuQXV0aG9yU2'
+    '5hcHNob3RSBHVzZXISFAoFYWRtaW4YAiABKAhSBWFkbWluEjcKCWpvaW5lZF9hdBgDIAEoCzIa'
+    'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCGpvaW5lZEF0Eh0KCmRldmljZV9pZHMYBCADKA'
+    'lSCWRldmljZUlkcw==');
+
+@$core.Deprecated('Use groupDescriptor instead')
+const Group$json = {
+  '1': 'Group',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'members',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMember',
+      '10': 'members'
+    },
+    {'1': 'member_count', '3': 4, '4': 1, '5': 5, '10': 'memberCount'},
+    {'1': 'caller_is_admin', '3': 5, '4': 1, '5': 8, '10': 'callerIsAdmin'},
+    {'1': 'last_snippet', '3': 6, '4': 1, '5': 9, '10': 'lastSnippet'},
+    {
+      '1': 'last_sender_id',
+      '3': 7,
+      '4': 1,
+      '5': 9,
+      '8': {},
+      '10': 'lastSenderId'
+    },
+    {
+      '1': 'last_message_at',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'lastMessageAt'
+    },
+    {'1': 'unread_count', '3': 9, '4': 1, '5': 3, '10': 'unreadCount'},
+    {
+      '1': 'created_at',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'updated_at',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'updatedAt'
+    },
+    {
+      '1': 'last_event',
+      '3': 12,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.messaging.v1.GroupEventKind',
+      '10': 'lastEvent'
+    },
+    {
+      '1': 'encryption',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.messaging.v1.GroupEncryption',
+      '10': 'encryption'
+    },
+    {'1': 'mls_generation', '3': 14, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 15, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {
+      '1': 'pending_removal_device_ids',
+      '3': 16,
+      '4': 3,
+      '5': 9,
+      '10': 'pendingRemovalDeviceIds'
+    },
+  ],
+};
+
+/// Descriptor for `Group`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupDescriptor = $convert.base64Decode(
+    'CgVHcm91cBIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRI7CgdtZW1iZXJzGA'
+    'MgAygLMiEuZHplcm90aC5tZXNzYWdpbmcudjEuR3JvdXBNZW1iZXJSB21lbWJlcnMSIQoMbWVt'
+    'YmVyX2NvdW50GAQgASgFUgttZW1iZXJDb3VudBImCg9jYWxsZXJfaXNfYWRtaW4YBSABKAhSDW'
+    'NhbGxlcklzQWRtaW4SIQoMbGFzdF9zbmlwcGV0GAYgASgJUgtsYXN0U25pcHBldBIqCg5sYXN0'
+    'X3NlbmRlcl9pZBgHIAEoCUIE6OAYAVIMbGFzdFNlbmRlcklkEkIKD2xhc3RfbWVzc2FnZV9hdB'
+    'gIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSDWxhc3RNZXNzYWdlQXQSIQoMdW5y'
+    'ZWFkX2NvdW50GAkgASgDUgt1bnJlYWRDb3VudBI5CgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2'
+    'xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EjkKCnVwZGF0ZWRfYXQYCyABKAsyGi5n'
+    'b29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl1cGRhdGVkQXQSQwoKbGFzdF9ldmVudBgMIAEoDj'
+    'IkLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwRXZlbnRLaW5kUglsYXN0RXZlbnQSRQoKZW5j'
+    'cnlwdGlvbhgNIAEoDjIlLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwRW5jcnlwdGlvblIKZW'
+    '5jcnlwdGlvbhIlCg5tbHNfZ2VuZXJhdGlvbhgOIAEoBFINbWxzR2VuZXJhdGlvbhIbCgltbHNf'
+    'ZXBvY2gYDyABKARSCG1sc0Vwb2NoEjsKGnBlbmRpbmdfcmVtb3ZhbF9kZXZpY2VfaWRzGBAgAy'
+    'gJUhdwZW5kaW5nUmVtb3ZhbERldmljZUlkcw==');
+
+@$core.Deprecated('Use groupMessageDescriptor instead')
+const GroupMessage$json = {
+  '1': 'GroupMessage',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'sender_id', '3': 3, '4': 1, '5': 9, '8': {}, '10': 'senderId'},
+    {'1': 'from_self', '3': 4, '4': 1, '5': 8, '10': 'fromSelf'},
+    {'1': 'text', '3': 5, '4': 1, '5': 9, '10': 'text'},
+    {
+      '1': 'created_at',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'edited_at',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'editedAt'
+    },
+    {'1': 'unsent', '3': 8, '4': 1, '5': 8, '10': 'unsent'},
+    {
+      '1': 'event',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.messaging.v1.GroupEventKind',
+      '10': 'event'
+    },
+    {
+      '1': 'target_user_ids',
+      '3': 10,
+      '4': 3,
+      '5': 9,
+      '8': {},
+      '10': 'targetUserIds'
+    },
+    {'1': 'event_text', '3': 11, '4': 1, '5': 9, '10': 'eventText'},
+    {
+      '1': 'updated_at',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'updatedAt'
+    },
+    {'1': 'ciphertext', '3': 13, '4': 1, '5': 12, '10': 'ciphertext'},
+    {'1': 'mls_generation', '3': 14, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 15, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {
+      '1': 'report_commitment',
+      '3': 16,
+      '4': 1,
+      '5': 12,
+      '10': 'reportCommitment'
+    },
+    {'1': 'encrypted', '3': 17, '4': 1, '5': 8, '10': 'encrypted'},
+    {'1': 'control_message', '3': 18, '4': 1, '5': 8, '10': 'controlMessage'},
+    {
+      '1': 'ciphertext_removed',
+      '3': 19,
+      '4': 1,
+      '5': 8,
+      '10': 'ciphertextRemoved'
+    },
+  ],
+};
+
+/// Descriptor for `GroupMessage`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupMessageDescriptor = $convert.base64Decode(
+    'CgxHcm91cE1lc3NhZ2USDgoCaWQYASABKAlSAmlkEhkKCGdyb3VwX2lkGAIgASgJUgdncm91cE'
+    'lkEiEKCXNlbmRlcl9pZBgDIAEoCUIE6OAYAVIIc2VuZGVySWQSGwoJZnJvbV9zZWxmGAQgASgI'
+    'Ughmcm9tU2VsZhISCgR0ZXh0GAUgASgJUgR0ZXh0EjkKCmNyZWF0ZWRfYXQYBiABKAsyGi5nb2'
+    '9nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSNwoJZWRpdGVkX2F0GAcgASgLMhou'
+    'Z29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIIZWRpdGVkQXQSFgoGdW5zZW50GAggASgIUgZ1bn'
+    'NlbnQSOgoFZXZlbnQYCSABKA4yJC5kemVyb3RoLm1lc3NhZ2luZy52MS5Hcm91cEV2ZW50S2lu'
+    'ZFIFZXZlbnQSLAoPdGFyZ2V0X3VzZXJfaWRzGAogAygJQgTo4BgBUg10YXJnZXRVc2VySWRzEh'
+    '0KCmV2ZW50X3RleHQYCyABKAlSCWV2ZW50VGV4dBI5Cgp1cGRhdGVkX2F0GAwgASgLMhouZ29v'
+    'Z2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJdXBkYXRlZEF0Eh4KCmNpcGhlcnRleHQYDSABKAxSCm'
+    'NpcGhlcnRleHQSJQoObWxzX2dlbmVyYXRpb24YDiABKARSDW1sc0dlbmVyYXRpb24SGwoJbWxz'
+    'X2Vwb2NoGA8gASgEUghtbHNFcG9jaBIrChFyZXBvcnRfY29tbWl0bWVudBgQIAEoDFIQcmVwb3'
+    'J0Q29tbWl0bWVudBIcCgllbmNyeXB0ZWQYESABKAhSCWVuY3J5cHRlZBInCg9jb250cm9sX21l'
+    'c3NhZ2UYEiABKAhSDmNvbnRyb2xNZXNzYWdlEi0KEmNpcGhlcnRleHRfcmVtb3ZlZBgTIAEoCF'
+    'IRY2lwaGVydGV4dFJlbW92ZWQ=');
+
+@$core.Deprecated('Use createGroupRequestDescriptor instead')
+const CreateGroupRequest$json = {
+  '1': 'CreateGroupRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'member_ids', '3': 3, '4': 3, '5': 9, '8': {}, '10': 'memberIds'},
+    {
+      '1': 'mls_init',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMlsChange',
+      '10': 'mlsInit'
+    },
+  ],
+};
+
+/// Descriptor for `CreateGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createGroupRequestDescriptor = $convert.base64Decode(
+    'ChJDcmVhdGVHcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
+    '5jeUtleRISCgRuYW1lGAIgASgJUgRuYW1lEiMKCm1lbWJlcl9pZHMYAyADKAlCBOjgGAFSCW1l'
+    'bWJlcklkcxI/CghtbHNfaW5pdBgEIAEoCzIkLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwTW'
+    'xzQ2hhbmdlUgdtbHNJbml0');
+
+@$core.Deprecated('Use createGroupResponseDescriptor instead')
+const CreateGroupResponse$json = {
+  '1': 'CreateGroupResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `CreateGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createGroupResponseDescriptor = $convert.base64Decode(
+    'ChNDcmVhdGVHcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbm'
+    'cudjEuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use getGroupRequestDescriptor instead')
+const GetGroupRequest$json = {
+  '1': 'GetGroupRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `GetGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getGroupRequestDescriptor = $convert.base64Decode(
+    'Cg9HZXRHcm91cFJlcXVlc3QSGQoIZ3JvdXBfaWQYASABKAlSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use getGroupResponseDescriptor instead')
+const GetGroupResponse$json = {
+  '1': 'GetGroupResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `GetGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getGroupResponseDescriptor = $convert.base64Decode(
+    'ChBHZXRHcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbmcudj'
+    'EuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use listGroupsRequestDescriptor instead')
+const ListGroupsRequest$json = {
+  '1': 'ListGroupsRequest',
+  '2': [
+    {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListGroupsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupsRequestDescriptor = $convert.base64Decode(
+    'ChFMaXN0R3JvdXBzUmVxdWVzdBIbCglwYWdlX3NpemUYASABKAVSCHBhZ2VTaXplEh0KCnBhZ2'
+    'VfdG9rZW4YAiABKAlSCXBhZ2VUb2tlbg==');
+
+@$core.Deprecated('Use listGroupsResponseDescriptor instead')
+const ListGroupsResponse$json = {
+  '1': 'ListGroupsResponse',
+  '2': [
+    {
+      '1': 'groups',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'groups'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListGroupsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupsResponseDescriptor = $convert.base64Decode(
+    'ChJMaXN0R3JvdXBzUmVzcG9uc2USMwoGZ3JvdXBzGAEgAygLMhsuZHplcm90aC5tZXNzYWdpbm'
+    'cudjEuR3JvdXBSBmdyb3VwcxImCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlSDW5leHRQYWdlVG9r'
+    'ZW4=');
+
+@$core.Deprecated('Use renameGroupRequestDescriptor instead')
+const RenameGroupRequest$json = {
+  '1': 'RenameGroupRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+  ],
+};
+
+/// Descriptor for `RenameGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameGroupRequestDescriptor = $convert.base64Decode(
+    'ChJSZW5hbWVHcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
+    '5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBISCgRuYW1lGAMgASgJUgRuYW1l');
+
+@$core.Deprecated('Use renameGroupResponseDescriptor instead')
+const RenameGroupResponse$json = {
+  '1': 'RenameGroupResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `RenameGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List renameGroupResponseDescriptor = $convert.base64Decode(
+    'ChNSZW5hbWVHcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbm'
+    'cudjEuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use addGroupMembersRequestDescriptor instead')
+const AddGroupMembersRequest$json = {
+  '1': 'AddGroupMembersRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'member_ids', '3': 3, '4': 3, '5': 9, '8': {}, '10': 'memberIds'},
+    {
+      '1': 'mls',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMlsChange',
+      '10': 'mls'
+    },
+    {'1': 'mls_generation', '3': 5, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 6, '4': 1, '5': 4, '10': 'mlsEpoch'},
+  ],
+};
+
+/// Descriptor for `AddGroupMembersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List addGroupMembersRequestDescriptor = $convert.base64Decode(
+    'ChZBZGRHcm91cE1lbWJlcnNSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaWRlbX'
+    'BvdGVuY3lLZXkSGQoIZ3JvdXBfaWQYAiABKAlSB2dyb3VwSWQSIwoKbWVtYmVyX2lkcxgDIAMo'
+    'CUIE6OAYAVIJbWVtYmVySWRzEjYKA21scxgEIAEoCzIkLmR6ZXJvdGgubWVzc2FnaW5nLnYxLk'
+    'dyb3VwTWxzQ2hhbmdlUgNtbHMSJQoObWxzX2dlbmVyYXRpb24YBSABKARSDW1sc0dlbmVyYXRp'
+    'b24SGwoJbWxzX2Vwb2NoGAYgASgEUghtbHNFcG9jaA==');
+
+@$core.Deprecated('Use addGroupMembersResponseDescriptor instead')
+const AddGroupMembersResponse$json = {
+  '1': 'AddGroupMembersResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `AddGroupMembersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List addGroupMembersResponseDescriptor =
+    $convert.base64Decode(
+        'ChdBZGRHcm91cE1lbWJlcnNSZXNwb25zZRIxCgVncm91cBgBIAEoCzIbLmR6ZXJvdGgubWVzc2'
+        'FnaW5nLnYxLkdyb3VwUgVncm91cA==');
+
+@$core.Deprecated('Use removeGroupMemberRequestDescriptor instead')
+const RemoveGroupMemberRequest$json = {
+  '1': 'RemoveGroupMemberRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'user_id', '3': 3, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {
+      '1': 'mls',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMlsChange',
+      '10': 'mls'
+    },
+    {'1': 'mls_generation', '3': 5, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 6, '4': 1, '5': 4, '10': 'mlsEpoch'},
+  ],
+};
+
+/// Descriptor for `RemoveGroupMemberRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeGroupMemberRequestDescriptor = $convert.base64Decode(
+    'ChhSZW1vdmVHcm91cE1lbWJlclJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZG'
+    'VtcG90ZW5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIdCgd1c2VyX2lkGAMgASgJ'
+    'QgTo4BgBUgZ1c2VySWQSNgoDbWxzGAQgASgLMiQuZHplcm90aC5tZXNzYWdpbmcudjEuR3JvdX'
+    'BNbHNDaGFuZ2VSA21scxIlCg5tbHNfZ2VuZXJhdGlvbhgFIAEoBFINbWxzR2VuZXJhdGlvbhIb'
+    'CgltbHNfZXBvY2gYBiABKARSCG1sc0Vwb2No');
+
+@$core.Deprecated('Use removeGroupMemberResponseDescriptor instead')
+const RemoveGroupMemberResponse$json = {
+  '1': 'RemoveGroupMemberResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `RemoveGroupMemberResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removeGroupMemberResponseDescriptor =
+    $convert.base64Decode(
+        'ChlSZW1vdmVHcm91cE1lbWJlclJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZX'
+        'NzYWdpbmcudjEuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use setGroupAdminRequestDescriptor instead')
+const SetGroupAdminRequest$json = {
+  '1': 'SetGroupAdminRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'user_id', '3': 3, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {'1': 'admin', '3': 4, '4': 1, '5': 8, '10': 'admin'},
+  ],
+};
+
+/// Descriptor for `SetGroupAdminRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setGroupAdminRequestDescriptor = $convert.base64Decode(
+    'ChRTZXRHcm91cEFkbWluUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW1wb3'
+    'RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEh0KB3VzZXJfaWQYAyABKAlCBOjg'
+    'GAFSBnVzZXJJZBIUCgVhZG1pbhgEIAEoCFIFYWRtaW4=');
+
+@$core.Deprecated('Use setGroupAdminResponseDescriptor instead')
+const SetGroupAdminResponse$json = {
+  '1': 'SetGroupAdminResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `SetGroupAdminResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setGroupAdminResponseDescriptor = $convert.base64Decode(
+    'ChVTZXRHcm91cEFkbWluUmVzcG9uc2USMQoFZ3JvdXAYASABKAsyGy5kemVyb3RoLm1lc3NhZ2'
+    'luZy52MS5Hcm91cFIFZ3JvdXA=');
+
+@$core.Deprecated('Use sendGroupMessageRequestDescriptor instead')
+const SendGroupMessageRequest$json = {
+  '1': 'SendGroupMessageRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'ciphertext', '3': 4, '4': 1, '5': 12, '10': 'ciphertext'},
+    {'1': 'mls_generation', '3': 5, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 6, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {
+      '1': 'report_commitment',
+      '3': 7,
+      '4': 1,
+      '5': 12,
+      '10': 'reportCommitment'
+    },
+    {'1': 'control_message', '3': 8, '4': 1, '5': 8, '10': 'controlMessage'},
+  ],
+};
+
+/// Descriptor for `SendGroupMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sendGroupMessageRequestDescriptor = $convert.base64Decode(
+    'ChdTZW5kR3JvdXBNZXNzYWdlUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW'
+    '1wb3RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEhIKBHRleHQYAyABKAlSBHRl'
+    'eHQSHgoKY2lwaGVydGV4dBgEIAEoDFIKY2lwaGVydGV4dBIlCg5tbHNfZ2VuZXJhdGlvbhgFIA'
+    'EoBFINbWxzR2VuZXJhdGlvbhIbCgltbHNfZXBvY2gYBiABKARSCG1sc0Vwb2NoEisKEXJlcG9y'
+    'dF9jb21taXRtZW50GAcgASgMUhByZXBvcnRDb21taXRtZW50EicKD2NvbnRyb2xfbWVzc2FnZR'
+    'gIIAEoCFIOY29udHJvbE1lc3NhZ2U=');
+
+@$core.Deprecated('Use sendGroupMessageResponseDescriptor instead')
+const SendGroupMessageResponse$json = {
+  '1': 'SendGroupMessageResponse',
+  '2': [
+    {
+      '1': 'message',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMessage',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `SendGroupMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sendGroupMessageResponseDescriptor =
+    $convert.base64Decode(
+        'ChhTZW5kR3JvdXBNZXNzYWdlUmVzcG9uc2USPAoHbWVzc2FnZRgBIAEoCzIiLmR6ZXJvdGgubW'
+        'Vzc2FnaW5nLnYxLkdyb3VwTWVzc2FnZVIHbWVzc2FnZQ==');
+
+@$core.Deprecated('Use listGroupMessagesRequestDescriptor instead')
+const ListGroupMessagesRequest$json = {
+  '1': 'ListGroupMessagesRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'page_size', '3': 2, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+    {'1': 'since_token', '3': 4, '4': 1, '5': 9, '10': 'sinceToken'},
+  ],
+};
+
+/// Descriptor for `ListGroupMessagesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupMessagesRequestDescriptor = $convert.base64Decode(
+    'ChhMaXN0R3JvdXBNZXNzYWdlc1JlcXVlc3QSGQoIZ3JvdXBfaWQYASABKAlSB2dyb3VwSWQSGw'
+    'oJcGFnZV9zaXplGAIgASgFUghwYWdlU2l6ZRIdCgpwYWdlX3Rva2VuGAMgASgJUglwYWdlVG9r'
+    'ZW4SHwoLc2luY2VfdG9rZW4YBCABKAlSCnNpbmNlVG9rZW4=');
+
+@$core.Deprecated('Use listGroupMessagesResponseDescriptor instead')
+const ListGroupMessagesResponse$json = {
+  '1': 'ListGroupMessagesResponse',
+  '2': [
+    {
+      '1': 'messages',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMessage',
+      '10': 'messages'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+    {'1': 'since_token', '3': 3, '4': 1, '5': 9, '10': 'sinceToken'},
+    {
+      '1': 'group',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `ListGroupMessagesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupMessagesResponseDescriptor = $convert.base64Decode(
+    'ChlMaXN0R3JvdXBNZXNzYWdlc1Jlc3BvbnNlEj4KCG1lc3NhZ2VzGAEgAygLMiIuZHplcm90aC'
+    '5tZXNzYWdpbmcudjEuR3JvdXBNZXNzYWdlUghtZXNzYWdlcxImCg9uZXh0X3BhZ2VfdG9rZW4Y'
+    'AiABKAlSDW5leHRQYWdlVG9rZW4SHwoLc2luY2VfdG9rZW4YAyABKAlSCnNpbmNlVG9rZW4SMQ'
+    'oFZ3JvdXAYBCABKAsyGy5kemVyb3RoLm1lc3NhZ2luZy52MS5Hcm91cFIFZ3JvdXA=');
+
+@$core.Deprecated('Use markGroupReadRequestDescriptor instead')
+const MarkGroupReadRequest$json = {
+  '1': 'MarkGroupReadRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `MarkGroupReadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markGroupReadRequestDescriptor =
+    $convert.base64Decode(
+        'ChRNYXJrR3JvdXBSZWFkUmVxdWVzdBIZCghncm91cF9pZBgBIAEoCVIHZ3JvdXBJZA==');
+
+@$core.Deprecated('Use markGroupReadResponseDescriptor instead')
+const MarkGroupReadResponse$json = {
+  '1': 'MarkGroupReadResponse',
+};
+
+/// Descriptor for `MarkGroupReadResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List markGroupReadResponseDescriptor =
+    $convert.base64Decode('ChVNYXJrR3JvdXBSZWFkUmVzcG9uc2U=');
+
+@$core.Deprecated('Use editGroupMessageRequestDescriptor instead')
+const EditGroupMessageRequest$json = {
+  '1': 'EditGroupMessageRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'message_id', '3': 3, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'text', '3': 4, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `EditGroupMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List editGroupMessageRequestDescriptor = $convert.base64Decode(
+    'ChdFZGl0R3JvdXBNZXNzYWdlUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW'
+    '1wb3RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEh0KCm1lc3NhZ2VfaWQYAyAB'
+    'KAlSCW1lc3NhZ2VJZBISCgR0ZXh0GAQgASgJUgR0ZXh0');
+
+@$core.Deprecated('Use editGroupMessageResponseDescriptor instead')
+const EditGroupMessageResponse$json = {
+  '1': 'EditGroupMessageResponse',
+  '2': [
+    {
+      '1': 'message',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMessage',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `EditGroupMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List editGroupMessageResponseDescriptor =
+    $convert.base64Decode(
+        'ChhFZGl0R3JvdXBNZXNzYWdlUmVzcG9uc2USPAoHbWVzc2FnZRgBIAEoCzIiLmR6ZXJvdGgubW'
+        'Vzc2FnaW5nLnYxLkdyb3VwTWVzc2FnZVIHbWVzc2FnZQ==');
+
+@$core.Deprecated('Use unsendGroupMessageRequestDescriptor instead')
+const UnsendGroupMessageRequest$json = {
+  '1': 'UnsendGroupMessageRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'message_id', '3': 3, '4': 1, '5': 9, '10': 'messageId'},
+  ],
+};
+
+/// Descriptor for `UnsendGroupMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List unsendGroupMessageRequestDescriptor = $convert.base64Decode(
+    'ChlVbnNlbmRHcm91cE1lc3NhZ2VSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaW'
+    'RlbXBvdGVuY3lLZXkSGQoIZ3JvdXBfaWQYAiABKAlSB2dyb3VwSWQSHQoKbWVzc2FnZV9pZBgD'
+    'IAEoCVIJbWVzc2FnZUlk');
+
+@$core.Deprecated('Use unsendGroupMessageResponseDescriptor instead')
+const UnsendGroupMessageResponse$json = {
+  '1': 'UnsendGroupMessageResponse',
+  '2': [
+    {
+      '1': 'message',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMessage',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `UnsendGroupMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List unsendGroupMessageResponseDescriptor =
+    $convert.base64Decode(
+        'ChpVbnNlbmRHcm91cE1lc3NhZ2VSZXNwb25zZRI8CgdtZXNzYWdlGAEgASgLMiIuZHplcm90aC'
+        '5tZXNzYWdpbmcudjEuR3JvdXBNZXNzYWdlUgdtZXNzYWdl');
+
+@$core.Deprecated('Use commitGroupRequestDescriptor instead')
+const CommitGroupRequest$json = {
+  '1': 'CommitGroupRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'mls_generation', '3': 3, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 4, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {
+      '1': 'change',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupMlsChange',
+      '10': 'change'
+    },
+    {
+      '1': 'removed_device_ids',
+      '3': 6,
+      '4': 3,
+      '5': 9,
+      '10': 'removedDeviceIds'
+    },
+  ],
+};
+
+/// Descriptor for `CommitGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commitGroupRequestDescriptor = $convert.base64Decode(
+    'ChJDb21taXRHcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
+    '5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIlCg5tbHNfZ2VuZXJhdGlvbhgDIAEo'
+    'BFINbWxzR2VuZXJhdGlvbhIbCgltbHNfZXBvY2gYBCABKARSCG1sc0Vwb2NoEjwKBmNoYW5nZR'
+    'gFIAEoCzIkLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwTWxzQ2hhbmdlUgZjaGFuZ2USLAoS'
+    'cmVtb3ZlZF9kZXZpY2VfaWRzGAYgAygJUhByZW1vdmVkRGV2aWNlSWRz');
+
+@$core.Deprecated('Use commitGroupResponseDescriptor instead')
+const CommitGroupResponse$json = {
+  '1': 'CommitGroupResponse',
+  '2': [
+    {'1': 'mls_generation', '3': 1, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 2, '4': 1, '5': 4, '10': 'mlsEpoch'},
+  ],
+};
+
+/// Descriptor for `CommitGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List commitGroupResponseDescriptor = $convert.base64Decode(
+    'ChNDb21taXRHcm91cFJlc3BvbnNlEiUKDm1sc19nZW5lcmF0aW9uGAEgASgEUg1tbHNHZW5lcm'
+    'F0aW9uEhsKCW1sc19lcG9jaBgCIAEoBFIIbWxzRXBvY2g=');
+
+@$core.Deprecated('Use groupCommitDescriptor instead')
+const GroupCommit$json = {
+  '1': 'GroupCommit',
+  '2': [
+    {'1': 'mls_generation', '3': 1, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 2, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {'1': 'commit', '3': 3, '4': 1, '5': 12, '10': 'commit'},
+    {'1': 'sender_id', '3': 4, '4': 1, '5': 9, '8': {}, '10': 'senderId'},
+    {
+      '1': 'created_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `GroupCommit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupCommitDescriptor = $convert.base64Decode(
+    'CgtHcm91cENvbW1pdBIlCg5tbHNfZ2VuZXJhdGlvbhgBIAEoBFINbWxzR2VuZXJhdGlvbhIbCg'
+    'ltbHNfZXBvY2gYAiABKARSCG1sc0Vwb2NoEhYKBmNvbW1pdBgDIAEoDFIGY29tbWl0EiEKCXNl'
+    'bmRlcl9pZBgEIAEoCUIE6OAYAVIIc2VuZGVySWQSOQoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2'
+    'dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0ZWRBdA==');
+
+@$core.Deprecated('Use listGroupCommitsRequestDescriptor instead')
+const ListGroupCommitsRequest$json = {
+  '1': 'ListGroupCommitsRequest',
+  '2': [
+    {'1': 'group_id', '3': 1, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'after_generation', '3': 2, '4': 1, '5': 4, '10': 'afterGeneration'},
+    {'1': 'after_epoch', '3': 3, '4': 1, '5': 4, '10': 'afterEpoch'},
+  ],
+};
+
+/// Descriptor for `ListGroupCommitsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupCommitsRequestDescriptor = $convert.base64Decode(
+    'ChdMaXN0R3JvdXBDb21taXRzUmVxdWVzdBIZCghncm91cF9pZBgBIAEoCVIHZ3JvdXBJZBIpCh'
+    'BhZnRlcl9nZW5lcmF0aW9uGAIgASgEUg9hZnRlckdlbmVyYXRpb24SHwoLYWZ0ZXJfZXBvY2gY'
+    'AyABKARSCmFmdGVyRXBvY2g=');
+
+@$core.Deprecated('Use listGroupCommitsResponseDescriptor instead')
+const ListGroupCommitsResponse$json = {
+  '1': 'ListGroupCommitsResponse',
+  '2': [
+    {
+      '1': 'commits',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupCommit',
+      '10': 'commits'
+    },
+    {'1': 'has_more', '3': 2, '4': 1, '5': 8, '10': 'hasMore'},
+  ],
+};
+
+/// Descriptor for `ListGroupCommitsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupCommitsResponseDescriptor = $convert.base64Decode(
+    'ChhMaXN0R3JvdXBDb21taXRzUmVzcG9uc2USOwoHY29tbWl0cxgBIAMoCzIhLmR6ZXJvdGgubW'
+    'Vzc2FnaW5nLnYxLkdyb3VwQ29tbWl0Ugdjb21taXRzEhkKCGhhc19tb3JlGAIgASgIUgdoYXNN'
+    'b3Jl');
+
+@$core.Deprecated('Use groupWelcomeDescriptor instead')
+const GroupWelcome$json = {
+  '1': 'GroupWelcome',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'mls_generation', '3': 3, '4': 1, '5': 4, '10': 'mlsGeneration'},
+    {'1': 'mls_epoch', '3': 4, '4': 1, '5': 4, '10': 'mlsEpoch'},
+    {'1': 'welcome', '3': 5, '4': 1, '5': 12, '10': 'welcome'},
+    {
+      '1': 'created_at',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `GroupWelcome`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List groupWelcomeDescriptor = $convert.base64Decode(
+    'CgxHcm91cFdlbGNvbWUSDgoCaWQYASABKAlSAmlkEhkKCGdyb3VwX2lkGAIgASgJUgdncm91cE'
+    'lkEiUKDm1sc19nZW5lcmF0aW9uGAMgASgEUg1tbHNHZW5lcmF0aW9uEhsKCW1sc19lcG9jaBgE'
+    'IAEoBFIIbWxzRXBvY2gSGAoHd2VsY29tZRgFIAEoDFIHd2VsY29tZRI5CgpjcmVhdGVkX2F0GA'
+    'YgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0');
+
+@$core.Deprecated('Use listGroupWelcomesRequestDescriptor instead')
+const ListGroupWelcomesRequest$json = {
+  '1': 'ListGroupWelcomesRequest',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
+  ],
+};
+
+/// Descriptor for `ListGroupWelcomesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupWelcomesRequestDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0R3JvdXBXZWxjb21lc1JlcXVlc3QSGwoJZGV2aWNlX2lkGAEgASgJUghkZXZpY2VJZA'
+        '==');
+
+@$core.Deprecated('Use listGroupWelcomesResponseDescriptor instead')
+const ListGroupWelcomesResponse$json = {
+  '1': 'ListGroupWelcomesResponse',
+  '2': [
+    {
+      '1': 'welcomes',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.GroupWelcome',
+      '10': 'welcomes'
+    },
+  ],
+};
+
+/// Descriptor for `ListGroupWelcomesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listGroupWelcomesResponseDescriptor =
+    $convert.base64Decode(
+        'ChlMaXN0R3JvdXBXZWxjb21lc1Jlc3BvbnNlEj4KCHdlbGNvbWVzGAEgAygLMiIuZHplcm90aC'
+        '5tZXNzYWdpbmcudjEuR3JvdXBXZWxjb21lUgh3ZWxjb21lcw==');
+
+@$core.Deprecated('Use ackGroupWelcomesRequestDescriptor instead')
+const AckGroupWelcomesRequest$json = {
+  '1': 'AckGroupWelcomesRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'device_id', '3': 2, '4': 1, '5': 9, '10': 'deviceId'},
+    {'1': 'ids', '3': 3, '4': 3, '5': 9, '10': 'ids'},
+  ],
+};
+
+/// Descriptor for `AckGroupWelcomesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ackGroupWelcomesRequestDescriptor = $convert.base64Decode(
+    'ChdBY2tHcm91cFdlbGNvbWVzUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW'
+    '1wb3RlbmN5S2V5EhsKCWRldmljZV9pZBgCIAEoCVIIZGV2aWNlSWQSEAoDaWRzGAMgAygJUgNp'
+    'ZHM=');
+
+@$core.Deprecated('Use ackGroupWelcomesResponseDescriptor instead')
+const AckGroupWelcomesResponse$json = {
+  '1': 'AckGroupWelcomesResponse',
+};
+
+/// Descriptor for `AckGroupWelcomesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ackGroupWelcomesResponseDescriptor =
+    $convert.base64Decode('ChhBY2tHcm91cFdlbGNvbWVzUmVzcG9uc2U=');
+
 const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
   '1': 'MessagingService',
   '2': [
@@ -1542,6 +2501,91 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.SetMessageTimerRequest',
       '3': '.dzeroth.messaging.v1.SetMessageTimerResponse'
     },
+    {
+      '1': 'CreateGroup',
+      '2': '.dzeroth.messaging.v1.CreateGroupRequest',
+      '3': '.dzeroth.messaging.v1.CreateGroupResponse'
+    },
+    {
+      '1': 'GetGroup',
+      '2': '.dzeroth.messaging.v1.GetGroupRequest',
+      '3': '.dzeroth.messaging.v1.GetGroupResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ListGroups',
+      '2': '.dzeroth.messaging.v1.ListGroupsRequest',
+      '3': '.dzeroth.messaging.v1.ListGroupsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'RenameGroup',
+      '2': '.dzeroth.messaging.v1.RenameGroupRequest',
+      '3': '.dzeroth.messaging.v1.RenameGroupResponse'
+    },
+    {
+      '1': 'AddGroupMembers',
+      '2': '.dzeroth.messaging.v1.AddGroupMembersRequest',
+      '3': '.dzeroth.messaging.v1.AddGroupMembersResponse'
+    },
+    {
+      '1': 'RemoveGroupMember',
+      '2': '.dzeroth.messaging.v1.RemoveGroupMemberRequest',
+      '3': '.dzeroth.messaging.v1.RemoveGroupMemberResponse'
+    },
+    {
+      '1': 'SetGroupAdmin',
+      '2': '.dzeroth.messaging.v1.SetGroupAdminRequest',
+      '3': '.dzeroth.messaging.v1.SetGroupAdminResponse'
+    },
+    {
+      '1': 'SendGroupMessage',
+      '2': '.dzeroth.messaging.v1.SendGroupMessageRequest',
+      '3': '.dzeroth.messaging.v1.SendGroupMessageResponse'
+    },
+    {
+      '1': 'ListGroupMessages',
+      '2': '.dzeroth.messaging.v1.ListGroupMessagesRequest',
+      '3': '.dzeroth.messaging.v1.ListGroupMessagesResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'MarkGroupRead',
+      '2': '.dzeroth.messaging.v1.MarkGroupReadRequest',
+      '3': '.dzeroth.messaging.v1.MarkGroupReadResponse'
+    },
+    {
+      '1': 'EditGroupMessage',
+      '2': '.dzeroth.messaging.v1.EditGroupMessageRequest',
+      '3': '.dzeroth.messaging.v1.EditGroupMessageResponse'
+    },
+    {
+      '1': 'UnsendGroupMessage',
+      '2': '.dzeroth.messaging.v1.UnsendGroupMessageRequest',
+      '3': '.dzeroth.messaging.v1.UnsendGroupMessageResponse'
+    },
+    {
+      '1': 'CommitGroup',
+      '2': '.dzeroth.messaging.v1.CommitGroupRequest',
+      '3': '.dzeroth.messaging.v1.CommitGroupResponse'
+    },
+    {
+      '1': 'ListGroupCommits',
+      '2': '.dzeroth.messaging.v1.ListGroupCommitsRequest',
+      '3': '.dzeroth.messaging.v1.ListGroupCommitsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ListGroupWelcomes',
+      '2': '.dzeroth.messaging.v1.ListGroupWelcomesRequest',
+      '3': '.dzeroth.messaging.v1.ListGroupWelcomesResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'AckGroupWelcomes',
+      '2': '.dzeroth.messaging.v1.AckGroupWelcomesRequest',
+      '3': '.dzeroth.messaging.v1.AckGroupWelcomesResponse'
+    },
   ],
 };
 
@@ -1621,6 +2665,56 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.messaging.v1.EditMessageResponse': EditMessageResponse$json,
   '.dzeroth.messaging.v1.SetMessageTimerRequest': SetMessageTimerRequest$json,
   '.dzeroth.messaging.v1.SetMessageTimerResponse': SetMessageTimerResponse$json,
+  '.dzeroth.messaging.v1.CreateGroupRequest': CreateGroupRequest$json,
+  '.dzeroth.messaging.v1.GroupMlsChange': GroupMlsChange$json,
+  '.dzeroth.messaging.v1.CreateGroupResponse': CreateGroupResponse$json,
+  '.dzeroth.messaging.v1.Group': Group$json,
+  '.dzeroth.messaging.v1.GroupMember': GroupMember$json,
+  '.dzeroth.messaging.v1.GetGroupRequest': GetGroupRequest$json,
+  '.dzeroth.messaging.v1.GetGroupResponse': GetGroupResponse$json,
+  '.dzeroth.messaging.v1.ListGroupsRequest': ListGroupsRequest$json,
+  '.dzeroth.messaging.v1.ListGroupsResponse': ListGroupsResponse$json,
+  '.dzeroth.messaging.v1.RenameGroupRequest': RenameGroupRequest$json,
+  '.dzeroth.messaging.v1.RenameGroupResponse': RenameGroupResponse$json,
+  '.dzeroth.messaging.v1.AddGroupMembersRequest': AddGroupMembersRequest$json,
+  '.dzeroth.messaging.v1.AddGroupMembersResponse': AddGroupMembersResponse$json,
+  '.dzeroth.messaging.v1.RemoveGroupMemberRequest':
+      RemoveGroupMemberRequest$json,
+  '.dzeroth.messaging.v1.RemoveGroupMemberResponse':
+      RemoveGroupMemberResponse$json,
+  '.dzeroth.messaging.v1.SetGroupAdminRequest': SetGroupAdminRequest$json,
+  '.dzeroth.messaging.v1.SetGroupAdminResponse': SetGroupAdminResponse$json,
+  '.dzeroth.messaging.v1.SendGroupMessageRequest': SendGroupMessageRequest$json,
+  '.dzeroth.messaging.v1.SendGroupMessageResponse':
+      SendGroupMessageResponse$json,
+  '.dzeroth.messaging.v1.GroupMessage': GroupMessage$json,
+  '.dzeroth.messaging.v1.ListGroupMessagesRequest':
+      ListGroupMessagesRequest$json,
+  '.dzeroth.messaging.v1.ListGroupMessagesResponse':
+      ListGroupMessagesResponse$json,
+  '.dzeroth.messaging.v1.MarkGroupReadRequest': MarkGroupReadRequest$json,
+  '.dzeroth.messaging.v1.MarkGroupReadResponse': MarkGroupReadResponse$json,
+  '.dzeroth.messaging.v1.EditGroupMessageRequest': EditGroupMessageRequest$json,
+  '.dzeroth.messaging.v1.EditGroupMessageResponse':
+      EditGroupMessageResponse$json,
+  '.dzeroth.messaging.v1.UnsendGroupMessageRequest':
+      UnsendGroupMessageRequest$json,
+  '.dzeroth.messaging.v1.UnsendGroupMessageResponse':
+      UnsendGroupMessageResponse$json,
+  '.dzeroth.messaging.v1.CommitGroupRequest': CommitGroupRequest$json,
+  '.dzeroth.messaging.v1.CommitGroupResponse': CommitGroupResponse$json,
+  '.dzeroth.messaging.v1.ListGroupCommitsRequest': ListGroupCommitsRequest$json,
+  '.dzeroth.messaging.v1.ListGroupCommitsResponse':
+      ListGroupCommitsResponse$json,
+  '.dzeroth.messaging.v1.GroupCommit': GroupCommit$json,
+  '.dzeroth.messaging.v1.ListGroupWelcomesRequest':
+      ListGroupWelcomesRequest$json,
+  '.dzeroth.messaging.v1.ListGroupWelcomesResponse':
+      ListGroupWelcomesResponse$json,
+  '.dzeroth.messaging.v1.GroupWelcome': GroupWelcome$json,
+  '.dzeroth.messaging.v1.AckGroupWelcomesRequest': AckGroupWelcomesRequest$json,
+  '.dzeroth.messaging.v1.AckGroupWelcomesResponse':
+      AckGroupWelcomesResponse$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1664,4 +2758,36 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'ZGl0TWVzc2FnZVJlcXVlc3QaKS5kemVyb3RoLm1lc3NhZ2luZy52MS5FZGl0TWVzc2FnZVJlc3'
     'BvbnNlEm4KD1NldE1lc3NhZ2VUaW1lchIsLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlNldE1lc3Nh'
     'Z2VUaW1lclJlcXVlc3QaLS5kemVyb3RoLm1lc3NhZ2luZy52MS5TZXRNZXNzYWdlVGltZXJSZX'
-    'Nwb25zZQ==');
+    'Nwb25zZRJiCgtDcmVhdGVHcm91cBIoLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNyZWF0ZUdyb3Vw'
+    'UmVxdWVzdBopLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNyZWF0ZUdyb3VwUmVzcG9uc2USXgoIR2'
+    'V0R3JvdXASJS5kemVyb3RoLm1lc3NhZ2luZy52MS5HZXRHcm91cFJlcXVlc3QaJi5kemVyb3Ro'
+    'Lm1lc3NhZ2luZy52MS5HZXRHcm91cFJlc3BvbnNlIgOQAgESZAoKTGlzdEdyb3VwcxInLmR6ZX'
+    'JvdGgubWVzc2FnaW5nLnYxLkxpc3RHcm91cHNSZXF1ZXN0GiguZHplcm90aC5tZXNzYWdpbmcu'
+    'djEuTGlzdEdyb3Vwc1Jlc3BvbnNlIgOQAgESYgoLUmVuYW1lR3JvdXASKC5kemVyb3RoLm1lc3'
+    'NhZ2luZy52MS5SZW5hbWVHcm91cFJlcXVlc3QaKS5kemVyb3RoLm1lc3NhZ2luZy52MS5SZW5h'
+    'bWVHcm91cFJlc3BvbnNlEm4KD0FkZEdyb3VwTWVtYmVycxIsLmR6ZXJvdGgubWVzc2FnaW5nLn'
+    'YxLkFkZEdyb3VwTWVtYmVyc1JlcXVlc3QaLS5kemVyb3RoLm1lc3NhZ2luZy52MS5BZGRHcm91'
+    'cE1lbWJlcnNSZXNwb25zZRJ0ChFSZW1vdmVHcm91cE1lbWJlchIuLmR6ZXJvdGgubWVzc2FnaW'
+    '5nLnYxLlJlbW92ZUdyb3VwTWVtYmVyUmVxdWVzdBovLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlJl'
+    'bW92ZUdyb3VwTWVtYmVyUmVzcG9uc2USaAoNU2V0R3JvdXBBZG1pbhIqLmR6ZXJvdGgubWVzc2'
+    'FnaW5nLnYxLlNldEdyb3VwQWRtaW5SZXF1ZXN0GisuZHplcm90aC5tZXNzYWdpbmcudjEuU2V0'
+    'R3JvdXBBZG1pblJlc3BvbnNlEnEKEFNlbmRHcm91cE1lc3NhZ2USLS5kemVyb3RoLm1lc3NhZ2'
+    'luZy52MS5TZW5kR3JvdXBNZXNzYWdlUmVxdWVzdBouLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlNl'
+    'bmRHcm91cE1lc3NhZ2VSZXNwb25zZRJ5ChFMaXN0R3JvdXBNZXNzYWdlcxIuLmR6ZXJvdGgubW'
+    'Vzc2FnaW5nLnYxLkxpc3RHcm91cE1lc3NhZ2VzUmVxdWVzdBovLmR6ZXJvdGgubWVzc2FnaW5n'
+    'LnYxLkxpc3RHcm91cE1lc3NhZ2VzUmVzcG9uc2UiA5ACARJoCg1NYXJrR3JvdXBSZWFkEiouZH'
+    'plcm90aC5tZXNzYWdpbmcudjEuTWFya0dyb3VwUmVhZFJlcXVlc3QaKy5kemVyb3RoLm1lc3Nh'
+    'Z2luZy52MS5NYXJrR3JvdXBSZWFkUmVzcG9uc2UScQoQRWRpdEdyb3VwTWVzc2FnZRItLmR6ZX'
+    'JvdGgubWVzc2FnaW5nLnYxLkVkaXRHcm91cE1lc3NhZ2VSZXF1ZXN0Gi4uZHplcm90aC5tZXNz'
+    'YWdpbmcudjEuRWRpdEdyb3VwTWVzc2FnZVJlc3BvbnNlEncKElVuc2VuZEdyb3VwTWVzc2FnZR'
+    'IvLmR6ZXJvdGgubWVzc2FnaW5nLnYxLlVuc2VuZEdyb3VwTWVzc2FnZVJlcXVlc3QaMC5kemVy'
+    'b3RoLm1lc3NhZ2luZy52MS5VbnNlbmRHcm91cE1lc3NhZ2VSZXNwb25zZRJiCgtDb21taXRHcm'
+    '91cBIoLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNvbW1pdEdyb3VwUmVxdWVzdBopLmR6ZXJvdGgu'
+    'bWVzc2FnaW5nLnYxLkNvbW1pdEdyb3VwUmVzcG9uc2USdgoQTGlzdEdyb3VwQ29tbWl0cxItLm'
+    'R6ZXJvdGgubWVzc2FnaW5nLnYxLkxpc3RHcm91cENvbW1pdHNSZXF1ZXN0Gi4uZHplcm90aC5t'
+    'ZXNzYWdpbmcudjEuTGlzdEdyb3VwQ29tbWl0c1Jlc3BvbnNlIgOQAgESeQoRTGlzdEdyb3VwV2'
+    'VsY29tZXMSLi5kemVyb3RoLm1lc3NhZ2luZy52MS5MaXN0R3JvdXBXZWxjb21lc1JlcXVlc3Qa'
+    'Ly5kemVyb3RoLm1lc3NhZ2luZy52MS5MaXN0R3JvdXBXZWxjb21lc1Jlc3BvbnNlIgOQAgEScQ'
+    'oQQWNrR3JvdXBXZWxjb21lcxItLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkFja0dyb3VwV2VsY29t'
+    'ZXNSZXF1ZXN0Gi4uZHplcm90aC5tZXNzYWdpbmcudjEuQWNrR3JvdXBXZWxjb21lc1Jlc3Bvbn'
+    'Nl');

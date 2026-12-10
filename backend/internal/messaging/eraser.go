@@ -40,6 +40,11 @@ type Checkpoint struct {
 	EntriesDeleted   int `json:"entriesDeleted,omitempty"`
 	CommitsRewritten int `json:"commitsRewritten,omitempty"`
 	WelcomesDeleted  int `json:"welcomesDeleted,omitempty"`
+	// Group chats (phaseGroups, after the welcomes): the group in progress and the counters. New fields: an older
+	// checkpoint decodes them empty.
+	Group         string `json:"group,omitempty"`
+	Groups        int    `json:"groups,omitempty"`
+	GroupMessages int    `json:"groupMessages,omitempty"`
 }
 
 // Purger is the storage side of the eraser (FirestoreRepo in production). Each method is one bounded unit of work.
@@ -86,6 +91,9 @@ func NewEraser(repo Purger, log *slog.Logger) Eraser {
 //     user's commit records (500 per call, until a call finds none), then rewrite the conversation LAST, replacing the uid
 //     by DeletedUID in participants, gone, requestFrom and requestTo and dropping its clearedAt and clearedKey entries (the
 //     peer's entry got peerId = DeletedUID in step 1).
+//
+// After the welcomes, the groups phase (groups_eraser.go) handles every group chat the user is a member of: their messages
+// lose sender and text, system lines naming them name DeletedUID, then they leave; a group they are alone in is deleted.
 //
 // After the last conversation, the welcomes phase deletes every document under users/{uid}/dmWelcomes, 500 per call. It
 // comes last on purpose: by then every conversation of the user has the uid (or DeletedUID) in `gone`, so no commit or
@@ -177,16 +185,38 @@ func (e *eraser) step(ctx context.Context, uid string, cp Checkpoint) (Checkpoin
 		}
 		cp.WelcomesDeleted += n
 		if !full {
-			// The account_job line (identity) carries the step name; this one carries the step's own counters. No peer uid.
-			e.log.InfoContext(ctx, "messaging_purge_done", "uid_hash", logger.HashUID(uid), "conversations", cp.Conversations,
-				"messages_tombstoned", cp.Tombstoned, "entries_deleted", cp.EntriesDeleted,
-				"commits_rewritten", cp.CommitsRewritten, "welcomes_deleted", cp.WelcomesDeleted)
-			return cp, true, nil
+			if _, ok := e.repo.(GroupPurger); !ok {
+				return e.done(ctx, uid, cp)
+			}
+			// The first group unit runs in this same call, so an account in no group ends here as it did before
+			// groups existed.
+			cp.Phase = phaseGroups
+			next, done, err := e.groupStep(ctx, uid, cp)
+			if err != nil || !done {
+				return next, false, err
+			}
+			return e.done(ctx, uid, next)
 		}
+	case phaseGroups:
+		next, done, err := e.groupStep(ctx, uid, cp)
+		if err != nil || !done {
+			return next, false, err
+		}
+		return e.done(ctx, uid, next)
 	default:
 		return e.next(ctx, uid, cp)
 	}
 	return cp, false, nil
+}
+
+// done ends the step with its log line: the account_job line (identity) carries the step name; this one carries the
+// step's own counters. No peer uid.
+func (e *eraser) done(ctx context.Context, uid string, cp Checkpoint) (Checkpoint, bool, error) {
+	e.log.InfoContext(ctx, "messaging_purge_done", "uid_hash", logger.HashUID(uid), "conversations", cp.Conversations,
+		"messages_tombstoned", cp.Tombstoned, "entries_deleted", cp.EntriesDeleted,
+		"commits_rewritten", cp.CommitsRewritten, "welcomes_deleted", cp.WelcomesDeleted,
+		"groups_left", cp.Groups, "group_messages_tombstoned", cp.GroupMessages)
+	return cp, true, nil
 }
 
 // next picks the next conversation after the cursor and marks it gone. No conversation left moves on to the welcomes

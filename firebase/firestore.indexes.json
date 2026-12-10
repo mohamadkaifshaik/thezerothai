@@ -317,6 +317,14 @@
         { "fieldPath": "mlsKey", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "groups",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "members", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -416,6 +424,21 @@
     { "collectionGroup": "dmInbox", "fieldPath": "last", "indexes": [] },
     { "collectionGroup": "dmRequests", "fieldPath": "peer", "indexes": [] },
     { "collectionGroup": "dmRequests", "fieldPath": "last", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "joinedAt", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "unread", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "last", "indexes": [] },
+    { "collectionGroup": "groupMessages", "fieldPath": "text", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "devices", "indexes": [] },
+    { "collectionGroup": "groups", "fieldPath": "pendingDevices", "indexes": [] },
+    { "collectionGroup": "groupMessages", "fieldPath": "ciphertext", "indexes": [] },
+    { "collectionGroup": "groupMessages", "fieldPath": "commitment", "indexes": [] },
+    {
+      "collectionGroup": "groupMessages",
+      "fieldPath": "ctExpireAt",
+      "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }]
+    },
+    { "collectionGroup": "groupCommits", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "groupWelcomeData", "fieldPath": "data", "indexes": [] },
 
     {
       "collectionGroup": "beaconParticipants",

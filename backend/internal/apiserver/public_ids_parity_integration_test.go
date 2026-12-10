@@ -57,6 +57,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	listsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1/listsv1connect"
+	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	moderationv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
 	notificationsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
@@ -90,6 +92,7 @@ func pubChainCfg(mode flags.Mode, allow, creators []string) func(*config.Config)
 		c.FeatureReports = flags.Spec{Name: "reports", Mode: flags.On} // ReportContent's gate (an ACCOUNT target is a user id)
 		c.FeatureE2EEDM = flags.Spec{Name: "e2ee_dm", Mode: flags.On}  // GetKeyDevices' and ClaimKeyPackages' gate
 		c.FeatureRankings = flags.Spec{Name: "rankings", Mode: flags.On}
+		c.FeatureGroups = flags.Spec{Name: "groups", Mode: flags.On} // the group RPCs' gate
 		c.Communities.Creators = creators
 		pubRelaxAllLimits(c)
 		spec := flags.Spec{Name: identity.PublicIDsFlag, Mode: mode, Allowlist: map[string]struct{}{}}
@@ -235,7 +238,9 @@ func pubSetEnum(m protoreflect.Message, name string, n protoreflect.EnumNumber) 
 
 // pubFixtures are the caller's own objects the RPCs act on.
 type pubFixtures struct {
-	listID, communityID, beaconID string
+	listID, communityID, beaconID, groupID string
+	// The group's other member, both forms: masked like the caller in the answers.
+	peerUID, peerPub string
 }
 
 // pubBase fills, per procedure, the request fields other than the user id, so the handler reaches the user id. An RPC
@@ -253,6 +258,11 @@ var pubBase = map[string]func(m protoreflect.Message, fx pubFixtures){
 	},
 	"/dzeroth.beacons.v1.BeaconService/RemoveParticipant": func(m protoreflect.Message, fx pubFixtures) { pubSetStr(m, "beacon_id", fx.beaconID) },
 	"/dzeroth.messaging.v1.MessagingService/SendMessage":  func(m protoreflect.Message, _ pubFixtures) { pubSetStr(m, "text", "hello there") },
+	"/dzeroth.messaging.v1.MessagingService/CreateGroup":  func(m protoreflect.Message, _ pubFixtures) { pubSetStr(m, "name", "Parity group") },
+	// The caller's own group (an admin), so the handler reaches the user id.
+	"/dzeroth.messaging.v1.MessagingService/AddGroupMembers":   func(m protoreflect.Message, fx pubFixtures) { pubSetStr(m, "group_id", fx.groupID) },
+	"/dzeroth.messaging.v1.MessagingService/RemoveGroupMember": func(m protoreflect.Message, fx pubFixtures) { pubSetStr(m, "group_id", fx.groupID) },
+	"/dzeroth.messaging.v1.MessagingService/SetGroupAdmin":     func(m protoreflect.Message, fx pubFixtures) { pubSetStr(m, "group_id", fx.groupID) },
 	// target_id is a user id only for an ACCOUNT report; reason is validated before the target.
 	"/dzeroth.moderation.v1.ModerationService/ReportContent": func(m protoreflect.Message, _ pubFixtures) {
 		pubSetEnum(m, "target_type", protoreflect.EnumNumber(moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT))
@@ -381,7 +391,17 @@ func TestPublicIDs_ParityUnknownAndMalformed(t *testing.T) {
 		t.Fatalf("fixture CreateBeacon (flag-on chain): %v", err)
 	}
 	fx.beaconID = br.Msg.GetView().GetBeacon().GetBeaconId()
-	if fx.listID == "" || fx.communityID == "" || fx.beaconID == "" {
+	// A group needs one other member the caller may message: a fresh active profile.
+	peerTok, peerUID := mintToken(t, "")
+	on.createProfile(t, peerTok)
+	gr, err := messagingv1connect.NewMessagingServiceClient(http.DefaultClient, on.url).CreateGroup(ctx, authed(tok, &messagingv1.CreateGroupRequest{
+		IdempotencyKey: contractKey("pubid-grp"), Name: "Parity", MemberIds: []string{pubStoredID(t, on, peerUID)}}))
+	fx.peerUID, fx.peerPub = peerUID, pubStoredID(t, on, peerUID)
+	if err != nil {
+		t.Fatalf("fixture CreateGroup (flag-on chain): %v", err)
+	}
+	fx.groupID = gr.Msg.GetGroup().GetId()
+	if fx.listID == "" || fx.communityID == "" || fx.beaconID == "" || fx.groupID == "" {
 		t.Fatalf("fixtures incomplete: %+v", fx)
 	}
 
@@ -517,6 +537,13 @@ var pubUnknownAnswer = map[string]pubAnswer{
 	"/dzeroth.beacons.v1.BeaconService/ListSharedBeacons peer_user_id": pubOK,
 	// messaging/service_send.go: a recipient without an ACTIVE profile is the one CANNOT_MESSAGE refusal.
 	"/dzeroth.messaging.v1.MessagingService/SendMessage recipient_user_id": {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE},
+	// messaging/groups_service.go checkAddable: a member nobody holds fails CanMessage (no ACTIVE profile), the one
+	// CANNOT_MESSAGE of CreateGroup and AddGroupMembers; nothing is written.
+	"/dzeroth.messaging.v1.MessagingService/CreateGroup member_ids":     {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE},
+	"/dzeroth.messaging.v1.MessagingService/AddGroupMembers member_ids": {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE},
+	// messaging/groups_service.go RemoveGroupMember, SetGroupAdmin: a target who is not a member is a no-op.
+	"/dzeroth.messaging.v1.MessagingService/RemoveGroupMember user_id": pubOK,
+	"/dzeroth.messaging.v1.MessagingService/SetGroupAdmin user_id":     pubOK,
 	// keys/service.go permit: an unknown user is refused by the messaging send rules (messaging.CanMessage: no ACTIVE
 	// profile), the one CANNOT_MESSAGE of GetKeyDevices and ClaimKeyPackages; nothing is read or written for it.
 	"/dzeroth.keys.v1.KeyService/GetKeyDevices user_ids":   {code: "failed_precondition", reason: commonv1.ErrorReason_ERROR_REASON_CANNOT_MESSAGE},
@@ -616,7 +643,7 @@ func pubParityCase(t *testing.T, e *pubParityEnv, md protoreflect.MethodDescript
 	if err != nil {
 		t.Fatalf("unknown public id (flag-on chain): %v", err)
 	}
-	masks := map[string]string{unknownUID: "<ID>", unknownPub: "<ID>", e.uid: "<ME>", e.me: "<ME>"}
+	masks := map[string]string{unknownUID: "<ID>", unknownPub: "<ID>", e.uid: "<ME>", e.me: "<ME>", e.fx.peerUID: "<PEER>", e.fx.peerPub: "<PEER>"}
 	if ost != nst || oct != nct || pubNormalize(obody, masks) != pubNormalize(nbody, masks) {
 		t.Errorf("unknown id differs between the forms (a bug to report)\n  flag-off chain, uid:      %d %s %s\n  flag-on chain, public id: %d %s %s", ost, oct, obody, nst, nct, nbody)
 	}

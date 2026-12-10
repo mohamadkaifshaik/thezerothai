@@ -1,0 +1,306 @@
+//go:build integration
+
+package messaging
+
+// Group chats on the emulator: the transactions, the list queries, the since order, the eraser's groups phase and the
+// export section.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/keys"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+)
+
+func groupIT(t *testing.T) (*itEnv, *service) {
+	t.Helper()
+	e := newIT(t, func(e *itEnv) {
+		e.reg = flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On}, flags.Spec{Name: keys.FlagName, Mode: flags.On})
+		e.addUser(gCarol, "carol", false)
+	})
+	e.devices.mu.Lock()
+	for _, u := range []string{alice, bob, gCarol} {
+		e.devices.active[u] = []string{devOf(u, 1), devOf(u, 2)}
+	}
+	e.devices.mu.Unlock()
+	svc := New(e.reg, Deps{
+		Repo: e.repo, Groups: e.repo, Social: e.social, Profiles: e.profs, Events: e.events, AllowAnonymous: true, Devices: e.devices,
+		CursorKey: testCursorKey, Now: e.now, Suggestions: SuggestionDeps{Follows: &fakeFollows{back: map[string]bool{}}},
+	}).(*service)
+	return e, svc
+}
+
+func TestGroups_Firestore(t *testing.T) {
+	e, svc := groupIT(t)
+	ctx := verifiedCtx()
+	created, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Trip", MemberIds: []string{bob}})
+	if err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	gid := created.GetGroup().GetId()
+	if replay, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Trip", MemberIds: []string{bob}}); err != nil || replay.GetGroup().GetId() != gid {
+		t.Fatalf("replay = %v, %v", replay, err)
+	}
+
+	var sent []string
+	for i, who := range []string{alice, bob, alice} {
+		e.tick(time.Second)
+		resp, err := svc.SendGroupMessage(ctx, who, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(10 + i), GroupId: gid, Text: "m" + string(rune('0'+i))})
+		if err != nil {
+			t.Fatalf("send %d: %v", i, err)
+		}
+		sent = append(sent, resp.GetMessage().GetId())
+	}
+	g, _, err := e.repo.GetGroup(context.Background(), gid)
+	if err != nil || g.Unread[bob] != 2 || g.Unread[alice] != 1 || g.Last.Snippet != "m2" {
+		t.Fatalf("group = %+v, %v; want bob 2 unread, alice 1, preview m2", g, err)
+	}
+
+	// Pages newest first, two at a time, then the created line.
+	page, err := svc.ListGroupMessages(context.Background(), bob, &messagingv1.ListGroupMessagesRequest{GroupId: gid, PageSize: 2})
+	if err != nil || len(page.GetMessages()) != 2 || page.GetMessages()[0].GetText() != "m2" || page.GetNextPageToken() == "" || page.GetGroup() == nil {
+		t.Fatalf("page 1 = %+v, %v", page, err)
+	}
+	next, err := svc.ListGroupMessages(context.Background(), bob, &messagingv1.ListGroupMessagesRequest{GroupId: gid, PageSize: 2, PageToken: page.GetNextPageToken()})
+	if err != nil || len(next.GetMessages()) != 2 || next.GetMessages()[0].GetText() != "m0" || next.GetMessages()[1].GetEvent() != messagingv1.GroupEventKind_GROUP_EVENT_KIND_CREATED {
+		t.Fatalf("page 2 = %+v, %v", next.GetMessages(), err)
+	}
+
+	// Carol joins later and sees only what follows; an edit shows up in a since poll.
+	e.tick(time.Second)
+	if _, err := svc.AddGroupMembers(ctx, alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: skey(20), GroupId: gid, MemberIds: []string{gCarol}}); err != nil {
+		t.Fatalf("AddGroupMembers: %v", err)
+	}
+	e.tick(time.Second)
+	carolFirst, err := svc.ListGroupMessages(context.Background(), gCarol, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
+	if err != nil {
+		t.Fatalf("carol's first page: %v", err)
+	}
+	for _, m := range carolFirst.GetMessages() {
+		if m.GetEvent() == messagingv1.GroupEventKind_GROUP_EVENT_KIND_TEXT {
+			t.Errorf("carol sees %q from before she joined", m.GetText())
+		}
+	}
+	e.tick(time.Second)
+	if _, err := svc.EditGroupMessage(ctx, alice, &messagingv1.EditGroupMessageRequest{IdempotencyKey: skey(21), GroupId: gid, MessageId: sent[2], Text: "m2 edited"}); err != nil {
+		t.Fatalf("edit: %v", err)
+	}
+	e.tick(5 * time.Second)
+	since, err := svc.ListGroupMessages(context.Background(), bob, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: page.GetSinceToken()})
+	if err != nil {
+		t.Fatalf("since: %v", err)
+	}
+	var sawEdit, sawAdd bool
+	for _, m := range since.GetMessages() {
+		sawEdit = sawEdit || m.GetText() == "m2 edited"
+		sawAdd = sawAdd || m.GetEvent() == messagingv1.GroupEventKind_GROUP_EVENT_KIND_MEMBERS_ADDED
+	}
+	if !sawEdit || !sawAdd {
+		t.Errorf("since = %+v, want the edit and the added line", since.GetMessages())
+	}
+
+	// ListGroups for each member, newest activity first.
+	other, err := svc.CreateGroup(ctx, bob, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(30), Name: "Other", MemberIds: []string{alice}})
+	if err != nil {
+		t.Fatalf("second group: %v", err)
+	}
+	list, err := svc.ListGroups(context.Background(), alice, &messagingv1.ListGroupsRequest{PageSize: 1})
+	if err != nil || len(list.GetGroups()) != 1 || list.GetGroups()[0].GetId() != other.GetGroup().GetId() || list.GetNextPageToken() == "" {
+		t.Fatalf("ListGroups page 1 = %+v, %v", list, err)
+	}
+	more, err := svc.ListGroups(context.Background(), alice, &messagingv1.ListGroupsRequest{PageSize: 1, PageToken: list.GetNextPageToken()})
+	if err != nil || len(more.GetGroups()) != 1 || more.GetGroups()[0].GetId() != gid {
+		t.Fatalf("ListGroups page 2 = %+v, %v", more, err)
+	}
+
+	// Export: alice's own messages in both groups (she wrote none in the second).
+	var buf bytes.Buffer
+	if err := NewExporter(e.repo, e.profs, e.social).ExportUser(context.Background(), alice, &buf); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	var out struct {
+		Groups []struct {
+			Name     string `json:"name"`
+			Messages []struct {
+				Text *string `json:"text"`
+			} `json:"messages"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &out); err != nil {
+		t.Fatalf("export JSON: %v\n%s", err, buf.String())
+	}
+	texts := map[string]int{}
+	for _, g := range out.Groups {
+		texts[g.Name] = len(g.Messages)
+	}
+	if texts["Trip"] != 2 || texts["Other"] != 0 || bytes.Contains(buf.Bytes(), []byte(bob)) {
+		t.Errorf("export groups = %+v (raw %s), want Trip with alice's 2 messages, Other with none, no uid", texts, buf.String())
+	}
+}
+
+func TestGroups_EraserFirestore(t *testing.T) {
+	e, svc := groupIT(t)
+	ctx := verifiedCtx()
+	g, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Trip", MemberIds: []string{bob}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gid := g.GetGroup().GetId()
+	solo, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(2), Name: "Solo", MemberIds: []string{bob}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	soloID := solo.GetGroup().GetId()
+	if _, err := svc.RemoveGroupMember(ctx, alice, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: skey(3), GroupId: soloID, UserId: bob}); err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Second)
+	if _, err := svc.SendGroupMessage(ctx, alice, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(4), GroupId: gid, Text: "secret"}); err != nil {
+		t.Fatal(err)
+	}
+
+	er := NewEraser(e.repo, nil)
+	var cp []byte
+	for i := 0; ; i++ {
+		next, done, err := er.PurgeUser(context.Background(), alice, cp)
+		if err != nil {
+			t.Fatalf("PurgeUser: %v", err)
+		}
+		if done {
+			break
+		}
+		if i > 50 {
+			t.Fatal("the eraser did not finish")
+		}
+		cp = next
+	}
+	if _, found, _ := e.repo.GetGroup(context.Background(), soloID); found {
+		t.Error("the group alice was alone in is still stored")
+	}
+	kept, found, err := e.repo.GetGroup(context.Background(), gid)
+	if err != nil || !found || kept.isMember(alice) || kept.CreatedBy != DeletedUID || len(kept.Admins) != 1 || kept.Admins[0] != bob {
+		t.Fatalf("group = %+v, %v, %v; want alice gone, bob admin, creator DeletedUID", kept, found, err)
+	}
+	rows, err := e.repo.ListGroupMessages(context.Background(), gid, GroupMsgQuery{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.SenderID == alice || r.Text == "secret" {
+			t.Errorf("message %+v still names alice or holds her text", r.GroupMsgDoc)
+		}
+		for _, tg := range r.Targets {
+			if tg == alice {
+				t.Errorf("line %+v still targets alice", r.GroupMsgDoc)
+			}
+		}
+	}
+}
+
+// TestEncryptedGroups_Firestore runs the encrypted group lifecycle on the emulator: create with an MLS init (commit and
+// welcomes stored), welcome list and ack, add with a commit, a leave that blocks sends until a member's commit removes
+// the leaver's device, a replayed commit, catch-up, the 30-day ciphertext sweep, and the eraser (pending devices and the
+// user's own welcome pointers).
+func TestEncryptedGroups_Firestore(t *testing.T) {
+	e, svc := groupIT(t)
+	ctx := verifiedCtx()
+	created, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(1), Name: "Secret", MemberIds: []string{bob},
+		MlsInit: mlsChange(alice, devOf(bob, 1), devOf(alice, 2))})
+	if err != nil {
+		t.Fatalf("CreateGroup: %v", err)
+	}
+	gid := created.GetGroup().GetId()
+	if created.GetGroup().GetMlsEpoch() != 1 {
+		t.Fatalf("group = %+v, want epoch 1", created.GetGroup())
+	}
+	if got := e.docsIn("groups/" + gid + "/groupCommits"); len(got) != 1 {
+		t.Fatalf("commits = %d, want the init commit", len(got))
+	}
+	wel, err := svc.ListGroupWelcomes(context.Background(), bob, &messagingv1.ListGroupWelcomesRequest{DeviceId: devOf(bob, 1)})
+	if err != nil || len(wel.GetWelcomes()) != 1 || string(wel.GetWelcomes()[0].GetWelcome()) != "welcome" {
+		t.Fatalf("bob's welcomes = %+v, %v", wel, err)
+	}
+	if _, err := svc.AckGroupWelcomes(ctx, bob, &messagingv1.AckGroupWelcomesRequest{IdempotencyKey: skey(2), DeviceId: devOf(bob, 1), Ids: []string{wel.GetWelcomes()[0].GetId()}}); err != nil {
+		t.Fatalf("ack: %v", err)
+	}
+	if again, _ := svc.ListGroupWelcomes(context.Background(), bob, &messagingv1.ListGroupWelcomesRequest{DeviceId: devOf(bob, 1)}); len(again.GetWelcomes()) != 0 {
+		t.Fatalf("welcomes after ack = %d", len(again.GetWelcomes()))
+	}
+
+	e.tick(time.Second)
+	if _, err := svc.AddGroupMembers(ctx, alice, &messagingv1.AddGroupMembersRequest{IdempotencyKey: skey(3), GroupId: gid, MemberIds: []string{gCarol},
+		Mls: mlsChange(alice, devOf(gCarol, 1)), MlsGeneration: 1, MlsEpoch: 1}); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	e.tick(time.Second)
+	if _, err := svc.RemoveGroupMember(ctx, gCarol, &messagingv1.RemoveGroupMemberRequest{IdempotencyKey: skey(4), GroupId: gid, UserId: gCarol}); err != nil {
+		t.Fatalf("leave: %v", err)
+	}
+	if _, err := svc.SendGroupMessage(ctx, bob, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(5), GroupId: gid, Ciphertext: []byte("ct"), ReportCommitment: itCommitment, MlsGeneration: 1, MlsEpoch: 2}); err == nil {
+		t.Fatal("a send with carol's device still in the tree went through")
+	}
+	commit := &messagingv1.CommitGroupRequest{IdempotencyKey: skey(6), GroupId: gid, MlsGeneration: 1, MlsEpoch: 2, Change: mlsChange(bob), RemovedDeviceIds: []string{devOf(gCarol, 1)}}
+	if _, err := svc.CommitGroup(ctx, bob, commit); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if replay, err := svc.CommitGroup(ctx, bob, commit); err != nil || replay.GetMlsEpoch() != 3 {
+		t.Fatalf("replay = %+v, %v", replay, err)
+	}
+	e.tick(time.Second)
+	sent, err := svc.SendGroupMessage(ctx, bob, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(7), GroupId: gid, Ciphertext: []byte("ct"), ReportCommitment: itCommitment, MlsGeneration: 1, MlsEpoch: 3})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	cs, err := svc.ListGroupCommits(context.Background(), alice, &messagingv1.ListGroupCommitsRequest{GroupId: gid, AfterGeneration: 1, AfterEpoch: 0})
+	if err != nil || len(cs.GetCommits()) != 2 || cs.GetHasMore() || cs.GetCommits()[0].GetMlsEpoch() != 1 {
+		t.Fatalf("commits after (1,0) = %+v, %v; want the add and the removal", cs, err)
+	}
+
+	// 31 days on, the retention sweep deletes the ciphertext; the record stays.
+	res, err := e.repo.SweepGroupCiphertext(context.Background(), e.now().Add(31*24*time.Hour), 50)
+	if err != nil || res.Swept != 1 {
+		t.Fatalf("sweep = %+v, %v; want 1 swept", res, err)
+	}
+	page, err := svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range page.GetMessages() {
+		if m.GetId() == sent.GetMessage().GetId() && (!m.GetCiphertextRemoved() || len(m.GetCiphertext()) != 0) {
+			t.Errorf("swept message = %+v, want ciphertext_removed and no ciphertext", m)
+		}
+	}
+
+	// Bob's account is erased: his devices wait for a removal commit, and his own welcome pointers go.
+	e.tick(time.Second)
+	if _, err := svc.CreateGroup(ctx, alice, &messagingv1.CreateGroupRequest{IdempotencyKey: skey(8), Name: "Two", MemberIds: []string{bob}, MlsInit: mlsChange(alice, devOf(bob, 1))}); err != nil {
+		t.Fatal(err)
+	}
+	er := NewEraser(e.repo, nil)
+	var cp []byte
+	for i := 0; ; i++ {
+		next, done, err := er.PurgeUser(context.Background(), bob, cp)
+		if err != nil {
+			t.Fatalf("PurgeUser: %v", err)
+		}
+		if done {
+			break
+		}
+		if i > 50 {
+			t.Fatal("the eraser did not finish")
+		}
+		cp = next
+	}
+	g, _, err := e.repo.GetGroup(context.Background(), gid)
+	if err != nil || g.isMember(bob) || len(g.PendingDevices) != 1 || g.PendingDevices[0] != devOf(bob, 1) || len(g.Devices[bob]) != 0 {
+		t.Fatalf("group after bob's erasure = %+v, %v; want bob's device pending", g, err)
+	}
+	if left := e.docsIn("users/" + bob + "/groupWelcomes"); len(left) != 0 {
+		t.Errorf("bob's group welcomes left: %d", len(left))
+	}
+}

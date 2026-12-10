@@ -474,7 +474,7 @@ func (in sendInput) addressedConv() string {
 // isTxOp reports the ops of failure that run a Firestore transaction (the ops whose busy answer is safe to retry: they carry an
 // idempotency key or are idempotent by state). Any other op, ListMessages above all, is a read path.
 func isTxOp(op string) bool {
-	return op == "send" || op == "accept" || op == "delete" || op == "commit" || op == "edit_message" || op == "set_message_timer"
+	return op == "send" || op == "accept" || op == "delete" || op == "commit" || op == "edit_message" || op == "set_message_timer" || op == opGroupWrite
 }
 
 // failure is the tail every RPC's error mapper shares (mapErr, messagesErr, lifecycleErr), reached after the mapper's own

@@ -74,6 +74,13 @@ const (
 	// TypeMessageRead is a silent data-only FCM nudge emitted on MarkConversationRead (when read receipts are on) so the
 	// peer's open thread refreshes "Seen" live. No visible banner, no row, no badge move.
 	TypeMessageRead Type = "message_read"
+	// TypeGroupMessage is the push-only group chat type: one generic visible push ("You have a new group message") to
+	// each other member, no row, no badge move. It carries the group id in ConversationID (the client tells the two
+	// apart by type); the app syncs the group and decrypts locally.
+	TypeGroupMessage Type = "group_message"
+	// TypeGroupSync is the silent nudge of a group commit or welcome (as TypeMessageSync), to every member and the
+	// actor's own other devices.
+	TypeGroupSync Type = "group_sync"
 	// TypeBeaconRequest goes to a beacon's organiser when someone asks to join; TypeBeaconAccepted to the requester when
 	// the organiser accepts; TypeBeaconCancelled to each accepted participant when the organiser cancels;
 	// TypeBeaconUpdated to each accepted participant when the organiser changes the start, duration or cost (F28, one
@@ -94,7 +101,7 @@ const MessagingFlagName = "messaging"
 // the decision of how its row id goes on the wire.
 var allTypes = []Type{
 	TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
-	TypeMessage, TypeMessageSync, TypeMessageRead,
+	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 }
 
@@ -179,18 +186,18 @@ func (t Type) needsBeacon() bool {
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
 func (t Type) pushOnly() bool {
-	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead
+	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupMessage || t == TypeGroupSync
 }
 
 // silentPush reports whether events of type t are data-only nudges with no visible OS notification banner.
 func (t Type) silentPush() bool {
-	return t == TypeMessageSync || t == TypeMessageRead
+	return t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupSync
 }
 
 // allowsSelfRecipient reports whether events of type t may target the actor's own other devices (e.g., an MLS
 // commit/welcome adding one of the caller's own devices).
 func (t Type) allowsSelfRecipient() bool {
-	return t == TypeMessageSync
+	return t == TypeMessageSync || t == TypeGroupSync
 }
 
 // postBearing reports whether a row of type t exposes a post of the actor to the recipient, so an actor the recipient

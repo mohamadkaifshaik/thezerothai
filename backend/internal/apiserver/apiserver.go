@@ -777,7 +777,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// Real-time WebSocket hub + Cloud Pub/Sub fan-out for opaque MLS hints, typing, and presence.
 	realtimeHub := realtime.NewHub(nil, log, time.Now)
 	messagingSvc := messaging.New(featureFlags, messaging.Deps{
-		Repo: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
+		Repo: messagingRepo, Groups: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
 		TxSocial: graphRepo, TxProfiles: identityRepo, AllowAnonymous: cfg.AuthEmulator, // Recipient graph and users doc in the send transaction
 		Badge: identity.NewMessageBadgeCache(identityCache), SharedCaps: sharedCaps,
 		Limits: messaging.Limits{

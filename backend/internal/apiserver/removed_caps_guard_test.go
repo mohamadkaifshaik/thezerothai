@@ -32,11 +32,15 @@ var expectedDailyCaps = map[string][]string{
 	"bookmark_mutation_daily": {
 		engagementv1connect.EngagementServiceAddBookmarkProcedure, engagementv1connect.EngagementServiceRemoveBookmarkProcedure,
 	},
-	"messages_daily":           {messagingv1connect.MessagingServiceSendMessageProcedure},
-	"messages_mark_read_daily": {messagingv1connect.MessagingServiceMarkConversationReadProcedure},
+	"messages_daily":           {messagingv1connect.MessagingServiceSendMessageProcedure, messagingv1connect.MessagingServiceSendGroupMessageProcedure},
+	"messages_mark_read_daily": {messagingv1connect.MessagingServiceMarkConversationReadProcedure, messagingv1connect.MessagingServiceMarkGroupReadProcedure},
 	"messages_mutation_daily": {
 		messagingv1connect.MessagingServiceAcceptMessageRequestProcedure, messagingv1connect.MessagingServiceDeleteConversationProcedure,
 		messagingv1connect.MessagingServiceEditMessageProcedure, messagingv1connect.MessagingServiceSetMessageTimerProcedure,
+		messagingv1connect.MessagingServiceCreateGroupProcedure, messagingv1connect.MessagingServiceRenameGroupProcedure,
+		messagingv1connect.MessagingServiceAddGroupMembersProcedure, messagingv1connect.MessagingServiceRemoveGroupMemberProcedure,
+		messagingv1connect.MessagingServiceSetGroupAdminProcedure, messagingv1connect.MessagingServiceEditGroupMessageProcedure,
+		messagingv1connect.MessagingServiceUnsendGroupMessageProcedure, messagingv1connect.MessagingServiceCommitGroupProcedure,
 	},
 	// CommitConversation (E2EE, MESSAGES_COMMITS_PER_DAY): every call, a reset included. Its per-(caller, conversation) cap
 	// "messages_commits_per_conversation_daily" and its reset cap "messages_resets_daily" are drawn on by the messaging

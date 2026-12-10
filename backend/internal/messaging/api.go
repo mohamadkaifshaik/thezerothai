@@ -99,6 +99,25 @@ type Service interface {
 	EditMessage(ctx context.Context, uid string, req *messagingv1.EditMessageRequest) (*messagingv1.EditMessageResponse, error)
 	// SetMessageTimer sets a plaintext conversation's disappearing-messages timer: the gates of EditMessage.
 	SetMessageTimer(ctx context.Context, uid string, req *messagingv1.SetMessageTimerRequest) (*messagingv1.SetMessageTimerResponse, error)
+	// The group chat RPCs (groups_service.go, groups_read.go; the proto's "Group chats" section): "messaging" and
+	// "groups", per caller for create, rename, add and send, not globally off for the rest.
+	CreateGroup(ctx context.Context, uid string, req *messagingv1.CreateGroupRequest) (*messagingv1.CreateGroupResponse, error)
+	GetGroup(ctx context.Context, uid string, req *messagingv1.GetGroupRequest) (*messagingv1.GetGroupResponse, error)
+	ListGroups(ctx context.Context, uid string, req *messagingv1.ListGroupsRequest) (*messagingv1.ListGroupsResponse, error)
+	RenameGroup(ctx context.Context, uid string, req *messagingv1.RenameGroupRequest) (*messagingv1.RenameGroupResponse, error)
+	AddGroupMembers(ctx context.Context, uid string, req *messagingv1.AddGroupMembersRequest) (*messagingv1.AddGroupMembersResponse, error)
+	RemoveGroupMember(ctx context.Context, uid string, req *messagingv1.RemoveGroupMemberRequest) (*messagingv1.RemoveGroupMemberResponse, error)
+	SetGroupAdmin(ctx context.Context, uid string, req *messagingv1.SetGroupAdminRequest) (*messagingv1.SetGroupAdminResponse, error)
+	SendGroupMessage(ctx context.Context, uid string, req *messagingv1.SendGroupMessageRequest) (*messagingv1.SendGroupMessageResponse, error)
+	ListGroupMessages(ctx context.Context, uid string, req *messagingv1.ListGroupMessagesRequest) (*messagingv1.ListGroupMessagesResponse, error)
+	MarkGroupRead(ctx context.Context, uid string, req *messagingv1.MarkGroupReadRequest) (*messagingv1.MarkGroupReadResponse, error)
+	EditGroupMessage(ctx context.Context, uid string, req *messagingv1.EditGroupMessageRequest) (*messagingv1.EditGroupMessageResponse, error)
+	UnsendGroupMessage(ctx context.Context, uid string, req *messagingv1.UnsendGroupMessageRequest) (*messagingv1.UnsendGroupMessageResponse, error)
+	// The encryption sync of groups (groups_sync.go).
+	CommitGroup(ctx context.Context, uid string, req *messagingv1.CommitGroupRequest) (*messagingv1.CommitGroupResponse, error)
+	ListGroupCommits(ctx context.Context, uid string, req *messagingv1.ListGroupCommitsRequest) (*messagingv1.ListGroupCommitsResponse, error)
+	ListGroupWelcomes(ctx context.Context, uid string, req *messagingv1.ListGroupWelcomesRequest) (*messagingv1.ListGroupWelcomesResponse, error)
+	AckGroupWelcomes(ctx context.Context, uid string, req *messagingv1.AckGroupWelcomesRequest) (*messagingv1.AckGroupWelcomesResponse, error)
 }
 
 // Permission is the messaging send rules as a yes/no question for another module (the key directory,
@@ -151,6 +170,8 @@ type MessageEvent struct {
 	RecipientUID   string
 	ConversationID string
 	At             time.Time
+	// Group: ConversationID is a group chat's id (the push type differs, so the app routes it to the group).
+	Group bool
 }
 
 // SyncEvent describes an MLS commit or welcome for the silent push seam. RecipientUIDs holds the peer (and the actor
@@ -160,6 +181,8 @@ type SyncEvent struct {
 	RecipientUIDs  []string
 	ConversationID string
 	At             time.Time
+	// Group: as MessageEvent.Group.
+	Group bool
 }
 
 // Events is messaging's outbound seam (the "Events" rule): called after the commit of a send whose recipient side is
