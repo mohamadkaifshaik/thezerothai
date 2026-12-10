@@ -18,6 +18,7 @@ import 'package:dzeroth/features/notifications/presentation/bloc/push_opt_in_cub
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
+import 'package:dzeroth/features/timeline/presentation/widgets/feed_post_row.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -59,6 +60,7 @@ class _MockCommunities extends Mock implements CommunitiesRepository {}
 
 const _sizes = <String, Size>{
   'phone': Size(390, 844),
+  'tablet band A': Size(744, 1133),
   'tablet': Size(1024, 768),
   'desktop': Size(1440, 900),
 };
@@ -308,6 +310,16 @@ void main() {
       expect(inHome(find.byType(WhoToFollowCard)), findsNothing);
       expect(find.text('You might like'), findsOneWidget);
     });
+
+    for (final MapEntry(key: name, value: size) in _sizes.entries) {
+      testWidgets('$name: the feed renders without an overflow', (
+        tester,
+      ) async {
+        await open(tester, size);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(FeedPostRow), findsWidgets);
+      });
+    }
 
     testWidgets('phone at text scale 2.0: nothing overflows', (tester) async {
       await open(tester, _sizes['phone']!, textScale: 2);

@@ -212,6 +212,12 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   validation.
 - [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
+  - [x] Breakpoint tests: the layout suites of the top 10 screens (Home, Explore, Plans, Notifications, Messages,
+    post thread, Profile, Saved, Communities, Settings) now run at every band: phone 390, tablet band A 744, band B
+    1024 and desktop 1440. Settings already ran at 700, 1024 and 1440. Each suite has an opt-in screenshot group per
+    breakpoint and theme (for example `--dart-define=FEED_SCREENSHOTS=true`), and Home gained an always-on "renders
+    without an overflow" check per band. Pixel goldens stay opt-in (`RUN_GOLDENS=1`), because the baselines
+    differ between Linux CI and Windows.
 - [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
 
 ## 7. Decisions needed from the owner
