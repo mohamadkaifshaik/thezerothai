@@ -141,6 +141,20 @@ people who came) is the signal this record is waiting for.
   budget can drop the second chunk (PR 5 ruling, with solution-architect).
 - **Scheduler.** No reminders ship; the one free Scheduler job in prod is untouched.
 
+## Feed integrity and storage (audit M1, Dec 2026)
+
+- **Discovery window.** `ListBeacons` and `ListNearbyBeacons` read `startAt >= now - 30 min` (`beacons.StartedGrace`)
+  and drop, in memory, every row already ENDED or CANCELLED, so a plan that just began and can still be joined stays
+  discoverable for half an hour and an ended plan is never served. `ListBeacons.from` can raise that floor, never lower
+  it (an old `from` used to page through ended plans until their TTL).
+- **Membership TTL.** `users/{uid}/beaconMemberships/{beaconId}` rows carry the beacon's `expireAt` (moved on a
+  reschedule) and have their own TTL policy, `beacon_memberships_expire_at`, so they leave with their beacon instead of
+  dangling. Rows written before the field existed: run `opsctl beacon backfill-membership-ttl --project P --dry-run`,
+  then without `--dry-run` (counts only; repeatable). A row whose beacon is already gone is stamped with now.
+- **Owner steps before prod.** `terraform apply` the three beacons TTL policies (`beacons_expire_at`,
+  `beacon_participants_expire_at`, `beacon_memberships_expire_at`) and confirm with
+  `gcloud firestore fields ttls list --project P`; then run the backfill once.
+
 ## Known limits and carried items
 
 - Participant-level pilot counts need a collection-group index (above).

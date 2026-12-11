@@ -79,6 +79,13 @@ variable "ttl_fields" {
       collection = "beaconParticipants"
       field      = "expireAt"
     }
+    # A user's beacon membership rows (users/{uid}/beaconMemberships/{beaconId}); expireAt is the beacon's, so a row
+    # leaves together with its beacon instead of dangling and costing reads in My plans. Rows written before the field
+    # existed get it from `opsctl beacon backfill-membership-ttl`. Collection-group key. Edited only, not applied.
+    beacon_memberships_expire_at = {
+      collection = "beaconMemberships"
+      field      = "expireAt"
+    }
     # A durable work item (outbox/{kind}:{key}, backend/pkg/platform/outbox); expireAt = createdAt + 30 days. The
     # sweep deletes delivered items; the TTL only removes one no sweep ever delivered. Edited only, not applied.
     outbox_expire_at = {

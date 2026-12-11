@@ -437,7 +437,7 @@ func TestListNearby_ScopeAndQuery(t *testing.T) {
 				t.Fatal(err)
 			}
 			q := e.repo.nqueries[0]
-			if q.AreaID != tc.wantArea || q.CityID != tc.city || !q.From.Equal(e.now) {
+			if q.AreaID != tc.wantArea || q.CityID != tc.city || !q.From.Equal(e.now.Add(-StartedGrace)) {
 				t.Errorf("query = %+v", q)
 			}
 			if want := tc.stored + tc.param; page.Area.ID != want {

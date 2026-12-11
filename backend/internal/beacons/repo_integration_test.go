@@ -106,6 +106,13 @@ func TestRepo_CreateWritesBeaconMembershipAndIdem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ms, err := e.client.Collection(usersCollection).Doc("org-1").Collection(membershipsSubcollection).Doc(b.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := ms.Data()["expireAt"].(time.Time); !got.Equal(b.ExpireAt) {
+		t.Fatalf("organiser membership expireAt = %v, want the beacon's %v (P1-1)", got, b.ExpireAt)
+	}
 	if snap.Data()["eligibility"] != EligibilityEveryone {
 		t.Fatalf("eligibility = %v, want everyone", snap.Data()["eligibility"])
 	}
