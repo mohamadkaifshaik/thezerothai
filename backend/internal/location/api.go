@@ -47,6 +47,11 @@ type Area struct {
 	// Neighbours are curated neighbouring AREA ids (at most 8, symmetric; empty for a CITY).
 	Neighbours []string
 	Retired    bool
+	// State is the ISO 3166-2:IN code of the entry's state (a CITY's own; an AREA's is its city's).
+	State string
+	// Successor, only on a retired entry, is the live id that replaced it (for example a neighbourhood that became its own
+	// city). Resolve follows the chain; it is never offered for picking.
+	Successor string
 }
 
 // ValidIDFormat reports whether id matches the city or neighbourhood id grammar (no lookup). Checked before any catalogue
@@ -67,6 +72,8 @@ type Catalog interface {
 	Lookup(id string) (Area, bool)
 	// Pickable reports whether id exists and is not retired.
 	Pickable(id string) bool
+	// Resolve follows a retired id's successor chain to the live entry; a live id resolves to itself.
+	Resolve(id string) (Area, bool)
 	// Version is the catalogue version (areas.json "version").
 	Version() int64
 }

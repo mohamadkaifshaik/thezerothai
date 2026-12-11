@@ -39,6 +39,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 
 	profByUID := make(map[string]RankingProfile, len(profiles))
 	for _, p := range profiles {
+		p = s.canonicalProfile(p)
 		if p.OptedIn && p.DistrictCode != "" && p.StateCode != "" && p.CountryCode != "" {
 			profByUID[p.UID] = p
 		}

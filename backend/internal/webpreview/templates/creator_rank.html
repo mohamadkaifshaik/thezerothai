@@ -29,7 +29,7 @@
   <div class="meta-grid">
     {{if .DistrictRank}}
       <a class="meta-box" href="/rankings/district/{{.DistrictRank.GeoCode}}/{{.Window}}/all">
-        <div class="meta-label">District · {{.DistrictRank.RegionLabel}}</div>
+        <div class="meta-label">City · {{.DistrictRank.RegionLabel}}</div>
         <div class="meta-val" style="font-size:20px; color:var(--teal-dark);">{{if gt .DistrictRank.Rank 0}}#{{.DistrictRank.Rank}}{{else}}Unranked{{end}}</div>
       </a>
     {{end}}

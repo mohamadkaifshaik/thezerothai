@@ -233,6 +233,7 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 	if rp == nil || !rp.OptedIn {
 		return nil, ErrPreviewNotFound
 	}
+	rp = s.canonicalProfilePtr(rp)
 
 	days := RollingDays(s.now(), window.Days())
 	breakdown, err := s.repo.GetCreatorWindowScore(ctx, uid, days)
