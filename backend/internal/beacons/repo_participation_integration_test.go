@@ -58,6 +58,13 @@ func TestRepo_RequestWritesRowsAndReplays(t *testing.T) {
 	if err != nil || got.State != PStateRequested || got.BeaconID != b.ID {
 		t.Fatalf("GetParticipant = %+v, %v", got, err)
 	}
+	ms, err := e.client.Collection(usersCollection).Doc("p1").Collection(membershipsSubcollection).Doc(b.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exp, _ := ms.Data()["expireAt"].(time.Time); !exp.Equal(b.ExpireAt) {
+		t.Fatalf("requester membership expireAt = %v, want the beacon's %v (P1-1)", exp, b.ExpireAt)
+	}
 	m, err := e.repo.membershipRef("p1", b.ID).Get(ctx)
 	if err != nil {
 		t.Fatal(err)

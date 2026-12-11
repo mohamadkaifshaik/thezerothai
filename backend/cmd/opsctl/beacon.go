@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -18,6 +19,7 @@ import (
 const beaconUsage = `  opsctl beacon hide    BEACON_ID --project P [--report R] [--note N] [--dry-run]   (NOT_FOUND to everyone but its organiser from the next request; the organiser still sees and manages it)
   opsctl beacon restore BEACON_ID --project P [--dry-run]
   opsctl beacon clear-area BEACON_ID --project P [--dry-run]   (removes the plan's area: it leaves Explore Nearby from the next request; prints only beacon_hash, never the area)
+  opsctl beacon backfill-membership-ttl --project P [--dry-run]   (stamps expireAt on users/*/beaconMemberships rows written before they carried it: the beacon's, or now when the beacon is gone, so the TTL policy removes them; prints counts only; repeatable)
   opsctl beacon counts  --project P   (read-only; prints aggregate counts only: beacons_open, beacons_full, beacons_cancelled, beacons_hidden, beacons_ended, participants_requested, participants_accepted; open and full include ended plans not yet swept, ended includes cancelled ones, participants count rows on every beacon until their TTL sweep; while the beaconParticipants.state collection-group index is missing or building they read "unavailable" with a warning on stderr)
 `
 
@@ -26,6 +28,12 @@ func parseBeaconArgs(sub, beaconID string, a modArgs) error {
 	if sub == "counts" {
 		if a.dryRun || a.report != "" || a.note != "" {
 			return usageErr("beacon counts is read-only: it takes --project only")
+		}
+		return nil
+	}
+	if sub == "backfill-membership-ttl" {
+		if a.report != "" || a.note != "" || beaconID != "" {
+			return usageErr("beacon backfill-membership-ttl takes --project and --dry-run only")
 		}
 		return nil
 	}
@@ -44,7 +52,7 @@ func parseBeaconArgs(sub, beaconID string, a modArgs) error {
 	if sub == "" || sub == "hide" || sub == "restore" {
 		return parseHideRestoreArgs("beacon", "beacon", sub, beaconID, beacons.ValidateBeaconID, a)
 	}
-	return usageErr("beacon needs a sub-command: hide, restore, clear-area or counts")
+	return usageErr("beacon needs a sub-command: hide, restore, clear-area, backfill-membership-ttl or counts")
 }
 
 // participantsUnavailable is the value printed for a participant count Firestore refused for a missing index.
@@ -219,5 +227,45 @@ func beaconClearArea(ctx context.Context, b *backends, project, beaconID string,
 		fmt.Fprintf(out, "no area: beacon_hash=%s; nothing written\n", hash)
 	}
 	fmt.Fprintf(out, "audit: beacon clear-area project=%s at=%s beacon_hash=%s wrote=%t\n", project, now().UTC().Format(time.RFC3339), hash, changed)
+	return nil
+}
+
+// backfillPageSize is the rows one backfill page scans; backfillMaxPages bounds one run (re-run to continue past it).
+const (
+	backfillPageSize = 400
+	backfillMaxPages = 500
+)
+
+// beaconBackfillMembershipTTL is `opsctl beacon backfill-membership-ttl` (audit P1-1): it pages through every
+// beaconMemberships row and stamps expireAt on the ones without it (beacons.MembershipTTLBackfiller). Output is counts
+// only, never a uid or a beacon id. --dry-run reads and counts.
+func beaconBackfillMembershipTTL(ctx context.Context, bf beacons.MembershipTTLBackfiller, project string, dryRun bool, out io.Writer, now func() time.Time) error {
+	if bf == nil {
+		return errors.New("beacon backfill-membership-ttl: no beacons repo configured")
+	}
+	var scanned, stamped, dangling int
+	after := ""
+	pages := 0
+	for ; pages < backfillMaxPages; pages++ {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		p, err := bf.BackfillMembershipTTL(cctx, after, backfillPageSize, dryRun, now())
+		cancel()
+		if err != nil {
+			return fmt.Errorf("after %d rows: %w", scanned, err)
+		}
+		scanned, stamped, dangling = scanned+p.Scanned, stamped+p.Stamped, dangling+p.Dangling
+		if after = p.Next; after == "" {
+			break
+		}
+	}
+	verb := "stamped"
+	if dryRun {
+		verb = "would stamp"
+	}
+	fmt.Fprintf(out, "memberships_scanned=%d\nmemberships_%s_from_beacon=%d\nmemberships_%s_dangling=%d\n", scanned, strings.ReplaceAll(verb, " ", "_"), stamped, strings.ReplaceAll(verb, " ", "_"), dangling)
+	if after != "" {
+		fmt.Fprintf(out, "stopped after %d pages; run it again to continue (stamped rows are skipped)\n", pages)
+	}
+	fmt.Fprintf(out, "audit: beacon backfill-membership-ttl project=%s at=%s dry_run=%t scanned=%d stamped=%d dangling=%d\n", project, now().UTC().Format(time.RFC3339), dryRun, scanned, stamped, dangling)
 	return nil
 }
