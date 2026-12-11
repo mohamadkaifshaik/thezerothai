@@ -3,6 +3,7 @@ import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/location/data/area_catalog_cache.dart';
 import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -42,12 +43,14 @@ void main() {
   Object? fail;
   var listPages = <pb.ListAreasResponse>[];
 
-  LocationRepository build({int pageSize = 2}) => LocationRepository(
-    apiClient: ApiClient.withTransport(transport),
-    gate: ServiceFeatureGate(isEnabled: () => enabled),
-    epoch: epoch,
-    pageSize: pageSize,
-  );
+  LocationRepository build({int pageSize = 2, AreaCatalogCache? cache}) =>
+      LocationRepository(
+        apiClient: ApiClient.withTransport(transport),
+        gate: ServiceFeatureGate(isEnabled: () => enabled),
+        epoch: epoch,
+        pageSize: pageSize,
+        catalogCache: cache,
+      );
 
   setUp(() {
     enabled = true;
@@ -205,6 +208,96 @@ void main() {
       expect((requests.last as pb.ListAreasRequest).knownVersion, Int64(7));
     },
   );
+
+  group('device catalogue cache (audit P2-4)', () {
+    pb.Area area(String id) => pb.Area(
+      areaId: id,
+      name: id,
+      kind: pbe.AreaKind.AREA_KIND_CITY,
+      cityId: id,
+      cityName: id,
+      aliases: ['al'],
+    );
+
+    test('a fresh catalogue is written, and after a restart it seeds '
+        'known_version and survives not_modified', () async {
+      final cache = _MemoryCache();
+      listPages = [
+        pb.ListAreasResponse(areas: [area('in.p')], version: Int64(3)),
+      ];
+      await build(cache: cache).catalog();
+      await Future<void>.delayed(Duration.zero);
+      expect(cache.value, isNotNull);
+
+      listPages = [pb.ListAreasResponse(notModified: true, version: Int64(3))];
+      final restarted = await build(cache: cache).catalog();
+      expect((requests.last as pb.ListAreasRequest).knownVersion, Int64(3));
+      expect(restarted.areas.single.ref.id, 'in.p');
+      expect(restarted.areas.single.ref.type, AreaType.city);
+      expect(restarted.areas.single.aliases, ['al']);
+    });
+
+    test('offline, the device catalogue answers', () async {
+      final cache = _MemoryCache();
+      listPages = [
+        pb.ListAreasResponse(areas: [area('in.q')], version: Int64(4)),
+      ];
+      await build(cache: cache).catalog();
+      await Future<void>.delayed(Duration.zero);
+
+      fail = connect.ConnectException(connect.Code.unavailable, 'offline');
+      final offline = await build(cache: cache).catalog();
+      expect(offline.areas.single.ref.id, 'in.q');
+    });
+
+    test('offline with no device catalogue still fails; flag off never '
+        'serves from the device', () async {
+      fail = connect.ConnectException(connect.Code.unavailable, 'offline');
+      await expectLater(
+        build(cache: _MemoryCache()).catalog(),
+        throwsA(isA<AppException>()),
+      );
+      fail = null;
+      final cache = _MemoryCache()
+        ..value = encodeAreaCatalog(
+          const AreaCatalog(
+            version: 1,
+            areas: [
+              AreaEntry(
+                ref: AreaRef(
+                  id: 'in.r',
+                  name: 'R',
+                  type: AreaType.city,
+                  cityId: 'in.r',
+                  cityName: 'R',
+                ),
+              ),
+            ],
+          ),
+        );
+      enabled = false;
+      await expectLater(
+        build(cache: cache).catalog(),
+        throwsA(isA<FeatureDisabledException>()),
+      );
+    });
+
+    test('a damaged device entry is ignored', () {
+      expect(decodeAreaCatalog('{"version": 1'), isNull);
+      expect(decodeAreaCatalog('{"version": 0, "areas": []}'), isNull);
+      expect(decodeAreaCatalog(null), isNull);
+    });
+  });
 }
 
 String transportProcedure(FakeTransport t) => t.calledProcedures.last;
+
+class _MemoryCache implements AreaCatalogCache {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String json) async => value = json;
+}

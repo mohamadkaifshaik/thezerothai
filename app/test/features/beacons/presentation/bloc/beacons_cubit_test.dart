@@ -5,6 +5,8 @@ import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacons_cubit.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacons_state.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
+import 'package:dzeroth/features/beacons/presentation/bloc/nearby_plans_cubit.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as cpb;
 import 'package:flutter_test/flutter_test.dart';
@@ -563,5 +565,148 @@ void main() {
     await loading;
     expect(cubit.state.views.single.beacon.beaconId, 'pub');
     expect(cubit.state.status, BeaconsLoad.ready);
+  });
+
+  group('Near my area (audit P1-2)', () {
+    const alpha = AreaRef(
+      id: 'in.x.a',
+      name: 'Alpha',
+      type: AreaType.area,
+      cityId: 'in.x',
+      cityName: 'Xcity',
+    );
+    late List<String> nearbyTokens;
+    late List<AppException> nearbyRefusals;
+
+    setUp(() {
+      registerFallbackValue(pb.NearbyScope.NEARBY_SCOPE_AREA);
+      nearbyTokens = [];
+      nearbyRefusals = [];
+      when(
+        () => beacons.listNearby(
+          scope: any(named: 'scope'),
+          limit: any(named: 'limit'),
+          pageToken: any(named: 'pageToken'),
+        ),
+      ).thenAnswer((inv) async {
+        nearbyTokens.add(inv.namedArguments[#pageToken] as String);
+        expect(inv.namedArguments[#scope], pb.NearbyScope.NEARBY_SCOPE_AREA);
+        if (nearbyRefusals.isNotEmpty) throw nearbyRefusals.removeAt(0);
+        return NearbyPage(
+          items: [pb.NearbyBeacon(view: _view('n1'))],
+          area: alpha,
+        );
+      });
+      stubList((_, _) => BeaconsPage(views: [_view('p1')]));
+    });
+
+    test(
+      'a saved area puts "Near Alpha" first and loads it by default',
+      () async {
+        final cubit = BeaconsCubit(
+          repository: beacons,
+          debounce: Duration.zero,
+          savedArea: () async =>
+              const SavedAreaLookup(enabled: true, area: alpha),
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.audiences.first.name, 'Near Alpha');
+        expect(cubit.state.selected.isNearby, isTrue);
+        expect(cubit.state.views.single.beacon.beaconId, 'n1');
+        expect(calls, isEmpty, reason: 'no ListBeacons for the Near chip');
+        expect(cubit.state.areaPrompt, isFalse);
+
+        // Public is one tap away and stays chosen across a reload.
+        await cubit.select(const BeaconsAudience.public());
+        expect(cubit.state.views.single.beacon.beaconId, 'p1');
+        await cubit.load();
+        expect(cubit.state.selected.isPublic, isTrue);
+      },
+    );
+
+    test('location on, no area: Public with the area prompt', () async {
+      final cubit = BeaconsCubit(
+        repository: beacons,
+        savedArea: () async => const SavedAreaLookup(enabled: true),
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      expect(cubit.state.audiences, [const BeaconsAudience.public()]);
+      expect(cubit.state.areaPrompt, isTrue);
+      expect(cubit.state.views.single.beacon.beaconId, 'p1');
+    });
+
+    test('location off or a failed lookup: no chip, no prompt', () async {
+      for (final lookup in <Future<SavedAreaLookup> Function()>[
+        () async => const SavedAreaLookup.off(),
+        () async => throw const NetworkException('down'),
+      ]) {
+        final cubit = BeaconsCubit(repository: beacons, savedArea: lookup);
+        await cubit.load();
+        expect(cubit.state.audiences, [const BeaconsAudience.public()]);
+        expect(cubit.state.areaPrompt, isFalse);
+        await cubit.close();
+      }
+    });
+
+    test(
+      'Nearby refused (area gone) falls back to Public, not an error',
+      () async {
+        nearbyRefusals.add(const StateConflictException(kAreaNotSetReason));
+        final cubit = BeaconsCubit(
+          repository: beacons,
+          savedArea: () async =>
+              const SavedAreaLookup(enabled: true, area: alpha),
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.status, BeaconsLoad.ready);
+        expect(cubit.state.selected.isPublic, isTrue);
+        expect(cubit.state.audiences.any((a) => a.isNearby), isFalse);
+        expect(cubit.state.views.single.beacon.beaconId, 'p1');
+      },
+    );
+
+    test('a saved-area change rebuilds the chips', () async {
+      final changes = StreamController<Object?>.broadcast();
+      addTearDown(changes.close);
+      AreaRef? saved;
+      final cubit = BeaconsCubit(
+        repository: beacons,
+        savedArea: () async => SavedAreaLookup(enabled: true, area: saved),
+        areaChanges: changes.stream,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(cubit.state.areaPrompt, isTrue);
+
+      saved = alpha;
+      final next = cubit.stream.firstWhere(
+        (s) => s.selected.isNearby && s.status == BeaconsLoad.ready,
+      );
+      changes.add(null);
+      final s = await next;
+      expect(s.audiences.first.name, 'Near Alpha');
+      expect(s.areaPrompt, isFalse);
+    });
+
+    test('the activity filter applies to Near rows on the device', () async {
+      final cubit = BeaconsCubit(
+        repository: beacons,
+        debounce: Duration.zero,
+        savedArea: () async =>
+            const SavedAreaLookup(enabled: true, area: alpha),
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.selectActivity(pb.BeaconActivity.BEACON_ACTIVITY_WALK);
+      // n1 is not a walk (UNSPECIFIED activity): filtered out on the device.
+      expect(cubit.state.views, isEmpty);
+      expect(cubit.state.selected.isNearby, isTrue);
+    });
   });
 }
