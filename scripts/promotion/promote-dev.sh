@@ -211,7 +211,7 @@ if [ -n "${SMOKE_EMAIL:-}" ] && [ -n "${SMOKE_PASSWORD:-}" ]; then
   SMOKE_REFERER=${SMOKE_REFERER:-https://dzeroth-dev.web.app/}
   export SMOKE_EMAIL SMOKE_PASSWORD FIREBASE_API_KEY SMOKE_REFERER
   bash "$here/smoke/authenticated-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "authenticated smoke failed"
-  # Dev-only (never prod-smoke.sh): the strict bookmarks leg (non-allowlisted account: List 200 with 0 rows, Add 400 FEATURE_DISABLED),
+  # Dev-only (never prod-smoke.sh): the strict bookmarks leg (List 200 with 0 rows; Add 400 FEATURE_DISABLED, or 404 not_found when the flag is on for the account),
   # same credentials and candidate URL, same fail-closed handling: any mismatch dies here, before traffic moves.
   bash "$here/smoke/bookmarks-smoke.sh" "$(tag_url "$work/s1.json" candidate)" || die "bookmarks smoke failed"
 elif [ "$DRY_RUN" = "true" ]; then

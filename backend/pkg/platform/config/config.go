@@ -407,24 +407,12 @@ type Config struct {
 	// It never ramps ahead of FEATURE_ENGAGEMENT and leaves off only once 100% of traffic is on a revision that stores
 	// and enforces polls. FEATURE_POLLS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeaturePolls flags.Spec
-	// FeatureDrafts is the client-only flag (wire name `drafts`, like ui_shell): no RPC guard; it is registered
+	// FeatureDrafts is the client-only flag (wire name `drafts`): no RPC guard; it is registered
 	// so GetMe.enabled_features reports it. FEATURE_DRAFTS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureDrafts flags.Spec
 	// FeatureGif is the flag (wire name `gif`) gating CreateUpload with image/gif and CreatePost
 	// with a GIF media doc. It never ramps ahead of FEATURE_MEDIA. FEATURE_GIF[_ALLOWLIST|_PERCENT], default off.
 	FeatureGif flags.Spec
-
-	// FeatureUIShell is the client-only UI flag (wire name `ui_shell`, W0 plan D3)
-	// choosing the new app shell (bottom bar + avatar drawer, account chip, X-style rail) over the legacy four-item
-	// navigation. No RPC is gated by it, it only reaches clients through GetMe.enabled_features. FEATURE_UI_SHELL
-	// [_ALLOWLIST|_PERCENT], default off in every environment.
-	FeatureUIShell flags.Spec
-
-	// FeatureUITablet is the client-only UI flag (wire name `ui_tablet`, tablet layout plan) gating the tablet shell
-	// at 600-1199 dp. It only has an effect when ui_shell is also on for the caller; with it off, 600-1199 dp keeps
-	// today's layout. No RPC is gated by it, it only reaches clients through GetMe.enabled_features.
-	// FEATURE_UI_TABLET[_ALLOWLIST|_PERCENT], default off in every environment.
-	FeatureUITablet flags.Spec
 
 	// FeatureShells is the client-only UI flag (wire name `shells`) showing the W8
 	// coming-soon pages (Creator tools, Premium, Advertise, Calls) and their drawer and rail entries. No RPC is gated by
@@ -1429,14 +1417,6 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	featureUIShell, err := flags.LoadSpec("UI_SHELL", "ui_shell", flags.Off)
-	if err != nil {
-		return Config{}, err
-	}
-	featureUITablet, err := flags.LoadSpec("UI_TABLET", "ui_tablet", flags.Off)
-	if err != nil {
-		return Config{}, err
-	}
 	featureShells, err := flags.LoadSpec("SHELLS", "shells", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1605,8 +1585,6 @@ func Load() (Config, error) {
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,
 		FeatureGif:                   featureGif,
-		FeatureUIShell:               featureUIShell,
-		FeatureUITablet:              featureUITablet,
 		FeatureShells:                featureShells,
 		FeatureCrashReporting:        featureCrashReporting,
 		FeatureAnalytics:             featureAnalytics,

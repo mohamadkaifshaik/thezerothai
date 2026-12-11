@@ -7,13 +7,15 @@ final _log = Logger('theme.deferred_fonts');
 
 /// Font faces the first screen does not need. They are listed under `assets:`
 /// in pubspec.yaml, not `fonts:`, because the web engine downloads every face
-/// in the font manifest before it draws the first frame (about 1.2 MB here).
+/// in the font manifest before it draws the first frame.
 /// [startDeferredFonts] registers them right after the first frame instead.
-/// Until then italic text is slanted by the engine, and the photo editor's
-/// Typewriter and Poster styles use their fallback families.
+/// Until then the photo editor's Typewriter and Poster styles use their
+/// fallback families.
+///
+/// Only families of their own belong here. A [FontLoader] for a family that
+/// `fonts:` already declares replaces that family on Android and iOS, so an
+/// italic face loaded this way turned all Inter text italic.
 const deferredFontFaces = <String, List<String>>{
-  'Inter': ['assets/fonts/Inter-Italic.ttf'],
-  'PlusJakartaSans': ['assets/fonts/PlusJakartaSans-Italic.ttf'],
   'EditorTypewriter': ['assets/fonts/CourierPrime-Regular.ttf'],
   'EditorPoster': ['assets/fonts/AbrilFatface-Regular.ttf'],
 };

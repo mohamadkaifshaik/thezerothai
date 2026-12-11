@@ -68,7 +68,7 @@ Most folders have `data/` (repositories, stores), `domain/` (models, flags, rule
 | `router/` | `AppRouter`, routes, the shell (bottom bar, rail), screen names |
 | `session/` | `AccountSessionReset`, `SessionEnd`, `MyUserId`, public-id transition |
 | `storage/` | drift cache database, memory executors, `SessionEpoch` |
-| `feature_flags/` | `isFeatureEnabled`, `ServiceFeatureGate`, client-only flags (`ui_shell`, `shells`) |
+| `feature_flags/` | `isFeatureEnabled`, `ServiceFeatureGate`, client-only flags (`shells`) |
 | `crypto/`, `vault/` | MLS engine interface and bindings; encrypted local store (see `../crypto/README.md`) |
 | `telemetry/` | Crashlytics and Analytics adapters, consent, scrubber (off by default, gated by consent) |
 | `theme/`, `widgets/`, `icons/`, `share/` | Design tokens, shell chrome and state views, icon set, native share |
