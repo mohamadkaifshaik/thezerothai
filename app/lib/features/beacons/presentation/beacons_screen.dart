@@ -34,6 +34,7 @@ import 'bloc/beacons_cubit.dart';
 import 'bloc/beacons_state.dart';
 import 'bloc/plans_session.dart';
 import 'plans_list_detail.dart';
+import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/shared/plans_activity_filter.dart';
@@ -272,7 +273,12 @@ class PlansList extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RefreshOnResume(
+    onRefresh: () => unawaited(session.list.refresh()),
+    child: Builder(builder: _content),
+  );
+
+  Widget _content(BuildContext context) {
     final phone =
         !split && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final pills =

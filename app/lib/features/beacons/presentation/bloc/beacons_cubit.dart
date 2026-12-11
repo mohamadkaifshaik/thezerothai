@@ -4,6 +4,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../communities/data/communities_repository.dart';
 import '../../data/beacons_repository.dart';
+import '../../domain/page_merge.dart';
 import 'beacons_state.dart';
 
 /// `/plans`: audience chips and one ListBeacons per selected chip (R30).
@@ -23,11 +24,18 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     required BeaconsRepository repository,
     CommunitiesRepository? communities,
     bool communitiesEnabled = false,
+    this.debounce = const Duration(milliseconds: 250),
   }) : _repository = repository,
        _communities = communitiesEnabled ? communities : null,
        super(const BeaconsState());
 
   static const _pageSize = 20;
+
+  /// How long a chip switch waits before it asks the server: a run of fast
+  /// taps sends one ListBeacons (for the last chip), not one per tap, so it
+  /// cannot burn the per-user read limit. The chip and the skeleton show at
+  /// once.
+  final Duration debounce;
 
   final BeaconsRepository _repository;
   final CommunitiesRepository? _communities;
@@ -105,6 +113,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
           clearError: true,
         ),
       );
+      if (!await _settled(generation)) return;
       await _loadFirstPage(generation);
     } finally {
       _inFlight--;
@@ -131,10 +140,18 @@ class BeaconsCubit extends Cubit<BeaconsState> {
           clearError: true,
         ),
       );
+      if (!await _settled(generation)) return;
       await _loadFirstPage(generation);
     } finally {
       _inFlight--;
     }
+  }
+
+  /// Waits [debounce]; false when a later switch (or a close) replaced this
+  /// one meanwhile, so only the last of a run of taps loads.
+  Future<bool> _settled(int generation) async {
+    if (debounce > Duration.zero) await Future<void>.delayed(debounce);
+    return !_stale(generation);
   }
 
   /// Appends the next page; nothing when there is none or one is in flight.
@@ -147,16 +164,11 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     final generation = _generation;
     emit(state.copyWith(loadingMore: true, clearError: true));
     try {
-      final page = await _repository.listBeacons(
-        communityId: state.selected.id,
-        limit: _pageSize,
-        pageToken: state.nextPageToken,
-        activity: state.activity,
-      );
+      final page = await _page(state.nextPageToken);
       if (_stale(generation)) return;
       emit(
         state.copyWith(
-          views: [...state.views, ..._kept(page.views)],
+          views: appendUnique(state.views, _kept(page.views), _id),
           nextPageToken: page.nextPageToken,
           loadingMore: false,
         ),
@@ -196,11 +208,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
 
   Future<void> _loadFirstPage(int generation) async {
     try {
-      final page = await _repository.listBeacons(
-        communityId: state.selected.id,
-        limit: _pageSize,
-        activity: state.activity,
-      );
+      final page = await _page('');
       if (_stale(generation)) return;
       emit(
         state.copyWith(
@@ -234,4 +242,21 @@ class BeaconsCubit extends Cubit<BeaconsState> {
       );
     }
   }
+
+  /// One page of the selected audience and activity after [token], following
+  /// pages the server emptied (hidden, blocked or ended rows are dropped
+  /// after paging).
+  Future<BeaconsPage> _page(String token) => followEmptyPages(
+    token,
+    (t) => _repository.listBeacons(
+      communityId: state.selected.id,
+      limit: _pageSize,
+      pageToken: t,
+      activity: state.activity,
+    ),
+    isEmpty: (p) => _kept(p.views).isEmpty,
+    nextToken: (p) => p.nextPageToken,
+  );
+
+  static String _id(pb.BeaconView v) => v.beacon.beaconId;
 }
