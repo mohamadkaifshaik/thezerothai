@@ -28,9 +28,9 @@ func newGuardTestService(t *testing.T, repo *memRepo, loc *fakeLocationReader) *
 		Geo:      NewGeoResolver(cat),
 		Location: loc,
 		Directory: &fakeDirectory{profiles: map[string]identity.Profile{
-			"u1": {UserID: "u1", Handle: "one", Status: identity.AccountStatusActive},
-			"u2": {UserID: "u2", Handle: "two", Status: identity.AccountStatusActive},
-			"u3": {UserID: "u3", Handle: "three", Status: identity.AccountStatusActive},
+			"u1": {UserID: "u1", Handle: "one", Status: identity.AccountStatusActive, CreatedAt: established},
+			"u2": {UserID: "u2", Handle: "two", Status: identity.AccountStatusActive, CreatedAt: established},
+			"u3": {UserID: "u3", Handle: "three", Status: identity.AccountStatusActive, CreatedAt: established},
 		}},
 		Flags: &fakeFlags{},
 		Now:   func() time.Time { return now },

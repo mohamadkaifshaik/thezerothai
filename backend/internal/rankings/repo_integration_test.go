@@ -95,6 +95,7 @@ func TestFirestoreRepo_RecordScoreEventDedupesAndCaps(t *testing.T) {
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	creator := itUID("creator")
 	beacon := itUID("beacon")
+	optIn(t, repo, creator, now)
 
 	// One attendee checks in to the same plan twice: one award.
 	in := EngagementInput{CreatorUID: creator, ActorUID: itUID("att"), ContentID: beacon, Kind: EventPlanCheckIn, At: now}
@@ -195,6 +196,91 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 		}
 		if d, err := repo.GetUserRank(ctx, other, key); err != nil || d == nil {
 			t.Fatalf("other user's rank %s gone: %v", key, err)
+		}
+	}
+}
+
+func optIn(t *testing.T, repo *FirestoreRepo, uid string, now time.Time) {
+	t.Helper()
+	p := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", UpdatedAt: now}
+	if _, _, err := repo.SetProfile(context.Background(), uid, itKey(t), "h-"+uid, p, now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFirestoreRepo_ScoringV2(t *testing.T) {
+	repo, _ := newIntegrationRepo(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	creator, stranger, fan := itUID("c"), itUID("s"), itUID("fan")
+	optIn(t, repo, creator, now)
+	day := func() int64 {
+		s, err := repo.GetCreatorWindowScore(ctx, creator, []string{ISTDay(now)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.TotalPoints
+	}
+	record := func(in EngagementInput) bool {
+		t.Helper()
+		in.At = now
+		p, ok := ScoreDeltaFor(in)
+		if !ok {
+			t.Fatalf("ScoreDeltaFor(%+v) rejected", in)
+		}
+		got, err := repo.RecordScoreEvent(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	// A creator who is not opted in gets no writes at all.
+	if record(EngagementInput{CreatorUID: stranger, ActorUID: fan, ContentID: "p0", Kind: EventPostLike}) {
+		t.Fatal("scored a creator who is not opted in")
+	}
+	if s, _ := repo.GetCreatorWindowScore(ctx, stranger, []string{ISTDay(now)}); s.TotalPoints != 0 {
+		t.Fatalf("stranger day = %+v", s)
+	}
+
+	// Pair cap: 7 comments x 3 pts from one fan stop at 18 (the 7th would make 21 > 20).
+	for i := 0; i < 7; i++ {
+		record(EngagementInput{CreatorUID: creator, ActorUID: fan, ContentID: fmt.Sprintf("p%d", i), SourceID: fmt.Sprintf("r%d", i), Kind: EventPostComment})
+	}
+	if got := day(); got != 18 {
+		t.Fatalf("pair-capped day = %d, want 18", got)
+	}
+
+	// Revoke: deleting reply r0 takes its 3 points back; a second revoke is a no-op.
+	if n, err := repo.RevokeContentEvents(ctx, "r0"); err != nil || n != 1 {
+		t.Fatalf("RevokeContentEvents = %d, %v", n, err)
+	}
+	if n, _ := repo.RevokeContentEvents(ctx, "r0"); n != 0 {
+		t.Fatalf("second revoke = %d", n)
+	}
+	if got := day(); got != 15 {
+		t.Fatalf("after reply delete = %d, want 15", got)
+	}
+
+	// Unlike: another fan's like is taken back, and a re-like scores again.
+	fan2 := itUID("fan2")
+	record(EngagementInput{CreatorUID: creator, ActorUID: fan2, ContentID: "p1", Kind: EventPostLike})
+	keys, kinds, _ := RevokeKeysFor(RevokeInput{ActorUID: fan2, ContentID: "p1", Action: "like"})
+	if ok, err := repo.RevokeScoreEvent(ctx, keys, kinds); err != nil || !ok {
+		t.Fatalf("RevokeScoreEvent = %v, %v", ok, err)
+	}
+	if got := day(); got != 15 {
+		t.Fatalf("after unlike = %d, want 15", got)
+	}
+	if !record(EngagementInput{CreatorUID: creator, ActorUID: fan2, ContentID: "p1", Kind: EventPostLike}) || day() != 17 {
+		t.Fatalf("re-like not scored: day = %d", day())
+	}
+
+	// Organiser cap: a 4th distinct plan the same day does not score.
+	for i := 0; i < 4; i++ {
+		got := record(EngagementInput{CreatorUID: creator, ActorUID: itUID("att"), ContentID: fmt.Sprintf("b%d", i), Kind: EventPlanCheckIn})
+		if got != (i < MaxScoredPlansPerOrganiserPerDay) {
+			t.Fatalf("plan %d recorded=%v", i, got)
 		}
 	}
 }

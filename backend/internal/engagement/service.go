@@ -93,7 +93,9 @@ type Deps struct {
 	CacheEntries int
 	// AllowAnonymous is config.AuthEmulator only.
 	AllowAnonymous bool
-	// OnRankEvent is an optional best-effort callback for regional rankings scoring.
+	// OnRankEvent is an optional best-effort callback for regional rankings scoring. action is like, repost,
+	// bookmark or share when the engagement is new, and unlike, unrepost or unbookmark when it is undone (creatorUID
+	// and the media flags may then be empty: the ledger knows them).
 	OnRankEvent func(ctx context.Context, creatorUID, actorUID, postID string, hasVideo, hasArticle bool, action string, at time.Time)
 	// Now is overridable for tests; nil means time.Now.
 	Now func() time.Time
@@ -521,6 +523,9 @@ func (s *service) unlike(ctx context.Context, uid, key, postID string) (_ Result
 		if found {
 			s.d.Posts.CountsChanged(id, -1, 0)
 		}
+		if s.d.OnRankEvent != nil {
+			s.d.OnRankEvent(context.WithoutCancel(ctx), author, uid, id, false, false, "unlike", s.now())
+		}
 	} else {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeNoop)
 	}
@@ -640,6 +645,9 @@ func (s *service) undoRepost(ctx context.Context, uid, key, postID string) (_ Re
 		s.d.Posts.RepostRemoved(uid, res.RepostPostID)
 		if found {
 			s.d.Posts.CountsChanged(id, 0, -1)
+		}
+		if s.d.OnRankEvent != nil {
+			s.d.OnRankEvent(context.WithoutCancel(ctx), author, uid, id, false, false, "unrepost", s.now())
 		}
 	} else {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeNoop)

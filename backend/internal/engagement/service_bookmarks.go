@@ -173,5 +173,8 @@ func (s *service) removeBookmark(ctx context.Context, uid, key, postID string) (
 	if res.Outcome != BookmarkReplayed {
 		s.cache.updateBookmarks(uid, func(b []string) []string { return withoutID(b, postID) })
 	}
+	if res.Outcome == BookmarkWritten && s.d.OnRankEvent != nil {
+		s.d.OnRankEvent(context.WithoutCancel(ctx), "", uid, postID, false, false, "unbookmark", s.now())
+	}
 	return res.State, nil
 }

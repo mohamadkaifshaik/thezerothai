@@ -15,11 +15,19 @@ const (
 	PointsPostComment   int64 = 3
 	PointsPostLike      int64 = 2
 	PointsPostRepost    int64 = 2
+	PointsPostShare     int64 = 2
 
 	// Anti-gaming limits.
 	MaxPlanCheckInsPerAttendeePerDay = 3
 	MaxPlanCheckInsPerBeacon         = 10
-	GeoChangeCooldown                = 30 * 24 * time.Hour
+	// MaxPointsPerActorPerCreatorPerDay stops one fan (or one sock puppet) from carrying a creator: likes, saves,
+	// comments and reposts from one actor to one creator stop scoring at this many points per IST day.
+	MaxPointsPerActorPerCreatorPerDay int64 = 20
+	// MaxScoredPlansPerOrganiserPerDay stops plan spam: only this many distinct plans per organiser score per day.
+	MaxScoredPlansPerOrganiserPerDay = 3
+	// MinActorAccountAge: engagement from accounts younger than this never earns points (fresh sock puppets).
+	MinActorAccountAge = 7 * 24 * time.Hour
+	GeoChangeCooldown  = 30 * 24 * time.Hour
 
 	// Retention TTLs.
 	EventLedgerTTL = 35 * 24 * time.Hour
@@ -73,6 +81,10 @@ func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
 
 	p := RecordEventParams{
 		CreatorUID: in.CreatorUID,
+		ActorUID:   in.ActorUID,
+		ContentID:  in.ContentID,
+		SourceID:   in.SourceID,
+		Kind:       in.Kind,
 		Day:        day,
 		Now:        now,
 	}
@@ -84,6 +96,8 @@ func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
 		p.DailyCapLimit = MaxPlanCheckInsPerAttendeePerDay
 		p.PlanCapKey = fmt.Sprintf("cap_plan_beacon_%s", in.ContentID)
 		p.PlanCapLimit = MaxPlanCheckInsPerBeacon
+		p.OrgCapKey = fmt.Sprintf("cap_plan_org_%s_%s", in.CreatorUID, day)
+		p.OrgCapLimit = MaxScoredPlansPerOrganiserPerDay
 		p.Delta = ScoreBreakdown{PlansPoints: PointsPlanCheckIn, TotalPoints: PointsPlanCheckIn}
 
 	case EventVideoWatch, EventVideoShare, EventVideoComment:
@@ -112,11 +126,40 @@ func ScoreDeltaFor(in EngagementInput) (RecordEventParams, bool) {
 		p.EventKey = fmt.Sprintf("post_%s_%s_repost", in.ContentID, in.ActorUID)
 		p.Delta = ScoreBreakdown{PostsPoints: PointsPostRepost, TotalPoints: PointsPostRepost}
 
+	case EventPostShare:
+		p.EventKey = fmt.Sprintf("post_%s_%s_share", in.ContentID, in.ActorUID)
+		p.Delta = ScoreBreakdown{PostsPoints: PointsPostShare, TotalPoints: PointsPostShare}
+
 	default:
 		return RecordEventParams{}, false
 	}
+	if in.Kind != EventPlanCheckIn {
+		p.PairCapKey = fmt.Sprintf("cap_pair_%s_%s_%s", in.ActorUID, in.CreatorUID, day)
+		p.PairCapLimit = MaxPointsPerActorPerCreatorPerDay
+	}
 
 	return p, true
+}
+
+// RevokeKeysFor lists the ledger keys an undone action may have scored under, with the kinds it may have scored as.
+// An undone action only takes back an award of its own kind: unbookmarking an article never revokes the points its
+// read-time dwell earned under the same key. ok=false for an action that never scores.
+func RevokeKeysFor(in RevokeInput) (keys []string, kinds []EventKind, ok bool) {
+	if in.ActorUID == "" || in.ContentID == "" {
+		return nil, nil, false
+	}
+	c, a := in.ContentID, in.ActorUID
+	switch in.Action {
+	case "like":
+		return []string{fmt.Sprintf("post_%s_%s_like", c, a)}, []EventKind{EventPostLike}, true
+	case "repost":
+		return []string{fmt.Sprintf("post_%s_%s_repost", c, a), fmt.Sprintf("article_%s_%s", c, a)},
+			[]EventKind{EventPostRepost, EventArticleRepost}, true
+	case "bookmark":
+		return []string{fmt.Sprintf("post_%s_%s_save", c, a), fmt.Sprintf("article_%s_%s", c, a)},
+			[]EventKind{EventPostSave, EventArticleBookmark}, true
+	}
+	return nil, nil, false
 }
 
 // PrimaryStrength returns the creator's dominant content pillar badge label.

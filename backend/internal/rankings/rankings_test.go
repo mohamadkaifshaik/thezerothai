@@ -39,6 +39,7 @@ func (f *fakeLocationReader) MyArea(_ context.Context, uid string) (string, bool
 type fakeDirectory struct {
 	identity.Directory
 	profiles map[string]identity.Profile
+	strict   bool // only the named profiles exist
 }
 
 func (f *fakeDirectory) GetProfile(_ context.Context, uid string) (*identity.Profile, error) {
@@ -54,6 +55,9 @@ func (f *fakeDirectory) GetProfiles(_ context.Context, uids []string) (map[strin
 	for _, u := range uids {
 		if p, ok := f.profiles[u]; ok {
 			out[u] = p
+		} else if !f.strict {
+			// Any user the fixture does not name is an established, active account (an eligible actor).
+			out[u] = identity.Profile{UserID: u, Status: identity.AccountStatusActive, CreatedAt: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)}
 		}
 	}
 	return out, nil
@@ -64,8 +68,10 @@ func (f *fakeDirectory) Forget(...string) {}
 type memRepo struct {
 	profiles  map[string]RankingProfile
 	idem      map[string]string
-	events    map[string]bool
+	events    map[string]LedgerEntry
 	caps      map[string]int
+	pairPts   map[string]int64
+	orgPlans  map[string][]string
 	daily     map[string]DailyScore
 	snapshots map[string]BoardSnapshot
 	userRanks map[string]UserRankDoc
@@ -78,8 +84,10 @@ func newMemRepo() *memRepo {
 	return &memRepo{
 		profiles:  map[string]RankingProfile{},
 		idem:      map[string]string{},
-		events:    map[string]bool{},
+		events:    map[string]LedgerEntry{},
 		caps:      map[string]int{},
+		pairPts:   map[string]int64{},
+		orgPlans:  map[string][]string{},
 		daily:     map[string]DailyScore{},
 		snapshots: map[string]BoardSnapshot{},
 		userRanks: map[string]UserRankDoc{},
@@ -165,37 +173,73 @@ func (m *memRepo) ClearProfile(_ context.Context, uid, idemKey, reqHash string, 
 }
 
 func (m *memRepo) RecordScoreEvent(_ context.Context, p RecordEventParams) (bool, error) {
-	if m.events[p.EventKey] {
+	var creator *RankingProfile
+	if prof, ok := m.profiles[p.CreatorUID]; ok {
+		creator = &prof
+	}
+	var ledger *LedgerEntry
+	if le, ok := m.events[p.EventKey]; ok {
+		ledger = &le
+	}
+	caps := CapState{Daily: m.caps[p.DailyCapKey], Plan: m.caps[p.PlanCapKey], PairPoints: m.pairPts[p.PairCapKey], OrgPlans: m.orgPlans[p.OrgCapKey]}
+	if !AwardAllowed(p, creator, ledger, caps) {
 		return false, nil
 	}
-	if p.DailyCapKey != "" && p.DailyCapLimit > 0 && m.caps[p.DailyCapKey] >= p.DailyCapLimit {
-		return false, nil
-	}
-	if p.PlanCapKey != "" && p.PlanCapLimit > 0 && m.caps[p.PlanCapKey] >= p.PlanCapLimit {
-		return false, nil
-	}
-	m.events[p.EventKey] = true
+	m.events[p.EventKey] = LedgerEntry{At: p.Now, CreatorUID: p.CreatorUID, ActorUID: p.ActorUID, ContentID: p.ContentID, SourceID: p.SourceID, Kind: p.Kind, Day: p.Day, Delta: p.Delta}
 	if p.DailyCapKey != "" {
 		m.caps[p.DailyCapKey]++
 	}
 	if p.PlanCapKey != "" {
 		m.caps[p.PlanCapKey]++
 	}
+	if p.PairCapKey != "" {
+		m.pairPts[p.PairCapKey] += p.Delta.TotalPoints
+	}
+	if p.OrgCapKey != "" && !containsStr(m.orgPlans[p.OrgCapKey], p.ContentID) {
+		m.orgPlans[p.OrgCapKey] = append(m.orgPlans[p.OrgCapKey], p.ContentID)
+	}
 	key := fmt.Sprintf("%s_%s", p.CreatorUID, p.Day)
 	ds := m.daily[key]
-	if ds.UID == "" {
-		ds.UID = p.CreatorUID
-		ds.Day = p.Day
-		if prof, ok := m.profiles[p.CreatorUID]; ok && prof.OptedIn {
-			ds.CountryCode = prof.CountryCode
-			ds.StateCode = prof.StateCode
-			ds.DistrictCode = prof.DistrictCode
-		}
-	}
+	ds.UID, ds.Day = p.CreatorUID, p.Day
+	ds.CountryCode, ds.StateCode, ds.DistrictCode = creator.CountryCode, creator.StateCode, creator.DistrictCode
 	ds.Breakdown.Add(p.Delta)
 	ds.UpdatedAt = p.Now
 	m.daily[key] = ds
 	return true, nil
+}
+
+func (m *memRepo) revoke(key string) bool {
+	le := m.events[key]
+	dk := fmt.Sprintf("%s_%s", le.CreatorUID, le.Day)
+	if ds, ok := m.daily[dk]; ok {
+		ds.Breakdown.Sub(le.Delta)
+		m.daily[dk] = ds
+	}
+	le.Revoked = true
+	m.events[key] = le
+	return true
+}
+
+func (m *memRepo) RevokeScoreEvent(_ context.Context, keys []string, kinds []EventKind) (bool, error) {
+	for _, k := range keys {
+		le, ok := m.events[k]
+		if !ok || le.Revoked || !kindIn(le.Kind, kinds) {
+			continue
+		}
+		return m.revoke(k), nil
+	}
+	return false, nil
+}
+
+func (m *memRepo) RevokeContentEvents(_ context.Context, postID string) (int, error) {
+	n := 0
+	for k, le := range m.events {
+		if !le.Revoked && (le.ContentID == postID || le.SourceID == postID) {
+			m.revoke(k)
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *memRepo) GetCreatorWindowScore(_ context.Context, uid string, days []string) (ScoreBreakdown, error) {
@@ -307,9 +351,9 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 	repo := newMemRepo()
 	dir := &fakeDirectory{
 		profiles: map[string]identity.Profile{
-			"u1": {UserID: "u1", Handle: "ananya_r", DisplayName: "Ananya R.", Status: identity.AccountStatusActive},
-			"u2": {UserID: "u2", Handle: "suresh_k", DisplayName: "Suresh K.", Status: identity.AccountStatusActive},
-			"u3": {UserID: "u3", Handle: "rahul_m", DisplayName: "Rahul M.", Status: identity.AccountStatusActive},
+			"u1": {UserID: "u1", Handle: "ananya_r", DisplayName: "Ananya R.", Status: identity.AccountStatusActive, CreatedAt: established},
+			"u2": {UserID: "u2", Handle: "suresh_k", DisplayName: "Suresh K.", Status: identity.AccountStatusActive, CreatedAt: established},
+			"u3": {UserID: "u3", Handle: "rahul_m", DisplayName: "Rahul M.", Status: identity.AccountStatusActive, CreatedAt: established},
 		},
 	}
 	svc := NewService(Deps{
@@ -390,3 +434,6 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// established is an account creation time old enough for every test clock (actors must be MinActorAccountAge old).
+var established = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)

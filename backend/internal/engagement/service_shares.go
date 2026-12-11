@@ -104,6 +104,9 @@ func (s *service) recordShare(ctx context.Context, uid, key, postID, channel str
 		return noop(outcomeShareExists)
 	}
 	logger.SetRequestField(ctx, fieldOutcome, outcomeCounted)
+	if s.d.OnRankEvent != nil {
+		s.d.OnRankEvent(context.WithoutCancel(ctx), target.AuthorID, uid, target.ID, postHasVideo(target), target.Article != nil, "share", s.now())
+	}
 	out := ShareResult{Result: s.result(ctx, uid, target, 0, 0), Counted: true}
 	out.ShareCount++ // this call's own marker, on top of the post as read
 	return out, nil

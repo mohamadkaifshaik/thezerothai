@@ -43,6 +43,7 @@ import '../../media/data/upload/media_uploader.dart';
 import '../../media/domain/image_processor.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
+import '../../rankings/data/content_signal_reporter.dart';
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/presentation/composer/reply_sender.dart';
 import '../../posts/presentation/thread/thread_cubit.dart';
@@ -181,6 +182,9 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   // editor's: autosave pauses until the author keeps theirs or reloads.
   ArticleRecord? _conflict;
   Timer? _debounce;
+
+  /// Reports a published article read for 20 s to its creator's ranking.
+  Timer? _readDwell;
   _PublishOptions? _retryOptions;
 
   /// Who can reply, as chosen in the library pane's "Publish settings" (band
@@ -291,6 +295,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       ..removeListener(_onLibraryTabChanged)
       ..dispose();
     _debounce?.cancel();
+    _readDwell?.cancel();
     _title.dispose();
     for (final b in _blocks) {
       b.dispose();
@@ -348,6 +353,15 @@ class _ArticlesScreenState extends State<ArticlesScreen>
           _active = 0;
         });
         _contentSnapshot = _contentKey;
+        _readDwell?.cancel();
+        if (record.published) {
+          final signals = ContentSignalReporter.maybeOf(context);
+          final postId = record.postId;
+          _readDwell = Timer(
+            ContentSignalReporter.articleDwell,
+            () => signals?.articleRead(postId),
+          );
+        }
       }
     } catch (error) {
       if (mounted && loadGeneration == _loadGeneration) {

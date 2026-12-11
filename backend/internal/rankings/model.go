@@ -57,6 +57,7 @@ const (
 	EventPostComment     EventKind = "post_comment"
 	EventPostLike        EventKind = "post_like"
 	EventPostRepost      EventKind = "post_repost"
+	EventPostShare       EventKind = "post_share"
 )
 
 // ScoreBreakdown holds effort-weighted points across all content types.
@@ -202,10 +203,90 @@ type RecordEventParams struct {
 	DailyCapLimit int    // >0 enforces max awards per day on DailyCapKey
 	PlanCapKey    string // optional per-plan max attendee check-ins key
 	PlanCapLimit  int
-	CreatorUID    string
-	Day           string
-	Delta         ScoreBreakdown
-	Now           time.Time
+	// PairCapKey caps the points one actor can give one creator in a day (PairCapLimit points).
+	PairCapKey   string
+	PairCapLimit int64
+	// OrgCapKey caps how many distinct plans of one organiser score in a day (OrgCapLimit plans).
+	OrgCapKey   string
+	OrgCapLimit int
+	CreatorUID  string
+	ActorUID    string
+	ContentID   string
+	SourceID    string
+	Kind        EventKind
+	Day         string
+	Delta       ScoreBreakdown
+	Now         time.Time
+}
+
+// LedgerEntry is a rankingsEvents/{eventKey} award: enough to revoke it later. Revoked entries stay until their TTL so
+// a re-like can score again (through the caps) without double counting.
+type LedgerEntry struct {
+	At         time.Time      `firestore:"at"`
+	ExpireAt   time.Time      `firestore:"expireAt"`
+	CreatorUID string         `firestore:"creatorUid,omitempty"`
+	ActorUID   string         `firestore:"actorUid,omitempty"`
+	ContentID  string         `firestore:"contentId,omitempty"`
+	SourceID   string         `firestore:"sourceId,omitempty"`
+	Kind       EventKind      `firestore:"kind,omitempty"`
+	Day        string         `firestore:"day,omitempty"`
+	Delta      ScoreBreakdown `firestore:"delta"`
+	Revoked    bool           `firestore:"revoked,omitempty"`
+}
+
+// CapState is what the caps of one award read in its transaction. Zero values mean the cap doc does not exist.
+type CapState struct {
+	Daily, Plan int
+	PairPoints  int64
+	OrgPlans    []string
+}
+
+// AwardAllowed decides one award from the creator's profile, the existing ledger entry and the caps. Shared by every
+// Repo so the rules cannot drift between storage backends.
+func AwardAllowed(p RecordEventParams, creator *RankingProfile, ledger *LedgerEntry, caps CapState) bool {
+	if creator == nil || !creator.OptedIn {
+		return false // only opted-in creators accumulate points: no writes for everyone else
+	}
+	if ledger != nil && !ledger.Revoked {
+		return false // already awarded
+	}
+	if p.DailyCapKey != "" && p.DailyCapLimit > 0 && caps.Daily >= p.DailyCapLimit {
+		return false
+	}
+	if p.PlanCapKey != "" && p.PlanCapLimit > 0 && caps.Plan >= p.PlanCapLimit {
+		return false
+	}
+	if p.PairCapKey != "" && p.PairCapLimit > 0 && caps.PairPoints+p.Delta.TotalPoints > p.PairCapLimit {
+		return false
+	}
+	if p.OrgCapKey != "" && p.OrgCapLimit > 0 && len(caps.OrgPlans) >= p.OrgCapLimit && !containsStr(caps.OrgPlans, p.ContentID) {
+		return false
+	}
+	return true
+}
+
+func containsStr(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}
+
+// Sub subtracts o, never going below zero in any pillar.
+func (b *ScoreBreakdown) Sub(o ScoreBreakdown) {
+	clamp := func(v int64) int64 {
+		if v < 0 {
+			return 0
+		}
+		return v
+	}
+	b.PlansPoints = clamp(b.PlansPoints - o.PlansPoints)
+	b.VideosPoints = clamp(b.VideosPoints - o.VideosPoints)
+	b.ArticlesPoints = clamp(b.ArticlesPoints - o.ArticlesPoints)
+	b.PostsPoints = clamp(b.PostsPoints - o.PostsPoints)
+	b.TotalPoints = clamp(b.TotalPoints - o.TotalPoints)
 }
 
 // Repo is the storage contract for the rankings module.
@@ -223,6 +304,10 @@ type Repo interface {
 	// RecordScoreEvent atomically deduplicates EventKey, enforces optional caps, and increments rankingsDaily.
 	// Returns recorded=false if duplicate or capped.
 	RecordScoreEvent(ctx context.Context, p RecordEventParams) (recorded bool, err error)
+	// RevokeScoreEvent takes back the first live award among eventKeys whose kind is in kinds. False when none.
+	RevokeScoreEvent(ctx context.Context, eventKeys []string, kinds []EventKind) (revoked bool, err error)
+	// RevokeContentEvents takes back every live award whose contentId or sourceId is postID. Returns how many.
+	RevokeContentEvents(ctx context.Context, postID string) (int, error)
 
 	GetCreatorWindowScore(ctx context.Context, uid string, days []string) (ScoreBreakdown, error)
 	ListDailyScoresInDays(ctx context.Context, days []string) ([]DailyScore, error)
