@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -5,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../location/domain/location_models.dart';
 import '../../data/beacons_repository.dart';
+import '../../domain/page_merge.dart';
 
 part 'nearby_plans_cubit.freezed.dart';
 
@@ -43,10 +46,21 @@ abstract class NearbyPlansState with _$NearbyPlansState {
 /// empty), 20 per page with the cursor, an Area / City scope, and the count
 /// of the first page. A generation counter drops a stale answer (a load that
 /// finished after a scope switch).
+///
+/// [areaChanges] (the location repository's `changes`) reloads from scratch
+/// whenever the saved area is set or cleared anywhere in the app (Settings,
+/// onboarding, another tab), so the tab never shows the old area's plans
+/// under the old label.
 class NearbyPlansCubit extends Cubit<NearbyPlansState> {
-  NearbyPlansCubit({required BeaconsRepository repository})
-    : _repository = repository,
-      super(const NearbyPlansState());
+  NearbyPlansCubit({
+    required BeaconsRepository repository,
+    Stream<Object?>? areaChanges,
+  }) : _repository = repository,
+       super(const NearbyPlansState()) {
+    _areaSub = areaChanges?.listen((_) => unawaited(_areaChanged()));
+  }
+
+  StreamSubscription<Object?>? _areaSub;
 
   static const pageSize = 20;
 
@@ -83,6 +97,32 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
     await _first(generation);
   }
 
+  /// The saved area changed: the rows, the count and the scope belong to the
+  /// old one, so start over at the default scope.
+  Future<void> _areaChanged() async {
+    if (isClosed) return;
+    final generation = ++_generation;
+    emit(
+      state.copyWith(
+        load: NearbyLoad.loading,
+        items: const [],
+        nextPageToken: '',
+        loadingMore: false,
+        area: null,
+        count: null,
+        scope: pb.NearbyScope.NEARBY_SCOPE_AREA,
+        error: null,
+      ),
+    );
+    await _first(generation);
+  }
+
+  @override
+  Future<void> close() async {
+    await _areaSub?.cancel();
+    return super.close();
+  }
+
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.load != NearbyLoad.ready) {
       return;
@@ -90,15 +130,11 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
     final generation = _generation;
     emit(state.copyWith(loadingMore: true, error: null));
     try {
-      final page = await _repository.listNearby(
-        scope: state.scope,
-        limit: pageSize,
-        pageToken: state.nextPageToken,
-      );
+      final page = await _page(state.nextPageToken);
       if (_stale(generation)) return;
       emit(
         state.copyWith(
-          items: [...state.items, ...page.items],
+          items: appendUnique(state.items, page.items, _id),
           nextPageToken: page.nextPageToken,
           loadingMore: false,
         ),
@@ -111,10 +147,7 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
 
   Future<void> _first(int generation) async {
     try {
-      final page = await _repository.listNearby(
-        scope: state.scope,
-        limit: pageSize,
-      );
+      final page = await _page('');
       if (_stale(generation)) return;
       emit(
         state.copyWith(
@@ -157,4 +190,35 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
       }
     }
   }
+
+  /// One page of the current scope after [token], following pages the
+  /// server emptied (hidden, blocked or ended rows are dropped after paging).
+  /// The first page's area and count are kept from the first answer.
+  Future<NearbyPage> _page(String token) async {
+    NearbyPage? first;
+    final last = await followEmptyPages<NearbyPage>(
+      token,
+      (t) async {
+        final p = await _repository.listNearby(
+          scope: state.scope,
+          limit: pageSize,
+          pageToken: t,
+        );
+        first ??= p;
+        return p;
+      },
+      isEmpty: (p) => p.items.isEmpty,
+      nextToken: (p) => p.nextPageToken,
+    );
+    final head = first!;
+    if (identical(head, last)) return last;
+    return NearbyPage(
+      items: last.items,
+      nextPageToken: last.nextPageToken,
+      area: head.area ?? last.area,
+      count: head.count ?? last.count,
+    );
+  }
+
+  static String _id(pb.NearbyBeacon b) => b.view.beacon.beaconId;
 }

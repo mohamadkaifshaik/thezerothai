@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../data/beacons_repository.dart';
+import '../../domain/page_merge.dart';
 import 'beacons_state.dart' show BeaconsLoad;
 import 'my_beacons_state.dart';
 
@@ -84,16 +85,11 @@ class MyBeaconsCubit extends Cubit<MyBeaconsState> {
     final generation = _generation;
     emit(state.copyWith(loadingMore: true, clearError: true));
     try {
-      final page = await _repository.listMyBeacons(
-        role: state.role,
-        window: state.window,
-        limit: _pageSize,
-        pageToken: state.nextPageToken,
-      );
+      final page = await _page(state.nextPageToken);
       if (_stale(generation)) return;
       emit(
         state.copyWith(
-          views: [...state.views, ...page.views],
+          views: appendUnique(state.views, page.views, _id),
           nextPageToken: page.nextPageToken,
           loadingMore: false,
         ),
@@ -106,11 +102,7 @@ class MyBeaconsCubit extends Cubit<MyBeaconsState> {
 
   Future<void> _loadFirstPage(int generation) async {
     try {
-      final page = await _repository.listMyBeacons(
-        role: state.role,
-        window: state.window,
-        limit: _pageSize,
-      );
+      final page = await _page('');
       if (_stale(generation)) return;
       emit(
         state.copyWith(
@@ -133,4 +125,21 @@ class MyBeaconsCubit extends Cubit<MyBeaconsState> {
       );
     }
   }
+
+  /// One page after [token], following pages the server emptied (terminal
+  /// and expired rows are dropped after paging) so the screen never shows
+  /// "Nothing here yet" while more plans exist.
+  Future<BeaconsPage> _page(String token) => followEmptyPages(
+    token,
+    (t) => _repository.listMyBeacons(
+      role: state.role,
+      window: state.window,
+      limit: _pageSize,
+      pageToken: t,
+    ),
+    isEmpty: (p) => p.views.isEmpty,
+    nextToken: (p) => p.nextPageToken,
+  );
+
+  static String _id(pb.BeaconView v) => v.beacon.beaconId;
 }

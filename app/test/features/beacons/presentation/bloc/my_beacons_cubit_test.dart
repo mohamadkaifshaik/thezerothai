@@ -255,4 +255,61 @@ void main() {
       expect(calls, hasLength(2));
     });
   });
+
+  test(
+    'pages the server emptied are followed, at most 3 more (P1-6)',
+    () async {
+      final asked = <String>[];
+      when(
+        () => beacons.listMyBeacons(
+          role: any(named: 'role'),
+          window: any(named: 'window'),
+          limit: any(named: 'limit'),
+          pageToken: any(named: 'pageToken'),
+        ),
+      ).thenAnswer((inv) async {
+        final token = inv.namedArguments[#pageToken] as String;
+        asked.add(token);
+        final n = token.isEmpty ? 0 : int.parse(token);
+        // Pages 0..1 hold only history rows (emptied); page 2 has a plan.
+        return n < 2
+            ? BeaconsPage(views: const [], nextPageToken: '${n + 1}')
+            : BeaconsPage(
+                views: [beaconView(startAt: now, id: kBeaconIdB)],
+              );
+      });
+      final c = MyBeaconsCubit(repository: beacons);
+      addTearDown(c.close);
+      await c.load();
+      expect(asked, ['', '1', '2']);
+      expect(c.state.views.single.beacon.beaconId, kBeaconIdB);
+      expect(c.state.hasMore, isFalse);
+    },
+  );
+
+  test(
+    'a long run of emptied pages stops after 3 hops and keeps the token',
+    () async {
+      final asked = <String>[];
+      when(
+        () => beacons.listMyBeacons(
+          role: any(named: 'role'),
+          window: any(named: 'window'),
+          limit: any(named: 'limit'),
+          pageToken: any(named: 'pageToken'),
+        ),
+      ).thenAnswer((inv) async {
+        final token = inv.namedArguments[#pageToken] as String;
+        asked.add(token);
+        final n = token.isEmpty ? 0 : int.parse(token);
+        return BeaconsPage(views: const [], nextPageToken: '${n + 1}');
+      });
+      final c = MyBeaconsCubit(repository: beacons);
+      addTearDown(c.close);
+      await c.load();
+      expect(asked, hasLength(4));
+      expect(c.state.views, isEmpty);
+      expect(c.state.hasMore, isTrue, reason: 'Load more, not "Nothing here"');
+    },
+  );
 }
