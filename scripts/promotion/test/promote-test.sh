@@ -20,7 +20,9 @@ export PROJECT=fake-proj REGION=fake-region SERVICE=api REPO=example-docker.pkg.
 export PROMOTE_MARKER=$tmp/marker
 # The committed ceiling without its rollback_floors: the fake images carry no 40-hex commit tag, and a sticky floor
 # (enforced whatever the flag's mode) would refuse every rollback preflight here. Floors: test/rollback-floors-test.sh.
-jq 'del(.rollback_floors)' "$p/flag-ceiling.json" | tr -d '\r' >"$tmp/ceiling.json"
+# ENGAGEMENT is capped at allowlist here because the real dev ceiling is on for every flag, and test 4 (candidate-engagement-on)
+# needs a candidate that is over the ceiling.
+jq 'del(.rollback_floors) | .envs.dev.flags.ENGAGEMENT.mode = "allowlist"' "$p/flag-ceiling.json" | tr -d '\r' >"$tmp/ceiling.json"
 [ -s "$tmp/ceiling.json" ] || { echo "FAIL: cannot build the test ceiling" >&2; exit 2; }
 export CEILING=$tmp/ceiling.json
 export SOAK_SECONDS=30 SOAK_INTERVAL=15 CHECK_INDEXES=true
