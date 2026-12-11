@@ -110,8 +110,8 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           # setup-go only looks for go.sum/go.mod at the repo root; the module lives in backend/, so name it (otherwise the cache step warns and saves nothing).
           cache-dependency-path: backend/go.sum
@@ -172,8 +172,8 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           cache-dependency-path: backend/go.sum
 
@@ -224,8 +224,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.shards.outputs.run == 'true'
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           cache: false
 
@@ -602,8 +602,8 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           cache-dependency-path: backend/go.sum
 
@@ -699,8 +699,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.shards.outputs.run == 'true'
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           cache: false
 
@@ -735,8 +735,8 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # Pinned patch: 1.26.11 fixes GO-2026-6859 (net/http); 1.26.10 fixed GO-2026-6809 (crypto/x509). Bump with each 1.26 security release; go.mod only states the minimum language version.
-          go-version: "1.26.11"
+          # Pinned patch: 1.26.12 fixes GO-2026-7037, -7039, -7049, -7051 and -7052 (net/http, mime/multipart); 1.26.11 fixed GO-2026-6859 (net/http). Bump with each 1.26 security release; go.mod only states the minimum language version.
+          go-version: "1.26.12"
           check-latest: true
           cache-dependency-path: backend/go.sum
 
