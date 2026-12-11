@@ -202,6 +202,8 @@ type RecordEventParams struct {
 // Repo is the storage contract for the rankings module.
 type Repo interface {
 	GetProfile(ctx context.Context, uid string) (*RankingProfile, error)
+	// GetProfiles batch-reads ranking profiles; uids with no profile are absent from the map.
+	GetProfiles(ctx context.Context, uids []string) (map[string]RankingProfile, error)
 	ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error)
 	SetProfile(ctx context.Context, uid, idemKey, reqHash string, next RankingProfile, now time.Time) (RankingProfile, bool, error)
 	ClearProfile(ctx context.Context, uid, idemKey, reqHash string, now time.Time) (bool, error)
