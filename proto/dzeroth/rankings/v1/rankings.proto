@@ -116,6 +116,8 @@ message ViewerRank {
   // Non-null when a region change cooldown is active.
   google.protobuf.Timestamp geo_cooldown_until = 9;
   ScoreBreakdown breakdown = 10;
+  // Non-null while the one free city correction after a change is still available (24 hours).
+  google.protobuf.Timestamp grace_until = 11;
 }
 
 message GetLeaderboardRequest {

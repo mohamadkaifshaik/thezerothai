@@ -243,6 +243,9 @@ func toProtoViewerRank(v ViewerRankView) *rankingsv1.ViewerRank {
 	if !v.GeoCooldownUntil.IsZero() {
 		out.GeoCooldownUntil = timestamppb.New(v.GeoCooldownUntil)
 	}
+	if !v.GraceUntil.IsZero() {
+		out.GraceUntil = timestamppb.New(v.GraceUntil)
+	}
 	return out
 }
 

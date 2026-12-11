@@ -60,7 +60,8 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	weekByUID := make(map[string]ScoreBreakdown, len(profByUID))
 	monthByUID := make(map[string]ScoreBreakdown, len(profByUID))
 	for _, row := range dailyRows {
-		if _, ok := profByUID[row.UID]; !ok {
+		p, ok := profByUID[row.UID]
+		if !ok || !p.CountsInRegion(row.Day) {
 			continue
 		}
 		mb := monthByUID[row.UID]

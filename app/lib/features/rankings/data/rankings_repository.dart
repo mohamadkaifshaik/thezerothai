@@ -193,6 +193,9 @@ class ApiRankingsRepository implements RankingsRepository {
     geoCooldownUntil: v.hasGeoCooldownUntil()
         ? v.geoCooldownUntil.toDateTime(toLocal: true)
         : null,
+    graceUntil: v.hasGraceUntil()
+        ? v.graceUntil.toDateTime(toLocal: true)
+        : null,
     breakdown: _fromProtoBreakdown(v.breakdown),
   );
 }

@@ -130,16 +130,19 @@ func (r *FirestoreRepo) SetProfile(ctx context.Context, uid, idemKey, reqHash st
 			if err := snap.DataTo(&cur); err != nil {
 				return err
 			}
-			// Enforce 30-day geo-change cooldown when switching to a different district.
-			if cur.OptedIn && cur.DistrictCode != "" && cur.DistrictCode != next.DistrictCode && now.Before(cur.GeoCooldownUntil) {
-				return ErrGeoCooldownActive
+			applied, err := ApplyRegionChange(&cur, next, now)
+			if err != nil {
+				return err
 			}
-			if cur.OptedIn && cur.DistrictCode == next.DistrictCode {
-				// No-op region re-save preserves existing cooldown.
-				next.GeoCooldownUntil = cur.GeoCooldownUntil
-			}
+			next = applied
 		} else if status.Code(err) != codes.NotFound {
 			return err
+		} else {
+			applied, err := ApplyRegionChange(nil, next, now)
+			if err != nil {
+				return err
+			}
+			next = applied
 		}
 
 		if err := tx.Set(profRef, next); err != nil {
@@ -180,7 +183,21 @@ func (r *FirestoreRepo) ClearProfile(ctx context.Context, uid, idemKey, reqHash 
 		}
 
 		profRef := r.client.Collection(colProfiles).Doc(uid)
-		if err := tx.Delete(profRef); err != nil {
+		var cur *RankingProfile
+		if snap, err := tx.Get(profRef); err == nil {
+			var p RankingProfile
+			if err := snap.DataTo(&p); err != nil {
+				return err
+			}
+			cur = &p
+		} else if status.Code(err) != codes.NotFound {
+			return err
+		}
+		if tomb, keep := WithdrawalTombstone(cur, now); keep {
+			if err := tx.Set(profRef, tomb); err != nil {
+				return err
+			}
+		} else if err := tx.Delete(profRef); err != nil {
 			return err
 		}
 		return tx.Set(idemRef, map[string]any{
@@ -401,6 +418,23 @@ func (r *FirestoreRepo) PutUserRanks(ctx context.Context, docs []UserRankDoc) er
 		}
 		if err := b.Commit(ctx); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func (r *FirestoreRepo) DeleteUserRanks(ctx context.Context, uid string) error {
+	docs, err := r.client.Collection(colUserRanks).Where("uid", "==", uid).Select().Documents(ctx).GetAll()
+	if err != nil {
+		return logger.RedactErr(fmt.Errorf("rankings: list user ranks %s: %w", logger.HashUID(uid), err), uid)
+	}
+	for i := 0; i < len(docs); i += 400 {
+		b := store.NewFirestoreBatch(r.client)
+		for _, d := range docs[i:min(i+400, len(docs))] {
+			b.Delete(d.Ref)
+		}
+		if err := b.Commit(ctx); err != nil {
+			return logger.RedactErr(fmt.Errorf("rankings: delete user ranks %s: %w", logger.HashUID(uid), err), uid)
 		}
 	}
 	return nil

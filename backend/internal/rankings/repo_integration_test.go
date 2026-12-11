@@ -134,3 +134,67 @@ func TestFirestoreRepo_RecordScoreEventDedupesAndCaps(t *testing.T) {
 		t.Fatalf("window score = %+v, want %d plan points", score, want)
 	}
 }
+
+func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
+	repo, _ := newIntegrationRepo(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	uid, other := itUID("tomb"), itUID("other")
+	hyd := RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", DistrictName: "Hyderabad", AreaID: "in.hyd.gachibowli", UpdatedAt: now}
+	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "hyd", hyd, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// Withdrawing inside the cooldown leaves a tombstone with only the city and the cooldown.
+	if _, err := repo.ClearProfile(ctx, uid, itKey(t), "clear", now.Add(48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	tomb, err := repo.GetProfile(ctx, uid)
+	if err != nil || tomb == nil {
+		t.Fatalf("tombstone missing: %v", err)
+	}
+	if tomb.OptedIn || tomb.StateCode != "" || tomb.AreaID != "" || tomb.DistrictName != "" || tomb.DistrictCode != "in.hyd" || !tomb.GeoCooldownUntil.Equal(now.Add(GeoChangeCooldown)) {
+		t.Fatalf("tombstone = %+v", tomb)
+	}
+
+	// Rejoining another city is refused; the same city is allowed.
+	blr := hyd
+	blr.StateCode, blr.DistrictCode, blr.AreaID = "IN-KA", "in.blr", ""
+	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "blr", blr, now.Add(72*time.Hour)); !errors.Is(err, ErrGeoCooldownActive) {
+		t.Fatalf("rejoin elsewhere: %v, want cooldown", err)
+	}
+	if _, _, err := repo.SetProfile(ctx, uid, itKey(t), "hyd2", hyd, now.Add(72*time.Hour)); err != nil {
+		t.Fatalf("rejoin same city: %v", err)
+	}
+
+	// Withdrawing after the cooldown deletes the doc.
+	if _, err := repo.ClearProfile(ctx, uid, itKey(t), "clear2", now.Add(GeoChangeCooldown+time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := repo.GetProfile(ctx, uid); err != nil || p != nil {
+		t.Fatalf("profile after late withdrawal = %+v, %v; want deleted", p, err)
+	}
+
+	// DeleteUserRanks removes only this user's docs.
+	var docs []UserRankDoc
+	for _, u := range []string{uid, other} {
+		for _, w := range []Window{WindowWeek, WindowMonth} {
+			docs = append(docs, UserRankDoc{UID: u, BoardKey: BoardKey(ScopeDistrict, "in.hyd", w, CategoryAll), Scope: ScopeDistrict, GeoCode: "in.hyd", Window: w, Category: CategoryAll, Rank: 1})
+		}
+	}
+	if err := repo.PutUserRanks(ctx, docs); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteUserRanks(ctx, uid); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []Window{WindowWeek, WindowMonth} {
+		key := BoardKey(ScopeDistrict, "in.hyd", w, CategoryAll)
+		if d, err := repo.GetUserRank(ctx, uid, key); err != nil || d != nil {
+			t.Fatalf("withdrawn user's rank %s = %+v, %v", key, d, err)
+		}
+		if d, err := repo.GetUserRank(ctx, other, key); err != nil || d == nil {
+			t.Fatalf("other user's rank %s gone: %v", key, err)
+		}
+	}
+}

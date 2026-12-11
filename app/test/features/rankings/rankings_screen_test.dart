@@ -249,7 +249,20 @@ void main() {
       expect(find.text('Join regional rankings'), findsOneWidget);
       expect(find.text('Opt in'), findsOneWidget);
 
+      // Opting in asks first and says what becomes public.
       await tester.tap(find.text('Opt in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show you on public rankings?'), findsOneWidget);
+      expect(find.textContaining('never your exact location'), findsOneWidget);
+
+      // Cancelling writes nothing.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.lastOptInArea, isNull);
+
+      await tester.tap(find.text('Opt in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Join rankings'));
       await tester.pumpAndSettle();
 
       expect(repo.lastOptInArea, 'in.hyd');

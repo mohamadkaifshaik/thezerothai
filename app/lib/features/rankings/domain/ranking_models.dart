@@ -110,6 +110,7 @@ class ViewerRank {
     this.suggestedCityId = '',
     this.suggestedCityName = '',
     this.geoCooldownUntil,
+    this.graceUntil,
     this.breakdown = const ScoreBreakdown(),
   });
 
@@ -121,8 +122,19 @@ class ViewerRank {
   final String regionLabel;
   final String suggestedCityId;
   final String suggestedCityName;
+
+  /// End of the 30-day region cooldown, also kept after leaving.
   final DateTime? geoCooldownUntil;
+
+  /// End of the 24-hour window for one free city correction after a change.
+  final DateTime? graceUntil;
   final ScoreBreakdown breakdown;
+
+  /// Whether a different city can be picked now.
+  bool canChangeCity(DateTime now) =>
+      (graceUntil != null && graceUntil!.isAfter(now)) ||
+      geoCooldownUntil == null ||
+      !geoCooldownUntil!.isAfter(now);
 }
 
 @immutable

@@ -383,6 +383,7 @@ class ViewerRank extends $pb.GeneratedMessage {
     $core.String? suggestedCityName,
     $0.Timestamp? geoCooldownUntil,
     ScoreBreakdown? breakdown,
+    $0.Timestamp? graceUntil,
   }) {
     final result = ViewerRank._();
     if (optedIn != null) result.optedIn = optedIn;
@@ -395,6 +396,7 @@ class ViewerRank extends $pb.GeneratedMessage {
     if (suggestedCityName != null) result.suggestedCityName = suggestedCityName;
     if (geoCooldownUntil != null) result.geoCooldownUntil = geoCooldownUntil;
     if (breakdown != null) result.breakdown = breakdown;
+    if (graceUntil != null) result.graceUntil = graceUntil;
     return result;
   }
 
@@ -425,6 +427,8 @@ class ViewerRank extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<ScoreBreakdown>(10, _omitFieldNames ? '' : 'breakdown',
         subBuilder: ScoreBreakdown.$_createMessage)
+    ..aOM<$0.Timestamp>(11, _omitFieldNames ? '' : 'graceUntil',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -544,6 +548,18 @@ class ViewerRank extends $pb.GeneratedMessage {
   void clearBreakdown() => $_clearField(10);
   @$pb.TagNumber(10)
   ScoreBreakdown ensureBreakdown() => $_ensure(9);
+
+  /// Non-null while the one free city correction after a change is still available (24 hours).
+  @$pb.TagNumber(11)
+  $0.Timestamp get graceUntil => $_getN(10);
+  @$pb.TagNumber(11)
+  set graceUntil($0.Timestamp value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasGraceUntil() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearGraceUntil() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $0.Timestamp ensureGraceUntil() => $_ensure(10);
 }
 
 class GetLeaderboardRequest extends $pb.GeneratedMessage {

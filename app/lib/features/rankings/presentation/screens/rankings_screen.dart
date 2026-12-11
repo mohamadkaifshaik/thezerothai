@@ -15,6 +15,7 @@ import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -22,6 +23,7 @@ import '../../domain/featured_cities.dart';
 import '../../domain/ranking_models.dart';
 import '../bloc/rankings_cubit.dart';
 import '../bloc/rankings_state.dart';
+import '../rankings_error_messages.dart';
 import '../widgets/creator_breakdown_panel.dart';
 import '../widgets/rank_row_card.dart';
 import '../widgets/rankings_header.dart';
@@ -124,8 +126,88 @@ class _RankingsScreenState extends State<RankingsScreen> {
     );
   }
 
-  Future<void> _openOptInSheet(BuildContext context, ViewerRank viewer) async {
+  /// Asks before any join, city change or leave, so the user sees what
+  /// becomes public and how the cooldown works. Then runs the write and
+  /// shows any error as a snack bar.
+  Future<void> _changeRegion(
+    BuildContext context,
+    ViewerRank viewer, {
+    String? cityId,
+    String cityName = '',
+  }) async {
     final cubit = context.read<RankingsCubit>();
+    final now = DateTime.now();
+    final leaving = cityId == null;
+    final sameCity = !leaving && viewer.geoCode == cityId;
+    if (viewer.optedIn && sameCity) return;
+    final moving = !leaving && viewer.geoCode.isNotEmpty && !sameCity;
+    if (moving && !viewer.canChangeCity(now)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(cooldownMessage(viewer.geoCooldownUntil))),
+      );
+      return;
+    }
+    final inGrace =
+        viewer.graceUntil != null && viewer.graceUntil!.isAfter(now);
+    final String title;
+    final String message;
+    final String confirm;
+    if (leaving) {
+      title = 'Leave public rankings?';
+      message =
+          "You'll be removed from every board right away. You can rejoin "
+          '${viewer.regionLabel.isEmpty ? 'the same city' : viewer.regionLabel} '
+          'at any time${viewer.geoCooldownUntil != null && viewer.geoCooldownUntil!.isAfter(now) ? '. ${cooldownMessage(viewer.geoCooldownUntil)}' : '.'}';
+      confirm = 'Leave';
+    } else if (viewer.optedIn) {
+      title = 'Move to $cityName?';
+      message =
+          'Points you earned in ${viewer.regionLabel} stay there. '
+          'You start on the $cityName boards from today. '
+          '${inGrace ? 'This is your free correction. ' : ''}'
+          'After this, you can change your city again in 30 days.';
+      confirm = 'Move';
+    } else {
+      title = 'Show you on public rankings?';
+      message =
+          'Your name, photo, handle and points will appear on the '
+          '$cityName, state and India Top 10 boards. Only your city is shown, '
+          'never your exact location. You can fix a wrong city once in the '
+          'next 24 hours. After that, a change waits 30 days, even if you '
+          'leave and rejoin.';
+      confirm = 'Join rankings';
+    }
+    final ok = await showAppAlertConfirm(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: confirm,
+      destructive: leaving,
+    );
+    if (!ok || !context.mounted) return;
+    final err = leaving
+        ? await cubit.clearRegion()
+        : await cubit.optInRegion(cityId);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    }
+  }
+
+  /// The cooldown sentence in the region sheet: the date when a change is
+  /// blocked, the free correction while it lasts, else the rule.
+  String _cooldownLine(ViewerRank viewer) {
+    final now = DateTime.now();
+    if (viewer.graceUntil != null && viewer.graceUntil!.isAfter(now)) {
+      return 'You can still fix your city once today. After that, changes wait 30 days.';
+    }
+    if (viewer.geoCooldownUntil != null &&
+        viewer.geoCooldownUntil!.isAfter(now)) {
+      return cooldownMessage(viewer.geoCooldownUntil);
+    }
+    return 'Region changes have a 30-day cooldown to keep leaderboards fair.';
+  }
+
+  Future<void> _openOptInSheet(BuildContext context, ViewerRank viewer) async {
     final suggestedId = viewer.suggestedCityId;
     final suggestedName = viewer.suggestedCityName;
 
@@ -155,7 +237,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Choose your city to appear on City, State & Country Top 10 boards. '
-                'Region changes have a 30-day cooldown to keep leaderboards fair.',
+                '${_cooldownLine(viewer)}',
                 style: AppTextStyles.dzMeta(theme),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -164,13 +246,14 @@ class _RankingsScreenState extends State<RankingsScreen> {
                   width: double.infinity,
                   child: AppPillButton(
                     label: 'Use $suggestedName (from your area)',
-                    onPressed: () async {
+                    onPressed: () {
                       Navigator.of(sheetCtx).pop();
-                      final err = await cubit.optInRegion(suggestedId);
-                      if (err != null && context.mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(err)));
-                      }
+                      _changeRegion(
+                        context,
+                        viewer,
+                        cityId: suggestedId,
+                        cityName: suggestedName,
+                      );
                     },
                   ),
                 ),
@@ -189,13 +272,14 @@ class _RankingsScreenState extends State<RankingsScreen> {
                     ActionChip(
                       label: Text(city.name),
                       backgroundColor: cs.surfaceContainerHigh,
-                      onPressed: () async {
+                      onPressed: () {
                         Navigator.of(sheetCtx).pop();
-                        final err = await cubit.optInRegion(city.id);
-                        if (err != null && context.mounted) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(err)));
-                        }
+                        _changeRegion(
+                          context,
+                          viewer,
+                          cityId: city.id,
+                          cityName: city.name,
+                        );
                       },
                     ),
                 ],
@@ -207,13 +291,9 @@ class _RankingsScreenState extends State<RankingsScreen> {
                   child: AppPillButton(
                     label: 'Leave Public Rankings',
                     variant: AppButtonVariant.danger,
-                    onPressed: () async {
+                    onPressed: () {
                       Navigator.of(sheetCtx).pop();
-                      final err = await cubit.clearRegion();
-                      if (err != null && context.mounted) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(err)));
-                      }
+                      _changeRegion(context, viewer);
                     },
                   ),
                 ),
@@ -308,7 +388,12 @@ class _RankingsScreenState extends State<RankingsScreen> {
                   onHostPlan: () => context.push(AppRouter.planNewPath),
                   onOptIn: () {
                     if (viewer.suggestedCityId.isNotEmpty) {
-                      cubit.optInRegion(viewer.suggestedCityId);
+                      _changeRegion(
+                        context,
+                        viewer,
+                        cityId: viewer.suggestedCityId,
+                        cityName: viewer.suggestedCityName,
+                      );
                     } else {
                       _openOptInSheet(context, viewer);
                     }
