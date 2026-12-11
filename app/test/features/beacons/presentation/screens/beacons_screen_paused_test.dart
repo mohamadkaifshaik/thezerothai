@@ -190,7 +190,7 @@ void main() {
     expect(refreshRequests, 1);
     expectPaused();
     expect(find.text("Plans aren't available yet."), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(find.byTooltip('New plan'), findsNothing);
     expect(find.byTooltip('My plans'), findsNothing);
 
@@ -202,7 +202,7 @@ void main() {
     expectPaused();
     expect(find.byTooltip('New plan'), findsNothing);
     expect(find.byTooltip('My plans'), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(transport.calledProcedures, hasLength(1));
     expect(refreshRequests, 1);
   });
@@ -244,7 +244,7 @@ void main() {
 
     expectPaused();
     expect(find.text("Plans aren't available yet."), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(find.byTooltip('New plan'), findsNothing);
     expect(find.byTooltip('My plans'), findsNothing);
     // Nothing on the page can ask again: no pull-to-refresh, no button.
@@ -317,7 +317,7 @@ void main() {
     expect(find.text('Coffee'), findsNothing);
     expect(find.byType(BeaconRow), findsNothing);
     expect(find.text("Plans aren't available yet."), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(find.byTooltip('New plan'), findsNothing);
     expect(find.byType(RefreshIndicator), findsNothing);
     await tester.drag(find.byType(AppStateView), const Offset(0, 300));
@@ -326,7 +326,7 @@ void main() {
     expect(refreshRequests, 1);
   });
 
-  testWidgets('another list failure keeps its own copy and Try again', (
+  testWidgets('another list failure keeps its own copy and Retry', (
     tester,
   ) async {
     server.refusals.add(NetworkException('offline'));
@@ -338,7 +338,7 @@ void main() {
     );
 
     expect(find.text(title), findsNothing);
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
     expect(find.byTooltip('New plan'), findsOneWidget);
   });
 

@@ -22,6 +22,7 @@ import 'bloc/my_beacons_cubit.dart';
 import 'bloc/my_beacons_state.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// `/plans/mine` (R39): the caller's plans, Upcoming or Past, by role (R12:
 /// the designs' role pills and compact rows with the viewer's part in the
@@ -258,9 +259,10 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
           AppEmptyView(
             icon: Icons.error_outline,
             title: beaconsErrorMessage(state.error!),
-            action: TextButton(
+            action: AppPillButton(
+              label: 'Retry',
+              compact: true,
               onPressed: _refresh,
-              child: const Text('Try again'),
             ),
           ),
         );

@@ -1,3 +1,4 @@
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -85,6 +86,35 @@ void main() {
         ),
       );
       expect(find.text(kNewGroupTitle), findsNothing);
+    });
+    testWidgets('a failed load shows its error unless the inbox already does', (
+      tester,
+    ) async {
+      chats.failNext = const NetworkException('offline');
+      final cubit = GroupListCubit(chats);
+      addTearDown(cubit.close);
+      await cubit.load();
+      Widget section({required bool showError}) => MaterialApp(
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: GroupsSection(
+              ownUserId: kOwnId,
+              onOpenGroup: (_) {},
+              onNewGroup: null,
+              showError: showError,
+            ),
+          ),
+        ),
+      );
+      final message = cubit.state.error!;
+
+      await tester.pumpWidget(section(showError: true));
+      expect(find.text(message), findsOneWidget);
+
+      await tester.pumpWidget(section(showError: false));
+      expect(find.text(message), findsNothing);
+      expect(find.text(kGroupsTitle), findsOneWidget);
     });
   });
 

@@ -42,9 +42,8 @@ show what they hold (cache first). Each has its own blocking error view when not
 ## Findings
 
 No screen is missing a loading, empty or error state, and no form sends without its checks. Two small polish notes,
-left as they are:
+both fixed on 2026-12-11 (roadmap P3-1):
 
-- Plans uses a "Try again" text button where most screens use a "Retry" pill. The wording is pinned by the Plans tests
-  and is consistent inside Plans.
-- When the API is down, Messages shows the error twice: once in the Groups strip and once for the chat list. Each
-  retries its own list.
+- Plans used a "Try again" text button where most screens use a "Retry" pill. Plans now uses the "Retry" pill.
+- When the API was down, Messages showed the error twice: once in the Groups strip and once for the chat list. The
+  Groups strip now stays quiet while the chat list shows its error.

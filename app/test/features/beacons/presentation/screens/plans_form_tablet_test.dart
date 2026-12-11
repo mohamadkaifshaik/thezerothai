@@ -209,15 +209,15 @@ void main() {
     });
 
     testWidgets('a failed load: no preview and no tips over the error, both '
-        'after Try again', (tester) async {
+        'after Retry', (tester) async {
       final rig = PlansTabletRig();
       rig.server.refusals.add(const NetworkException('down'));
       await rig.pump(tester, location: _editPath, realForms: true);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
       expect(_previewAction, findsNothing);
       expect(find.byKey(_tipsToggle), findsNothing);
 
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(_previewAction, findsOneWidget);
       expect(find.byKey(_tipsToggle), findsOneWidget);
@@ -697,7 +697,7 @@ void main() {
           width: w,
           realForms: true,
         );
-        expect(find.text('Try again'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
         expect(_previewAction, findsNothing);
         expect(find.byKey(_tipsToggle), findsNothing);
       });
