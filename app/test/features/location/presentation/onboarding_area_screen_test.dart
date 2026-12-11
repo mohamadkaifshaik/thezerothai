@@ -124,9 +124,7 @@ void main() {
     expect(find.text('Indiranagar'), findsNWidgets(2));
     expect(tester.getSize(chips.first).height, 38);
     expect(tester.getTopLeft(chips.first).dy, closeTo(449, 1));
-    // Plus Jakarta Sans (the brand body font) is narrower than Inter: the
-    // third suggestion now fits on the first row.
-    expect(tester.getTopLeft(chips.at(2)).dy, closeTo(449, 1));
+    expect(tester.getTopLeft(chips.at(2)).dy, closeTo(495, 1));
     expect(
       tester.getRect(find.byType(TextField)),
       const Rect.fromLTWH(20, 383, 350, 54),

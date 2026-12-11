@@ -276,19 +276,10 @@ void main() {
         test(key, () {
           final (build, family, size, weight, spacing, line) = value;
           final style = build(theme);
-          // The brand system overrides the artboards' families: headings
-          // (20 sp and up, w700 and up) set in Inter Display, everything
-          // else in Plus Jakarta Sans. The table keeps the artboard family.
-          // The artboards' Jakarta roles (headings, wordmarks) are display
-          // roles, so they are Inter too.
-          final heading =
-              (size >= 20 && weight.value >= 700) ||
-              family == 'PlusJakartaSans';
-          expect(
-            style.fontFamily,
-            heading ? 'Inter' : 'PlusJakartaSans',
-            reason: '$key (artboard: $family)',
-          );
+          // The brand system overrides the artboards' families: every role
+          // sets in Inter (Inter Display from 20 sp). The table keeps the
+          // artboard family.
+          expect(style.fontFamily, 'Inter', reason: '$key (artboard: $family)');
           expect(style.fontSize, size);
           expect(style.fontWeight, weight);
           expect(style.letterSpacing, closeTo(spacing, 1e-9));
@@ -297,12 +288,12 @@ void main() {
         });
       }
 
-      test('headings set in Inter Display; Jakarta body has no opsz axis', () {
+      test('headings set in Inter Display, body in Inter', () {
         final title = AppTextStyles.dzScreenTitle(theme);
         expect(title.fontFamily, 'Inter');
         expect(title.fontVariations?.single.value, 32);
-        expect(AppTextStyles.dzBody(theme).fontFamily, 'PlusJakartaSans');
-        expect(AppTextStyles.dzBody(theme).fontVariations, isNull);
+        expect(AppTextStyles.dzBody(theme).fontFamily, 'Inter');
+        expect(AppTextStyles.dzBody(theme).fontVariations?.single.value, 14);
       });
 
       test('monogram is italic, counts are tabular', () {
@@ -313,7 +304,7 @@ void main() {
           size: 13,
           family: AppFonts.body,
         );
-        expect(z.fontFamily, 'PlusJakartaSans');
+        expect(z.fontFamily, 'Inter');
         expect(z.fontSize, 13);
         expect(z.fontStyle, FontStyle.italic);
         expect(AppTextStyles.dzCount(theme).fontFeatures, isNotEmpty);
