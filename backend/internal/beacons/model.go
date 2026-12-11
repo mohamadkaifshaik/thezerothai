@@ -31,6 +31,10 @@ const (
 	MaxStartLead = 30 * 24 * time.Hour
 	// ExpireAfterStart is the Firestore TTL on expireAt, counted from start_at.
 	ExpireAfterStart = 30 * 24 * time.Hour
+	// StartedGrace is how long after its start a live plan stays in the discovery lists (ListBeacons, ListNearbyBeacons):
+	// the lists read startAt >= now - StartedGrace and drop, in memory, any row already ENDED (a plan shorter than the
+	// grace), so a plan that just began and can still be joined stays discoverable and an ended one is never served.
+	StartedGrace = 30 * time.Minute
 )
 
 // Activity is the stored form of BeaconActivity.
@@ -226,6 +230,8 @@ type Membership struct {
 	CommunityID  string
 	StartAt      time.Time
 	EndAt        time.Time
+	// ExpireAt is the beacon's expireAt (the row's own TTL), zero on a row written before the field existed.
+	ExpireAt time.Time
 }
 
 // ViewerState is the caller's relationship with a beacon, so the client renders the right action without a second call.

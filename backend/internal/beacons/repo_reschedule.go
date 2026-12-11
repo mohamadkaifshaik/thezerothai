@@ -3,7 +3,7 @@ package beacons
 // repo_reschedule.go is the F28 part of Repo.Update: a change of start_at, duration_minutes or cost. start_at drives the
 // beacon's endAt and its TTL expireAt, and both are denormalized: every participant row carries the beacon's expireAt
 // (its own TTL policy, R11) and every membership row carries startAt and endAt (and a live request its pendingUntil, the
-// beacon's endAt), so a new start or duration rewrites them all in the same transaction as the beacon. The rows are read
+// beacon's endAt) and the beacon's expireAt, so a new start or duration rewrites them all in the same transaction as the beacon. The rows are read
 // inside the transaction (at most maxEditRows + 1 participant rows, then one GetAll of the matching membership refs) and
 // updated field-level, never Set: a membership row an erasure removed stays removed.
 //
@@ -130,6 +130,9 @@ func (r *FirestoreRepo) planReschedule(ctx context.Context, tx *firestore.Transa
 		var ups []firestore.Update
 		if timing {
 			ups = append(ups, firestore.Update{Path: "startAt", Value: start}, firestore.Update{Path: "endAt", Value: end})
+			if moveTTL {
+				ups = append(ups, firestore.Update{Path: "expireAt", Value: expire}) // the row's TTL moves with its beacon
+			}
 			if !m.PendingUntil.IsZero() {
 				ups = append(ups, firestore.Update{Path: "pendingUntil", Value: end}) // a live request keeps counting until the new end
 			}
