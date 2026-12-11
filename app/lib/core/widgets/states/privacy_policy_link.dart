@@ -154,13 +154,13 @@ Future<void> launchStaticPage(
 /// — the one place that knows the URL and how to open it (one
 /// widget, not a near-copy per screen).
 ///
-/// With [leadingText] set (sign-up: the 18+/consent sentence), renders a full
+/// With [leadingText] set (sign-up: the 13+/consent sentence), renders a full
 /// line ending in the link. Without it (sign-in: just the link, "lighter"),
 /// renders only the link itself.
 class PrivacyPolicyLink extends StatelessWidget {
   const PrivacyPolicyLink({super.key, this.leadingText});
 
-  /// Text shown before the link, e.g. "By signing up you confirm you're 18
+  /// Text shown before the link, e.g. "By signing up you confirm you're 13
   /// or older and agree to our ". Null (or empty) renders just the link.
   final String? leadingText;
 

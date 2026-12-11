@@ -149,7 +149,7 @@ class AuthPageLayout extends StatelessWidget {
       if (signUp)
         const PrivacyPolicyLink(
           leadingText:
-              "By signing up you confirm you're 18 or older and agree to our ",
+              "By signing up you confirm you're 13 or older and agree to our ",
         )
       else if (privacyLink)
         const Center(child: PrivacyPolicyLink()),

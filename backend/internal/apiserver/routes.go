@@ -38,6 +38,7 @@ var publicRoutes = map[string]string{
 	"/og/":       "server-rendered 1200x630 PNG Open Graph cards for public plans, posts, and opted-in rankings; fail-closed, LRU-cached, never emits UID or PublicID",
 	"/plans/":    "read-only SSR web preview and OG tags for public plans (community-scoped, hidden, and inactive organiser plans return 404; never emits UID or PublicID)",
 	"/post/":     "read-only SSR web preview and OG tags for public posts and videos (protected, hidden, and inactive authors return 404; never emits UID or PublicID)",
+	"/waitlist":  "POST-only pre-launch signup from the landing page (internal/waitlist): exact-origin check, 2 KB JSON body, honeypot, per-IP and per-instance limits; writes one waitlist doc keyed by an email hash, returns no stored data",
 	"/rankings/": "read-only SSR web preview and OG tags for opted-in regional Top-10 leaderboards and handle-addressed creator ranks (DPDP fail-closed; never emits UID or PublicID)",
 }
 

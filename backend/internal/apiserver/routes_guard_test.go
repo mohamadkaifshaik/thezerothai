@@ -87,7 +87,7 @@ func TestRouteTable_InternalIsAlwaysWrapped(t *testing.T) {
 
 // Only the allowlisted patterns can be public, and the allowlist itself is pinned here so a change is a visible diff.
 func TestRouteTable_PublicIsAllowlisted(t *testing.T) {
-	if got := sortedRouteKeys(publicRoutes); !slices.Equal(got, []string{"/health", "/healthz", "/og/", "/plans/", "/post/", "/rankings/"}) {
+	if got := sortedRouteKeys(publicRoutes); !slices.Equal(got, []string{"/health", "/healthz", "/og/", "/plans/", "/post/", "/rankings/", "/waitlist"}) {
 		t.Fatalf("publicRoutes = %v; adding a public route needs a security review and an update of this test", got)
 	}
 	for pattern, why := range publicRoutes {

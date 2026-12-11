@@ -33,6 +33,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
+	"github.com/dzeroth/dzeroth/backend/internal/waitlist"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/fsclient"
 )
@@ -94,6 +95,8 @@ type backends struct {
 	actorSweeper notifications.ActorSweeper
 	// sleep replaces the real wait of suspend-user's settle pass in tests (nil = real timer).
 	sleep func(ctx context.Context, d time.Duration) error
+	// waitlist serves `opsctl waitlist counts|export|mark-notified|remove` (pre-launch landing-page signups).
+	waitlist waitlist.Admin
 	// trends serves `trends hide|unhide|list`: search's store of trends/hidden.
 	trends search.TrendsStore
 	// lists serves `lists hide|restore` (security review M-4): the lists module's platform hide of one list.
@@ -232,6 +235,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		accounts:         identityRepo,
 		profiles:         identityRepo,
 		trends:           search.NewTrendsRepo(client),
+		waitlist:         waitlist.NewFirestoreStore(client),
 		lists:            lists.NewFirestoreRepo(client, nil, nil), // SetHidden and Get need no quota or idempotency store
 		beacons:          beaconRepo,
 		beaconStats:      beaconRepo,
@@ -283,7 +287,7 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -297,6 +301,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		// `opsctl identity sessions clear-cut --project P --user U` and `opsctl identity brand-verify|brand-unverify ...`:
 		// their own flags, validated before anything is opened.
 		return identityCommand(ctx, rest, in, out, errOut, open, now)
+	}
+	if cmd == "waitlist" {
+		// `opsctl waitlist counts|export|mark-notified|remove ...`: its own flags, validated before anything is opened.
+		return waitlistCommand(ctx, rest, in, out, errOut, open, now)
 	}
 	if cmd == "story" {
 		// `opsctl story <queue|counts|review|scam|clear-scam|misleading|title|unlink|mute-voter> ...`: its own flags,

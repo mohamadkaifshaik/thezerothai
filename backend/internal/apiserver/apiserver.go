@@ -820,6 +820,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		featureFlags: featureFlags, rankingsSvc: rankingsSvc,
 	})
 
+	registerWaitlist(routes, cfg, log, fsClient)
+
 	handler := outerHandler(cfg, routes)
 	transferred = true
 	return handler, fsClient, nil
