@@ -1,6 +1,6 @@
 part of 'post_card.dart';
 
-enum _MenuAction { delete, block, mute, report, pin, hide }
+enum _MenuAction { delete, block, mute, report, pin, hide, addContext }
 
 /// Closes [cubit] now, or once its in-flight Block/Mute settles, so the
 /// awaiting `_run` still sees the real outcome (never an optimistic state).
@@ -169,6 +169,7 @@ class _PostMenu extends StatefulWidget {
     required this.onRelationshipChanged,
     this.pinControl,
     this.moderationControl,
+    this.onAddContext,
     this.compact = false,
     this.longPressOnly = false,
     this.showFollow = false,
@@ -194,6 +195,9 @@ class _PostMenu extends StatefulWidget {
 
   /// "Remove from Community" for a moderator, or null for none.
   final PostModerationControl? moderationControl;
+
+  /// "Add Missing Context" (Full Story), or null for none.
+  final VoidCallback? onAddContext;
 
   @override
   State<_PostMenu> createState() => _PostMenuState();
@@ -256,7 +260,14 @@ class _PostMenuState extends State<_PostMenu> {
         pin.offersRowFor(widget.post.postId);
     final mod = widget.moderationControl;
     final showHide = mod != null && mod.offersRowFor(widget.post);
-    final hasRows = canDelete || canGraph || canReport || showPin || showHide;
+    final addContext = widget.onAddContext;
+    final hasRows =
+        canDelete ||
+        canGraph ||
+        canReport ||
+        showPin ||
+        showHide ||
+        addContext != null;
     if (scope != null) {
       // Not while building: the card's wrapper listens to this flag.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -307,6 +318,13 @@ class _PostMenuState extends State<_PostMenu> {
             Icons.visibility_off_outlined,
             'Remove from community',
             destructive: true,
+          ),
+        if (addContext != null)
+          _item(
+            context,
+            _MenuAction.addContext,
+            Icons.add_comment_outlined,
+            'Add Missing Context',
           ),
         if (canReport)
           _item(
@@ -435,6 +453,8 @@ class _PostMenuState extends State<_PostMenu> {
         await _pin(context);
       case _MenuAction.hide:
         await _hide(context);
+      case _MenuAction.addContext:
+        widget.onAddContext?.call();
       case _MenuAction.mute:
         final cubit = _cubitFor(context);
         if (cubit.state.relationship.muting) {

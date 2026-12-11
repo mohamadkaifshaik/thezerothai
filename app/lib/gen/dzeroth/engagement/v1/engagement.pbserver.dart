@@ -15,59 +15,59 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'engagement.pb.dart' as $3;
+import 'engagement.pb.dart' as $4;
 import 'engagement.pbjson.dart';
 
 export 'engagement.pb.dart';
 
 abstract class EngagementServiceBase extends $pb.GeneratedService {
-  $async.Future<$3.LikePostResponse> likePost(
-      $pb.ServerContext ctx, $3.LikePostRequest request);
-  $async.Future<$3.UnlikePostResponse> unlikePost(
-      $pb.ServerContext ctx, $3.UnlikePostRequest request);
-  $async.Future<$3.RepostPostResponse> repostPost(
-      $pb.ServerContext ctx, $3.RepostPostRequest request);
-  $async.Future<$3.UndoRepostResponse> undoRepost(
-      $pb.ServerContext ctx, $3.UndoRepostRequest request);
-  $async.Future<$3.AddBookmarkResponse> addBookmark(
-      $pb.ServerContext ctx, $3.AddBookmarkRequest request);
-  $async.Future<$3.RemoveBookmarkResponse> removeBookmark(
-      $pb.ServerContext ctx, $3.RemoveBookmarkRequest request);
-  $async.Future<$3.ListBookmarksResponse> listBookmarks(
-      $pb.ServerContext ctx, $3.ListBookmarksRequest request);
-  $async.Future<$3.ListLikedPostsResponse> listLikedPosts(
-      $pb.ServerContext ctx, $3.ListLikedPostsRequest request);
-  $async.Future<$3.VotePollResponse> votePoll(
-      $pb.ServerContext ctx, $3.VotePollRequest request);
-  $async.Future<$3.RecordPostShareResponse> recordPostShare(
-      $pb.ServerContext ctx, $3.RecordPostShareRequest request);
-  $async.Future<$3.RecordImpressionsResponse> recordImpressions(
-      $pb.ServerContext ctx, $3.RecordImpressionsRequest request);
+  $async.Future<$4.LikePostResponse> likePost(
+      $pb.ServerContext ctx, $4.LikePostRequest request);
+  $async.Future<$4.UnlikePostResponse> unlikePost(
+      $pb.ServerContext ctx, $4.UnlikePostRequest request);
+  $async.Future<$4.RepostPostResponse> repostPost(
+      $pb.ServerContext ctx, $4.RepostPostRequest request);
+  $async.Future<$4.UndoRepostResponse> undoRepost(
+      $pb.ServerContext ctx, $4.UndoRepostRequest request);
+  $async.Future<$4.AddBookmarkResponse> addBookmark(
+      $pb.ServerContext ctx, $4.AddBookmarkRequest request);
+  $async.Future<$4.RemoveBookmarkResponse> removeBookmark(
+      $pb.ServerContext ctx, $4.RemoveBookmarkRequest request);
+  $async.Future<$4.ListBookmarksResponse> listBookmarks(
+      $pb.ServerContext ctx, $4.ListBookmarksRequest request);
+  $async.Future<$4.ListLikedPostsResponse> listLikedPosts(
+      $pb.ServerContext ctx, $4.ListLikedPostsRequest request);
+  $async.Future<$4.VotePollResponse> votePoll(
+      $pb.ServerContext ctx, $4.VotePollRequest request);
+  $async.Future<$4.RecordPostShareResponse> recordPostShare(
+      $pb.ServerContext ctx, $4.RecordPostShareRequest request);
+  $async.Future<$4.RecordImpressionsResponse> recordImpressions(
+      $pb.ServerContext ctx, $4.RecordImpressionsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'LikePost':
-        return $3.LikePostRequest();
+        return $4.LikePostRequest();
       case 'UnlikePost':
-        return $3.UnlikePostRequest();
+        return $4.UnlikePostRequest();
       case 'RepostPost':
-        return $3.RepostPostRequest();
+        return $4.RepostPostRequest();
       case 'UndoRepost':
-        return $3.UndoRepostRequest();
+        return $4.UndoRepostRequest();
       case 'AddBookmark':
-        return $3.AddBookmarkRequest();
+        return $4.AddBookmarkRequest();
       case 'RemoveBookmark':
-        return $3.RemoveBookmarkRequest();
+        return $4.RemoveBookmarkRequest();
       case 'ListBookmarks':
-        return $3.ListBookmarksRequest();
+        return $4.ListBookmarksRequest();
       case 'ListLikedPosts':
-        return $3.ListLikedPostsRequest();
+        return $4.ListLikedPostsRequest();
       case 'VotePoll':
-        return $3.VotePollRequest();
+        return $4.VotePollRequest();
       case 'RecordPostShare':
-        return $3.RecordPostShareRequest();
+        return $4.RecordPostShareRequest();
       case 'RecordImpressions':
-        return $3.RecordImpressionsRequest();
+        return $4.RecordImpressionsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -77,27 +77,27 @@ abstract class EngagementServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'LikePost':
-        return likePost(ctx, request as $3.LikePostRequest);
+        return likePost(ctx, request as $4.LikePostRequest);
       case 'UnlikePost':
-        return unlikePost(ctx, request as $3.UnlikePostRequest);
+        return unlikePost(ctx, request as $4.UnlikePostRequest);
       case 'RepostPost':
-        return repostPost(ctx, request as $3.RepostPostRequest);
+        return repostPost(ctx, request as $4.RepostPostRequest);
       case 'UndoRepost':
-        return undoRepost(ctx, request as $3.UndoRepostRequest);
+        return undoRepost(ctx, request as $4.UndoRepostRequest);
       case 'AddBookmark':
-        return addBookmark(ctx, request as $3.AddBookmarkRequest);
+        return addBookmark(ctx, request as $4.AddBookmarkRequest);
       case 'RemoveBookmark':
-        return removeBookmark(ctx, request as $3.RemoveBookmarkRequest);
+        return removeBookmark(ctx, request as $4.RemoveBookmarkRequest);
       case 'ListBookmarks':
-        return listBookmarks(ctx, request as $3.ListBookmarksRequest);
+        return listBookmarks(ctx, request as $4.ListBookmarksRequest);
       case 'ListLikedPosts':
-        return listLikedPosts(ctx, request as $3.ListLikedPostsRequest);
+        return listLikedPosts(ctx, request as $4.ListLikedPostsRequest);
       case 'VotePoll':
-        return votePoll(ctx, request as $3.VotePollRequest);
+        return votePoll(ctx, request as $4.VotePollRequest);
       case 'RecordPostShare':
-        return recordPostShare(ctx, request as $3.RecordPostShareRequest);
+        return recordPostShare(ctx, request as $4.RecordPostShareRequest);
       case 'RecordImpressions':
-        return recordImpressions(ctx, request as $3.RecordImpressionsRequest);
+        return recordImpressions(ctx, request as $4.RecordImpressionsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

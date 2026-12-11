@@ -1,0 +1,120 @@
+# Full Story readiness
+
+Full Story lets people add sourced context to a post: what happened before it and what happened after. Context notes
+("nodes") join a story; the community rates each note, and a note that enough independent, established accounts rate
+helpful is published on the story's timeline. A story is DEVELOPING, VERIFIED (a published AFTER note), DISPUTED (a
+published note was frozen by reports and waits for an operator) or a SCAM_WARNING that an operator set. The feature is
+behind `FEATURE_FULL_STORY` (wire name `full_story`), off by default everywhere. This record says what shipped, the
+rules the backend enforces, how an operator works the queue, and what still holds the verdict.
+
+## What shipped
+
+Draft PR #1233 (`feat/full-story`), not merged:
+
+- `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode).
+  Every call names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
+  a `StorySummary` (id, title, status) on every post producer.
+- `backend/internal/stories`: Firestore layout `stories/{id}`, `storyNodes/{id}`, `storyNodeVotes/{nodeId}_{uid}`,
+  `storyVoters/{uid}`, `storyVoteClaims/{d_|s_}{hash}`; the state machine (`rules.go`, `decide.go`), the Firestore
+  repository, the source checks, the operator levers and the account eraser and export sections.
+- `backend/cmd/opsctl`: `opsctl story` (below).
+- `app/`: the Full Story pill, sheet, add form and votes, behind `enabled_features` `full_story`.
+
+## Who can see, add, link and vote
+
+- **Reads go through a visible post.** GetStory, a vote and a report each name a post; the server loads it as the
+  caller (`posts.GetForViewer`, so blocks, private accounts and removals apply) and refuses unless that post belongs to
+  the story. A story is never reachable by id alone. Any failure answers `NOT_FOUND`, so the answer never says that a
+  hidden story exists.
+- **Adding context needs a verified identity** (verified email or phone; anonymous accounts never, except on the auth
+  emulator) and an account at least 7 days old (an identity-verified badge lifts the age rule; a paid checkmark does
+  not).
+- **Titles are reviewed.** Whoever starts a story names it, but the title never reaches readers until an operator
+  approves it (`opsctl story title`) or marks the story a scam: until then the pill and sheet say "Full Story · N notes".
+- **Linking is the author's.** Anyone may start a new story on a post that has none. Only the post's author can link
+  their post into an existing story (`FAILED_PRECONDITION` `link_not_allowed`), and no post is ever linked into a
+  SCAM_WARNING. Reposts are refused (`post_kind`); context goes on the original.
+- **Earned votes.** A vote counts only from an account older than 30 days with a verified contact, that does not
+  follow the note's author or the post's author. Other votes are recorded with weight 0 (the caller still sees their
+  own vote).
+- **One device, one network.** A note counts one account per device token (a vote or report without a token is recorded
+  but never counted) and at most 3 accounts per network
+  (`MaxCountedPerSubnet`, a /24 or /48). Device and network are stored only as keyed hashes salted with the note id,
+  never raw; the claims expire after 90 days (`ClaimTTL`, Terraform `story_vote_claims_expire_at`).
+- **Velocity breaker.** Only counted helpful votes enter the window (throwaway accounts can't trip it). 15 of them within
+  2 minutes on a pending note, or a promotion whose whole quorum (5) arrived within 2 minutes, hold it as
+  FLAGGED_FOR_REVIEW for an operator. Flipping a vote back and forth does not count twice.
+- **Promotion and dismissal.** A pending note is published at 5 counted helpful votes and a helpful share of at least
+  3/4. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
+  handful of votes cannot bury a note that most people found helpful.
+- **Reports freeze.** Counted reports take a published note off the timeline (frozen) and mark the story DISPUTED once
+  there are at least 3, at least one per 4 helpful votes, from at least 2 networks. Only an operator settles a frozen
+  note: votes never promote or dismiss it.
+- **Scam links in posts.** Every link of a new post is checked against the scam-link list (shortened links are
+  followed first, at most 3 in 2.5 s), and the post stores its normalized link keys so `opsctl story scam` also links
+  posts made before the flag. Keys drop tracking parameters but keep the query that names a page (one video, not all
+  of `/watch`). A quote of a scam post shows the red pill on the embed and the link warning on its links.
+- **Notes are not edited.** A note can't be changed once added, so its votes always rate the text people saw. A
+  scheduled post is checked against the scam-link list when it is scheduled and again on every edit, so it can't be
+  scheduled clean and edited to carry a flagged link.
+
+## Source checks
+
+A source link must be `http` or `https`. Link shorteners are refused. The link is followed by the server with at most
+3 redirects in 3 seconds, and every hop is refused if it resolves to a private, loopback, link-local, metadata, NAT64,
+Teredo or IPv4-compatible address (SSRF guard). A link that can't be opened is refused (`source_unreachable`), and so
+is one on the platform's scam-link list (`scam_source`; a list read error refuses rather than lets it through).
+Hosts are stored as punycode; a mixed-script look-alike is shown as punycode. A source whose domain was registered less
+than 90 days ago is refused (`source_too_new`); that age lookup (RDAP, single-flighted, a failed bootstrap remembered for
+a minute) fails open, so an unknown date lets the link through, and the TLD is logged. The Safe Browsing check is a stub: no API key, no service.
+
+## Operator levers (`opsctl story`)
+
+Every write asks for confirmation on prod and prints an audit line (`audit: story <sub> project=.. at=..`); account
+ids print only as `uid_hash`.
+
+| Command | Does |
+|---|---|
+| `queue` | Notes waiting for an operator: flagged first, then frozen, then reported. |
+| `counts` | Aggregate counts only (no ids, titles or accounts). |
+| `review NODE publish\|reject\|pending` | Settles a note. A rejection counts against every account whose counted vote on it is helpful (each vote once, so a rejection that stopped half way is finished by running it again); 3 such counts mute the account's votes. |
+| `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. |
+| `clear-scam STORY` | Lifts a scam warning. |
+| `misleading STORY on\|off` | Drops the story's posts (and quotes and reposts of them) from Explore. |
+| `title STORY [--title T]` | Approves a story's title, replacing it first with `--title`. |
+| `unlink POST` | Takes a post out of its story. |
+| `mute-voter --user UID on\|off` | Mutes or restores one account's votes. |
+
+## Privacy and erasure
+
+The account eraser withdraws the account's votes and reports from the counts, deletes its notes (unfreezing a frozen
+one first), deletes its device and network claims and its voter standing, and clears its id from the stories it
+created and from notes added to its posts. The export section lists the stories the account started, its notes and its votes. No raw IP address
+or device token is stored anywhere.
+
+## Verification
+
+- Unit tests: `go test ./internal/stories/ ./internal/posts/ ./internal/search/ ./internal/apiserver/ ./cmd/opsctl/`
+  (rules, decisions, access, anti-brigading, loopholes, the opsctl command).
+- Firestore emulator tests (`make test-int`, CI): `internal/stories/repo_integration_test.go` covers add and link,
+  replay, promotion, the network cap and its claim TTL, a freeze and the DISPUTED status, an operator rejection run
+  twice, the queue, counts, unlink, title, the link rule and claim erasure.
+- `TestStoryVoteClaimsTTLFieldIsInTerraform` keeps the Terraform TTL entry and the code in step.
+
+## Known limits
+
+- A repost or quote copies its original's story id when it is made. Context linked to the original later does not
+  show on copies made earlier.
+- Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched.
+- Report evidence for a note is not yet a moderation report target (`opsctl story queue` is the queue).
+
+## Open decisions (owner)
+
+- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment) and the
+  Terraform `FEATURE_FULL_STORY` rollout variables.
+- Whether the per-install device token may be kept across sign-out (privacy review).
+- A dedicated secret for the vote-dedup hashes instead of reusing `CursorHMACKey`.
+- A `STORY_NODE` report target in moderation.
+- Load tests and monitoring alerts before any percent rollout.
+- Single-field index exemptions for the long text fields (`summary`, `sourceUrl`).
+- Applying the `story_vote_claims_expire_at` TTL (edited only, not applied).

@@ -15,51 +15,51 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'search.pb.dart' as $6;
+import 'search.pb.dart' as $7;
 import 'search.pbjson.dart';
 
 export 'search.pb.dart';
 
 abstract class SearchServiceBase extends $pb.GeneratedService {
-  $async.Future<$6.SearchPeopleResponse> searchPeople(
-      $pb.ServerContext ctx, $6.SearchPeopleRequest request);
-  $async.Future<$6.SearchPostsResponse> searchPosts(
-      $pb.ServerContext ctx, $6.SearchPostsRequest request);
-  $async.Future<$6.GetTrendsResponse> getTrends(
-      $pb.ServerContext ctx, $6.GetTrendsRequest request);
-  $async.Future<$6.SearchListsResponse> searchLists(
-      $pb.ServerContext ctx, $6.SearchListsRequest request);
-  $async.Future<$6.SearchCommunitiesResponse> searchCommunities(
-      $pb.ServerContext ctx, $6.SearchCommunitiesRequest request);
-  $async.Future<$6.ExploreMediaResponse> exploreMedia(
-      $pb.ServerContext ctx, $6.ExploreMediaRequest request);
-  $async.Future<$6.ExplorePostsResponse> explorePosts(
-      $pb.ServerContext ctx, $6.ExplorePostsRequest request);
-  $async.Future<$6.ExploreFeedResponse> exploreFeed(
-      $pb.ServerContext ctx, $6.ExploreFeedRequest request);
-  $async.Future<$6.MarkNotInterestedResponse> markNotInterested(
-      $pb.ServerContext ctx, $6.MarkNotInterestedRequest request);
+  $async.Future<$7.SearchPeopleResponse> searchPeople(
+      $pb.ServerContext ctx, $7.SearchPeopleRequest request);
+  $async.Future<$7.SearchPostsResponse> searchPosts(
+      $pb.ServerContext ctx, $7.SearchPostsRequest request);
+  $async.Future<$7.GetTrendsResponse> getTrends(
+      $pb.ServerContext ctx, $7.GetTrendsRequest request);
+  $async.Future<$7.SearchListsResponse> searchLists(
+      $pb.ServerContext ctx, $7.SearchListsRequest request);
+  $async.Future<$7.SearchCommunitiesResponse> searchCommunities(
+      $pb.ServerContext ctx, $7.SearchCommunitiesRequest request);
+  $async.Future<$7.ExploreMediaResponse> exploreMedia(
+      $pb.ServerContext ctx, $7.ExploreMediaRequest request);
+  $async.Future<$7.ExplorePostsResponse> explorePosts(
+      $pb.ServerContext ctx, $7.ExplorePostsRequest request);
+  $async.Future<$7.ExploreFeedResponse> exploreFeed(
+      $pb.ServerContext ctx, $7.ExploreFeedRequest request);
+  $async.Future<$7.MarkNotInterestedResponse> markNotInterested(
+      $pb.ServerContext ctx, $7.MarkNotInterestedRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'SearchPeople':
-        return $6.SearchPeopleRequest();
+        return $7.SearchPeopleRequest();
       case 'SearchPosts':
-        return $6.SearchPostsRequest();
+        return $7.SearchPostsRequest();
       case 'GetTrends':
-        return $6.GetTrendsRequest();
+        return $7.GetTrendsRequest();
       case 'SearchLists':
-        return $6.SearchListsRequest();
+        return $7.SearchListsRequest();
       case 'SearchCommunities':
-        return $6.SearchCommunitiesRequest();
+        return $7.SearchCommunitiesRequest();
       case 'ExploreMedia':
-        return $6.ExploreMediaRequest();
+        return $7.ExploreMediaRequest();
       case 'ExplorePosts':
-        return $6.ExplorePostsRequest();
+        return $7.ExplorePostsRequest();
       case 'ExploreFeed':
-        return $6.ExploreFeedRequest();
+        return $7.ExploreFeedRequest();
       case 'MarkNotInterested':
-        return $6.MarkNotInterestedRequest();
+        return $7.MarkNotInterestedRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -69,23 +69,23 @@ abstract class SearchServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'SearchPeople':
-        return searchPeople(ctx, request as $6.SearchPeopleRequest);
+        return searchPeople(ctx, request as $7.SearchPeopleRequest);
       case 'SearchPosts':
-        return searchPosts(ctx, request as $6.SearchPostsRequest);
+        return searchPosts(ctx, request as $7.SearchPostsRequest);
       case 'GetTrends':
-        return getTrends(ctx, request as $6.GetTrendsRequest);
+        return getTrends(ctx, request as $7.GetTrendsRequest);
       case 'SearchLists':
-        return searchLists(ctx, request as $6.SearchListsRequest);
+        return searchLists(ctx, request as $7.SearchListsRequest);
       case 'SearchCommunities':
-        return searchCommunities(ctx, request as $6.SearchCommunitiesRequest);
+        return searchCommunities(ctx, request as $7.SearchCommunitiesRequest);
       case 'ExploreMedia':
-        return exploreMedia(ctx, request as $6.ExploreMediaRequest);
+        return exploreMedia(ctx, request as $7.ExploreMediaRequest);
       case 'ExplorePosts':
-        return explorePosts(ctx, request as $6.ExplorePostsRequest);
+        return explorePosts(ctx, request as $7.ExplorePostsRequest);
       case 'ExploreFeed':
-        return exploreFeed(ctx, request as $6.ExploreFeedRequest);
+        return exploreFeed(ctx, request as $7.ExploreFeedRequest);
       case 'MarkNotInterested':
-        return markNotInterested(ctx, request as $6.MarkNotInterestedRequest);
+        return markNotInterested(ctx, request as $7.MarkNotInterestedRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

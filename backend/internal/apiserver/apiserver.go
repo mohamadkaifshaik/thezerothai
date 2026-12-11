@@ -725,6 +725,16 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	plans := postPlans{svc: beaconsSvc}
 	wirePostPlans(plans, postsSvc, postsServer, timelineServer, engagementServer)
 
+	// Full Story (FEATURE_FULL_STORY): the StoryService, Post.story on every producer (search below through PostsDeps.Stories)
+	// and the create-time scam-link check. Its lifecycle step is appended after rankings.
+	storiesMod, err := registerStories(routes, cfg, storiesDeps{
+		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
+		directory: identitySvc.(identity.Directory), graph: graphSvc, flags: featureFlags, ids: snowflakeNode,
+	}, postsServer, timelineServer, engagementServer)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	// Location: the module was built before beacons (the catalogue is parsed there: a bad areas.json fails boot); its
 	// lifecycle step and export section are registered after every other module's (users/{uid}/locationArea and
 	// users/{uid}/locationConsents; the step runs after daily_stats). All four LocationService routes are mounted so the
@@ -748,6 +758,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	rankingsRepo := rankings.NewFirestoreRepo(fsClient)
 	if err := apilifecycle.RegisterRankingsLifecycle(lifecycle, rankingsRepo); err != nil {
 		return nil, nil, fmt.Errorf("rankings lifecycle registry: %w", err)
+	}
+	// Full Story: storyNodes, storyNodeVotes, storyVoters and storyVoteClaims rows by the account, and the creatorId and
+	// postAuthorId pointers to it, appended after rankings (step names are persisted in running deletion jobs).
+	if err := apilifecycle.RegisterStoriesLifecycle(lifecycle, storiesMod.lifecycle); err != nil {
+		return nil, nil, fmt.Errorf("stories lifecycle registry: %w", err)
 	}
 	rankingsSvc := rankings.NewService(rankings.Deps{
 		Repo:        rankingsRepo,
@@ -778,7 +793,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	trendsRefresher, err := registerSearch(routes, cfg, log, searchDeps{
 		fsClient: fsClient, identitySvc: identitySvc, featureFlags: featureFlags, graphSvc: graphSvc, handlePrefixes: handlePrefixes,
 		postsSvc: postsSvc, engagementMod: engagementMod, searchAudience: searchAudience, plans: plans,
-		protectedAuthors: protectedAuthors, listsSvc: listsSvc, communitiesSvc: communitiesSvc,
+		protectedAuthors: protectedAuthors, listsSvc: listsSvc, communitiesSvc: communitiesSvc, stories: storiesMod.summaries,
 	})
 	if err != nil {
 		return nil, nil, err

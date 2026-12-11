@@ -57,6 +57,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
+	storiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1/storiesv1connect"
 	timelinev1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1/timelinev1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/publicid"
@@ -370,6 +372,26 @@ func uidScanCaseTable() map[string]uidScanCase {
 		graphv1connect.GraphServiceListMutedUsersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListMutedUsersRequest{PageSize: 20}
 		}},
+
+		// ---- stories (Full Story: FEATURE_FULL_STORY is off on the emulator chain, so FEATURE_DISABLED is the usual answer;
+		// with it on, the seeded world has no story, so NOT_FOUND or a validation refusal; either answer is scanned) ----
+		storiesv1connect.StoryServiceGetStoryProcedure: {Phase: uidScanRead, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.GetStoryRequest{StoryId: "uidscan-story"}
+			}},
+		storiesv1connect.StoryServiceAddStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the scanner may be too new to add context; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.AddStoryNodeRequest{PostId: w.APost, Title: "Scan story", StoryType: storiesv1.StoryType_STORY_TYPE_EVENT,
+					Phase: storiesv1.StoryPhase_STORY_PHASE_BEFORE, Summary: "Scan context", SourceUrl: "https://example.org/scan", IdempotencyKey: uidScanKey("snode")}
+			}},
+		storiesv1connect.StoryServiceVoteStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story node; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.VoteStoryNodeRequest{NodeId: "uidscan-node", Vote: storiesv1.StoryVote_STORY_VOTE_HELPFUL, IdempotencyKey: uidScanKey("svote")}
+			}},
+		storiesv1connect.StoryServiceReportStoryNodeProcedure: {Phase: uidScanWrite, Want: "any", Why: "full_story is off on the emulator chain and the world seeds no story node; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &storiesv1.ReportStoryNodeRequest{NodeId: "uidscan-node", IdempotencyKey: uidScanKey("sreport")}
+			}},
 
 		// ---- identity ----
 		identityv1connect.IdentityServiceCreateProfileProcedure: {Phase: uidScanWrite, Want: "ok", // replaying CreateProfile for an existing profile is an idempotent success; the Profile in the response is scanned

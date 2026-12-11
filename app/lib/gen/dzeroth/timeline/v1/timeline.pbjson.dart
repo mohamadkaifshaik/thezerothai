@@ -22,6 +22,7 @@ import '../../common/v1/common.pbjson.dart' as $3;
 import '../../communities/v1/communities.pbjson.dart' as $2;
 import '../../lists/v1/lists.pbjson.dart' as $1;
 import '../../posts/v1/posts.pbjson.dart' as $0;
+import '../../stories/v1/stories.pbjson.dart' as $5;
 
 @$core.Deprecated('Use userTimelineTabDescriptor instead')
 const UserTimelineTab$json = {
@@ -337,6 +338,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Poll': $0.Poll$json,
   '.dzeroth.posts.v1.PollChoice': $0.PollChoice$json,
   '.dzeroth.posts.v1.ArticlePreview': $0.ArticlePreview$json,
+  '.dzeroth.stories.v1.StorySummary': $5.StorySummary$json,
   '.dzeroth.posts.v1.Mention': $0.Mention$json,
   '.dzeroth.posts.v1.CommunityRef': $0.CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': $0.BeaconPreview$json,

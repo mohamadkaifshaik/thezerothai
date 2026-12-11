@@ -167,6 +167,12 @@ type Post struct {
 	// create time (never put on the wire: the live card comes from BeaconPlans.Previews, see beaconToProto).
 	BeaconID string
 	Beacon   *BeaconSnapshot
+	// StoryID is the Full Story this post belongs to (stories module, FEATURE_FULL_STORY), "" for none. Written only by
+	// the stories module through StoryLinker; the wire carries the story's summary (storyToProto), never this id alone.
+	StoryID string
+	// LinkKeys is the normalized keys of the post's links (PostLinkKeys), stored so a scam flag raised later can find
+	// the posts that already carry the link (stories.Operator.BackfillScam). Never on the wire.
+	LinkKeys []string
 	// Author-thread and nested-reply routing fields (designed to support both sequential self-replies and future atomic
 	// batch thread creation without a schema migration).
 	// IsAuthorThread is true on root (1/N) and every contiguous self-reply (2/N..N/N) by the root author.
@@ -231,6 +237,10 @@ type Embedded struct {
 	// Poll is the frozen poll definition of the copied post: labels and closing time, no counts. Nil when the
 	// copied post has no poll.
 	Poll *EmbeddedPoll
+	// StoryID is the Full Story the copied post belonged to when it was copied, "" for none: the embed's pill and the
+	// scam guard on a REPOST or QUOTE row read it (EmbeddedPost.story). Context linked to the original later shows on
+	// the original, not on copies made before.
+	StoryID string
 }
 
 // MediaRef is one image of a post (common.v1.MediaRef): the URLs are the published public-bucket objects, copied
@@ -465,6 +475,9 @@ type CreateInput struct {
 	// CommunitiesGloballyOff is FEATURE_COMMUNITIES off for everyone (the kill switch; server.go, never from the request): a reply into a
 	// community conversation then skips CommunityGate.CanReply.
 	CommunitiesGloballyOff bool
+	// FullStoryGloballyOff is FEATURE_FULL_STORY off for everyone (server.go, never from the request): the create-time
+	// scam-link check is skipped.
+	FullStoryGloballyOff bool
 	// BeaconID is the request's beacon_id, "" for none; BeaconEmbedEnabled is the FEATURE_POST_BEACON_EMBED decision for the
 	// caller, made by server.go (never from the request). A set BeaconID with it false, or with no BeaconPlans wired, is
 	// FEATURE_DISABLED (metadata feature=post_beacon_embed), checked after polls and before any read.
@@ -600,6 +613,10 @@ type ViewerSet struct {
 	// (ToView drops Post.beacon). Read-only.
 	beacons    map[string]BeaconLive
 	beaconsOff bool
+	// stories is the page's story summaries (WithStories) and storiesOff is FEATURE_FULL_STORY globally off (ToView drops
+	// Post.story). Read-only.
+	stories    map[string]StorySummary
+	storiesOff bool
 }
 
 // NewViewerSet builds a ViewerSet from post-id lists (no bookmarks).
@@ -629,7 +646,7 @@ func NewViewerSetWithBookmarks(liked, reposted, bookmarked []string) ViewerSet {
 // FEATURE_ENGAGEMENT off may see, so the wider hydration never leaks like or repost flags.
 // The poll choices go with them; the polls-globally-off mark stays (it is not viewer state).
 func (v ViewerSet) BookmarksOnly() ViewerSet {
-	return ViewerSet{bookmarked: v.bookmarked, pollsOff: v.pollsOff, communitiesOff: v.communitiesOff, beacons: v.beacons, beaconsOff: v.beaconsOff}
+	return ViewerSet{bookmarked: v.bookmarked, pollsOff: v.pollsOff, communitiesOff: v.communitiesOff, beacons: v.beacons, beaconsOff: v.beaconsOff, stories: v.stories, storiesOff: v.storiesOff}
 }
 
 // WithPollVotes returns v plus the viewer's poll choices, from userLikes.pollVotes entries "<postId>:<index>[:<closesAtUnix>]" (newest last).

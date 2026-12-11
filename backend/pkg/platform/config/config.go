@@ -390,6 +390,10 @@ type Config struct {
 	// FeatureGroups is the flag (wire name `groups`) gating plaintext group chats (the MessagingService group RPCs), checked
 	// after FEATURE_MESSAGING. FEATURE_GROUPS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureGroups flags.Spec
+	// FeatureFullStory is the flag (wire name `full_story`) gating Full Story: the StoryService RPCs, Post.story on every
+	// post producer, the create-time scam-link check and Explore's misleading filter. FEATURE_FULL_STORY[_ALLOWLIST|_PERCENT],
+	// default off in every environment; globally off is the kill switch (no pill, no link check).
+	FeatureFullStory flags.Spec
 	// FeaturePublicIDs is the flag (wire name `public_ids`) for the opaque public user id ("u" + 26 base32 characters)
 	// that replaces the Firebase uid on the wire. FEATURE_PUBLIC_IDS[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Not globally off (on or any rollout): identity mints an id for every account at signup and lazily on
@@ -1389,6 +1393,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureFullStory, err := flags.LoadSpec("FULL_STORY", "full_story", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1572,6 +1580,7 @@ func Load() (Config, error) {
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,
 		FeatureGroups:                featureGroups,
+		FeatureFullStory:             featureFullStory,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,
 		FeatureDrafts:                featureDrafts,

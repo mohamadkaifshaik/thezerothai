@@ -36,6 +36,7 @@
 	featureTrendingMedia, err := flags.LoadSpec("TRENDING_MEDIA", "trending_media", flags.Off)
 	featureTrendingPosts, err := flags.LoadSpec("TRENDING_POSTS", "trending_posts", flags.Off)
 	featureExploreFeed, err := flags.LoadSpec("EXPLORE_FEED", "explore_feed", flags.Off)
+	featureFullStory, err := flags.LoadSpec("FULL_STORY", "full_story", flags.Off)
 	featureGroups, err := flags.LoadSpec("GROUPS", "groups", flags.Off)
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	featurePolls, err := flags.LoadSpec("POLLS", "polls", flags.Off)

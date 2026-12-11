@@ -36,6 +36,7 @@ type searchDeps struct {
 	protectedAuthors *identity.ProtectedSetLoader
 	listsSvc         lists.Service
 	communitiesSvc   communities.Service
+	stories          posts.StorySummaries
 }
 
 // registerSearch mounts the SearchService and returns the trends refresher for the internal cron routes.
@@ -62,7 +63,7 @@ func registerSearch(routes *routeTable, cfg config.Config, log *slog.Logger, d s
 		search.WithPeople(search.PeopleDeps{Directory: identitySvc.(identity.Directory), Graph: graphSvc, PrefixEntries: cfg.Search.PrefixCacheEntries, Prefixes: handlePrefixes}),
 		search.WithPosts(search.PostsDeps{
 			Posts: postsSvc, Graph: graphSvc, Viewer: engagementMod, Audience: searchAudience, Authors: searchAuthors,
-			CursorKey: cfg.CursorHMACKey, TagEntries: cfg.Search.TagCacheEntries, Plans: plans,
+			CursorKey: cfg.CursorHMACKey, TagEntries: cfg.Search.TagCacheEntries, Plans: plans, Stories: d.stories,
 		}),
 		// ExploreFeed and MarkNotInterested: Not interested rows live under users/{uid}/exploreHidden; the recommended source
 		// reads the caller's recent likes and bookmarks through engagement (60 s per-uid cache, each half behind its own flag).

@@ -19,6 +19,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
 
 import '../../common/v1/common.pbjson.dart' as $1;
+import '../../stories/v1/stories.pbjson.dart' as $2;
 
 @$core.Deprecated('Use postKindDescriptor instead')
 const PostKind$json = {
@@ -300,6 +301,14 @@ const EmbeddedPost$json = {
       '6': '.dzeroth.posts.v1.ArticlePreview',
       '10': 'article'
     },
+    {
+      '1': 'story',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.StorySummary',
+      '10': 'story'
+    },
   ],
 };
 
@@ -314,7 +323,8 @@ final $typed_data.Uint8List embeddedPostDescriptor = $convert.base64Decode(
     'V2l0aEFpEkAKDHJlcGx5X3BvbGljeRgJIAEoDjIdLmR6ZXJvdGgucG9zdHMudjEuUmVwbHlQb2'
     'xpY3lSC3JlcGx5UG9saWN5EioKBHBvbGwYCiABKAsyFi5kemVyb3RoLnBvc3RzLnYxLlBvbGxS'
     'BHBvbGwSOgoHYXJ0aWNsZRgLIAEoCzIgLmR6ZXJvdGgucG9zdHMudjEuQXJ0aWNsZVByZXZpZX'
-    'dSB2FydGljbGU=');
+    'dSB2FydGljbGUSNgoFc3RvcnkYDCABKAsyIC5kemVyb3RoLnN0b3JpZXMudjEuU3RvcnlTdW1t'
+    'YXJ5UgVzdG9yeQ==');
 
 @$core.Deprecated('Use postDescriptor instead')
 const Post$json = {
@@ -442,6 +452,14 @@ const Post$json = {
     {'1': 'thread_index', '3': 28, '4': 1, '5': 5, '10': 'threadIndex'},
     {'1': 'thread_length', '3': 29, '4': 1, '5': 5, '10': 'threadLength'},
     {'1': 'top_reply_id', '3': 30, '4': 1, '5': 9, '10': 'topReplyId'},
+    {
+      '1': 'story',
+      '3': 31,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.StorySummary',
+      '10': 'story'
+    },
   ],
   '8': [
     {'1': '_view_count'},
@@ -473,7 +491,8 @@ final $typed_data.Uint8List postDescriptor = $convert.base64Decode(
     'IAEoA1IKc2hhcmVDb3VudBIiCgp2aWV3X2NvdW50GBogASgDSABSCXZpZXdDb3VudIgBARIoCh'
     'Bpc19hdXRob3JfdGhyZWFkGBsgASgIUg5pc0F1dGhvclRocmVhZBIhCgx0aHJlYWRfaW5kZXgY'
     'HCABKAVSC3RocmVhZEluZGV4EiMKDXRocmVhZF9sZW5ndGgYHSABKAVSDHRocmVhZExlbmd0aB'
-    'IgCgx0b3BfcmVwbHlfaWQYHiABKAlSCnRvcFJlcGx5SWRCDQoLX3ZpZXdfY291bnQ=');
+    'IgCgx0b3BfcmVwbHlfaWQYHiABKAlSCnRvcFJlcGx5SWQSNgoFc3RvcnkYHyABKAsyIC5kemVy'
+    'b3RoLnN0b3JpZXMudjEuU3RvcnlTdW1tYXJ5UgVzdG9yeUINCgtfdmlld19jb3VudA==');
 
 @$core.Deprecated('Use articlePreviewDescriptor instead')
 const ArticlePreview$json = {
@@ -1314,6 +1333,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Poll': Poll$json,
   '.dzeroth.posts.v1.PollChoice': PollChoice$json,
   '.dzeroth.posts.v1.ArticlePreview': ArticlePreview$json,
+  '.dzeroth.stories.v1.StorySummary': $2.StorySummary$json,
   '.dzeroth.posts.v1.Mention': Mention$json,
   '.dzeroth.posts.v1.CommunityRef': CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': BeaconPreview$json,

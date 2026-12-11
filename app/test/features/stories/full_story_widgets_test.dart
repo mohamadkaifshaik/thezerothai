@@ -1,0 +1,440 @@
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/stories/data/stories_repository.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/add_context_sheet.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/full_story_pill.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/full_story_sheet.dart';
+import 'package:dzeroth/features/stories/presentation/widgets/story_guards.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_stories_repository.dart';
+
+FakeStoriesRepository _repo({StoryType type = StoryType.STORY_TYPE_EVENT}) =>
+    FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: storySummary(type: type),
+        published: [
+          storyNode(
+            'p1',
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+            summary: 'Filmed in 2019, not this week.',
+            helpful: 6,
+          ),
+          storyNode(
+            'p2',
+            phase: StoryPhase.STORY_PHASE_AFTER,
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+            summary: 'The city repaired it in 2020.',
+          ),
+        ],
+        pending: [storyNode('n1', summary: 'Another angle of the clip.')],
+      ),
+    );
+
+/// A button that runs [onTap] with a context under the app's messenger.
+Widget _host(void Function(BuildContext) onTap) => MaterialApp(
+  theme: appLightTheme,
+  home: Scaffold(
+    body: Builder(
+      builder: (context) => Center(
+        child: TextButton(
+          onPressed: () => onTap(context),
+          child: const Text('open'),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  testWidgets('pill colours and words follow the status', (tester) async {
+    var taps = 0;
+    Future<void> pump(pb.StorySummary s) => tester.pumpWidget(
+      MaterialApp(
+        theme: appLightTheme,
+        home: Scaffold(
+          body: FullStoryPill(summary: s, onTap: () => taps++),
+        ),
+      ),
+    );
+
+    await pump(storySummary(status: StoryStatus.STORY_STATUS_VERIFIED));
+    expect(find.text('Full Story · Verified'), findsOneWidget);
+    final verified = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('full-story-pill')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(verified.color, AppPalette.teal.withValues(alpha: 0.12));
+
+    await pump(storySummary());
+    expect(find.text('Full Story · Developing'), findsOneWidget);
+
+    await pump(storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING));
+    expect(
+      find.text('⚠ Scam / Fake Promo · Read Before Clicking'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('full-story-pill')));
+    expect(taps, 1);
+
+    expect(FullStoryPill.visibleFor(storySummary(published: 0)), isFalse);
+    expect(
+      FullStoryPill.visibleFor(
+        storySummary(
+          published: 0,
+          status: StoryStatus.STORY_STATUS_SCAM_WARNING,
+        ),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('the sheet shows three acts, votes and adds context', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BEFORE'), findsOneWidget);
+    expect(find.text('THIS CLIP (YOU ARE HERE)'), findsOneWidget);
+    expect(find.text('AFTER'), findsOneWidget);
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+    expect(find.text('example.org'), findsWidgets);
+    expect(find.text('Pending Review (1)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('full-story-add')), findsOneWidget);
+
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Another angle of the clip.'), findsOneWidget);
+    expect(find.text('Helpful · 0'), findsOneWidget);
+    await tester.tap(find.text('Helpful · 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Helpful · 1'), findsOneWidget);
+    expect(repo.votes.single.$2, StoryVote.STORY_VOTE_HELPFUL);
+
+    // Add Missing Context from the sticky button.
+    await tester.tap(find.byKey(const ValueKey('full-story-add')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddContextForm), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('add-context-title')),
+      findsNothing,
+      reason: 'the story already has a title',
+    );
+    await tester.tap(find.text('After'));
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The city repaired it the next year.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://example.org/repair',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddContextForm), findsNothing);
+    expect(repo.adds.single['phase'], StoryPhase.STORY_PHASE_AFTER);
+    expect(repo.adds.single['storyId'], 's1');
+    expect(find.text('Your note. Others rate it.'), findsOneWidget);
+  });
+
+  testWidgets('reporting a note asks first and buttons are full size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Report this note?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('report-note-cancel')));
+    await tester.pumpAndSettle();
+    expect(repo.reports, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-note-confirm')));
+    await tester.pumpAndSettle();
+    expect(repo.reports, ['p1']);
+    expect(repo.postIds.last, 'post1');
+
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    final vote = find.text('Helpful · 0');
+    expect(
+      tester
+          .getSize(
+            find.ancestor(of: vote, matching: find.byType(OutlinedButton)),
+          )
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(find.bySemanticsLabel('Rate Helpful, 0 votes'), findsOneWidget);
+  });
+
+  testWidgets('a pending note\'s source asks first: nobody reviewed it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('story-source-n1')));
+    await tester.pumpAndSettle();
+    expect(find.text('This source has not been reviewed yet'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unreviewed-source-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('This source has not been reviewed yet'), findsNothing);
+  });
+
+  testWidgets('claim stories use the claim labels', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo(type: StoryType.STORY_TYPE_CLAIM);
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('ORIGINAL SOURCE'), findsOneWidget);
+    expect(find.text('THIS POST'), findsOneWidget);
+    expect(find.text('VERIFIED CONTEXT'), findsOneWidget);
+  });
+
+  testWidgets('the form checks the link and shows the server message', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..addError = const ValidationException(
+        'Link shorteners are not accepted. Paste the full link.',
+      );
+    pb.AddStoryNodeResponse? result;
+    await tester.pumpWidget(
+      _host((c) async {
+        result = await showAddContextSheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+        );
+      }),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // No story yet: the form asks for a title.
+    expect(find.byKey(const ValueKey('add-context-title')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-title')),
+      'Free phone giveaway',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'x' * 300,
+    );
+    await tester.pump();
+    expect(find.text('280/280'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'not a link',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pump();
+    expect(
+      find.text('Paste a full link starting with https:// or http://'),
+      findsOneWidget,
+    );
+    expect(repo.adds, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://bit.ly/abc',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Link shorteners are not accepted. Paste the full link.'),
+      findsOneWidget,
+    );
+    expect(repo.adds.single['title'], 'Free phone giveaway');
+    expect(result, isNull);
+  });
+
+  testWidgets('a retry reuses the key and a refused field shows under it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..addError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showAddContextSheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          story: storySummary(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from 2019.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://news.example.com/bridge',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Check your connection.'), findsOneWidget);
+
+    repo.addError = const ValidationException(
+      "We couldn't open this link.",
+      field: 'source_url',
+    );
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.adds, hasLength(2));
+    expect(repo.adds[0]['idempotencyKey'], isNotNull);
+    expect(repo.adds[1]['idempotencyKey'], repo.adds[0]['idempotencyKey']);
+    final url = tester.widget<TextField>(
+      find.byKey(const ValueKey('add-context-url')),
+    );
+    expect(url.decoration?.errorText, "We couldn't open this link.");
+  });
+
+  testWidgets('a scam link asks first and shows the published context', (
+    tester,
+  ) async {
+    final repo = _repo();
+    bool? open;
+    await tester.pumpWidget(
+      _host((c) async {
+        open = await confirmScamLink(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING),
+          uri: Uri.parse('https://free-prize.example.net/claim'),
+        );
+      }),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Read before you open this link'), findsOneWidget);
+    expect(find.textContaining('free-prize.example.net'), findsOneWidget);
+    expect(find.text('The city repaired it in 2020.'), findsOneWidget);
+    expect(find.text('Source: example.org'), findsOneWidget);
+    expect(repo.postIds, ['post1']);
+    await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
+    await tester.pumpAndSettle();
+    expect(open, isFalse);
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('scam-dialog-open')));
+    await tester.pumpAndSettle();
+    expect(open, isTrue);
+  });
+
+  testWidgets('sharing a developing story offers to read it first', (
+    tester,
+  ) async {
+    var reads = 0;
+    await tester.pumpWidget(
+      _host(
+        (c) => offerFullStoryBeforeShare(
+          c,
+          summary: storySummary(),
+          onRead: () => reads++,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(find.text(kStoryStillDevelopingPrompt), findsOneWidget);
+    expect(
+      kStoryStillDevelopingPrompt,
+      'Context is still developing. Read Full Story first?',
+    );
+    await tester.tap(find.text('Read'));
+    expect(reads, 1);
+
+    expect(
+      FullStoryShareGuard.applies(
+        storySummary(status: StoryStatus.STORY_STATUS_VERIFIED),
+      ),
+      isFalse,
+    );
+    expect(FullStoryShareGuard.applies(storySummary(published: 0)), isFalse);
+  });
+}
