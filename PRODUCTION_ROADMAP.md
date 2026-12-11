@@ -253,6 +253,9 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - [x] Fonts: the web engine downloads every face in the font manifest before the first frame. Inter Italic,
     Plus Jakarta Sans Italic and the photo editor's Courier Prime and Abril Fatface (about 650 KB gzipped) are now
     plain assets loaded right after the first frame (`core/theme/deferred_fonts.dart`); exports wait for them.
+  - Fix (2026-12-11): the italic faces are back in the font manifest as `style: italic`. Loading them with a
+    `FontLoader` under the `Inter` family replaced that family on Android and iOS, so all text showed italic.
+    Only the editor's own families load late now; a test keeps deferred families out of the manifest's.
   - Code: a source-map breakdown of `main.dart.js` shows the app's own largest feature (Messages, with encryption)
     at about 480 KB of 12.4 MB unminified; the rest is the Flutter framework and engine. Deferred Dart imports
     per route would save little for the risk, so they are not done.
@@ -308,4 +311,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | #1242 |
 | 2026-12-11 | P3-2: web photos load again after a link expires; P3-4: screen size bug sweep | #1243 |
 | 2026-12-11 | P3-5 (part): Terraform stops setting the retired UI flags; P3-6: landing images as WebP | #1244 |
-| 2026-12-11 | P3-5: the server drops the retired `ui_shell` and `ui_tablet` flags | this PR |
+| 2026-12-11 | P3-5: the server drops the retired `ui_shell` and `ui_tablet` flags | #1245 |
+| 2026-12-11 | P3-3 fix: Inter and Plus Jakarta Sans italics back in the font manifest (mobile text showed italic) | this PR |
