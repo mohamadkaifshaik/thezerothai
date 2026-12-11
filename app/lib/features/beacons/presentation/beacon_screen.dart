@@ -535,9 +535,10 @@ class _BeaconScreenState extends State<BeaconScreen> {
       child: AppEmptyView(
         icon: Icons.error_outline,
         title: beaconsErrorMessage(error),
-        action: TextButton(
+        action: AppPillButton(
+          label: 'Retry',
+          compact: true,
           onPressed: _cubit.load,
-          child: const Text('Try again'),
         ),
       ),
     );

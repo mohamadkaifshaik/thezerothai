@@ -457,7 +457,7 @@ void main() {
       expect(rig.server.mineLimits, [2]);
     });
 
-    testWidgets('failed: the error copy and Try again, which asks again; '
+    testWidgets('failed: the error copy and Retry, which asks again; '
         'the list is untouched', (tester) async {
       final rig = PlansTabletRig();
       rig.server.mineRefusals.add(NetworkException('offline'));
@@ -470,7 +470,7 @@ void main() {
       );
       final retry = find.descendant(
         of: section,
-        matching: find.text('Try again'),
+        matching: find.text('Retry'),
       );
       expect(retry, findsOneWidget);
       expect(find.text(kRigPlans[0].$2), findsOneWidget);

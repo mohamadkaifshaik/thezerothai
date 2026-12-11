@@ -537,9 +537,10 @@ class PlansList extends StatelessWidget {
             AppEmptyView(
               icon: Icons.error_outline,
               title: beaconsErrorMessage(state.error!),
-              action: TextButton(
+              action: AppPillButton(
+                label: 'Retry',
+                compact: true,
                 onPressed: cubit.load,
-                child: const Text('Try again'),
               ),
             ),
           ),

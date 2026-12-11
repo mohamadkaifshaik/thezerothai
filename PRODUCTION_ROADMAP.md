@@ -200,21 +200,21 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - Still from `fonts.gstatic.com`, on demand only: the Noto fonts the engine loads for glyphs no bundled font has
     (emoji, CJK and other scripts). Self-hosting them (`fontFallbackBaseUrl`) means hosting the whole Noto set; not
     done. The privacy policy's gstatic wording stays accurate, and the CSP keeps `fonts.gstatic.com`.
-- [ ] **P2-4** Check the web reload sign-in on dev (B5).
+- [x] **P2-4** Check the web reload sign-in on dev (B5).
   - [x] Cause of the emulator sign-out found: on web, Firebase checks a saved sign-in while it starts, before
     `useAuthEmulator` runs, so the check went to the real Identity Toolkit with the emulator's fake key (400) and
     the session was cleared. FlutterFire then dropped the emulator switch without an error, so the "refuse
     production" guard in `auth_emulator.dart` was bypassed. Emulator web builds now forget the saved sign-in before
     Firebase starts (`app/emulator_session*.dart`), except on FlutterFire's own debug `localhost` reload path. Dev
     builds use no emulator, so the start-up check goes to the real project as it should.
-  - [ ] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in.
+  - [x] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in (KK, 2026-12-11).
 - [x] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
   - [x] Audited in the browser (no data, then API unreachable) and in code; notes in
     `docs/audits/states-and-forms-audit-2026-12-10.md`. Every top screen has a loading, empty and error state, every
     form checks its fields before sending, and follows, likes and replies are optimistic with rollback. No code change
-    needed. Two polish notes left as they are: Plans says "Try again" where other screens say "Retry", and Messages
-    shows the network error in both the Groups strip and the chat list.
+    needed. Two polish notes (Plans said "Try again" where other screens say "Retry"; Messages showed the network
+    error in both the Groups strip and the chat list) are fixed in P3-1.
 - [x] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
   - [x] B7: the hot-counter tests wrote their markers on the wall clock, so a run that crossed a 5-minute
@@ -235,6 +235,16 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - [x] About 125 citations in 85 files (lib and tests), including "plan section N" and test group names. Where a
     citation carried content (for example "limit 2", or the Settings "up" rule) the content stays and only the
     section number goes. Paragraphs are rewrapped only where a line changed; no code changed.
+
+### P3: follow-ups (KK, 2026-12-11)
+
+- [x] **P3-1** Plans error views use the same "Retry" pill as other screens; Messages hides the Groups strip's
+  network error while the chat list already shows it.
+- [ ] **P3-2** Photos, profile pictures and article images don't load on the dev web app (videos do).
+- [ ] **P3-3** Deferred loading to shrink the first web load (about 7.2 MB gzipped).
+- [ ] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
+- [ ] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
+  longer reads them (owner: needs the minimum app version raised first).
 
 ## 7. Decisions needed from the owner
 
@@ -268,4 +278,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-6 (part): B7 hot-counter tests pin their clock, so they no longer fail across a 5-minute window | #1236 |
 | 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | #1237 |
 | 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | #1238 |
-| 2026-12-10 | P2-5: states and forms audit, no gaps found | this PR |
+| 2026-12-10 | P2-5: states and forms audit, no gaps found | #1239 |
+| 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | this PR |

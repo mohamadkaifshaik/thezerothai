@@ -187,7 +187,7 @@ void main() {
     expect(find.text('plan $kBeaconIdA'), findsOneWidget);
   });
 
-  testWidgets('a failed load shows the copy and Try again reloads', (
+  testWidgets('a failed load shows the copy and Retry reloads', (
     tester,
   ) async {
     server.refusals.add(NetworkException('offline'));
@@ -198,7 +198,7 @@ void main() {
       findsOneWidget,
     );
     server.public.add(beaconView(startAt: start(2)));
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(_inRow('Coffee'), findsOneWidget);
     expect(server.calls, ['list:', 'list:']);

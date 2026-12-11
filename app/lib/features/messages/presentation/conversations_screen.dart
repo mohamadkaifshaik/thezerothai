@@ -588,6 +588,10 @@ class _ConversationsViewState extends State<ConversationsList>
                                     filter: _filter,
                                     query: _peopleSearch.text,
                                     matches: _groupMatches,
+                                    showError:
+                                        state.hasConversations ||
+                                        state.status !=
+                                            ConversationsStatus.error,
                                   ),
                                 ),
                               ),
