@@ -87,6 +87,10 @@ func TestRoutes_EveryRouteRefusesAnUnauthenticatedCaller(t *testing.T) {
 					// Parameterized web-preview prefixes return 404 (not 401) for a bare prefix without an id/slug.
 					want = http.StatusNotFound
 				}
+				if p == "/waitlist" {
+					// POST-only signup route: reachable without credentials (no 401), but a GET is refused.
+					want = http.StatusMethodNotAllowed
+				}
 				if resp.StatusCode != want {
 					t.Errorf("GET %s = %d, want %d", p, resp.StatusCode, want)
 				}
