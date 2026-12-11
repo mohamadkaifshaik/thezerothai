@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/deferred_fonts.dart';
 import '../../domain/image_preflight.dart';
 import '../../domain/video_edit.dart';
 import '../image/text_layer_paint.dart';
@@ -124,6 +125,8 @@ Future<Uint8List> renderVideoCover(
 }
 
 Future<Uint8List> _png(Size size, void Function(Canvas) draw) async {
+  // Text overlays drawn into the video need the editor faces, not fallbacks.
+  await deferredFontsReady();
   final recorder = ui.PictureRecorder();
   draw(Canvas(recorder));
   final picture = recorder.endRecording();
