@@ -50,6 +50,8 @@ class EmbeddedPostCard extends StatelessWidget {
     this.now,
     this.maxTextLines = 4,
     this.showLinkPreviews = false,
+    this.onOpenLink,
+    this.storyPill,
   });
 
   final pb.EmbeddedPost embedded;
@@ -58,6 +60,14 @@ class EmbeddedPostCard extends StatelessWidget {
   final DateTime? now;
   final int maxTextLines;
   final bool showLinkPreviews;
+
+  /// Opens one of the embedded post's link previews. The quoting card passes
+  /// its guarded opener here (the Full Story scam-link warning of the quoted
+  /// post); null opens the link directly.
+  final void Function(Uri uri)? onOpenLink;
+
+  /// The quoted post's Full Story pill (under its text), or null for none.
+  final Widget? storyPill;
 
   static String placeholderMessage(EmbedPlaceholder placeholder) {
     return switch (placeholder) {
@@ -161,10 +171,16 @@ class EmbeddedPostCard extends StatelessWidget {
                 style: AppTextStyles.dzBody(theme),
               ),
             ],
+            ?storyPill,
             if (showLinkPreviews)
               for (final uri in postLinks(embedded.text)) ...[
                 const SizedBox(height: AppSpacing.sm),
-                PostLinkPreview(key: ValueKey(uri), uri: uri, compact: true),
+                PostLinkPreview(
+                  key: ValueKey(uri),
+                  uri: uri,
+                  compact: true,
+                  onTap: onOpenLink == null ? null : () => onOpenLink!(uri),
+                ),
               ],
             if (embedded.media.isNotEmpty && !embedded.hasArticle()) ...[
               const SizedBox(height: AppSpacing.sm),

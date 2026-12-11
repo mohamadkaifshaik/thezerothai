@@ -39,8 +39,13 @@ const (
 	DismissMinNoContext = 3
 	DismissRatioNum     = 2
 	DismissRatioDen     = 3
-	// FreezeMinReports: a PUBLISHED node with at least 3 reports goes back to PENDING (frozen) and the story is DISPUTED.
-	FreezeMinReports = 3
+	// FreezeMinReports, FreezeRatioNum/FreezeRatioDen and FreezeMinNetworks: a PUBLISHED node goes back to PENDING
+	// (frozen) and the story is DISPUTED once it has at least 3 counted reports, at least one report per 4 helpful votes
+	// (reports >= ceil(helpful * 0.25)), and reports from at least 2 distinct networks. Only an operator settles it.
+	FreezeMinReports  = 3
+	FreezeRatioNum    = 1
+	FreezeRatioDen    = 4
+	FreezeMinNetworks = 2
 )
 
 // The anti-brigading rules (VoteStoryNode and AddStoryNode).
@@ -48,8 +53,9 @@ const (
 	// VotingMinAccountAge: only accounts older than this, with a verified email or a Google or Apple sign-in, earn a
 	// counted vote.
 	VotingMinAccountAge = 30 * 24 * time.Hour
-	// VelocityMaxHelpful first-time helpful votes (one per account, counted or not) within VelocityWindow on a PENDING
-	// node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
+	// VelocityMaxHelpful first-time counted helpful votes (one per account, weight > 0) within VelocityWindow on a
+	// PENDING node hold it as FLAGGED_FOR_REVIEW; so does a promotion whose whole quorum (PromoteMinHelpful counted
+	// helpful votes) arrived within VelocityWindow.
 	VelocityMaxHelpful = 15
 	VelocityWindow     = 2 * time.Minute
 	// MuteAfterRejectedUpvotes: an account whose helpful votes went to this many nodes that operators rejected as fake is

@@ -199,4 +199,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened.single.host, 'free-prize.example.net');
   });
+
+  testWidgets('a quote of a scam post shows its pill and warns on its link', (
+    tester,
+  ) async {
+    final scam = storySummary(
+      status: StoryStatus.STORY_STATUS_SCAM_WARNING,
+      published: 1,
+    );
+    final quote = pb.PostView(
+      post: pb.Post(
+        postId: '0000000000000000003',
+        kind: PostKind.POST_KIND_QUOTE,
+        text: 'lol look at this',
+        author: common.AuthorSnapshot(userId: 'u1', handle: 'alice'),
+        embedded: pb.EmbeddedPost(
+          postId: '0000000000000000001',
+          text: 'Free phone https://free-prize.example.net/claim',
+          author: common.AuthorSnapshot(userId: 'u2', handle: 'bob'),
+          story: scam,
+        ),
+      ),
+    );
+    await pumpCard(tester, quote);
+    // The quoted post's red pill rides on the embed.
+    expect(find.byKey(const ValueKey('embed-full-story-pill')), findsOneWidget);
+    expect(
+      find.text('⚠ Scam / Fake Promo · Read Before Clicking'),
+      findsOneWidget,
+    );
+    // Its link preview is intercepted by the warning, read through the
+    // quoted post.
+    await tester.tap(find.byType(PostLinkPreview));
+    await tester.pumpAndSettle();
+    expect(find.text('Read before you open this link'), findsOneWidget);
+    expect(repo.postIds.toSet(), {'0000000000000000001'});
+    await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+
+    await tester.tap(find.byType(PostLinkPreview));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('scam-dialog-open')));
+    await tester.pumpAndSettle();
+    expect(opened.single.host, 'free-prize.example.net');
+  });
+
+  testWidgets('a quote of a plain post adds no story widgets', (tester) async {
+    await pumpCard(
+      tester,
+      pb.PostView(
+        post: pb.Post(
+          postId: '0000000000000000003',
+          kind: PostKind.POST_KIND_QUOTE,
+          text: 'quoting',
+          author: common.AuthorSnapshot(userId: 'u1', handle: 'alice'),
+          embedded: pb.EmbeddedPost(
+            postId: '0000000000000000001',
+            text: 'see https://news.example.com/a',
+            author: common.AuthorSnapshot(userId: 'u2', handle: 'bob'),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('embed-full-story-pill')), findsNothing);
+    await tester.tap(find.byType(PostLinkPreview));
+    await tester.pumpAndSettle();
+    expect(find.text('Read before you open this link'), findsNothing);
+    expect(opened.single.host, 'news.example.com');
+  });
 }

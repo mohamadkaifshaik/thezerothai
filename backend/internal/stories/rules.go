@@ -79,9 +79,13 @@ type nodeDoc struct {
 	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
 	PostID       string `firestore:"postId"`
 	PostAuthorID string `firestore:"postAuthorId"`
-	// RecentHelpfulAt is the times of the latest first-time helpful votes (one per account, counted or not), at most
-	// VelocityMaxHelpful, newest last: the velocity circuit breaker's window.
+	// RecentHelpfulAt is the times of the latest first-time COUNTED helpful votes (one per account, weight > 0 only), at
+	// most VelocityMaxHelpful, newest last: the velocity circuit breaker's window. Uncounted votes never enter it, so
+	// throwaway accounts cannot hold a node for review.
 	RecentHelpfulAt []time.Time `firestore:"recentHelpfulAt,omitempty"`
+	// ReportNetworks is the distinct node-salted network hashes of the counted reports (at most maxReportNetworks): a
+	// freeze needs reports from at least FreezeMinNetworks networks.
+	ReportNetworks []string `firestore:"reportNetworks,omitempty"`
 	CreatedAt       time.Time   `firestore:"createdAt"`
 	UpdatedAt       time.Time   `firestore:"updatedAt"`
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
@@ -106,9 +110,11 @@ type voteDoc struct {
 	// IPv6), salted with the node id ("" when unknown). Never the raw values.
 	DeviceHash string `firestore:"deviceHash,omitempty"`
 	SubnetHash string `firestore:"subnetHash,omitempty"`
-	// EverHelpful is set once the account first voted helpful on the node: only that first helpful vote enters the
-	// velocity window, so one account switching its vote back and forth cannot trip the breaker.
+	// EverHelpful is set once the account first voted helpful on the node (counted or not).
 	EverHelpful bool `firestore:"everHelpful,omitempty"`
+	// VelocityCounted is set once a counted helpful vote of the account entered the node's velocity window: only that
+	// first one does, so one account switching its vote back and forth cannot trip the breaker.
+	VelocityCounted bool `firestore:"velocityCounted,omitempty"`
 	// RejectCounted is set once an operator's rejection of the node counted this helpful vote against the account
 	// (Operator.ReviewNode): a re-run of the rejection never counts it twice.
 	RejectCounted bool      `firestore:"rejectCounted,omitempty"`
@@ -222,11 +228,12 @@ func statusAfterPublish(s *storyDoc) string {
 
 // applyVote is the vote half of the state machine. It moves n's counters from the account's previous vote prev (which
 // counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. An
-// account's first helpful vote on the node (firstHelpful), counted or not, enters the velocity window first:
-// VelocityMaxHelpful of them within VelocityWindow on a PENDING node hold it as FLAGGED_FOR_REVIEW (the circuit breaker
-// wins over promotion). Then, for a PENDING node, promotion (the community found it helpful) and dismissal apply. The
-// caller has already refused a REJECTED node and the author's own node. s is changed only by a promotion, or by the
-// dismissal of a frozen node.
+// account's first COUNTED helpful vote on the node (firstHelpful, and weight > 0) enters the velocity window first. On
+// a PENDING node the breaker then holds it as FLAGGED_FOR_REVIEW when either VelocityMaxHelpful counted helpful votes
+// arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (PromoteMinHelpful
+// counted helpful votes) arrived within VelocityWindow (the circuit breaker wins over promotion). Otherwise promotion
+// and dismissal apply. A frozen node is never promoted or dismissed by votes: only an operator settles it. The caller
+// has already refused a REJECTED node and the author's own node. s is changed only by a promotion.
 func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, firstHelpful bool, now time.Time) transition {
 	if prev == next {
 		return transitionNone
@@ -234,14 +241,18 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 	n.adjust(prev, -prevWeight)
 	n.adjust(next, +weight)
 	n.UpdatedAt = now
-	if next == voteHelpful && firstHelpful {
+	if next == voteHelpful && firstHelpful && weight > 0 {
 		n.RecentHelpfulAt = recordHelpful(n.RecentHelpfulAt, now)
 	}
 	if n.Status != nodePending {
 		return transitionNone
 	}
+	burst := helpfulWithin(n.RecentHelpfulAt, now)
 	switch {
-	case len(n.RecentHelpfulAt) >= VelocityMaxHelpful:
+	case burst >= VelocityMaxHelpful:
+		n.Status = nodeFlagged
+		return transitionFlagged
+	case !n.Frozen && promotable(n) && burst >= PromoteMinHelpful:
 		n.Status = nodeFlagged
 		return transitionFlagged
 	case !n.Frozen && promotable(n):
@@ -253,15 +264,22 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 		s.Status = statusAfterPublish(s)
 		s.UpdatedAt = now
 		return transitionPromoted
-	case dismissable(n):
+	case !n.Frozen && dismissable(n):
 		n.Status = nodeRejected
-		if n.Frozen {
-			unfreeze(n, s)
-			s.UpdatedAt = now
-		}
 		return transitionDismissed
 	}
 	return transitionNone
+}
+
+// helpfulWithin is the number of window entries within VelocityWindow of now.
+func helpfulWithin(window []time.Time, now time.Time) int {
+	c := 0
+	for _, t := range window {
+		if now.Sub(t) < VelocityWindow {
+			c++
+		}
+	}
+	return c
 }
 
 // recordHelpful adds now to the velocity window and keeps only the times within VelocityWindow of it, at most
@@ -280,14 +298,29 @@ func recordHelpful(window []time.Time, now time.Time) []time.Time {
 	return out
 }
 
-// applyReport is the report half: one more report on n (the caller has already made sure the account had not reported
-// it, and refused the author's own node). A PUBLISHED node that reaches FreezeMinReports goes back to PENDING (frozen),
-// leaves the story's published counts, and the story becomes DISPUTED. The caller never reports a REJECTED node (a
-// no-op).
-func applyReport(n *nodeDoc, s *storyDoc, now time.Time) transition {
+// maxReportNetworks bounds nodeDoc.ReportNetworks (only FreezeMinNetworks distinct ones are ever needed).
+const maxReportNetworks = 8
+
+// freezable is the freeze rule of a PUBLISHED node: at least FreezeMinReports counted reports, reports at least
+// FreezeRatioNum/FreezeRatioDen of its helpful votes (reports*4 >= helpful, i.e. reports >= ceil(helpful/4)), from at
+// least FreezeMinNetworks distinct networks. A note many people found helpful is not pulled by a handful of reports.
+func freezable(n *nodeDoc) bool {
+	return n.Reports >= FreezeMinReports && n.Reports*FreezeRatioDen >= n.Helpful*FreezeRatioNum &&
+		len(n.ReportNetworks) >= FreezeMinNetworks
+}
+
+// applyReport is the report half: one more counted report on n from network (the node-salted network hash, "" when
+// unknown: it counts as a report but not toward network diversity). The caller has already made sure the account had
+// not reported it, and refused the author's own node. A PUBLISHED node that becomes freezable goes back to PENDING
+// (frozen), leaves the story's published counts, and the story becomes DISPUTED. The caller never reports a REJECTED
+// node (a no-op).
+func applyReport(n *nodeDoc, s *storyDoc, network string, now time.Time) transition {
 	n.Reports++
 	n.UpdatedAt = now
-	if n.Status != nodePublished || n.Reports < FreezeMinReports {
+	if network != "" && !slices.Contains(n.ReportNetworks, network) && len(n.ReportNetworks) < maxReportNetworks {
+		n.ReportNetworks = append(slices.Clone(n.ReportNetworks), network)
+	}
+	if n.Status != nodePublished || !freezable(n) {
 		return transitionNone
 	}
 	n.Status = nodePending

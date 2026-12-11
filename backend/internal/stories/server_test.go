@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -276,6 +277,13 @@ const (
 	repost = "1000000000000000003"
 )
 
+// tickingClock starts at t0 and moves 30 seconds per read, so the votes of one test are spread out like real ones (a
+// fixed clock would put every vote in one velocity-breaker burst).
+func tickingClock() func() time.Time {
+	var calls atomic.Int64
+	return func() time.Time { return t0.Add(time.Duration(calls.Add(1)-1) * 30 * time.Second) }
+}
+
 func newTestServer(t *testing.T) (*Server, *memRepo) {
 	t.Helper()
 	repo := newMemRepo()
@@ -290,7 +298,7 @@ func newTestServer(t *testing.T) (*Server, *memRepo) {
 			verified bool
 		}{created: old}
 	}
-	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: func() time.Time { return t0 }}
+	s := &Server{repo: repo, audience: fakeAudience{repo}, accounts: accounts, flags: fakeFlags{FlagName: true}, ids: &seqIDs{}, now: tickingClock()}
 	return s, repo
 }
 
@@ -485,8 +493,12 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("summaries: %v %v", sum, err)
 	}
 	// Three reports (a repeat counts once) freeze it.
+	// Reports from here on come with a device and a network each (a freeze needs two distinct networks).
+	s.hasher = NewVoteHasher([]byte("test-secret"), 1)
 	report := func(uid string, k int) {
-		if _, err := s.ReportStoryNode(as(uid), connect.NewRequest(&sv.ReportStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, IdempotencyKey: key(k)})); err != nil {
+		req := connect.NewRequest(&sv.ReportStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, IdempotencyKey: key(k), DeviceToken: "dev-" + uid})
+		req.Header().Set("X-Forwarded-For", "198.51."+strconv.Itoa(len(uid)+k%7)+".9")
+		if _, err := s.ReportStoryNode(as(uid), req); err != nil {
 			t.Fatal(err)
 		}
 	}

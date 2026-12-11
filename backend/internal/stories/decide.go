@@ -176,11 +176,14 @@ func decideVote(in voteInput, st voteState) (voteResult, bool, error) {
 		return voteResult{Node: &nc, Story: &sc, Mine: &v}, false, nil
 	}
 	w := voteWeight(in, st)
-	firstHelpful := next == voteHelpful && !v.EverHelpful
+	firstHelpful := next == voteHelpful && w > 0 && !v.VelocityCounted
 	t := applyVote(&nc, &sc, prev, prevWeight, next, w, firstHelpful, now)
 	v.Vote, v.Weight, v.UpdatedAt = next, w, now
 	if next == voteHelpful {
 		v.EverHelpful = true
+	}
+	if firstHelpful {
+		v.VelocityCounted = true
 	}
 	if in.DeviceHash != "" {
 		v.DeviceHash = in.DeviceHash
@@ -211,7 +214,7 @@ func decideReport(in voteInput, st voteState) (voteResult, bool, error) {
 	w := voteWeight(in, st)
 	t := transitionNone
 	if w > 0 {
-		t = applyReport(&nc, &sc, now)
+		t = applyReport(&nc, &sc, in.SubnetHash, now)
 	}
 	v.Reported, v.ReportWeight, v.UpdatedAt = true, w, now
 	if in.DeviceHash != "" {

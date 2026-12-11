@@ -914,6 +914,9 @@ class PostCard extends StatelessWidget {
           onTap: placeholder == null
               ? () => _openPost(context, embedded.postId)
               : null,
+          // Full Story: the quoted post's own pill and scam-link warning.
+          storyPill: placeholder == null ? _embedStoryPill(context) : null,
+          onOpenLink: (uri) => _openEmbedLink(context, uri),
         ),
       ],
     ];

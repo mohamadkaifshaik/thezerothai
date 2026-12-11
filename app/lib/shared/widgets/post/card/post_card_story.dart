@@ -56,6 +56,63 @@ extension _PostCardStory on PostCard {
     return s != null && FullStoryPill.visibleFor(s) ? s : null;
   }
 
+  /// The quoted post's story on a QUOTE row (the embed's own, never the
+  /// quote's), or null. A quote must not launder a scam warning: the embed
+  /// shows the quoted post's pill and guards its links.
+  st.StorySummary? get _embedStory {
+    if (_post.kind != PostKind.POST_KIND_QUOTE) return null;
+    if (!_post.hasEmbedded() || _post.embedded.unavailable) return null;
+    if (_post.embedded.postId.isEmpty || !_post.embedded.hasStory()) {
+      return null;
+    }
+    return _post.embedded.story;
+  }
+
+  /// The quoted post's pill inside the embed of a QUOTE row, or null.
+  Widget? _embedStoryPill(BuildContext context) {
+    final story = _embedStory;
+    if (story == null || !FullStoryPill.visibleFor(story)) return null;
+    if (!_fullStoryOn(context)) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: FullStoryPill(
+        key: const ValueKey('embed-full-story-pill'),
+        summary: story,
+        onTap: () {
+          final repo = _storiesRepository(context);
+          if (repo == null) return;
+          unawaited(
+            showFullStorySheet(
+              context,
+              repository: repo,
+              postId: _post.embedded.postId,
+              summary: story,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Opens a link of the quoted post: the quoted post's scam warning first.
+  Future<void> _openEmbedLink(BuildContext context, Uri uri) async {
+    final story = _embedStory;
+    if (story != null &&
+        storyIsScam(story) &&
+        _fullStoryOnNow(context) &&
+        (uri.scheme == 'http' || uri.scheme == 'https')) {
+      final open = await confirmScamLink(
+        context,
+        repository: _storiesRepository(context),
+        postId: _post.embedded.postId,
+        summary: story,
+        uri: uri,
+      );
+      if (!open || !context.mounted) return;
+    }
+    await _launchLink(context, uri);
+  }
+
   Widget? _storyPill(BuildContext context) {
     final story = _visibleStory;
     if (story == null || !_fullStoryOn(context)) return null;

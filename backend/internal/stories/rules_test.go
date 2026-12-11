@@ -112,15 +112,20 @@ func TestVoteChangeMovesCounters(t *testing.T) {
 	}
 }
 
+// report applies one counted report from network "net-<i%2>" (so any two reports come from two networks).
+func report(n *nodeDoc, s *storyDoc, i int) transition {
+	return applyReport(n, s, "net-"+string(rune('a'+i%2)), t0)
+}
+
 func TestReportsFreezePublishedNode(t *testing.T) {
 	n, s := pendingNode(phaseAfter), newStory()
 	vote(n, s, voteHelpful, 5)
 	for i := range 2 {
-		if got := applyReport(n, s, t0); got != transitionNone {
+		if got := report(n, s, i); got != transitionNone {
 			t.Fatalf("report %d froze early", i+1)
 		}
 	}
-	if got := applyReport(n, s, t0); got != transitionFrozen {
+	if got := report(n, s, 2); got != transitionFrozen {
 		t.Fatalf("3rd report: %q, want frozen", got)
 	}
 	if n.Status != nodePending || !n.Frozen || s.PublishedNodeCount != 0 || s.PublishedAfterCount != 0 || s.Status != storyDisputed {
@@ -130,16 +135,49 @@ func TestReportsFreezePublishedNode(t *testing.T) {
 	if got := vote(n, s, voteHelpful, 10); got == transitionPromoted || n.Status != nodePending {
 		t.Fatalf("frozen node promoted: %q %q", got, n.Status)
 	}
-	// Three no-context votes do not outweigh fifteen helpful ones (the dismissal ratio).
-	if got := vote(n, s, voteNoContext, 3); got == transitionDismissed {
-		t.Fatal("a few no-context votes dismissed a node the community rated helpful")
+	// Votes never dismiss a frozen node either: only an operator settles it (the dispute stays).
+	if got := vote(n, s, voteNoContext, 60); got == transitionDismissed || n.Status != nodePending || !n.Frozen {
+		t.Fatalf("votes dismissed a frozen node: %q %q frozen %v", got, n.Status, n.Frozen)
 	}
-	// It can still be dismissed once no-context votes are two thirds of the two; the dispute is then settled.
-	if got := vote(n, s, voteNoContext, 27); got != transitionDismissed {
-		t.Fatalf("frozen node not dismissed: %q", got)
+	if s.FrozenCount != 1 || s.Status != storyDisputed {
+		t.Fatalf("dispute settled without an operator: count %d status %q", s.FrozenCount, s.Status)
 	}
-	if n.Frozen || s.FrozenCount != 0 || s.Status == storyDisputed {
-		t.Fatalf("dismissal left the dispute: frozen %v count %d status %q", n.Frozen, s.FrozenCount, s.Status)
+}
+
+// A node many people found helpful is not frozen by a handful of reports: it takes one report per 4 helpful votes.
+func TestReportFreezeIsProportional(t *testing.T) {
+	n, s := pendingNode(phaseAfter), newStory()
+	vote(n, s, voteHelpful, 5)
+	n.Helpful = 500 // a widely rated note
+	for i := range 124 {
+		if got := report(n, s, i); got != transitionNone {
+			t.Fatalf("report %d froze a note with 500 helpful votes", i+1)
+		}
+	}
+	if got := report(n, s, 124); got != transitionFrozen || s.Status != storyDisputed {
+		t.Fatalf("125th report (ceil(500/4)): %q %q, want frozen", got, s.Status)
+	}
+}
+
+// Reports from one network never freeze a node, however many.
+func TestReportFreezeNeedsTwoNetworks(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	vote(n, s, voteHelpful, 5)
+	for range 10 {
+		if got := applyReport(n, s, "net-a", t0); got != transitionNone {
+			t.Fatalf("one network froze the node: %q", got)
+		}
+	}
+	// Unknown networks count as reports but not toward diversity.
+	applyReport(n, s, "", t0)
+	if n.Status != nodePublished {
+		t.Fatalf("status %q, want published", n.Status)
+	}
+	if got := applyReport(n, s, "net-b", t0); got != transitionFrozen {
+		t.Fatalf("second network: %q, want frozen", got)
+	}
+	if len(n.ReportNetworks) != 2 {
+		t.Fatalf("networks %v", n.ReportNetworks)
 	}
 }
 
@@ -149,8 +187,8 @@ func TestDisputedUntilEveryFrozenNodeSettles(t *testing.T) {
 	a, b, s := pendingNode(phaseAfter), pendingNode(phaseBefore), newStory()
 	b.ID = "n-b"
 	vote(a, s, voteHelpful, 5)
-	for range FreezeMinReports {
-		applyReport(a, s, t0)
+	for i := range FreezeMinReports {
+		report(a, s, i)
 	}
 	if s.Status != storyDisputed || s.FrozenCount != 1 {
 		t.Fatalf("after freeze: %q %d", s.Status, s.FrozenCount)
@@ -168,8 +206,8 @@ func TestDisputedUntilEveryFrozenNodeSettles(t *testing.T) {
 
 func TestReportsOnPendingNodeOnlyCount(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
-	for range 5 {
-		applyReport(n, s, t0)
+	for i := range 5 {
+		report(n, s, i)
 	}
 	if n.Status != nodePending || n.Frozen || n.Reports != 5 || s.Status != storyDeveloping {
 		t.Fatalf("pending node: %q frozen %v reports %d story %q", n.Status, n.Frozen, n.Reports, s.Status)
@@ -183,8 +221,8 @@ func TestScamStatusIsSticky(t *testing.T) {
 	if s.Status != storyScam || s.PublishedNodeCount != 1 {
 		t.Fatalf("promotion moved a scam story: %q %d", s.Status, s.PublishedNodeCount)
 	}
-	for range 3 {
-		applyReport(n, s, t0)
+	for i := range 3 {
+		report(n, s, i)
 	}
 	if s.Status != storyScam {
 		t.Fatalf("freeze moved a scam story: %q", s.Status)
@@ -220,24 +258,48 @@ func TestUncountedVoteMovesNothing(t *testing.T) {
 func TestVelocityBreakerHoldsNode(t *testing.T) {
 	n, s := pendingNode(phaseAfter), newStory()
 	at := t0
-	// 14 uncounted helpful votes within the window: still pending.
-	for range VelocityMaxHelpful - 1 {
+	// 15 uncounted helpful votes within the window (throwaway accounts) leave the node pending: they never enter it.
+	for range VelocityMaxHelpful {
 		at = at.Add(5 * time.Second)
 		if got := applyVote(n, s, voteNone, 0, voteHelpful, 0, true, at); got != transitionNone {
-			t.Fatalf("early transition %q", got)
+			t.Fatalf("uncounted votes moved the node: %q", got)
 		}
 	}
-	// The 15th within 2 minutes holds it, even though it would also promote.
-	n.Helpful = PromoteMinHelpful - 1
-	at = at.Add(5 * time.Second)
-	if got := applyVote(n, s, voteNone, 1, voteHelpful, 1, true, at); got != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
-		t.Fatalf("breaker: %q %q published %d", got, n.Status, s.PublishedNodeCount)
+	if n.Status != nodePending || len(n.RecentHelpfulAt) != 0 {
+		t.Fatalf("uncounted burst: %q window %d", n.Status, len(n.RecentHelpfulAt))
+	}
+	// 15 counted helpful votes within 2 minutes: the quorum arrived in a burst, so the breaker holds it instead of
+	// promoting it.
+	var last transition
+	for range VelocityMaxHelpful {
+		at = at.Add(5 * time.Second)
+		if got := applyVote(n, s, voteNone, 1, voteHelpful, 1, true, at); got != transitionNone {
+			last = got
+		}
+	}
+	if last != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
+		t.Fatalf("breaker: %q %q published %d", last, n.Status, s.PublishedNodeCount)
 	}
 	// Held: more votes neither promote nor dismiss it.
 	vote(n, s, voteHelpful, 10)
 	vote(n, s, voteNoContext, 5)
 	if n.Status != nodeFlagged {
 		t.Fatalf("flagged node moved: %q", n.Status)
+	}
+}
+
+// The breaker also trips on VelocityMaxHelpful counted votes on a node the ratio holds back from promotion.
+func TestVelocityBreakerWithoutPromotion(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	n.Unhelpful = 100 // the ratio keeps it from promoting
+	at := t0
+	var last transition
+	for range VelocityMaxHelpful {
+		at = at.Add(5 * time.Second)
+		last = applyVote(n, s, voteNone, 1, voteHelpful, 1, true, at)
+	}
+	if last != transitionFlagged || n.Status != nodeFlagged {
+		t.Fatalf("breaker: %q %q", last, n.Status)
 	}
 }
 
