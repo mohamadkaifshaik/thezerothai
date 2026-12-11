@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:go_router/go_router.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/home_retap_signal.dart';
+import '../../../core/widgets/shell/shell_shortcuts.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
@@ -30,6 +33,7 @@ import 'bloc/timeline_cubit.dart';
 import 'bloc/timeline_state.dart';
 import 'timeline_error_messages.dart';
 import 'widgets/feed_post_row.dart';
+import 'widgets/keyboard_feed_rows.dart';
 import 'widgets/new_posts_pill.dart';
 import '../../../shared/widgets/post/card/timeline_gap_row.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
@@ -179,6 +183,8 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   final ScrollController _controller = ScrollController();
   Timer? _ticker;
   late DateTime _now = DateTime.now();
+  final FeedKeyboardRows _keyboardRows = FeedKeyboardRows();
+  ShellFeedSignal? _feedSignal;
 
   @override
   void initState() {
@@ -200,10 +206,37 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     widget.retapSignal?.removeListener(_onRetap);
+    _feedSignal?.removeListener(_onFeedKey);
     _controller
       ..removeListener(_onScroll)
       ..dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final signal = ShellKeyboardScope.maybeOf(context)?.feed;
+    if (!identical(signal, _feedSignal)) {
+      _feedSignal?.removeListener(_onFeedKey);
+      _feedSignal = signal?..addListener(_onFeedKey);
+    }
+  }
+
+  /// `j` / `k` of the shell: the next or previous post of this feed, when it
+  /// is the one on screen.
+  void _onFeedKey() {
+    final signal = _feedSignal;
+    if (signal == null || signal.claimed || !mounted || !widget.active) return;
+    if (!shellKeyboardCanAnswer(context)) return;
+    final entries = context.read<TimelineCubit>().state.entries;
+    final moved = _keyboardRows.move(
+      signal.step,
+      itemCount: entries.length,
+      selectable: (index) => !entries[index].isGap,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+    );
+    if (moved) signal.claim();
   }
 
   void _startTicker() {
@@ -589,21 +622,27 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 onTap: () => cubit.fillGap(entry.itemKey),
               );
             }
-            return FeedPostRow(
+            final postId = entry.postView!.post.postId;
+            return KeyboardFeedRow(
               key: key,
-              view: entry.postView!,
-              viewerUserId: widget.viewerUserId,
-              now: _now,
-              graphEnabled: graphEnabled,
-              reportsEnabled: reportsEnabled,
-              engagementEnabled: engagementEnabled,
-              onDelete: cubit.deletePost,
-              onRelationshipChanged: (r) => _onRelationship(cubit, r),
-              pinControl: widget.pinControl,
-              moderationControl: widget.moderationControl,
-              homeReferenceStyle: widget.homeReferenceStyle,
-              communityReferenceStyle: widget.communityReferenceStyle,
-              listReferenceStyle: widget.listReferenceStyle,
+              rows: _keyboardRows,
+              index: index,
+              onOpen: () => context.push(AppRouter.postPath(postId)),
+              child: FeedPostRow(
+                view: entry.postView!,
+                viewerUserId: widget.viewerUserId,
+                now: _now,
+                graphEnabled: graphEnabled,
+                reportsEnabled: reportsEnabled,
+                engagementEnabled: engagementEnabled,
+                onDelete: cubit.deletePost,
+                onRelationshipChanged: (r) => _onRelationship(cubit, r),
+                pinControl: widget.pinControl,
+                moderationControl: widget.moderationControl,
+                homeReferenceStyle: widget.homeReferenceStyle,
+                communityReferenceStyle: widget.communityReferenceStyle,
+                listReferenceStyle: widget.listReferenceStyle,
+              ),
             );
           },
         ),

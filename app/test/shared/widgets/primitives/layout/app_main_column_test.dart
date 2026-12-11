@@ -16,7 +16,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The 680 dp readable column (tablet plan sections 2.2, 3 and 6.3; T8e):
+/// The 680 dp readable column (T8e):
 /// on the tablet layout `AppMainColumn` caps the reading content at
 /// [AppSize.readableMax], centred in its pane, while the header's divider
 /// and the tab bar's hairline span the whole pane. Panes narrower than 680
@@ -190,7 +190,7 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-/// The pane the page is in, in window coordinates (tablet plan section 3).
+/// The pane the page is in, in window coordinates.
 Rect _paneRect(
   double width, {
   double height = 900,

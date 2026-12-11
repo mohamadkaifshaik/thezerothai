@@ -209,15 +209,15 @@ void main() {
     });
 
     testWidgets('a failed load: no preview and no tips over the error, both '
-        'after Try again', (tester) async {
+        'after Retry', (tester) async {
       final rig = PlansTabletRig();
       rig.server.refusals.add(const NetworkException('down'));
       await rig.pump(tester, location: _editPath, realForms: true);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
       expect(_previewAction, findsNothing);
       expect(find.byKey(_tipsToggle), findsNothing);
 
-      await tester.tap(find.text('Try again'));
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(_previewAction, findsOneWidget);
       expect(find.byKey(_tipsToggle), findsOneWidget);
@@ -697,7 +697,7 @@ void main() {
           width: w,
           realForms: true,
         );
-        expect(find.text('Try again'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
         expect(_previewAction, findsNothing);
         expect(find.byKey(_tipsToggle), findsNothing);
       });
@@ -775,7 +775,7 @@ void main() {
     }
   });
 
-  group('date and time pickers (T2 deferred them here; plan section 5.4)', () {
+  group('date and time pickers (T2 deferred them here)', () {
     for (final w in <double>[599, 600, 744, 1024, 1199, 1200, 1440]) {
       final tablet = _tabletWidth(w);
       // D1: the desktop layout centres them on the shell's feed column.
@@ -1080,7 +1080,7 @@ void main() {
     }
   });
 
-  group('tablet matrix (plan section 5.5)', () {
+  group('tablet matrix', () {
     for (final (name, location) in [
       ('PlanCreate', AppRouter.planNewPath),
       ('PlanEdit', AppRouter.planEditPath(kBeaconIdA)),

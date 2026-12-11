@@ -630,6 +630,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
         : CachedNetworkImage(
             imageUrl: media.thumbUrl,
             cacheKey: stableMediaCacheKey(media.thumbUrl),
+            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             fit: BoxFit.contain,
           );
   }

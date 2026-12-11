@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 
 /// Shows [builder] in a modal side sheet at the end edge of the window
-/// (tablet plan section 4.2, code SS: the chat info sheet at 600-1199dp).
+/// (the chat info sheet at 600-1199dp).
 ///
 /// - [width] wide ([AppSize.sideSheet], 360), at most the window, the full
 ///   window height; on the root navigator, so it sits over the rail and any

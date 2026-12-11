@@ -158,6 +158,7 @@ class _Thumb extends StatelessWidget {
                       : CachedNetworkImage(
                           imageUrl: url,
                           cacheKey: stableMediaCacheKey(url),
+                          imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                           fit: BoxFit.cover,
                           placeholder: (_, _) => square,
                           errorWidget: (_, _, _) => square,

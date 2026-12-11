@@ -324,6 +324,7 @@ class _ExploreFeedTileState extends State<ExploreFeedTile>
                 builder: (url, renew) => CachedNetworkImage(
                   imageUrl: url,
                   cacheKey: stableMediaCacheKey(url),
+                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                   fit: BoxFit.cover,
                   width: double.infinity,
                   height: double.infinity,

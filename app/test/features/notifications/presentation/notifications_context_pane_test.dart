@@ -477,7 +477,7 @@ void main() {
     expect(tester.getSize(inSide(card)).height, closeTo(loading, 1));
   });
 
-  // The tablet matrix (plan section 5.5): 5 widths x 2 scales x 2 themes,
+  // The tablet matrix: 5 widths x 2 scales x 2 themes,
   // and 840.
   forEachThemeAndWidth(
     'tablet matrix: the list fills the content with the inline row, no pane',

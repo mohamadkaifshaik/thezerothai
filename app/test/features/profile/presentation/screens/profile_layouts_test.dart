@@ -37,11 +37,13 @@ import '../../../../support/rigs/profile_tablet_rig.dart';
 /// modes and the pane rows live in `profile_tablet_test.dart`.
 
 const _phone = 390.0;
+const _bandA = 744.0;
 const _tablet = 1024.0;
 const _desktop = 1440.0;
 
 const _looks = <String, double>{
   'phone': _phone,
+  'tablet band A': _bandA,
   'tablet': _tablet,
   'desktop': _desktop,
 };

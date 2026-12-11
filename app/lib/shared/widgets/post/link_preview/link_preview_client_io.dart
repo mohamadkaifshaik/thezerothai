@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
-http.Client linkPreviewClient() {
+http.Client? linkPreviewClient() {
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 4)
     ..findProxy = ((_) => 'DIRECT')

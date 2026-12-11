@@ -457,7 +457,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ? null
       : RankingsCubit(repository: widget.rankingsRepository!);
   // The `/plans` list and its "Your plans" section, shared by the band A
-  // list and the band B list pane (tablet plan section 5.2). Its cubits are
+  // list and the band B list pane. Its cubits are
   // created on first read only (never at app start, never with `beacons`
   // off); the account reset and the flag changes below drop or rebuild
   // them. Null without a beacons repository (tests).
@@ -477,9 +477,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           location: widget.locationRepository!,
         );
   // The inbox and the Requests folder, shared by the `/messages` route, the
-  // band B list pane and the Messages split page (tablet plan sections 5.2
-  // and 5.3). Created on first read only, while Messages is available; the
-  // account reset and access turning `hidden` drop them.
+  // band B list pane and the Messages split page. Created on first read only,
+  // while Messages is available; the account reset and access turning `hidden`
+  // drop them.
   final HomeRetapSignal _homeRetap = HomeRetapSignal();
   final ExploreRetapSignal _exploreRetap = ExploreRetapSignal();
 

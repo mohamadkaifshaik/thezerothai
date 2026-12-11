@@ -179,7 +179,7 @@ void main() {
     expect(find.text('Cancel plan'), findsNothing);
   });
 
-  testWidgets('a failed load shows the Plans copy and Try again reloads', (
+  testWidgets('a failed load shows the Plans copy and Retry reloads', (
     tester,
   ) async {
     server.public.add(beaconView(startAt: start, canManage: true));
@@ -188,7 +188,7 @@ void main() {
 
     expect(find.text("Plans aren't available yet."), findsOneWidget);
     expect(find.byKey(const ValueKey('plan-title')), findsNothing);
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(

@@ -9,12 +9,17 @@ import '../../../gen/dzeroth/communities/v1/communities.pb.dart'
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as lists_pb;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
+import '../../../shared/media/media_link_expiry.dart';
 import '../../communities/domain/communities_feature_flag.dart';
 import '../../lists/domain/lists_feature_flag.dart';
 import '../../posts/domain/posts_feature_flag.dart';
 import '../domain/feed_key.dart';
 import '../domain/profile_tabs_feature_flag.dart';
 import 'timeline_store.dart';
+
+/// How many of a feed's newest saved posts are checked for expired media
+/// links before a refresh (about two screens).
+const kExpiredLinkWindow = 20;
 
 /// Talks to `TimelineService` and keeps feeds in drift (project rule: the client
 /// is the cheapest cache).
@@ -214,7 +219,13 @@ class TimelineRepository {
   Future<TimelineSnapshot> _refresh(FeedKey feed, int session) async {
     final state = await _store.read(feed);
     if (state.sinceToken.isEmpty) return _coldOpen(feed, session);
-    // A List saved empty has nothing a marker could protect, and its members
+
+    // A since-refresh never re-sends saved rows, and their signed media links
+    // last 30 minutes. When the rows on screen hold an expired link, rebuild
+    // the feed from a fresh first page; the old rows stay up if that fails.
+    if (_topLinksExpired(state)) {
+      return _coldOpen(feed, session, replace: true);
+    }    // A List saved empty has nothing a marker could protect, and its members
     // may have changed before the app learned of it (a marker saved while it
     // was empty would hide a new member's older posts for good).
     if (feed.listId != null && state.entries.isEmpty) {
@@ -241,6 +252,13 @@ class TimelineRepository {
     );
     return _store.read(feed);
   }
+
+  /// Whether one of the first [kExpiredLinkWindow] saved posts carries a
+  /// signed media link that has run out (photos, avatars, article covers).
+  static bool _topLinksExpired(TimelineSnapshot snapshot) => snapshot.entries
+      .where((e) => !e.isGap)
+      .take(kExpiredLinkWindow)
+      .any((e) => hasExpiredMediaLink(e.postView!));
 
   /// Infinite scroll: the page below the oldest cached item. No call when
   /// there is nothing older.

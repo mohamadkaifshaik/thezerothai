@@ -996,6 +996,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
           : CachedNetworkImage(
               imageUrl: item.thumbUrl,
               cacheKey: stableMediaCacheKey(item.thumbUrl),
+              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
               fit: BoxFit.contain,
             );
     }
@@ -1012,6 +1013,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         : CachedNetworkImage(
             imageUrl: url,
             cacheKey: stableMediaCacheKey(url),
+            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             fit: BoxFit.contain,
             placeholder: (_, _) =>
                 const Center(child: CircularProgressIndicator()),
@@ -1107,12 +1109,11 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         ),
       );
     }
-    // The tablet layout (both flags, 600-1199dp; tablet plan section 4.1,
-    // PostPhoto row) decides on the window width: the details pane from
-    // 840dp (band B), `min(380, 0.4 * W)` wide; below it (band A) "Show
-    // post" opens the details in a side sheet. Elsewhere today's rule: the
-    // pane from 1000dp of the viewer's width, 380 wide, and "View post"
-    // pushes the post (phones, desktop: ruling R-1).
+    // The tablet layout (both flags, 600-1199dp) decides on the window width:
+    // the details pane from 840dp (band B), `min(380, 0.4 * W)` wide; below it
+    // (band A) "Show post" opens the details in a side sheet. Elsewhere today's
+    // rule: the pane from 1000dp of the viewer's width, 380 wide, and "View
+    // post" pushes the post (phones, desktop: ruling R-1).
     final tablet = tabletLayoutAt(context);
     final window = MediaQuery.sizeOf(context).width;
     final engagement = isFeatureEnabled(context, kFeatureEngagement);

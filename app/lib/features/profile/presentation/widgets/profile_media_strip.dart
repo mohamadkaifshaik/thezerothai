@@ -64,11 +64,9 @@ List<ProfileMediaTile> profileMediaTiles(
   return tiles;
 }
 
-/// Band B's media strip on a profile (tablet plan section 4.1, Profile: "P:
-/// profile | Media strip + You might like"): the profile's latest images
-/// from its own Media tab feed, under a "Media" heading, with "See all" to
-/// open that tab. Built over the page's Media feed ([state]), so it sends no
-/// call of its own.
+/// Band B's media strip on a profile: the profile's latest images from its own
+/// Media tab feed, under a "Media" heading, with "See all" to open that tab.
+/// Built over the page's Media feed ([state]), so it sends no call of its own.
 ///
 /// Draws nothing when there is nothing to show: no images, a failed or
 /// refused feed, a protected or unavailable author. While the first page
@@ -257,6 +255,7 @@ class ProfileMediaThumb extends StatelessWidget {
               return CachedNetworkImage(
                 imageUrl: media.thumbUrl,
                 cacheKey: stableMediaCacheKey(media.thumbUrl),
+                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,

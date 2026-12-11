@@ -10,7 +10,7 @@ import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../core/widgets/layout/tablet_modal.dart';
 
 /// How a composer route (`/compose`, `/compose/reply/:id`) draws its editor
-/// now (tablet plan section 4.1, Composer and ReplyComposer rows; 5.4).
+/// now.
 enum ComposerPresentation {
   /// The editor fills the window: phones, a cold start (a deep link) on the
   /// tablet and desktop layouts, and desktop `/compose` with nothing below.
@@ -171,11 +171,10 @@ class _ComposerPageRoute<T> extends PageRoute<T>
 /// tablet dialog or (the reply only) in today's dialog, per
 /// [composerPresentationFor].
 ///
-/// It owns one `GlobalKey` and puts it on the [editor] in every branch
-/// (tablet plan section 5.2, "Composer and reply editors"), so a resize or a
-/// rotation across 600 or 1200 dp re-parents the editor: its cubits, its text field and what was typed
-/// survive. [pageKey] is the route's page key (`GoRouterState.pageKey`),
-/// used to find the page under it.
+/// It owns one `GlobalKey` and puts it on the [editor] in every branch, so a
+/// resize or a rotation across 600 or 1200 dp re-parents the editor: its
+/// cubits, its text field and what was typed survive. [pageKey] is the route's
+/// page key (`GoRouterState.pageKey`), used to find the page under it.
 class ComposerRouteFrame extends StatefulWidget {
   const ComposerRouteFrame({
     super.key,
@@ -301,8 +300,8 @@ bool composerOverRail(BuildContext context, LocalKey pageKey) =>
 ///
 /// It sits in a transparent full-window `Scaffold`, so the editor's own
 /// `Scaffold` is nested: a snack bar shown while it is open floats over the
-/// scrim at the bottom of the same content area as the shell's (tablet plan
-/// section 4.2), not inside the dialog.
+/// scrim at the bottom of the same content area as the shell's, not inside the
+/// dialog.
 class _TabletComposerDialog extends StatelessWidget {
   const _TabletComposerDialog({
     required this.host,

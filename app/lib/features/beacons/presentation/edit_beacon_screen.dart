@@ -31,6 +31,7 @@ import 'widgets/form/discard_plan_dialog.dart';
 import 'widgets/form/plan_form_fields.dart';
 import 'widgets/detail/plan_preview.dart';
 import 'widgets/detail/plan_tips.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 
 /// Why the form is not offered (a deep link by someone who is not the
 /// organiser, or to a plan that can no longer change); null when it is.
@@ -503,9 +504,10 @@ class _EditBeaconScreenState extends State<EditBeaconScreen> {
                               child: AppEmptyView(
                                 icon: Icons.error_outline,
                                 title: beaconsErrorMessage(state.error!),
-                                action: TextButton(
+                                action: AppPillButton(
+                                  label: 'Retry',
+                                  compact: true,
                                   onPressed: _cubit.load,
-                                  child: const Text('Try again'),
                                 ),
                               ),
                             )

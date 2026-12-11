@@ -180,16 +180,96 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - [x] W7: the Messages empty state's New message button and note follow the view's alignment (start on wide,
     centred on phones). Explore's empty states were already start-aligned. Also fixed: with groups but no
     one-to-one chats, the inbox says "No direct messages yet" instead of "Welcome to your inbox".
-  - [ ] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
+  - [x] D3 moves to P2-7: 64 comments in 43 files, comment-only. A scripted rewrite left broken sentences, so it
     needs a careful pass of its own.
-- [ ] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
-- [ ] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
-- [ ] **P2-4** Check the web reload sign-in on dev (B5).
-- [ ] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
+- [x] **P2-2** Keyboard shortcuts and a help overlay (`?`), hover states on cards and rows, focus rings (W8).
+  - [x] Shell keys (`ShellShortcuts` in `core/widgets/shell/shell_shortcuts.dart`): `n` a new post (only where the
+    New post button shows), `/` focuses the search field on screen (`ShellSearchTarget`: the side column, Explore,
+    the Messages inbox) or else opens Explore, `?` lists the keys, `g` then a letter opens a rail page (`g h` Home,
+    `g m` Messages, `g s` Saved and so on). Keys are ignored while a text field has the focus, with Ctrl, Cmd or
+    Alt held, and under a dialog or another page.
+  - [x] Feeds: `j` and `k` select the next and previous post of the feed on screen (gaps skipped), scroll it near
+    the top and draw a focus ring; Enter opens it (`KeyboardFeedRow` in `timeline/.../keyboard_feed_rows.dart`).
+  - [x] Hover: feed rows, inbox rows and rail items already show the theme's hover through their `InkWell`s; no
+    custom hover added.
+- [x] **P2-3** Bundle Roboto or remove the fallback fetch (B6).
+  - [x] Roboto Regular (Apache 2.0, from the Flutter SDK's material fonts) is bundled as the `Roboto` family. The web
+    engine fetches Roboto from `fonts.gstatic.com` at every start unless the font manifest names that family; with
+    it bundled the start makes no font request to Google (checked in the browser's network log). Cost: 171 KB
+    (91 KB gzipped) on every platform. App text still uses Inter, and the first screen renders pixel-identical.
+  - Still from `fonts.gstatic.com`, on demand only: the Noto fonts the engine loads for glyphs no bundled font has
+    (emoji, CJK and other scripts). Self-hosting them (`fontFallbackBaseUrl`) means hosting the whole Noto set; not
+    done. The privacy policy's gstatic wording stays accurate, and the CSP keeps `fonts.gstatic.com`.
+- [x] **P2-4** Check the web reload sign-in on dev (B5).
+  - [x] Cause of the emulator sign-out found: on web, Firebase checks a saved sign-in while it starts, before
+    `useAuthEmulator` runs, so the check went to the real Identity Toolkit with the emulator's fake key (400) and
+    the session was cleared. FlutterFire then dropped the emulator switch without an error, so the "refuse
+    production" guard in `auth_emulator.dart` was bypassed. Emulator web builds now forget the saved sign-in before
+    Firebase starts (`app/emulator_session*.dart`), except on FlutterFire's own debug `localhost` reload path. Dev
+    builds use no emulator, so the start-up check goes to the real project as it should.
+  - [x] Owner check: sign in on dzeroth-dev.web.app, reload, still signed in (KK, 2026-12-11).
+- [x] **P2-5** Phase 5 audit of optimistic follows and replies, loading, empty and error states per screen, and form
   validation.
-- [ ] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
+  - [x] Audited in the browser (no data, then API unreachable) and in code; notes in
+    `docs/audits/states-and-forms-audit-2026-12-10.md`. Every top screen has a loading, empty and error state, every
+    form checks its fields before sending, and follows, likes and replies are optimistic with rollback. No code change
+    needed. Two polish notes (Plans said "Try again" where other screens say "Retry"; Messages showed the network
+    error in both the Groups strip and the chat list) are fixed in P3-1.
+- [x] **P2-6** Phase 6: security pass on the client (storage, logs), web bundle size report, a responsive golden or
   screenshot test per breakpoint for the top 10 screens, and the flaky counter test (B7).
-- [ ] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+  - [x] B7: the hot-counter tests wrote their markers on the wall clock, so a run that crossed a 5-minute
+    `ViewWindow` boundary wrote two markers ("counter markers = 2"). Reproduced by moving the clock one window
+    mid-test. The like/repost/share and poll tests now pin the posts repo clock (`SetClockForTest`) and roll up from
+    that instant; 3 runs in the emulator pass.
+  - [x] Client security pass and web bundle size report: `docs/audits/web-client-hardening-2026-12-10.md`. Storage,
+    logs and crash reports already met the bar. Hosting now also sends `Strict-Transport-Security` and a
+    `Permissions-Policy` that turns off unused browser features. First load is about 7.2 MB gzipped (`main.dart.js`
+    3.3 MB, CanvasKit 2.1 MB, fonts 1.3 MB); deferred loading is the main follow-up.
+  - [x] Breakpoint tests: the layout suites of the top 10 screens (Home, Explore, Plans, Notifications, Messages,
+    post thread, Profile, Saved, Communities, Settings) now run at every band: phone 390, tablet band A 744, band B
+    1024 and desktop 1440. Settings already ran at 700, 1024 and 1440. Each suite has an opt-in screenshot group per
+    breakpoint and theme (for example `--dart-define=FEED_SCREENSHOTS=true`), and Home gained an always-on "renders
+    without an overflow" check per band. Pixel goldens stay opt-in (`RUN_GOLDENS=1`), because the baselines
+    differ between Linux CI and Windows.
+- [x] **P2-7** Reword the "tablet plan section N" comments (D3): drop the citation, keep what each comment says.
+  - [x] About 125 citations in 85 files (lib and tests), including "plan section N" and test group names. Where a
+    citation carried content (for example "limit 2", or the Settings "up" rule) the content stays and only the
+    section number goes. Paragraphs are rewrapped only where a line changed; no code changed.
+
+### P3: follow-ups (KK, 2026-12-11)
+
+- [x] **P3-1** Plans error views use the same "Retry" pill as other screens; Messages hides the Groups strip's
+  network error while the chat list already shows it.
+- [x] **P3-2** Photos, profile pictures and article images don't load on the dev web app (videos do).
+  - Cause: media is served through signed links that expire after 30 minutes. On web, `cached_network_image`
+  used its `HtmlImage` path, which never evicts a failed load, and the cache key ignores the signature. So once
+  one expired link failed (`ExpiredToken`, 400), that photo stayed broken for the session even after a fresh
+  link arrived. Saved feed rows made it likely: a since-refresh never re-sends old rows, so their links expire.
+  Android evicts failed loads and keeps a disk cache, which is why it looked fine there. Videos are fetched fresh.
+  - Fix: every media image uses the `HttpGet` path on web (`kMediaRenderMethodForWeb`), which evicts a failed
+  load; a saved feed whose top 20 rows hold expired links reloads from the server (`hasExpiredMediaLink`).
+  - Also: link previews no longer fetch other sites from the browser (the CSP and CORS always block it).
+- [x] **P3-3** Deferred loading to shrink the first web load (about 7.2 MB gzipped).
+  - [x] Fonts: the web engine downloads every face in the font manifest before the first frame. Inter Italic,
+    Plus Jakarta Sans Italic and the photo editor's Courier Prime and Abril Fatface (about 650 KB gzipped) are now
+    plain assets loaded right after the first frame (`core/theme/deferred_fonts.dart`); exports wait for them.
+  - Code: a source-map breakdown of `main.dart.js` shows the app's own largest feature (Messages, with encryption)
+    at about 480 KB of 12.4 MB unminified; the rest is the Flutter framework and engine. Deferred Dart imports
+    per route would save little for the risk, so they are not done.
+- [x] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
+  - 23 routes at 390, 744, 1024 and 1440 px: no layout bugs found beyond P3-2.
+- [ ] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
+  longer reads them.
+  - The app has never shipped a store update (still `1.0.0+1`) and prod's default for both flags is `off`, so no
+  installed app depends on them; an old build without them just shows the old shell.
+  - [x] Step 1: Terraform (dev and prod) no longer sets `FEATURE_UI_SHELL*` or `FEATURE_UI_TABLET*`. The server
+    still accepts them, so deploys keep passing `validate-revision.sh` until the next apply.
+  - [ ] Owner: apply dev and prod Terraform (and delete any `feature_ui_shell*` / `feature_ui_tablet*` lines from
+    the private `terraform.tfvars`; Terraform only warns about them).
+  - [ ] Step 2, after that apply: remove the two `LoadSpec` calls, their ceiling entries and tests. Doing this
+    first would fail every deploy, because the serving revision still carries the env vars.
+- [x] **P3-6** Landing page images as WebP with a JPEG fallback: 1.4 MB down to about 100 KB WebP (JPEG
+  fallback recompressed to about 100 KB each); the unused `screen-chat.jpg` is gone.
 
 ## 7. Decisions needed from the owner
 
@@ -214,5 +294,17 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P1-5 (part): Drafts, Scheduled and articles keep the rail on wide screens | #1226 |
 | 2026-12-10 | P1-5: a `/compose` link opens the composer as a dialog over Home on wide screens | #1227 |
 | 2026-12-10 | P1-6: one inbox control set at every width (filters cover groups), Plans audience chips on wide, phone-only area stub removed | #1228 |
-| 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | this PR |
-| 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | this PR |
+| 2026-12-10 | P1-8: no account card in the side column; group chats lend a members box | #1229 |
+| 2026-12-10 | P2-1: "Saved" everywhere, no wide Home bell, Messages empty state aligned and aware of groups | #1230 |
+| 2026-12-10 | P2-2: keyboard shortcuts (`n`, `/`, `?`, `g` + letter, `j`/`k` with focus rings, Enter opens) | #1231 |
+| 2026-12-10 | P2-3: Roboto bundled, so the web app no longer fetches it from Google at start | #1232 |
+| 2026-12-10 | P2-4 (part): emulator web builds forget a saved sign-in before Firebase starts, so start-up never reaches the real Identity Toolkit | #1234 |
+| 2026-12-10 | P2-7: "tablet plan section N" citations removed from comments and test names | #1235 |
+| 2026-12-10 | P2-6 (part): B7 hot-counter tests pin their clock, so they no longer fail across a 5-minute window | #1236 |
+| 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | #1237 |
+| 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | #1238 |
+| 2026-12-10 | P2-5: states and forms audit, no gaps found | #1239 |
+| 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | #1240 |
+| 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | #1242 |
+| 2026-12-11 | P3-2: web photos load again after a link expires; P3-4: screen size bug sweep | #1243 |
+| 2026-12-11 | P3-5 (part): Terraform stops setting the retired UI flags; P3-6: landing images as WebP | this PR |

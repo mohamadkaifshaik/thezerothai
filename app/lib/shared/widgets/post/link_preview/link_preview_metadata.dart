@@ -29,6 +29,7 @@ Future<LinkPreviewMetadata?> fetchLinkPreview(Uri uri) {
 Future<LinkPreviewMetadata?> _fetch(Uri uri) async {
   if (!_isPublicWebUrl(uri)) return null;
   final client = linkPreviewClient();
+  if (client == null) return null;
   try {
     return await _readPreview(client, uri).timeout(_requestTimeout);
   } on Exception {

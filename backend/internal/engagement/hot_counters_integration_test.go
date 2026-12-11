@@ -32,6 +32,14 @@ func (e *repoEnv) shardSum(t *testing.T, postID, field string) int64 {
 	return total
 }
 
+// freezeClock pins the posts repo's hot-path clock to now, so every marker of the test lands in one window even when
+// the test runs across a ViewWindow boundary, and returns that instant for the rollup's clock.
+func (e *repoEnv) freezeClock() time.Time {
+	at := time.Now()
+	e.posts.SetClockForTest(func() time.Time { return at })
+	return at
+}
+
 // counterMarkers counts the viewDirty counter markers of postID (posts' rollup markers carry postId).
 func (e *repoEnv) counterMarkers(t *testing.T, postID string) int {
 	t.Helper()
@@ -55,6 +63,7 @@ func (e *repoEnv) counterMarkers(t *testing.T, postID string) int {
 func TestHotCounters_LikeRepostShareThenRollup(t *testing.T) {
 	e := newRepoEnv(t)
 	e.posts.SetHotCounterThreshold(hotThreshold)
+	at := e.freezeClock()
 	ctx := context.Background()
 	const pid = "0000000000000000031"
 	e.seedPost(t, pid, "author", hotThreshold, hotThreshold)
@@ -105,7 +114,7 @@ func TestHotCounters_LikeRepostShareThenRollup(t *testing.T) {
 	}
 
 	// The rollup, on a tick whose window is past the writes' (post_views off: the counter half still runs).
-	roll := &posts.ViewRollup{Repo: e.posts, Off: func() bool { return true }, Now: func() time.Time { return time.Now().Add(2 * posts.ViewWindow) }}
+	roll := &posts.ViewRollup{Repo: e.posts, Off: func() bool { return true }, Now: func() time.Time { return at.Add(2 * posts.ViewWindow) }}
 	rr, err := roll.Run(ctx)
 	if err != nil || rr.CountersFolded != 1 {
 		t.Fatalf("rollup = %+v, %v; want 1 post folded", rr, err)

@@ -223,7 +223,7 @@ void main() {
     }
 
     // Settings is list-detail in band B: its list pane (not a context pane)
-    // sits before the detail (plan section 3, code LD).
+    // sits before the detail.
     testWidgets('/settings: no context pane; the Settings list pane instead', (
       tester,
     ) async {

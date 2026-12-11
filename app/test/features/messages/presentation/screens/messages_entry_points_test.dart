@@ -37,7 +37,7 @@ import '../../../../support/fixtures/thread_test_support.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
 
-/// Every way into a conversation (tablet plan section 5.3, step 5), on the
+/// Every way into a conversation, on the
 /// real router, at 1024 (band B: the split page) and at a full-screen width
 /// (600 or 700: band A; 390: a phone). Each checks the page that opens, the
 /// list beside it in band B, the back target, and that only one

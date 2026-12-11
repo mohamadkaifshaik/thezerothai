@@ -41,6 +41,7 @@ func (e *repoEnv) pollShardSum(t *testing.T, postID string, path ...string) int6
 func TestHotCounters_PollVotesChangesThenRollup(t *testing.T) {
 	e := newRepoEnv(t)
 	e.posts.SetHotCounterThreshold(hotThreshold)
+	at := e.freezeClock()
 	ctx := context.Background()
 	const pid = "0000000000000000041"
 	e.seedPoll(t, pid, map[string]int64{"0": hotThreshold, "1": 0, "2": 0}, hotThreshold)
@@ -84,7 +85,7 @@ func TestHotCounters_PollVotesChangesThenRollup(t *testing.T) {
 		t.Fatalf("counter markers = %d, want 1", n)
 	}
 
-	roll := &posts.ViewRollup{Repo: e.posts, Off: func() bool { return true }, Now: func() time.Time { return time.Now().Add(2 * posts.ViewWindow) }}
+	roll := &posts.ViewRollup{Repo: e.posts, Off: func() bool { return true }, Now: func() time.Time { return at.Add(2 * posts.ViewWindow) }}
 	rr, err := roll.Run(ctx)
 	if err != nil || rr.CountersFolded != 1 {
 		t.Fatalf("rollup = %+v, %v; want 1 post folded", rr, err)

@@ -33,6 +33,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                   child: CachedNetworkImage(
                     imageUrl: record.coverUrl,
                     cacheKey: stableMediaCacheKey(record.coverUrl),
+                    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                     fit: BoxFit.cover,
                   ),
                 ),

@@ -272,7 +272,7 @@ class ContextPaneRig {
   }
 }
 
-/// Plan section 3's geometry for the page [primary] in a [width] dp window
+/// The tablet layout's geometry for the page [primary] in a [width] dp window
 /// with no side insets, on the tablet layout: the page starts after the
 /// 80 dp rail and takes the whole content (no side column, no context pane).
 void expectTabletPanes(WidgetTester tester, Finder primary, double width) {

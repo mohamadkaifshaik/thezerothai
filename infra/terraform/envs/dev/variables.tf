@@ -676,62 +676,6 @@ variable "media_orphan_sweep" {
   }
 }
 
-variable "feature_ui_shell" {
-  description = "FEATURE_UI_SHELL rollout mode for the new app shell (client-only; bottom bar + avatar drawer, account chip, rail): off | allowlist | percent | on. Default off; ramp deliberately."
-  type        = string
-  default     = "off"
-
-  validation {
-    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_ui_shell)
-    error_message = "feature_ui_shell must be one of: off, allowlist, percent, on."
-  }
-}
-
-variable "feature_ui_shell_allowlist" {
-  description = "FEATURE_UI_SHELL_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
-  type        = string
-  default     = ""
-}
-
-variable "feature_ui_shell_percent" {
-  description = "FEATURE_UI_SHELL_PERCENT: 0-100, only meaningful when feature_ui_shell = percent."
-  type        = number
-  default     = 0
-
-  validation {
-    condition     = var.feature_ui_shell_percent >= 0 && var.feature_ui_shell_percent <= 100 && floor(var.feature_ui_shell_percent) == var.feature_ui_shell_percent
-    error_message = "feature_ui_shell_percent must be an integer 0-100."
-  }
-}
-
-variable "feature_ui_tablet" {
-  description = "FEATURE_UI_TABLET rollout mode for the tablet shell at 600-1199 dp (client-only; needs ui_shell on to have any effect): off | allowlist | percent | on. Default off; ramp deliberately."
-  type        = string
-  default     = "off"
-
-  validation {
-    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_ui_tablet)
-    error_message = "feature_ui_tablet must be one of: off, allowlist, percent, on."
-  }
-}
-
-variable "feature_ui_tablet_allowlist" {
-  description = "FEATURE_UI_TABLET_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
-  type        = string
-  default     = ""
-}
-
-variable "feature_ui_tablet_percent" {
-  description = "FEATURE_UI_TABLET_PERCENT: 0-100, only meaningful when feature_ui_tablet = percent."
-  type        = number
-  default     = 0
-
-  validation {
-    condition     = var.feature_ui_tablet_percent >= 0 && var.feature_ui_tablet_percent <= 100 && floor(var.feature_ui_tablet_percent) == var.feature_ui_tablet_percent
-    error_message = "feature_ui_tablet_percent must be an integer 0-100."
-  }
-}
-
 variable "feature_shells" {
   description = "FEATURE_SHELLS rollout mode for the W8 coming-soon pages (client-only; Creator tools, Premium, Advertise, Calls and their entries): off | allowlist | percent | on. Default off; ramp deliberately."
   type        = string

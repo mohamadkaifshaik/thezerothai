@@ -14,10 +14,9 @@ import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
-/// The composer and the reply composer on the tablet layout (tablet plan
-/// sections 4.1 Composer / ReplyComposer, 5.2 "Composer and reply editors",
-/// 5.4 and 5.6 T7): a content-area dialog at 600-1199 dp with both flags,
-/// today's pages everywhere else, and one editor across every switch.
+/// The composer and the reply composer on the tablet layout: a content-area
+/// dialog at 600-1199 dp with both flags, today's pages everywhere else, and
+/// one editor across every switch.
 void main() {
   /// The content area's width on the tablet layout (no insets).
   double contentWidth(double w) => w - AppSize.railCompact;
@@ -208,7 +207,7 @@ void main() {
     }
   });
 
-  group('geometry (tablet plan section 5.4)', () {
+  group('geometry', () {
     for (final width in kTabletMatrixWidths) {
       final height = kTabletHeights[width]!;
       testWidgets('${width.toInt()} x ${height.toInt()}: '
@@ -394,7 +393,7 @@ void main() {
     });
   });
 
-  group('the draft survives every switch (tablet plan section 5.2)', () {
+  group('the draft survives every switch', () {
     testWidgets('/compose: 1024 -> 1200 -> 1199 -> 599 -> 600 -> 839 -> 840', (
       tester,
     ) async {
@@ -502,7 +501,7 @@ void main() {
     });
   });
 
-  group('keys (tablet plan sections 2.1, 4.2, 5.5)', () {
+  group('keys', () {
     Future<void> focusCompose(WidgetTester tester) async {
       final button = find.byTooltip('New post');
       Focus.of(
@@ -882,7 +881,7 @@ void main() {
     });
   });
 
-  group('matrix (tablet plan section 5.5)', () {
+  group('matrix', () {
     for (final width in kTabletMatrixWidths) {
       for (final scale in kTabletTextScales) {
         for (final brightness in Brightness.values) {

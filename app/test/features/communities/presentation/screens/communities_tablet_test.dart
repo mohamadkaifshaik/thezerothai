@@ -716,7 +716,7 @@ void main() {
     });
   });
 
-  group('tablet matrix (plan section 5.5)', () {
+  group('tablet matrix', () {
     final screens = <String, String>{
       'Communities': AppRouter.communitiesPath,
       'Community': _communityPath,
