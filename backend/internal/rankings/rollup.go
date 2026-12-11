@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"sort"
 	"time"
 )
@@ -77,10 +78,21 @@ func rankCandidates(cands []rollupCandidate) []int32 {
 		if i > 0 && cands[i].score == cands[i-1].score {
 			ranks[i] = ranks[i-1]
 		} else {
-			ranks[i] = int32(i + 1)
+			ranks[i] = clampInt32(i + 1)
 		}
 	}
 	return ranks
+}
+
+// clampInt32 converts a count to int32, saturating (a board never holds anywhere near 2^31 creators).
+func clampInt32(n int) int32 {
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if n < 0 {
+		return 0
+	}
+	return int32(n)
 }
 
 // snapshotHash covers a board's content (not UpdatedAt or the hash itself).
@@ -256,7 +268,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 
 					snap := BoardSnapshot{
 						BoardKey: boardKey, Scope: scope, GeoCode: geoCode, RegionLabel: geoLabels[geoCode],
-						Window: win, Category: cat, ScoredCreators: int32(len(cands)), UpdatedAt: now,
+						Window: win, Category: cat, ScoredCreators: clampInt32(len(cands)), UpdatedAt: now,
 					}
 					publish := len(cands) >= s.minCreators
 					if publish {
