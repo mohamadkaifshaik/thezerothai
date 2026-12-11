@@ -6,7 +6,7 @@ void main() {
   testWidgets('refreshes on resume only once the list is stale (P2-1)', (
     tester,
   ) async {
-    var now = DateTime(2026, 12, 11, 20);
+    var now = DateTime.now();
     var refreshes = 0;
     await tester.pumpWidget(
       RefreshOnResume(
