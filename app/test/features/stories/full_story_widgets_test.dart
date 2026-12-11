@@ -208,6 +208,35 @@ void main() {
     expect(find.bySemanticsLabel('Rate Helpful, 0 votes'), findsOneWidget);
   });
 
+  testWidgets('a pending note\'s source asks first: nobody reviewed it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('story-source-n1')));
+    await tester.pumpAndSettle();
+    expect(find.text('This source has not been reviewed yet'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unreviewed-source-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('This source has not been reviewed yet'), findsNothing);
+  });
+
   testWidgets('claim stories use the claim labels', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;

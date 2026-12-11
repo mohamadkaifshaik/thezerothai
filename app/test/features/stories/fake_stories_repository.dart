@@ -43,7 +43,7 @@ class FakeStoriesRepository implements StoriesRepository {
   FakeStoriesRepository({required this.detail});
 
   StoryDetail detail;
-  AppException? voteError;
+  Object? voteError;
   AppException? reportError;
   AppException? addError;
   Completer<void>? voteGate;

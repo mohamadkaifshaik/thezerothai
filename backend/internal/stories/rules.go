@@ -178,11 +178,13 @@ const (
 	transitionFlagged   transition = "flagged"
 )
 
-// dismissable is the dismissal rule: at least DismissMinNoContext NO_CONTEXT_NEEDED votes, and no-context votes at least
-// DismissRatioNum/DismissRatioDen of the helpful and no-context votes together (in integers), so a few accounts cannot
-// dismiss context the community rates helpful.
+// dismissable is the dismissal rule: at least DismissMinNoContext votes against the note (NO_CONTEXT_NEEDED or
+// UNHELPFUL), and those votes at least DismissRatioNum/DismissRatioDen of all its votes (in integers), so a few accounts
+// cannot dismiss context the community rates helpful, and a note almost everyone rates unhelpful does not wait in
+// Pending Review forever.
 func dismissable(n *nodeDoc) bool {
-	return n.NoContext >= DismissMinNoContext && n.NoContext*DismissRatioDen >= (n.NoContext+n.Helpful)*DismissRatioNum
+	against := n.NoContext + n.Unhelpful
+	return against >= DismissMinNoContext && against*DismissRatioDen >= (against+n.Helpful)*DismissRatioNum
 }
 
 // unfreeze settles a frozen node (an operator decided, or votes dismissed it): it leaves the story's frozen count, and

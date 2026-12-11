@@ -69,6 +69,18 @@ void main() {
     expect(cubit.state.message, isNull);
   });
 
+  test('any failure rolls the vote back and reloads from the server', () async {
+    repo.voteError = StateError('socket closed'); // not an AppException
+    final loadsBefore = repo.gets;
+    await cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    await Future<void>.delayed(Duration.zero);
+    final n = cubit.state.pending.single;
+    expect(n.viewerVote, StoryVote.STORY_VOTE_UNSPECIFIED);
+    expect(n.helpfulCount, 2);
+    expect(cubit.state.message, isNotNull);
+    expect(repo.gets, loadsBefore + 1, reason: 'reloaded');
+  });
+
   test('changing a vote moves one count to the other', () {
     final n = storyNode('x', helpful: 4)
       ..viewerVote = StoryVote.STORY_VOTE_HELPFUL;

@@ -291,7 +291,7 @@ func TestVelocityBreakerHoldsNode(t *testing.T) {
 // The breaker also trips on VelocityMaxHelpful counted votes on a node the ratio holds back from promotion.
 func TestVelocityBreakerWithoutPromotion(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
-	n.Unhelpful = 100 // the ratio keeps it from promoting
+	n.Helpful, n.Unhelpful = 30, 40 // the ratio keeps it from promoting, and it is not dismissable either
 	at := t0
 	var last transition
 	for range VelocityMaxHelpful {
@@ -372,5 +372,18 @@ func TestNodeMovedOnlyWhenCounted(t *testing.T) {
 	res, _, _ = decideVote(in, st)
 	if !nodeMoved(n, res.Node) {
 		t.Fatal("a counted vote did not move the node")
+	}
+}
+
+// Unhelpful votes count toward dismissal: a note almost everyone rates unhelpful does not wait forever.
+func TestUnhelpfulVotesDismiss(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	if got := vote(n, s, voteUnhelpful, 3); got != transitionDismissed || n.Status != nodeRejected {
+		t.Fatalf("3 unhelpful, 0 helpful: %q %q", got, n.Status)
+	}
+	m, s2 := pendingNode(phaseBefore), newStory()
+	vote(m, s2, voteHelpful, 4)
+	if got := vote(m, s2, voteUnhelpful, 3); got == transitionDismissed {
+		t.Fatal("3 unhelpful against 4 helpful dismissed the note")
 	}
 }

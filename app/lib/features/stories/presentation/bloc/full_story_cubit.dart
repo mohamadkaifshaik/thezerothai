@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -103,10 +105,13 @@ class FullStoryCubit extends Cubit<FullStoryState> {
       if (!isClosed) {
         emit(state.copyWith(status: FullStoryStatus.failed, featureOff: true));
       }
-    } on AppException catch (e) {
+    } catch (e) {
       if (!isClosed) {
         emit(
-          state.copyWith(status: FullStoryStatus.failed, message: e.message),
+          state.copyWith(
+            status: FullStoryStatus.failed,
+            message: _failureMessage(e),
+          ),
         );
       }
     }
@@ -134,10 +139,14 @@ class FullStoryCubit extends Cubit<FullStoryState> {
           r.node.status != old.status) {
         await load();
       }
-    } on AppException catch (e) {
+    } catch (e) {
+      // Any failure (not only a mapped AppException): drop the guess, say
+      // so, then reload, because [old] may be stale if a load landed while
+      // the vote was in flight.
       if (isClosed) return;
       _replace(old);
-      emit(state.copyWith(message: e.message));
+      emit(state.copyWith(message: _failureMessage(e)));
+      unawaited(load());
     } finally {
       _inFlight.remove(nodeId);
     }
@@ -152,12 +161,16 @@ class FullStoryCubit extends Cubit<FullStoryState> {
       if (!isClosed) {
         emit(state.copyWith(message: "Thanks. We'll take a look."));
       }
-    } on AppException catch (e) {
+    } catch (e) {
       if (isClosed) return;
       _replace(old);
-      emit(state.copyWith(message: e.message));
+      emit(state.copyWith(message: _failureMessage(e)));
+      unawaited(load());
     }
   }
+
+  static String _failureMessage(Object e) =>
+      e is AppException ? e.message : "Couldn't save that. Please try again.";
 
   /// The node the viewer just added (it waits in Pending Review).
   void added(pb.AddStoryNodeResponse r) {

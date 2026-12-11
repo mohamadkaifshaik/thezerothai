@@ -25,6 +25,9 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
+// AddStoryNodeDeadline bounds one AddStoryNode call (source resolve <= 3 s, RDAP <= 2 s, then the transaction).
+const AddStoryNodeDeadline = 8 * time.Second
+
 // IDs draws 19-digit Snowflake ids (*snowflake.Node).
 type IDs interface{ Generate() string }
 
@@ -225,6 +228,9 @@ func orderNodes(ns []*nodeDoc) []*nodeDoc {
 
 // AddStoryNode implements StoryService.AddStoryNode.
 func (s *Server) AddStoryNode(ctx context.Context, req *connect.Request[sv.AddStoryNodeRequest]) (*connect.Response[sv.AddStoryNodeResponse], error) {
+	// One deadline for the whole call: the outside checks (redirects, RDAP) and the transaction together.
+	ctx, cancel := context.WithTimeout(ctx, AddStoryNodeDeadline)
+	defer cancel()
 	uid, err := s.guard(ctx)
 	if err != nil {
 		return nil, err

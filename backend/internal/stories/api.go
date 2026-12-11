@@ -34,8 +34,8 @@ const (
 	PromoteMinHelpful = 5
 	PromoteRatioNum   = 3
 	PromoteRatioDen   = 4
-	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3
-	// NO_CONTEXT_NEEDED votes, and no-context / (helpful + no-context) >= 2/3, is REJECTED.
+	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3 votes against it
+	// (NO_CONTEXT_NEEDED or UNHELPFUL), and against / (helpful + against) >= 2/3, is REJECTED.
 	DismissMinNoContext = 3
 	DismissRatioNum     = 2
 	DismissRatioDen     = 3

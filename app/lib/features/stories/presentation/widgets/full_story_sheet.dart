@@ -383,6 +383,9 @@ class _NodeCard extends StatelessWidget {
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
+    if (node.status != StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED) {
+      if (!await confirmUnreviewedSource(context, uri)) return;
+    }
     if (!await launchPostLink(uri)) {
       messenger
         ?..hideCurrentSnackBar()

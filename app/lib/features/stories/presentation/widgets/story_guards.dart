@@ -174,6 +174,43 @@ Future<bool> confirmReportNote(BuildContext context) async {
   return report ?? false;
 }
 
+/// Asks before the source of a note that is not published yet opens: nobody
+/// has reviewed it, so it may not support the note (or may be a bad site).
+/// Resolves to true only when the user still chooses to open it.
+Future<bool> confirmUnreviewedSource(BuildContext context, Uri uri) async {
+  final open = await showAppDialog<bool>(
+    context: context,
+    builder: (c) {
+      final navigator = Navigator.of(c);
+      final d = LinkDestination.of(uri.host);
+      return AppDialog(
+        title: 'This source has not been reviewed yet',
+        body: Text(
+          'This note is still in Pending Review, so nobody has checked its '
+          'source. It goes to ${d.rootDomain}.'
+          '${d.lookalike ? ' The address uses non-Latin characters that can imitate another site.' : ''}',
+        ),
+        actions: [
+          AppPillButton(
+            key: const ValueKey('unreviewed-source-back'),
+            label: 'Go back',
+            variant: AppButtonVariant.outline,
+            autofocus: true,
+            onPressed: () => navigator.pop(false),
+          ),
+          AppPillButton(
+            key: const ValueKey('unreviewed-source-open'),
+            label: 'Open anyway',
+            variant: AppButtonVariant.primary,
+            onPressed: () => navigator.pop(true),
+          ),
+        ],
+      );
+    },
+  );
+  return open ?? false;
+}
+
 /// Offers to read the full story before a post whose story is still
 /// developing is shared or reposted. The share goes on either way; the
 /// snackbar only offers the sheet.

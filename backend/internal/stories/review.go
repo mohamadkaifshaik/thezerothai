@@ -123,10 +123,12 @@ func (o *Operator) ReviewNode(ctx context.Context, nodeID string, r Review) (mut
 	return o.countRejectedUpvotes(ctx, nodeID, now)
 }
 
-// countRejectedUpvotes moves every helpful voter of a rejected node one step toward the mute, page by page.
+// countRejectedUpvotes moves every counted helpful voter of a rejected node one step toward the mute, page by page.
 func (o *Operator) countRejectedUpvotes(ctx context.Context, nodeID string, now time.Time) (int, error) {
 	muted := 0
-	q := o.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Where("everHelpful", "==", true).
+	// Only votes that are helpful now and counted: an account that changed its mind, or whose vote never counted
+	// (weight 0), is not pushed toward the mute.
+	q := o.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Where("vote", "==", voteHelpful).Where("weight", "==", 1).
 		OrderBy(firestore.DocumentID, firestore.Asc).Limit(200)
 	var last *firestore.DocumentSnapshot
 	for {
@@ -172,8 +174,8 @@ func (o *Operator) bumpVoter(ctx context.Context, voteRef *firestore.DocumentRef
 		if err = vs.DataTo(&vote); err != nil {
 			return err
 		}
-		if vote.RejectCounted || vote.UserID == "" {
-			return nil
+		if vote.RejectCounted || vote.UserID == "" || vote.Vote != voteHelpful || vote.Weight <= 0 {
+			return nil // counted already, erased, or changed since the query
 		}
 		ref := o.client.Collection(votersCollection).Doc(vote.UserID)
 		v := voterDoc{}

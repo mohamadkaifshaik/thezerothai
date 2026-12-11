@@ -47,7 +47,9 @@ func (a storyAccounts) Standing(ctx context.Context, uid string) (time.Time, boo
 	if !ok {
 		return time.Time{}, false, nil // not an active account: neither old enough nor verified
 	}
-	return p.CreatedAt, p.Verified || p.SubscriptionVerified, nil
+	// Only an identity-verified badge lifts the account-age gate: a paid (subscription) checkmark says nothing about who
+	// runs the account, so a brand-new paid account waits like any other.
+	return p.CreatedAt, p.Verified, nil
 }
 
 // storyFollows adapts the graph snapshot (cached 60 s) to stories.Follows.
