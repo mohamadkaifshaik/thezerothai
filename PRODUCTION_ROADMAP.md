@@ -264,7 +264,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   installed app depends on them; an old build without them just shows the old shell.
   - [x] Step 1: Terraform (dev and prod) no longer sets `FEATURE_UI_SHELL*` or `FEATURE_UI_TABLET*`. The server
     still accepts them, so deploys keep passing `validate-revision.sh` until the next apply.
-  - [ ] Owner: apply dev and prod Terraform (and delete any `feature_ui_shell*` / `feature_ui_tablet*` lines from
+  - [x] Owner: apply dev and prod Terraform (KK, 2026-12-11) (and delete any `feature_ui_shell*` / `feature_ui_tablet*` lines from
     the private `terraform.tfvars`; Terraform only warns about them).
   - [x] Step 2, after that apply: remove the two `LoadSpec` calls, their ceiling entries and tests. Doing this
     first would fail every deploy, because the serving revision still carries the env vars.
