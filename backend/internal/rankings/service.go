@@ -135,6 +135,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	if err != nil {
 		return nil, err
 	}
+	prof = s.canonicalProfilePtr(prof)
 
 	// Pre-fill city suggestion from LocationService when viewer has not opted in yet.
 	var suggestedCityID, suggestedCityName string
@@ -279,6 +280,7 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	if err != nil {
 		return nil, err
 	}
+	rp = s.canonicalProfilePtr(rp)
 	optedIn := rp != nil && rp.OptedIn
 	if !optedIn && creatorUID != callerUID {
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
@@ -335,6 +337,7 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 	next := RankingProfile{
 		UID:              callerUID,
 		OptedIn:          true,
+		AreaID:           areaID,
 		CountryCode:      h.CountryCode,
 		CountryName:      h.CountryName,
 		StateCode:        h.StateCode,
@@ -508,6 +511,7 @@ func (s *Service) withoutWithdrawn(ctx context.Context, snap BoardSnapshot) (Boa
 		if !ok || !p.OptedIn {
 			continue
 		}
+		p = s.canonicalProfile(p)
 		if snap.Scope != "" && !strings.EqualFold(p.GeoCodeFor(snap.Scope), snap.GeoCode) {
 			continue
 		}
@@ -534,4 +538,36 @@ func (s *Service) batchProfiles(ctx context.Context, uids []string) map[string]*
 func hashBody(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// canonicalProfile re-derives a profile's Country / State / City codes and labels from the catalogue: from the picked
+// AreaID when present, else from the stored city code. A retired id follows its successor. When the catalogue cannot
+// resolve either (an id removed outright, which ids.lock forbids), the stored values are kept.
+func (s *Service) canonicalProfile(p RankingProfile) RankingProfile {
+	if s.geo == nil {
+		return p
+	}
+	src := p.AreaID
+	if src == "" {
+		src = p.DistrictCode
+	}
+	if src == "" {
+		return p
+	}
+	h, err := s.geo.ResolveArea(src)
+	if err != nil {
+		return p
+	}
+	p.CountryCode, p.CountryName = h.CountryCode, h.CountryName
+	p.StateCode, p.StateName = h.StateCode, h.StateName
+	p.DistrictCode, p.DistrictName = h.DistrictCode, h.DistrictName
+	return p
+}
+
+func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
+	if p == nil {
+		return nil
+	}
+	c := s.canonicalProfile(*p)
+	return &c
 }

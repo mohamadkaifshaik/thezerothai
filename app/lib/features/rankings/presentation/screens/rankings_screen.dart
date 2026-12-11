@@ -154,7 +154,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Choose your District to appear on District, State & Country Top 10 boards. '
+                'Choose your city to appear on City, State & Country Top 10 boards. '
                 'Region changes have a 30-day cooldown to keep leaderboards fair.',
                 style: AppTextStyles.dzMeta(theme),
               ),
