@@ -18,6 +18,7 @@ import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../domain/featured_cities.dart';
 import '../../domain/ranking_models.dart';
 import '../bloc/rankings_cubit.dart';
 import '../bloc/rankings_state.dart';
@@ -44,17 +45,6 @@ class RankingsScreen extends StatefulWidget {
 }
 
 class _RankingsScreenState extends State<RankingsScreen> {
-  static const List<({String id, String name})> _featuredCities = [
-    (id: 'in.hyd', name: 'Hyderabad'),
-    (id: 'in.blr', name: 'Bengaluru'),
-    (id: 'in.mum', name: 'Mumbai'),
-    (id: 'in.del', name: 'Delhi'),
-    (id: 'in.chn', name: 'Chennai'),
-    (id: 'in.pun', name: 'Pune'),
-    (id: 'in.kol', name: 'Kolkata'),
-    (id: 'in.amd', name: 'Ahmedabad'),
-  ];
-
   final ContextPaneLease _paneLease = ContextPaneLease();
 
   @override
@@ -195,7 +185,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  for (final city in _featuredCities)
+                  for (final city in kFeaturedRankingCities)
                     ActionChip(
                       label: Text(city.name),
                       backgroundColor: cs.surfaceContainerHigh,

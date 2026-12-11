@@ -157,6 +157,50 @@ func (g *GeoResolver) LabelFor(scope Scope, geoCode string) (string, bool) {
 	}
 }
 
+// CanonicalGeo validates a client-supplied geo code for scope and returns its canonical form:
+// "IN" for the country, an upper-case ISO 3166-2:IN code for a state, and a catalogue CITY id for a city
+// (an AREA id is folded into its city). ok is false for anything else, including retired catalogue entries.
+func (g *GeoResolver) CanonicalGeo(scope Scope, raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", false
+	}
+	switch scope {
+	case ScopeCountry:
+		if strings.EqualFold(raw, DefaultCountryCode) {
+			return DefaultCountryCode, true
+		}
+		return "", false
+	case ScopeState:
+		code := strings.ToUpper(raw)
+		if _, ok := stateByCode[code]; ok {
+			return code, true
+		}
+		return "", false
+	case ScopeDistrict:
+		if g == nil || g.catalog == nil {
+			return "", false
+		}
+		id := strings.ToLower(raw)
+		if !g.catalog.Pickable(id) {
+			return "", false
+		}
+		a, ok := g.catalog.Lookup(id)
+		if !ok {
+			return "", false
+		}
+		if a.Kind == location.KindCity {
+			return a.ID, true
+		}
+		if a.CityID == "" || !g.catalog.Pickable(a.CityID) {
+			return "", false
+		}
+		return a.CityID, true
+	default:
+		return "", false
+	}
+}
+
 func resolveCityState(city location.Area) (string, string) {
 	if override, ok := cityStateOverrides[city.ID]; ok {
 		if st, ok := indianStates[override]; ok {

@@ -52,6 +52,37 @@ func (r *FirestoreRepo) GetProfile(ctx context.Context, uid string) (*RankingPro
 	return &p, nil
 }
 
+func (r *FirestoreRepo) GetProfiles(ctx context.Context, uids []string) (map[string]RankingProfile, error) {
+	out := make(map[string]RankingProfile, len(uids))
+	if len(uids) == 0 {
+		return out, nil
+	}
+	seen := make(map[string]bool, len(uids))
+	refs := make([]*firestore.DocumentRef, 0, len(uids))
+	for _, uid := range uids {
+		if uid == "" || seen[uid] {
+			continue
+		}
+		seen[uid] = true
+		refs = append(refs, r.client.Collection(colProfiles).Doc(uid))
+	}
+	snaps, err := r.client.GetAll(ctx, refs)
+	if err != nil {
+		return nil, fmt.Errorf("rankings: get profiles: %w", err)
+	}
+	for _, snap := range snaps {
+		if !snap.Exists() {
+			continue
+		}
+		var p RankingProfile
+		if err := snap.DataTo(&p); err != nil {
+			return nil, fmt.Errorf("rankings: decode profile: %w", err)
+		}
+		out[snap.Ref.ID] = p
+	}
+	return out, nil
+}
+
 func (r *FirestoreRepo) ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error) {
 	docs, err := r.client.Collection(colProfiles).Where("optedIn", "==", true).Documents(ctx).GetAll()
 	if err != nil {
