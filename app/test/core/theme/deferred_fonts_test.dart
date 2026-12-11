@@ -37,6 +37,37 @@ void main() {
     }
   });
 
+  test('no deferred family is a family the font manifest declares', () {
+    // A FontLoader for a declared family replaces it on Android and iOS: a
+    // deferred Inter Italic once turned all Inter text italic.
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final fonts = pubspec.substring(pubspec.indexOf('\n  fonts:'));
+    final declared = RegExp(r'- family: (\S+)')
+        .allMatches(fonts)
+        .map((m) => m.group(1))
+        .toSet();
+    expect(declared, containsAll(['Inter', 'PlusJakartaSans']));
+    for (final family in deferredFontFaces.keys) {
+      expect(declared, isNot(contains(family)), reason: family);
+    }
+  });
+
+  test('italic faces are declared as italic in the font manifest', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final fonts = pubspec.substring(pubspec.indexOf('\n  fonts:'));
+    for (final face in ['Inter-Italic.ttf', 'PlusJakartaSans-Italic.ttf']) {
+      expect(
+        fonts,
+        matches(
+          RegExp(
+            '- asset: assets/fonts/${RegExp.escape(face)}\\s+style: italic',
+          ),
+        ),
+        reason: face,
+      );
+    }
+  });
+
   test('start loads each face once and ready waits for it', () async {
     final bundle = _FileBundle();
     startDeferredFonts(bundle: bundle);
