@@ -23,7 +23,7 @@ class HomeTabBar extends StatelessWidget {
         final cubit = context.read<HomeTabsCubit>();
         return AppTabBar(
           autoWidth: true,
-          style: AppTabBarStyle.zExplore,
+          style: AppTabBarStyle.primary,
           controller: controller,
           semanticLabel: 'Home timelines',
           selectedIndex: state.selectedIndex,

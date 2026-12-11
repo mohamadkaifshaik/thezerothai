@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 /// Tablet T6: Messages list–detail on the tablet layout. The shell's
 /// `/messages` and `/messages/requests` get the list pane in band B; the root
@@ -688,7 +689,7 @@ void main() {
       expect(findMessagesPane(), findsOneWidget);
       expect(find.text(kSelectAConversation), findsOneWidget);
       expect(find.widgetWithText(FilledButton, kNewMessageLabel), findsNothing);
-      expect(find.byTooltip(kNewMessageLabel), findsNothing);
+      expect(find.byUiTooltip(kNewMessageLabel), findsNothing);
       // The rail has no Messages destination in this mode (ADR-0034).
       expect(find.text('Messages'), findsOneWidget);
       final rail = tester.widget<AppNavRail>(find.byType(AppNavRail));

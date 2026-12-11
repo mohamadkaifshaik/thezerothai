@@ -58,6 +58,7 @@ import '../../../support/helpers/geometry.dart';
 import '../../../support/fixtures/likes_fixtures.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
 import '../../../support/rigs/theme_harness.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -1093,7 +1094,7 @@ void main() {
       await open(tester, flags: allTabs);
 
       expect(find.text('Saved'), findsOneWidget);
-      expect(find.byTooltip('Clear history'), findsOneWidget);
+      expect(find.byUiTooltip('Clear history'), findsOneWidget);
       expect(find.text('You can save up to 1,000 posts.'), findsOneWidget);
       expect(rows(), findsNWidgets(3));
       expect(find.byTooltip('Remove bookmark'), findsNWidgets(3));
@@ -1133,7 +1134,7 @@ void main() {
       bookmarks.pages[''] = () => bookmarksPage([2]);
       await open(tester, flags: allTabs);
 
-      await tester.tap(find.byTooltip('Clear history'));
+      await tester.tap(find.byUiTooltip('Clear history'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -1144,7 +1145,7 @@ void main() {
         find.textContaining('Opened today', findRichText: true),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Clear history'));
+      await tester.tap(find.byUiTooltip('Clear history'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
@@ -1177,7 +1178,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byTooltip('Back'), findsNothing);
-        await tester.tap(find.byTooltip('Clear history'));
+        await tester.tap(find.byUiTooltip('Clear history'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clear'));
         await tester.pumpAndSettle();

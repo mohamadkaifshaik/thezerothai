@@ -23,6 +23,7 @@ import '../../../../support/fakes/fake_transport.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 /// `/plans` with `beacons` off for the caller (ADR-0034 section 4): the page
 /// stays and says Plans are paused, with no create action and no RPC; a kill
@@ -80,8 +81,8 @@ void main() {
     // Still the Plans page.
     expect(find.text('Plans'), findsOneWidget);
     // Nothing to create or open from here.
-    expect(find.byTooltip('New plan'), findsNothing);
-    expect(find.byTooltip('My plans'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('My plans'), findsNothing);
     expect(find.byType(TextButton), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(BeaconRow), findsNothing);
@@ -145,7 +146,7 @@ void main() {
     expect(find.text(body), findsNothing);
     expect(find.byType(AppStateView), findsNothing);
     expect(_inRow('Coffee'), findsOneWidget);
-    expect(find.byTooltip('New plan'), findsOneWidget);
+    expect(find.byUiTooltip('New plan'), findsOneWidget);
     expect(server.calls, ['list:']);
   });
 
@@ -191,8 +192,8 @@ void main() {
     expectPaused();
     expect(find.text("Plans aren't available yet."), findsNothing);
     expect(find.text('Retry'), findsNothing);
-    expect(find.byTooltip('New plan'), findsNothing);
-    expect(find.byTooltip('My plans'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('My plans'), findsNothing);
 
     // The GetMe the gate asked for answers without `beacons`.
     enabledFeatures = const {};
@@ -200,8 +201,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expectPaused();
-    expect(find.byTooltip('New plan'), findsNothing);
-    expect(find.byTooltip('My plans'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('My plans'), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(transport.calledProcedures, hasLength(1));
     expect(refreshRequests, 1);
@@ -245,8 +246,8 @@ void main() {
     expectPaused();
     expect(find.text("Plans aren't available yet."), findsNothing);
     expect(find.text('Retry'), findsNothing);
-    expect(find.byTooltip('New plan'), findsNothing);
-    expect(find.byTooltip('My plans'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('My plans'), findsNothing);
     // Nothing on the page can ask again: no pull-to-refresh, no button.
     expect(find.byType(RefreshIndicator), findsNothing);
     expect(find.byType(TextButton), findsNothing);
@@ -318,7 +319,7 @@ void main() {
     expect(find.byType(BeaconRow), findsNothing);
     expect(find.text("Plans aren't available yet."), findsNothing);
     expect(find.text('Retry'), findsNothing);
-    expect(find.byTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
     expect(find.byType(RefreshIndicator), findsNothing);
     await tester.drag(find.byType(AppStateView), const Offset(0, 300));
     await tester.pumpAndSettle();
@@ -339,7 +340,7 @@ void main() {
 
     expect(find.text(title), findsNothing);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.byTooltip('New plan'), findsOneWidget);
+    expect(find.byUiTooltip('New plan'), findsOneWidget);
   });
 
   testWidgets('paused, then Plans is back: the list loads again', (
@@ -425,7 +426,7 @@ void main() {
 
     expectPaused();
     expect(find.byType(BeaconRow), findsNothing);
-    expect(find.byTooltip('New plan'), findsNothing);
+    expect(find.byUiTooltip('New plan'), findsNothing);
     expect(server.calls.length, calls);
   });
 }

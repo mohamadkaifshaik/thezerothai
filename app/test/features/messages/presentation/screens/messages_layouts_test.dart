@@ -17,6 +17,7 @@ import '../../../../support/helpers/app_fonts.dart';
 import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart' show kMsgBase;
 import '../../../../support/rigs/messaging_flow_rig.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 // Messages from the dzeroth-mobile, tablet and desktop mocks: the inbox, the
 // first message and the conversation. One model and one set of actions; the
@@ -107,7 +108,7 @@ void main() {
         );
         expect(
           title.left,
-          phone ? 64 : lessThan(tester.getRect(list).center.dx),
+          phone ? 68 : lessThan(tester.getRect(list).center.dx),
         );
         final row = conversationRow(inboxId(1));
         expect(
@@ -124,10 +125,13 @@ void main() {
         expect(time.right, greaterThan(tester.getRect(row).right - 24));
         // New message: the gradient button on a phone, the header action on
         // the wider layouts.
-        expect(find.byTooltip('New message'), findsOneWidget);
+        final newMessage = phone
+            ? find.byTooltip('New message')
+            : find.byUiTooltip('New message');
+        expect(newMessage, findsOneWidget);
         expect(
           find.ancestor(
-            of: find.byTooltip('New message'),
+            of: newMessage,
             matching: find.byType(FloatingActionButton),
           ),
           phone ? findsOneWidget : findsNothing,
@@ -145,7 +149,12 @@ void main() {
         tester,
       ) async {
         final rig = await _open(tester, size, _Screen.inbox);
-        await tester.tap(find.byTooltip('New message').first);
+        await tester.tap(
+          (phone
+                  ? find.byTooltip('New message')
+                  : find.byUiTooltip('New message'))
+              .first,
+        );
         await tester.pumpAndSettle();
         expect(rig.stack.last, AppRouter.messageNewPath);
         rig.appRouter.router.pop();

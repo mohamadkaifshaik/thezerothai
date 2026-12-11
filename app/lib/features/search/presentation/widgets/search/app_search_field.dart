@@ -103,6 +103,15 @@ class AppSearchField extends StatefulWidget {
   /// 48 dp target).
   final double touchPadding;
 
+  /// The fill of the 44 dp search pill (Explore, the Messages inbox): the
+  /// light container on light, the raised container on dark.
+  static Color pillFill(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHigh
+        : AppPalette.lightContainerHigh;
+  }
+
   @override
   State<AppSearchField> createState() => _AppSearchFieldState();
 }
@@ -355,7 +364,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
                         fillColor: lightResults
                             ? AppPostDetail.repliesBackgroundLight
                             : filled
-                            ? _raisedFill(context)
+                            ? AppSearchField.pillFill(context)
                             : null,
                         prefixIcon: compact
                             ? Padding(
@@ -457,14 +466,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
         },
       ),
     );
-  }
-
-  /// White on light, the raised container on dark.
-  static Color _raisedFill(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHigh
-        : AppPalette.lightContainerHigh;
   }
 
   static OutlineInputBorder _pillBorder(Color color, double inset) {

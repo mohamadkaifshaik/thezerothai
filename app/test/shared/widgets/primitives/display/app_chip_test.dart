@@ -165,36 +165,39 @@ void main() {
     );
   });
 
-  testWidgets('selection is not colour alone: check glyph and w700', (
-    tester,
-  ) async {
+  testWidgets('the selected pill is text-only: navy fill, same 15/600 label '
+      'so the pill never changes width', (tester) async {
     await pumpThemed(
       tester,
       Row(
         children: [
           AppFilterPill(label: 'A', selected: true, onPressed: () {}),
-          AppFilterPill(label: 'B', selected: false, onPressed: () {}),
+          AppFilterPill(label: 'A', selected: false, onPressed: () {}),
         ],
       ),
     );
     final a = find.byType(AppFilterPill).first;
     final b = find.byType(AppFilterPill).last;
-    expect(
-      find.descendant(of: a, matching: find.byIcon(Icons.check)),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: b, matching: find.byIcon(Icons.check)),
-      findsNothing,
-    );
-    expect(
-      tester.widget<Text>(find.text('A')).style!.fontWeight,
-      FontWeight.w700,
-    );
-    expect(
-      tester.widget<Text>(find.text('B')).style!.fontWeight,
-      FontWeight.w600,
-    );
+    expect(find.descendant(of: a, matching: find.byType(Icon)), findsNothing);
+    final texts = tester.widgetList<Text>(find.text('A')).toList();
+    expect(texts.first.style!.fontWeight, FontWeight.w600);
+    expect(texts.last.style!.fontWeight, FontWeight.w600);
+    expect(texts.first.style!.fontSize, 15);
+    expect(tester.getSize(a), tester.getSize(b));
+    Color? fillOf(Finder pill) =>
+        (tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: pill,
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color;
+    expect(fillOf(a), isNot(fillOf(b)));
   });
 
   testWidgets('pill semantics: selected, enabled, button; disabled ignored', (

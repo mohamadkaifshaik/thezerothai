@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -76,11 +77,11 @@ void main() {
     testWidgets('flags $flags', (tester) async {
       await pump(tester, flags);
       expect(
-        find.byTooltip('Notification settings'),
+        find.byUiTooltip('Notification settings'),
         notif ? findsOneWidget : findsNothing,
       );
       expect(
-        find.byTooltip('Message settings'),
+        find.byUiTooltip('Message settings'),
         messages ? findsOneWidget : findsNothing,
       );
     });
@@ -92,12 +93,12 @@ void main() {
       kFeatureNotificationPrefs,
       kFeatureDmPolicy,
     });
-    await tester.tap(find.byTooltip('Notification settings'));
+    await tester.tap(find.byUiTooltip('Notification settings'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRouter.notificationSettingsPath);
     router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Message settings'));
+    await tester.tap(find.byUiTooltip('Message settings'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRouter.messageSettingsPath);
   });
@@ -108,9 +109,10 @@ void main() {
     final notifications = File(
       'lib/features/notifications/presentation/notifications_screen.dart',
     ).readAsStringSync();
+    // The phone header and the wide header each carry it.
     expect(
       'NotificationSettingsAction()'.allMatches(notifications),
-      hasLength(1),
+      hasLength(2),
     );
     final conversations = File(
       'lib/features/messages/presentation/conversations_screen.dart',

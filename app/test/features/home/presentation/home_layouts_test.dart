@@ -270,7 +270,7 @@ void main() {
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byTooltip('Open account menu'),
+          of: find.byType(AppAvatarButton),
           matching: find.text('AA'),
         ),
         findsOneWidget,

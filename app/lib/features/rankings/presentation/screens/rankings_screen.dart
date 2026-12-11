@@ -134,10 +134,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
     );
   }
 
-  Future<void> _openOptInSheet(
-    BuildContext context,
-    ViewerRank viewer,
-  ) async {
+  Future<void> _openOptInSheet(BuildContext context, ViewerRank viewer) async {
     final cubit = context.read<RankingsCubit>();
     final suggestedId = viewer.suggestedCityId;
     final suggestedName = viewer.suggestedCityName;
@@ -160,7 +157,9 @@ class _RankingsScreenState extends State<RankingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                viewer.optedIn ? 'Your Ranking Region' : 'Join Regional Rankings',
+                viewer.optedIn
+                    ? 'Your Ranking Region'
+                    : 'Join Regional Rankings',
                 style: AppTextStyles.dzHeading(theme),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -179,9 +178,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       Navigator.of(sheetCtx).pop();
                       final err = await cubit.optInRegion(suggestedId);
                       if (err != null && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(err)),
-                        );
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(err)));
                       }
                     },
                   ),
@@ -205,9 +203,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                         Navigator.of(sheetCtx).pop();
                         final err = await cubit.optInRegion(city.id);
                         if (err != null && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(err)),
-                          );
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(err)));
                         }
                       },
                     ),
@@ -224,9 +221,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                       Navigator.of(sheetCtx).pop();
                       final err = await cubit.clearRegion();
                       if (err != null && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(err)),
-                        );
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(err)));
                       }
                     },
                   ),
@@ -246,16 +242,15 @@ class _RankingsScreenState extends State<RankingsScreen> {
     final isDesktop = width >= AppBreakpoints.desktop;
     final hasShellSlots = ContextPaneSlots.maybeOf(context) != null;
 
-    final profile = context.select<OnboardingBloc?, ({String name, String avatar})>(
-      (bloc) {
-        final p = bloc?.state.profile;
-        final dn = p?.displayName ?? '';
-        return (
-          name: dn.isEmpty ? (p?.handle ?? '') : dn,
-          avatar: p?.avatarThumbUrl ?? '',
-        );
-      },
-    );
+    final profile = context
+        .select<OnboardingBloc?, ({String name, String avatar})>((bloc) {
+          final p = bloc?.state.profile;
+          final dn = p?.displayName ?? '';
+          return (
+            name: dn.isEmpty ? (p?.handle ?? '') : dn,
+            avatar: p?.avatarThumbUrl ?? '',
+          );
+        });
 
     return BlocBuilder<RankingsCubit, RankingsState>(
       builder: (context, state) {
@@ -272,37 +267,41 @@ class _RankingsScreenState extends State<RankingsScreen> {
 
         final mainColumn = Column(
           children: [
-            RankingsHeader(
-              scope: state.scope,
-              category: state.category,
-              viewerName: profile.name,
-              viewerAvatarUrl: profile.avatar,
-              onScopeChanged: cubit.setScope,
-              onCategoryChanged: cubit.setCategory,
-              onFilter: () => _openOptInSheet(context, viewer),
-              onShare: canShareBoard
-                  ? (anchorCtx) {
-                      final url = shareLinks.rankingsBoardUrl(
-                        scope: state.scope.name,
-                        geoCode: data.geoCode,
-                        window: state.window.name,
-                        category: state.category.name,
-                      );
-                      unawaited(
-                        showPostShareMenu(
-                          anchorCtx,
-                          url: url,
-                          nativeShare: shareLinks.nativeShare,
-                          anchor: targetRectOf(anchorCtx),
-                          title: 'Share rankings',
-                        ),
-                      );
-                    }
-                  : null,
-            ),            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => cubit.load(forceRefresh: true),
-                child: _buildBody(context, state, entries, selected?.userId),
+            Expanded(
+              child: NestedScrollView(
+                floatHeaderSlivers: true,
+                headerSliverBuilder: (context, _) => [
+                  RankingsHeader(
+                    scope: state.scope,
+                    category: state.category,
+                    onScopeChanged: cubit.setScope,
+                    onCategoryChanged: cubit.setCategory,
+                    onFilter: () => _openOptInSheet(context, viewer),
+                    onShare: canShareBoard
+                        ? (anchorCtx) {
+                            final url = shareLinks.rankingsBoardUrl(
+                              scope: state.scope.name,
+                              geoCode: data.geoCode,
+                              window: state.window.name,
+                              category: state.category.name,
+                            );
+                            unawaited(
+                              showPostShareMenu(
+                                anchorCtx,
+                                url: url,
+                                nativeShare: shareLinks.nativeShare,
+                                anchor: targetRectOf(anchorCtx),
+                                title: 'Share rankings',
+                              ),
+                            );
+                          }
+                        : null,
+                  ),
+                ],
+                body: RefreshIndicator(
+                  onRefresh: () => cubit.load(forceRefresh: true),
+                  child: _buildBody(context, state, entries, selected?.userId),
+                ),
               ),
             ),
             SafeArea(
@@ -432,8 +431,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
           child: AppEmptyView(
             icon: Icons.emoji_events_outlined,
             title: 'No rankings yet',
-            subtitle:
-                'Host a local plan, share videos, or publish posts to claim the #1 spot in your region.',
+            subtitle: 'Host a local plan, share videos, or publish posts to claim the #1 spot in your region.',
           ),
         ),
       );
@@ -466,9 +464,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
                 Expanded(
                   child: Text(
                     'Top 10',
-                    style: AppTextStyles.dzScreenTitle(
-                      theme,
-                    ).copyWith(fontSize: 26, fontWeight: FontWeight.w800),
+                    style: AppTextStyles.dzScreenTitle(theme)
+                        .copyWith(fontSize: 26, fontWeight: FontWeight.w800),
                   ),
                 ),
                 RankingWindowDropdown(
@@ -490,7 +487,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
               onTap: () => _onSelectCreator(context, entry, state),
             );
           },
-        ),        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         const ShellBottomInsetSliver(),
       ],
     );

@@ -104,11 +104,10 @@ final _tipsToggle = find.byKey(const ValueKey('plan-tips-toggle'));
 Finder _field(String label) => find.byKey(ValueKey('field-$label'));
 Finder get _pillMyPlans => find.widgetWithText(AppPillButton, 'My plans');
 Finder get _pillNewPlan => find.widgetWithText(AppPillButton, 'New plan');
-Finder _myPlansAction(bool phone) => phone
-    ? find.byWidgetPredicate(
-        (w) => w is AppRoundAction && w.tooltip == 'My plans',
-      )
-    : find.byTooltip('My plans');
+/// My plans: the shared round header action at every width.
+Finder _myPlansAction(bool phone) => find.byWidgetPredicate(
+  (w) => w is AppRoundAction && w.tooltip == 'My plans',
+);
 
 /// The one of [a] and [b] on screen (the header icon or the headline pill).
 Finder _either(Finder a, Finder b) =>

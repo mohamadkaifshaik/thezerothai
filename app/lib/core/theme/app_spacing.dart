@@ -561,6 +561,88 @@ abstract final class AppSize {
 }
 
 /// Redesign motion tokens.
+/// The one top header of every primary screen (Home, Explore, Plans,
+/// Rankings, Messages, Notifications): [AppTopBarStyle.primary]. Every
+/// dimension of that header comes from here; screens never override them.
+abstract final class AppHeaderTokens {
+  /// The header row (the hairline, when drawn, is under it).
+  static const double row = 64;
+
+  /// The hairline under the header when no tab bar follows it.
+  static const double divider = 1;
+
+  /// Visual inset of the leading and trailing controls from the screen edge
+  /// (the content gutter of the pills, search field and rows below).
+  static const double visualInset = 16;
+
+  /// Row padding at the start: the 48 dp avatar target adds 4 dp of slack
+  /// around the 40 dp avatar, so the avatar is drawn [visualInset] in.
+  static const double paddingStart = visualInset - (target - avatar) / 2;
+
+  /// Row padding at the end: the 44 dp disc's 48 dp tap ring hangs outside
+  /// its layout box (into this padding), so the disc is drawn [visualInset]
+  /// in.
+  static const double paddingEnd = visualInset;
+
+  /// The account avatar (opens the drawer) and its tap target.
+  static const double avatar = 40;
+  static const double target = 48;
+
+  /// Visual gap between the avatar and the title (or search field).
+  static const double titleGap = 12;
+
+  /// The round action disc, its icon, and the gap between two actions.
+  static const double action = 44;
+  static const double actionIcon = 20;
+  static const double actionGap = 8;
+
+  /// The search field in the Search variant (Explore) and the inbox search
+  /// (Messages): one 44 dp pill.
+  static const double searchHeight = 44;
+  static const double searchIcon = 18;
+  static const double searchFont = 15;
+}
+
+/// The one underline tab bar of the primary screens
+/// ([AppTabBarStyle.primary]).
+abstract final class AppTabTokens {
+  /// The tab row (the 1 dp hairline is under it).
+  static const double row = 46;
+
+  /// Underline thickness (top corners rounded by the same amount), and the
+  /// gap between the label and the underline.
+  static const double indicator = 4;
+  static const double indicatorGap = 10;
+
+  /// Side padding of a content-sized tab, and the inset at each end of the
+  /// row.
+  static const double tabPadding = 12;
+  static const double rowPadding = 12;
+
+  /// Alignment rule: the tabs share the width equally when there are at most
+  /// this many and every label fits its share; otherwise they are
+  /// content-sized, start-aligned and scroll.
+  static const int maxSpreadTabs = 4;
+}
+
+/// The one filter pill of the primary screens ([AppFilterPill]) and its row
+/// ([AppFilterPillRow]).
+abstract final class AppPillTokens {
+  /// Minimum visual height (it grows with the text scale), inside a 48 dp
+  /// tap target.
+  static const double height = 36;
+  static const double paddingH = 16;
+  static const double border = 1.5;
+
+  /// Between two pills, and the row's side padding (the content gutter).
+  static const double gap = 8;
+  static const double rowPaddingH = 16;
+
+  /// Vertical row padding: with the 6 dp of tap-target slack above and below
+  /// a 36 dp pill, the pills are drawn 8 dp from what is above and below.
+  static const double rowPaddingV = 2;
+}
+
 class AppMotion {
   const AppMotion._({required this.movement});
 

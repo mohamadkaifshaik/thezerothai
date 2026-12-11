@@ -22,6 +22,7 @@ import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 const _kIdC = '1234567890123456791';
 final _mine1 = kRigMine[0].$1;
@@ -41,7 +42,7 @@ Rect _primary(WidgetTester tester) =>
 
 /// The list's own Plans header back button, in [scope].
 Finder _back(Finder scope) =>
-    find.descendant(of: scope, matching: find.byTooltip('Back'));
+    find.descendant(of: scope, matching: find.byUiTooltip('Back'));
 
 /// Plans list–detail on the tablet layout.
 void main() {
@@ -146,8 +147,8 @@ void main() {
         ),
       );
       expect(_back(findPlansPane()), findsNothing);
-      expect(inPlansPane(find.byTooltip('My plans')), findsOneWidget);
-      expect(inPlansPane(find.byTooltip('New plan')), findsOneWidget);
+      expect(inPlansPane(find.byUiTooltip('My plans')), findsOneWidget);
+      expect(inPlansPane(find.byUiTooltip('New plan')), findsOneWidget);
       // The placeholder: icon, one line, New plan.
       expect(inShellPage(find.text(kPickAPlan)), findsOneWidget);
       expect(

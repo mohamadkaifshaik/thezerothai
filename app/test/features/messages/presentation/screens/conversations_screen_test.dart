@@ -15,7 +15,6 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/shared/widgets/primitives/feedback/app_empty_view.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
 import 'package:dzeroth/core/widgets/shell/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -27,6 +26,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_shell_rig.dart';
 import '../../../../support/rigs/theme_harness.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 
 class MockMessagingRepository extends Mock implements MessagingRepository {}
 
@@ -259,7 +260,10 @@ void main() {
       );
       await open(tester, size: const Size(390, 844));
       final search = find.byType(TextField);
-      expect(tester.getSize(search), const Size(358, 46));
+      expect(
+        tester.getSize(search),
+        const Size(358, AppHeaderTokens.searchHeight),
+      );
       await tester.tap(find.text('Unread'));
       await tester.pumpAndSettle();
       expect(find.text('first'), findsOneWidget);
@@ -396,7 +400,7 @@ void main() {
       expect(find.text('Message requests'), findsOneWidget);
       expect(find.text('hello stranger'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
-      expect(find.byTooltip('New message'), findsNothing);
+      expect(find.byUiTooltip('New message'), findsNothing);
       verifyNever(() => repo.refreshConversations(Folder.FOLDER_INBOX));
     });
 
@@ -463,7 +467,7 @@ void main() {
       expect(offered(tester), isNull);
     });
 
-    testWidgets('wide + ui_shell: a raised top bar action (PR 3.3)', (
+    testWidgets('wide + ui_shell: the shared round header action', (
       tester,
     ) async {
       stub(cached: [conv('a', snippet: 'one')]);
@@ -476,10 +480,13 @@ void main() {
         onNewMessage: () => taps++,
       );
 
-      final button = tester.widget<AppIconButton>(find.byType(AppIconButton));
-      expect(button.raised, isTrue);
-      expect(button.tooltip, 'New message');
-      await tester.tap(find.byTooltip('New message'));
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AppRoundAction && w.tooltip == 'New message',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byUiTooltip('New message'));
       expect(taps, 1);
     });
 

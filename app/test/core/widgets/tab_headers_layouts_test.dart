@@ -4,7 +4,6 @@ import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/timeline/presentation/timeline_feed_view.dart';
-import 'package:dzeroth/features/home/presentation/widgets/home_notifications_button.dart';
 import 'package:dzeroth/features/lists/data/home_tabs_repository.dart';
 import 'package:dzeroth/features/lists/data/lists_repository.dart';
 import 'package:dzeroth/features/lists/domain/home_tab_entry.dart';
@@ -20,6 +19,7 @@ import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pbenum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -250,84 +250,48 @@ void main() {
   /// The screen's app bar (the one inside the page, not the shell's).
   Finder bar() => find.byType(AppBar);
 
-  /// Phone screens whose own header carries a tab bar in its last row: Home's
-  /// and Explore's (`ExplorePhoneHeader`, with the Explore and For you tabs).
-  bool ownHeaderPhone(bool phone, _Tab tab) =>
-      phone && (tab == _Tab.home || tab == _Tab.explore);
-
-  /// Phone screens whose header is the design's [AppTopBar], carried by a
-  /// floating, snapping SliverAppBar (it hides on scroll like the others).
-  const topBarPhoneTabs = {_Tab.plans, _Tab.notifications, _Tab.messages};
-
   for (final brightness in Brightness.values) {
     for (final MapEntry(key: device, value: size) in _sizes.entries) {
       final phone = size.width < 600;
-      testWidgets('$device ${brightness.name}: one header on the five tab '
-          'screens', (tester) async {
-        final heights = <_Tab, double>{};
-        // (kept simple: the bar is compared to its pane per screen)
+      testWidgets('$device ${brightness.name}: one primary header on the five '
+          'tab screens', (tester) async {
         final avatars = <_Tab, Offset>{};
         final titleStyles = <_Tab, TextStyle>{};
         final colors = <_Tab, Color?>{};
         for (final tab in _Tab.values) {
-          final referenceHome = ownHeaderPhone(phone, tab);
           await open(tester, tab, size, brightness: brightness);
           expect(tester.takeException(), isNull, reason: tab.name);
-          if (phone && topBarPhoneTabs.contains(tab)) {
-            final header = find.byType(AppTopBar);
-            expect(header, findsOneWidget);
-            // One bar: the floating sliver that carries the AppTopBar.
-            expect(bar(), findsOneWidget);
-            expect(find.byType(SliverAppBar), findsOneWidget);
-            expect(
-              find.descendant(of: bar(), matching: header),
-              findsOneWidget,
-            );
-            expect(
-              find.descendant(of: header, matching: find.text(tab.label)),
-              findsOneWidget,
-            );
-            expect(
-              find.descendant(
-                of: header,
-                matching: find.byType(AppAvatarButton),
-              ),
-              findsOneWidget,
-            );
-            final rect = tester.getRect(header);
-            expect(rect.width, size.width);
-            if (tab == _Tab.notifications) {
-              expect(
-                tester.widget<AppTopBar>(header).style,
-                AppTopBarStyle.notifications,
-              );
-              final tabs = tester.getRect(find.byType(AppTabBar));
-              expect(tabs.top, rect.bottom);
-              // The Dz row's 48 dp target, plus its hairline.
-              expect(tabs.height, 49);
-            }
-            continue;
-          }
-          // One top bar per screen: the floating AppTopBar sliver.
+          // One top bar per screen: the shared primary header's sliver.
           expect(bar(), findsOneWidget, reason: '${tab.name} has one bar');
           expect(find.byType(SliverAppBar), findsOneWidget);
-          // The bar spans the whole pane, like the others (left and width).
           final barRect = tester.getRect(bar());
-          if (referenceHome) {
-            final tabs = find.descendant(
-              of: bar(),
-              matching: find.byType(AppTabBar),
-            );
-            expect(tabs, findsOneWidget);
-            expect(tester.getRect(tabs).bottom, closeTo(barRect.bottom, 0.5));
-          } else {
-            heights[tab] = barRect.height;
-          }
           final pane = tester.getRect(
             find.ancestor(of: bar(), matching: find.byType(Scaffold)).first,
           );
           expect(barRect.width, pane.width, reason: '${tab.name} bar width');
           expect(barRect.left, pane.left, reason: '${tab.name} bar left');
+          // The same 64 dp row everywhere: a tab bar riding in the header is
+          // under the row; with no tab bar on the screen the header draws its
+          // own 1 dp hairline.
+          final riding = find.descendant(
+            of: bar(),
+            matching: find.byType(AppTabBar),
+          );
+          final ridingHeight = riding.evaluate().isEmpty
+              ? 0.0
+              : tester.getSize(riding).height;
+          final hasTabs = find.byType(AppTabBar).evaluate().isNotEmpty;
+          expect(
+            barRect.height - ridingHeight,
+            AppHeaderTokens.row + (hasTabs ? 0 : AppHeaderTokens.divider),
+            reason: '${tab.name} header row',
+          );
+          if (riding.evaluate().isNotEmpty) {
+            expect(
+              tester.getRect(riding).bottom,
+              closeTo(barRect.bottom, 0.5),
+            );
+          }
           // Semantics: the avatar is its own button; one header node per
           // titled bar; Explore's field is a text field, not a header.
           final handle = tester.ensureSemantics();
@@ -371,45 +335,32 @@ void main() {
             );
           }
           handle.dispose();
-          final color = tester
+          colors[tab] = tester
               .widget<SliverAppBar>(find.byType(SliverAppBar))
               .backgroundColor;
-          if (referenceHome) {
-            expect(color, Theme.of(tester.element(bar())).colorScheme.surface);
+          if (phone) {
             final avatar = find.descendant(
               of: bar(),
               matching: find.byType(AppAvatar),
             );
-            expect(avatar, findsOneWidget);
-            expect(tester.getSize(avatar), const Size.square(40));
-          } else if (phone) {
+            expect(avatar, findsOneWidget, reason: '${tab.name} avatar');
             expect(
-              find.descendant(
-                of: bar(),
-                matching: find.byType(AppAvatarButton),
-              ),
-              findsOneWidget,
-              reason: '${tab.name}: the round avatar leads',
+              tester.getSize(avatar),
+              const Size.square(AppHeaderTokens.avatar),
             );
-            avatars[tab] = tester.getTopLeft(find.byType(AppAvatarButton));
+            // 16 dp from the screen edge.
+            expect(
+              tester.getRect(avatar).left - pane.left,
+              AppHeaderTokens.visualInset,
+            );
+            avatars[tab] = tester.getTopLeft(avatar);
           } else {
             expect(find.byType(AppAvatarButton), findsNothing);
           }
-          if (!referenceHome) colors[tab] = color;
-          // Actions are the round AppTopBarAction at 48dp targets (Home's
-          // Pinned timelines button is the same round disc in its own 48dp
-          // hit area, with its own glyph; the phone Explore header's is its
-          // 48dp settings button).
+          // Every action is the same 44 dp round disc, 16 dp from the end.
           final actions = find.descendant(
             of: bar(),
-            matching: tab == _Tab.home
-                ? find.byType(HomeNotificationsButton)
-                : phone && tab == _Tab.explore
-                ? find.ancestor(
-                    of: find.byTooltip('Explore settings'),
-                    matching: find.byType(IconButton),
-                  )
-                : find.byType(AppTopBarAction),
+            matching: find.byType(AppRoundAction),
           );
           // Wide Home has no bell: Notifications is in the rail (P2-1, W9).
           expect(
@@ -418,21 +369,17 @@ void main() {
             reason: '${tab.name} actions',
           );
           for (final a in actions.evaluate()) {
-            final button = find.descendant(
-              of: find.byWidget(a.widget),
-              matching: find.byType(IconButton),
-            );
-            // Home's button and Explore's phone settings button are the
-            // 48dp target themselves.
-            final target = tester.getSize(
-              tab == _Tab.home || a.widget is IconButton
-                  ? find.byWidget(a.widget)
-                  : button,
-            );
             expect(
-              target,
-              const Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget),
-              reason: '${tab.name} action target',
+              tester.getSize(find.byWidget(a.widget)),
+              const Size.square(AppHeaderTokens.action),
+              reason: '${tab.name} action size',
+            );
+          }
+          if (actions.evaluate().isNotEmpty) {
+            expect(
+              pane.right - tester.getRect(actions.last).right,
+              AppHeaderTokens.visualInset,
+              reason: '${tab.name} end inset',
             );
           }
           // The title (Explore carries its search field instead; Home's
@@ -444,6 +391,8 @@ void main() {
             );
             expect(title, findsOneWidget, reason: tab.label);
             titleStyles[tab] = tester.widget<Text>(title).style!;
+            expect(titleStyles[tab]!.fontSize, 24);
+            expect(titleStyles[tab]!.fontFamily, AppFonts.heading);
             expect(tester.getRect(title).left, lessThan(size.width / 2));
           } else if (tab == _Tab.explore) {
             expect(
@@ -457,17 +406,7 @@ void main() {
             );
           }
         }
-        // Identical bar: height, avatar offset, colour, title style.
-        // On a phone every tab has its own header (Home's and Explore's carry
-        // tabs, the others are checked above), so only wider layouts compare.
-        if (!phone) expect(heights, hasLength(_Tab.values.length));
-        for (final e in heights.entries) {
-          expect(
-            e.value,
-            heights.values.first,
-            reason: '${e.key.name} bar height',
-          );
-        }
+        // Identical header: avatar offset, colour, title style.
         for (final e in avatars.entries) {
           expect(e.value, avatars.values.first, reason: '${e.key.name} avatar');
         }
@@ -481,7 +420,7 @@ void main() {
             reason: '${e.key.name} title',
           );
         }
-        if (!phone) expect(titleStyles, isNotEmpty);
+        expect(titleStyles, isNotEmpty);
       });
     }
   }

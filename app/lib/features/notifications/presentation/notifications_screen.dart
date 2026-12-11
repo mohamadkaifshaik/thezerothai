@@ -279,9 +279,8 @@ class _NotificationsViewState extends State<_NotificationsView>
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!_restoredTab) {
       _restoredTab = true;
-      final saved = _uiCacheFor(
-        context.read<NotificationsRepository>(),
-      ).lastTab;
+      final saved = _uiCacheFor(context.read<NotificationsRepository>())
+          .lastTab;
       if (saved != null) _tab = saved;
     }
   }
@@ -290,9 +289,8 @@ class _NotificationsViewState extends State<_NotificationsView>
     final same =
         _tabController != null &&
         _tabs.length == tabs.length &&
-        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]].every(
-          (e) => e,
-        );
+        [for (var i = 0; i < tabs.length; i++) _tabs[i] == tabs[i]]
+            .every((e) => e);
     if (same) return;
     _tabs = tabs;
     final initial = tabs.contains(_tab) ? tabs.indexOf(_tab) : 0;
@@ -371,7 +369,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     final plans = isFeatureEnabled(context, kFeatureBeacons);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final tabBar = AppTabBar(
-      style: AppTabBarStyle.zNotifications,
+      style: AppTabBarStyle.primary,
       controller: tabController,
       semanticLabel: 'Notifications timelines',
       selectedIndex: tabController.index,
@@ -487,47 +485,18 @@ class _NotificationsViewState extends State<_NotificationsView>
         body: phone
             ? NestedScrollView(
                 floatHeaderSlivers: true,
-                headerSliverBuilder: (context, _) {
-                  final topBar = AppTopBar.of(
-                    context,
+                headerSliverBuilder: (context, _) => [
+                  AppTopBar.sliver(
+                    style: AppTopBarStyle.primary,
                     title: 'Notifications',
-                    style: AppTopBarStyle.notifications,
-                    actions: const [NotificationSettingsAction(phone: true)],
-                  );
-                  return [
-                    SliverAppBar(
-                      floating: true,
-                      snap: true,
-                      automaticallyImplyLeading: false,
-                      excludeHeaderSemantics: true,
-                      titleSpacing: 0,
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      surfaceTintColor: Colors.transparent,
-                      scrolledUnderElevation: 0,
-                      elevation: 0,
-                      toolbarHeight:
-                          topBar.preferredSize.height +
-                          AppTabBar.heightFor(
-                            context,
-                            style: AppTabBarStyle.zNotifications,
-                          ),
-                      title: MediaQuery(
-                        data: MediaQuery.of(context),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            MediaQuery.removePadding(
-                              context: context,
-                              removeTop: true,
-                              child: topBar,
-                            ),
-                            Material(child: tabBar),
-                          ],
-                        ),
-                      ),
+                    actions: const [NotificationSettingsAction()],
+                    bottom: Material(child: tabBar),
+                    bottomHeight: AppTabBar.heightFor(
+                      context,
+                      style: AppTabBarStyle.primary,
                     ),
-                  ];
-                },
+                  ),
+                ],
                 body: pager,
               )
             : NestedScrollView(
@@ -535,11 +504,13 @@ class _NotificationsViewState extends State<_NotificationsView>
                 controller: _controller,
                 headerSliverBuilder: (context, _) => [
                   AppTopBar.sliver(
+                    style: AppTopBarStyle.primary,
                     title: 'Notifications',
                     actions: const [NotificationSettingsAction()],
+                    divider: false,
                   ),
                   AppPinnedTabBarSliver(
-                    style: AppTabBarStyle.zNotifications,
+                    style: AppTabBarStyle.primary,
                     child: tabBar,
                   ),
                 ],

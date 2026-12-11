@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_bottom_bar.dart';
-import 'package:dzeroth/core/widgets/shell/app_top_bar.dart';
 import 'package:dzeroth/features/beacons/domain/beacon_labels.dart';
 import 'package:dzeroth/features/beacons/presentation/beacon_people_screen.dart';
 import 'package:dzeroth/features/beacons/presentation/widgets/detail/plan_detail_phone.dart';
@@ -27,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/fixtures/beacons_fixtures.dart';
 import '../../../../support/helpers/geometry.dart';
 import '../../../../support/rigs/plans_tablet_rig.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 
 const _widths = <double>[360, 599, 600, 839, 840, 1024, 1199, 1200, 1440];
 final _hero = find.byKey(const ValueKey('plan-hero'));
@@ -76,8 +76,12 @@ void main() {
         },
       );
 
-      final header = find.byType(AppTopBar);
-      expect(tester.getSize(header).height, 77);
+      // The shared primary header: the 64 dp row over its 1 dp hairline.
+      final header = find.byType(AppBar);
+      expect(
+        tester.getSize(header).height,
+        AppHeaderTokens.row + AppHeaderTokens.divider,
+      );
       final account = find.descendant(
         of: header,
         matching: find.byType(AppAvatar),
