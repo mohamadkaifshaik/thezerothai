@@ -189,6 +189,19 @@ void main() {
     await tester.tap(find.byType(PostLinkPreview));
     await tester.pumpAndSettle();
     expect(find.text('Read before you open this link'), findsOneWidget);
+    // The clean root domain in bold, the full host under it.
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('scam-dialog-root-domain')))
+          .data,
+      'example.net',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('scam-dialog-full-host')))
+          .data,
+      'free-prize.example.net',
+    );
     await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
     await tester.pumpAndSettle();
     expect(opened, isEmpty);

@@ -98,3 +98,74 @@ String storyHeading(pb.StorySummary s) {
   if (n <= 0) return 'Full Story';
   return 'Full Story · $n ${n == 1 ? 'note' : 'notes'}';
 }
+
+/// Second-level labels that are public suffixes under a country code
+/// ("co.uk", "com.au"): the registrable domain takes one more label there.
+/// A short list, not the full Public Suffix List: it covers the common
+/// cases; the server's own source chip uses the full list.
+const _multiPartSuffixes = {
+  'co',
+  'com',
+  'org',
+  'net',
+  'gov',
+  'ac',
+  'edu',
+  'or',
+  'ne',
+  'go',
+  'gob',
+  'nic',
+  'mil',
+  'ltd',
+  'plc',
+  'sch',
+  'nom',
+};
+
+/// What a link's host reveals about who runs the page.
+class LinkDestination {
+  const LinkDestination({
+    required this.host,
+    required this.rootDomain,
+    required this.lookalike,
+  });
+
+  /// [host] as a person reads it (percent-escapes decoded, lower case, no
+  /// trailing dot).
+  final String host;
+
+  /// The registrable domain ("example.co.uk" for "a.b.example.co.uk").
+  final String rootDomain;
+
+  /// True when the host has non-ASCII letters (a possible look-alike).
+  final bool lookalike;
+
+  factory LinkDestination.of(String rawHost) {
+    var host = rawHost.toLowerCase();
+    try {
+      host = Uri.decodeComponent(host);
+    } on ArgumentError {
+      // Keep the raw form.
+    }
+    if (host.endsWith('.')) host = host.substring(0, host.length - 1);
+    final labels = host.split('.');
+    var take = 2;
+    if (labels.length >= 3 &&
+        labels.last.length == 2 &&
+        _multiPartSuffixes.contains(labels[labels.length - 2])) {
+      take = 3;
+    }
+    final root = labels.length <= take
+        ? host
+        : labels.sublist(labels.length - take).join('.');
+    return LinkDestination(
+      host: host,
+      rootDomain: root,
+      lookalike:
+          host.runes.any((r) => r > 0x7f) ||
+          host.startsWith('xn--') ||
+          host.contains('.xn--'),
+    );
+  }
+}

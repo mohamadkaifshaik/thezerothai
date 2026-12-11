@@ -348,3 +348,10 @@ func TestLinkKeysKeepMeaningfulQuery(t *testing.T) {
 		t.Fatal("a page flagged without a query must match it with an added query")
 	}
 }
+
+func TestLinkKeysUsePunycodeHosts(t *testing.T) {
+	a, b := LinkKeys("https://pаypal.com/x"), LinkKeys("https://xn--pypal-4ve.com/x")
+	if !reflect.DeepEqual(a, b) || !strings.HasPrefix(a[0], "host:xn--") {
+		t.Fatalf("unicode %q vs punycode %q", a, b)
+	}
+}

@@ -88,10 +88,12 @@ class _ScamLinkDialogState extends State<ScamLinkDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'People flagged this post as a scam or a fake promotion. '
-            'The link goes to ${widget.uri.host}.',
+            'The link goes to:',
           ),
+          const SizedBox(height: AppSpacing.xs),
+          _LinkDestination(host: widget.uri.host),
           const SizedBox(height: AppSpacing.smd),
           FutureBuilder<StoryDetail?>(
             future: _detail,
@@ -198,4 +200,50 @@ abstract final class FullStoryShareGuard {
       s.storyId.isNotEmpty &&
       s.publishedNodeCount > 0 &&
       storyStillDeveloping(s);
+}
+
+/// Where a link goes: the site's registrable domain in bold (what decides
+/// who runs the page), the full host muted under it, and a warning when the
+/// address uses non-Latin characters that can imitate another site.
+class _LinkDestination extends StatelessWidget {
+  const _LinkDestination({required this.host});
+
+  final String host;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final d = LinkDestination.of(host);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          d.rootDomain,
+          key: const ValueKey('scam-dialog-root-domain'),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (d.host != d.rootDomain)
+          Text(
+            d.host,
+            key: const ValueKey('scam-dialog-full-host'),
+            style: muted,
+          ),
+        if (d.lookalike)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'This address uses non-Latin characters that can imitate '
+              'another site.',
+              key: const ValueKey('scam-dialog-lookalike'),
+              style: muted?.copyWith(color: theme.colorScheme.error),
+            ),
+          ),
+      ],
+    );
+  }
 }

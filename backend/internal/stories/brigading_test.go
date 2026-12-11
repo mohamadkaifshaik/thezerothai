@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -118,7 +120,7 @@ func TestUntrustedAccountsDoNotCount(t *testing.T) {
 		t.Fatalf("untrusted votes counted: %d", repo.byNode[nodeID].Helpful)
 	}
 	// A trusted, verified, non-following account counts.
-	if _, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 14, "", ""); err != nil || repo.byNode[nodeID].Helpful != 1 {
+	if _, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 14, "install-u4", ""); err != nil || repo.byNode[nodeID].Helpful != 1 {
 		t.Fatalf("trusted vote: %v helpful %d", err, repo.byNode[nodeID].Helpful)
 	}
 }
@@ -278,5 +280,73 @@ func TestRDAP(t *testing.T) {
 	}
 	if _, ok, err = r.RegisteredAt(context.Background(), "slow.example"); ok || err == nil {
 		t.Fatalf("a slow registry must time out: %v %v", ok, err)
+	}
+}
+
+// With device dedup on, a vote or report that names no device is recorded but never counted: leaving the token out is
+// not a way around the one-account-per-device rule.
+func TestMissingDeviceTokenDoesNotCount(t *testing.T) {
+	s, repo, nodeID := brigadeServer(t)
+	for i, uid := range []string{"u4", "u5", "u6"} {
+		if _, err := voteFrom(s, as(uid), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 40+i, "", "203.0.11"+strconv.Itoa(i)+".9"); err != nil {
+			t.Fatalf("a tokenless vote still answers OK (shadow-mute): %v", err)
+		}
+	}
+	if repo.byNode[nodeID].Helpful != 0 {
+		t.Fatalf("tokenless votes counted: helpful %d", repo.byNode[nodeID].Helpful)
+	}
+	if _, err := voteFrom(s, as("u7"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 50, "install-u7", "203.0.120.9"); err != nil || repo.byNode[nodeID].Helpful != 1 {
+		t.Fatalf("a vote with a device token: %v helpful %d", err, repo.byNode[nodeID].Helpful)
+	}
+}
+
+// Concurrent lookups of one domain share one registry request; a failed bootstrap is remembered (no refetch storm);
+// a registry redirect to another host is refused.
+func TestRDAPHardening(t *testing.T) {
+	var domainCalls, bootCalls atomic.Int32
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/bootstrap":
+			bootCalls.Add(1)
+			_, _ = w.Write([]byte(`{"services":[[["example"],["` + srv.URL + `/reg/"]]]}`))
+		case "/reg/domain/busy.example":
+			domainCalls.Add(1)
+			time.Sleep(50 * time.Millisecond)
+			_, _ = w.Write([]byte(`{"events":[{"eventAction":"registration","eventDate":"2001-05-04T00:00:00Z"}]}`))
+		case "/reg/domain/away.example":
+			http.Redirect(w, r, "https://elsewhere.invalid/x", http.StatusFound)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	r := NewRDAP(srv.Client(), srv.URL+"/bootstrap")
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, ok, err := r.RegisteredAt(context.Background(), "busy.example"); !ok || err != nil {
+				t.Errorf("busy.example: %v %v", ok, err)
+			}
+		}()
+	}
+	wg.Wait()
+	if domainCalls.Load() != 1 || bootCalls.Load() != 1 {
+		t.Fatalf("20 concurrent lookups made %d registry and %d bootstrap requests, want 1 and 1", domainCalls.Load(), bootCalls.Load())
+	}
+	if _, ok, err := r.RegisteredAt(context.Background(), "away.example"); ok || err == nil {
+		t.Fatalf("an off-host redirect must be refused: %v %v", ok, err)
+	}
+
+	down := NewRDAP(srv.Client(), srv.URL+"/no-such-bootstrap")
+	for i := range 5 {
+		if _, ok, err := down.RegisteredAt(context.Background(), "d"+strconv.Itoa(i)+".example"); ok || err == nil {
+			t.Fatalf("lookup with no bootstrap: %v %v", ok, err)
+		}
+	}
+	if !errors.Is(func() error { _, err := down.base(context.Background(), "example"); return err }(), errRDAPBootstrapDown) {
+		t.Fatal("a failed bootstrap must be remembered")
 	}
 }

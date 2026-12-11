@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"time"
 
@@ -452,6 +453,24 @@ func (r *firestoreRepo) report(ctx context.Context, in voteInput) (voteResult, e
 	return r.earnedTx(ctx, in, decideReport, func(m *voteDoc) int64 { return m.ReportWeight })
 }
 
+// nodeMoved reports whether a vote or report changed anything of the node but its updatedAt.
+func nodeMoved(before, after *nodeDoc) bool {
+	a, b := *before, *after
+	a.UpdatedAt, b.UpdatedAt = time.Time{}, time.Time{}
+	return !reflect.DeepEqual(normNode(a), normNode(b))
+}
+
+// normNode makes empty and nil slices compare equal.
+func normNode(n nodeDoc) nodeDoc {
+	if len(n.RecentHelpfulAt) == 0 {
+		n.RecentHelpfulAt = nil
+	}
+	if len(n.ReportNetworks) == 0 {
+		n.ReportNetworks = nil
+	}
+	return n
+}
+
 // earnedTx runs one earned vote or report: read the state, decide, then write the viewer's vote, the node, the story
 // when the decision moved the node (a promotion, a freeze, a dismissal that may settle a frozen node) and the device and
 // network claims when the act counted ([weight] > 0).
@@ -477,7 +496,11 @@ func (r *firestoreRepo) earnedTx(
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
-		b.Set(r.nodeRef(in.NodeID), res.Node)
+		// The node doc is the hot document of a busy note (Firestore sustains about one write a second per document):
+		// it is written only when the act moved it, never for a recorded-only (weight 0, shadow-muted) vote or report.
+		if nodeMoved(st.Node, res.Node) {
+			b.Set(r.nodeRef(in.NodeID), res.Node)
+		}
 		if res.Transition != transitionNone {
 			b.Set(r.storyRef(st.Story.ID), res.Story)
 		}

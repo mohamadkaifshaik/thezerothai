@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 
+	"golang.org/x/net/idna"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
@@ -107,6 +109,11 @@ func LinkKeys(raw string) []string {
 	host = strings.TrimPrefix(host, "www.")
 	if host == "" || net.ParseIP(strings.Trim(host, "[]")) != nil || !strings.Contains(host, ".") {
 		return nil
+	}
+	// Keys use the ASCII (punycode) host, the form source links are stored in, so a Unicode and a punycode spelling
+	// of one site match each other.
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		host = ascii
 	}
 	var keys []string
 	labels := strings.Split(host, ".")

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+
+	"golang.org/x/sync/singleflight"
 	"time"
 )
 
@@ -23,11 +25,16 @@ type RDAP struct {
 	timeout      time.Duration
 	now          func() time.Time
 
-	mu        sync.Mutex
-	bases     map[string]string // tld -> RDAP base URL
-	basesExp  time.Time
-	cache     map[string]rdapEntry
-	maxCached int
+	// flight collapses concurrent lookups of one domain, and concurrent bootstrap fetches, into one request each.
+	flight singleflight.Group
+
+	mu       sync.Mutex
+	bases    map[string]string // tld -> RDAP base URL
+	basesExp time.Time
+	// basesFailUntil: after a failed bootstrap fetch, lookups fail fast (no request) until then.
+	basesFailUntil time.Time
+	cache          map[string]rdapEntry
+	maxCached      int
 }
 
 type rdapEntry struct {
@@ -46,13 +53,32 @@ const (
 	rdapBodyLimit   = 1 << 20
 	rdapMaxCached   = 10_000
 	rdapBootstrapOK = 24 * time.Hour
+	// rdapBootstrapRetry is how long a failed bootstrap fetch is remembered (lookups fail fast meanwhile).
+	rdapBootstrapRetry = time.Minute
+	// rdapMaxRedirects bounds the redirects one RDAP request follows, all on the host it was sent to.
+	rdapMaxRedirects = 3
 )
+
+// errRDAPBootstrapDown is a lookup's answer while a failed bootstrap fetch is remembered.
+var errRDAPBootstrapDown = errors.New("stories: rdap: bootstrap unavailable")
+
+// errRDAPRedirect refuses a redirect off the RDAP host the request was sent to (or past rdapMaxRedirects).
+var errRDAPRedirect = errors.New("stories: rdap: redirect refused")
 
 // NewRDAP builds the lookup. client nil uses a client with the lookup timeout; bootstrapURL "" uses IANABootstrapURL.
 func NewRDAP(client *http.Client, bootstrapURL string) *RDAP {
 	if client == nil {
 		client = &http.Client{Timeout: rdapTimeout}
 	}
+	// A registry answer may redirect only on its own host, a few times: the lookup never wanders off to another site.
+	c := *client
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > rdapMaxRedirects || req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host {
+			return errRDAPRedirect
+		}
+		return nil
+	}
+	client = &c
 	if bootstrapURL == "" {
 		bootstrapURL = IANABootstrapURL
 	}
@@ -75,20 +101,26 @@ func (r *RDAP) RegisteredAt(ctx context.Context, domain string) (time.Time, bool
 	}
 	r.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(ctx, r.timeout)
-	defer cancel()
-	at, ok, err := r.lookup(ctx, domain)
-	ttl := rdapUnknownTTL
-	if ok {
-		ttl = rdapKnownTTL
-	}
-	r.mu.Lock()
-	if len(r.cache) >= r.maxCached {
-		clear(r.cache)
-	}
-	r.cache[domain] = rdapEntry{at: at, ok: ok, expires: now.Add(ttl)}
-	r.mu.Unlock()
-	return at, ok, err
+	// Concurrent callers for one domain share one lookup. It runs on its own deadline (not the first caller's
+	// cancellation), still bounded by r.timeout.
+	v, err, _ := r.flight.Do("d:"+domain, func() (any, error) {
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.timeout)
+		defer cancel()
+		at, ok, err := r.lookup(lctx, domain)
+		ttl := rdapUnknownTTL
+		if ok {
+			ttl = rdapKnownTTL
+		}
+		r.mu.Lock()
+		if len(r.cache) >= r.maxCached {
+			clear(r.cache)
+		}
+		r.cache[domain] = rdapEntry{at: at, ok: ok, expires: now.Add(ttl)}
+		r.mu.Unlock()
+		return rdapEntry{at: at, ok: ok}, err
+	})
+	e, _ := v.(rdapEntry)
+	return e.at, e.ok, err
 }
 
 func (r *RDAP) lookup(ctx context.Context, domain string) (time.Time, bool, error) {
@@ -127,12 +159,29 @@ func (r *RDAP) base(ctx context.Context, tld string) (string, error) {
 		r.mu.Unlock()
 		return b, nil
 	}
+	if r.now().Before(r.basesFailUntil) {
+		r.mu.Unlock()
+		return "", errRDAPBootstrapDown
+	}
 	r.mu.Unlock()
+	v, err, _ := r.flight.Do("bootstrap", func() (any, error) { return r.fetchBases(ctx) })
+	if err != nil {
+		return "", err
+	}
+	return v.(map[string]string)[tld], nil
+}
+
+// fetchBases downloads and caches the bootstrap file (one fetch however many lookups wait on it); a failure is
+// remembered for rdapBootstrapRetry so lookups fail fast instead of each fetching it again.
+func (r *RDAP) fetchBases(ctx context.Context) (map[string]string, error) {
 	var doc struct {
 		Services [][][]string `json:"services"`
 	}
 	if _, err := r.getJSON(ctx, r.bootstrapURL, &doc); err != nil {
-		return "", err
+		r.mu.Lock()
+		r.basesFailUntil = r.now().Add(rdapBootstrapRetry)
+		r.mu.Unlock()
+		return nil, err
 	}
 	bases := map[string]string{}
 	for _, svc := range doc.Services {
@@ -156,7 +205,7 @@ func (r *RDAP) base(ctx context.Context, tld string) (string, error) {
 	r.mu.Lock()
 	r.bases, r.basesExp = bases, r.now().Add(rdapBootstrapOK)
 	r.mu.Unlock()
-	return bases[tld], nil
+	return bases, nil
 }
 
 var errRDAPStatus = errors.New("stories: rdap: unexpected status")

@@ -114,3 +114,31 @@ func (c *countingRedirects) Resolve(context.Context, string) (string, error) {
 	c.n++
 	return "", errors.New("x")
 }
+
+// Source hosts are stored as ASCII (punycode); a mixed-script look-alike is shown as punycode, a one-script IDN as
+// itself.
+func TestSourceHostsAreASCII(t *testing.T) {
+	got, err := validateSourceURL("https://pаypal.com/login") // Cyrillic а
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got, "https://xn--") {
+		t.Fatalf("stored %q, want the punycode host", got)
+	}
+	if d := DisplayDomain(RootDomain(got)); !strings.HasPrefix(d, "xn--") {
+		t.Fatalf("a mixed-script look-alike is shown as %q", d)
+	}
+	jp, err := validateSourceURL("https://例え.jp/ニュース")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := DisplayDomain(RootDomain(jp)); d != "例え.jp" {
+		t.Fatalf("one-script IDN shown as %q", d)
+	}
+	if d := DisplayDomain("reuters.com"); d != "reuters.com" {
+		t.Fatalf("ascii: %q", d)
+	}
+	if got, _ := validateSourceURL("https://News.Example.com:8443/a"); got != "https://news.example.com:8443/a" {
+		t.Fatalf("port kept: %q", got)
+	}
+}

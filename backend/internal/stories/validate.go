@@ -1,6 +1,8 @@
 package stories
 
 import (
+	"golang.org/x/net/idna"
+
 	"net"
 	"net/url"
 	"strings"
@@ -85,6 +87,20 @@ func validateSourceURL(raw string) (string, error) {
 		return bad("source link must not contain a user name or password")
 	}
 	host := strings.ToLower(u.Hostname())
+	if host != "" && net.ParseIP(strings.Trim(host, "[]")) == nil {
+		// One form for every host: the ASCII (punycode) one. Look-alike Unicode (a Cyrillic "а" in "pаypal.com") is
+		// stored, compared and matched as the xn-- name it really is; DisplayDomain decides how readers see it.
+		ascii, err := idna.Lookup.ToASCII(host)
+		if err != nil {
+			return bad("source link must name a website")
+		}
+		host = ascii
+		port := u.Port()
+		u.Host = host
+		if port != "" {
+			u.Host = host + ":" + port
+		}
+	}
 	switch {
 	case host == "":
 		return bad("source link must name a website")
@@ -106,4 +122,56 @@ func validateSourceURL(raw string) (string, error) {
 		return bad("source link must be at most 2048 characters")
 	}
 	return out, nil
+}
+
+// DisplayDomain is how readers see a stored (ASCII) domain: its Unicode form when every label's letters are from one
+// script (Japanese kana and Han count as one), else the punycode it really is, so a mixed-script look-alike such as
+// "xn--pypal-4ve.com" ("pаypal.com" with a Cyrillic а) is never shown as the site it imitates.
+func DisplayDomain(ascii string) string {
+	if !strings.Contains(ascii, "xn--") {
+		return ascii
+	}
+	uni, err := idna.Lookup.ToUnicode(ascii)
+	if err != nil {
+		return ascii
+	}
+	for _, label := range strings.Split(uni, ".") {
+		if mixedScript(label) {
+			return ascii
+		}
+	}
+	return uni
+}
+
+// mixedScript reports whether the letters of s come from more than one script.
+func mixedScript(s string) bool {
+	seen := ""
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		var sc string
+		switch {
+		case r < 0x80:
+			sc = "Latin"
+		case unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana):
+			sc = "Japanese/Han"
+		default:
+			for name, table := range unicode.Scripts {
+				if unicode.Is(table, r) {
+					sc = name
+					break
+				}
+			}
+		}
+		if unicode.In(r, unicode.Latin) {
+			sc = "Latin"
+		}
+		if seen == "" {
+			seen = sc
+		} else if sc != seen {
+			return true
+		}
+	}
+	return false
 }

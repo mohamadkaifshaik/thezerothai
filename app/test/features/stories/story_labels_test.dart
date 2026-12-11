@@ -88,4 +88,22 @@ void main() {
       'Bridge closure',
     );
   });
+
+  test(
+    'LinkDestination shows the registrable domain and flags look-alikes',
+    () {
+      final a = LinkDestination.of('login.paypal.com.evil-promo.co');
+      expect(a.rootDomain, 'evil-promo.co');
+      expect(a.host, 'login.paypal.com.evil-promo.co');
+      expect(a.lookalike, isFalse);
+      expect(LinkDestination.of('news.bbc.co.uk').rootDomain, 'bbc.co.uk');
+      expect(LinkDestination.of('example.com').rootDomain, 'example.com');
+      final cyr = LinkDestination.of(
+        Uri.parse('https://p\u0430ypal.com/x').host,
+      );
+      expect(cyr.lookalike, isTrue);
+      expect(cyr.rootDomain, 'p\u0430ypal.com');
+      expect(LinkDestination.of('xn--pypal-4ve.com').lookalike, isTrue);
+    },
+  );
 }

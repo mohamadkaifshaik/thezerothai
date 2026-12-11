@@ -351,3 +351,26 @@ func TestTitleNeedsApproval(t *testing.T) {
 		t.Fatalf("scam title: %q", got)
 	}
 }
+
+// A vote or report that moves nothing (weight 0) leaves the hot node doc unwritten; a counted one writes it.
+func TestNodeMovedOnlyWhenCounted(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	st := voteState{Node: n, Story: s}
+	in := voteInput{UID: "voter", NodeID: n.ID, Vote: voteHelpful, Eligible: false, Now: t0}
+	res, changed, err := decideVote(in, st)
+	if err != nil || !changed {
+		t.Fatalf("uncounted vote: changed %v err %v (the vote doc is still written)", changed, err)
+	}
+	if nodeMoved(n, res.Node) {
+		t.Fatalf("an uncounted vote moved the node: %+v", res.Node)
+	}
+	rep, _, _ := decideReport(in, st)
+	if nodeMoved(n, rep.Node) {
+		t.Fatal("an uncounted report moved the node")
+	}
+	in.Eligible = true
+	res, _, _ = decideVote(in, st)
+	if !nodeMoved(n, res.Node) {
+		t.Fatal("a counted vote did not move the node")
+	}
+}

@@ -171,9 +171,16 @@ func (s *Server) checkSource(ctx context.Context, sourceURL, postText string) er
 		return nil
 	}
 	at, ok, err := s.domains.RegisteredAt(ctx, root)
+	// The rule fails open: say so in the request log, by top-level domain only (never the domain itself), so the TLDs
+	// that are never checked (no RDAP service, or lookups failing) show up.
+	tld := root[strings.LastIndexByte(root, '.')+1:]
 	if err != nil {
 		logger.SetRequestField(ctx, "source_age_lookup_failed", true)
+		logger.SetRequestField(ctx, "source_age_fail_open_tld", tld)
 		return nil
+	}
+	if !ok {
+		logger.SetRequestField(ctx, "source_age_fail_open_tld", tld)
 	}
 	if ok && s.now().Sub(at) < MinSourceDomainAge {
 		return precondition(reasonSourceTooNew, "this source's website is too new to be used as evidence")

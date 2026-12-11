@@ -425,6 +425,11 @@ func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceTok
 	if err != nil {
 		return voteInput{}, err
 	}
+	if s.hasher != nil && deviceToken == "" {
+		// Device dedup is on and the call names no device: it would dodge the one-account-per-device rule (a scripted
+		// client simply leaves the token out; the app always sends one), so it is recorded but never counted.
+		eligible = false
+	}
 	return voteInput{
 		UID: uid, NodeID: n.ID, Eligible: eligible, Now: s.now().UTC(),
 		DeviceHash: s.hasher.device(n.ID, deviceToken), SubnetHash: s.hasher.subnet(n.ID, h),
@@ -536,7 +541,7 @@ func nodeToWire(n *nodeDoc, mine *voteDoc, uid string) *sv.StoryNode {
 		}
 	}
 	out := &sv.StoryNode{
-		NodeId: n.ID, Summary: n.Summary, SourceUrl: n.SourceURL, SourceDomain: RootDomain(n.SourceURL),
+		NodeId: n.ID, Summary: n.Summary, SourceUrl: n.SourceURL, SourceDomain: DisplayDomain(RootDomain(n.SourceURL)),
 		HelpfulCount: clampInt32(helpful), UnhelpfulCount: clampInt32(unhelpful), NoContextNeededCount: clampInt32(noContext),
 		CreatedAt: timestamppb.New(n.CreatedAt), AuthoredByViewer: n.AuthorID == uid,
 	}
