@@ -191,6 +191,49 @@ func (a rankingsActivePlanAdapter) NextPublicPlanByOrganiser(ctx context.Context
 	return nil, nil
 }
 
+// The daily rankings rollup rides the hourly trends-refresh tick (dev and prod), after the refresh and the ciphertext
+// sweep, on their leftover time: Cloud Scheduler's 3 free jobs per billing account are all taken. It runs at most
+// once per day from 02:30 IST (RunRollupIfDue), so the other 23 ticks cost one meta read. A run that does not fit is
+// retried on the next tick; rankings_rollup_success stops appearing if it never fits, which the 26 h alert catches.
+const (
+	rankingsRollupEvent  = "rankings_rollup_step"
+	rankingsRollupCutoff = 28 * time.Second
+	rankingsRollupMax    = 20 * time.Second
+	rankingsRollupMin    = 5 * time.Second
+)
+
+type rankingsRollupStep struct {
+	svc      *rankings.Service
+	readOnly bool
+	log      *slog.Logger
+}
+
+// Run never fails the route: the outcome is logged.
+func (s rankingsRollupStep) Run(ctx context.Context) error {
+	if s.svc == nil {
+		return nil
+	}
+	if s.readOnly {
+		s.log.InfoContext(ctx, rankingsRollupEvent, "outcome", "skipped_readonly")
+		return nil
+	}
+	res, ran, err := s.svc.RunRollupIfDue(ctx)
+	switch {
+	case err != nil:
+		s.log.ErrorContext(ctx, rankingsRollupEvent, "outcome", "failed", "err", err)
+		return err
+	case ran:
+		s.log.InfoContext(ctx, rankingsRollupEvent, "outcome", "done", "boards_written", res.BoardsWritten)
+	}
+	return nil
+}
+
+func withRankingsRollup(inner http.Handler, step rankingsRollupStep, projectID string, now func() time.Time) http.Handler {
+	return withCronStep(inner, cronStepBudget{
+		event: rankingsRollupEvent, cutoff: rankingsRollupCutoff, max: rankingsRollupMax, min: rankingsRollupMin, skipLevel: slog.LevelWarn,
+	}, step.Run, step.log, projectID, now)
+}
+
 func rankingsRollupHandler(svc *rankings.Service, log *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

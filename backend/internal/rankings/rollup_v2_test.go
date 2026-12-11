@@ -1,0 +1,222 @@
+package rankings
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestRankCandidates_CompetitionRanksAndTieOrder(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	cands := []rollupCandidate{
+		{uid: "d", score: 5, breakdown: ScoreBreakdown{TotalPoints: 5}, lastScored: t0},
+		{uid: "b", score: 8, breakdown: ScoreBreakdown{TotalPoints: 8}, lastScored: t0.Add(time.Hour)},
+		{uid: "a", score: 10, breakdown: ScoreBreakdown{TotalPoints: 10}, lastScored: t0},
+		{uid: "c", score: 8, breakdown: ScoreBreakdown{TotalPoints: 8}, lastScored: t0}, // reached 8 first
+		{uid: "e", score: 8, breakdown: ScoreBreakdown{TotalPoints: 12}, lastScored: t0.Add(2 * time.Hour)},
+		{uid: "f", score: 8, breakdown: ScoreBreakdown{TotalPoints: 8}, lastScored: t0}, // same time as c: uid
+	}
+	ranks := rankCandidates(cands)
+	var order []string
+	for _, c := range cands {
+		order = append(order, c.uid)
+	}
+	wantOrder := []string{"a", "e", "c", "f", "b", "d"}
+	wantRanks := []int32{1, 2, 2, 2, 2, 6}
+	if fmt.Sprint(order) != fmt.Sprint(wantOrder) || fmt.Sprint(ranks) != fmt.Sprint(wantRanks) {
+		t.Fatalf("order %v ranks %v, want %v %v", order, ranks, wantOrder, wantRanks)
+	}
+}
+
+// rollupFixture opts n creators into Hyderabad and gives creator i likes worth points[i].
+func rollupFixture(t *testing.T, minCreators int, points []int) (*Service, *memRepo) {
+	t.Helper()
+	repo := newMemRepo()
+	svc := newGuardTestService(t, repo, nil)
+	svc.minCreators = minCreators
+	ctx := context.Background()
+	at := svc.now()
+	for i, pts := range points {
+		uid := fmt.Sprintf("c%02d", i)
+		repo.profiles[uid] = RankingProfile{UID: uid, OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", DistrictName: "Hyderabad"}
+		for j := 0; j < pts/int(PointsPostLike); j++ {
+			if err := svc.RecordEngagement(ctx, EngagementInput{CreatorUID: uid, ActorUID: fmt.Sprintf("fan%d", j), ContentID: fmt.Sprintf("p-%s-%d", uid, j), Kind: EventPostLike, At: at}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return svc, repo
+}
+
+func hydWeek(repo *memRepo) BoardSnapshot {
+	return repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]
+}
+
+func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4})
+	ctx := context.Background()
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]; ok {
+		t.Fatal("a board with 2 scored creators was created")
+	}
+	if len(repo.userRanks) != 0 {
+		t.Fatalf("ranks written for an unpublished board: %d", len(repo.userRanks))
+	}
+	lb, err := svc.GetLeaderboard(ctx, "c00", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lb.Entries) != 0 || lb.Viewer.Rank != 0 || lb.Viewer.TotalPoints != 6 {
+		t.Fatalf("sparse board view = %d entries, viewer %+v; want empty board, own points, no rank", len(lb.Entries), lb.Viewer)
+	}
+
+	// A third creator with points publishes it.
+	repo.profiles["c09"] = RankingProfile{UID: "c09", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd"}
+	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "c09", ActorUID: "fanx", ContentID: "px", Kind: EventPostLike, At: svc.now()})
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := hydWeek(repo); len(got.Entries) != 3 || got.ScoredCreators != 3 {
+		t.Fatalf("board with 3 creators = %+v", got)
+	}
+}
+
+func TestRollup_TiesAtTheCutoffAreAllShown(t *testing.T) {
+	// 12 creators: 9 with distinct scores, then three tied for 10th.
+	pts := []int{40, 38, 36, 34, 32, 30, 28, 26, 24, 10, 10, 10}
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, pts)
+	if _, err := svc.RunRollup(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	b := hydWeek(repo)
+	if len(b.Entries) != 12 {
+		t.Fatalf("entries = %d, want 12 (three tied at rank 10)", len(b.Entries))
+	}
+	for _, e := range b.Entries[9:] {
+		if e.Rank != 10 {
+			t.Fatalf("tied entry %s rank %d, want 10", e.UID, e.Rank)
+		}
+	}
+	if b.CutoffScore != 10 {
+		t.Fatalf("cutoff = %d", b.CutoffScore)
+	}
+}
+
+func TestRollup_UnchangedBoardsAreNotRewritten(t *testing.T) {
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4, 2})
+	ctx := context.Background()
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// The second run records previous ranks (a content change); the third has nothing new.
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	before := repo.snapshotWrites
+	res, err := svc.RunRollup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.snapshotWrites != before || res.BoardsWritten != 0 || res.BoardsSkipped == 0 {
+		t.Fatalf("third run wrote %d boards (result %+v), want 0", repo.snapshotWrites-before, res)
+	}
+	if e := hydWeek(repo).Entries[0]; e.PreviousRank != 1 {
+		t.Fatalf("previous rank = %d, want 1", e.PreviousRank)
+	}
+}
+
+func TestRollup_BoardsThatLoseEveryCreatorAreEmptied(t *testing.T) {
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4, 2})
+	ctx := context.Background()
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Everyone leaves without the withdrawal clean-up (e.g. erased accounts).
+	for uid, p := range repo.profiles {
+		p.OptedIn = false
+		repo.profiles[uid] = p
+	}
+	res, err := svc.RunRollup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hydWeek(repo); len(got.Entries) != 0 || res.BoardsEmptied == 0 {
+		t.Fatalf("stale board kept %d entries (result %+v)", len(got.Entries), res)
+	}
+	if len(repo.meta.Boards) != 0 {
+		t.Fatalf("meta still lists %v", repo.meta.Boards)
+	}
+}
+
+func TestRollup_LeaseKeepsRunsApart(t *testing.T) {
+	svc, repo := rollupFixture(t, 1, []int{2})
+	ctx := context.Background()
+	repo.leases[rollupLeaseName] = leaseDoc{Holder: "other", Until: svc.now().Add(time.Minute)}
+	res, err := svc.RunRollup(ctx)
+	if err != nil || !res.LeaseHeld || repo.snapshotWrites != 0 {
+		t.Fatalf("run under another lease = %+v, %v, writes %d", res, err, repo.snapshotWrites)
+	}
+	// An expired lease is taken over, and released after the run.
+	repo.leases[rollupLeaseName] = leaseDoc{Holder: "other", Until: svc.now().Add(-time.Minute)}
+	if res, err := svc.RunRollup(ctx); err != nil || res.LeaseHeld || res.BoardsWritten == 0 {
+		t.Fatalf("run after expiry = %+v, %v", res, err)
+	}
+	if _, held := repo.leases[rollupLeaseName]; held {
+		t.Fatal("lease not released")
+	}
+}
+
+func TestRollup_OneRankDocumentPerCreator(t *testing.T) {
+	svc, repo := rollupFixture(t, 1, []int{6, 4})
+	if _, err := svc.RunRollup(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	grouped := groupUserRanks(func() []UserRankDoc {
+		var out []UserRankDoc
+		for _, d := range repo.userRanks {
+			out = append(out, d)
+		}
+		return out
+	}())
+	if len(grouped) != 2 {
+		t.Fatalf("rank documents = %d, want one per creator", len(grouped))
+	}
+	// City, State and Country x week and month for "all" and "posts" (the only pillars with points).
+	if n := len(grouped["c00"].Ranks); n != 12 {
+		t.Fatalf("c00 ranks = %d, want 12", n)
+	}
+}
+
+func TestRunRollupIfDue_OncePerDayFrom0230IST(t *testing.T) {
+	svc, repo := rollupFixture(t, 1, []int{2})
+	ctx := context.Background()
+	ist := time.FixedZone("IST", 5*3600+30*60)
+	at := func(h, m int, day int) time.Time { return time.Date(2026, 12, day, h, m, 0, 0, ist) }
+	clock := at(15, 0, 6)
+	svc.now = func() time.Time { return clock }
+
+	run := func(want bool) {
+		t.Helper()
+		_, ran, err := svc.RunRollupIfDue(ctx)
+		if err != nil || ran != want {
+			t.Fatalf("at %s ran=%v err=%v, want ran=%v", clock.Format(time.RFC3339), ran, err, want)
+		}
+	}
+	run(true)  // first ever run: due right away
+	run(false) // same slot
+	clock = at(2, 7, 7)
+	run(false) // before 02:30 IST the next day: still the same slot
+	clock = at(3, 7, 7)
+	run(true) // first tick after 02:30 IST
+	clock = at(23, 7, 7)
+	run(false)
+	if repo.meta == nil || !repo.meta.LastSuccessAt.Equal(at(3, 7, 7).UTC()) {
+		t.Fatalf("meta = %+v", repo.meta)
+	}
+	svc.flags = &fakeFlags{off: true}
+	clock = at(3, 7, 8)
+	run(false) // globally off
+}

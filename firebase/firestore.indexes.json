@@ -371,6 +371,11 @@
 
     { "collectionGroup": "idempotency", "fieldPath": "result", "indexes": [] },
 
+    { "collectionGroup": "rankingsSnapshots", "fieldPath": "entries", "indexes": [] },
+    { "collectionGroup": "rankingsDaily", "fieldPath": "breakdown", "indexes": [] },
+    { "collectionGroup": "rankingsEvents", "fieldPath": "delta", "indexes": [] },
+    { "collectionGroup": "rankingsUserRanks", "fieldPath": "ranks", "indexes": [] },
+
     { "collectionGroup": "notifications", "fieldPath": "actor", "indexes": [] },
     {
       "collectionGroup": "notifications",

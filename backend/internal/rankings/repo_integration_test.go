@@ -284,3 +284,61 @@ func TestFirestoreRepo_ScoringV2(t *testing.T) {
 		}
 	}
 }
+
+func TestFirestoreRepo_RollupStorage(t *testing.T) {
+	repo, client := newIntegrationRepo(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+
+	// Lease: one holder at a time, taken over once expired, released only by its holder.
+	name := itUID("lease")
+	if ok, err := repo.AcquireLease(ctx, name, "a", now, time.Minute); err != nil || !ok {
+		t.Fatalf("first acquire = %v, %v", ok, err)
+	}
+	if ok, _ := repo.AcquireLease(ctx, name, "b", now.Add(30*time.Second), time.Minute); ok {
+		t.Fatal("second holder got a live lease")
+	}
+	if err := repo.ReleaseLease(ctx, name, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := repo.AcquireLease(ctx, name, "b", now.Add(2*time.Minute), time.Minute); !ok {
+		t.Fatal("expired lease not taken over")
+	}
+	if err := repo.ReleaseLease(ctx, name, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := repo.AcquireLease(ctx, name, "c", now.Add(2*time.Minute), time.Minute); !ok {
+		t.Fatal("released lease not free")
+	}
+
+	// Meta round trip.
+	if err := repo.PutRollupMeta(ctx, RollupMeta{Boards: []string{"k1"}, LastSuccessAt: now, Creators: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := repo.GetRollupMeta(ctx); err != nil || m == nil || len(m.Boards) != 1 || m.Creators != 3 {
+		t.Fatalf("meta = %+v, %v", m, err)
+	}
+
+	// One rank document per creator; a later run replaces the whole set.
+	uid := itUID("ranks")
+	k1, k2 := BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll), BoardKey(ScopeState, "IN-TG", WindowWeek, CategoryAll)
+	if err := repo.PutUserRanks(ctx, []UserRankDoc{
+		{UID: uid, BoardKey: k1, Rank: 2, TotalPoints: 9, UpdatedAt: now},
+		{UID: uid, BoardKey: k2, Rank: 5, TotalPoints: 9, UpdatedAt: now},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	docs, err := client.Collection(colUserRanks).Where("uid", "==", uid).Documents(ctx).GetAll()
+	if err != nil || len(docs) != 1 || docs[0].Ref.ID != uid {
+		t.Fatalf("rank documents = %d, %v; want one with the uid as id", len(docs), err)
+	}
+	if r, err := repo.GetUserRank(ctx, uid, k2); err != nil || r == nil || r.Rank != 5 || r.UID != uid || r.BoardKey != k2 {
+		t.Fatalf("GetUserRank = %+v, %v", r, err)
+	}
+	if err := repo.PutUserRanks(ctx, []UserRankDoc{{UID: uid, BoardKey: k1, Rank: 1, UpdatedAt: now}}); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := repo.GetUserRank(ctx, uid, k2); r != nil {
+		t.Fatalf("board the creator left still ranked: %+v", r)
+	}
+}

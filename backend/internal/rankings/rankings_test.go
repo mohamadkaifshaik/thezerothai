@@ -77,7 +77,10 @@ type memRepo struct {
 	userRanks map[string]UserRankDoc
 
 	snapshotReads     int
+	snapshotWrites    int
 	profileBatchReads int
+	leases            map[string]leaseDoc
+	meta              *RollupMeta
 }
 
 func newMemRepo() *memRepo {
@@ -91,6 +94,7 @@ func newMemRepo() *memRepo {
 		daily:     map[string]DailyScore{},
 		snapshots: map[string]BoardSnapshot{},
 		userRanks: map[string]UserRankDoc{},
+		leases:    map[string]leaseDoc{},
 	}
 }
 
@@ -277,6 +281,35 @@ func (m *memRepo) GetSnapshot(_ context.Context, boardKey string) (*BoardSnapsho
 
 func (m *memRepo) PutSnapshot(_ context.Context, snap BoardSnapshot) error {
 	m.snapshots[snap.BoardKey] = snap
+	m.snapshotWrites++
+	return nil
+}
+
+func (m *memRepo) AcquireLease(_ context.Context, name, holder string, now time.Time, ttl time.Duration) (bool, error) {
+	if l, ok := m.leases[name]; ok && l.Holder != holder && l.Until.After(now) {
+		return false, nil
+	}
+	m.leases[name] = leaseDoc{Holder: holder, Until: now.Add(ttl)}
+	return true, nil
+}
+
+func (m *memRepo) ReleaseLease(_ context.Context, name, holder string) error {
+	if l, ok := m.leases[name]; ok && l.Holder == holder {
+		delete(m.leases, name)
+	}
+	return nil
+}
+
+func (m *memRepo) GetRollupMeta(context.Context) (*RollupMeta, error) {
+	if m.meta == nil {
+		return nil, nil
+	}
+	c := *m.meta
+	return &c, nil
+}
+
+func (m *memRepo) PutRollupMeta(_ context.Context, meta RollupMeta) error {
+	m.meta = &meta
 	return nil
 }
 
@@ -289,6 +322,16 @@ func (m *memRepo) GetUserRank(_ context.Context, uid, boardKey string) (*UserRan
 }
 
 func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {
+	// Like the Firestore repo: one whole document per creator, so boards the creator left drop out.
+	written := map[string]bool{}
+	for _, d := range docs {
+		written[d.UID] = true
+	}
+	for k, d := range m.userRanks {
+		if written[d.UID] {
+			delete(m.userRanks, k)
+		}
+	}
 	for _, d := range docs {
 		m.userRanks[fmt.Sprintf("%s_%s", d.UID, d.BoardKey)] = d
 	}
@@ -363,6 +406,8 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 		Directory: dir,
 		Flags:     &fakeFlags{},
 		Now:       func() time.Time { return now },
+		// Two creators: the publish threshold has its own test.
+		MinCreatorsPerBoard: 1,
 	})
 
 	ctx := context.Background()

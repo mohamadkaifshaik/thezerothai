@@ -178,9 +178,33 @@ type BoardSnapshot struct {
 	Entries     []SnapshotEntry `firestore:"entries"`
 	CutoffScore int64           `firestore:"cutoffScore"`
 	UpdatedAt   time.Time       `firestore:"updatedAt"`
+	// ScoredCreators is how many opted-in creators of the region have points on this board. Below
+	// MinCreatorsPerBoard the board is not published (no entries) so a lone creator never "tops" a region.
+	ScoredCreators int32 `firestore:"scoredCreators"`
+	// ContentHash covers everything but UpdatedAt: an unchanged board is not rewritten.
+	ContentHash string `firestore:"contentHash,omitempty"`
 }
 
-// UserRankDoc is stored at rankingsUserRanks/{uid}_{boardKey}.
+// RollupMeta is rankingsMeta/rollup: what the last successful run published, so the next one can empty boards
+// that lost all their creators without listing the snapshots collection.
+type RollupMeta struct {
+	Boards        []string  `firestore:"boards"`
+	LastSuccessAt time.Time `firestore:"lastSuccessAt"`
+	Creators      int       `firestore:"creators"`
+	BoardsWritten int       `firestore:"boardsWritten"`
+	BoardsSkipped int       `firestore:"boardsSkipped"`
+}
+
+// userRanksDoc is rankingsUserRanks/{uid}: every board rank of one creator in one document (one write per creator
+// per rollup instead of 30).
+type userRanksDoc struct {
+	UID       string                 `firestore:"uid"`
+	Ranks     map[string]UserRankDoc `firestore:"ranks"`
+	UpdatedAt time.Time              `firestore:"updatedAt"`
+	ExpireAt  time.Time              `firestore:"expireAt"`
+}
+
+// UserRankDoc is one board rank of a creator, stored in the ranks map of rankingsUserRanks/{uid}.
 type UserRankDoc struct {
 	UID         string         `firestore:"uid"`
 	BoardKey    string         `firestore:"boardKey"`
@@ -314,6 +338,12 @@ type Repo interface {
 
 	GetSnapshot(ctx context.Context, boardKey string) (*BoardSnapshot, error)
 	PutSnapshot(ctx context.Context, snap BoardSnapshot) error
+	// AcquireLease takes the named lease for holder until now+ttl unless another holder has it. ReleaseLease drops it
+	// if holder still has it.
+	AcquireLease(ctx context.Context, name, holder string, now time.Time, ttl time.Duration) (bool, error)
+	ReleaseLease(ctx context.Context, name, holder string) error
+	GetRollupMeta(ctx context.Context) (*RollupMeta, error)
+	PutRollupMeta(ctx context.Context, m RollupMeta) error
 
 	GetUserRank(ctx context.Context, uid, boardKey string) (*UserRankDoc, error)
 	PutUserRanks(ctx context.Context, docs []UserRankDoc) error

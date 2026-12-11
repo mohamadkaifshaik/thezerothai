@@ -3,11 +3,14 @@ package rankings
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -22,6 +25,7 @@ const (
 	colDaily       = "rankingsDaily"
 	colSnapshots   = "rankingsSnapshots"
 	colUserRanks   = "rankingsUserRanks"
+	colMeta        = "rankingsMeta"
 	colIdempotency = "idempotency"
 )
 
@@ -484,16 +488,22 @@ func (r *FirestoreRepo) ListDailyScoresInDays(ctx context.Context, days []string
 		return nil, nil
 	}
 	minDay := days[len(days)-1]
-	docs, err := r.client.Collection(colDaily).Where("day", ">=", minDay).Documents(ctx).GetAll()
-	if err != nil {
-		return nil, fmt.Errorf("rankings: list daily scores: %w", err)
-	}
 	daySet := make(map[string]bool, len(days))
 	for _, d := range days {
 		daySet[d] = true
 	}
-	out := make([]DailyScore, 0, len(docs))
-	for _, d := range docs {
+	// Streamed, not GetAll: the window can hold opted-in creators x 30 docs.
+	it := r.client.Collection(colDaily).Where("day", ">=", minDay).Documents(ctx)
+	defer it.Stop()
+	var out []DailyScore
+	for {
+		d, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("rankings: list daily scores: %w", err)
+		}
 		var ds DailyScore
 		if err := d.DataTo(&ds); err != nil {
 			continue
@@ -526,32 +536,39 @@ func (r *FirestoreRepo) PutSnapshot(ctx context.Context, snap BoardSnapshot) err
 }
 
 func (r *FirestoreRepo) GetUserRank(ctx context.Context, uid, boardKey string) (*UserRankDoc, error) {
-	id := fmt.Sprintf("%s_%s", uid, boardKey)
-	snap, err := r.client.Collection(colUserRanks).Doc(id).Get(ctx)
+	snap, err := r.client.Collection(colUserRanks).Doc(uid).Get(ctx)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
 		}
-		return nil, logger.RedactErr(fmt.Errorf("rankings: get user rank %s: %w", logger.HashUID(uid), err), uid)
+		return nil, logger.RedactErr(fmt.Errorf("rankings: get user ranks %s: %w", logger.HashUID(uid), err), uid)
 	}
-	var doc UserRankDoc
+	var doc userRanksDoc
 	if err := snap.DataTo(&doc); err != nil {
-		return nil, fmt.Errorf("rankings: decode user rank: %w", err)
+		return nil, logger.RedactErr(fmt.Errorf("rankings: decode user ranks %s: %w", logger.HashUID(uid), err), uid)
 	}
-	return &doc, nil
+	rank, ok := doc.Ranks[boardKey]
+	if !ok {
+		return nil, nil
+	}
+	rank.UID, rank.BoardKey = uid, boardKey
+	return &rank, nil
 }
 
+// PutUserRanks writes one rankingsUserRanks/{uid} document per creator holding all of that creator's board ranks from
+// this run (a whole-document Set: boards the creator left drop out).
 func (r *FirestoreRepo) PutUserRanks(ctx context.Context, docs []UserRankDoc) error {
-	if len(docs) == 0 {
-		return nil
+	grouped := groupUserRanks(docs)
+	uids := make([]string, 0, len(grouped))
+	for uid := range grouped {
+		uids = append(uids, uid)
 	}
+	sort.Strings(uids)
 	const chunk = 400
-	for i := 0; i < len(docs); i += chunk {
-		end := min(i+chunk, len(docs))
+	for i := 0; i < len(uids); i += chunk {
 		b := store.NewFirestoreBatch(r.client)
-		for _, doc := range docs[i:end] {
-			id := fmt.Sprintf("%s_%s", doc.UID, doc.BoardKey)
-			b.Set(r.client.Collection(colUserRanks).Doc(id), doc)
+		for _, uid := range uids[i:min(i+chunk, len(uids))] {
+			b.Set(r.client.Collection(colUserRanks).Doc(uid), grouped[uid])
 		}
 		if err := b.Commit(ctx); err != nil {
 			return err
@@ -560,21 +577,110 @@ func (r *FirestoreRepo) PutUserRanks(ctx context.Context, docs []UserRankDoc) er
 	return nil
 }
 
+func groupUserRanks(docs []UserRankDoc) map[string]userRanksDoc {
+	out := make(map[string]userRanksDoc)
+	for _, d := range docs {
+		g, ok := out[d.UID]
+		if !ok {
+			g = userRanksDoc{UID: d.UID, Ranks: map[string]UserRankDoc{}}
+		}
+		key := d.BoardKey
+		d.UID, d.BoardKey = "", "" // implied by the document id and the map key
+		g.Ranks[key] = d
+		if d.UpdatedAt.After(g.UpdatedAt) {
+			g.UpdatedAt, g.ExpireAt = d.UpdatedAt, d.ExpireAt
+		}
+		out[g.UID] = g
+	}
+	return out
+}
+
+// DeleteUserRanks removes uid's rank document, and any per-board documents an older rollup left.
 func (r *FirestoreRepo) DeleteUserRanks(ctx context.Context, uid string) error {
 	docs, err := r.client.Collection(colUserRanks).Where("uid", "==", uid).Select().Documents(ctx).GetAll()
 	if err != nil {
 		return logger.RedactErr(fmt.Errorf("rankings: list user ranks %s: %w", logger.HashUID(uid), err), uid)
 	}
-	for i := 0; i < len(docs); i += 400 {
+	refs := []*firestore.DocumentRef{r.client.Collection(colUserRanks).Doc(uid)}
+	for _, d := range docs {
+		if d.Ref.ID != uid {
+			refs = append(refs, d.Ref)
+		}
+	}
+	for i := 0; i < len(refs); i += 400 {
 		b := store.NewFirestoreBatch(r.client)
-		for _, d := range docs[i:min(i+400, len(docs))] {
-			b.Delete(d.Ref)
+		for _, ref := range refs[i:min(i+400, len(refs))] {
+			b.Delete(ref)
 		}
 		if err := b.Commit(ctx); err != nil {
 			return logger.RedactErr(fmt.Errorf("rankings: delete user ranks %s: %w", logger.HashUID(uid), err), uid)
 		}
 	}
 	return nil
+}
+
+type leaseDoc struct {
+	Holder string    `firestore:"holder"`
+	Until  time.Time `firestore:"until"`
+}
+
+func (r *FirestoreRepo) AcquireLease(ctx context.Context, name, holder string, now time.Time, ttl time.Duration) (bool, error) {
+	ref := r.client.Collection(colMeta).Doc(name)
+	var got bool
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		got = false
+		snap, err := tx.Get(ref)
+		if err != nil && status.Code(err) != codes.NotFound {
+			return err
+		}
+		if err == nil {
+			var l leaseDoc
+			if err := snap.DataTo(&l); err == nil && l.Holder != holder && l.Until.After(now) {
+				return nil
+			}
+		}
+		got = true
+		return tx.Set(ref, leaseDoc{Holder: holder, Until: now.Add(ttl)})
+	})
+	return got, err
+}
+
+func (r *FirestoreRepo) ReleaseLease(ctx context.Context, name, holder string) error {
+	ref := r.client.Collection(colMeta).Doc(name)
+	return r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(ref)
+		if status.Code(err) == codes.NotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var l leaseDoc
+		if err := snap.DataTo(&l); err != nil || l.Holder != holder {
+			return err
+		}
+		return tx.Delete(ref)
+	})
+}
+
+func (r *FirestoreRepo) GetRollupMeta(ctx context.Context) (*RollupMeta, error) {
+	snap, err := r.client.Collection(colMeta).Doc("rollup").Get(ctx)
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("rankings: get rollup meta: %w", err)
+	}
+	var m RollupMeta
+	if err := snap.DataTo(&m); err != nil {
+		return nil, fmt.Errorf("rankings: decode rollup meta: %w", err)
+	}
+	return &m, nil
+}
+
+func (r *FirestoreRepo) PutRollupMeta(ctx context.Context, m RollupMeta) error {
+	_, err := r.client.Collection(colMeta).Doc("rollup").Set(ctx, m)
+	return err
 }
 
 // PurgeUser erases the caller's rankingsProfile, rankingsDaily, and rankingsUserRanks documents on account deletion.
