@@ -277,7 +277,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		// A board's creators withdrawn since the rollup are already filtered from entries; the count is the rollup's.
 		NextRefreshAt:  NextRollupAt(s.now()),
 		ScoredCreators: snap.ScoredCreators,
-		MinCreators:    int32(s.minCreators),
+		MinCreators:    clampInt32(s.minCreators),
 	}, nil
 }
 
