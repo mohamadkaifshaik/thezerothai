@@ -47,6 +47,8 @@ type areaEntry struct {
 	Aliases    []string `json:"aliases"`
 	Neighbours []string `json:"neighbours"`
 	Retired    bool     `json:"retired"`
+	State      string   `json:"state,omitempty"`
+	Successor  string   `json:"successor,omitempty"`
 }
 
 // StaticCatalog is the parsed, validated catalogue. It is immutable after ParseCatalog and safe for concurrent use.
@@ -107,12 +109,18 @@ func ParseCatalog(data []byte) (*StaticCatalog, error) {
 			return nil, err
 		}
 	}
+	for _, e := range f.Areas {
+		if err := validateSuccessor(e, f.Areas, byID); err != nil {
+			return nil, err
+		}
+	}
 	c := &StaticCatalog{version: f.Version, areas: make([]Area, len(f.Areas)), byID: byID}
 	for i, e := range f.Areas {
 		city := f.Areas[byID[e.City]]
 		c.areas[i] = Area{
 			ID: e.ID, Name: e.Name, Kind: e.Kind, CityID: e.City, CityName: city.Name,
 			Aliases: nonNil(e.Aliases), Neighbours: nonNil(e.Neighbours), Retired: e.Retired,
+			State: city.State, Successor: e.Successor,
 		}
 	}
 	return c, nil
@@ -144,6 +152,9 @@ func validateEntry(e areaEntry, all []areaEntry, byID map[string]int) error {
 	}
 	switch e.Kind {
 	case KindCity:
+		if _, ok := states[e.State]; !ok {
+			return fmt.Errorf("location: city %q: state %q is not an ISO 3166-2:IN state or union territory code", e.ID, e.State)
+		}
 		if !cityIDRe.MatchString(e.ID) {
 			return fmt.Errorf("location: city id %q does not match %s", e.ID, cityIDRe)
 		}
@@ -160,6 +171,9 @@ func validateEntry(e areaEntry, all []areaEntry, byID map[string]int) error {
 	}
 	if !areaIDRe.MatchString(e.ID) {
 		return fmt.Errorf("location: area id %q does not match %s", e.ID, areaIDRe)
+	}
+	if e.State != "" {
+		return fmt.Errorf("location: area %q: only a CITY carries a state (an AREA inherits its city's)", e.ID)
 	}
 	ci, ok := byID[e.City]
 	if !ok || all[ci].Kind != KindCity {
@@ -190,6 +204,55 @@ func validateEntry(e areaEntry, all []areaEntry, byID map[string]int) error {
 		seen[n] = true
 	}
 	return nil
+}
+
+// validateSuccessor checks the successor rules: only a retired entry has one, it names another existing entry, the
+// chain ends at a live entry within len(all) steps (no cycle), and a retired entry lists no neighbours (nobody browses
+// into it).
+func validateSuccessor(e areaEntry, all []areaEntry, byID map[string]int) error {
+	if e.Successor == "" {
+		return nil
+	}
+	if !e.Retired {
+		return fmt.Errorf("location: area %q: only a retired entry may name a successor", e.ID)
+	}
+	if len(e.Neighbours) > 0 {
+		return fmt.Errorf("location: area %q: a retired entry with a successor lists no neighbours", e.ID)
+	}
+	cur := e
+	for steps := 0; ; steps++ {
+		if steps > len(all) {
+			return fmt.Errorf("location: area %q: successor chain loops", e.ID)
+		}
+		i, ok := byID[cur.Successor]
+		if !ok {
+			return fmt.Errorf("location: area %q: successor %q does not exist", cur.ID, cur.Successor)
+		}
+		next := all[i]
+		if next.ID == e.ID {
+			return fmt.Errorf("location: area %q: successor chain loops", e.ID)
+		}
+		if !next.Retired {
+			return nil
+		}
+		if next.Successor == "" {
+			return fmt.Errorf("location: area %q: successor chain ends at retired %q", e.ID, next.ID)
+		}
+		cur = next
+	}
+}
+
+// Resolve follows id's successor chain to the live entry that replaced it; a live id resolves to itself. ok is false for
+// an unknown id, or for a retired id without a successor.
+func (c *StaticCatalog) Resolve(id string) (Area, bool) {
+	a, ok := c.Lookup(id)
+	for steps := 0; ok && a.Retired; steps++ {
+		if a.Successor == "" || steps > len(c.areas) {
+			return Area{}, false
+		}
+		a, ok = c.Lookup(a.Successor)
+	}
+	return a, ok
 }
 
 func contains(s []string, v string) bool {

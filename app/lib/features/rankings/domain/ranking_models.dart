@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 enum RankingScope {
-  district('District'),
+  district('City'),
   state('State'),
   country('Country');
 

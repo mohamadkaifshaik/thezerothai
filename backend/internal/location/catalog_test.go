@@ -139,7 +139,7 @@ func TestValidIDFormat_SharedFixture(t *testing.T) {
 
 // TestParseCatalog_Rejects: each structural rule fails the parse, naming the problem.
 func TestParseCatalog_Rejects(t *testing.T) {
-	city := `{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "aliases": [], "neighbours": [], "retired": false}`
+	city := `{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false}`
 	a := func(id, nb string) string {
 		return `{"id": "` + id + `", "name": "X", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [` + nb + `], "retired": false}`
 	}
@@ -169,6 +169,21 @@ func TestParseCatalog_Rejects(t *testing.T) {
 		{"empty name", doc("1", strings.Replace(city, `"Bengaluru"`, `""`, 1)), "name"},
 		{"unknown field", doc("1", strings.Replace(city, `"retired"`, `"lat": 1, "retired"`, 1)), "unknown field"},
 		{"too big", append(doc("1", city), make([]byte, MaxCatalogBytes)...), "bytes"},
+		{"city without state", doc("1", strings.Replace(city, `"state": "IN-KA", `, "", 1)), "state"},
+		{"city with unknown state", doc("1", strings.Replace(city, `"IN-KA"`, `"IN-XX"`, 1)), "state"},
+		{"city with lower-case state", doc("1", strings.Replace(city, `"IN-KA"`, `"in-ka"`, 1)), "state"},
+		{"area with a state", doc("1", city, strings.Replace(a("in.blr.aa", ""), `"aliases"`, `"state": "IN-KA", "aliases"`, 1)), "only a CITY carries a state"},
+		{"live entry with successor", doc("1", city, strings.Replace(a("in.blr.aa", ""), `"retired": false`, `"retired": false, "successor": "in.blr"`, 1)), "only a retired entry"},
+		{"missing successor", doc("1", city, strings.Replace(a("in.blr.aa", ""), `"retired": false`, `"retired": true, "successor": "in.blr.zz"`, 1)), "does not exist"},
+		{"successor loop", doc("1", city,
+			strings.Replace(a("in.blr.aa", ""), `"retired": false`, `"retired": true, "successor": "in.blr.bb"`, 1),
+			strings.Replace(a("in.blr.bb", ""), `"retired": false`, `"retired": true, "successor": "in.blr.aa"`, 1)), "loops"},
+		{"chain ends retired", doc("1", city,
+			strings.Replace(a("in.blr.aa", ""), `"retired": false`, `"retired": true, "successor": "in.blr.bb"`, 1),
+			strings.Replace(a("in.blr.bb", ""), `"retired": false`, `"retired": true`, 1)), "ends at retired"},
+		{"retired successor with neighbours", doc("1", city,
+			strings.Replace(a("in.blr.aa", `"in.blr.bb"`), `"retired": false`, `"retired": true, "successor": "in.blr"`, 1),
+			a("in.blr.bb", `"in.blr.aa"`)), "lists no neighbours"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -191,9 +206,9 @@ func TestParseCatalog_Rejects(t *testing.T) {
 // TestParseCatalog_CityOnly: a CITY with no neighbourhoods (a city-only entry) is valid and pickable.
 func TestParseCatalog_CityOnly(t *testing.T) {
 	c, err := ParseCatalog([]byte(`{"version": 1, "areas": [
-		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "aliases": [], "neighbours": [], "retired": false},
+		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
 		{"id": "in.blr.aa", "name": "Aa", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [], "retired": false},
-		{"id": "in.mys", "name": "Mysuru", "kind": "CITY", "city": "in.mys", "aliases": [], "neighbours": [], "retired": false}]}`))
+		{"id": "in.mys", "name": "Mysuru", "kind": "CITY", "city": "in.mys", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false}]}`))
 	if err != nil || !c.Pickable("in.mys") {
 		t.Fatalf("city-only catalogue: %v", err)
 	}
@@ -211,7 +226,7 @@ func TestParseCatalog_CRLF(t *testing.T) {
 // TestCatalog_LookupPickablePage: retired areas resolve but are not pickable; Page walks the ids in order.
 func TestCatalog_LookupPickablePage(t *testing.T) {
 	data := []byte(`{"version": 3, "areas": [
-		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "aliases": [], "neighbours": [], "retired": false},
+		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
 		{"id": "in.blr.aa", "name": "Aa", "kind": "AREA", "city": "in.blr", "aliases": ["A"], "neighbours": ["in.blr.bb"], "retired": false},
 		{"id": "in.blr.bb", "name": "Bb", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": ["in.blr.aa"], "retired": true}]}`)
 	c, err := ParseCatalog(data)
@@ -234,5 +249,70 @@ func TestCatalog_LookupPickablePage(t *testing.T) {
 	}
 	if p, more := c.Page("in.blr.bb", 2); len(p) != 0 || more {
 		t.Fatalf("past the end = %v, %v", p, more)
+	}
+}
+
+// TestCatalog_ResolveFollowsSuccessors: a live id resolves to itself, a retired one to the end of its chain, a retired
+// one with no successor and an unknown id to nothing.
+func TestCatalog_ResolveFollowsSuccessors(t *testing.T) {
+	c, err := ParseCatalog([]byte(`{"version": 1, "areas": [
+		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
+		{"id": "in.blr.aa", "name": "A", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [], "retired": true, "successor": "in.blr.bb"},
+		{"id": "in.blr.bb", "name": "B", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [], "retired": true, "successor": "in.mys"},
+		{"id": "in.blr.cc", "name": "C", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [], "retired": true},
+		{"id": "in.mys", "name": "Mysuru", "kind": "CITY", "city": "in.mys", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"in.blr": "in.blr", "in.blr.aa": "in.mys", "in.blr.bb": "in.mys"} {
+		if a, ok := c.Resolve(id); !ok || a.ID != want {
+			t.Errorf("Resolve(%s) = %q, %v; want %q", id, a.ID, ok, want)
+		}
+	}
+	for _, id := range []string{"in.blr.cc", "in.nowhere"} {
+		if a, ok := c.Resolve(id); ok {
+			t.Errorf("Resolve(%s) = %q; want not found", id, a.ID)
+		}
+	}
+	if a, _ := c.Lookup("in.blr.aa"); a.State != "IN-KA" {
+		t.Errorf("an AREA inherits its city's state, got %q", a.State)
+	}
+}
+
+// TestCatalog_EmbeddedRegions pins the region fixes of catalogue v3: Gurugram (Haryana) and Noida (Uttar Pradesh) are no
+// longer neighbourhoods of Delhi, Delhi is one city, and no two live cities share a name.
+func TestCatalog_EmbeddedRegions(t *testing.T) {
+	c := mustCatalog(t)
+	for id, want := range map[string]struct{ city, state string }{
+		"in.ncr.gurugram":        {"in.gurugram", "IN-HR"},
+		"in.ncr.noida":           {"in.noida", "IN-UP"},
+		"in.newdelhi":            {"in.ncr", "IN-DL"},
+		"in.ncr.connaught-place": {"in.ncr", "IN-DL"},
+		"in.hyd.gachibowli":      {"in.hyd", "IN-TG"},
+		"in.chandigarh":          {"in.chandigarh", "IN-CH"},
+		"in.puducherry":          {"in.puducherry", "IN-PY"},
+	} {
+		a, ok := c.Resolve(id)
+		if !ok {
+			t.Fatalf("Resolve(%s) failed", id)
+		}
+		if a.CityID != want.city || a.State != want.state {
+			t.Errorf("%s resolves to city %s state %s, want %s %s", id, a.CityID, a.State, want.city, want.state)
+		}
+	}
+	if a, _ := c.Lookup("in.ncr"); a.Name != "Delhi" {
+		t.Errorf("in.ncr is named %q, want Delhi", a.Name)
+	}
+	seen := map[string]string{}
+	areas, _ := c.Page("", MaxAreas)
+	for _, a := range areas {
+		if a.Kind != KindCity || a.Retired {
+			continue
+		}
+		key := strings.ToLower(a.Name)
+		if prev, dup := seen[key]; dup {
+			t.Errorf("live cities %s and %s share the name %q", prev, a.ID, a.Name)
+		}
+		seen[key] = a.ID
 	}
 }

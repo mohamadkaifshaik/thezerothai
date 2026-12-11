@@ -62,6 +62,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	moderationv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	rankingsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
@@ -149,6 +151,7 @@ type uidScanRig struct {
 	msg     messagingv1connect.MessagingServiceClient
 	eng     engagementv1connect.EngagementServiceClient
 	art     articlesv1connect.ArticleServiceClient
+	rank    rankingsv1connect.RankingServiceClient
 }
 
 // as is how caller names target: F is flagged (public ids), everyone else is not (uids).
@@ -258,6 +261,11 @@ func (r *uidScanRig) seed() {
 	post(A, &postsv1.CreatePostRequest{Text: "A quotes F", QuoteOfPostId: w.FPost}, "A quotes F")
 	w.AMention = post(A, &postsv1.CreatePostRequest{Text: "hello @" + B.Handle + " and @" + F.Handle}, "A mentions B and F")
 	w.APoll = post(A, &postsv1.CreatePostRequest{Text: "A asks", Poll: &postsv1.PollDraft{Choices: []string{"Yes", "No"}, DurationMinutes: 60}}, "A posts a poll")
+
+	// Rankings: A opts in to public regional rankings, so A's score breakdown is visible to others (GetCreatorBreakdown
+	// answers NOT_FOUND for a creator who has not opted in).
+	rr2, err := r.rank.SetRankingRegion(ctx, authed(r.tok[A], &rankingsv1.SetRankingRegionRequest{AreaId: "in.hyd", IdempotencyKey: uidScanKey("srank")}))
+	uidScanOK(r, "A opts in to rankings", rr2, err)
 
 	// Engagement: A likes and reposts F's post (LIKE, REPOST to F); F likes, reposts and bookmarks A's, bookmarks B's.
 	for _, s := range []struct {
@@ -671,6 +679,7 @@ func TestUIDScan_EndToEnd(t *testing.T) {
 		msg:     messagingv1connect.NewMessagingServiceClient(http.DefaultClient, e.url),
 		eng:     engagementv1connect.NewEngagementServiceClient(http.DefaultClient, e.url),
 		art:     articlesv1connect.NewArticleServiceClient(http.DefaultClient, e.url),
+		rank:    rankingsv1connect.NewRankingServiceClient(http.DefaultClient, e.url),
 	}
 	// Minted first: public ids exist for everyone (the chain mints at signup while the flag is not globally off).
 	r.newUser(w.F, fTok, fUID)

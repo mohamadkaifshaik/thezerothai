@@ -72,7 +72,7 @@ func wantValidation(t *testing.T, err error, field string) {
 // TestSetArea_Validation: every bad field is VALIDATION with its field name, before any repo access.
 func TestSetArea_Validation(t *testing.T) {
 	retired, err := ParseCatalog([]byte(`{"version": 1, "areas": [
-		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "aliases": [], "neighbours": [], "retired": false},
+		{"id": "in.blr", "name": "Bengaluru", "kind": "CITY", "city": "in.blr", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
 		{"id": "in.blr.old", "name": "Old", "kind": "AREA", "city": "in.blr", "aliases": [], "neighbours": [], "retired": true}]}`))
 	if err != nil {
 		t.Fatal(err)
