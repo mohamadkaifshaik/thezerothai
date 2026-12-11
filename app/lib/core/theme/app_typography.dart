@@ -41,21 +41,19 @@ abstract final class AppTypeTokens {
   static const FontWeight weightBody = FontWeight.w500;
 }
 
-/// The brand families (project brand system): Inter Display for headings and
-/// display text, Plus Jakarta Sans for body and UI text.
+/// The brand families: Inter Display for headings and display text, Inter
+/// for body and UI text.
 ///
 /// `Inter.ttf` is one variable TTF with `wght` 100-900 and `opsz` 14-32 axes;
-/// Inter Display is its `opsz` 32 cut, so [display] and [heading] name the
-/// same family and [_type] sets the optical size. `PlusJakartaSans.ttf` is a
-/// variable TTF with a `wght` 200-800 axis and no `opsz`. Weight is
-/// `fontWeight` only (the engine maps it onto `wght`,
-/// `test/core/theme/typography_test.dart`).
+/// Inter Display is its `opsz` 32 cut, so every role names the same family
+/// and [_type] sets the optical size. Weight is `fontWeight` only (the engine
+/// maps it onto `wght`, `test/core/theme/typography_test.dart`).
 abstract final class AppFonts {
   /// Display, headings, screen titles, wordmark and eyebrow (Inter Display).
   static const String display = 'Inter';
 
-  /// Body, UI labels, buttons, inputs and post text (Plus Jakarta Sans).
-  static const String body = 'PlusJakartaSans';
+  /// Body, UI labels, buttons, inputs and post text (Inter).
+  static const String body = 'Inter';
 
   /// The Dz roles' headings: Inter Display like every other heading.
   static const String heading = display;
@@ -82,7 +80,7 @@ TextStyle _type(
     fontVariations: resolved == AppFonts.display
         ? [
             // Inter Display (opsz 32) for headings, Inter (opsz 14) for
-            // small Inter text such as the eyebrow and wordmark.
+            // text.
             FontVariation(
               'opsz',
               size >= AppTypeTokens.displayOpszFrom
@@ -219,7 +217,7 @@ abstract final class AppTextStyles {
   // ---- Dz redesign roles (design canvas, G0). Sizes, weights, spacing and
   // line heights are the artboards' px values (1 px = 1 dp). Families follow
   // the brand system, not the artboards: any heading (see [_isHeading]) sets
-  // in Inter Display, the rest in Plus Jakarta Sans. Where an artboard sets no
+  // in Inter Display, the rest in Inter. Where an artboard sets no
   // line-height (CSS `normal`) the role keeps the line noted on it.
   // Colour is onSurface unless the role is a muted one (onSurfaceVariant);
   // callers may copyWith.

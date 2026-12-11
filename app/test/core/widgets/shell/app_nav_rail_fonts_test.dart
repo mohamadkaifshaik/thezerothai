@@ -106,9 +106,13 @@ void main() {
           findsNothing,
           reason: d.label,
         );
-        // Plus Jakarta Sans (the brand body font) is narrower than Inter:
-        // "Messages" stays on one line at 1.3 too.
-        final lines = d.label == 'Notifications' ? 2 : 1;
+        // Inter is wider than the old body font: "Messages" also wraps (two
+        // balanced lines) from 1.3.
+        final lines =
+            d.label == 'Notifications' ||
+                (d.label == 'Messages' && scale >= 1.3)
+            ? 2
+            : 1;
         expect(
           tester.getSize(text).height,
           closeTo(lines * line, 1),

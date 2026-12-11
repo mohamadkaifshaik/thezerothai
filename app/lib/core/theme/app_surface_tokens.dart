@@ -791,12 +791,12 @@ abstract final class AppProfileLayout {
   static const double largeTextScale = 1.3;
 
   // On-dark tokens (pearl and teal over the navy hero).
-  static const Color onDarkFill = Color(0x14F6F4EF);
-  static const Color onDarkBorder = Color(0x24F6F4EF);
+  static const Color onDarkFill = Color(0x14FAFAFA);
+  static const Color onDarkBorder = Color(0x24FAFAFA);
 
   /// Focus, hover and pressed ink over the navy hero.
-  static const Color onDarkInk = Color(0x1FF6F4EF);
-  static const Color onDarkOutline = Color(0x47F6F4EF);
+  static const Color onDarkInk = Color(0x1FFAFAFA);
+  static const Color onDarkOutline = Color(0x47FAFAFA);
 }
 
 /// Scheduled posts geometry per screen size (dp): the dzeroth-mobile,
