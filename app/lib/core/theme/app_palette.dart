@@ -74,7 +74,7 @@ abstract final class AppPalette {
   static const Color navy = Color(0xFF0D1528);
   static const Color navy2 = Color(0xFF1B2A44);
   static const Color navyDeep = Color(0xFF08101F);
-  static const Color pearl = Color(0xFFFAFAFA);
+  static const Color pearl = Color(0xFFF6F4EF);
   static const Color white = Color(0xFFFFFFFF);
   static const Color teal = Color(0xFF12B8A6);
 
@@ -103,7 +103,7 @@ abstract final class AppPalette {
 
   /// Decorative only; never for input, chip or button borders.
   static const Color hairlineLight = Color(0x140D1528);
-  static const Color hairlineDark = Color(0x1AFAFAFA);
+  static const Color hairlineDark = Color(0x1AF6F4EF);
   static const Color scrim = Color(0x7A08101F);
 
   /// The dark theme's modal scrim: black at 64 %. The light scrim (navy-deep
@@ -169,7 +169,7 @@ abstract final class AppPalette {
   static const Color avatarInkOnNavy = pearl;
 
   /// Text field fill on dark: dz.css `rgba(250,250,250,.06)` (pearl at 6 %).
-  static const Color fieldFillDark = Color(0x0FFAFAFA);
+  static const Color fieldFillDark = Color(0x0FF6F4EF);
 
   // The avatar drawer (Quick Access Navigation Drawer): alternating tinted
   // tiles, the divider and the aqua corner glow. Decorative; labels and icons

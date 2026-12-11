@@ -1,180 +1,182 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/widgets/primitives/display/app_brand_mark.dart';
 import '../../../shared/widgets/primitives/display/app_rings.dart';
+import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../theme/app_theme.dart';
 
 /// Shown while Firebase reports the initial session. Routing owns the exit;
 /// this presentation never adds a delay or changes authentication state.
 ///
-/// The dzeroth-mobile, tablet and desktop Splash mocks: the logo inside teal
-/// rings and the wordmark. Phones carry the three-pill loader and "Zero
-/// distance." at the bottom; tablet and desktop put the larger logo, the
-/// tagline and the loader in one centred column.
-class SplashScreen extends StatelessWidget {
+/// Deep Navy in both appearances, with the white mark centred on the window
+/// at [AppAuthLayout.splashMark]: exactly where the Android, iOS and web
+/// launch screens drew it, so the first Flutter frame continues the native
+/// splash with no colour jump or blink. The radial wash, teal rings and
+/// wordmark then fade in (instantly under reduced motion), and the pill
+/// loader appears only when the start is slow.
+class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final logo = _Logo(
-      size: phone
-          ? AppAuthLayout.splashLogoPhone
-          : AppAuthLayout.splashLogoWide,
-      radius: phone
-          ? AppAuthLayout.splashLogoRadiusPhone
-          : AppAuthLayout.splashLogoRadiusWide,
-      rings: phone
-          ? AppAuthLayout.splashPhoneRings
-          : AppAuthLayout.splashWideRings,
-    );
-    final wordmark = Semantics(
-      header: true,
-      child: Text(
-        'DZEROTH',
-        textAlign: TextAlign.center,
-        style: AppTextStyles.wordmark(theme).copyWith(
-          fontSize: phone
-              ? AppAuthLayout.splashWordmarkPhone
-              : AppAuthLayout.splashWordmarkWide,
-          letterSpacing:
-              (phone ? 0.13 : 0.24) *
-              (phone
-                  ? AppAuthLayout.splashWordmarkPhone
-                  : AppAuthLayout.splashWordmarkWide),
-        ),
-      ),
-    );
-    final zeroDistance = Text(
-      phone ? 'Zero distance.' : 'ZERO DISTANCE.',
-      textAlign: TextAlign.center,
-      style: phone
-          ? theme.textTheme.bodySmall?.copyWith(color: muted)
-          : AppTextStyles.eyebrow(theme)
-                .copyWith(color: context.appColors.accentText),
-    );
-    final tagline = Text(
-      'Your plans deserve company.',
-      textAlign: TextAlign.center,
-      style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-    );
-    const loader = _PillLoader();
-
-    final Widget content = phone
-        ? Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const SizedBox.shrink(),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  logo,
-                  const SizedBox(height: AppAuthLayout.splashGap),
-                  wordmark,
-                  const SizedBox(height: AppSpacing.sm),
-                  tagline,
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(
-                  bottom: AppAuthLayout.splashLoaderBottom,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    loader,
-                    const SizedBox(height: AppSpacing.md),
-                    zeroDistance,
-                  ],
-                ),
-              ),
-            ],
-          )
-        : Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              logo,
-              const SizedBox(height: AppAuthLayout.splashGap),
-              wordmark,
-              const SizedBox(height: AppAuthLayout.splashGap),
-              zeroDistance,
-              const SizedBox(height: AppAuthLayout.splashTaglineTop),
-              tagline,
-              const SizedBox(height: AppSpacing.xl),
-              loader,
-            ],
-          );
-
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          gradient: dark ? AppGradients.splash : null,
-        ),
-        child: Stack(
-          children: [
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                      minWidth: double.infinity,
-                    ),
-                    child: content,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _Logo extends StatelessWidget {
-  const _Logo({required this.size, required this.radius, required this.rings});
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: AppAuthLayout.splashReveal,
+  );
+  Timer? _loaderTimer;
+  bool _showLoader = false;
 
-  final double size;
-  final double radius;
+  @override
+  void initState() {
+    super.initState();
+    _loaderTimer = Timer(AppAuthLayout.splashLoaderDelay, () {
+      if (mounted) setState(() => _showLoader = true);
+    });
+  }
 
-  /// Centred on the logo, as in the mocks, wherever the column puts it.
-  final List<(double, double)> rings;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reveal.value = 1;
+    } else if (_reveal.isDismissed) {
+      _reveal.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loaderTimer?.cancel();
+    _reveal.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final span = rings.last.$1;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          left: (size - span) / 2,
-          top: (size - span) / 2,
-          width: span,
-          height: span,
-          child: AppRings(
-            rings: rings,
-            color: context.appColors.accentText,
-            centre: (box) => box.center(Offset.zero),
-          ),
-        ),
-        AppBrandMark(size: size, radius: radius),
-      ],
+    final size = MediaQuery.sizeOf(context);
+    final phone = size.width < AppBreakpoints.mobile;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final fade = CurvedAnimation(parent: _reveal, curve: Curves.easeOutCubic);
+    const mark = AppAuthLayout.splashMark;
+    final rings = phone
+        ? AppAuthLayout.splashPhoneRings
+        : AppAuthLayout.splashWideRings;
+    final wordmarkSize = phone
+        ? AppAuthLayout.splashWordmarkPhone
+        : AppAuthLayout.splashWordmarkWide;
+
+    // Always the dark theme: the splash is navy in both appearances, like
+    // the launch screens before it.
+    return Theme(
+      data: buildAppTheme(brightness: Brightness.dark),
+      child: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          final teal = context.appColors.accentText;
+          return Scaffold(
+            backgroundColor: AppPalette.navy,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                FadeTransition(
+                  opacity: fade,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(gradient: AppGradients.splash),
+                  ),
+                ),
+                FadeTransition(
+                  opacity: fade,
+                  child: Center(
+                    child: OverflowBox(
+                      maxWidth: double.infinity,
+                      maxHeight: double.infinity,
+                      child: SizedBox.square(
+                        dimension: rings.last.$1,
+                        child: AppRings(
+                          rings: rings,
+                          color: teal,
+                          centre: (box) => box.center(Offset.zero),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Center(child: DzMark(size: mark)),
+                // The words sit under the mark without moving it.
+                Positioned(
+                  left: AppSpacing.lg,
+                  right: AppSpacing.lg,
+                  top: size.height / 2 + mark / 2 + AppAuthLayout.splashGap,
+                  child: FadeTransition(
+                    opacity: fade,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: Offset(0, reduceMotion ? 0 : .25),
+                        end: Offset.zero,
+                      ).animate(fade),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'DZEROTH',
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.wordmark(theme).copyWith(
+                                fontSize: wordmarkSize,
+                                letterSpacing:
+                                    (phone ? .2 : .24) * wordmarkSize,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'Zero distance.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom:
+                      AppAuthLayout.splashLoaderBottom +
+                      MediaQuery.paddingOf(context).bottom,
+                  child: AnimatedOpacity(
+                    opacity: _showLoader ? 1 : 0,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    child: Center(child: _PillLoader(active: _showLoader)),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-/// The phone mock's three slanted teal pills, the bright one stepping along
-/// (a still row under reduced motion). One live region names the wait.
+/// Three slanted teal pills (the mark's -44° slash), the bright one stepping
+/// along (a still row under reduced motion). One live region names the wait.
 class _PillLoader extends StatefulWidget {
-  const _PillLoader();
+  const _PillLoader({required this.active});
+
+  /// Hidden loaders do not tick.
+  final bool active;
 
   @override
   State<_PillLoader> createState() => _PillLoaderState();
@@ -187,14 +189,24 @@ class _PillLoaderState extends State<_PillLoader>
     duration: const Duration(milliseconds: 900),
   );
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+  void _sync() {
+    if (!widget.active || MediaQuery.disableAnimationsOf(context)) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
       _controller.repeat();
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_PillLoader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _sync();
   }
 
   @override
@@ -208,7 +220,8 @@ class _PillLoaderState extends State<_PillLoader>
     final teal = context.appColors.accentText;
     const alphas = [1.0, .45, .18];
     return Semantics(
-      liveRegion: true,
+      container: true,
+      liveRegion: widget.active,
       label: 'Loading DZEROTH',
       excludeSemantics: true,
       child: AnimatedBuilder(

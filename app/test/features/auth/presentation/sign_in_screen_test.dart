@@ -60,8 +60,8 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Log in'));
-      await tester.tap(find.widgetWithText(AppPillButton, 'Log in'));
+      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Sign in'));
       await tester.pump();
 
       expect(find.text('Enter your email'), findsOneWidget);
@@ -95,8 +95,8 @@ void main() {
         'user@example.com',
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Log in'));
-      await tester.tap(find.widgetWithText(AppPillButton, 'Log in'));
+      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign in'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Sign in'));
       await tester.pumpAndSettle();
 
       verify(
@@ -110,8 +110,10 @@ void main() {
     testWidgets('navigates to sign-up', (tester) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      await tester.ensureVisible(find.widgetWithText(TextButton, 'Sign up'));
-      await tester.tap(find.widgetWithText(TextButton, 'Sign up'));
+      await tester.ensureVisible(
+        find.widgetWithText(TextButton, 'Create an account'),
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Create an account'));
       await tester.pumpAndSettle();
 
       expect(find.text('A plan starts here.'), findsOneWidget);
@@ -144,7 +146,7 @@ void main() {
 
       // The submit pill keeps its label next to the spinner.
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.widgetWithText(AppPillButton, 'Log in'), findsOneWidget);
+      expect(find.widgetWithText(AppPillButton, 'Sign in'), findsOneWidget);
     });
 
     testWidgets('shows spinner on Google button instead of email button '

@@ -17,12 +17,17 @@ void main() {
   final light = _hex(AppPalette.pearl);
   final dark = _hex(AppPalette.darkSurface);
 
-  test('the manifest colours are the light app background', () {
+  test('the manifest: light status bar, navy launch splash', () {
     final manifest = jsonDecode(
       File('web/manifest.json').readAsStringSync(),
     ) as Map<String, dynamic>;
     expect((manifest['theme_color'] as String).toUpperCase(), light);
-    expect((manifest['background_color'] as String).toUpperCase(), light);
+    // The installed app's launch splash is Deep Navy, like index.html's
+    // launch screen and the Flutter splash after it (no colour flash).
+    expect(
+      (manifest['background_color'] as String).toUpperCase(),
+      _hex(AppPalette.navy),
+    );
   });
 
   test('index.html sets a theme colour per colour scheme', () {

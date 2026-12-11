@@ -41,25 +41,31 @@ abstract final class AppTypeTokens {
   static const FontWeight weightBody = FontWeight.w500;
 }
 
-/// The bundled family (`pubspec.yaml`: `Inter.ttf`, one variable TTF with the
-/// `wght` 100-900 and `opsz` 14-32 axes, plus `Inter-Italic.ttf`). The mocks
-/// use Inter, and Inter Display for headings; [display] and [body] are the
-/// same family, and [_type] picks the optical size from the text size (14 for
-/// text, 32 from [AppTypeTokens.displayOpszFrom] sp up, which is Inter
-/// Display). Weight is `fontWeight` only (the engine maps it onto `wght`,
-/// `test/core/theme/typography_test.dart`); only `opsz` is a variation.
+/// The brand families (project brand system): Inter Display for headings and
+/// display text, Plus Jakarta Sans for body and UI text.
+///
+/// `Inter.ttf` is one variable TTF with `wght` 100-900 and `opsz` 14-32 axes;
+/// Inter Display is its `opsz` 32 cut, so [display] and [heading] name the
+/// same family and [_type] sets the optical size. `PlusJakartaSans.ttf` is a
+/// variable TTF with a `wght` 200-800 axis and no `opsz`. Weight is
+/// `fontWeight` only (the engine maps it onto `wght`,
+/// `test/core/theme/typography_test.dart`).
 abstract final class AppFonts {
-  /// Display, headings, screen titles, wordmark and eyebrow.
+  /// Display, headings, screen titles, wordmark and eyebrow (Inter Display).
   static const String display = 'Inter';
 
-  /// Body, UI labels, buttons, inputs and post text.
-  static const String body = 'Inter';
+  /// Body, UI labels, buttons, inputs and post text (Plus Jakarta Sans).
+  static const String body = 'PlusJakartaSans';
 
-  /// The Dz redesign's headings (`pubspec.yaml`: `PlusJakartaSans.ttf`, a
-  /// variable TTF with a `wght` 200-800 axis, plus its italic). Only the
-  /// `AppTextStyles` Dz roles use it; it has no `opsz` axis.
-  static const String heading = 'PlusJakartaSans';
+  /// The Dz roles' headings: Inter Display like every other heading.
+  static const String heading = display;
 }
+
+/// Whether a style is a heading: large ([AppTypeTokens.displayOpszFrom] sp
+/// and up) and bold (w700 and up). Headings always set in Inter Display,
+/// whichever family the role names, so the brand rule holds app-wide.
+bool _isHeading(double size, FontWeight weight) =>
+    size >= AppTypeTokens.displayOpszFrom && weight.value >= 700;
 
 TextStyle _type(
   String family,
@@ -67,27 +73,31 @@ TextStyle _type(
   FontWeight weight, {
   required double height,
   double tracking = 0,
-}) => TextStyle(
-  fontFamily: family,
-  fontSize: size,
-  fontWeight: weight,
-  fontVariations: family == AppFonts.heading
-      ? null
-      : [
-          // Inter Display (opsz 32) for headings, Inter (opsz 14) for text.
-          FontVariation(
-            'opsz',
-            size >= AppTypeTokens.displayOpszFrom
-                ? AppTypeTokens.opszDisplay
-                : AppTypeTokens.opszText,
-          ),
-        ],
-  height: height,
-  // Tracking is relative to size (em), never an absolute value.
-  letterSpacing: tracking * size,
-  textBaseline: TextBaseline.alphabetic,
-  leadingDistribution: TextLeadingDistribution.even,
-);
+}) {
+  final resolved = _isHeading(size, weight) ? AppFonts.display : family;
+  return TextStyle(
+    fontFamily: resolved,
+    fontSize: size,
+    fontWeight: weight,
+    fontVariations: resolved == AppFonts.display
+        ? [
+            // Inter Display (opsz 32) for headings, Inter (opsz 14) for
+            // small Inter text such as the eyebrow and wordmark.
+            FontVariation(
+              'opsz',
+              size >= AppTypeTokens.displayOpszFrom
+                  ? AppTypeTokens.opszDisplay
+                  : AppTypeTokens.opszText,
+            ),
+          ]
+        : null,
+    height: height,
+    // Tracking is relative to size (em), never an absolute value.
+    letterSpacing: tracking * size,
+    textBaseline: TextBaseline.alphabetic,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+}
 
 TextStyle _display(double size) => _type(
   AppFonts.display,
@@ -207,10 +217,9 @@ abstract final class AppTextStyles {
   ).copyWith(color: theme.colorScheme.onSurface);
 
   // ---- Dz redesign roles (design canvas, G0). Sizes, weights, spacing and
-  // line heights are the artboards' px values (1 px = 1 dp). Only the nine
-  // Dz* artboards set Plus Jakarta Sans (their headings, wordmark and
-  // monogram); every Z* artboard is Inter throughout, so each role carries
-  // the family of the artboards it comes from. Where an artboard sets no
+  // line heights are the artboards' px values (1 px = 1 dp). Families follow
+  // the brand system, not the artboards: any heading (see [_isHeading]) sets
+  // in Inter Display, the rest in Plus Jakarta Sans. Where an artboard sets no
   // line-height (CSS `normal`) the role keeps the line noted on it.
   // Colour is onSurface unless the role is a muted one (onSurfaceVariant);
   // callers may copyWith.

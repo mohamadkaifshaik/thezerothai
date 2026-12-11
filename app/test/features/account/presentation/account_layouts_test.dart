@@ -55,7 +55,9 @@ final _captureKey = GlobalKey();
 /// onboarding_layouts_test).
 void main() {
   const phone = Size(390, 844);
-  const tablet = Size(1024, 768);
+  // Portrait tablet: the auth frame's centred column (the split starts
+  // at 840 dp).
+  const tablet = Size(768, 1024);
   const desktop = Size(1440, 900);
 
   late _MockAccounts accounts;

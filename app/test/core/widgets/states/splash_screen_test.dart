@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ void main() {
     double textScale = 1,
     bool reducedMotion = false,
     GlobalKey? captureKey,
+    bool settleLoader = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -47,9 +49,14 @@ void main() {
         home: RepaintBoundary(key: captureKey, child: const SplashScreen()),
       ),
     );
-    // The pill loader deliberately never settles.
+    // The pill loader deliberately never settles. It shows after a delay
+    // (a slow start); most tests want it on screen.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    if (settleLoader) {
+      await tester.pump(AppAuthLayout.splashLoaderDelay);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
   for (final brightness in Brightness.values) {
@@ -125,7 +132,7 @@ void main() {
     },
   );
 
-  testWidgets('System appearance updates the splash palette at runtime', (
+  testWidgets('navy in both appearances, like the launch screens', (
     tester,
   ) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
@@ -139,61 +146,34 @@ void main() {
       ),
     );
     await tester.pump();
-    Decoration background() => tester
-        .widget<DecoratedBox>(
-          find
-              .descendant(
-                of: find.byType(Scaffold),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
-        )
-        .decoration;
-    expect(
-      background(),
-      isA<BoxDecoration>()
-          .having((d) => d.color, 'color', appLightTheme.colorScheme.surface)
-          .having((d) => d.gradient, 'gradient', isNull),
-    );
+    Color? background() =>
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor;
+    expect(background(), AppPalette.navy);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(
-      background(),
-      isA<BoxDecoration>()
-          .having((d) => d.color, 'color', appDarkTheme.colorScheme.surface)
-          .having((d) => d.gradient, 'gradient', isNotNull),
-    );
+    expect(background(), AppPalette.navy);
   });
 
   for (final size in const [Size(390, 844), Size(768, 1024), Size(1440, 900)]) {
     testWidgets('${size.width.toInt()} splash look', (tester) async {
-      await open(tester, size: size);
-      final phone = size.width < AppBreakpoints.mobile;
-      final logo = tester.getRect(find.byType(Image));
-      expect(
-        logo.width,
-        phone ? AppAuthLayout.splashLogoPhone : AppAuthLayout.splashLogoWide,
-      );
-      expect(find.text('Your plans deserve company.'), findsOneWidget);
+      await open(tester, size: size, settleLoader: false);
+      // The mark is centred on the window at the launch screens' size, so
+      // the native-to-Flutter hand-off does not move it.
+      final mark = tester.getRect(find.byType(DzMark));
+      expect(mark.width, AppAuthLayout.splashMark);
+      expect(mark.center.dx, moreOrLessEquals(size.width / 2, epsilon: .5));
+      expect(mark.center.dy, moreOrLessEquals(size.height / 2, epsilon: .5));
       final wordmark = tester.getRect(find.text('DZEROTH'));
-      final loader = tester.getRect(find.bySemanticsLabel('Loading DZEROTH'));
-      if (phone) {
-        // The mock's loader and "Zero distance." sit at the bottom.
-        expect(find.text('Zero distance.'), findsOneWidget);
-        expect(loader.top, greaterThan(size.height - 160));
-      } else {
-        // One centred column: logo, wordmark, eyebrow, tagline, loader.
-        final eyebrow = tester.getRect(find.text('ZERO DISTANCE.'));
-        final tagline = tester.getRect(
-          find.text('Your plans deserve company.'),
-        );
-        expect(wordmark.top, greaterThan(logo.bottom));
-        expect(eyebrow.top, greaterThan(wordmark.bottom));
-        expect(tagline.top, greaterThan(eyebrow.bottom));
-        expect(loader.top, greaterThan(tagline.bottom));
-      }
+      expect(wordmark.top, greaterThan(mark.bottom));
       expect(wordmark.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
+      expect(find.text('Zero distance.'), findsOneWidget);
+      // A fast start never shows the loader.
+      expect(find.bySemanticsLabel('Loading DZEROTH'), findsNothing);
+      await tester.pump(AppAuthLayout.splashLoaderDelay);
+      await tester.pump(const Duration(milliseconds: 300));
+      final loader = tester.getRect(find.bySemanticsLabel('Loading DZEROTH'));
+      expect(loader.top, greaterThan(size.height - 160));
     });
   }
 }

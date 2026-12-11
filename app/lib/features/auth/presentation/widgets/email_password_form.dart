@@ -29,6 +29,7 @@ class EmailPasswordForm extends StatefulWidget {
     this.dense = false,
     this.builder,
     this.notice,
+    this.formError,
   });
 
   final String submitLabel;
@@ -49,6 +50,11 @@ class EmailPasswordForm extends StatefulWidget {
 
   /// An inline message above the fields (the sign-up "account exists" note).
   final Widget? notice;
+
+  /// A request error (wrong credentials, no network, rate limit) shown in
+  /// the reserved line above the submit button, so the page does not jump
+  /// when it appears. Null hides it.
+  final String? formError;
 
   @override
   State<EmailPasswordForm> createState() => _EmailPasswordFormState();
@@ -173,8 +179,13 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
                   : 'you@example.com',
               prefixIcon: _icon(Icons.mail_outline),
               contentPadding: inputPadding,
+              // Reserves the error line, so a validation message does not
+              // push the fields below it.
+              helperText: ' ',
+              errorMaxLines: 2,
             ),
             validator: _validateEmail,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
           ),
         ),
         SizedBox(height: _gap),
@@ -199,9 +210,9 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               hintText: widget.confirmPassword
                   ? 'Create a password'
                   : 'Enter your password',
-              helperText: widget.confirmPassword
-                  ? 'At least 8 characters'
-                  : null,
+              // Sign-up lists the rules under the field instead.
+              helperText: widget.confirmPassword ? null : ' ',
+              errorMaxLines: 2,
               prefixIcon: _icon(Icons.lock_outline),
               contentPadding: inputPadding,
               suffixIconConstraints: _phoneSignIn
@@ -225,9 +236,17 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               ),
             ),
             validator: _validatePassword,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             onFieldSubmitted: widget.confirmPassword ? null : (_) => _submit(),
           ),
         ),
+        if (widget.confirmPassword) ...[
+          const SizedBox(height: AppSpacing.sm),
+          PasswordChecklist(
+            password: _passwordController,
+            confirm: _confirmController,
+          ),
+        ],
         if (!widget.confirmPassword) ...[
           if (_phoneSignIn) const SizedBox(height: 8),
           Align(
@@ -267,30 +286,37 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               decoration: InputDecoration(
                 hintText: 'Confirm your password',
                 prefixIcon: _icon(Icons.lock_outline),
+                helperText: ' ',
+                errorMaxLines: 2,
               ),
               validator: _validateConfirm,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               onFieldSubmitted: (_) => _submit(),
             ),
           ),
         ],
       ],
     );
-    final submit = SizedBox(
-      width: double.infinity,
-      child: AppPillButton(
-        label: widget.submitLabel,
-        variant: _phoneSignIn
-            ? AppButtonVariant.navy
-            : AppButtonVariant.primary,
-        busy: widget.isSubmitting && widget.showSubmitSpinner,
-        size: _phoneSignIn ? AppButtonSize.authSubmit : AppButtonSize.large,
-        onPressed: widget.isSubmitting ||
-                (_phoneSignIn &&
-                    (_validateEmail(_emailController.text) != null ||
-                        _passwordController.text.isEmpty))
-            ? null
-            : _submit,
-      ),
+    final submit = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AuthFormError(message: widget.formError),
+        AppPillButton(
+          label: widget.submitLabel,
+          variant: _phoneSignIn
+              ? AppButtonVariant.navy
+              : AppButtonVariant.primary,
+          busy: widget.isSubmitting && widget.showSubmitSpinner,
+          size: _phoneSignIn ? AppButtonSize.authSubmit : AppButtonSize.large,
+          onPressed:
+              widget.isSubmitting ||
+                  (_phoneSignIn &&
+                      (_validateEmail(_emailController.text) != null ||
+                          _passwordController.text.isEmpty))
+              ? null
+              : _submit,
+        ),
+      ],
     );
     final builder =
         widget.builder ??
@@ -306,9 +332,176 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
       child: Form(
         key: _formKey,
         onChanged: _phoneSignIn ? () => setState(() {}) : null,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
+        // Each field checks itself once the person has typed in it, so an
+        // untouched field (the confirmation) never shows an error early.
         child: Builder(builder: (context) => builder(context, fields, submit)),
       ),
     );
   }
+}
+
+/// The reserved line above an auth submit button: empty until a request
+/// fails, then the reason with an error glyph, announced once. It keeps a
+/// fixed minimum height either way, so a message appearing does not move the
+/// button or anything under it.
+class AuthFormError extends StatelessWidget {
+  const AuthFormError({super.key, required this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final message = this.message;
+    final color = theme.colorScheme.error;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppAuthLayout.formErrorSlot),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: message == null || message.isEmpty
+            ? const SizedBox.shrink()
+            : Semantics(
+                liveRegion: true,
+                container: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.error_outline,
+                          size: AppIconSize.sm,
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          message,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: color,
+                            fontWeight: AppTypeTokens.weightLabel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Sign-up's password rules, ticked live as the person types: the required
+/// length (the same 8-character minimum the form validates), a strength
+/// hint, and whether the confirmation matches. Every row is always shown, so
+/// the list never changes height while typing.
+class PasswordChecklist extends StatelessWidget {
+  const PasswordChecklist({
+    super.key,
+    required this.password,
+    required this.confirm,
+  });
+
+  final TextEditingController password;
+  final TextEditingController confirm;
+
+  /// 0 (empty) to 3 (strong). Length is the only requirement; variety only
+  /// raises the hint.
+  static int strength(String value) {
+    if (value.isEmpty) return 0;
+    if (value.length < 8) return 1;
+    var kinds = 0;
+    if (RegExp('[a-z]').hasMatch(value)) kinds++;
+    if (RegExp('[A-Z]').hasMatch(value)) kinds++;
+    if (RegExp('[0-9]').hasMatch(value)) kinds++;
+    if (RegExp(r'[^A-Za-z0-9]').hasMatch(value)) kinds++;
+    return value.length >= 12 || kinds >= 3 ? 3 : 2;
+  }
+
+  static const _labels = ['', 'Too short', 'Good', 'Strong'];
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([password, confirm]),
+    builder: (context, _) {
+      final theme = Theme.of(context);
+      final colors = context.appColors;
+      final value = password.text;
+      final level = strength(value);
+      final muted = theme.colorScheme.onSurfaceVariant;
+      final track = theme.colorScheme.outlineVariant;
+      final fill = level <= 1 && value.isNotEmpty
+          ? theme.colorScheme.error
+          : colors.accentText;
+      Widget rule(String label, bool met) => Semantics(
+        label: '$label, ${met ? 'done' : 'not yet'}',
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            Icon(
+              met ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: AppIconSize.sm,
+              color: met ? colors.accentText : muted,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: met ? theme.colorScheme.onSurface : muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: value.isEmpty
+                ? 'Password strength'
+                : 'Password strength: ${_labels[level]}',
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                for (var i = 1; i <= 3; i++) ...[
+                  if (i > 1) const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: i <= level ? fill : track,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: AppSpacing.sm),
+                SizedBox(
+                  width: 64,
+                  child: Text(
+                    _labels[level],
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          rule('At least 8 characters', value.length >= 8),
+          const SizedBox(height: AppSpacing.xs),
+          rule('Passwords match', value.isNotEmpty && confirm.text == value),
+        ],
+      );
+    },
+  );
 }

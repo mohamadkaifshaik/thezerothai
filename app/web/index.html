@@ -23,7 +23,7 @@
   <!-- The browser and installed-app status bar match the app background
        (AppPalette.pearl light, AppPalette.navy dark). The app then keeps it
        in step with the in-app theme through its Title colour. -->
-  <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0D1528" media="(prefers-color-scheme: dark)">
 
   <!-- iOS meta tags & icons -->
@@ -42,8 +42,30 @@
 
   <title>Dzeroth</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Launch screen: the white mark centred on Deep Navy, removed by
+       splash.js on Flutter's first frame (the Flutter splash draws the same
+       mark at the same size and place). Inline styles are allowed by the
+       hosting CSP; scripts are not, so the hand-off lives in splash.js. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #0D1528; }
+    #dz-splash {
+      position: fixed; inset: 0; z-index: 2147483647;
+      display: flex; align-items: center; justify-content: center;
+      background: #0D1528; opacity: 1; transition: opacity 220ms ease-out;
+      pointer-events: none;
+    }
+    #dz-splash svg { width: 112px; height: 112px; display: block; }
+    #dz-splash.dz-splash--done { opacity: 0; }
+    @media (prefers-reduced-motion: reduce) {
+      #dz-splash { transition: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="dz-splash" role="img" aria-label="DZEROTH is loading">
+    <svg viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><path fill="#FFFFFF" fill-rule="evenodd" d="M660,190 C660,159.6 684.6,135 715,135 L757,135 C787.4,135 812,159.6 812,190 L812,580 C812,738 678,851 502,851 C447,851 395,837 349,811 L226,866 C202,877 180,851 193,830 L256,731 C220,686 200,633 200,575 C200,412 338,281 512,281 C567,281 618,297 660,325 Z M503,384 A173,182 0 1,0 503,748 A173,182 0 1,0 503,384 Z"/><line x1="416" y1="646" x2="581" y2="485" stroke="#FFFFFF" stroke-width="68" stroke-linecap="round"/></svg>
+  </div>
+  <script src="splash.js"></script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

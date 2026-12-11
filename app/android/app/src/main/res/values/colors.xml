@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Deep Navy (AppPalette.navy). The launch screen, the window
+         behind Flutter and the first Flutter frame all share it, so there is
+         no colour jump at start-up. -->
+    <color name="dz_navy">#FF0D1528</color>
+</resources>

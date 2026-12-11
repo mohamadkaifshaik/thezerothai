@@ -6,18 +6,37 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/privacy_policy_link.dart';
 import '../../../shared/widgets/primitives/display/app_brand_mark.dart';
+import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../domain/auth_failure.dart';
 import 'bloc/auth_bloc.dart';
 import 'bloc/auth_event.dart';
 import 'bloc/auth_state.dart';
 import 'widgets/auth_page_layout.dart';
+import 'widgets/email_password_form.dart';
 import 'widgets/session_ended_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
-/// Gives signed-out visitors Google, Apple and email sign-in options.
-class WelcomeScreen extends StatelessWidget {
+/// The signed-out front door. Create account is the primary action and
+/// Sign in the secondary one; Google and Apple follow as quicker routes.
+/// Phones get one dark column with sample plans; narrow tablets a centred
+/// column with the feature chips; wider screens the brand panel (features
+/// and the encryption note) beside the action panel.
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  // A provider sign-in error, inline above the provider buttons.
+  String? _error;
+
+  void _provider(AuthEvent event) {
+    if (_error != null) setState(() => _error = null);
+    context.read<AuthBloc>().add(event);
+  }
 
   @override
   Widget build(BuildContext context) => BlocConsumer<AuthBloc, AuthState>(
@@ -25,98 +44,150 @@ class WelcomeScreen extends StatelessWidget {
     listener: (context, state) {
       final failure = state.failure;
       if (failure == null || failure.message.isEmpty) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failure.message)));
+      setState(() => _error = failure.message);
       context.read<AuthBloc>().add(const AuthFailureDismissed());
     },
     builder: (context, state) {
       final theme = Theme.of(context);
-      final bloc = context.read<AuthBloc>();
-      final busy = state.isSubmitting;
-      final phone =
-          AuthLook.of(MediaQuery.sizeOf(context).width) == AuthLook.phone;
-      if (phone) {
-        return _PhoneWelcome(state: state, bloc: bloc);
+      final look = AuthLook.of(MediaQuery.sizeOf(context).width);
+      final actions = _WelcomeActions(
+        state: state,
+        error: _error,
+        onProvider: _provider,
+        onDark: look == AuthLook.phone,
+      );
+      if (look == AuthLook.phone) {
+        return _PhoneWelcome(state: state, actions: actions);
       }
       return AuthFrame(
-        eyebrow: 'Zero distance',
+        eyebrow: 'Welcome to DZEROTH',
         headline: 'Make ',
         accent: 'nearby',
         headlineTail: ' happen.',
-        heroEyebrow: 'Good things start with a plan',
+        heroEyebrow: 'Zero distance',
         heroHeadline: 'Your plans\ndeserve ',
         heroAccent: 'company',
         mark: const AppBrandMark(
           size: AppWelcomeLayout.markWide,
           radius: AppWelcomeLayout.markRadiusWide,
         ),
-        actions: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SocialSignInButtons(
-              stacked: true,
-              isSubmitting: busy,
-              googleBusy:
-                  busy && state.submittingAction == AuthSubmitAction.google,
-              appleBusy:
-                  busy && state.submittingAction == AuthSubmitAction.apple,
-              onGoogleTap: () => bloc.add(const AuthGoogleSignInRequested()),
-              onAppleTap: () => bloc.add(const AuthAppleSignInRequested()),
-            ),
-            const AuthOrDivider(label: 'or keep it classic'),
-            AppPillButton(
-              label: 'Continue with Email',
-              icon: Icons.mail_outline,
-              size: AppButtonSize.large,
-              onPressed: busy ? null : () => context.go(AppRouter.signInPath),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const Center(child: PrivacyPolicyLink()),
-            const SiteLinksRow(),
-            const SizedBox(height: AppSpacing.sm),
-            const Divider(height: 1),
-            AuthSwitchLine(
-              prompt: 'New around here?',
-              action: 'Find your people ↗',
-              onPressed: busy ? null : () => context.go(AppRouter.signUpPath),
-            ),
-          ],
-        ),
+        // The page footer carries Privacy, Terms, About and Help.
+        actions: actions,
         children: [
-          if (state.signedOutByDeviceRemoval ||
-              state.signedOutAfterOwnRemoval) ...[
+          if (state.signedOutByDeviceRemoval || state.signedOutAfterOwnRemoval)
             SessionEndedNotice(afterOwnRemoval: state.signedOutAfterOwnRemoval),
-            const SizedBox(height: AppSpacing.sm),
-          ],
           Text(
             'Share what you want to do. Someone nearby wants that too.',
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (look == AuthLook.tablet) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const AuthShowcase(compact: true),
+          ],
         ],
       );
     },
   );
 }
 
-const _navy = AppPalette.navy;
-const _teal = AppPalette.tealElectric;
-const _muted = AppPalette.welcomeBody;
-const _outline = BorderSide(color: AppPalette.uiBorderOnDark);
-
-class _PhoneWelcome extends StatelessWidget {
-  const _PhoneWelcome({required this.state, required this.bloc});
+/// Create account, Sign in, the provider row and the encryption note: the
+/// same actions in every look ([onDark] for the phone's navy page).
+class _WelcomeActions extends StatelessWidget {
+  const _WelcomeActions({
+    required this.state,
+    required this.error,
+    required this.onProvider,
+    required this.onDark,
+  });
 
   final AuthState state;
-  final AuthBloc bloc;
+  final String? error;
+  final void Function(AuthEvent event) onProvider;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
-    final signIn = state.isSubmitting
-        ? null
-        : () => context.go(AppRouter.signInPath);
+    final busy = state.isSubmitting;
+    final theme = Theme.of(context);
+    final muted = onDark
+        ? AppPalette.mutedOnDark
+        : theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppPillButton(
+          label: 'Create account',
+          size: AppButtonSize.large,
+          onPressed: busy ? null : () => context.go(AppRouter.signUpPath),
+        ),
+        const SizedBox(height: AppWelcomeLayout.providerGap),
+        onDark
+            ? OutlinedButton(
+                onPressed: busy ? null : () => context.go(AppRouter.signInPath),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(
+                    AppAuthLayout.socialHeight,
+                  ),
+                  side: _outline,
+                  shape: const StadiumBorder(),
+                  foregroundColor: AppPalette.white,
+                  textStyle: theme.textTheme.labelLarge?.copyWith(fontSize: 16),
+                ),
+                child: const Text('Sign in'),
+              )
+            : AppPillButton(
+                label: 'Sign in',
+                variant: AppButtonVariant.outline,
+                size: AppButtonSize.large,
+                onPressed: busy ? null : () => context.go(AppRouter.signInPath),
+              ),
+        const AuthOrDivider(label: 'or continue with'),
+        SocialSignInButtons(
+          welcomeStyle: onDark,
+          isSubmitting: busy,
+          googleBusy: busy && state.submittingAction == AuthSubmitAction.google,
+          appleBusy: busy && state.submittingAction == AuthSubmitAction.apple,
+          onGoogleTap: () => onProvider(const AuthGoogleSignInRequested()),
+          onAppleTap: () => onProvider(const AuthAppleSignInRequested()),
+        ),
+        // The reserved error line doubles as the gap before the note.
+        AuthFormError(message: error),
+        MergeSemantics(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_outline, size: AppIconSize.sm, color: muted),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  'Private messages are end-to-end encrypted.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _navy = AppPalette.navy;
+const _teal = AppPalette.tealElectric;
+const _muted = AppPalette.welcomeBody;
+const _outline = BorderSide(color: AppPalette.uiBorderOnDark, width: 1.5);
+
+class _PhoneWelcome extends StatelessWidget {
+  const _PhoneWelcome({required this.state, required this.actions});
+
+  final AuthState state;
+  final Widget actions;
+
+  @override
+  Widget build(BuildContext context) {
     Widget link(String label, VoidCallback? onTap, TextStyle style) =>
         Semantics(
           link: true,
@@ -132,15 +203,16 @@ class _PhoneWelcome extends StatelessWidget {
       decoration: TextDecoration.underline,
       decorationColor: AppPalette.white,
     );
+    final darkTheme = buildAppTheme(brightness: Brightness.dark);
     return Theme(
-      data: buildAppTheme(brightness: Brightness.dark),
+      data: darkTheme,
       child: Scaffold(
         backgroundColor: _navy,
         body: Stack(
           children: [
-            const Positioned(
+            const PositionedDirectional(
               top: -150,
-              left: -65,
+              start: -65,
               child: CustomPaint(size: Size.square(520), painter: _Rings()),
             ),
             SafeArea(
@@ -155,8 +227,8 @@ class _PhoneWelcome extends StatelessWidget {
                       ),
                     ),
                     child: DefaultTextStyle(
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
+                      style: TextStyle(
+                        fontFamily: AppFonts.body,
                         color: AppPalette.white,
                       ),
                       child: Column(
@@ -181,102 +253,46 @@ class _PhoneWelcome extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 8),
                               ],
-                              const Text(
+                              Text(
                                 'ZERO DISTANCE',
-                                style: TextStyle(
-                                  color: AppPalette.welcomeEyebrow,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 2,
-                                ),
+                                style: AppTextStyles.eyebrow(darkTheme)
+                                    .copyWith(
+                                      color: AppPalette.welcomeEyebrow,
+                                      fontSize: 13,
+                                    ),
                               ),
                               const SizedBox(height: 8),
-                              const Text.rich(
-                                TextSpan(
-                                  text: 'Your plans\ndeserve ',
-                                  children: [
-                                    TextSpan(
-                                      text: 'company.',
-                                      style: TextStyle(color: _teal),
-                                    ),
-                                  ],
-                                ),
-                                style: TextStyle(
-                                  fontSize: 38,
-                                  height: 42 / 38,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.2,
+                              Semantics(
+                                header: true,
+                                child: Text.rich(
+                                  const TextSpan(
+                                    text: 'Your plans\ndeserve ',
+                                    children: [
+                                      TextSpan(
+                                        text: 'company.',
+                                        style: TextStyle(color: _teal),
+                                      ),
+                                    ],
+                                  ),
+                                  style: AppTextStyles.dzHeadlineXl(darkTheme)
+                                      .copyWith(color: AppPalette.white),
                                 ),
                               ),
                               const SizedBox(height: 10),
-                              const Text(
+                              Text(
                                 'Share what you want to do. Someone nearby wants that too.',
-                                style: TextStyle(
+                                style: darkTheme.textTheme.bodyLarge?.copyWith(
                                   color: _muted,
                                   fontSize: 16,
                                   height: 23 / 16,
                                 ),
                               ),
                               const SizedBox(height: 22),
-                              SocialSignInButtons(
-                                stacked: true,
-                                highlightGoogle: true,
-                                welcomeStyle: true,
-                                isSubmitting: state.isSubmitting,
-                                googleBusy:
-                                    state.isSubmitting &&
-                                    state.submittingAction ==
-                                        AuthSubmitAction.google,
-                                appleBusy:
-                                    state.isSubmitting &&
-                                    state.submittingAction ==
-                                        AuthSubmitAction.apple,
-                                onGoogleTap: () =>
-                                    bloc.add(const AuthGoogleSignInRequested()),
-                                onAppleTap: () =>
-                                    bloc.add(const AuthAppleSignInRequested()),
-                              ),
-                              const SizedBox(height: 10),
-                              OutlinedButton(
-                                onPressed: signIn,
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(54),
-                                  side: _outline,
-                                  shape: const StadiumBorder(),
-                                  foregroundColor: AppPalette.white,
-                                  textStyle: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                child: const Text('Continue with Email'),
-                              ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  const Text(
-                                    'Already have an account? ',
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  link(
-                                    'Sign in',
-                                    signIn,
-                                    const TextStyle(
-                                      color: _teal,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
+                              actions,
+                              const SizedBox(height: 12),
                               DefaultTextStyle.merge(
                                 style: legal,
+                                textAlign: TextAlign.center,
                                 child: Wrap(
                                   alignment: WrapAlignment.center,
                                   children: [
@@ -318,13 +334,21 @@ class _WelcomeWordmark extends StatelessWidget {
   const _WelcomeWordmark();
 
   @override
-  Widget build(BuildContext context) => const Text(
-    'DZEROTH',
-    style: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 5,
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const DzMark(size: 28),
+      const SizedBox(width: AppSpacing.sm),
+      Text(
+        'DZEROTH',
+        style: AppTextStyles.wordmark(Theme.of(context)).copyWith(
+          color: AppPalette.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 5,
+        ),
+      ),
+    ],
   );
 }
 

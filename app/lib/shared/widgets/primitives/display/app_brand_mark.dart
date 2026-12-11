@@ -18,7 +18,7 @@ class AppBrandMark extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: context.appColors.accentText.withValues(alpha: .08),
-            spreadRadius: AppAuthLayout.splashLogoHalo,
+            spreadRadius: AppAuthLayout.brandMarkHalo,
           ),
           ...AppShadows.brand,
         ],

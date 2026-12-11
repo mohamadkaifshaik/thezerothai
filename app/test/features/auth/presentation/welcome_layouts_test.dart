@@ -15,6 +15,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
 import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/auth_page_layout.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,7 +62,8 @@ final _captureKey = GlobalKey();
 /// each, the desktop's brand hero beside the panel.
 void main() {
   const phone = Size(390, 844);
-  const tablet = Size(1024, 768);
+  // Portrait tablet: the centred column (the split starts at 840 dp).
+  const tablet = Size(768, 1024);
   const desktop = Size(1440, 900);
 
   late _MockAuthBloc bloc;
@@ -188,10 +190,14 @@ void main() {
         find.text('Share what you want to do. Someone nearby wants that too.'),
         findsOneWidget,
       );
+      expect(find.text('Create account'), findsOneWidget);
       expect(find.text('Sign in'), findsOneWidget);
-      expect(find.text('Continue with Email'), findsOneWidget);
+      expect(find.bySemanticsLabel('Continue with Google'), findsOneWidget);
+      expect(
+        find.text('Private messages are end-to-end encrypted.'),
+        findsOneWidget,
+      );
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.text('Find your people ↗'), findsNothing);
 
       expect(find.text('D0'), findsNothing);
       final wordmark = tester.getRect(find.text('DZEROTH'));
@@ -203,18 +209,37 @@ void main() {
       expect(last.bottom, greaterThan(phone.height - 100));
     });
 
-    testWidgets('tablet: one centred column, no hero', (tester) async {
+    testWidgets('tablet: one centred column with the feature chips', (
+      tester,
+    ) async {
       await pump(tester, size: tablet);
       expect(heroHeadline(), findsNothing);
       expect(panelHeadline(), findsOneWidget);
       final mark = tester.getRect(find.byType(Image));
       expect(mark.size.width, AppWelcomeLayout.markWide);
-      final email = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Continue with Email'),
+      final create = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Create account'),
       );
-      expect(email.width, AppAuthLayout.tabletFormWidth);
-      expect(email.center.dx, closeTo(tablet.width / 2, 1));
+      expect(create.width, AppAuthLayout.tabletFormWidth);
+      expect(create.center.dx, closeTo(tablet.width / 2, 1));
+      for (final (_, title, _) in AuthShowcase.items) {
+        expect(find.text(title), findsOneWidget);
+      }
       expect(find.text('Help'), findsOneWidget);
+    });
+
+    testWidgets('landscape tablet: the brand panel beside the actions', (
+      tester,
+    ) async {
+      const landscape = Size(1024, 768);
+      await pump(tester, size: landscape);
+      expect(heroHeadline(), findsOneWidget);
+      final create = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Create account'),
+      );
+      // The even split keeps the form panel wide enough.
+      expect(create.left, greaterThanOrEqualTo(landscape.width / 2));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('desktop: the hero holds the mark, the panel the actions', (
@@ -222,15 +247,24 @@ void main() {
     ) async {
       await pump(tester, size: desktop);
       expect(heroHeadline(), findsOneWidget);
-      expect(find.text('GOOD THINGS START WITH A PLAN'), findsOneWidget);
+      expect(find.text('WELCOME TO DZEROTH'), findsOneWidget);
       expect(find.text('ZERO DISTANCE'), findsOneWidget);
+      // The hero names the real features, encryption included.
+      for (final (_, title, _) in AuthShowcase.items) {
+        expect(find.text(title), findsOneWidget);
+      }
       final mark = tester.getRect(find.byType(Image));
       final panel = tester.getRect(panelHeadline());
       expect(mark.right, lessThan(panel.left));
-      final email = tester.getRect(
-        find.widgetWithText(AppPillButton, 'Continue with Email'),
+      final create = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Create account'),
       );
-      expect(email.left, greaterThan(desktop.width / 2));
+      expect(create.left, greaterThan(desktop.width / 2));
+      // Create account leads; Sign in follows.
+      final signIn = tester.getRect(
+        find.widgetWithText(AppPillButton, 'Sign in'),
+      );
+      expect(signIn.top, greaterThan(create.bottom));
     });
   });
 
@@ -242,7 +276,7 @@ void main() {
         tester,
       ) async {
         await pump(tester, size: size);
-        await tapVisible(tester, find.text('Continue with Google'));
+        await tapVisible(tester, find.bySemanticsLabel('Continue with Google'));
         verify(() => bloc.add(const AuthGoogleSignInRequested())).called(1);
       });
 
@@ -251,24 +285,25 @@ void main() {
       ) async {
         await asMac(() async {
           await pump(tester, size: size);
-          await tapVisible(tester, find.text('Continue with Apple'));
+          await tapVisible(
+            tester,
+            find.bySemanticsLabel('Continue with Apple'),
+          );
           verify(() => bloc.add(const AuthAppleSignInRequested())).called(1);
         });
       });
 
-      testWidgets('$at: Continue with Email opens sign-in', (tester) async {
+      testWidgets('$at: Sign in opens sign-in', (tester) async {
         await pump(tester, size: size);
-        await tapVisible(tester, find.text('Continue with Email'));
+        await tapVisible(tester, find.text('Sign in'));
         expect(find.text('sign in stub'), findsOneWidget);
       });
 
-      if (size != phone) {
-        testWidgets('$at: Find your people opens sign-up', (tester) async {
-          await pump(tester, size: size);
-          await tapVisible(tester, find.text('Find your people ↗'));
-          expect(find.text('sign up stub'), findsOneWidget);
-        });
-      }
+      testWidgets('$at: Create account opens sign-up', (tester) async {
+        await pump(tester, size: size);
+        await tapVisible(tester, find.text('Create account'));
+        expect(find.text('sign up stub'), findsOneWidget);
+      });
 
       testWidgets('$at: Privacy Policy opens the policy page', (tester) async {
         await pump(tester, size: size);
@@ -281,15 +316,15 @@ void main() {
       tester,
     ) async {
       await pump(tester, size: desktop);
-      expect(find.text('Continue with Apple'), findsNothing);
+      expect(find.bySemanticsLabel('Continue with Apple'), findsNothing);
     });
 
     testWidgets('while a request is in flight no action fires', (tester) async {
       await pump(tester, state: const AuthState(isSubmitting: true));
-      for (final label in ['Continue with Google', 'Continue with Email']) {
+      await tapVisible(tester, find.bySemanticsLabel('Continue with Google'));
+      for (final label in ['Create account', 'Sign in']) {
         await tapVisible(tester, find.text(label));
       }
-      await tapVisible(tester, find.text('Sign in'));
       verifyNever(() => bloc.add(any()));
       expect(find.text('sign in stub'), findsNothing);
       expect(find.text('sign up stub'), findsNothing);
@@ -299,7 +334,7 @@ void main() {
   group('the way back from the forms', () {
     testWidgets('phone: the back button returns to welcome', (tester) async {
       await pump(tester, realForms: true);
-      await tapVisible(tester, find.text('Continue with Email'));
+      await tapVisible(tester, find.text('Sign in'));
       expect(find.text('Good to see you again.'), findsOneWidget);
       await tapVisible(tester, find.byTooltip('All sign-in options'));
       expect(heroHeadline(), findsOneWidget);
@@ -309,7 +344,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size: desktop, realForms: true);
-      await tapVisible(tester, find.text('Find your people ↗'));
+      await tapVisible(tester, find.text('Create account'));
       await tapVisible(tester, find.text('All sign-in options'));
       expect(panelHeadline(), findsOneWidget);
     });

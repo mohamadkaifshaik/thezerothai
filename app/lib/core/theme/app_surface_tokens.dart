@@ -496,9 +496,9 @@ abstract final class AppAccountLayout {
 /// tablet and desktop Main mocks: the brand mark and its spacing.
 abstract final class AppWelcomeLayout {
   static const double markPhone = 36;
-  static const double markWide = 130;
+  static const double markWide = 96;
   static const double markRadiusPhone = 18;
-  static const double markRadiusWide = 34;
+  static const double markRadiusWide = 26;
 
   /// Gap from the wordmark to the mark on the phone page.
   static const double phoneMarkTop = 72;
@@ -512,7 +512,7 @@ abstract final class AppWelcomeLayout {
   static const Offset phoneRingsCentre = Offset(195, 110);
 
   /// Gap from the mark to the eyebrow on tablet and in the desktop hero.
-  static const double wideMarkGap = 30;
+  static const double wideMarkGap = 24;
 
   /// Gap between stacked provider pills.
   static const double providerGap = 12;
@@ -656,8 +656,18 @@ abstract final class AppAuthLayout {
   static const double desktopHeroPaddingH = 72;
   static const double desktopHeroPaddingV = 56;
   static const double desktopFormPaddingH = 64;
+
+  /// The form panel's side padding on the even split (landscape tablets,
+  /// small laptops).
+  static const double splitFormPaddingH = 40;
+
+  /// The square behind each feature glyph in `AuthShowcase`'s rows.
+  static const double showcaseGlyph = 40;
+
+  /// Below this window height the showcase rows drop their detail line.
+  static const double showcaseDetailMinHeight = 860;
   static const double desktopFormWidth = 470;
-  static const double heroDisplayMax = 88;
+  static const double heroDisplayMax = 76;
   static const double heroDisplayMin = 56;
   static const double heroBodySize = 22;
   static const double heroBodyWidth = 520;
@@ -670,23 +680,36 @@ abstract final class AppAuthLayout {
   static const double fieldsTop = 32;
   static const double fieldGap = 16;
   static const double fieldLabelGap = 6;
+
+  /// The reserved request-error line above an auth submit button.
+  static const double formErrorSlot = 32;
   static const double actionsGap = 14;
   static const double dividerGap = 22;
   static const double socialGap = 10;
   static const double socialHeight = 52;
   static const double socialMarkSize = 18;
 
-  // Splash.
-  static const double splashLogoPhone = 104;
-  static const double splashLogoWide = 150;
-  static const double splashLogoRadiusPhone = 28;
-  static const double splashLogoRadiusWide = 40;
-  static const double splashLogoHalo = 10;
+  // Splash. The mark is centred on the window at the same size as the
+  // Android, iOS and web launch screens draw it, so the hand-off from the
+  // native splash to the first Flutter frame does not move or blink.
+  static const double splashMark = 112;
+
+  /// The teal halo round `AppBrandMark`.
+  static const double brandMarkHalo = 10;
   static const double splashWordmarkPhone = 18;
   static const double splashWordmarkWide = 22;
-  static const double splashGap = 26;
-  static const double splashTaglineTop = 40;
+
+  /// Gap from the mark's bottom edge to the wordmark.
+  static const double splashGap = 28;
   static const double splashLoaderBottom = 64;
+
+  /// The wash, rings and words fade in over this; the mark is there from the
+  /// first frame.
+  static const Duration splashReveal = Duration(milliseconds: 520);
+
+  /// The loader shows only on a slow start (a session restore that takes
+  /// longer than this); fast starts never flash it.
+  static const Duration splashLoaderDelay = Duration(milliseconds: 900);
   static const Size splashPill = Size(22, 8);
   static const double splashPillGap = 10;
 }
@@ -768,12 +791,12 @@ abstract final class AppProfileLayout {
   static const double largeTextScale = 1.3;
 
   // On-dark tokens (pearl and teal over the navy hero).
-  static const Color onDarkFill = Color(0x14FAFAFA);
-  static const Color onDarkBorder = Color(0x24FAFAFA);
+  static const Color onDarkFill = Color(0x14F6F4EF);
+  static const Color onDarkBorder = Color(0x24F6F4EF);
 
   /// Focus, hover and pressed ink over the navy hero.
-  static const Color onDarkInk = Color(0x1FFAFAFA);
-  static const Color onDarkOutline = Color(0x47FAFAFA);
+  static const Color onDarkInk = Color(0x1FF6F4EF);
+  static const Color onDarkOutline = Color(0x47F6F4EF);
 }
 
 /// Scheduled posts geometry per screen size (dp): the dzeroth-mobile,

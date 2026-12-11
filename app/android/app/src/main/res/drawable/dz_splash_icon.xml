@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ system splash icon: the mark inset so it shows at about
+     112dp inside the 240dp icon box (the size the Flutter splash uses). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/dz_splash_mark"
+    android:inset="64dp" />

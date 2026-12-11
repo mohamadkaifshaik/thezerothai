@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/icons/dz_icon.dart';
+import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_mode_cubit.dart';
@@ -42,19 +44,15 @@ class AuthCopy {
   final String switchPrompt;
   final String switchAction;
 
-  static const heroBody =
-      'Less scrolling. More connecting. Share what you want to do, and '
-      'someone nearby wants that too.';
-
   static const signIn = AuthCopy._(
     eyebrow: 'Your people are here',
     headline: 'Good to see ',
     accent: 'you',
     heroHeadline: 'Your plans\ndeserve ',
     heroAccent: 'company',
-    submitLabel: 'Log in',
-    switchPrompt: 'New here?',
-    switchAction: 'Sign up',
+    submitLabel: 'Sign in',
+    switchPrompt: 'New to DZEROTH?',
+    switchAction: 'Create an account',
   );
 
   static const signUp = AuthCopy._(
@@ -63,13 +61,15 @@ class AuthCopy {
     accent: 'here',
     heroHeadline: 'Start something\n',
     heroAccent: 'nearby',
-    submitLabel: 'Sign up',
+    submitLabel: 'Create account',
     switchPrompt: 'Already have an account?',
-    switchAction: 'Log in',
+    switchAction: 'Sign in',
   );
 }
 
-/// Which of the three looks a width gets.
+/// Which of the three looks a width gets: one column on phones, a centred
+/// column on narrow tablets, and the brand panel + form split from
+/// [AppBreakpoints.expanded] up (landscape tablets, laptops, desktops).
 enum AuthLook {
   phone,
   tablet,
@@ -77,9 +77,27 @@ enum AuthLook {
 
   static AuthLook of(double width) => width < AppBreakpoints.mobile
       ? phone
-      : width < AppBreakpoints.desktop
+      : width < AppBreakpoints.expanded
       ? tablet
       : desktop;
+
+  /// The brand panel's and the form panel's shares of a split [width]:
+  /// even on landscape tablets and small laptops, so the form keeps room,
+  /// and 1.6 : 1 from [AppBreakpoints.desktop] up.
+  static (int, int) splitFlex(double width) => width < AppBreakpoints.desktop
+      ? (1, 1)
+      : (AppAuthLayout.desktopHeroFlex, AppAuthLayout.desktopFormFlex);
+
+  /// The brand panel's width in a split of [width].
+  static double heroWidth(double width) {
+    final (hero, form) = splitFlex(width);
+    return width * hero / (hero + form);
+  }
+
+  /// The form panel's side padding: tighter on the even split.
+  static double formPadding(double width) => width < AppBreakpoints.desktop
+      ? AppAuthLayout.splitFormPaddingH
+      : AppAuthLayout.desktopFormPaddingH;
 }
 
 /// Builds the screen's form for a look; the page passes how to arrange the
@@ -146,14 +164,13 @@ class AuthPageLayout extends StatelessWidget {
         action: copy.switchAction,
         onPressed: onSwitchMode,
       ),
-      if (signUp)
-        const PrivacyPolicyLink(
-          leadingText:
-              "By signing up you confirm you're 13 or older and agree to our ",
-        )
-      else if (privacyLink)
+      if (signUp) ...[
+        const SizedBox(height: AppSpacing.xs),
+        const SignUpConsent(),
+      ] else if (privacyLink) ...[
         const Center(child: PrivacyPolicyLink()),
-      if (signUp || privacyLink) const SiteLinksRow(),
+        const SiteLinksRow(),
+      ],
     ],
   );
 
@@ -344,7 +361,6 @@ class AuthPageLayout extends StatelessWidget {
       children: [
         _formHeader(context, AppAuthLayout.wideDisplaySize),
         fields,
-        const SizedBox(height: AppSpacing.lg),
         submit,
         _after(context, privacyLink: privacyLink),
       ],
@@ -398,20 +414,16 @@ class AuthPageLayout extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            flex: AppAuthLayout.desktopHeroFlex,
+            flex: AuthLook.splitFlex(width).$1,
             child: _DesktopHero(
               eyebrow: copy.eyebrow,
               headline: copy.heroHeadline,
               accent: copy.heroAccent,
-              width:
-                  width *
-                  AppAuthLayout.desktopHeroFlex /
-                  (AppAuthLayout.desktopHeroFlex +
-                      AppAuthLayout.desktopFormFlex),
+              width: AuthLook.heroWidth(width),
             ),
           ),
           Expanded(
-            flex: AppAuthLayout.desktopFormFlex,
+            flex: AuthLook.splitFlex(width).$2,
             child: ColoredBox(
               color: theme.colorScheme.surface,
               child: SafeArea(
@@ -421,8 +433,8 @@ class AuthPageLayout extends StatelessWidget {
                       builder: (minHeight) => ConstrainedBox(
                         constraints: BoxConstraints(minHeight: minHeight),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppAuthLayout.desktopFormPaddingH,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AuthLook.formPadding(width),
                             vertical: AppAuthLayout.desktopHeroPaddingV,
                           ),
                           child: Column(
@@ -700,20 +712,17 @@ class AuthFrame extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          flex: AppAuthLayout.desktopHeroFlex,
+          flex: AuthLook.splitFlex(width).$1,
           child: _DesktopHero(
             eyebrow: heroEyebrow,
             headline: heroHeadline,
             accent: heroAccent,
             mark: mark,
-            width:
-                width *
-                AppAuthLayout.desktopHeroFlex /
-                (AppAuthLayout.desktopHeroFlex + AppAuthLayout.desktopFormFlex),
+            width: AuthLook.heroWidth(width),
           ),
         ),
         Expanded(
-          flex: AppAuthLayout.desktopFormFlex,
+          flex: AuthLook.splitFlex(width).$2,
           child: ColoredBox(
             color: Theme.of(context).colorScheme.surface,
             child: SafeArea(
@@ -721,8 +730,8 @@ class AuthFrame extends StatelessWidget {
                 builder: (minHeight) => ConstrainedBox(
                   constraints: BoxConstraints(minHeight: minHeight),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppAuthLayout.desktopFormPaddingH,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AuthLook.formPadding(width),
                       vertical: AppAuthLayout.desktopHeroPaddingV,
                     ),
                     child: Column(
@@ -833,7 +842,6 @@ class _DesktopHero extends StatelessWidget {
       data: buildAppTheme(brightness: Brightness.dark),
       child: Builder(
         builder: (context) {
-          final theme = Theme.of(context);
           return DecoratedBox(
             decoration: const BoxDecoration(gradient: AppGradients.hero),
             child: Stack(
@@ -885,22 +893,17 @@ class _DesktopHero extends StatelessWidget {
                                     size: size,
                                     header: false,
                                   ),
-                                  const SizedBox(height: AppSpacing.lg),
+                                  const SizedBox(height: AppSpacing.xl),
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(
                                       maxWidth: AppAuthLayout.heroBodyWidth,
                                     ),
-                                    child: Text(
-                                      AuthCopy.heroBody,
-                                      style: theme.textTheme.bodyLarge
-                                          ?.copyWith(
-                                            fontSize:
-                                                AppAuthLayout.heroBodySize,
-                                            height: 1.5,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
+                                    // Short windows (landscape tablets,
+                                    // small laptops) drop the detail lines.
+                                    child: AuthShowcase(
+                                      dense:
+                                          MediaQuery.sizeOf(context).height <
+                                          AppAuthLayout.showcaseDetailMinHeight,
                                     ),
                                   ),
                                 ],
@@ -1175,7 +1178,7 @@ void showAuthHelp(BuildContext context) => showAppMaterialDialog<void>(
   builder: (context) => AlertDialog(
     title: const Text('A plan starts here.'),
     content: const Text(
-      'Log in or sign up with your email, or continue with an available '
+      'Sign in or create an account with your email, or continue with an available '
       'provider. New email accounts need verification before you can '
       'continue.\n\n'
       'Location is optional. Dzeroth never reads your device\'s location; '
@@ -1231,6 +1234,193 @@ class AuthAppearanceControl extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// What DZEROTH is, in five real features, for the brand panel and the
+/// welcome page: nearby intentions, local plans, reels, threaded discussions
+/// and end-to-end encrypted messages. Each row is one reading-order item.
+class AuthShowcase extends StatelessWidget {
+  const AuthShowcase({super.key, this.compact = false, this.dense = false});
+
+  /// Wrapping chips (narrow tablets) instead of icon rows with a line of
+  /// detail.
+  final bool compact;
+
+  /// Icon rows with the title only.
+  final bool dense;
+
+  static const items = <(DzIconData, String, String)>[
+    (
+      DzIcons.mapPin,
+      'Nearby intentions',
+      'Say what you want to do and meet people close by who want it too.',
+    ),
+    (
+      DzIcons.calendar,
+      'Local plans',
+      'Turn an idea into a plan with a time, a place and open spots.',
+    ),
+    (
+      DzIcons.play,
+      'Reels and media',
+      'Short videos and photos from the people around you.',
+    ),
+    (
+      DzIcons.reply,
+      'Threaded discussions',
+      'Conversations that stay readable, reply by reply.',
+    ),
+    (
+      DzIcons.lock,
+      'Private messages',
+      'End-to-end encrypted with MLS. Only the people in the chat can read '
+          'them.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final teal = context.appColors.accentText;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    Widget glyph(DzIconData icon) => Container(
+      width: AppAuthLayout.showcaseGlyph,
+      height: AppAuthLayout.showcaseGlyph,
+      decoration: BoxDecoration(
+        color: teal.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      alignment: Alignment.center,
+      child: DzIcon(icon, size: AppIconSize.md, color: teal),
+    );
+    if (compact) {
+      return Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          for (final (icon, title, _) in items)
+            Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.smd,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DzIcon(icon, size: AppIconSize.sm, color: teal),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(title, style: theme.textTheme.labelMedium),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (icon, title, detail)) in items.indexed) ...[
+          if (i > 0) SizedBox(height: dense ? AppSpacing.smd : AppSpacing.md),
+          MergeSemantics(
+            child: Row(
+              crossAxisAlignment: dense
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: glyph(icon)),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      if (!dense) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          detail,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The sign-up consent line: the 13+ eligibility statement with the Terms of
+/// Service and Privacy Policy as inline links. It is the only place the
+/// entry screens state the age requirement.
+class SignUpConsent extends StatefulWidget {
+  const SignUpConsent({super.key});
+
+  @override
+  State<SignUpConsent> createState() => _SignUpConsentState();
+}
+
+class _SignUpConsentState extends State<SignUpConsent> {
+  late final _terms = TapGestureRecognizer()
+    ..onTap = () => launchTerms(context);
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => launchPrivacyPolicy(context);
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final base = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.5,
+    );
+    final accent = context.appColors.accentText;
+    final link = TextStyle(
+      color: accent,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+      decorationColor: accent,
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          const TextSpan(
+            text:
+                "By creating an account, you confirm you're 13 or older and "
+                'agree to our ',
+          ),
+          TextSpan(text: 'Terms of Service', style: link, recognizer: _terms),
+          const TextSpan(text: ' and '),
+          TextSpan(text: 'Privacy Policy', style: link, recognizer: _privacy),
+          const TextSpan(text: '.'),
+        ],
+      ),
+      style: base,
+      textAlign: TextAlign.center,
     );
   }
 }

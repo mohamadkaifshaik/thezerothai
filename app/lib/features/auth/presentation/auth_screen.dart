@@ -33,6 +33,20 @@ class _AuthScreenState extends State<AuthScreen> {
   // by the next submit.
   bool _accountExists = false;
 
+  // The last request error, shown inline above the submit button (no
+  // snackbar that disappears before it is read, no layout jump). Cleared by
+  // the next submit or provider tap.
+  String? _formError;
+
+  void _clearErrors() {
+    if (_accountExists || _formError != null) {
+      setState(() {
+        _accountExists = false;
+        _formError = null;
+      });
+    }
+  }
+
   bool get signUp => widget.signUp;
 
   void _switchMode(BuildContext context) =>
@@ -49,9 +63,7 @@ class _AuthScreenState extends State<AuthScreen> {
         context.read<AuthBloc>().add(const AuthFailureDismissed());
         return;
       }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failure.message)));
+      setState(() => _formError = failure.message);
       context.read<AuthBloc>().add(const AuthFailureDismissed());
     },
     builder: (context, state) {
@@ -76,6 +88,7 @@ class _AuthScreenState extends State<AuthScreen> {
               fieldIcons: fieldIcons,
               dense: dense,
               builder: builder,
+              formError: _formError,
               notice: signUp && _accountExists
                   ? _AccountExistsNotice(
                       onSignIn: state.isSubmitting
@@ -90,7 +103,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     )
                   : null,
               onSubmit: (email, password) {
-                if (_accountExists) setState(() => _accountExists = false);
+                _clearErrors();
                 bloc.add(
                   signUp
                       ? AuthEmailSignUpRequested(
@@ -113,8 +126,14 @@ class _AuthScreenState extends State<AuthScreen> {
           appleBusy:
               state.isSubmitting &&
               state.submittingAction == AuthSubmitAction.apple,
-          onGoogleTap: () => bloc.add(const AuthGoogleSignInRequested()),
-          onAppleTap: () => bloc.add(const AuthAppleSignInRequested()),
+          onGoogleTap: () {
+            _clearErrors();
+            bloc.add(const AuthGoogleSignInRequested());
+          },
+          onAppleTap: () {
+            _clearErrors();
+            bloc.add(const AuthAppleSignInRequested());
+          },
         ),
       );
     },
@@ -148,7 +167,7 @@ class _AccountExistsNotice extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
             ),
             onPressed: onSignIn,
-            child: const Text('Log in instead'),
+            child: const Text('Sign in instead'),
           ),
         ],
       ),
