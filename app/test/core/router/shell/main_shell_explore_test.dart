@@ -399,8 +399,8 @@ void main() {
         final box = tester.getRect(field);
         final drawn = drawnPill(tester);
 
-        // The look is the Dzeroth header's: a pill of max(44, text + 16) dp,
-        // and the tabs start where they did (the header kept its height).
+        // The look is the primary header's Search variant: a pill of
+        // max(44, text + 16) dp in a row of max(64, pill + 16) dp.
         expect(drawn.height, look);
         expect(drawn.center.dy, closeTo(box.center.dy, 0.01));
         // What is painted is that pill: the fill stops at its edge, not at
@@ -422,7 +422,7 @@ void main() {
         }
         expect(
           tester.getRect(find.byType(AppTabBar)).top,
-          8 + math.max(52, look + 8),
+          math.max(AppHeaderTokens.row, (look + 16).ceilToDouble()),
         );
 
         // The field's box (its touch target) and its node are 48 dp or more.

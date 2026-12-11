@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:math' show Random;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/icons/dz_icons.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/shell/explore_retap_signal.dart';
 import '../../../core/widgets/scroll/scroll_prefetch_listener.dart';
+import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
 import '../../../shared/widgets/primitives/layout/nested_tab_page.dart';
@@ -29,7 +32,6 @@ import 'explore_feed_viewer_screen.dart';
 import 'widgets/explore/explore_feed_grid.dart';
 import 'widgets/explore/explore_people_section.dart';
 import 'widgets/explore/explore_nearby_section.dart';
-import 'widgets/explore/explore_phone_header.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../domain/search_feature_flags.dart';
 import 'bloc/trends_cubit.dart';
@@ -244,19 +246,33 @@ class _ExploreScreenState extends State<ExploreScreen>
       locationOn ? AppRouter.exploreSettingsPath : AppRouter.settingsPath,
     );
     final actions = [
-      AppTopBarAction(
-        icon: Icons.settings_outlined,
-        tooltip: 'Settings',
+      AppRoundAction(
+        key: const ValueKey('explore-settings-action'),
+        icon: DzIcons.sliders,
+        tooltip: 'Explore settings',
         onPressed: openSettings,
       ),
     ];
-    final searchField = AppSearchField(
-      focusNode: _searchFocusNode,
-      onFocusChanged: (focused) {
-        if (_searchFocused != focused && mounted) {
-          setState(() => _searchFocused = focused);
-        }
-      },
+    // The Search variant of the primary header: the 44 dp pill, drawn in a
+    // box of at least 48 dp (its touch target and semantic bounds).
+    final searchHeight = math.max(
+      AppHeaderTokens.searchHeight,
+      scaler.scale(AppHeaderTokens.searchFont) * 1.2 + 16,
+    );
+    final searchTarget = math.max(kMinInteractiveDimension, searchHeight);
+    final searchField = SizedBox(
+      height: searchTarget,
+      child: AppSearchField(
+        hintText: 'Search Dzeroth',
+        phoneExplore: true,
+        focusNode: _searchFocusNode,
+        touchPadding: (searchTarget - searchHeight) / 2,
+        onFocusChanged: (focused) {
+          if (_searchFocused != focused && mounted) {
+            setState(() => _searchFocused = focused);
+          }
+        },
+      ),
     );
     final collapseChrome = phone && _searchFocused;
     final headerActions = collapseChrome
@@ -274,8 +290,9 @@ class _ExploreScreenState extends State<ExploreScreen>
           ]
         : actions;
     final topBar = AppTopBar.sliver(
+      style: AppTopBarStyle.primary,
       titleWidget: searchField,
-      titleWidgetHeight: searchFieldHeightFor(scaler),
+      titleWidgetHeight: searchHeight,
       showAccountAvatar: !collapseChrome,
       actions: headerActions,
     );
@@ -317,16 +334,34 @@ class _ExploreScreenState extends State<ExploreScreen>
         );
         setState(() => _tab = tabs[i]);
       },
-      autoWidth: !phone,
-      style: AppTabBarStyle.zExplore,
+      style: AppTabBarStyle.primary,
       semanticLabel: 'Explore',
     );
     final header = [
       if (phone)
-        ExplorePhoneHeader(tabs: tabBar, onSettings: openSettings)
+        // The tabs float and snap with the header.
+        AppTopBar.sliver(
+          style: AppTopBarStyle.primary,
+          titleWidget: searchField,
+          titleWidgetHeight: searchHeight,
+          showAccountAvatar: !collapseChrome,
+          actions: headerActions,
+          bottom: tabBar,
+          bottomHeight: AppTabBar.heightFor(
+            context,
+            style: AppTabBarStyle.primary,
+          ),
+        )
       else ...[
-        topBar,
-        AppPinnedTabBarSliver(style: AppTabBarStyle.zExplore, child: tabBar),
+        AppTopBar.sliver(
+          style: AppTopBarStyle.primary,
+          titleWidget: searchField,
+          titleWidgetHeight: searchHeight,
+          showAccountAvatar: !collapseChrome,
+          actions: headerActions,
+          divider: false,
+        ),
+        AppPinnedTabBarSliver(style: AppTabBarStyle.primary, child: tabBar),
       ],
     ];
     // Pulling down refreshes the page on screen: For you's Nearby plans,

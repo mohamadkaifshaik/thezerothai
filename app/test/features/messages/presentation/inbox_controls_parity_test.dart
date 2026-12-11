@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../support/rigs/messaging_flow_rig.dart';
 import '../groups/fake_group_chats.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 
 /// Roadmap P1-6 (W3): the inbox has one control set at every width: the
 /// search field (people and groups by name, a button to search message text)
@@ -63,7 +64,7 @@ void main() {
       find.descendant(of: controls(), matching: find.byType(TextField));
   Finder chip(String label) => find.descendant(
     of: controls(),
-    matching: find.widgetWithText(TextButton, label),
+    matching: find.widgetWithText(AppFilterPill, label),
   );
   Finder groupRow(String name) => find.widgetWithText(ListTile, name);
   Finder peerRow(int n) => conversationRow(inboxId(n));

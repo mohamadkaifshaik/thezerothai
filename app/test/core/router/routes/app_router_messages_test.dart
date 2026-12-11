@@ -41,6 +41,7 @@ import '../../../features/messages/groups/fake_group_chats.dart';
 import '../../../support/fixtures/messaging_fixtures.dart';
 import '../../../support/rigs/messaging_shell_rig.dart';
 import '../../../support/fixtures/thread_test_support.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -573,7 +574,7 @@ void main() {
     ) async {
       await openAt(tester, const {'messaging', 'graph'});
 
-      await tester.tap(find.byTooltip('New message'));
+      await tester.tap(find.byUiTooltip('New message'));
       await tester.pumpAndSettle();
 
       expect(find.byType(RecipientPicker), findsOneWidget);

@@ -183,7 +183,7 @@ void main() {
         );
         final screenRect = tester.getRect(screen);
         if (name == 'phone') {
-          expect(title.left - screenRect.left, 64);
+          expect(title.left - screenRect.left, 68);
         } else {
           expect(title.center.dx, lessThan(screenRect.center.dx));
         }

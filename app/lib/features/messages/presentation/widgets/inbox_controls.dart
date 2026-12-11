@@ -4,6 +4,8 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_shortcuts.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../search/presentation/widgets/search/app_search_field.dart';
 import 'message_search_panel.dart' show kMessageSearchHint;
 
 enum InboxFilter {
@@ -44,102 +46,87 @@ class InboxControls extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final colors = theme.colorScheme;
-    final surface = light ? AppPalette.white : colors.surfaceContainerHigh;
     final ink = light ? AppPalette.navy : colors.onSurface;
     final muted = light ? AppPalette.mutedOnLight : colors.onSurfaceVariant;
+    // The shared 44 dp search pill (the Explore header's look).
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22),
-      borderSide: BorderSide(
-        color: light ? AppPalette.lightContainerHighest : colors.outline,
-      ),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      borderSide: BorderSide.none,
     );
     final searchMessages = controller.text.trim().isEmpty
         ? null
         : onSearchMessages;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The shell's `/` shortcut focuses the field on screen.
-          ShellSearchTarget(
-            child: TextField(
-              controller: controller,
-              onChanged: onQueryChanged,
-              textInputAction: TextInputAction.search,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontSize: 15,
-                color: ink,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search people and groups',
-                hintStyle: TextStyle(color: muted),
-                isDense: true,
-                filled: true,
-                fillColor: surface,
-                constraints: const BoxConstraints(minHeight: 46),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12.5),
-                prefixIconConstraints: const BoxConstraints.tightFor(width: 40),
-                prefixIcon: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: DzIcon(DzIcons.search, size: 18, color: muted),
-                  ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppHeaderTokens.visualInset,
+            ),
+            // The shell's `/` shortcut focuses the field on screen.
+            child: ShellSearchTarget(
+              child: TextField(
+                controller: controller,
+                onChanged: onQueryChanged,
+                textInputAction: TextInputAction.search,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: AppHeaderTokens.searchFont,
+                  height: 1.2,
+                  color: ink,
                 ),
-                suffixIcon: searchMessages == null
-                    ? null
-                    : IconButton(
-                        tooltip: kMessageSearchHint,
-                        onPressed: searchMessages,
-                        icon: const Icon(Icons.manage_search),
+                decoration: InputDecoration(
+                  hintText: 'Search people and groups',
+                  hintStyle: TextStyle(color: muted),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppSearchField.pillFill(context),
+                  constraints: const BoxConstraints(
+                    minHeight: AppHeaderTokens.searchHeight,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  prefixIconConstraints: const BoxConstraints.tightFor(
+                    width: 40,
+                  ),
+                  prefixIcon: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: DzIcon(
+                        DzIcons.search,
+                        size: AppHeaderTokens.searchIcon,
+                        color: muted,
                       ),
-                border: border,
-                enabledBorder: border,
-                focusedBorder: border.copyWith(
-                  borderSide: BorderSide(color: colors.primary),
+                    ),
+                  ),
+                  suffixIcon: searchMessages == null
+                      ? null
+                      : IconButton(
+                          tooltip: kMessageSearchHint,
+                          onPressed: searchMessages,
+                          icon: const Icon(Icons.manage_search),
+                        ),
+                  border: border,
+                  enabledBorder: border,
+                  focusedBorder: border.copyWith(
+                    borderSide: BorderSide(color: colors.primary),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
+          // 12 dp from the field to the pills (with their target's slack).
+          const SizedBox(height: 4),
+          AppFilterPillRow(
+            label: 'Filter conversations',
+            pills: [
               for (final option in InboxFilter.values)
                 if (groups || option != InboxFilter.groups)
-                  Semantics(
+                  AppFilterPill(
+                    label: option.label,
                     selected: option == filter,
-                    child: TextButton(
-                      onPressed: () => onFilterChanged(option),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(horizontal: 15),
-                        tapTargetSize: MaterialTapTargetSize.padded,
-                        visualDensity: VisualDensity.standard,
-                        foregroundColor: option == filter
-                            ? (light ? AppPalette.white : colors.onPrimary)
-                            : ink,
-                        backgroundColor: option == filter
-                            ? (light ? AppPalette.navy : colors.primary)
-                            : surface,
-                        side: BorderSide(
-                          width: 1.5,
-                          color: option == filter
-                              ? (light ? AppPalette.navy : colors.primary)
-                              : (light
-                                    ? AppPalette.mutedOnDark
-                                    : colors.outline),
-                        ),
-                        shape: const StadiumBorder(),
-                        textStyle: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: Text(option.label),
-                    ),
+                    onPressed: () => onFilterChanged(option),
                   ),
             ],
           ),

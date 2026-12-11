@@ -264,7 +264,7 @@ void main() {
   forEachThemeAndWidth(
     'Dz headers lay out without overflow',
     (tester, env) async {
-      for (final style in [AppTopBarStyle.screen, AppTopBarStyle.back]) {
+      for (final style in [AppTopBarStyle.primary, AppTopBarStyle.back]) {
         await pumpThemed(
           tester,
           BlocProvider<OnboardingBloc>.value(

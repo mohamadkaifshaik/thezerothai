@@ -33,6 +33,7 @@ import '../../../support/fakes/fake_search_repository.dart';
 import '../../../support/rigs/search_field_rig.dart';
 import '../../../support/fixtures/suggestions_fixtures.dart';
 import '../../../support/rigs/theme_harness.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockGraph extends Mock implements GraphRepository {}
 
@@ -190,7 +191,7 @@ void main() {
         .getOuterPath(Offset.zero & tester.getSize(field))
         .getBounds();
     expect(pill.height, 44);
-    expect(find.byTooltip('Explore settings'), findsOneWidget);
+    expect(find.byUiTooltip('Explore settings'), findsOneWidget);
     expect(find.text('8 plans in Alpha'), findsOneWidget);
     expect(find.text('Plan 2'), findsOneWidget);
     expect(find.text('Plan 3'), findsNothing);

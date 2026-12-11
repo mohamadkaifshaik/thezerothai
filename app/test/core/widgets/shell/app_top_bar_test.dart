@@ -7,14 +7,16 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.d
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_icon_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/helpers/contrast.dart';
+import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/geometry.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../support/rigs/theme_harness.dart';
 
 class _MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
@@ -465,12 +467,13 @@ void main() {
         ),
       );
 
-      final first = tester.getRect(find.byTooltip('New message'));
-      final second = tester.getRect(find.byTooltip('Settings'));
+      final first = tester.getRect(find.byUiTooltip('New message'));
+      final second = tester.getRect(find.byUiTooltip('Settings'));
       expect(second.left - first.right, greaterThanOrEqualTo(AppSpacing.sm));
     });
 
-    testWidgets('AppTopBarAction is a raised 48dp AppIconButton at the end', (
+    testWidgets('AppTopBarAction is the shared 44 dp AppRoundAction (48 dp '
+        'target) at the end', (
       tester,
     ) async {
       var pressed = 0;
@@ -489,16 +492,24 @@ void main() {
         ),
       );
 
-      final button = tester.widget<AppIconButton>(find.byType(AppIconButton));
-      expect(button.raised, isTrue);
+      final button = tester.widget<AppRoundAction>(
+        find.byType(AppRoundAction),
+      );
       expect(button.tooltip, 'New message');
-      expectMinTarget(tester, find.byType(AppIconButton));
       expect(
-        tester.getRect(find.byType(AppIconButton)).left,
+        tester.getSize(find.byType(AppRoundAction)),
+        const Size.square(AppHeaderTokens.action),
+      );
+      expect(
+        tapAreaOf(tester, find.byType(InkResponse).last).size,
+        const Size.square(AppSpacing.minTapTarget),
+      );
+      expect(
+        tester.getRect(find.byType(AppRoundAction)).left,
         greaterThan(tester.getRect(find.text('Messages')).right),
       );
-      expectInsideHorizontally(tester, find.byType(AppIconButton), 360);
-      await tester.tap(find.byTooltip('New message'));
+      expectInsideHorizontally(tester, find.byType(AppRoundAction), 360);
+      await tester.tap(find.byUiTooltip('New message'));
       expect(pressed, 1);
     });
 
@@ -533,10 +544,21 @@ void main() {
 
           expectNoOverflow(tester);
           expect(inBar(find.byType(FittedBox)), findsNothing);
-          expectMinTarget(tester, find.byType(AppIconButton));
+          expect(
+            tapAreaOf(
+              tester,
+              find
+                  .descendant(
+                    of: find.byType(AppRoundAction),
+                    matching: find.byType(InkResponse),
+                  )
+                  .first,
+            ).size,
+            const Size.square(AppSpacing.minTapTarget),
+          );
           expectInsideHorizontally(
             tester,
-            find.byType(AppIconButton),
+            find.byType(AppRoundAction),
             env.size.width,
           );
           final narrow = env.size.width < AppBreakpoints.mobile;

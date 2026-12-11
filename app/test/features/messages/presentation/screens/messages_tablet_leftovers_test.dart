@@ -16,6 +16,7 @@ import '../../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/rigs/tablet_modal_harness.dart' show openDialogRect;
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 /// T8e for Messages:
 /// - the people picker (`/messages/new`, a root dialog page) is
@@ -170,7 +171,7 @@ void main() {
         await tester.tap(
           width >= 840
               ? find.widgetWithText(FilledButton, kNewMessageLabel)
-              : find.byTooltip(kNewMessageLabel),
+              : find.byUiTooltip(kNewMessageLabel),
         );
         await tester.pumpAndSettle();
         expect(find.byType(RecipientPickerDialog), findsOneWidget);

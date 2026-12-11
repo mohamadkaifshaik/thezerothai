@@ -1,21 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/primitives/display/app_avatar.dart';
+import '../../../../core/widgets/shell/app_top_bar.dart';
+import '../../../../shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../../shared/widgets/primitives/display/app_chip.dart';
+import '../../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../domain/ranking_models.dart';
 
-/// Light Rankings header: viewer avatar + `Rankings` title + round filter
-/// button, a 3-tab `District | State | Country` switcher with a short teal
-/// underline, and horizontal content filter chips (`All`, `Plans`, `Videos`,
-/// `Articles`, `Posts`). The Week / Month choice lives in the list heading
-/// (see `RankingWindowDropdown`).
+/// The Rankings header: the shared primary header ([AppTopBarStyle.primary],
+/// Title variant: the account avatar, `Rankings`, round Share and Filter
+/// actions) with, floating under it, the shared tab bar
+/// ([AppTabBarStyle.primary]: `District | State | Country`) and the shared
+/// filter pills ([AppFilterPillRow]: `All`, `Plans`, `Videos`, `Articles`,
+/// `Posts`). A sliver: put it in a `NestedScrollView`'s header. The Week /
+/// Month choice lives in the list heading (see `RankingWindowDropdown`).
 class RankingsHeader extends StatelessWidget {
   const RankingsHeader({
     super.key,
     required this.scope,
     required this.category,
-    required this.viewerName,
-    required this.viewerAvatarUrl,
     required this.onScopeChanged,
     required this.onCategoryChanged,
     this.onFilter,
@@ -24,162 +30,80 @@ class RankingsHeader extends StatelessWidget {
 
   final RankingScope scope;
   final RankingCategory category;
-  final String viewerName;
-  final String viewerAvatarUrl;
   final ValueChanged<RankingScope> onScopeChanged;
   final ValueChanged<RankingCategory> onCategoryChanged;
   final VoidCallback? onFilter;
   final void Function(BuildContext anchorContext)? onShare;
 
+  /// The pill row's height at the ambient text scale: the pill (36 dp, or
+  /// its label's line when that is taller) in its 48 dp target, plus the
+  /// row's vertical padding.
+  static double _pillRowHeight(BuildContext context) {
+    final label = AppTextStyles.dzChip(Theme.of(context));
+    final line =
+        MediaQuery.textScalerOf(context).scale(label.fontSize ?? 15) *
+        (label.height ?? 1.33);
+    final pill = math.max(AppPillTokens.height, line);
+    return (math.max(AppSpacing.minTapTarget, pill) +
+            2 * AppPillTokens.rowPaddingV)
+        .ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final cs = theme.colorScheme;
-
-    return Container(
-      width: double.infinity,
-      color: cs.surface,
-      child: SafeArea(
-        bottom: false,
+    final surface = Theme.of(context).colorScheme.surface;
+    final scopes = RankingScope.values;
+    final tabs = AppTabBar(
+      style: AppTabBarStyle.primary,
+      semanticLabel: 'Leaderboard',
+      selectedIndex: scopes.indexOf(scope),
+      onChanged: (i) => onScopeChanged(scopes[i]),
+      tabs: [for (final s in scopes) AppTab(label: s.label)],
+    );
+    final pills = AppFilterPillRow(
+      label: 'Ranking category',
+      pills: [
+        for (final cat in RankingCategory.values)
+          AppFilterPill(
+            label: cat.label,
+            semanticsLabel: '${cat.label} category',
+            selected: cat == category,
+            onPressed: () => onCategoryChanged(cat),
+          ),
+      ],
+    );
+    return AppTopBar.sliver(
+      style: AppTopBarStyle.primary,
+      title: 'Rankings',
+      actions: [
+        if (onShare != null)
+          Builder(
+            builder: (shareCtx) => AppRoundAction(
+              icon: DzIcons.share,
+              tooltip: 'Share rankings',
+              onPressed: () => onShare!(shareCtx),
+            ),
+          ),
+        if (onFilter != null)
+          AppRoundAction(
+            icon: DzIcons.sliders,
+            tooltip: 'Ranking filters',
+            onPressed: onFilter,
+          ),
+      ],
+      bottom: ColoredBox(
+        color: surface,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.smd,
-              ),
-              child: Row(
-                children: [
-                  AppAvatar(
-                    url: viewerAvatarUrl,
-                    name: viewerName.isEmpty ? 'You' : viewerName,
-                    radius: 22,
-                  ),
-                  const SizedBox(width: AppSpacing.smd),
-                  Expanded(
-                    child: Text(
-                      'Rankings',
-                      style: AppTextStyles.dzScreenTitle(
-                        theme,
-                      ).copyWith(fontSize: 28, fontWeight: FontWeight.w800),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (onShare != null) ...[
-                    Builder(
-                      builder: (shareCtx) => Tooltip(
-                        message: 'Share rankings',
-                        child: Semantics(
-                          button: true,
-                          label: 'Share rankings',
-                          excludeSemantics: true,
-                          child: Material(
-                            color: cs.surfaceContainerLowest,
-                            shape: const CircleBorder(),
-                            elevation: 2,
-                            shadowColor: cs.shadow.withValues(alpha: 0.26),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => onShare!(shareCtx),
-                              child: SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: Icon(
-                                  Icons.ios_share_rounded,
-                                  color: cs.onSurface,
-                                  size: AppIconSize.md,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                  ],
-                  if (onFilter != null)
-                    Tooltip(
-                      message: 'Ranking filters',
-                      child: Semantics(
-                        button: true,
-                        label: 'Ranking filters',
-                        excludeSemantics: true,
-                        child: Material(
-                          color: cs.surfaceContainerLowest,
-                          shape: const CircleBorder(),
-                          elevation: 2,
-                          shadowColor: cs.shadow.withValues(alpha: 0.26),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: onFilter,
-                            child: SizedBox(
-                              width: 52,
-                              height: 52,
-                              child: Icon(
-                                Icons.tune_rounded,
-                                color: cs.onSurface,
-                                size: AppIconSize.md,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            // 3-tab switcher: District | State | Country
-            Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: colors.hairline, width: 1),
-                ),
-              ),
-              child: Row(
-                children: [
-                  for (final s in RankingScope.values)
-                    Expanded(
-                      child: _GeoScopeTab(
-                        label: s.label,
-                        selected: s == scope,
-                        onTap: () => onScopeChanged(s),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.smd),
-              child: SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  itemCount: RankingCategory.values.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.sm),
-                  itemBuilder: (context, index) {
-                    final cat = RankingCategory.values[index];
-                    return _CategoryChip(
-                      label: cat.label,
-                      selected: cat == category,
-                      onTap: () => onCategoryChanged(cat),
-                    );
-                  },
-                ),
-              ),
-            ),
+            Material(type: MaterialType.transparency, child: tabs),
+            SizedBox(height: _pillRowHeight(context), child: pills),
           ],
         ),
       ),
+      bottomHeight:
+          AppTabBar.heightFor(context, style: AppTabBarStyle.primary) +
+          _pillRowHeight(context),
     );
   }
 }
@@ -223,9 +147,8 @@ class RankingWindowDropdown extends StatelessWidget {
           children: [
             Text(
               _label(window),
-              style: AppTextStyles.dzRowTitleS(
-                theme,
-              ).copyWith(fontWeight: FontWeight.w500, color: cs.onSurface),
+              style: AppTextStyles.dzRowTitleS(theme)
+                  .copyWith(fontWeight: FontWeight.w500, color: cs.onSurface),
             ),
             const SizedBox(width: AppSpacing.xs),
             Icon(
@@ -234,117 +157,6 @@ class RankingWindowDropdown extends StatelessWidget {
               color: cs.onSurface,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GeoScopeTab extends StatelessWidget {
-  const _GeoScopeTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final cs = theme.colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label leaderboard',
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          alignment: Alignment.center,
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: AppTextStyles.dzRowTitleS(theme).copyWith(
-                    fontSize: 17,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected ? cs.onSurface : colors.text2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? colors.navBarSelected
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.appColors;
-    final cs = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
-    final selectedBg = light ? AppPalette.navy : cs.primary;
-    final selectedFg = light ? AppPalette.white : cs.onPrimary;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label category',
-      child: Center(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: Container(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTapTarget,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? selectedBg : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(
-                color: selected ? selectedBg : colors.uiBorder,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: AppTextStyles.dzRowTitleS(theme).copyWith(
-                fontSize: 16,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? selectedFg : cs.onSurface,
-              ),
-            ),
-          ),
         ),
       ),
     );
