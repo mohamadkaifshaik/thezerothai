@@ -69,6 +69,7 @@ void prefetchImageUrl(
   final provider = CachedNetworkImageProvider(
     url,
     cacheKey: cacheKey,
+    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
     maxWidth: maxWidth,
   );
   unawaited(

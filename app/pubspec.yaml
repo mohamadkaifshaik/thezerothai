@@ -40,6 +40,8 @@ dependencies:
 
   # Media / images
   cached_network_image: ^4.1.1
+  # ImageRenderMethodForWeb (shared/media/media_cache_key.dart).
+  cached_network_image_platform_interface: ^5.0.3
   flutter_cache_manager: ^3.5.0
 
   # Local cache (offline-first)

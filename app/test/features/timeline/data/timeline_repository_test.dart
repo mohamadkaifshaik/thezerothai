@@ -92,6 +92,56 @@ void main() {
 
   const home = FeedKey.home();
 
+  group('saved rows with expired media links', () {
+    String link(DateTime issued) {
+      final stamp = issued
+          .toUtc()
+          .toIso8601String()
+          .replaceAll(RegExp(r'[-:]'), '')
+          .replaceAll(RegExp(r'\.\d+'), '');
+      return 'https://storage.googleapis.com/dzeroth-dev-media/m/'
+          '0123823687679856640.jpg?X-Goog-Date=$stamp&X-Goog-Expires=1800';
+    }
+
+    void giveHomeWithAvatar(List<int> ids, String avatar, String since) {
+      script[_home]!.add(
+        tl.GetHomeTimelineResponse(
+          posts: [
+            for (final id in ids)
+              postView(id)..post.author.avatarUrl = avatar,
+          ],
+          sinceToken: since,
+        ),
+      );
+    }
+
+    test('a refresh rebuilds the feed from page one instead of sending '
+        'since_token', () async {
+      final old = DateTime.now().subtract(const Duration(hours: 9));
+      giveHomeWithAvatar([5, 4], link(old), 's1');
+      await repo.refresh(home);
+      giveHome([6, 5], since: 's2');
+
+      final snapshot = await repo.refresh(home);
+
+      final sent = requests.whereType<tl.GetHomeTimelineRequest>().toList();
+      expect(sent.last.sinceToken, isEmpty);
+      expect(ids(snapshot), idsOf([6, 5]));
+    });
+
+    test('links that still work keep the since_token refresh', () async {
+      giveHomeWithAvatar([5, 4], link(DateTime.now()), 's1');
+      await repo.refresh(home);
+      giveHome([6], since: 's2');
+
+      final snapshot = await repo.refresh(home);
+
+      final sent = requests.whereType<tl.GetHomeTimelineRequest>().toList();
+      expect(sent.last.sinceToken, 's1');
+      expect(ids(snapshot), idsOf([6, 5, 4]));
+    });
+  });
+
   group('community timeline (W5-32)', () {
     const proc = '/dzeroth.timeline.v1.TimelineService/GetCommunityTimeline';
     late ServiceFeatureGate gateC;

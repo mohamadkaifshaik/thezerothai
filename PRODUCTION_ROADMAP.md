@@ -240,7 +240,15 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 
 - [x] **P3-1** Plans error views use the same "Retry" pill as other screens; Messages hides the Groups strip's
   network error while the chat list already shows it.
-- [ ] **P3-2** Photos, profile pictures and article images don't load on the dev web app (videos do).
+- [x] **P3-2** Photos, profile pictures and article images don't load on the dev web app (videos do).
+  - Cause: media is served through signed links that expire after 30 minutes. On web, `cached_network_image`
+  used its `HtmlImage` path, which never evicts a failed load, and the cache key ignores the signature. So once
+  one expired link failed (`ExpiredToken`, 400), that photo stayed broken for the session even after a fresh
+  link arrived. Saved feed rows made it likely: a since-refresh never re-sends old rows, so their links expire.
+  Android evicts failed loads and keeps a disk cache, which is why it looked fine there. Videos are fetched fresh.
+  - Fix: every media image uses the `HttpGet` path on web (`kMediaRenderMethodForWeb`), which evicts a failed
+  load; a saved feed whose top 20 rows hold expired links reloads from the server (`hasExpiredMediaLink`).
+  - Also: link previews no longer fetch other sites from the browser (the CSP and CORS always block it).
 - [x] **P3-3** Deferred loading to shrink the first web load (about 7.2 MB gzipped).
   - [x] Fonts: the web engine downloads every face in the font manifest before the first frame. Inter Italic,
     Plus Jakarta Sans Italic and the photo editor's Courier Prime and Abril Fatface (about 650 KB gzipped) are now
@@ -248,7 +256,8 @@ the backend is touched, `make test-int`. Each item is checked in the running web
   - Code: a source-map breakdown of `main.dart.js` shows the app's own largest feature (Messages, with encryption)
     at about 480 KB of 12.4 MB unminified; the rest is the Flutter framework and engine. Deferred Dart imports
     per route would save little for the risk, so they are not done.
-- [ ] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
+- [x] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
+  - 23 routes at 390, 744, 1024 and 1440 px: no layout bugs found beyond P3-2.
 - [ ] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
   longer reads them (owner: needs the minimum app version raised first).
 
@@ -286,4 +295,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | #1238 |
 | 2026-12-10 | P2-5: states and forms audit, no gaps found | #1239 |
 | 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | #1240 |
-| 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | this PR |
+| 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | #1242 |
+| 2026-12-11 | P3-2: web photos load again after a link expires; P3-4: screen size bug sweep | this PR |

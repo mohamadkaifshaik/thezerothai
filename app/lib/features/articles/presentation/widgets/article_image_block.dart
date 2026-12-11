@@ -60,6 +60,7 @@ class ArticleImageBlock extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: thumb,
                   cacheKey: stableMediaCacheKey(thumb),
+                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                   fit: BoxFit.cover,
                   placeholder: (_, _) =>
                       ColoredBox(color: colors.surfaceContainerHigh),
@@ -202,6 +203,7 @@ class _ArticleImageViewer extends StatelessWidget {
                               : CachedNetworkImage(
                                   imageUrl: url,
                                   cacheKey: stableMediaCacheKey(url),
+                                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                                   fit: BoxFit.contain,
                                   placeholder: (_, _) =>
                                       const CircularProgressIndicator(),

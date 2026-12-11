@@ -13,6 +13,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
         ? CachedNetworkImage(
             imageUrl: _record!.coverUrl,
             cacheKey: stableMediaCacheKey(_record!.coverUrl),
+            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             fit: BoxFit.cover,
             errorWidget: (_, _, _) =>
                 const Center(child: Icon(Icons.broken_image_outlined)),
