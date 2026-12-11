@@ -3,15 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/posts/data/posts_repository.dart';
 import '../../gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'media_link_expiry.dart';
+
+export 'media_link_expiry.dart';
 
 /// Media links are signed for a short time, but the posts that carry them are
 /// cached for much longer. Everything that loads one goes through here to tell
 /// whether it still works and to get a new one.
-
-/// A player is not started on a link with less than this left. Keep it below
-/// the least a link can have left when the server hands it out (five minutes),
-/// or a new link would be refused as soon as it arrived.
-const kMediaLinkMargin = Duration(minutes: 1);
 
 /// A link fetched this recently works, whatever the device clock says. Below
 /// the least a link has left when the server hands it out.
@@ -23,27 +21,6 @@ const _kNoLinkGap = Duration(minutes: 1);
 /// A fetch that failed is not repeated within this time, so scrolling past a
 /// clip while offline does not ask on every look.
 const _kFailureGap = Duration(seconds: 15);
-
-/// Whether [raw] is a storage link whose signature has run out, or will within
-/// [margin]. Other links never expire.
-bool mediaLinkExpired(String raw, {Duration margin = Duration.zero}) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || uri.host != 'storage.googleapis.com') return false;
-  final stamp = uri.queryParameters['X-Goog-Date'];
-  if (stamp == null) {
-    // Rows cached before storage became private hold unsigned links.
-    return uri.pathSegments.length == 3 &&
-        uri.pathSegments.first.endsWith('-media') &&
-        uri.pathSegments[1] == 'm';
-  }
-  final issued = DateTime.tryParse(stamp);
-  final seconds = int.tryParse(uri.queryParameters['X-Goog-Expires'] ?? '');
-  return issued != null &&
-      seconds != null &&
-      !DateTime.now()
-          .add(margin)
-          .isBefore(issued.add(Duration(seconds: seconds)));
-}
 
 /// Gets a link to use instead of [stale], or null when there is none.
 typedef FreshLink = Future<String?> Function(String stale);

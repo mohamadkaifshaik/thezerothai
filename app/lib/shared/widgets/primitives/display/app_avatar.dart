@@ -194,6 +194,7 @@ class _AppAvatarState extends State<AppAvatar> {
             CachedNetworkImageProvider(
               url,
               cacheKey: stableMediaCacheKey(url),
+              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             ),
             width: pixels,
             height: pixels,

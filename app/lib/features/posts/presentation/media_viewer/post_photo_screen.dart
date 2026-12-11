@@ -996,6 +996,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
           : CachedNetworkImage(
               imageUrl: item.thumbUrl,
               cacheKey: stableMediaCacheKey(item.thumbUrl),
+              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
               fit: BoxFit.contain,
             );
     }
@@ -1012,6 +1013,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
         : CachedNetworkImage(
             imageUrl: url,
             cacheKey: stableMediaCacheKey(url),
+            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             fit: BoxFit.contain,
             placeholder: (_, _) =>
                 const Center(child: CircularProgressIndicator()),

@@ -130,6 +130,7 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) => CachedNetworkImage(
     imageUrl: url,
     cacheKey: stableMediaCacheKey(url),
+    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
     fit: BoxFit.cover,
     alignment: Alignment.center,
     placeholder: (_, _) => const ArticleCoverFallback(),

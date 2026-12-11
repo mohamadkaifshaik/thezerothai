@@ -255,6 +255,7 @@ class ProfileMediaThumb extends StatelessWidget {
               return CachedNetworkImage(
                 imageUrl: media.thumbUrl,
                 cacheKey: stableMediaCacheKey(media.thumbUrl),
+                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,

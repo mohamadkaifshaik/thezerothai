@@ -1003,6 +1003,7 @@ Widget _cached(
     child: CachedNetworkImage(
       imageUrl: url,
       cacheKey: stableMediaCacheKey(url),
+      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       fit: BoxFit.cover,
