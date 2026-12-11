@@ -50,10 +50,13 @@ G="$p/checks/check-flag-registry.sh"
 
 # --- validate-revision
 expect "revision ok" 0 "$V" "$fx/revision-ok.json" "$ceil" dev
+# The real dev ceiling is on for every flag, so the mode-above-ceiling cases run against a copy that caps two flags at allowlist.
+jq '.envs.dev.flags.ENGAGEMENT.mode = "allowlist" | .envs.dev.flags.MEDIA.mode = "allowlist"' "$ceil" >"$tmp/ceil-capped"
+expect "revision ok (capped ceiling)" 0 "$V" "$fx/revision-ok.json" "$tmp/ceil-capped" dev
 mut '.spec.containers[0].env += [{"name":"FEATURE_ENGAGEMENT","value":"on"}]' revision-ok.json r
-expect "engagement on" 1 "$V" "$tmp/r" "$ceil" dev
+expect "engagement on above an allowlist ceiling" 1 "$V" "$tmp/r" "$tmp/ceil-capped" dev
 mut '.spec.containers[0].env += [{"name":"FEATURE_MEDIA","value":"percent"}]' revision-ok.json r
-expect "media percent above allowlist" 1 "$V" "$tmp/r" "$ceil" dev
+expect "media percent above allowlist" 1 "$V" "$tmp/r" "$tmp/ceil-capped" dev
 mut '.spec.containers[0].env += [{"name":"FEATURE_FUTURE","value":"off"}]' revision-ok.json r
 expect "unknown flag" 1 "$V" "$tmp/r" "$ceil" dev
 mut '.spec.containers[0].env += [{"name":"FEATURE_GRAPH_ALLOWLISTT","value":"x"}]' revision-ok.json r
@@ -131,7 +134,9 @@ expect "image deleted" 1 "$R" "$fx/service-ok.json" "$tmp/lg" "$tmp/noimg" "$cei
 jq '.metadata.name="api-00000-zzz" | .spec.containers[0].image = "example/api:latest"' "$fx/revision-ok.json" >"$tmp/lg4"
 expect "tag-pinned image" 1 "$R" "$fx/service-ok.json" "$tmp/lg4" "$fx/images-ok.json" "$ceil_nf" dev
 jq '.metadata.name="api-00000-zzz" | .spec.containers[0].env += [{"name":"FEATURE_ENGAGEMENT","value":"on"}]' "$fx/revision-ok.json" >"$tmp/lg5"
-expect_msg "rollback target over ceiling" 1 "fails validation" "$R" "$fx/service-ok.json" "$tmp/lg5" "$fx/images-ok.json" "$ceil_nf" dev
+# The real dev ceiling is on for every flag: judge the over-ceiling target against the floor-free ceiling with ENGAGEMENT capped.
+jq '.envs.dev.flags.ENGAGEMENT.mode = "allowlist"' "$ceil_nf" >"$tmp/ceil-nf-capped"
+expect_msg "rollback target over ceiling" 1 "fails validation" "$R" "$fx/service-ok.json" "$tmp/lg5" "$fx/images-ok.json" "$tmp/ceil-nf-capped" dev
 
 # --- resolve-rollback.sh rollback floors: a throwaway git repo with commits before, at and after the floor
 fr=$tmp/floorrepo

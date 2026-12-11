@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fixture tests for bookmarks-smoke.sh against a fake curl (test/fakebin-smoke). No network, no credentials: every value below is a
 # made-up string chosen to be easy to grep for. The key assertions: the leg is STRICT (List must be 200 with 0 rows, Add must be 400
-# failed_precondition with the FEATURE_DISABLED ErrorDetail and feature=bookmarks, anything else fails), it makes exactly three calls
+# failed_precondition with the FEATURE_DISABLED ErrorDetail and feature=bookmarks, or 404 not_found for the dummy post when the flag is
+# on for the account; anything else fails), it makes exactly three calls
 # and never writes, and NONE of the secrets, bodies or Connect messages ever shows up in the output or in the arguments curl was
 # started with.
 set -uo pipefail
@@ -99,7 +100,7 @@ check "pass path: List asks for pageSize 20" in_file '"pageSize":20' "$FAKE/argv
 check "pass path: List goes to the EngagementService" in_file '/dzeroth.engagement.v1.EngagementService/ListBookmarks' "$FAKE/argv.2"
 check "pass path: Add goes to the EngagementService" in_file '/dzeroth.engagement.v1.EngagementService/AddBookmark' "$FAKE/argv.3"
 check "pass path: Add key looks like smoke-<epoch>-bm-<4 digits>" grep -Eq 'smoke-[0-9]+-bm-[0-9]{4}"' "$FAKE/argv.3"
-check "pass path: Add names the fixed dummy post" in_file '"postId":"1"' "$FAKE/argv.3"
+check "pass path: Add names the fixed dummy post (a well-formed 19-digit id)" in_file '"postId":"0000000000000000001"' "$FAKE/argv.3"
 for n in 2 3; do check "pass path: call $n carries the bearer token on stdin" in_file "Authorization: Bearer $TOKEN" "$FAKE/stdin.$n"; done
 check "pass path: no timeline call" not_in_file GetHomeTimeline "$FAKE/argv.log"
 check "pass path: no RemoveBookmark call (the leg never writes)" not_in_file RemoveBookmark "$FAKE/argv.log"
@@ -195,7 +196,14 @@ expect_fail "Add 400 invalid_argument (not failed_precondition)" add-bookmark 3
 setup; echo '<html>FAKE-MSG-xyz</html>' >"$FAKE/addbm-body"; run
 expect_fail "Add 400 with a non-JSON body" add-bookmark 3
 setup; echo 404 >"$FAKE/addbm-code"; echo "$NOT_FOUND" >"$FAKE/addbm-body"; run
-expect_fail "Add 404 not_found (the account would be in the cohort; the dummy post does not exist)" add-bookmark 3
+check "Add 404 not_found (bookmarks on for the account; the dummy post does not exist): passes" eq "$rc" 0
+check "Add 404 not_found: PASS is the last line" eq "$(tail -n 1 "$tmp/out")" 'bookmarks smoke: PASS'
+check "Add 404 not_found: exactly 3 calls" eq "$(calls)" 3
+secrecy "Add 404 not_found"
+setup; echo 404 >"$FAKE/addbm-code"; echo '<html>FAKE-MSG-xyz</html>' >"$FAKE/addbm-body"; run
+expect_fail "Add 404 without a Connect code (an unrouted path, not the post lookup)" add-bookmark 3
+setup; echo "$NOT_FOUND" >"$FAKE/addbm-body"; run
+expect_fail "Add 400 with a not_found body (only the 404 passes)" add-bookmark 3
 for bad in 500 401 403 429; do
   setup; echo "$bad" >"$FAKE/addbm-code"; run
   expect_fail "Add $bad (with the FEATURE_DISABLED body: only the 400 passes)" add-bookmark 3
