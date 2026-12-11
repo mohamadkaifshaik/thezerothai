@@ -4,7 +4,7 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#0D1528",
-  "theme_color": "#F6F4EF",
+  "theme_color": "#FAFAFA",
   "description": "A new Socialising Platform.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,

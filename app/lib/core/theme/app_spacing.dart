@@ -50,7 +50,7 @@ abstract final class AppPostDetail {
 
 /// Colors and dimensions of the phone self-thread artboard.
 abstract final class AppThread {
-  static const canvas = Color(0xFFF6F4EF);
+  static const canvas = Color(0xFFFAFAFA);
   static const highlight = Color(0xFFDCF4EF);
   static const rail = Color(0xFF8FBFBC);
   static const positionInk = Color(0xFF334155);
