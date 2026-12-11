@@ -11,9 +11,12 @@
      or jurisdiction is stated on purpose (founder decisions, W6-55 PR).
   2. Done: T27 (a deleted uid leaves other users' blocked[]/muted[] when the owner next opens the list) is built
 . The "until cleaned up" bullet below describes it.
-  3. Age: no age check exists. The sign-up screen says "By signing up you confirm you're 18 or older"
-     (sign_up_screen.dart), but Google/Apple sign-in from the sign-in screen does not show it, so the policy keeps
-     "does not currently check your age". Legal review must decide what DPDP needs for under-18s.
+  3. Age: the minimum age is 13 (founder decision 2026-12-11; it was 18). No age check exists. The sign-up screen says
+     "By signing up you confirm you're 13 or older" (auth_page_layout.dart), but Google/Apple sign-in from the sign-in
+     screen does not show it, so the policy keeps "does not currently check your age". OPEN: India's DPDP Rules 2025
+     require verifiable parental consent before processing the personal data of anyone under 18; no such flow exists
+     yet. Legal review must settle this before users aged 13-17 are admitted. The location area still asks
+     "I am 18 or older" (location consent, versioned copy) and is unchanged.
   4. DPDP Grievance Officer: name and contact of the responsible person (none named here).
   5. Governing law / jurisdiction wording (none here).
   6. ImprovMX terms and retention, and Gmail retention for privacy@ mail: obtain and verify.
@@ -126,6 +129,7 @@
       <li><a href="#lists">Lists</a></li>
       <li><a href="#reports-and-moderation">Reports and moderation</a></li>
       <li><a href="#location-and-plan-areas">Location and plan areas</a></li>
+      <li><a href="#waitlist">App waitlist</a></li>
       <li><a href="#who-we-share-it-with">Who we share it with</a></li>
       <li><a href="#where-your-data-is-stored">Where your data is stored</a></li>
       <li><a href="#how-long-we-keep-it">How long we keep it</a></li>
@@ -155,6 +159,7 @@
         <li><a href="#lists">Lists</a></li>
         <li><a href="#reports-and-moderation">Reports and moderation</a></li>
         <li><a href="#location-and-plan-areas">Location and plan areas</a></li>
+        <li><a href="#waitlist">App waitlist</a></li>
         <li><a href="#who-we-share-it-with">Who we share it with</a></li>
         <li><a href="#where-your-data-is-stored">Where your data is stored</a></li>
         <li><a href="#how-long-we-keep-it">How long we keep it</a></li>
@@ -758,6 +763,16 @@
       never which area. See "How long we keep it" and "Your rights" below.
     </p>
 
+    <h2 id="waitlist">App waitlist<a class="h-anchor" href="#waitlist" aria-label="Link to this section">#</a></h2>
+    <p>
+      If you join the waitlist on our home page, we store your email address, whether you want the Android app,
+      the iPhone app or both, which button you used to sign up, and when. We use it only to email you when the
+      app you asked for is available, and we record when we sent that email. It is not linked to a Dzeroth account
+      and is not used for advertising. Your email is stored in Google Cloud Firestore with the rest of our data.
+      To be removed from the waitlist at any time, email
+      <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a> from that address.
+    </p>
+
     <h2 id="who-we-share-it-with">Who we share it with<a class="h-anchor" href="#who-we-share-it-with" aria-label="Link to this section">#</a></h2>
     <p>
       We don't sell your data and we don't use it for advertising. We use
@@ -1039,9 +1054,9 @@
 
     <h2 id="age-requirement">Age requirement<a class="h-anchor" href="#age-requirement" aria-label="Link to this section">#</a></h2>
     <p>
-      Dzeroth is intended for people aged <strong>18 and over</strong>.
+      Dzeroth is intended for people aged <strong>13 and over</strong>.
       The app does not currently check your age at sign-up. If you believe
-      someone under 18 has created an account, email us at
+      someone under 13 has created an account, email us at
       <a href="mailto:privacy@dzeroth.com">privacy@dzeroth.com</a>.
     </p>
 

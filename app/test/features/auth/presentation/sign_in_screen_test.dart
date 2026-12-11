@@ -123,7 +123,7 @@ void main() {
       await tester.pumpWidget(wrap(authBloc));
 
       expect(find.text('Privacy Policy'), findsOneWidget);
-      expect(find.textContaining('18 or older'), findsNothing);
+      expect(find.textContaining('13 or older'), findsNothing);
     });
   });
 

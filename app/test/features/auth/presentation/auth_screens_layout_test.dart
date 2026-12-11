@@ -700,8 +700,8 @@ void main() {
 
   testWidgets('only signup retains the age consent', (tester) async {
     await open(tester, const SignInScreen());
-    expect(find.textContaining('18 or older'), findsNothing);
+    expect(find.textContaining('13 or older'), findsNothing);
     await open(tester, const SignUpScreen());
-    expect(find.textContaining('18 or older'), findsOneWidget);
+    expect(find.textContaining('13 or older'), findsOneWidget);
   });
 }

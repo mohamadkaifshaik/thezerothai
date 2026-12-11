@@ -251,6 +251,7 @@ var lifecycleCollections = []collectionRow{
 	{Name: "viewRollup", Disposition: notPersonal, ExportNote: "one state doc (lastRunAt) of the view rollup gate, no user data", Owner: "posts", Cite: "ADR-0011 Q10: no user data (F1 post views brief 2026-11-09), ADR pending"},
 	{Name: "viewDirty", Disposition: notPersonal, ExportNote: "rollup markers: a post id and a 5-minute window, no user data, deleted by the rollup", Owner: "posts", Cite: "ADR-0011 Q10: no user data (F1 post views brief 2026-11-09), ADR pending"},
 	{Name: "outbox", Disposition: erasedByStep, Step: "outbox", ExportNote: "operational work items (kind, post id, uid, attempts); not user content, not exported", Owner: "platform", Cite: "erasure follows the ADR-0011 Q1 pattern; collection, step and TTL owner-approved 2026-11-08 (Task 9), ADR pending"},
+	{Name: "waitlist", Disposition: notPersonal, ExportNote: "pre-launch landing-page signups (email, store, source); no uid, never linked to an account, so not in an account export", Owner: "waitlist", Cite: "runbook docs/runbooks/WAITLIST_LAUNCH.md: account-independent list; an erasure request is served by opsctl waitlist remove"},
 	{Name: "admin", Disposition: notPersonal, Owner: "admin", Cite: "ADR-0003 data model (feature flags, SafeSearch counter)"},
 	// Trends/current holds tags and counts only (distinct authors are counted in memory and never
 	// persisted), and trends/hidden holds the operator hide list as folded tag keys: no uid, no actor. So there is

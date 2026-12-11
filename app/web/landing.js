@@ -2,390 +2,333 @@
   'use strict';
 
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var hasGsap = typeof window.gsap !== 'undefined';
-  if (hasGsap && typeof window.ScrollTrigger !== 'undefined') {
-    window.gsap.registerPlugin(window.ScrollTrigger);
-  }
+  var gsap = window.gsap;
 
-  // ---- 1. Mobile Nav Drawer ----
+  var yearEl = document.getElementById('year');
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+  // ---- Mobile menu ----
   var menuBtn = document.getElementById('menu-toggle');
   var drawer = document.getElementById('mobile-drawer');
+  function setMenu(open) {
+    if (!menuBtn || !drawer) return;
+    drawer.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', String(open));
+  }
   if (menuBtn && drawer) {
-    menuBtn.addEventListener('click', function () {
-      var open = drawer.classList.toggle('open');
-      menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.addEventListener('click', function () { setMenu(drawer.hidden); });
+    drawer.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !drawer.hidden) { setMenu(false); menuBtn.focus(); }
     });
-    drawer.querySelectorAll('a').forEach(function (a) {
-      a.addEventListener('click', function () {
-        drawer.classList.remove('open');
-        menuBtn.setAttribute('aria-expanded', 'false');
-      });
-    });
+    window.matchMedia('(min-width: 761px)').addEventListener('change', function (m) { if (m.matches) setMenu(false); });
   }
 
-  // ---- 2. Hero Intro Choreography (SVG Line-Draw + Masked Headline + Pulse) ----
-  if (hasGsap && !reducedMotion) {
-    var outline = document.getElementById('hero-mark-outline');
-    var fill = document.getElementById('hero-mark-fill');
-    var slash = document.getElementById('hero-mark-slash');
-
-    var tl = window.gsap.timeline({ defaults: { ease: 'power3.out' } });
-
-    if (outline && fill && slash) {
-      var len = outline.getTotalLength();
-      var slashLen = slash.getTotalLength();
-      window.gsap.set(outline, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 });
-      window.gsap.set(fill, { opacity: 0 });
-      window.gsap.set(slash, { strokeDasharray: slashLen, strokeDashoffset: slashLen });
-
-      tl.to(outline, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.inOut' })
-        .to(fill, { opacity: 1, duration: 0.35 }, '-=0.25')
-        .to(outline, { opacity: 0, duration: 0.35 }, '<')
-        .to(slash, { strokeDashoffset: 0, duration: 0.45, ease: 'back.out(1.7)' }, '-=0.2');
-    }
-
-    tl.from('.line-inner', { yPercent: 112, duration: 0.85, stagger: 0.12, ease: 'power4.out' }, 0.12)
-      .from('.hero-lede', { y: 18, opacity: 0, duration: 0.65 }, 0.45)
-      .from('.hero-cta-row > *', { y: 14, opacity: 0, duration: 0.55, stagger: 0.08 }, 0.55)
-      .from('#hero-live-card', { y: 26, opacity: 0, scale: 0.96, duration: 0.8, ease: 'power3.out' }, 0.4);
-
-    // Subtle proximity radar pulse
-    window.gsap.to('.pulse-ring', {
-      scale: 1.07,
-      opacity: 0.08,
-      duration: 2.8,
-      stagger: { each: 0.55, repeat: -1, yoyo: true },
-      ease: 'sine.inOut'
-    });
+  // ---- Hero: one orchestrated entrance ----
+  if (gsap && !reducedMotion) {
+    gsap.timeline({ defaults: { ease: 'power3.out' } })
+      .from('.hero-status', { y: 10, opacity: 0, duration: 0.5 })
+      .from('.hero-title', { y: 24, opacity: 0, duration: 0.8 }, 0.08)
+      .from('.hero-lede, .hero-actions, .store-row, .store-note', { y: 14, opacity: 0, duration: 0.6, stagger: 0.07 }, 0.3)
+      .from('.device-hero', { y: 40, opacity: 0, rotate: 2, duration: 0.95 }, 0.2)
+      .from('.plan-float', { x: -20, opacity: 0, duration: 0.6 }, 0.7)
+      .from('.e2ee-float', { x: 20, opacity: 0, duration: 0.6 }, 0.85);
   }
 
-  // ---- 3. Subtle Magnetic CTAs (Desktop Pointer Only) ----
-  if (hasGsap && !reducedMotion && window.matchMedia('(pointer: fine)').matches) {
-    document.querySelectorAll('.magnetic').forEach(function (el) {
-      el.addEventListener('mousemove', function (e) {
-        var r = el.getBoundingClientRect();
-        var dx = (e.clientX - (r.left + r.width / 2)) * 0.18;
-        var dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
-        window.gsap.to(el, { x: dx, y: dy, duration: 0.28, ease: 'power2.out' });
-      });
-      el.addEventListener('mouseleave', function () {
-        window.gsap.to(el, { x: 0, y: 0, duration: 0.45, ease: 'elastic.out(1, 0.45)' });
-      });
-    });
-  }
-
-  // ---- 4. Interactive Nearby Intentions (Spring Pill Filter + Request Toggle) ----
-  var nearbyPlans = [
-    {
-      id: 'p1', cat: 'coffee', dist: '400m away · 6:30 PM', cost: 'Everyone pays own',
-      title: 'Filter coffee & design critique',
-      meta: 'Third Wave, Jubilee Hills · 45 min · Ananya R. · 2 spots left'
-    },
-    {
-      id: 'p2', cat: 'study', dist: '650m away · 7:00 PM', cost: 'Free',
-      title: '90-min quiet deep-work sprint',
-      meta: 'Roastery Coffee House · 90 min · Vikram S. · 3 spots left'
-    },
-    {
-      id: 'p3', cat: 'walk', dist: '800m away · Tomorrow 6:30 AM', cost: 'Free',
-      title: 'KBR Park 5K morning loop',
-      meta: 'Main Gate, KBR Park · 60 min · Suresh K. · 4 spots left'
-    },
-    {
-      id: 'p4', cat: 'sports', dist: '1.1km · 8:00 PM', cost: 'Split evenly',
-      title: 'Doubles badminton — intermediate',
-      meta: 'Gamepoint Madhapur · 60 min · Priya S. · 1 spot left'
-    }
-  ];
-
-  var requestedSet = {};
-  var filterBar = document.getElementById('nearby-filter-bar');
-  var pillInd = document.getElementById('nearby-pill-indicator');
-  var listEl = document.getElementById('intentions-list');
-  var countEl = document.getElementById('nearby-count');
-
-  function movePillIndicator(targetBtn, instant) {
-    if (!pillInd || !targetBtn) return;
-    var left = targetBtn.offsetLeft;
-    var width = targetBtn.offsetWidth;
-    if (hasGsap && !reducedMotion && !instant) {
-      window.gsap.to(pillInd, {
-        x: left - 5.6,
-        width: width,
-        duration: 0.48,
-        ease: 'back.out(1.45)'
-      });
-    } else {
-      pillInd.style.transform = 'translateX(' + (left - 5.6) + 'px)';
-      pillInd.style.width = width + 'px';
-    }
-  }
-
-  function renderNearby(cat) {
-    if (!listEl) return;
-    var items = cat === 'all' ? nearbyPlans : nearbyPlans.filter(function (p) { return p.cat === cat; });
-    if (countEl) {
-      countEl.textContent = items.length + (items.length === 1 ? ' live plan' : ' live plans');
-    }
-    listEl.innerHTML = items.map(function (p) {
-      var isReq = !!requestedSet[p.id];
-      return (
-        '<article class="intention-row">' +
-          '<div>' +
-            '<div class="intention-chips">' +
-              '<span class="dist-chip tabular">' + p.dist + '</span>' +
-              '<span class="cost-chip">' + p.cost + '</span>' +
-            '</div>' +
-            '<h3 class="intention-title">' + p.title + '</h3>' +
-            '<p class="intention-meta">' + p.meta + '</p>' +
-          '</div>' +
-          '<button class="join-btn' + (isReq ? ' requested' : '') + '" type="button" data-plan="' + p.id + '">' +
-            (isReq ? 'Requested ✓' : 'Request to join') +
-          '</button>' +
-        '</article>'
-      );
-    }).join('');
-
-    listEl.querySelectorAll('.join-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var id = btn.getAttribute('data-plan');
-        requestedSet[id] = !requestedSet[id];
-        btn.classList.toggle('requested', requestedSet[id]);
-        btn.textContent = requestedSet[id] ? 'Requested ✓' : 'Request to join';
-        if (hasGsap && !reducedMotion) {
-          window.gsap.fromTo(btn, { scale: 0.92 }, { scale: 1, duration: 0.35, ease: 'back.out(2.2)' });
+  // ---- Showcase tabs (WAI-ARIA tabs, vertical on desktop, horizontal on phones) ----
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.sc-tab'));
+  var activeDesc = document.getElementById('sc-active-desc');
+  function selectTab(tab, focus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      var panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (!panel) return;
+      if (on && panel.hidden) {
+        panel.hidden = false;
+        if (!reducedMotion) {
+          panel.classList.remove('is-entering');
+          void panel.offsetWidth;
+          panel.classList.add('is-entering');
         }
-      });
+      } else if (!on) {
+        panel.hidden = true;
+      }
     });
-
-    if (hasGsap && !reducedMotion) {
-      window.gsap.fromTo(
-        listEl.querySelectorAll('.intention-row'),
-        { y: 14, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power3.out' }
-      );
+    if (activeDesc) {
+      var d = tab.querySelector('.sc-tab-desc');
+      activeDesc.textContent = d ? d.textContent : '';
+    }
+    if (focus) {
+      tab.focus();
+      if (tab.scrollIntoView && window.matchMedia('(max-width: 760px)').matches) {
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
     }
   }
-
-  if (filterBar) {
-    var catBtns = filterBar.querySelectorAll('.cat-pill');
-    catBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        catBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
-        movePillIndicator(btn, false);
-        renderNearby(btn.getAttribute('data-cat'));
-      });
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { selectTab(tab, false); });
+    tab.addEventListener('keydown', function (e) {
+      var next = null;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (next) { e.preventDefault(); selectTab(next, true); }
     });
-    renderNearby('all');
-    window.addEventListener('load', function () { movePillIndicator(catBtns[0], true); });
-    window.addEventListener('resize', function () {
-      var active = filterBar.querySelector('.cat-pill[aria-pressed="true"]');
-      if (active) movePillIndicator(active, true);
-    });
-  }
-
-  // ---- 5. Scroll-Driven Sticky Walkthrough + Pearl -> Navy Surface Shift ----
-  var walkSection = document.getElementById('walkthrough');
-  var siteNav = document.getElementById('site-nav');
-  var walkSteps = document.querySelectorAll('.walk-step');
-  var phoneSlides = document.querySelectorAll('.phone-slide');
-
-  function setWalkStep(idx) {
-    walkSteps.forEach(function (s, i) { s.classList.toggle('active', i === idx); });
-    phoneSlides.forEach(function (s, i) { s.classList.toggle('active', i === idx); });
-    if (walkSection) {
-      var dark = idx === 2;
-      walkSection.classList.toggle('is-navy', dark);
-      if (siteNav) siteNav.classList.toggle('is-dark', dark);
-    }
-  }
-
-  walkSteps.forEach(function (step, i) {
-    step.addEventListener('click', function () { setWalkStep(i); });
-    if (hasGsap && typeof window.ScrollTrigger !== 'undefined') {
-      window.ScrollTrigger.create({
-        trigger: step,
-        start: 'top 58%',
-        end: 'bottom 42%',
-        onEnter: function () { setWalkStep(i); },
-        onEnterBack: function () { setWalkStep(i); }
-      });
-    }
   });
 
-  // Keep navbar dark over rankings, privacy, and waitlist sections
-  if (hasGsap && typeof window.ScrollTrigger !== 'undefined' && siteNav) {
-    window.ScrollTrigger.create({
-      trigger: '#rankings',
-      start: 'top 76px',
-      endTrigger: '.site-footer',
-      end: 'bottom top',
-      onEnter: function () { siteNav.classList.add('is-dark'); },
-      onLeaveBack: function () {
-        var inNavyStep = walkSection && walkSection.classList.contains('is-navy');
-        siteNav.classList.toggle('is-dark', !!inNavyStep);
-      }
-    });
+  // ---- Plans demo ----
+  var plans = [
+    { id: 'p1', cat: 'coffee', title: 'Filter coffee and design critique', when: 'Today 6:30 PM, 45 min', where: 'Third Wave, Jubilee Hills', host: 'Ananya R.', spots: '2 spots left', cost: 'Everyone pays own' },
+    { id: 'p2', cat: 'study', title: 'Quiet 90-minute deep-work sprint', when: 'Today 7:00 PM, 90 min', where: 'Roastery Coffee House, Banjara Hills', host: 'Vikram S.', spots: '3 spots left', cost: 'Free' },
+    { id: 'p3', cat: 'walk', title: 'KBR Park 5K morning loop', when: 'Tomorrow 6:30 AM, 60 min', where: 'Main gate, KBR Park', host: 'Suresh K.', spots: '4 spots left', cost: 'Free' },
+    { id: 'p4', cat: 'sports', title: 'Doubles badminton, intermediate', when: 'Today 8:00 PM, 60 min', where: 'Gamepoint, Madhapur', host: 'Priya S.', spots: '1 spot left', cost: 'Split evenly' }
+  ];
+  var requested = {};
+  var listEl = document.getElementById('plan-list');
+  var countEl = document.getElementById('plans-count');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
   }
 
-  // ---- 6. Regional Leaderboards Module (Sliding Teal Indicator + Stagger) ----
-  var boards = {
-    district: {
-      label: 'Hyderabad · District Top 10',
-      rows: [
-        { rank: 1, name: 'Suresh K.', handle: '@suresh_k', tag: 'Video Creator', pts: '24,500 pts', trend: 'up' },
-        { rank: 2, name: 'Ananya R.', handle: '@ananya_r', tag: 'Plan Host', pts: '18,200 pts', trend: 'up' },
-        { rank: 3, name: 'Rahul M.', handle: '@rahul_m', tag: 'Post Creator', pts: '15,800 pts', trend: 'flat' },
-        { rank: 4, name: 'Priya Sharma', handle: '@priya_s', tag: 'Plan Host', pts: '12,400 pts', trend: 'up' },
-        { rank: 5, name: 'Amit Reddy', handle: '@amit_r', tag: 'Microblogger', pts: '11,800 pts', trend: 'down' }
-      ]
-    },
-    state: {
-      label: 'Telangana · State Top 10',
-      rows: [
-        { rank: 1, name: 'Suresh K.', handle: '@suresh_k', tag: 'Video Creator', pts: '24,500 pts', trend: 'up' },
-        { rank: 2, name: 'Ananya R.', handle: '@ananya_r', tag: 'Plan Host', pts: '18,200 pts', trend: 'flat' },
-        { rank: 3, name: 'Karthik V.', handle: '@karthik_v', tag: 'Plan Host', pts: '16,940 pts', trend: 'up' },
-        { rank: 4, name: 'Rahul M.', handle: '@rahul_m', tag: 'Post Creator', pts: '15,800 pts', trend: 'down' },
-        { rank: 5, name: 'Sneha Rao', handle: '@sneha_rao', tag: 'Microblogger', pts: '14,110 pts', trend: 'up' }
-      ]
-    },
-    country: {
-      label: 'India · Country Top 10',
-      rows: [
-        { rank: 1, name: 'Arjun Bhat', handle: '@arjun_b', tag: 'Plan Host', pts: '31,820 pts', trend: 'up' },
-        { rank: 2, name: 'Divya Menon', handle: '@divya_m', tag: 'Microblogger', pts: '28,450 pts', trend: 'up' },
-        { rank: 3, name: 'Suresh K.', handle: '@suresh_k', tag: 'Video Creator', pts: '24,500 pts', trend: 'up' },
-        { rank: 4, name: 'Rohan Deshmukh', handle: '@rohan_d', tag: 'Plan Host', pts: '22,100 pts', trend: 'flat' },
-        { rank: 5, name: 'Meera Joshi', handle: '@meera_j', tag: 'Video Creator', pts: '20,640 pts', trend: 'down' }
-      ]
+  function renderPlans(cat) {
+    if (!listEl) return;
+    var items = cat === 'all' ? plans : plans.filter(function (p) { return p.cat === cat; });
+    listEl.textContent = '';
+    if (countEl) countEl.textContent = items.length + (items.length === 1 ? ' open plan' : ' open plans');
+    if (!items.length) {
+      listEl.appendChild(el('li', 'plans-empty', 'No open plans for this activity yet. Post one and be the first.'));
+      return;
     }
-  };
-
-  var scopeTabs = document.getElementById('scope-tabs');
-  var scopeSlider = document.getElementById('scope-slider');
-  var boardLabel = document.getElementById('board-region-label');
-  var boardRows = document.getElementById('board-rows');
-
-  function moveScopeSlider(btn, instant) {
-    if (!scopeSlider || !btn) return;
-    var left = btn.offsetLeft;
-    var width = btn.offsetWidth;
-    if (hasGsap && !reducedMotion && !instant) {
-      window.gsap.to(scopeSlider, { x: left - 4, width: width, duration: 0.42, ease: 'power3.out' });
-    } else {
-      scopeSlider.style.transform = 'translateX(' + (left - 4) + 'px)';
-      scopeSlider.style.width = width + 'px';
-    }
-  }
-
-  function renderBoard(scope) {
-    var data = boards[scope] || boards.district;
-    if (boardLabel) boardLabel.textContent = data.label;
-    if (!boardRows) return;
-    boardRows.innerHTML = data.rows.map(function (r) {
-      var arrow = r.trend === 'up'
-        ? '<span class="trend-up" aria-label="Up">▲</span>'
-        : r.trend === 'down'
-          ? '<span class="trend-down" aria-label="Down">▼</span>'
-          : '<span class="trend-flat" aria-label="Unchanged">—</span>';
-      var initials = r.name.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2);
-      return (
-        '<div class="lb-row' + (r.rank === 1 ? ' rank-1' : '') + '">' +
-          '<span class="lb-rank tabular">#' + r.rank + '</span>' +
-          '<div class="lb-creator">' +
-            '<span class="avatar-initials" aria-hidden="true">' + initials + '</span>' +
-            '<div><div class="lb-name">' + r.name + '</div><div class="lb-handle">' + r.handle + '</div></div>' +
-          '</div>' +
-          '<span class="lb-tag">' + r.tag + '</span>' +
-          '<span class="lb-score tabular">' + arrow + ' ' + r.pts + '</span>' +
-        '</div>'
-      );
-    }).join('');
-
-    if (hasGsap && !reducedMotion) {
-      window.gsap.fromTo(
-        boardRows.querySelectorAll('.lb-row'),
-        { y: 16, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.42, stagger: 0.045, ease: 'power3.out' }
-      );
-    }
-  }
-
-  if (scopeTabs) {
-    var sBtns = scopeTabs.querySelectorAll('.scope-tab');
-    sBtns.forEach(function (btn) {
+    items.forEach(function (p) {
+      var li = el('li', 'plan-item');
+      var info = el('div');
+      var tags = el('div', 'plan-tags');
+      tags.appendChild(el('span', null, p.cost));
+      tags.appendChild(el('span', null, p.spots));
+      info.appendChild(tags);
+      info.appendChild(el('h3', null, p.title));
+      info.appendChild(el('p', null, p.where + '. ' + p.when + '. Hosted by ' + p.host));
+      var btn = el('button', 'join-btn', requested[p.id] ? 'Requested' : 'Request to join');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(!!requested[p.id]));
+      btn.setAttribute('aria-label', (requested[p.id] ? 'Requested: ' : 'Request to join: ') + p.title);
       btn.addEventListener('click', function () {
-        sBtns.forEach(function (b) { b.setAttribute('aria-selected', String(b === btn)); });
-        moveScopeSlider(btn, false);
-        renderBoard(btn.getAttribute('data-scope'));
+        requested[p.id] = !requested[p.id];
+        btn.textContent = requested[p.id] ? 'Requested' : 'Request to join';
+        btn.setAttribute('aria-pressed', String(requested[p.id]));
+        btn.setAttribute('aria-label', (requested[p.id] ? 'Requested: ' : 'Request to join: ') + p.title);
       });
-    });
-    renderBoard('district');
-    window.addEventListener('load', function () { moveScopeSlider(sBtns[0], true); });
-    window.addEventListener('resize', function () {
-      var active = scopeTabs.querySelector('.scope-tab[aria-selected="true"]');
-      if (active) moveScopeSlider(active, true);
+      li.appendChild(info);
+      li.appendChild(btn);
+      listEl.appendChild(li);
     });
   }
+  var pills = document.querySelectorAll('.f-pill');
+  pills.forEach(function (b) {
+    b.addEventListener('click', function () {
+      pills.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      renderPlans(b.getAttribute('data-cat'));
+    });
+  });
+  renderPlans('all');
 
-  // ---- 7. Scroll-Triggered MLS Cryptographic Handshake Animation ----
-  if (hasGsap && typeof window.ScrollTrigger !== 'undefined' && !reducedMotion) {
-    var arcs = document.querySelectorAll('.mls-arc');
+  // ---- Rankings demo ----
+  var boards = {
+    district: { label: 'Hyderabad district', rows: [
+      ['Suresh K.', '14 plans hosted', 24500], ['Ananya R.', '9 plans, 6 articles', 18200], ['Rahul M.', '11 articles', 15800],
+      ['Priya S.', '7 plans, 4 videos', 12400], ['Amit R.', '12 videos', 11800], ['Neha K.', '6 plans, 9 posts', 10150],
+      ['Vikram S.', '5 plans, 3 articles', 9800], ['Farah A.', '10 videos', 9120], ['Kiran T.', '4 plans, 12 posts', 8640], ['Divya N.', '8 articles', 8010]
+    ] },
+    state: { label: 'Telangana', rows: [
+      ['Suresh K.', 'Hyderabad', 24500], ['Lakshmi V.', 'Warangal', 21900], ['Ananya R.', 'Hyderabad', 18200], ['Rahul M.', 'Hyderabad', 15800],
+      ['Sai P.', 'Karimnagar', 14300], ['Priya S.', 'Hyderabad', 12400], ['Arjun D.', 'Nizamabad', 12050], ['Amit R.', 'Hyderabad', 11800],
+      ['Meera J.', 'Khammam', 10900], ['Neha K.', 'Hyderabad', 10150]
+    ] },
+    country: { label: 'India', rows: [
+      ['Aditi M.', 'Mumbai', 41200], ['Karthik S.', 'Bengaluru', 38750], ['Riya P.', 'Pune', 33400], ['Imran K.', 'Delhi', 30900],
+      ['Suresh K.', 'Hyderabad', 24500], ['Lakshmi V.', 'Warangal', 21900], ['Joseph T.', 'Kochi', 21100], ['Nandini R.', 'Chennai', 20450],
+      ['Ankit G.', 'Jaipur', 19800], ['Ananya R.', 'Hyderabad', 18200]
+    ] }
+  };
+  var rowsEl = document.getElementById('board-rows');
+  var boardLabel = document.getElementById('board-label');
+  function renderBoard(scope) {
+    var b = boards[scope];
+    if (!b || !rowsEl) return;
+    if (boardLabel) boardLabel.textContent = b.label;
+    rowsEl.textContent = '';
+    b.rows.forEach(function (r, i) {
+      var li = el('li', 'board-row' + (i < 3 ? ' top' : ''));
+      li.appendChild(el('span', 'rank', '#' + (i + 1)));
+      var who = el('span', 'who');
+      who.appendChild(el('b', null, r[0]));
+      who.appendChild(el('small', null, r[1]));
+      li.appendChild(who);
+      li.appendChild(el('span', 'pts', r[2].toLocaleString('en-IN') + ' pts'));
+      rowsEl.appendChild(li);
+    });
+  }
+  var segs = Array.prototype.slice.call(document.querySelectorAll('.seg-btn'));
+  function selectSeg(btn, focus) {
+    segs.forEach(function (s) { s.setAttribute('aria-selected', String(s === btn)); s.tabIndex = s === btn ? 0 : -1; });
+    renderBoard(btn.getAttribute('data-scope'));
+    if (focus) btn.focus();
+  }
+  segs.forEach(function (s, i) {
+    s.addEventListener('click', function () { selectSeg(s, false); });
+    s.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); selectSeg(segs[(i + 1) % segs.length], true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); selectSeg(segs[(i - 1 + segs.length) % segs.length], true); }
+    });
+  });
+  renderBoard('district');
+
+  // ---- MLS diagram: draws once when it scrolls into view ----
+  var diagram = document.getElementById('mls-diagram');
+  if (diagram && gsap && !reducedMotion && 'IntersectionObserver' in window) {
+    var arcs = diagram.querySelectorAll('.mls-arc');
     var shackle = document.getElementById('mls-shackle');
-    if (arcs.length && shackle) {
-      arcs.forEach(function (arc) {
-        var l = arc.getTotalLength();
-        window.gsap.set(arc, { strokeDasharray: l, strokeDashoffset: l });
-      });
-      window.gsap.set(shackle, { y: -9 });
-
-      var mlsTl = window.gsap.timeline({
-        scrollTrigger: {
-          trigger: '#mls-diagram',
-          start: 'top 74%',
-          once: true
-        }
-      });
-      mlsTl
-        .to(arcs, { strokeDashoffset: 0, duration: 1.05, stagger: 0.2, ease: 'power2.inOut' })
-        .to(shackle, { y: 0, duration: 0.45, ease: 'back.out(2)' }, '-=0.15')
-        .fromTo('.mls-halo', { scale: 0.85, transformOrigin: '230px 160px' }, { scale: 1.06, duration: 0.5, yoyo: true, repeat: 1, ease: 'sine.inOut' }, '-=0.25');
-    }
+    arcs.forEach(function (a) { var l = a.getTotalLength(); gsap.set(a, { strokeDasharray: l, strokeDashoffset: l }); });
+    if (shackle) gsap.set(shackle, { y: -8 });
+    var io = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      io.disconnect();
+      gsap.timeline()
+        .to(arcs, { strokeDashoffset: 0, duration: 1, stagger: 0.2, ease: 'power2.inOut' })
+        .to(shackle, { y: 0, duration: 0.45, ease: 'back.out(2)' }, '-=0.1');
+    }, { threshold: 0.4 });
+    io.observe(diagram);
   }
 
-  // ---- 8. Frontend Waitlist Form ----
+  // ---- Waitlist ----
   var form = document.getElementById('waitlist-form');
-  var emailIn = document.getElementById('waitlist-email');
-  var cityIn = document.getElementById('waitlist-city');
-  var ageIn = document.getElementById('waitlist-age');
-  var errOut = document.getElementById('waitlist-error');
-  var doneBox = document.getElementById('waitlist-done');
-  var cityOut = document.getElementById('waitlist-city-out');
+  var emailIn = document.getElementById('wl-email');
+  var emailErr = document.getElementById('wl-email-error');
+  var alertEl = document.getElementById('wl-alert');
+  var submitBtn = document.getElementById('wl-submit');
+  var sourceIn = document.getElementById('wl-source');
+  var hpIn = document.getElementById('wl-website');
+  var done = document.getElementById('wl-done');
+  var doneTitle = document.getElementById('wl-done-title');
+  var doneText = document.getElementById('wl-done-text');
+  var againBtn = document.getElementById('wl-again');
+  var card = document.querySelector('.waitlist-card');
+  var EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+  var PLATFORM_NAMES = { android: 'the Android app', ios: 'the iPhone app', both: 'the Android and iPhone apps' };
 
-  if (form && emailIn && errOut && doneBox) {
+  function setPlatform(p) {
+    var r = document.getElementById(p === 'android' ? 'wl-android' : p === 'ios' ? 'wl-ios' : 'wl-both');
+    if (r) r.checked = true;
+  }
+  function selectedPlatform() {
+    var r = form && form.querySelector('input[name="platform"]:checked');
+    return r ? r.value : 'both';
+  }
+
+  // Store badges and waitlist links: scroll to the form, preselect the platform, focus the email field.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href="#waitlist"], a[href="#waitlist-form"]');
+    if (!a || !form) return;
+    e.preventDefault();
+    var platform = a.getAttribute('data-platform');
+    if (platform) setPlatform(platform);
+    if (sourceIn) sourceIn.value = a.getAttribute('data-source') || 'download';
+    if (done && !done.hidden) showForm();
+    // On wide screens the section and the form fit together; on phones bring the form itself into view.
+    var narrow = window.matchMedia('(max-width: 1040px)').matches;
+    var target = narrow && card ? card : document.getElementById('waitlist');
+    target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: narrow ? 'center' : 'start' });
+    if (history.replaceState) history.replaceState(null, '', '#waitlist');
+    window.setTimeout(function () {
+      if (emailIn) emailIn.focus({ preventScroll: true });
+      if (card && !reducedMotion) {
+        card.classList.remove('is-highlighted');
+        void card.offsetWidth;
+        card.classList.add('is-highlighted');
+      }
+    }, reducedMotion ? 0 : 450);
+  });
+
+  function setEmailError(msg) {
+    if (!emailErr || !emailIn) return;
+    emailErr.textContent = msg || '';
+    if (msg) emailIn.setAttribute('aria-invalid', 'true');
+    else emailIn.removeAttribute('aria-invalid');
+  }
+  function setBusy(busy) {
+    if (!submitBtn) return;
+    submitBtn.disabled = busy;
+    submitBtn.setAttribute('aria-busy', String(busy));
+    submitBtn.querySelector('.btn-label').textContent = busy ? 'Joining…' : 'Join the waitlist';
+  }
+  function showDone(already, platform) {
+    var name = PLATFORM_NAMES[platform] || PLATFORM_NAMES.both;
+    doneTitle.textContent = already ? "You're already on the list." : "You're on the list.";
+    doneText.textContent = already
+      ? 'We have your email. We will tell you when ' + name + ' launches.'
+      : 'We will email you once when ' + name + ' launches.';
+    form.hidden = true;
+    done.hidden = false;
+    done.focus();
+  }
+  function showForm() {
+    form.reset();
+    setEmailError('');
+    alertEl.textContent = '';
+    done.hidden = true;
+    form.hidden = false;
+  }
+  if (againBtn) againBtn.addEventListener('click', function () { showForm(); emailIn.focus(); });
+
+  if (emailIn) {
+    emailIn.addEventListener('input', function () { if (emailIn.getAttribute('aria-invalid')) setEmailError(''); });
+  }
+
+  if (form) {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      errOut.textContent = '';
+      alertEl.textContent = '';
       var email = (emailIn.value || '').trim();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        errOut.textContent = 'Please enter a valid email address.';
-        emailIn.focus();
-        return;
-      }
-      if (ageIn && !ageIn.checked) {
-        errOut.textContent = 'Dzeroth is for adults aged 18 or older.';
-        ageIn.focus();
-        return;
-      }
-      if (cityOut) {
-        cityOut.textContent = (cityIn && cityIn.value) ? cityIn.value : 'your city';
-      }
-      form.style.display = 'none';
-      doneBox.classList.add('visible');
-      if (hasGsap && !reducedMotion) {
-        window.gsap.from(doneBox, { y: 14, opacity: 0, duration: 0.45, ease: 'power3.out' });
-      }
+      if (!email) { setEmailError('Enter your email address.'); emailIn.focus(); return; }
+      if (email.length > 254 || !EMAIL_RE.test(email)) { setEmailError('Enter an email address like name@example.com.'); emailIn.focus(); return; }
+      setEmailError('');
+      setBusy(true);
+
+      var controller = 'AbortController' in window ? new AbortController() : null;
+      var timer = controller ? window.setTimeout(function () { controller.abort(); }, 15000) : null;
+      fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        signal: controller ? controller.signal : undefined,
+        body: JSON.stringify({ email: email, platform: selectedPlatform(), source: sourceIn ? sourceIn.value : 'download', website: hpIn ? hpIn.value : '' })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; });
+      }).then(function (r) {
+        var status = r.body && r.body.status;
+        if (r.res.ok && (status === 'subscribed' || status === 'already_subscribed')) {
+          showDone(status === 'already_subscribed', r.body.platform);
+          return;
+        }
+        if (status === 'invalid_email') { setEmailError('Enter an email address like name@example.com.'); emailIn.focus(); return; }
+        if (r.res.status === 429) {
+          alertEl.textContent = 'Too many tries from this connection. Wait a few minutes, then try again.';
+          return;
+        }
+        alertEl.textContent = 'We could not add you just now. Check your connection and try again.';
+      }).catch(function () {
+        alertEl.textContent = 'We could not reach DZEROTH. Check your connection and try again.';
+      }).then(function () {
+        if (timer) window.clearTimeout(timer);
+        setBusy(false);
+      });
     });
   }
 })();

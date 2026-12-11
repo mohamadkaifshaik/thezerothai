@@ -158,14 +158,14 @@ void main() {
       expect(find.text('Good to see you.'), findsOneWidget);
     });
 
-    testWidgets('shows the 18+/privacy notice with a Privacy Policy link', (
+    testWidgets('shows the 13+/privacy notice with a Privacy Policy link', (
       tester,
     ) async {
       await tester.pumpWidget(wrap(authBloc));
 
       expect(
         find.text(
-          "By signing up you confirm you're 18 or older and agree to our ",
+          "By signing up you confirm you're 13 or older and agree to our ",
         ),
         findsOneWidget,
       );
