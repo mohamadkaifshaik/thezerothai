@@ -88,6 +88,7 @@ import '../features/settings/presentation/reset_encryption_screen.dart'
     show ResetEncryptionHolder;
 import '../features/search/data/recent_searches_store.dart';
 import '../features/search/data/search_repository.dart';
+import '../features/rankings/data/rankings_board_store.dart';
 import '../features/rankings/data/rankings_repository.dart';
 import '../features/rankings/presentation/bloc/rankings_cubit.dart';
 import '../features/stories/data/stories_repository.dart';
@@ -455,7 +456,11 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       : TrendsCubit(repository: widget.searchRepository!);
   late final RankingsCubit? _rankings = widget.rankingsRepository == null
       ? null
-      : RankingsCubit(repository: widget.rankingsRepository!);
+      : RankingsCubit(
+          repository: widget.rankingsRepository!,
+          store: DatabaseRankingsBoardStore(widget.database),
+          uid: () => widget.authBloc.state.user?.uid,
+        );
   // The `/plans` list and its "Your plans" section, shared by the band A
   // list and the band B list pane. Its cubits are
   // created on first read only (never at app start, never with `beacons`
