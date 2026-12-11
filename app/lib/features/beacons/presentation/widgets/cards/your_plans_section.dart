@@ -99,7 +99,7 @@ class _YourPlansSectionState extends State<YourPlansSection> {
                   ),
                 ),
               ),
-              TextButton(onPressed: cubit.load, child: const Text('Try again')),
+              TextButton(onPressed: cubit.load, child: const Text('Retry')),
             ],
           ),
         );

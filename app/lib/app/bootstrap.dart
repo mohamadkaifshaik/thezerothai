@@ -82,6 +82,7 @@ import '../features/messages/data/messaging_repository.dart';
 import '../features/messages/data/messaging_store.dart';
 import '../features/messages/domain/e2ee/pipeline/e2ee_pipeline.dart';
 import '../core/session/user_ids.dart' show MyUserId;
+import '../core/theme/deferred_fonts.dart';
 import '../features/search/data/rpc_explore_feed_repository.dart';
 import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
@@ -911,6 +912,9 @@ Future<void> bootstrap() async {
       groupChats: groupChats,
     ),
   );
+  // Italic and photo editor faces load after the first frame, so the web
+  // app does not download them before it can draw.
+  WidgetsBinding.instance.addPostFrameCallback((_) => startDeferredFonts());
 }
 
 /// Activates App Check, but never lets it block startup.

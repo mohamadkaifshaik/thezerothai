@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/app_theme.dart';
+import '../../../../../core/theme/deferred_fonts.dart';
 import '../../../domain/edit_layer.dart';
 import '../../../domain/photo_edit.dart';
 import '../../../data/image/text_layer_paint.dart';
@@ -449,6 +450,8 @@ Future<PhotoMarkup?> flattenLayers(
   LayerImages images,
 ) async {
   if (edit.layers.isEmpty) return null;
+  // Text layers drawn into the file need the editor faces, not fallbacks.
+  await deferredFontsReady();
   final needsMosaic = edit.layers.any(
     (l) => isMosaicLayer(l, edit.redactStyle),
   );

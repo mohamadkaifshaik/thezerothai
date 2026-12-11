@@ -32,10 +32,15 @@ class GroupsSection extends StatelessWidget {
     this.filter = InboxFilter.all,
     this.query = '',
     this.matches,
+    this.showError = true,
   });
 
   final InboxFilter filter;
   final String query;
+
+  /// False while the inbox already shows a blocking error for the same
+  /// failure, so the network error is not shown twice.
+  final bool showError;
 
   /// Told how many group rows show (after the frame), so the inbox knows
   /// whether its own "nothing found" view is true.
@@ -95,7 +100,7 @@ class GroupsSection extends StatelessWidget {
                 ],
               ),
             ),
-            if (state.error != null && state.groups.isEmpty)
+            if (showError && state.error != null && state.groups.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(state.error!, style: theme.textTheme.bodySmall),
@@ -182,9 +187,13 @@ class InboxGroups extends StatefulWidget {
     this.filter = InboxFilter.all,
     this.query = '',
     this.matches,
+    this.showError = true,
   });
 
   final GroupChats chats;
+
+  /// See [GroupsSection.showError].
+  final bool showError;
 
   /// The inbox's search and filter ([GroupsSection]).
   final InboxFilter filter;
@@ -245,6 +254,7 @@ class _InboxGroupsState extends State<InboxGroups> {
           filter: widget.filter,
           query: widget.query,
           matches: widget.matches,
+          showError: widget.showError,
           onOpenGroup:
               widget.onOpenGroup ??
               (id) => context.push(AppRouter.groupPath(id)),

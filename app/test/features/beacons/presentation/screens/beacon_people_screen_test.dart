@@ -258,7 +258,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ParticipantRow), findsNothing);
-    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
     expect(server.calls, ['get']);
   });
 }

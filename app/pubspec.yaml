@@ -98,25 +98,21 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/icon.png
+    # Loaded after the first frame (lib/core/theme/deferred_fonts.dart): italic
+    # faces and the photo editor's Typewriter (Courier Prime) and Poster (Abril
+    # Fatface) text. Not under fonts:, so the web app does not download them
+    # before it can draw.
+    - assets/fonts/Inter-Italic.ttf
+    - assets/fonts/PlusJakartaSans-Italic.ttf
+    - assets/fonts/CourierPrime-Regular.ttf
+    - assets/fonts/AbrilFatface-Regular.ttf
   fonts:
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter.ttf
-        - asset: assets/fonts/Inter-Italic.ttf
-          style: italic
     - family: PlusJakartaSans
       fonts:
         - asset: assets/fonts/PlusJakartaSans.ttf
-        - asset: assets/fonts/PlusJakartaSans-Italic.ttf
-          style: italic
-    # The photo editor's Typewriter and Poster text (CanvasKit has no generic
-    # monospace or serif families).
-    - family: EditorTypewriter
-      fonts:
-        - asset: assets/fonts/CourierPrime-Regular.ttf
-    - family: EditorPoster
-      fonts:
-        - asset: assets/fonts/AbrilFatface-Regular.ttf
     # The web engine's fallback font. Bundled so the web app does not fetch it
     # from fonts.gstatic.com at every start (the engine only skips that fetch
     # when the font manifest has a "Roboto" family). App text uses Inter.
