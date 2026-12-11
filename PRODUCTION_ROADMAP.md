@@ -258,7 +258,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     per route would save little for the risk, so they are not done.
 - [x] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
   - 23 routes at 390, 744, 1024 and 1440 px: no layout bugs found beyond P3-2.
-- [ ] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
+- [x] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
   longer reads them.
   - The app has never shipped a store update (still `1.0.0+1`) and prod's default for both flags is `off`, so no
   installed app depends on them; an old build without them just shows the old shell.
@@ -266,7 +266,7 @@ the backend is touched, `make test-int`. Each item is checked in the running web
     still accepts them, so deploys keep passing `validate-revision.sh` until the next apply.
   - [ ] Owner: apply dev and prod Terraform (and delete any `feature_ui_shell*` / `feature_ui_tablet*` lines from
     the private `terraform.tfvars`; Terraform only warns about them).
-  - [ ] Step 2, after that apply: remove the two `LoadSpec` calls, their ceiling entries and tests. Doing this
+  - [x] Step 2, after that apply: remove the two `LoadSpec` calls, their ceiling entries and tests. Doing this
     first would fail every deploy, because the serving revision still carries the env vars.
 - [x] **P3-6** Landing page images as WebP with a JPEG fallback: 1.4 MB down to about 100 KB WebP (JPEG
   fallback recompressed to about 100 KB each); the unused `screen-chat.jpg` is gone.
@@ -307,4 +307,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | #1240 |
 | 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | #1242 |
 | 2026-12-11 | P3-2: web photos load again after a link expires; P3-4: screen size bug sweep | #1243 |
-| 2026-12-11 | P3-5 (part): Terraform stops setting the retired UI flags; P3-6: landing images as WebP | this PR |
+| 2026-12-11 | P3-5 (part): Terraform stops setting the retired UI flags; P3-6: landing images as WebP | #1244 |
+| 2026-12-11 | P3-5: the server drops the retired `ui_shell` and `ui_tablet` flags | this PR |
