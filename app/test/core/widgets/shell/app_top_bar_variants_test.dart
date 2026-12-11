@@ -216,7 +216,8 @@ void main() {
       expect(title.style?.fontSize, 22);
       expect(title.style?.fontWeight, FontWeight.w800);
       expect(title.style?.letterSpacing, closeTo(-0.4, 1e-9));
-      expect(title.style?.fontFamily, AppFonts.body);
+      // A heading: Inter Display, whatever family the role names.
+      expect(title.style?.fontFamily, AppFonts.display);
     });
 
     testWidgets('the ring around the arrow takes a tap; the semantics node '

@@ -45,14 +45,15 @@ const _scale = <String, (String, double, FontWeight, double)>{
   'headlineMedium': ('Inter', 22, FontWeight.w800, 1.25),
   'headlineSmall': ('Inter', 20, FontWeight.w800, 1.25),
   'titleLarge': ('Inter', 20, FontWeight.w800, 1.25),
-  'titleMedium': ('Inter', 17, FontWeight.w700, 1.3),
-  'titleSmall': ('Inter', 15, FontWeight.w700, 1.33),
-  'bodyLarge': ('Inter', 15, FontWeight.w500, 1.42),
-  'bodyMedium': ('Inter', 14, FontWeight.w500, 1.4),
-  'bodySmall': ('Inter', 13, FontWeight.w500, 1.35),
-  'labelLarge': ('Inter', 15, FontWeight.w700, 1.33),
-  'labelMedium': ('Inter', 14, FontWeight.w600, 1.33),
-  'labelSmall': ('Inter', 12, FontWeight.w600, 1.33),
+  // Body and UI text: Plus Jakarta Sans (brand system).
+  'titleMedium': ('PlusJakartaSans', 17, FontWeight.w700, 1.3),
+  'titleSmall': ('PlusJakartaSans', 15, FontWeight.w700, 1.33),
+  'bodyLarge': ('PlusJakartaSans', 15, FontWeight.w500, 1.42),
+  'bodyMedium': ('PlusJakartaSans', 14, FontWeight.w500, 1.4),
+  'bodySmall': ('PlusJakartaSans', 13, FontWeight.w500, 1.35),
+  'labelLarge': ('PlusJakartaSans', 15, FontWeight.w700, 1.33),
+  'labelMedium': ('PlusJakartaSans', 14, FontWeight.w600, 1.33),
+  'labelSmall': ('PlusJakartaSans', 12, FontWeight.w600, 1.33),
 };
 
 class _Specimen extends StatelessWidget {
@@ -302,15 +303,18 @@ void main() {
   );
 
   group('Inter optical size', () {
-    test('headings (20 sp and up) use Inter Display, text uses Inter', () {
+    test('headings (20 sp and up) use Inter Display, text uses Jakarta', () {
       final theme = buildAppTextTheme();
       double? opsz(TextStyle s) =>
           s.fontVariations?.firstWhere((v) => v.axis == 'opsz').value;
       for (final s in [theme.titleLarge!, theme.displaySmall!]) {
+        expect(s.fontFamily, AppFonts.display);
         expect(opsz(s), AppTypeTokens.opszDisplay);
       }
       for (final s in [theme.bodyLarge!, theme.labelSmall!]) {
-        expect(opsz(s), AppTypeTokens.opszText);
+        expect(s.fontFamily, AppFonts.body);
+        // Plus Jakarta Sans has no optical-size axis.
+        expect(s.fontVariations, isNull);
       }
     });
   });

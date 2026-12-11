@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/theme/theme_mode_cubit.dart';
-import 'package:dzeroth/core/widgets/states/privacy_policy_link.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
@@ -225,8 +224,9 @@ void main() {
                 find.textContaining('©'),
                 wide ? findsOneWidget : findsNothing,
               );
+              // The split's brand panel lists the real features.
               expect(
-                find.text(AuthCopy.heroBody),
+                find.text('Private messages'),
                 look == AuthLook.desktop ? findsOneWidget : findsNothing,
               );
               expect(
@@ -240,15 +240,12 @@ void main() {
               expect(find.text('Help'), wide ? findsOneWidget : findsNothing);
               // Privacy: the footer on wide screens, the line under the
               // actions on phones; sign-up always keeps its consent line.
+              // Privacy: the footer on wide screens. Sign-up's consent line
+              // links the Terms and the Privacy Policy inline in every look.
+              expect(find.text('Privacy Policy'), findsNWidgets(wide ? 1 : 0));
               expect(
-                find.text('Privacy Policy'),
-                findsNWidgets(
-                  phoneSignIn
-                      ? 0
-                      : wide && signup
-                      ? 2
-                      : 1,
-                ),
+                find.textContaining('13 or older', findRichText: true),
+                signup ? findsOneWidget : findsNothing,
               );
               if ([390.0, 768.0, 1024.0, 1440.0].contains(size.width)) {
                 await _capture(
@@ -271,21 +268,28 @@ void main() {
       expect(button.top, greaterThan(lastField.bottom));
       if (!signup) {
         expect(tester.getSize(find.byType(AppBar)).height, 77);
-        expect(lastField.height, 52);
+        // 52 dp of field plus the reserved error line under it.
+        expect(lastField.height, 74);
         expect(button.height, 54);
         expect(
           tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
           50,
         );
-        expect(button.top - lastField.bottom, 60);
+        // "Forgot password?", the 8 dp gap and the reserved request-error
+        // line.
+        expect(
+          button.top - lastField.bottom,
+          8 + 44 + 8 + AppAuthLayout.formErrorSlot,
+        );
         return;
       }
-      final siteLinks = tester.getRect(find.byType(SiteLinksRow));
-      expect(siteLinks.bottom, lessThanOrEqualTo(844));
-      expect(
-        tester.getRect(find.byType(PrivacyPolicyLink)).bottom,
-        lessThanOrEqualTo(siteLinks.top + 1),
-      );
+      // The consent line closes the page, under the actions, and scrolls
+      // into view (the test font is taller than the brand fonts).
+      final consentFinder = find.byType(SignUpConsent);
+      expect(tester.getRect(consentFinder).top, greaterThan(button.bottom));
+      await tester.ensureVisible(consentFinder);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(consentFinder).bottom, lessThanOrEqualTo(844));
     });
 
     testWidgets(
@@ -447,7 +451,7 @@ void main() {
   testWidgets('desktop hero stays dark in light appearance', (tester) async {
     await open(tester, const SignInScreen(), size: const Size(1440, 900));
     expect(
-      Theme.of(tester.element(find.text(AuthCopy.heroBody))).brightness,
+      Theme.of(tester.element(find.text('Private messages'))).brightness,
       Brightness.dark,
     );
     expect(
@@ -463,8 +467,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'invalid');
     await tester.enterText(find.byType(TextFormField).at(1), 'short');
     await tester.enterText(find.byType(TextFormField).at(2), 'different');
-    await tester.ensureVisible(submitButton('Sign up'));
-    await tester.tap(submitButton('Sign up'));
+    await tester.ensureVisible(submitButton('Create account'));
+    await tester.tap(submitButton('Create account'));
     await tester.pump();
     expect(find.text('Enter a valid email'), findsOneWidget);
     expect(find.text('Use at least 8 characters'), findsWidgets);
@@ -488,7 +492,7 @@ void main() {
             find.widgetWithText(OutlinedButton, 'Google'),
           );
           final submit = tester.getRect(
-            submitButton(phone ? 'Sign in' : 'Log in'),
+            submitButton('Sign in'),
           );
           if (phone) {
             final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
@@ -572,13 +576,13 @@ void main() {
         await tester.pumpAndSettle();
         final toSignUp = find.widgetWithText(
           TextButton,
-          size.width < AppBreakpoints.mobile ? 'Create an account' : 'Sign up',
+          'Create an account',
         );
         await tester.ensureVisible(toSignUp);
         await tester.tap(toSignUp);
         await tester.pumpAndSettle();
         expect(find.text('A plan starts here.'), findsOneWidget);
-        final toSignIn = find.widgetWithText(TextButton, 'Log in');
+        final toSignIn = find.widgetWithText(TextButton, 'Sign in');
         await tester.ensureVisible(toSignIn);
         await tester.tap(toSignIn);
         await tester.pumpAndSettle();

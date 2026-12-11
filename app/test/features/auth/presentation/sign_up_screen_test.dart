@@ -68,8 +68,8 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password2');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign up'));
-      await tester.tap(find.widgetWithText(AppPillButton, 'Sign up'));
+      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pump();
 
       expect(find.text('Passwords do not match'), findsOneWidget);
@@ -100,8 +100,8 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password1');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign up'));
-      await tester.tap(find.widgetWithText(AppPillButton, 'Sign up'));
+      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pumpAndSettle();
 
       verify(
@@ -132,15 +132,15 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).at(1), 'password1');
       await tester.enterText(find.byType(TextFormField).at(2), 'password1');
-      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Sign up'));
-      await tester.tap(find.widgetWithText(AppPillButton, 'Sign up'));
+      await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create account'));
+      await tester.tap(find.widgetWithText(AppPillButton, 'Create account'));
       await tester.pumpAndSettle();
 
       expect(
         find.text('An account with this email already exists.'),
         findsOneWidget,
       );
-      final logIn = find.widgetWithText(TextButton, 'Log in instead');
+      final logIn = find.widgetWithText(TextButton, 'Sign in instead');
       await tester.ensureVisible(logIn);
       await tester.tap(logIn);
       await tester.pumpAndSettle();
@@ -150,7 +150,7 @@ void main() {
     testWidgets('navigates back to sign-in', (tester) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      final signInLink = find.widgetWithText(TextButton, 'Log in');
+      final signInLink = find.widgetWithText(TextButton, 'Sign in');
       await tester.ensureVisible(signInLink);
       await tester.tap(signInLink);
       await tester.pumpAndSettle();
@@ -163,14 +163,16 @@ void main() {
     ) async {
       await tester.pumpWidget(wrap(authBloc));
 
-      expect(
-        find.text(
-          "By signing up you confirm you're 13 or older and agree to our ",
-        ),
-        findsOneWidget,
+      // One consent line: 13+, with the Terms of Service and Privacy
+      // Policy as inline links.
+      final consent = find.textContaining(
+        "By creating an account, you confirm you're 13 or older and agree to "
+        'our Terms of Service and Privacy Policy.',
+        findRichText: true,
       );
-      // The consent line and the tablet footer (the default 800x600 view).
-      expect(find.text('Privacy Policy'), findsNWidgets(2));
+      expect(consent, findsOneWidget);
+      // The tablet footer (the default 800x600 view) links the policy too.
+      expect(find.text('Privacy Policy'), findsOneWidget);
     });
   });
 

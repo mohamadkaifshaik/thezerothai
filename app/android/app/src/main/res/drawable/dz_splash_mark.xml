@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The DZEROTH mark (white d-shaped speech bubble with its -44 degree
+     slash) in the brand symbol's 1000-unit box. Same geometry as
+     lib/shared/widgets/primitives/display/dz_mark.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="112dp"
+    android:height="112dp"
+    android:viewportWidth="1000"
+    android:viewportHeight="1000">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M660,190 C660,159.6 684.6,135 715,135 L757,135 C787.4,135 812,159.6 812,190 L812,580 C812,738 678,851 502,851 C447,851 395,837 349,811 L226,866 C202,877 180,851 193,830 L256,731 C220,686 200,633 200,575 C200,412 338,281 512,281 C567,281 618,297 660,325 Z M503,384 A173,182 0 1,0 503,748 A173,182 0 1,0 503,384 Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="68"
+        android:strokeLineCap="round"
+        android:pathData="M416,646 L581,485" />
+</vector>
