@@ -2106,3 +2106,31 @@ variable "media_screen_mode" {
     error_message = "media_screen_mode must be one of: local, remote (backend/pkg/platform/config/modes.go)."
   }
 }
+
+variable "feature_rankings" {
+  description = "FEATURE_RANKINGS rollout mode for Regional Influencer Rankings (RankingService): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod up to on. Ramp only after the dev checklist in docs/runbooks/rankings-release.md."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_rankings)
+    error_message = "feature_rankings must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_rankings_allowlist" {
+  description = "FEATURE_RANKINGS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_rankings_percent" {
+  description = "FEATURE_RANKINGS_PERCENT: 0-100, only meaningful when feature_rankings = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_rankings_percent >= 0 && var.feature_rankings_percent <= 100 && floor(var.feature_rankings_percent) == var.feature_rankings_percent
+    error_message = "feature_rankings_percent must be an integer 0-100."
+  }
+}

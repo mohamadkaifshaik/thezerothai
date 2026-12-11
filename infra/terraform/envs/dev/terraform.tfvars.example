@@ -109,3 +109,7 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 # client_floor_android            = 1
 # client_floor_web                = 1
 # client_floor_ios                = 0
+
+# Regional rankings. Default off. Dev ceiling: allowlist, at most 6 uids. Validation steps: docs/runbooks/rankings-release.md.
+# feature_rankings           = "allowlist"
+# feature_rankings_allowlist = "<uid-1>,<uid-2>,<uid-3>"
