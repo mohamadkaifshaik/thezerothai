@@ -95,8 +95,12 @@ func (b *ScoreBreakdown) Add(other ScoreBreakdown) {
 
 // RankingProfile is stored at rankingsProfiles/{uid}.
 type RankingProfile struct {
-	UID              string    `firestore:"uid"`
-	OptedIn          bool      `firestore:"optedIn"`
+	UID     string `firestore:"uid"`
+	OptedIn bool   `firestore:"optedIn"`
+	// AreaID is the catalogue id the user picked (a city or a neighbourhood). The codes below are derived from it and are
+	// re-derived on read (Service.canonicalProfile), so a catalogue change (a retired id with a successor, a city moved to
+	// another state) re-buckets the profile without a backfill. Empty on profiles written before catalogue v3.
+	AreaID           string    `firestore:"areaId,omitempty"`
 	CountryCode      string    `firestore:"countryCode"`
 	CountryName      string    `firestore:"countryName"`
 	StateCode        string    `firestore:"stateCode"`
@@ -202,6 +206,8 @@ type RecordEventParams struct {
 // Repo is the storage contract for the rankings module.
 type Repo interface {
 	GetProfile(ctx context.Context, uid string) (*RankingProfile, error)
+	// GetProfiles batch-reads ranking profiles; uids with no profile are absent from the map.
+	GetProfiles(ctx context.Context, uids []string) (map[string]RankingProfile, error)
 	ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error)
 	SetProfile(ctx context.Context, uid, idemKey, reqHash string, next RankingProfile, now time.Time) (RankingProfile, bool, error)
 	ClearProfile(ctx context.Context, uid, idemKey, reqHash string, now time.Time) (bool, error)

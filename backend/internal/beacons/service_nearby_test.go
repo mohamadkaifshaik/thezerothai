@@ -31,8 +31,8 @@ const (
 )
 
 const testCatalogJSON = `{"version": 1, "areas": [
-{"id": "in.oth", "name": "Otherpur", "kind": "CITY", "city": "in.oth", "aliases": [], "neighbours": [], "retired": false},
-{"id": "in.tst", "name": "Testpur", "kind": "CITY", "city": "in.tst", "aliases": [], "neighbours": [], "retired": false},
+{"id": "in.oth", "name": "Otherpur", "kind": "CITY", "city": "in.oth", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
+{"id": "in.tst", "name": "Testpur", "kind": "CITY", "city": "in.tst", "state": "IN-KA", "aliases": [], "neighbours": [], "retired": false},
 {"id": "in.tst.alpha", "name": "Alpha", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.beta"], "retired": false},
 {"id": "in.tst.beta", "name": "Beta", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.alpha", "in.tst.gamma"], "retired": false},
 {"id": "in.tst.gamma", "name": "Gamma", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.beta"], "retired": false},

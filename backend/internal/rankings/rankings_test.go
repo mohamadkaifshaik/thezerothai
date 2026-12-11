@@ -69,6 +69,9 @@ type memRepo struct {
 	daily     map[string]DailyScore
 	snapshots map[string]BoardSnapshot
 	userRanks map[string]UserRankDoc
+
+	snapshotReads     int
+	profileBatchReads int
 }
 
 func newMemRepo() *memRepo {
@@ -89,6 +92,17 @@ func (m *memRepo) GetProfile(_ context.Context, uid string) (*RankingProfile, er
 		return nil, nil
 	}
 	return &p, nil
+}
+
+func (m *memRepo) GetProfiles(_ context.Context, uids []string) (map[string]RankingProfile, error) {
+	m.profileBatchReads++
+	out := make(map[string]RankingProfile, len(uids))
+	for _, u := range uids {
+		if p, ok := m.profiles[u]; ok {
+			out[u] = p
+		}
+	}
+	return out, nil
 }
 
 func (m *memRepo) ListOptedInProfiles(_ context.Context) ([]RankingProfile, error) {
@@ -187,6 +201,7 @@ func (m *memRepo) ListDailyScoresInDays(_ context.Context, days []string) ([]Dai
 }
 
 func (m *memRepo) GetSnapshot(_ context.Context, boardKey string) (*BoardSnapshot, error) {
+	m.snapshotReads++
 	s, ok := m.snapshots[boardKey]
 	if !ok {
 		return nil, nil

@@ -135,6 +135,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	if err != nil {
 		return nil, err
 	}
+	prof = s.canonicalProfilePtr(prof)
 
 	// Pre-fill city suggestion from LocationService when viewer has not opted in yet.
 	var suggestedCityID, suggestedCityName string
@@ -147,46 +148,48 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		}
 	}
 
-	// Resolve target geoCode and display label.
-	resolvedGeo := strings.TrimSpace(geoCode)
-	if resolvedGeo == "" {
-		if prof != nil && prof.OptedIn {
-			resolvedGeo = prof.GeoCodeFor(scope)
-		} else if suggestedCityID != "" && s.geo != nil {
-			if h, err := s.geo.ResolveArea(suggestedCityID); err == nil {
-				switch scope {
-				case ScopeCountry:
-					resolvedGeo = h.CountryCode
-				case ScopeState:
-					resolvedGeo = h.StateCode
-				default:
-					resolvedGeo = h.DistrictCode
-				}
+	// Resolve the target board. An explicit geo_code must name a real region for the scope (no arbitrary board keys);
+	// otherwise the caller's own region, then their suggested city. A caller with no region sees the Country board, and
+	// an empty City/State board (never a guessed default region).
+	var resolvedGeo string
+	if raw := strings.TrimSpace(geoCode); raw != "" {
+		canon, ok := s.geo.CanonicalGeo(scope, raw)
+		if !ok {
+			return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "unknown region for scope").
+				WithMeta("field", "geo_code")
+		}
+		resolvedGeo = canon
+	} else if prof != nil && prof.OptedIn {
+		resolvedGeo = prof.GeoCodeFor(scope)
+	} else if suggestedCityID != "" && s.geo != nil {
+		if h, err := s.geo.ResolveArea(suggestedCityID); err == nil {
+			switch scope {
+			case ScopeCountry:
+				resolvedGeo = h.CountryCode
+			case ScopeState:
+				resolvedGeo = h.StateCode
+			default:
+				resolvedGeo = h.DistrictCode
 			}
 		}
 	}
-	if resolvedGeo == "" {
-		switch scope {
-		case ScopeCountry:
-			resolvedGeo = DefaultCountryCode
-		case ScopeState:
-			resolvedGeo = "IN-TG"
-		default:
-			resolvedGeo = "in.hyd"
-		}
+	if resolvedGeo == "" && scope == ScopeCountry {
+		resolvedGeo = DefaultCountryCode
 	}
 
-	regionLabel := resolvedGeo
-	if s.geo != nil {
+	regionLabel := ""
+	if resolvedGeo != "" && s.geo != nil {
 		if lbl, ok := s.geo.LabelFor(scope, resolvedGeo); ok {
 			regionLabel = lbl
 		}
 	}
 
-	boardKey := BoardKey(scope, resolvedGeo, window, category)
-	snap, err := s.getSnapshotCached(ctx, boardKey)
-	if err != nil {
-		return nil, err
+	var snap BoardSnapshot
+	if resolvedGeo != "" {
+		snap, err = s.getSnapshotCached(ctx, BoardKey(scope, resolvedGeo, window, category))
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Hydrate Top-10 entries with live profiles.
@@ -272,6 +275,17 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
 	}
 
+	// DPDP: another creator's activity breakdown is shown only while they are opted in to public rankings.
+	rp, err := s.repo.GetProfile(ctx, creatorUID)
+	if err != nil {
+		return nil, err
+	}
+	rp = s.canonicalProfilePtr(rp)
+	optedIn := rp != nil && rp.OptedIn
+	if !optedIn && creatorUID != callerUID {
+		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
+	}
+
 	days := RollingDays(s.now(), window.Days())
 	breakdown, err := s.repo.GetCreatorWindowScore(ctx, creatorUID, days)
 	if err != nil {
@@ -286,7 +300,7 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	}
 
 	regionLabel := ""
-	if rp, err := s.repo.GetProfile(ctx, creatorUID); err == nil && rp != nil && rp.OptedIn {
+	if optedIn {
 		regionLabel = rp.DistrictName
 	}
 
@@ -323,6 +337,7 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 	next := RankingProfile{
 		UID:              callerUID,
 		OptedIn:          true,
+		AreaID:           areaID,
 		CountryCode:      h.CountryCode,
 		CountryName:      h.CountryName,
 		StateCode:        h.StateCode,
@@ -465,10 +480,45 @@ func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (Board
 		}
 		return empty, nil
 	}
-	if c != nil {
-		c.Set(boardKey, *snap)
+	filtered, err := s.withoutWithdrawn(ctx, *snap)
+	if err != nil {
+		return BoardSnapshot{}, err
 	}
-	return *snap, nil
+	if c != nil {
+		c.Set(boardKey, filtered)
+	}
+	return filtered, nil
+}
+
+// withoutWithdrawn drops snapshot entries whose creator is no longer opted in, or no longer in the board's region,
+// so a withdrawal or a move takes effect on public boards within one cache TTL instead of at the next rollup.
+// It fails closed: if the profiles cannot be read, the board is not served.
+func (s *Service) withoutWithdrawn(ctx context.Context, snap BoardSnapshot) (BoardSnapshot, error) {
+	if len(snap.Entries) == 0 {
+		return snap, nil
+	}
+	uids := make([]string, 0, len(snap.Entries))
+	for _, e := range snap.Entries {
+		uids = append(uids, e.UID)
+	}
+	profs, err := s.repo.GetProfiles(ctx, uids)
+	if err != nil {
+		return BoardSnapshot{}, err
+	}
+	kept := make([]SnapshotEntry, 0, len(snap.Entries))
+	for _, e := range snap.Entries {
+		p, ok := profs[e.UID]
+		if !ok || !p.OptedIn {
+			continue
+		}
+		p = s.canonicalProfile(p)
+		if snap.Scope != "" && !strings.EqualFold(p.GeoCodeFor(snap.Scope), snap.GeoCode) {
+			continue
+		}
+		kept = append(kept, e)
+	}
+	snap.Entries = kept
+	return snap, nil
 }
 
 func (s *Service) batchProfiles(ctx context.Context, uids []string) map[string]*identity.Profile {
@@ -488,4 +538,36 @@ func (s *Service) batchProfiles(ctx context.Context, uids []string) map[string]*
 func hashBody(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// canonicalProfile re-derives a profile's Country / State / City codes and labels from the catalogue: from the picked
+// AreaID when present, else from the stored city code. A retired id follows its successor. When the catalogue cannot
+// resolve either (an id removed outright, which ids.lock forbids), the stored values are kept.
+func (s *Service) canonicalProfile(p RankingProfile) RankingProfile {
+	if s.geo == nil {
+		return p
+	}
+	src := p.AreaID
+	if src == "" {
+		src = p.DistrictCode
+	}
+	if src == "" {
+		return p
+	}
+	h, err := s.geo.ResolveArea(src)
+	if err != nil {
+		return p
+	}
+	p.CountryCode, p.CountryName = h.CountryCode, h.CountryName
+	p.StateCode, p.StateName = h.StateCode, h.StateName
+	p.DistrictCode, p.DistrictName = h.DistrictCode, h.DistrictName
+	return p
+}
+
+func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
+	if p == nil {
+		return nil
+	}
+	c := s.canonicalProfile(*p)
+	return &c
 }
