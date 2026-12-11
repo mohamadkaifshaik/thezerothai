@@ -184,10 +184,7 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          summary.title.isEmpty ? 'Full Story' : summary.title,
-          style: theme.textTheme.titleLarge,
-        ),
+        Text(storyHeading(summary), style: theme.textTheme.titleLarge),
         const SizedBox(height: AppSpacing.sm),
       ],
     );

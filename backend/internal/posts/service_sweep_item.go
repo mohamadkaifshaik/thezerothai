@@ -83,6 +83,7 @@ func (s *service) sweepItem(ctx context.Context, run runRef, it *ScheduledPost, 
 	}
 	// Full Story: the scam-link check runs on the text being published.
 	params.Draft.StoryID = s.scheduledScamStory(ctx, params.Draft.Text)
+	params.Draft.LinkKeys = PostLinkKeys(params.Draft.Text)
 	// 3. The publish transaction.
 	res, err := s.sweep.Repo.PublishScheduled(ctx, params)
 	switch {

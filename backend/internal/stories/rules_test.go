@@ -334,3 +334,20 @@ func TestApplyReview(t *testing.T) {
 		t.Fatal("unknown review accepted")
 	}
 }
+
+// An unreviewed title (written by whoever started the story) never reaches the wire, even once a note is published;
+// an operator's approval, or a scam warning, shows it.
+func TestTitleNeedsApproval(t *testing.T) {
+	s := &storyDoc{ID: "2000000000000000001", Title: "Staged hoax by @x", Status: storyVerified, PublishedNodeCount: 2}
+	if got := summaryToWire(s).GetTitle(); got != "" {
+		t.Fatalf("unapproved title on the wire: %q", got)
+	}
+	s.TitleApproved = true
+	if got := summaryToWire(s).GetTitle(); got != s.Title {
+		t.Fatalf("approved title: %q", got)
+	}
+	scam := &storyDoc{ID: "2000000000000000002", Title: "Fake giveaway", Status: storyScam}
+	if got := summaryToWire(scam).GetTitle(); got != "Fake giveaway" {
+		t.Fatalf("scam title: %q", got)
+	}
+}

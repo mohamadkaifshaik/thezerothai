@@ -122,6 +122,7 @@ func (s *service) PublishScheduledNow(ctx context.Context, uid, idempotencyKey, 
 		}
 		// Full Story: the scam-link check runs on the text being published.
 		params.Draft.StoryID = s.scheduledScamStory(ctx, params.Draft.Text)
+		params.Draft.LinkKeys = PostLinkKeys(params.Draft.Text)
 		params.ExpectUpdateTime = cur.UpdateTime
 		res, err := s.sweep.Repo.PublishScheduled(ctx, params)
 		if err != nil {

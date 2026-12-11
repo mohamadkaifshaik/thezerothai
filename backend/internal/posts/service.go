@@ -90,6 +90,8 @@ type service struct {
 	// (SetLinkReputation); nil checks nothing.
 	scams      ScamLinks
 	reputation LinkReputation
+	// shortLinks resolves link shorteners in a new post before the scam-link check (SetShortLinks); nil resolves none.
+	shortLinks ShortLinks
 	// fullStoryOff is FEATURE_FULL_STORY off for everyone (SetFullStoryOff), for the paths that run without a request
 	// (a scheduled post published by the sweep or by PublishScheduledPostNow); nil counts as off.
 	fullStoryOff func() bool

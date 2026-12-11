@@ -110,12 +110,15 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 	// The create-time and scheduled-publish scam-link check. Refuse to start without it rather than silently skip it.
 	scam, ok := d.postsSvc.(interface {
 		SetScamLinks(posts.ScamLinks)
+		SetShortLinks(posts.ShortLinks)
 		SetFullStoryOff(func() bool)
 	})
 	if !ok {
 		return storiesModule{}, errors.New("posts service does not implement the Full Story scam-link seams")
 	}
 	scam.SetScamLinks(stories.NewScamLinks(d.fsClient))
+	// A shortened link in a new post is followed (SSRF-safe, bounded) and matched as the page it hides.
+	scam.SetShortLinks(stories.NewShortLinks(stories.NewRedirectResolver()))
 	// The scheduled publish paths run without a request: they read the global flag state (a checker that cannot tell
 	// counts as off).
 	g, isGlobal := d.flags.(posts.GloballyOffChecker)

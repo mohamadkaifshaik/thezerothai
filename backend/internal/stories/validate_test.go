@@ -1,6 +1,7 @@
 package stories
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -74,4 +75,42 @@ func TestFlagKeys(t *testing.T) {
 	if len(bad) != 1 || bad[0] != "not a link" {
 		t.Fatalf("bad = %v", bad)
 	}
+	// A page named by its query is flagged alone: one video, never the whole /watch path.
+	keys, _ = FlagKeys([]string{"https://www.youtube.com/watch?v=SCAM&utm_source=x"})
+	if len(keys) != 1 || keys[0] != "url:youtube.com/watch?v=SCAM" {
+		t.Fatalf("query page keys = %v", keys)
+	}
+}
+
+type shortRedirects map[string]string
+
+func (f shortRedirects) Resolve(_ context.Context, raw string) (string, error) {
+	if to, ok := f[raw]; ok {
+		return to, nil
+	}
+	return "", errors.New("unreachable")
+}
+
+func TestResolveShortLinks(t *testing.T) {
+	r := NewShortLinks(shortRedirects{"https://bit.ly/a": "https://scam.example/win", "https://news.example/x": "https://other.example"})
+	got := r.ResolveShortLinks(context.Background(), []string{"https://news.example/x", "https://bit.ly/a", "https://t.co/missing"})
+	if len(got) != 1 || got[0] != "https://scam.example/win" {
+		t.Fatalf("resolved %v: only shorteners are followed, failures left out", got)
+	}
+	var many []string
+	for i := range MaxShortLinks + 3 {
+		many = append(many, "https://bit.ly/"+string(rune('a'+i)))
+	}
+	calls := countingRedirects{}
+	NewShortLinks(&calls).ResolveShortLinks(context.Background(), many)
+	if calls.n != MaxShortLinks {
+		t.Fatalf("followed %d short links, want the cap %d", calls.n, MaxShortLinks)
+	}
+}
+
+type countingRedirects struct{ n int }
+
+func (c *countingRedirects) Resolve(context.Context, string) (string, error) {
+	c.n++
+	return "", errors.New("x")
 }

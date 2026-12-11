@@ -170,6 +170,9 @@ type Post struct {
 	// StoryID is the Full Story this post belongs to (stories module, FEATURE_FULL_STORY), "" for none. Written only by
 	// the stories module through StoryLinker; the wire carries the story's summary (storyToProto), never this id alone.
 	StoryID string
+	// LinkKeys is the normalized keys of the post's links (PostLinkKeys), stored so a scam flag raised later can find
+	// the posts that already carry the link (stories.Operator.BackfillScam). Never on the wire.
+	LinkKeys []string
 	// Author-thread and nested-reply routing fields (designed to support both sequential self-replies and future atomic
 	// batch thread creation without a schema migration).
 	// IsAuthorThread is true on root (1/N) and every contiguous self-reply (2/N..N/N) by the root author.

@@ -118,7 +118,10 @@ type postDoc struct {
 	BeaconID string     `firestore:"beaconId,omitempty"`
 	Beacon   *beaconDoc `firestore:"beacon,omitempty"`
 	// StoryID is the Full Story the post belongs to (written by the stories module, StageStoryLink); absent = none.
-	StoryID        string          `firestore:"storyId,omitempty"`
+	StoryID string `firestore:"storyId,omitempty"`
+	// LinkKeys is the post's normalized link keys (PostLinkKeys): array-contains-any over the automatic single-field
+	// index finds the posts carrying a link flagged later. Absent = no links.
+	LinkKeys       []string        `firestore:"linkKeys,omitempty"`
 	HasArticle     bool            `firestore:"hasArticle"`
 	Article        *ArticlePreview `firestore:"article,omitempty"`
 	AuthorID       string          `firestore:"authorId"`
@@ -297,7 +300,7 @@ type mediaDoc struct {
 // toDoc converts a domain Post to its stored shape (used by writers, and by integration-test seeding).
 func toDoc(p *Post) postDoc {
 	d := postDoc{
-		BeaconID: p.BeaconID, Beacon: beaconToDoc(p.Beacon), StoryID: p.StoryID,
+		BeaconID: p.BeaconID, Beacon: beaconToDoc(p.Beacon), StoryID: p.StoryID, LinkKeys: p.LinkKeys,
 		HasArticle: p.Kind == KindPost && !p.IsReply && p.Article != nil && p.Article.ArticleID != "",
 		Article:    cloneArticle(p.Article),
 		AuthorID:   p.AuthorID,
@@ -362,7 +365,7 @@ func toDoc(p *Post) postDoc {
 func (d postDoc) toPost(id string) *Post {
 	p := &Post{
 		Article:  cloneArticle(d.Article),
-		BeaconID: d.BeaconID, Beacon: d.Beacon.snapshot(), StoryID: d.StoryID,
+		BeaconID: d.BeaconID, Beacon: d.Beacon.snapshot(), StoryID: d.StoryID, LinkKeys: d.LinkKeys,
 		ID: id, AuthorID: d.AuthorID,
 		Author: AuthorSnapshot{
 			UserID: d.Author.UserID, Handle: d.Author.Handle, DisplayName: d.Author.DisplayName,

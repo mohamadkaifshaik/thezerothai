@@ -50,15 +50,17 @@ func (o *Operator) Unlink(ctx context.Context, postID string) (string, error) {
 	return was, err
 }
 
-// SetTitle replaces a story's title (validated like a new one): the lever for a title that misrepresents its posts.
+// SetTitle approves a story's title (posts show it from then on), replacing it first when title is not empty.
 func (o *Operator) SetTitle(ctx context.Context, storyID, title string) error {
-	t, err := validateTitle(title)
-	if err != nil {
-		return err
+	ups := []firestore.Update{{Path: "titleApproved", Value: true}, {Path: "updatedAt", Value: o.now().UTC()}}
+	if strings.TrimSpace(title) != "" {
+		t, err := validateTitle(title)
+		if err != nil {
+			return err
+		}
+		ups = append(ups, firestore.Update{Path: "title", Value: t})
 	}
-	_, err = o.client.Collection(storiesCollection).Doc(storyID).Update(ctx, []firestore.Update{
-		{Path: "title", Value: t}, {Path: "updatedAt", Value: o.now().UTC()},
-	})
+	_, err := o.client.Collection(storiesCollection).Doc(storyID).Update(ctx, ups)
 	if status.Code(err) == codes.NotFound {
 		return ErrStoryNotFound
 	}

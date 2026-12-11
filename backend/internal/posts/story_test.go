@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,8 +29,8 @@ func TestExtractLinks(t *testing.T) {
 		}
 	}
 	long := ""
-	for i := range 15 {
-		long += " https://s" + string(rune('a'+i)) + ".example"
+	for i := range MaxScanLinks + 5 {
+		long += " https://s" + strconv.Itoa(i) + ".example"
 	}
 	if n := len(ExtractLinks(long)); n != MaxScanLinks {
 		t.Fatalf("got %d links, want the cap %d", n, MaxScanLinks)
@@ -259,5 +262,89 @@ func TestScheduledPublishRunsScamCheck(t *testing.T) {
 	e.svc.SetScamLinks(&fakeScams{flagged: map[string]string{"host:scam.example": scamStory}})
 	if got := e.svc.scheduledScamStory(context.Background(), "https://scam.example"); got != "" {
 		t.Fatalf("no flag seam: %q", got)
+	}
+}
+
+// A scam link after ten harmless ones is still scanned, and its url: keys come before every host key.
+func TestScamLinkAfterManyLinks(t *testing.T) {
+	e := newCreateEnv()
+	scams := &fakeScams{flagged: map[string]string{"url:scam.example/claim": scamStory}}
+	e.svc.SetScamLinks(scams)
+	text := ""
+	for i := range 10 {
+		text += "https://a.b.c.e" + strconv.Itoa(i) + ".io " // 4 host keys each
+	}
+	text += "https://scam.example/claim"
+	p, err := e.create(CreateInput{IdempotencyKey: key1, Text: text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.StoryID != scamStory {
+		t.Fatalf("11th link: story %q", p.StoryID)
+	}
+	keys := scams.keys
+	if len(keys) <= 30 {
+		t.Fatalf("only %d keys: the test needs more than one 30-key chunk", len(keys))
+	}
+	lastURL, firstHost := -1, len(keys)
+	for i, k := range keys {
+		if strings.HasPrefix(k, "url:") {
+			lastURL = i
+		} else if i < firstHost {
+			firstHost = i
+		}
+	}
+	if lastURL > firstHost {
+		t.Fatalf("url: keys must come first: %q", keys)
+	}
+	if !slices.Contains(e.repo.docs[p.ID].LinkKeys, "url:scam.example/claim") {
+		t.Fatalf("stored link keys %q", e.repo.docs[p.ID].LinkKeys)
+	}
+}
+
+type fakeShortLinks struct{ to map[string]string }
+
+func (f fakeShortLinks) ResolveShortLinks(_ context.Context, links []string) []string {
+	var out []string
+	for _, l := range links {
+		if t, ok := f.to[l]; ok {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// A shortened link is matched as the page it leads to.
+func TestShortenedScamLinkIsMatched(t *testing.T) {
+	e := newCreateEnv()
+	e.svc.SetScamLinks(&fakeScams{flagged: map[string]string{"host:scam.example": scamStory}})
+	e.svc.SetShortLinks(fakeShortLinks{to: map[string]string{"https://bit.ly/x1": "https://promo.scam.example/win"}})
+	p, err := e.create(CreateInput{IdempotencyKey: key1, Text: "Free phone https://bit.ly/x1"})
+	if err != nil || p.StoryID != scamStory {
+		t.Fatalf("shortened scam link: story %q err %v", p.StoryID, err)
+	}
+	clean, err := e.create(CreateInput{IdempotencyKey: key2, Text: "https://bit.ly/unknown"})
+	if err != nil || clean.StoryID != "" {
+		t.Fatalf("unresolved short link: story %q err %v", clean.StoryID, err)
+	}
+}
+
+// A query that names the page is part of its key: flagging one video never flags every video, while tracking
+// parameters are still dropped and a page flagged without a query matches it with any query.
+func TestLinkKeysKeepMeaningfulQuery(t *testing.T) {
+	scamVideo := LinkKeys("https://www.youtube.com/watch?v=SCAM&utm_source=x&si=abc")
+	other := LinkKeys("https://youtube.com/watch?v=dQw4w9WgXcQ")
+	if !slices.Contains(scamVideo, "url:youtube.com/watch?v=SCAM") {
+		t.Fatalf("scam video keys %q", scamVideo)
+	}
+	if slices.Contains(other, "url:youtube.com/watch?v=SCAM") {
+		t.Fatalf("another video matched the flagged one: %q", other)
+	}
+	a, b := LinkKeys("https://forum.example/t?b=2&a=1&fbclid=z"), LinkKeys("https://forum.example/t?a=1&b=2")
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("param order or tracking changed the keys: %q vs %q", a, b)
+	}
+	if !slices.Contains(LinkKeys("https://scam.example/claim?x=1"), "url:scam.example/claim") {
+		t.Fatal("a page flagged without a query must match it with an added query")
 	}
 }

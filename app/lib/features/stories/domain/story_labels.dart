@@ -89,3 +89,12 @@ String sourceChipLabel(pb.StoryNode n) {
   final host = Uri.tryParse(n.sourceUrl)?.host ?? '';
   return host.startsWith('www.') ? host.substring(4) : host;
 }
+
+/// The sheet's heading: the story's title once an operator approved it (the
+/// server sends none before), else a neutral "Full Story · N notes".
+String storyHeading(pb.StorySummary s) {
+  if (s.title.trim().isNotEmpty) return s.title;
+  final n = s.publishedNodeCount;
+  if (n <= 0) return 'Full Story';
+  return 'Full Story · $n ${n == 1 ? 'note' : 'notes'}';
+}

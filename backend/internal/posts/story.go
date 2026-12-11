@@ -182,3 +182,24 @@ func MisleadingStories(ctx context.Context, summaries StorySummaries, ps ...*Pos
 	}
 	return out, nil
 }
+
+// PostIDsWithLinkKeys implements stories.ScamPostFinder: the ids of posts whose linkKeys contain any of keys (at most 30,
+// one array-contains-any over the automatic single-field index), in id order after the id after, at most limit.
+func (r *FirestoreRepo) PostIDsWithLinkKeys(ctx context.Context, keys []string, after string, limit int) ([]string, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	q := r.client.Collection(postsCollection).Where("linkKeys", "array-contains-any", keys).OrderBy(firestore.DocumentID, firestore.Asc).Limit(limit)
+	if after != "" {
+		q = q.StartAfter(after)
+	}
+	docs, err := q.Select().Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("posts: posts with link keys: %w", err)
+	}
+	out := make([]string, len(docs))
+	for i, d := range docs {
+		out[i] = d.Ref.ID
+	}
+	return out, nil
+}

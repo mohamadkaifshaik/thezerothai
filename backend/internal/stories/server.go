@@ -489,9 +489,18 @@ func clampInt32(v int64) int32 {
 	return int32(min(max(v, 0), 1<<31-1)) //nolint:gosec // clamped to the int32 range on the line itself
 }
 
+// visibleTitle is the title readers may see: an approved one, or a SCAM_WARNING story's (operators wrote it). An
+// unreviewed title, written by whoever started the story, is never on the wire.
+func visibleTitle(s *storyDoc) string {
+	if s.TitleApproved || s.Status == storyScam {
+		return s.Title
+	}
+	return ""
+}
+
 func summaryToWire(s *storyDoc) *sv.StorySummary {
 	return &sv.StorySummary{
-		StoryId: s.ID, Title: s.Title, Status: storyStatusToWire(s.Status), StoryType: storyTypeToWire(s.Type),
+		StoryId: s.ID, Title: visibleTitle(s), Status: storyStatusToWire(s.Status), StoryType: storyTypeToWire(s.Type),
 		PublishedNodeCount: clampInt32(s.PublishedNodeCount), IsMisleading: s.IsMisleading || s.Status == storyScam,
 	}
 }

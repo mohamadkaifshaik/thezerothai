@@ -18,10 +18,10 @@ import (
 const storyUsage = `  opsctl story queue      --project P [--limit N (default 50, max 200)]   (read-only: nodes waiting for an operator, flagged, frozen or reported; prints node and story ids, counts and the source's domain, never an author or voter)
   opsctl story counts     --project P   (read-only: aggregate counts only)
   opsctl story review     NODE_ID publish|reject|pending --project P   (reject also counts against every account that rated it helpful; re-running a reject finishes a fan-out that stopped)
-  opsctl story scam       STORY_ID --link URL_OR_DOMAIN [--link ...] [--title T] --project P   (SCAM_WARNING; new posts carrying a link are linked at creation; --title only for a new story)
+  opsctl story scam       STORY_ID --link URL_OR_DOMAIN [--link ...] [--title T] --project P   (SCAM_WARNING; new posts carrying a link are linked at creation, existing ones by a backfill; --title only for a new story)
   opsctl story clear-scam STORY_ID --project P
   opsctl story misleading STORY_ID on|off --project P   (on: Explore leaves its posts out of non-follower sources)
-  opsctl story title      STORY_ID --title T --project P   (replaces a title that misrepresents its posts)
+  opsctl story title      STORY_ID [--title T] --project P   (approves the story's title, replacing it first with --title; until approved, posts show a neutral "Full Story" label)
   opsctl story unlink     POST_ID --project P   (takes one post out of its story; the story and its context stay)
   opsctl story mute-voter --user U on|off --project P   (shadow-mute: the account's votes are recorded but never counted; off also resets its count)
 `
@@ -32,6 +32,7 @@ type storyOperator interface {
 	Counts(ctx context.Context) (stories.Counts, error)
 	ReviewNode(ctx context.Context, nodeID string, r stories.Review) (int, error)
 	MarkScam(ctx context.Context, storyID, title string, links []string) ([]string, error)
+	BackfillScam(ctx context.Context, storyID string) (linked, skipped int, err error)
 	ClearScam(ctx context.Context, storyID string) error
 	SetMisleading(ctx context.Context, storyID string, on bool) error
 	SetTitle(ctx context.Context, storyID, title string) error
@@ -173,9 +174,6 @@ func parseStoryArgs(args []string, errOut io.Writer) (storyArgs, error) {
 		if err := idOK("story"); err != nil {
 			return a, err
 		}
-		if strings.TrimSpace(a.title) == "" {
-			return a, usageErr("story title needs --title")
-		}
 		return a, only("title")
 	case "unlink":
 		if err := idOK("post"); err != nil {
@@ -275,6 +273,13 @@ func runStory(ctx context.Context, op storyOperator, a storyArgs, out io.Writer,
 		}
 		fmt.Fprintf(out, "scam warning: story=%s links=%d\nnew posts carrying one of the links are linked to it at creation\n", a.id, len(a.links))
 		audit(fmt.Sprintf("story=%s links=%d", a.id, len(a.links)))
+		// Existing posts that already carry a flagged link are linked too (posts in another story are left as they are).
+		linked, skipped, err := op.BackfillScam(cctx, a.id)
+		if err != nil {
+			return fmt.Errorf("scam warning set, but linking existing posts stopped (re-run to continue): %w", err)
+		}
+		fmt.Fprintf(out, "existing posts linked: %d (skipped %d: already in a story or reposts)\n", linked, skipped)
+		audit(fmt.Sprintf("story=%s backfill_linked=%d backfill_skipped=%d", a.id, linked, skipped))
 		return nil
 	case "clear-scam":
 		if err := op.ClearScam(cctx, a.id); err != nil {
@@ -294,7 +299,11 @@ func runStory(ctx context.Context, op storyOperator, a storyArgs, out io.Writer,
 		if err := op.SetTitle(cctx, a.id, a.title); err != nil {
 			return notFoundStory(err)
 		}
-		fmt.Fprintf(out, "title replaced: story=%s\n", a.id)
+		if strings.TrimSpace(a.title) == "" {
+			fmt.Fprintf(out, "title approved: story=%s\n", a.id)
+		} else {
+			fmt.Fprintf(out, "title replaced and approved: story=%s\n", a.id)
+		}
 		audit("story=" + a.id)
 		return nil
 	case "unlink":

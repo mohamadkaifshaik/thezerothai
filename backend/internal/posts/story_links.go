@@ -29,8 +29,10 @@ type LinkReputation interface {
 	Flagged(ctx context.Context, urls []string) (bool, error)
 }
 
-// MaxScanLinks bounds how many links of one post are checked (a post is at most a few hundred characters).
-const MaxScanLinks = 10
+// MaxScanLinks bounds how many links of one post are checked. It is far above what a post's length allows in
+// practice, so every link of a real post is scanned (a scam link cannot hide behind a few harmless ones); it only
+// bounds the work on pathological input.
+const MaxScanLinks = 100
 
 // linkRe finds explicit web links in post text: http(s)://... or www.... (no bare domains: "end.of sentence" must not
 // read as a link).
@@ -58,11 +60,40 @@ func ExtractLinks(text string) []string {
 	return out
 }
 
+// trackingParams are query parameters that only track a share; they are dropped from a link's keys (any utm_* too).
+var trackingParams = map[string]bool{
+	"fbclid": true, "gclid": true, "dclid": true, "gbraid": true, "wbraid": true, "msclkid": true, "yclid": true,
+	"twclid": true, "ttclid": true, "igshid": true, "igsh": true, "si": true, "ref": true, "ref_src": true,
+	"ref_url": true, "mc_cid": true, "mc_eid": true, "_hsenc": true, "_hsmi": true, "mkt_tok": true, "spm": true,
+	"s_cid": true, "cmpid": true, "feature": true,
+}
+
+// isTrackingParam reports whether query parameter k only tracks a share.
+func isTrackingParam(k string) bool {
+	k = strings.ToLower(k)
+	return strings.HasPrefix(k, "utm_") || trackingParams[k]
+}
+
+// meaningfulQuery is u's query without tracking parameters, keys sorted ("" when nothing is left): the part of a
+// query that names the page (?v=... on a video site, ?id=... on a forum).
+func meaningfulQuery(u *url.URL) string {
+	q := u.Query()
+	for k := range q {
+		if isTrackingParam(k) {
+			delete(q, k)
+		}
+	}
+	return q.Encode() // url.Values.Encode sorts by key
+}
+
 // LinkKeys normalizes one link into the keys a flagged entry is matched on: "host:<domain>" for the host and each parent
-// domain (so flagging scam.example also catches promo.scam.example), and "url:<host><path>" for the page itself. The
-// scheme, a leading www., the port, the query (?utm_source=..., tracking ids) and the fragment are dropped, the host is
-// lower-cased and a trailing slash removed, so the same page shared with different tracking parameters matches. nil for
-// anything that is not an http(s) link with a public host name.
+// domain (so flagging scam.example also catches promo.scam.example), "url:<host><path>" for the page whatever its query,
+// and "url:<host><path>?<query>" when the query has parameters that name the page. The scheme, a leading www., the
+// port, tracking parameters (?utm_source=..., fbclid, ...) and the fragment are dropped, the host is lower-cased, the
+// remaining query sorted and a trailing slash removed, so the same page shared with different tracking parameters
+// matches. A page flagged with its query (youtube.com/watch?v=X) matches only that page; a page flagged without one
+// matches it with any query (so a scammer cannot dodge it by adding ?x=1). nil for anything that is not an http(s)
+// link with a public host name.
 func LinkKeys(raw string) []string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -86,23 +117,48 @@ func LinkKeys(raw string) []string {
 	if path != "" {
 		keys = append(keys, "url:"+host+path)
 	}
+	if q := meaningfulQuery(u); q != "" {
+		keys = append(keys, "url:"+host+path+"?"+q)
+	}
 	return keys
 }
 
-// linkKeysOf is the deduplicated keys of every link in text.
+// linkKeysOf is the deduplicated keys of every link, the url: keys of all links first (the most specific matches are
+// asked first when the keys are queried in chunks).
 func linkKeysOf(links []string) []string {
-	var out []string
+	var urls, hosts []string
 	seen := map[string]bool{}
 	for _, l := range links {
 		for _, k := range LinkKeys(l) {
-			if !seen[k] {
-				seen[k] = true
-				out = append(out, k)
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			if strings.HasPrefix(k, "url:") {
+				urls = append(urls, k)
+			} else {
+				hosts = append(hosts, k)
 			}
 		}
 	}
-	return out
+	return append(urls, hosts...)
 }
+
+// PostLinkKeys is the link keys stored on a new post (posts/{id}.linkKeys): every link of text, so an operator who flags
+// a link later can find the posts that already carry it (stories.Operator.BackfillScam). nil without links.
+func PostLinkKeys(text string) []string {
+	return linkKeysOf(ExtractLinks(text))
+}
+
+// ShortLinks resolves the link shorteners among a post's links (bit.ly, t.co, ...) to the pages they lead to, so a
+// shortened scam link is matched against the scam list as the page it hides. The stories module implements it with the
+// SSRF-safe redirect resolver; links it cannot resolve in time are left out (the check never fails a post).
+type ShortLinks interface {
+	ResolveShortLinks(ctx context.Context, links []string) []string
+}
+
+// SetShortLinks wires the shortener resolver (apiserver). nil resolves nothing.
+func (s *service) SetShortLinks(r ShortLinks) { s.shortLinks = r }
 
 // SetScamLinks wires the scam-link index (apiserver). nil checks nothing.
 func (s *service) SetScamLinks(l ScamLinks) { s.scams = l }
@@ -135,6 +191,10 @@ func (s *service) scamStoryFor(ctx context.Context, text string, globallyOff boo
 		if flagged, err := s.reputation.Flagged(ctx, links); err == nil && flagged {
 			logger.SetRequestField(ctx, "link_reputation_flagged", true)
 		}
+	}
+	if s.shortLinks != nil {
+		// A shortened link is judged as the page it leads to (its own keys stay too).
+		links = append(links, s.shortLinks.ResolveShortLinks(ctx, links)...)
 	}
 	id, err := s.scams.MatchScam(ctx, linkKeysOf(links))
 	if err != nil {

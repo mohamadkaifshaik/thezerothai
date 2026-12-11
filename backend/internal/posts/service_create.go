@@ -223,6 +223,7 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	}
 	// Full Story add-on: a post carrying a link an operator flagged as a scam is linked to that story before anyone sees it.
 	params.Draft.StoryID = s.scamStoryFor(ctx, parsed.Text, in.FullStoryGloballyOff)
+	params.Draft.LinkKeys = PostLinkKeys(parsed.Text)
 	if parent != nil {
 		applyReply(&params, parent)
 	}

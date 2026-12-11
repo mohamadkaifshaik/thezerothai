@@ -1,4 +1,5 @@
 import 'package:dzeroth/features/stories/domain/story_labels.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,5 +69,23 @@ void main() {
       ..sourceDomain = ''
       ..sourceUrl = 'https://www.news.example.com/p';
     expect(sourceChipLabel(n), 'news.example.com');
+  });
+
+  test('storyHeading is neutral until a title is approved', () {
+    expect(storyHeading(pb.StorySummary()), 'Full Story');
+    expect(
+      storyHeading(pb.StorySummary(publishedNodeCount: 1)),
+      'Full Story · 1 note',
+    );
+    expect(
+      storyHeading(pb.StorySummary(publishedNodeCount: 3)),
+      'Full Story · 3 notes',
+    );
+    expect(
+      storyHeading(
+        pb.StorySummary(title: 'Bridge closure', publishedNodeCount: 3),
+      ),
+      'Bridge closure',
+    );
   });
 }

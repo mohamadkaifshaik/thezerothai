@@ -49,6 +49,11 @@ func (f *fakeStories) MarkScam(_ context.Context, _, _ string, links []string) (
 	return nil, nil
 }
 
+func (f *fakeStories) BackfillScam(context.Context, string) (int, int, error) {
+	f.calls = append(f.calls, "backfill")
+	return 2, 1, nil
+}
+
 func (f *fakeStories) ClearScam(context.Context, string) error {
 	f.calls = append(f.calls, "clear-scam")
 	if f.missing {
@@ -107,7 +112,6 @@ func TestStoryCommandUsageErrors(t *testing.T) {
 		{"review", "abc", "publish", "--project", "p-dev"},
 		{"scam", testStoryID, "--project", "p-dev"},
 		{"misleading", testStoryID, "maybe", "--project", "p-dev"},
-		{"title", testStoryID, "--project", "p-dev"},
 		{"unlink", "--project", "p-dev"},
 		{"mute-voter", "on", "--project", "p-dev"},
 		{"clear-scam", testStoryID, "extra", "--project", "p-dev"},

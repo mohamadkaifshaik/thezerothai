@@ -34,10 +34,13 @@ const (
 
 // storyDoc is stories/{storyId}.
 type storyDoc struct {
-	ID     string `firestore:"-"`
-	Title  string `firestore:"title"`
-	Type   string `firestore:"storyType"`
-	Status string `firestore:"status"`
+	ID    string `firestore:"-"`
+	Title string `firestore:"title"`
+	// TitleApproved is set by an operator (opsctl story title) or by MarkScam: until then the title, written by whoever
+	// started the story, is never on the wire and posts show a neutral "Full Story" label.
+	TitleApproved bool   `firestore:"titleApproved,omitempty"`
+	Type          string `firestore:"storyType"`
+	Status        string `firestore:"status"`
 	// IsMisleading is set by operators only (opsctl): Explore leaves such posts out of its non-follower sources.
 	IsMisleading bool `firestore:"isMisleading"`
 	// PublishedNodeCount is the number of PUBLISHED nodes: the feed shows the pill only when it is above 0.
@@ -85,9 +88,9 @@ type nodeDoc struct {
 	RecentHelpfulAt []time.Time `firestore:"recentHelpfulAt,omitempty"`
 	// ReportNetworks is the distinct node-salted network hashes of the counted reports (at most maxReportNetworks): a
 	// freeze needs reports from at least FreezeMinNetworks networks.
-	ReportNetworks []string `firestore:"reportNetworks,omitempty"`
-	CreatedAt       time.Time   `firestore:"createdAt"`
-	UpdatedAt       time.Time   `firestore:"updatedAt"`
+	ReportNetworks []string  `firestore:"reportNetworks,omitempty"`
+	CreatedAt      time.Time `firestore:"createdAt"`
+	UpdatedAt      time.Time `firestore:"updatedAt"`
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
 	RequestHash string `firestore:"requestHash"`
 }
