@@ -535,24 +535,23 @@ func (r *FirestoreRepo) PutSnapshot(ctx context.Context, snap BoardSnapshot) err
 	return err
 }
 
-func (r *FirestoreRepo) GetUserRank(ctx context.Context, uid, boardKey string) (*UserRankDoc, error) {
+func (r *FirestoreRepo) GetUserRanks(ctx context.Context, uid string) (map[string]UserRankDoc, bool, error) {
 	snap, err := r.client.Collection(colUserRanks).Doc(uid).Get(ctx)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
-			return nil, nil
+			return nil, false, nil
 		}
-		return nil, logger.RedactErr(fmt.Errorf("rankings: get user ranks %s: %w", logger.HashUID(uid), err), uid)
+		return nil, false, logger.RedactErr(fmt.Errorf("rankings: get user ranks %s: %w", logger.HashUID(uid), err), uid)
 	}
 	var doc userRanksDoc
 	if err := snap.DataTo(&doc); err != nil {
-		return nil, logger.RedactErr(fmt.Errorf("rankings: decode user ranks %s: %w", logger.HashUID(uid), err), uid)
+		return nil, false, logger.RedactErr(fmt.Errorf("rankings: decode user ranks %s: %w", logger.HashUID(uid), err), uid)
 	}
-	rank, ok := doc.Ranks[boardKey]
-	if !ok {
-		return nil, nil
+	for k, v := range doc.Ranks {
+		v.UID, v.BoardKey = uid, k
+		doc.Ranks[k] = v
 	}
-	rank.UID, rank.BoardKey = uid, boardKey
-	return &rank, nil
+	return doc.Ranks, true, nil
 }
 
 // PutUserRanks writes one rankingsUserRanks/{uid} document per creator holding all of that creator's board ranks from
@@ -586,7 +585,9 @@ func groupUserRanks(docs []UserRankDoc) map[string]userRanksDoc {
 		}
 		key := d.BoardKey
 		d.UID, d.BoardKey = "", "" // implied by the document id and the map key
-		g.Ranks[key] = d
+		if key != "" {             // an empty board key only makes sure the creator's document exists
+			g.Ranks[key] = d
+		}
 		if d.UpdatedAt.After(g.UpdatedAt) {
 			g.UpdatedAt, g.ExpireAt = d.UpdatedAt, d.ExpireAt
 		}

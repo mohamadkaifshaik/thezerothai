@@ -62,8 +62,10 @@ func TestRollup_SparseRegionIsNotPublished(t *testing.T) {
 	if _, ok := repo.snapshots[BoardKey(ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)]; ok {
 		t.Fatal("a board with 2 scored creators was created")
 	}
-	if len(repo.userRanks) != 0 {
-		t.Fatalf("ranks written for an unpublished board: %d", len(repo.userRanks))
+	for k, d := range repo.userRanks {
+		if d.Rank != 0 {
+			t.Fatalf("rank %d stored for an unpublished board (%s)", d.Rank, k)
+		}
 	}
 	lb, err := svc.GetLeaderboard(ctx, "c00", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
 	if err != nil {
@@ -219,4 +221,74 @@ func TestRunRollupIfDue_OncePerDayFrom0230IST(t *testing.T) {
 	svc.flags = &fakeFlags{off: true}
 	clock = at(3, 7, 8)
 	run(false) // globally off
+}
+
+func TestGetLeaderboard_ReadsNoDailyDocsAfterARollup(t *testing.T) {
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4, 2})
+	ctx := context.Background()
+	// c03 is opted in with no points at all.
+	repo.profiles["c03"] = RankingProfile{UID: "c03", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd"}
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	repo.dailyReads, repo.userRankReads = 0, 0
+	for _, uid := range []string{"c00", "c03"} {
+		for _, cat := range allCategories {
+			lb, err := svc.GetLeaderboard(ctx, uid, ScopeDistrict, "", WindowMonth, cat)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if uid == "c03" && (lb.Viewer.Rank != 0 || lb.Viewer.TotalPoints != 0) {
+				t.Fatalf("pointless creator view = %+v", lb.Viewer)
+			}
+		}
+	}
+	if repo.dailyReads != 0 {
+		t.Fatalf("GetLeaderboard read %d daily docs after a rollup, want 0", repo.dailyReads)
+	}
+	if repo.userRankReads != 2*len(allCategories) {
+		t.Fatalf("rank doc reads = %d, want one per request", repo.userRankReads)
+	}
+	// A creator who opted in after the run sums only the days since: today.
+	repo.profiles["c04"] = RankingProfile{UID: "c04", OptedIn: true, CountryCode: "IN", StateCode: "IN-TG", DistrictCode: "in.hyd", RegionSince: ISTDay(svc.now())}
+	if _, err := svc.GetLeaderboard(ctx, "c04", ScopeDistrict, "", WindowMonth, CategoryAll); err != nil {
+		t.Fatal(err)
+	}
+	if repo.dailyReads != 1 {
+		t.Fatalf("fresh opt-in read %d daily docs, want 1", repo.dailyReads)
+	}
+}
+
+func TestNextRollupAt(t *testing.T) {
+	ist := time.FixedZone("IST", 5*3600+30*60)
+	for _, tc := range []struct{ now, want time.Time }{
+		{time.Date(2026, 12, 6, 15, 0, 0, 0, ist), time.Date(2026, 12, 7, 2, 45, 0, 0, ist)},
+		{time.Date(2026, 12, 7, 1, 0, 0, 0, ist), time.Date(2026, 12, 7, 2, 45, 0, 0, ist)},
+		{time.Date(2026, 12, 7, 2, 45, 0, 0, ist), time.Date(2026, 12, 8, 2, 45, 0, 0, ist)},
+	} {
+		if got := NextRollupAt(tc.now); !got.Equal(tc.want) {
+			t.Errorf("NextRollupAt(%s) = %s, want %s", tc.now, got.In(ist), tc.want)
+		}
+	}
+}
+
+func TestGetCreatorBreakdown_MatchesTheBoard(t *testing.T) {
+	svc, repo := rollupFixture(t, MinCreatorsPerBoard, []int{6, 4, 2})
+	ctx := context.Background()
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Points earned after the rollup show on the board and the panel together, at the next run.
+	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "c00", ActorUID: "late", ContentID: "late", Kind: EventPostLike, At: svc.now()})
+	repo.dailyReads = 0
+	v, err := svc.GetCreatorBreakdown(ctx, "c01", "c00", WindowWeek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if board := hydWeek(repo).Entries[0]; v.Breakdown.TotalPoints != board.TotalPoints || board.TotalPoints != 6 {
+		t.Fatalf("panel %d, board %d; want both 6", v.Breakdown.TotalPoints, board.TotalPoints)
+	}
+	if repo.dailyReads != 0 {
+		t.Fatalf("breakdown read %d daily docs", repo.dailyReads)
+	}
 }

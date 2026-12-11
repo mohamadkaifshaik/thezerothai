@@ -327,6 +327,16 @@ const GetLeaderboardResponse$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'updatedAt'
     },
+    {
+      '1': 'next_refresh_at',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'nextRefreshAt'
+    },
+    {'1': 'scored_creators', '3': 10, '4': 1, '5': 5, '10': 'scoredCreators'},
+    {'1': 'min_creators', '3': 11, '4': 1, '5': 5, '10': 'minCreators'},
   ],
 };
 
@@ -340,7 +350,9 @@ final $typed_data.Uint8List getLeaderboardResponseDescriptor = $convert.base64De
     'llcxgGIAMoCzIlLmR6ZXJvdGgucmFua2luZ3MudjEuTGVhZGVyYm9hcmRFbnRyeVIHZW50cmll'
     'cxJACgt2aWV3ZXJfcmFuaxgHIAEoCzIfLmR6ZXJvdGgucmFua2luZ3MudjEuVmlld2VyUmFua1'
     'IKdmlld2VyUmFuaxI5Cgp1cGRhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVz'
-    'dGFtcFIJdXBkYXRlZEF0');
+    'dGFtcFIJdXBkYXRlZEF0EkIKD25leHRfcmVmcmVzaF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2'
+    'J1Zi5UaW1lc3RhbXBSDW5leHRSZWZyZXNoQXQSJwoPc2NvcmVkX2NyZWF0b3JzGAogASgFUg5z'
+    'Y29yZWRDcmVhdG9ycxIhCgxtaW5fY3JlYXRvcnMYCyABKAVSC21pbkNyZWF0b3Jz');
 
 @$core.Deprecated('Use getCreatorBreakdownRequestDescriptor instead')
 const GetCreatorBreakdownRequest$json = {

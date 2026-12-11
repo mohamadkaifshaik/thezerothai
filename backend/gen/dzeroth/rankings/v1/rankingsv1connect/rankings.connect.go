@@ -6,7 +6,7 @@
 // Articles, and Posts/Media over rolling Weekly and Monthly windows.
 // Owner module: backend/internal/rankings.
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
-// rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}_{boardKey}.
+// rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}, rankingsMeta/{rollup,rollupLock}.
 //
 // Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
 // has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService

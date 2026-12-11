@@ -15,6 +15,7 @@ import (
 	keysv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1/keysv1connect"
 	messagingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
@@ -69,6 +70,10 @@ var expectedDailyCaps = map[string][]string{
 	"impressions_daily": {engagementv1connect.EngagementServiceRecordImpressionsProcedure},
 	// ClaimKeyPackages (the key directory, KEYS_CLAIMS_PER_DAY): bounds how many other users' one-time packages one caller drains.
 	"keys_claims_daily": {keysv1connect.KeyServiceClaimKeyPackagesProcedure},
+	// RecordContentSignal (rankings M6, RANKINGS_SIGNALS_PER_DAY) and SetRankingRegion (RANKINGS_REGION_CHANGES_PER_DAY).
+	// ClearRankingRegion has no cap: a withdrawal is never delayed.
+	"rankings_signals_daily": {rankingsv1connect.RankingServiceRecordContentSignalProcedure},
+	"rankings_region_daily":  {rankingsv1connect.RankingServiceSetRankingRegionProcedure},
 }
 
 // requiredPerProcedureBuckets are procedures whose own per-minute bucket must stay: they once had a daily cap and the per-minute

@@ -241,6 +241,7 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 		return nil, err
 	}
 
+	ranks, _, _ := s.repo.GetUserRanks(ctx, uid) // one read for all three scopes; a failure only drops the ranks
 	lookupScope := func(scope Scope, geoCode, label string) *PublicScopeRank {
 		if geoCode == "" {
 			return nil
@@ -251,7 +252,7 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 			RegionLabel: label,
 			TotalPoints: breakdown.TotalPoints,
 		}
-		if ur, err := s.repo.GetUserRank(ctx, uid, BoardKey(scope, geoCode, window, CategoryAll)); err == nil && ur != nil {
+		if ur, ok := ranks[BoardKey(scope, geoCode, window, CategoryAll)]; ok {
 			out.Rank = ur.Rank
 			if ur.TotalPoints > 0 {
 				out.TotalPoints = ur.TotalPoints

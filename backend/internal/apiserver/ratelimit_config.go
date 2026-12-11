@@ -18,6 +18,7 @@ import (
 	moderationv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
 	notificationsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
 	storiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1/storiesv1connect"
 	timelinev1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1/timelinev1connect"
@@ -218,6 +219,12 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlLocationRead := ratelimit.NewLimiter(cfg.RateLimit.LocationReadPerUserPerMinute, idleBucketTTL)
 	rlLocationWrite := ratelimit.NewLimiter(cfg.RateLimit.LocationWritePerUserPerMinute, idleBucketTTL)
 	rlLocationClear := ratelimit.NewLimiter(cfg.RateLimit.LocationClearPerUserPerMinute, idleBucketTTL)
+	// Rankings: RecordContentSignal 120/min + 1000/day, SetRankingRegion 6/min + 10/day. GetLeaderboard and
+	// GetCreatorBreakdown keep the default bucket; ClearRankingRegion (withdrawal) too, so nothing delays leaving.
+	rlRankingsSignals := ratelimit.NewLimiter(cfg.RateLimit.RankingsSignalsPerUserPerMinute, idleBucketTTL)
+	rlRankingsRegion := ratelimit.NewLimiter(cfg.RateLimit.RankingsRegionWritePerUserPerMinute, idleBucketTTL)
+	rankingsSignalsDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.RankingsSignalsPerDay)
+	rankingsRegionDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.RankingsRegionChangesPerDay)
 
 	// Key directory (KeyService): RegisterKeyDevice, RemoveKeyDevice and UploadKeyPackages share a write bucket
 	// (RATE_LIMIT_KEYS_WRITE_PER_MIN, 20/min per instance); ListMyKeyDevices and GetKeyDevices share a read bucket
@@ -376,6 +383,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			locationv1connect.LocationServiceListAreasProcedure:                  rlLocationRead,
 			locationv1connect.LocationServiceSetAreaProcedure:                    rlLocationWrite,
 			locationv1connect.LocationServiceClearAreaProcedure:                  rlLocationClear,
+			rankingsv1connect.RankingServiceRecordContentSignalProcedure:         rlRankingsSignals,
+			rankingsv1connect.RankingServiceSetRankingRegionProcedure:            rlRankingsRegion,
 			keysv1connect.KeyServiceRegisterKeyDeviceProcedure:                   rlKeysWrite,
 			keysv1connect.KeyServiceRemoveKeyDeviceProcedure:                     rlKeysWrite,
 			keysv1connect.KeyServiceUploadKeyPackagesProcedure:                   rlKeysWrite,
@@ -416,6 +425,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:       {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 
 			identityv1connect.IdentityServiceUpdateProfileProcedure: {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
+
+			rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Name: "rankings_signals_daily", Cap: rankingsSignalsDailyCap},
+			rankingsv1connect.RankingServiceSetRankingRegionProcedure:    {Name: "rankings_region_daily", Cap: rankingsRegionDailyCap},
 
 			communitiesv1connect.CommunityServiceHideCommunityPostProcedure: {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
 			communitiesv1connect.CommunityServiceSetMemberRoleProcedure:     {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
