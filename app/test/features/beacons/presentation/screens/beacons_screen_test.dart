@@ -22,6 +22,7 @@ import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/rigs/theme_harness.dart' show MatrixEnv;
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/helpers/geometry.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
 
@@ -131,7 +132,7 @@ void main() {
         ],
       );
 
-      expect(find.byTooltip('Back'), findsNothing);
+      expect(find.byUiTooltip('Back'), findsNothing);
       await tester.tap(find.bySemanticsLabel('Open account menu'));
       expect(opened, 1);
     });
@@ -154,14 +155,14 @@ void main() {
       unawaited(router.push('/plans'));
       await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byUiTooltip('Back'), findsOneWidget);
       expect(find.bySemanticsLabel('Open account menu'), findsNothing);
     });
 
     testWidgets('outside the shell the Back button stays', (tester) async {
       await open(tester);
 
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byUiTooltip('Back'), findsOneWidget);
       expect(find.bySemanticsLabel('Open account menu'), findsNothing);
     });
   });
@@ -309,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.calls, ['list:', 'list:']);
 
-    await tester.tap(find.byTooltip('New plan'));
+    await tester.tap(find.byUiTooltip('New plan'));
     await tester.pumpAndSettle();
     router.pop();
     await tester.pumpAndSettle();

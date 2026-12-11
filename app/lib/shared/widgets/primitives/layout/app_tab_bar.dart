@@ -194,6 +194,30 @@ class AppTabBar extends StatelessWidget {
         onMove: _move,
       );
       final spec = _DzTabSpec.of(style);
+      if (style == AppTabBarStyle.primary) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final spread =
+                tabs.length <= AppTabTokens.maxSpreadTabs &&
+                _tabsFit(
+                  context,
+                  tabs,
+                  constraints.maxWidth - 2 * AppTabTokens.rowPadding,
+                  style: AppTextStyles.dzTab(
+                    Theme.of(context),
+                    selected: true,
+                  ),
+                  // A shared cell needs no side padding of its own.
+                  padding: 0,
+                );
+            return buildDz(
+              spread
+                  ? _DzTabSpec.primarySpread
+                  : _DzTabSpec.primaryScrolling,
+            );
+          },
+        );
+      }
       if (style != AppTabBarStyle.zNotifications) return buildDz(spec);
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -480,6 +504,12 @@ class _HairlineBleedPainter extends CustomPainter {
 /// 1 dp hairline under the row (CSS content-box: under the row's height, not
 /// inside it).
 ///
+/// * [primary]: the one tab bar under the primary screens' header (Home,
+///   Explore, Rankings, Notifications), sized by [AppTabTokens]: a 46 dp row,
+///   15/700 and 15/600 labels, a 4 dp underline as wide as the label, 10 dp
+///   under it. **Alignment rule**: the tabs share the width equally when
+///   there are at most [AppTabTokens.maxSpreadTabs] and every label fits its
+///   share; otherwise they are content-sized, start-aligned and scroll.
 /// * [classic]: the bar every screen has today (unchanged).
 /// * [dzFeed]: DzHome and DzMedia: content-sized tabs (12 dp side padding)
 ///   in a 46 dp row padded 8 dp at each end, a 3 dp underline as wide as the
@@ -493,6 +523,7 @@ class _HairlineBleedPainter extends CustomPainter {
 ///   at each end, a fixed 4 x 56 underline (radius 4), 10 dp under the label.
 enum AppTabBarStyle {
   classic,
+  primary,
   dzFeed,
   dzProfile,
   zExplore,
@@ -560,8 +591,32 @@ class _DzTabSpec {
       equal: true,
       rowPadding: 8,
     ),
+    AppTabBarStyle.primary => primarySpread,
     AppTabBarStyle.classic => throw ArgumentError.value(style),
   };
+
+  /// [AppTabBarStyle.primary], tabs sharing the width.
+  static const primarySpread = _DzTabSpec(
+    height: AppTabTokens.row,
+    barHeight: AppTabTokens.indicator,
+    gap: AppTabTokens.indicatorGap,
+    equal: true,
+    rowPadding: AppTabTokens.rowPadding,
+    lightUnderlineColor: AppPalette.teal,
+    lightDividerColor: AppPalette.notificationDividerLight,
+  );
+
+  /// [AppTabBarStyle.primary], content-sized, start-aligned, scrolling.
+  static const primaryScrolling = _DzTabSpec(
+    height: AppTabTokens.row,
+    barHeight: AppTabTokens.indicator,
+    gap: AppTabTokens.indicatorGap,
+    tabPadding: AppTabTokens.tabPadding,
+    rowPadding: AppTabTokens.rowPadding,
+    clipToInset: true,
+    lightUnderlineColor: AppPalette.teal,
+    lightDividerColor: AppPalette.notificationDividerLight,
+  );
 
   static const scrollingNotifications = _DzTabSpec(
     height: AppSize.dzTabRow,

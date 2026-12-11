@@ -295,7 +295,7 @@ void main() {
         home: Scaffold(
           body: BlocProvider<UnreadBadgeCubit>.value(
             value: badgeCubit,
-            child: const HomeNotificationsButton(referenceStyle: true),
+            child: const HomeNotificationsButton(),
           ),
         ),
       ),

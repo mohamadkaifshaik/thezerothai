@@ -89,40 +89,20 @@ VoidCallback? _plansBack(BuildContext context, {required bool split}) {
   return () => router.go(AppRouter.homePath);
 }
 
-/// The page header, one with the other tab screens: [AppTopBar] with the
-/// title "Plans" and round [AppTopBarAction]s. [split] is band B's list
-/// pane (no avatar, no Back: it sits beside the detail).
+/// The page header: the shared primary header ([AppTopBarStyle.primary],
+/// Title variant) with the title "Plans" and round header actions. [split]
+/// is band B's list pane (no avatar, no Back: it sits beside the detail).
 Widget _plansTopBar(
   BuildContext context, {
   List<Widget>? actions,
   bool split = false,
 }) => AppTopBar.sliver(
+  style: AppTopBarStyle.primary,
   title: 'Plans',
   actions: actions,
   showAccountAvatar: !split,
   onBack: _plansBack(context, split: split),
 );
-
-Widget _phonePlansTopBar(BuildContext context, {List<Widget>? actions}) {
-  final theme = Theme.of(context);
-  final back = _plansBack(context, split: false);
-  return Theme(
-    data: theme.brightness == Brightness.light
-        ? theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(
-              outlineVariant: AppPalette.lightContainerHighest,
-            ),
-          )
-        : theme,
-    child: AppTopBar.of(
-      context,
-      title: 'Plans',
-      style: back == null ? AppTopBarStyle.screen : AppTopBarStyle.classic,
-      onBack: back,
-      actions: actions,
-    ),
-  );
-}
 
 /// `beacons` is off for the caller: the header and the notice, nothing else.
 /// It builds no cubit, so it sends nothing.
@@ -145,15 +125,13 @@ class _PlansPausedColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        if (!split && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile)
-          _phonePlansTopBar(context)
-        else
-          AppTopBar.of(
-            context,
-            title: 'Plans',
-            showAccountAvatar: !split,
-            onBack: _plansBack(context, split: split),
-          ),
+        AppTopBar.of(
+          context,
+          style: AppTopBarStyle.primary,
+          title: 'Plans',
+          showAccountAvatar: !split,
+          onBack: _plansBack(context, split: split),
+        ),
         // The bar spans the pane; the notice sits in the reading column.
         const Expanded(
           child: AppMainColumn(
@@ -362,25 +340,21 @@ class PlansList extends StatelessWidget {
                       unawaited(_push(context, AppRouter.plansMinePath));
                   void newPlan() =>
                       unawaited(_push(context, AppRouter.planNewPath));
-                  final phoneBar = phone
-                      ? _phonePlansTopBar(
-                          context,
-                          actions: [
-                            AppRoundAction(
-                              icon: DzIcons.calendarCheck,
-                              iconSize: 21,
-                              tooltip: 'My plans',
-                              onPressed: myPlans,
-                            ),
-                            if (!shellFabCovers(context))
-                              AppTopBarAction(
-                                icon: Icons.add_circle_outline,
-                                tooltip: 'New plan',
-                                onPressed: newPlan,
-                              ),
-                          ],
-                        )
-                      : null;
+                  final headerActions = [
+                    AppRoundAction(
+                      icon: DzIcons.calendarCheck,
+                      tooltip: 'My plans',
+                      onPressed: myPlans,
+                    ),
+                    // A phone: the floating button starts one; from 600dp
+                    // the pill beside the headline does.
+                    if (!pills && !shellFabCovers(context))
+                      AppTopBarAction(
+                        icon: Icons.add_circle_outline,
+                        tooltip: 'New plan',
+                        onPressed: newPlan,
+                      ),
+                  ];
                   final scroll = RefreshIndicator(
                     onRefresh: () {
                       if (yourPlans) unawaited(session.yourPlans.refresh());
@@ -393,63 +367,19 @@ class PlansList extends StatelessWidget {
                           state.error == null,
                       onPrefetch: cubit.loadMore,
                       child: CustomScrollView(
-                      key: PageStorageKey<String>(
-                        'plans-list-${state.selected.id}-${state.activity.value}',
-                      ),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        if (phoneBar != null)
-                          SliverAppBar(
-                            floating: true,
-                            snap: true,
-                            automaticallyImplyLeading: false,
-                            excludeHeaderSemantics: true,
-                            titleSpacing: 0,
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.surface,
-                            surfaceTintColor: Colors.transparent,
-                            scrolledUnderElevation: 0,
-                            elevation: 0,
-                            toolbarHeight: AppTopBar.of(
-                              context,
-                              title: 'Plans',
-                              style: _plansBack(context, split: split) == null
-                                  ? AppTopBarStyle.screen
-                                  : AppTopBarStyle.classic,
-                            ).preferredSize.height,
-                            title: MediaQuery(
-                              data: MediaQuery.of(context),
-                              child: MediaQuery.removePadding(
-                                context: context,
-                                removeTop: true,
-                                child: phoneBar,
-                              ),
-                            ),
-                          )
-                        else
+                        key: PageStorageKey<String>(
+                          'plans-list-${state.selected.id}-${state.activity.value}',
+                        ),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
                           _plansTopBar(
                             context,
                             split: split,
-                            actions: [
-                              AppTopBarAction(
-                                icon: Icons.event_available_outlined,
-                                tooltip: 'My plans',
-                                onPressed: myPlans,
-                              ),
-                              // A phone: the floating button starts one; from
-                              // 600dp the pill beside the headline does.
-                              if (!pills && !shellFabCovers(context))
-                                AppTopBarAction(
-                                  icon: Icons.add_circle_outline,
-                                  tooltip: 'New plan',
-                                  onPressed: newPlan,
-                                ),
-                            ],
+                            actions: headerActions,
                           ),
-                        // Who sees these plans, at every width: Public
-                        // alone tells the audience; communities add chips.
-                        col(
+                          // Who sees these plans, at every width: Public
+                          // alone tells the audience; communities add chips.
+                          col(
                             SliverToBoxAdapter(
                               child: _AudienceChips(
                                 state: state,
@@ -458,50 +388,52 @@ class PlansList extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (headline != null)
-                          col(SliverToBoxAdapter(child: headline)),
-                        // F29: after the headline, before the cards (the
-                        // designs' order), on every state but paused, so a
-                        // filter with no plans or a failed one is one tap
-                        // from another activity.
-                        col(
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical: phone ? 0 : AppSpacing.xs,
-                              ),
-                              child: PlansActivityFilter(
-                                selected: state.activity,
-                                onSelected: cubit.selectActivity,
-                                phone: phone,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (yourPlans)
+                          if (headline != null)
+                            col(SliverToBoxAdapter(child: headline)),
+                          // F29: after the headline, before the cards (the
+                          // designs' order), on every state but paused, so a
+                          // filter with no plans or a failed one is one tap
+                          // from another activity.
                           col(
                             SliverToBoxAdapter(
-                              child: YourPlansSection(
-                                session: session,
-                                selectedId: split ? selectedId : null,
-                                onOpenPlan: (id) => _openPlan(context, id),
-                                onSeeAll: () =>
-                                    _push(context, AppRouter.plansMinePath),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: phone ? 0 : AppSpacing.xs,
+                                ),
+                                child: PlansActivityFilter(
+                                  selected: state.activity,
+                                  onSelected: cubit.selectActivity,
+                                  phone: phone,
+                                ),
                               ),
                             ),
                           ),
-                        for (final sliver in _body(
-                          context,
-                          cubit,
-                          state,
-                          phone: phone,
-                        ))
-                          col(sliver),
-                        if (phone)
-                          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                        const ShellBottomInsetSliver(),
-                      ],
-                    ),
+                          if (yourPlans)
+                            col(
+                              SliverToBoxAdapter(
+                                child: YourPlansSection(
+                                  session: session,
+                                  selectedId: split ? selectedId : null,
+                                  onOpenPlan: (id) => _openPlan(context, id),
+                                  onSeeAll: () =>
+                                      _push(context, AppRouter.plansMinePath),
+                                ),
+                              ),
+                            ),
+                          for (final sliver in _body(
+                            context,
+                            cubit,
+                            state,
+                            phone: phone,
+                          ))
+                            col(sliver),
+                          if (phone)
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 32),
+                            ),
+                          const ShellBottomInsetSliver(),
+                        ],
+                      ),
                     ),
                   );
                   return scroll;
@@ -628,15 +560,13 @@ class _AudienceChips extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(top: phone ? 0 : AppSpacing.xs),
-      child: PlansChipRow(
+      child: AppFilterPillRow(
         label: 'Who can see them',
-        padding: EdgeInsets.fromLTRB(16, phone ? 12 : 0, 16, phone ? 4 : 0),
-        chips: [
+        pills: [
           for (final a in state.audiences)
             AppFilterPill(
               label: a.name,
               selected: a == state.selected,
-              plans: phone,
               onPressed: () => onSelect(a),
             ),
         ],
@@ -682,7 +612,7 @@ class PlansHeadline extends StatelessWidget {
     return Padding(
       key: const ValueKey('plans-headline'),
       padding: phone
-          ? const EdgeInsets.fromLTRB(16, 10, 16, 0)
+          ? const EdgeInsets.fromLTRB(16, 8, 16, 0)
           : const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.sm,

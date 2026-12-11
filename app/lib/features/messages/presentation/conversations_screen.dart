@@ -109,7 +109,11 @@ class ConversationsScreen extends StatelessWidget {
       // The inbox's own header (`AppTopBar`), so the prompt has the same top
       // bar as the inbox in each shell and at each width.
       return Scaffold(
-        appBar: AppTopBar.of(context, title: 'Messages'),
+        appBar: AppTopBar.of(
+          context,
+          style: AppTopBarStyle.primary,
+          title: 'Messages',
+        ),
         body: const MessagingUpdateRequired(onUpdate: _openAndroidPlayListing),
       );
     }
@@ -445,50 +449,14 @@ class _ConversationsViewState extends State<ConversationsList>
                           controller: _controller,
                           physics: const AlwaysScrollableScrollPhysics(),
                           slivers: [
-                            if (phoneInbox)
-                              SliverAppBar(
-                                floating: true,
-                                snap: true,
-                                automaticallyImplyLeading: false,
-                                excludeHeaderSemantics: true,
-                                titleSpacing: 0,
-                                backgroundColor:
-                                    Theme.of(context).brightness ==
-                                        Brightness.light
-                                    ? AppPalette.pearl
-                                    : Theme.of(context).colorScheme.surface,
-                                surfaceTintColor: Colors.transparent,
-                                scrolledUnderElevation: 0,
-                                elevation: 0,
-                                toolbarHeight: AppTopBar.of(
-                                  context,
-                                  title: 'Messages',
-                                  style: AppTopBarStyle.screen,
-                                  actions: const [
-                                    MessageSettingsAction(round: true),
-                                  ],
-                                ).preferredSize.height,
-                                title: MediaQuery(
-                                  data: MediaQuery.of(context),
-                                  child: MediaQuery.removePadding(
-                                    context: context,
-                                    removeTop: true,
-                                    child: AppTopBar.of(
-                                      context,
-                                      title: 'Messages',
-                                      style: AppTopBarStyle.screen,
-                                      actions: const [
-                                        MessageSettingsAction(round: true),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              )
-                            else if (_isInbox)
+                            if (_isInbox)
+                              // The shared primary header at every width; the
+                              // phone composes from the floating button.
                               AppTopBar.sliver(
+                                style: AppTopBarStyle.primary,
                                 title: 'Messages',
                                 actions: [
-                                  if (widget.canCompose)
+                                  if (widget.canCompose && !phoneInbox)
                                     AppTopBarAction(
                                       icon: Icons.mail_outline,
                                       tooltip: kNewMessageLabel,

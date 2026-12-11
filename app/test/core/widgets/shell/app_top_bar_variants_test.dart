@@ -60,7 +60,7 @@ void main() {
 
   PreferredSizeWidget screenBar(BuildContext context) => AppTopBar.of(
     context,
-    style: AppTopBarStyle.screen,
+    style: AppTopBarStyle.primary,
     title: 'Plans',
     actions: [
       AppRoundAction(
@@ -71,16 +71,16 @@ void main() {
     ],
   );
 
-  group('screen variant', () {
-    testWidgets('content-box row as the canvas renders it (60 + 8 + 8, then '
-        'the 1 dp hairline): 40 dp avatar, 24/800 Jakarta title, a 44 dp '
+  group('primary variant', () {
+    testWidgets('the shared primary header (AppHeaderTokens): a 64 dp row '
+        'over the 1 dp hairline, 40 dp avatar, 24/800 Jakarta title, a 44 dp '
         'round action with a 48 dp tap area', (tester) async {
       await pump(tester, bar: screenBar, openDrawer: () {});
       final bar = tester.getRect(find.byType(AppTopBar));
-      expect(bar.height, 76 + 1);
-      expect(AppSize.dzHeaderRow, 76);
-      // The row's content is centred in the 76 dp above the hairline.
-      expect(tester.getRect(find.byType(AppRoundAction)).center.dy, 38);
+      expect(bar.height, AppHeaderTokens.row + AppHeaderTokens.divider);
+      expect(AppHeaderTokens.row, 64);
+      // The row's content is centred in the 64 dp above the hairline.
+      expect(tester.getRect(find.byType(AppRoundAction)).center.dy, 32);
       expect(tester.getSize(find.byType(AppAvatar)), const Size.square(40));
       final title = tester.widget<Text>(find.text('Plans'));
       expect(title.style?.fontSize, 24);
@@ -100,13 +100,10 @@ void main() {
         ).size,
         const Size.square(AppSpacing.minTapTarget),
       );
-      // 12 dp from the start, 12 from the end; the title between.
-      expect(tester.getRect(find.byType(AppAvatar)).left, 12);
-      expect(tester.getRect(find.byType(AppRoundAction)).right, 390 - 12);
-      expect(
-        tester.getRect(find.text('Plans')).left,
-        closeTo(12 + 40 + 8 + 4, 12),
-      );
+      // 16 dp from both edges; the title 12 dp after the avatar.
+      expect(tester.getRect(find.byType(AppAvatar)).left, 16);
+      expect(tester.getRect(find.byType(AppRoundAction)).right, 390 - 16);
+      expect(tester.getRect(find.text('Plans')).left, 16 + 40 + 12);
     });
 
     testWidgets('the avatar still opens the drawer', (tester) async {
@@ -125,7 +122,7 @@ void main() {
         openDrawer: () {},
         bar: (context) => AppTopBar.of(
           context,
-          style: AppTopBarStyle.screen,
+          style: AppTopBarStyle.primary,
           title: 'Plans',
           actions: [
             AppRoundAction(
@@ -180,7 +177,10 @@ void main() {
     ) async {
       await pump(tester, bar: screenBar, openDrawer: () {}, textScale: 2);
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.byType(AppTopBar)).height, greaterThan(77));
+      expect(
+        tester.getRect(find.byType(AppTopBar)).height,
+        greaterThan(AppHeaderTokens.row + AppHeaderTokens.divider),
+      );
     });
   });
 
@@ -307,7 +307,7 @@ void main() {
             child: CustomScrollView(
               slivers: [
                 AppTopBar.sliver(
-                  style: AppTopBarStyle.screen,
+                  style: AppTopBarStyle.primary,
                   title: 'Explore',
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 2000)),

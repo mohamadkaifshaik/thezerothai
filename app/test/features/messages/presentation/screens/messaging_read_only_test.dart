@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 /// Read-only Messages: `messaging` off for this caller only. The device
 /// cache holds a conversation and the session probe succeeded, so Messages
@@ -62,7 +63,7 @@ void main() {
     expect(rig.path, AppRouter.messagesPath);
     expect(find.byType(ConversationsScreen), findsOneWidget);
     expect(find.text('hello from sam'), findsOneWidget);
-    expect(find.byTooltip('New message'), findsNothing);
+    expect(find.byUiTooltip('New message'), findsNothing);
     // The bar destination stays for people who can send.
     expect(find.byIcon(Icons.mail), findsNothing);
     await tester.pumpWidget(const SizedBox());

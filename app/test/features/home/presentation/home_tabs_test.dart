@@ -45,6 +45,9 @@ import '../../../support/fakes/fake_push_opt_in_store.dart';
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/rigs/theme_harness.dart';
 import '../../../support/fixtures/timeline_fixtures.dart';
+import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
+import '../../../support/helpers/dz_finders.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
@@ -254,16 +257,16 @@ void main() {
       expect(find.text('Mutuals', skipOffstage: false), findsOneWidget);
       // The round 44 dp disc in the phone's top bar, inside a 48 dp hit
       // area. Wide layouts have Notifications in the rail instead (P2-1).
-      final plus = find.byTooltip('Notifications');
+      final plus = find.byUiTooltip('Notifications');
       if (env.size.width >= 600) {
         expect(find.byType(HomeNotificationsButton), findsNothing);
         return;
       }
       expect(plus, findsOneWidget);
-      expect(tester.getSize(plus), const Size.square(44));
+      expect(tester.getSize(plus), const Size.square(AppHeaderTokens.action));
       expect(
-        tester.getSize(find.byType(HomeNotificationsButton)),
-        const Size.square(48),
+        tapAreaOf(tester, plus).size,
+        const Size.square(AppSpacing.minTapTarget),
       );
       expect(
         find.descendant(
@@ -275,32 +278,19 @@ void main() {
       expect(find.text('post 3'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
-    testWidgets(
-      'the notifications button is the white disc in light mode and the '
-      'plain grey icon (no disc) in dark mode',
-      (tester) async {
-        for (final brightness in Brightness.values) {
-          await openHome(tester, brightness: brightness);
-          final style = tester
-              .widget<IconButton>(
-                find.descendant(
-                  of: find.byType(HomeNotificationsButton),
-                  matching: find.byType(IconButton),
-                ),
-              )
-              .style!;
-          final fill = style.backgroundColor?.resolve(<WidgetState>{});
-          final ink = style.foregroundColor?.resolve(<WidgetState>{});
-          if (brightness == Brightness.light) {
-            expect(fill, AppPalette.white);
-            expect(ink, AppPalette.navy);
-          } else {
-            expect(fill, isNull, reason: 'no white disc in dark mode');
-            expect(ink, isNull, reason: 'the theme grey, like Explore');
-          }
-        }
-      },
-    );
+    testWidgets('the notifications button is the shared header action '
+        '(AppRoundAction) in both themes', (tester) async {
+      for (final brightness in Brightness.values) {
+        await openHome(tester, brightness: brightness);
+        expect(
+          find.descendant(
+            of: find.byType(HomeNotificationsButton),
+            matching: find.byType(AppRoundAction),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
 
     testWidgets('pull to refresh refreshes the tab on screen', (tester) async {
       await openHome(tester);
@@ -850,12 +840,12 @@ void main() {
       expect(tester.takeException(), isNull);
       // The bell is the phone's (wide layouts: the rail's Notifications).
       if (env.size.width >= 600) return;
-      final plus = find.byTooltip('Notifications');
+      final plus = find.byUiTooltip('Notifications');
       expect(plus, findsOneWidget);
       expect(tester.getRect(plus).right, lessThanOrEqualTo(env.size.width));
       expect(
-        tester.getSize(find.byType(HomeNotificationsButton)).width,
-        greaterThanOrEqualTo(48),
+        tapAreaOf(tester, plus).width,
+        greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );
     }, textScales: kMatrixTextScalesLarge);
 

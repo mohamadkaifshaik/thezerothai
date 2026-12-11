@@ -231,7 +231,8 @@ void main() {
       final following = find.text('Following');
       expect(wordmark.hitTestable(), findsOneWidget);
       expect(following.hitTestable(), findsOneWidget);
-      expect(tester.getTopLeft(following).dx, closeTo(24, 0.1));
+      // One tab fits the width: it takes the whole row (the alignment rule).
+      expect(tester.getCenter(following).dx, closeTo(390 / 2, 0.5));
 
       await tester.drag(feed, const Offset(0, -620));
       await tester.pumpAndSettle();

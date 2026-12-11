@@ -3,7 +3,6 @@ import 'package:dzeroth/features/location/domain/location_feature_flag.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/features/search/domain/explore_tab.dart';
 import 'package:dzeroth/features/search/presentation/explore_screen.dart';
@@ -15,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/helpers/app_fonts.dart';
 import '../../../support/rigs/context_pane_rig.dart';
 import '../../../support/fakes/fake_explore_feed_repository.dart';
+import '../../../support/helpers/ui_tooltip_finder.dart';
 
 // Explore from the dzeroth-mobile, tablet and desktop mocks: on the For you
 // tab ranked trend rows with a chevron and People to follow, Settings next to
@@ -69,10 +69,9 @@ Future<ContextPaneRig> _open(
   return rig;
 }
 
-/// The header's gear: the phone header (`ExplorePhoneHeader`) names it
-/// "Explore settings", the wider top bar "Settings".
-String _gear(Size size) =>
-    size.width < AppBreakpoints.mobile ? 'Explore settings' : 'Settings';
+/// The header's settings action: the shared round action, "Explore
+/// settings" at every width.
+String _gear(Size size) => 'Explore settings';
 
 void main() {
   setUpAll(() async {
@@ -110,7 +109,7 @@ void main() {
 
       testWidgets('Settings opens from the header', (tester) async {
         final rig = await _open(tester, size);
-        await tester.tap(find.byTooltip(_gear(size)).first);
+        await tester.tap(find.byUiTooltip(_gear(size)).first);
         await tester.pumpAndSettle();
         expect(rig.router.state.uri.path, '/settings');
       });
@@ -123,7 +122,7 @@ void main() {
           size,
           flags: {...kContextPaneFlags, kFeatureLocation},
         );
-        await tester.tap(find.byTooltip(_gear(size)).first);
+        await tester.tap(find.byUiTooltip(_gear(size)).first);
         await tester.pumpAndSettle();
         expect(rig.router.state.uri.path, '/explore/settings');
       });

@@ -61,7 +61,7 @@ class HomeScreen extends StatelessWidget {
           // One tab: custom list tabs arrive with the Lists wave.
           tabBar: AppTabBar(
             autoWidth: true,
-            style: AppTabBarStyle.zExplore,
+            style: AppTabBarStyle.primary,
             semanticLabel: 'Home timelines',
             selectedIndex: 0,
             onChanged: (_) {},
