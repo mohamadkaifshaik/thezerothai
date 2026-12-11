@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Dev-only bookmarks smoke of an API URL: signs in as a smoke account that is NOT in the FEATURE_BOOKMARKS cohort and checks that
-# the bookmark RPCs are routed, authenticated and gated on the candidate. Run by promote-dev.sh (step 4b) right after
+# Dev-only bookmarks smoke of an API URL: signs in as a smoke account and checks that the bookmark RPCs are routed, authenticated
+# and answer as the FEATURE_BOOKMARKS mode allows (the account outside an allowlist, or the flag on for everyone) on the candidate. Run by promote-dev.sh (step 4b) right after
 # authenticated-smoke.sh, against the same 0% candidate and with the same credentials. It is NOT run against prod: prod-smoke.sh only
 # runs authenticated-smoke.sh, which stays read-only and knows no bookmark RPC (live prod does not carry them yet).
 #
@@ -14,12 +14,15 @@
 #   2. ListBookmarks {"pageSize":20} must be 200 with 0 rows (protojson omits an empty array, so a missing `bookmarks` key is 0 rows).
 #      ListBookmarks only needs FEATURE_BOOKMARKS "not globally off", and smoke account A has no bookmarks. Anything else, including a
 #      400 FEATURE_DISABLED (the flag is globally off) or any row, fails at list-bookmarks.
-#   3. AddBookmark with a fresh key smoke-<epoch>-bm-<4 digits> and a FIXED dummy post id must be 400 failed_precondition carrying the
-#      ErrorDetail reason FEATURE_DISABLED with metadata feature=bookmarks (the bookmarks gate, not the FEATURE_POSTS one, which has no
-#      feature metadata). Account A is never allowlisted, and the gate runs before ANY Firestore
-#      access or input check (backend/internal/engagement/server_bookmarks.go, guardBookmarks), so the answer does not depend on the post.
-#      That is also why no real post is needed and nothing is ever written: if A were allowlisted by mistake, the dummy id is
-#      not_found, which fails here with 0 writes. Anything else (a 200, LIMIT_REACHED, another code, no ErrorDetail) fails at add-bookmark.
+#   3. AddBookmark with a fresh key smoke-<epoch>-bm-<4 digits> and a FIXED dummy post id must be EITHER
+#      - 400 failed_precondition carrying the ErrorDetail reason FEATURE_DISABLED with metadata feature=bookmarks (the bookmarks gate,
+#        not the FEATURE_POSTS one, which has no feature metadata): the flag is not on for account A. The gate runs before ANY Firestore
+#        access or input check (backend/internal/engagement/server_bookmarks.go, guardBookmarks), so the answer does not depend on the post.
+#      - 404 not_found: the flag is on for account A (dev runs every flag on). The dummy id 0000000000000000001 is a well-formed
+#        19-digit post id (ids.ValidPostID) that no post has (Snowflake ids are far larger), so the post lookup refuses it before any
+#        write (service_bookmarks.go addBookmark: validate, then resolveViewable, both before repo.Add).
+#      Either way no real post is needed and nothing is ever written. Anything else (a 200, LIMIT_REACHED, another code, no ErrorDetail,
+#      a 404 without the not_found Connect code) fails at add-bookmark.
 # Transient answers (502/503/504, connection errors: a cold start) are retried up to 3 times with a short backoff, on every call; a
 # retry resends the same key, so it is a replay. 429 is NOT retried.
 # Exit codes: 0 pass, 1 smoke failure, 2 usage or environment error.
@@ -128,7 +131,7 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::add-mask::$token"; fi
 
 eng="$base/dzeroth.engagement.v1.EngagementService"
 
-echo "== ListBookmarks (must be 200 with 0 rows: the smoke account is outside the cohort and has no bookmarks)"
+echo "== ListBookmarks (must be 200 with 0 rows: the smoke account has no bookmarks)"
 call "$eng/ListBookmarks" '{"pageSize":20}' "$token"
 if [ "$code" = "200" ]; then
   # protojson omits an empty repeated field, so a missing key is 0 rows; a present key must be an array.
@@ -144,13 +147,14 @@ else
   fail_at list-bookmarks
 fi
 
-# A fixed, well-formed but nonexistent post id: the cohort gate answers before the post is looked at (see the header).
+# A fixed, well-formed but nonexistent post id: the cohort gate, or else the post lookup, answers before any write (see the header).
 add_key="smoke-$(date +%s)-bm-$(printf '%04d' $((RANDOM % 10000)))"
-echo "== AddBookmark (must be 400 failed_precondition FEATURE_DISABLED feature=bookmarks: the smoke account is outside the cohort)"
-call "$eng/AddBookmark" "$(jq -nc --arg k "$add_key" '{idempotencyKey: $k, postId: "1"}')" "$token"
+echo "== AddBookmark (must be 400 failed_precondition FEATURE_DISABLED feature=bookmarks, or 404 not_found for the dummy post)"
+call "$eng/AddBookmark" "$(jq -nc --arg k "$add_key" '{idempotencyKey: $k, postId: "0000000000000000001"}')" "$token"
 error_parts
 body=""
 describe
-{ [ "$code" = "400" ] && [ "$ccode" = "failed_precondition" ] && [ "$reason" = "FEATURE_DISABLED" ] && [ "$feature" = "bookmarks" ]; } || fail_at add-bookmark
+{ [ "$code" = "400" ] && [ "$ccode" = "failed_precondition" ] && [ "$reason" = "FEATURE_DISABLED" ] && [ "$feature" = "bookmarks" ]; } ||
+  { [ "$code" = "404" ] && [ "$ccode" = "not_found" ]; } || fail_at add-bookmark
 
 echo "bookmarks smoke: PASS"

@@ -1070,6 +1070,62 @@ variable "feature_groups_percent" {
   }
 }
 
+variable "feature_rankings" {
+  description = "FEATURE_RANKINGS rollout mode for Regional Influencer Rankings (RankingService): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_rankings)
+    error_message = "feature_rankings must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_rankings_allowlist" {
+  description = "FEATURE_RANKINGS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_rankings_percent" {
+  description = "FEATURE_RANKINGS_PERCENT: 0-100, only meaningful when feature_rankings = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_rankings_percent >= 0 && var.feature_rankings_percent <= 100 && floor(var.feature_rankings_percent) == var.feature_rankings_percent
+    error_message = "feature_rankings_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_web_preview" {
+  description = "FEATURE_WEB_PREVIEW rollout mode for server-rendered public web previews and Open Graph cards: off | allowlist | percent | on. Default off. The pages are public, so any mode other than off serves them to everyone."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_web_preview)
+    error_message = "feature_web_preview must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_web_preview_allowlist" {
+  description = "FEATURE_WEB_PREVIEW_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_web_preview_percent" {
+  description = "FEATURE_WEB_PREVIEW_PERCENT: 0-100, only meaningful when feature_web_preview = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_web_preview_percent >= 0 && var.feature_web_preview_percent <= 100 && floor(var.feature_web_preview_percent) == var.feature_web_preview_percent
+    error_message = "feature_web_preview_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_public_ids" {
   description = "FEATURE_PUBLIC_IDS rollout mode for opaque public user ids: off | allowlist | percent | on. Default off. For every caller the flag is on for, the API replaces Firebase uids with opaque public ids on the wire, in requests and responses. Any mode other than off also makes the API mint a public id for every account at signup and on its first GetMe, whether or not the flag is on for that account. Before leaving off, read the warnings on feature_public_ids_allowlist (backfill and app build) and feature_public_ids_percent (do not use percent). Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6 entries, no prod raise; the on mode needs a reviewed ceiling change first, and the deploy validators refuse it until then."
   type        = string
